@@ -50,11 +50,10 @@ import {
   bindVisualFilterToParam,
   addComputedColumn,
   setAggregationCondition,
-  setAggregationRunningTotal,
-  setAggregationShare,
-  setFilterMatch,
+  showAggregationAs,
+  matchAnyFilter,
   setTimeBucket,
-  runVisualQuery,
+  waitForAnswer,
 } from '../../helpers/explore-data-test-helper';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -157,7 +156,7 @@ async function addVisualWidget(
   await addTableToCanvas(page, tableName);
   if (customize) {
     await customize();
-    await runVisualQuery(page);
+    await waitForAnswer(page);
   }
   await switchToWidget(page, widgetType);
   await expect(page.locator(`[id="widgetViz-${await getLastWidgetId(page)}"]`)).toBeVisible({ timeout: 20_000 });
@@ -4937,7 +4936,7 @@ return ctx.dbSql.rows(sql)`,
       await addVisualWidget(page, 'cube_demo.crm_deals', 'tabulator', async () => {
         await addVisualFilter(page, 0, 'stage', 'equals', 'Closed Won');
         await addVisualFilter(page, 1, 'amount', 'greater_than', '80000');
-        await setFilterMatch(page, 'any');
+        await matchAnyFilter(page);
         await addGroupBy(page, 'stage');
         await addAggregation(page, 0, 'COUNT', '*');
         await addVisualSort(page, 0, 'count', 'DESC');
@@ -5235,7 +5234,7 @@ return ctx.dbSql.rows(sql)`,
         await addGroupBy(page, 'stage');
         await addAggregation(page, 0, 'SUM', 'amount');
         await addAggregation(page, 1, 'SUM', 'amount');
-        await setAggregationShare(page, 1);
+        await showAggregationAs(page, 1, 'share');
         await addVisualSort(page, 0, 'amount_sum', 'DESC');
       });
 
@@ -5384,7 +5383,7 @@ return ctx.dbSql.rows(sql)`,
         await setTimeBucket(page, 'close_date', 'month');
         await addAggregation(page, 0, 'COUNT', '*');
         await addAggregation(page, 1, 'COUNT', '*');
-        await setAggregationRunningTotal(page, 1);
+        await showAggregationAs(page, 1, 'runningTotal');
         await addVisualSort(page, 0, 'close_date', 'ASC');
       });
 
@@ -5823,7 +5822,7 @@ return ctx.dbSql.rows(sql)`,
       expect(declared).not.toContain('dp_user_id');
 
       // Then the server's, every one of them, in the order the server gave.
-      const group = page.locator('#selectCubeBindParam-0-serverGroup');
+      const group = page.locator('#selectCubeBindParam-0-others');
       await expect(group).toHaveCount(1);
       const offered = await group.locator('option')
         .evaluateAll((els) => els.map((e) => (e as HTMLOptionElement).value));

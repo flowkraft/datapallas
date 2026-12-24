@@ -7,6 +7,7 @@ import { classifyColumn, flowEnds, isCountry, isState, type CardinalityMap } fro
 import { datesOf, endsOf, groupable, type ChartKind } from "./what-fits";
 import { probeCardinality, probeDateRange } from "./probes";
 import { refForQuery } from "../table-ref";
+import { columnShownBy } from "../sql-builder";
 import { guessTimeBucket } from "./buckets";
 
 /**
@@ -19,15 +20,16 @@ export async function firstQuestion(
   type: WidgetType, connectionId: string, query: VisualQuery, facts: WidgetFacts, chartType?: ChartKind,
 ): Promise<VisualQuery> {
   const count = { aggregation: "count", field: "*" };
-  const second = type === "chart" && chartType === "combo" ? [{ aggregation: "sum", field: facts.numbers[0].columnName }] : [];
+  const asked = (name: string) => columnShownBy(query, name);
+  const second = type === "chart" && chartType === "combo" ? [{ aggregation: "sum", field: asked(facts.numbers[0].columnName) }] : [];
   const base: VisualQuery = { ...query, summarize: [count, ...second], groupBy: [], sort: [] };
   if (type === "value" || type === "gauge" || type === "progress") return base;
 
-  if (type === "map") return { ...base, groupBy: [(facts.columns.find(isState) ?? facts.columns.find(isCountry))!.columnName] };
+  if (type === "map") return { ...base, groupBy: [asked((facts.columns.find(isState) ?? facts.columns.find(isCountry))!.columnName)] };
 
   const [isFlow, isPivot] = [type === "sankey", type === "pivot"];
-  const dates = isFlow ? [] : datesOf(facts);
-  const names = (isFlow ? endsOf(facts) : groupable(facts)).map((c) => c.columnName).filter((n) => !dates.includes(n));
+  const dates = isFlow ? [] : datesOf(facts).map(asked);
+  const names = (isFlow ? endsOf(facts) : groupable(facts)).map((c) => asked(c.columnName)).filter((n) => !dates.includes(n));
   const [date] = dates;
   if (date && !(isPivot && names.length > 1)) {
     const range = await probeDateRange(connectionId, refForQuery(query), date);

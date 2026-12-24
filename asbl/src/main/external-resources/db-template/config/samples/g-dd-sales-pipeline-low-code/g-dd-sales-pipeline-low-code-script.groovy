@@ -14,7 +14,6 @@ WHERE "stage" NOT IN ('won', 'lost')
   AND "expected_close_date" >= :closeFrom
   AND "expected_close_date" < :closeTo__next_day
   AND "owner_employee_id" = :repEmployeeId
-LIMIT 500
 ''')
 }
 
@@ -27,7 +26,6 @@ WHERE "stage" NOT IN ('won', 'lost')
   AND "expected_close_date" >= :closeFrom
   AND "expected_close_date" < :closeTo__next_day
   AND "owner_employee_id" = :repEmployeeId
-LIMIT 500
 ''')
 }
 

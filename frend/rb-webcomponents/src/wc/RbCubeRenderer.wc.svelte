@@ -1078,6 +1078,9 @@
   let runtimeStarted = false;
   let mounted = false;
 
+  /** A selection asked for before the cube was read. */
+  let selectionToApply: any = null;
+
   /** What a hint can ask for and no tick box can: the order, and how many rows. */
   let selectedOrder: Array<{ member: string; dir: string }> = [];
   let selectedLimit: number | null = null;
@@ -1264,6 +1267,8 @@
       cubeConfig = await client().parseCubeDsl({ dslCode: String(loaded?.dslCode ?? '') },
         'This cube could not be read');
       await tick();
+      if (selectionToApply) applySelection(selectionToApply);
+      selectionToApply = null;
       applyDefaultFields();
     } catch (e: any) {
       reportError(e, 'This cube could not be read.');
@@ -2647,6 +2652,8 @@
    * checked by is the tree's own `dimensionByName` and `errorOf`, which is what refuses a click too.
    */
   export function applySelection(query: any): boolean {
+    // The canvas hands a saved selection over with the cube's id: its fields are read a moment later.
+    if (author && !cubeConfig) { selectionToApply = query; return true; }
     const asked = query && typeof query === 'object' ? query : {};
 
     // The cube first, when a hint names another of the file's: its fields are what the rest of the

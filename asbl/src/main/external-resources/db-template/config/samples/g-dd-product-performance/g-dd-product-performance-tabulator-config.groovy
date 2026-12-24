@@ -13,5 +13,4 @@ tabulator('tabulator_products_products') {
       ]
     ])
   }
-  hiddenColumns 'product_id', 'subcategory'
 }

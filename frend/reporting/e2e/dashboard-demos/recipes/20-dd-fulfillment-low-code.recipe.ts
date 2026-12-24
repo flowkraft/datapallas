@@ -72,9 +72,8 @@ Are we on time and which way it is going, then whether it is one carrier and how
       cube: {
         dimensions: [],
         measures: ['OnTimePct'],
-        filters: [{ member: 'DeliveredAt', operator: 'lt', values: ['${dateTo__next_day}'] }],
         bindings: [
-          { param: 'dateFrom', member: 'DeliveredAt', operator: 'greater_or_equal' },
+          { param: 'dateFrom', paramTo: 'dateTo', member: 'DeliveredAt', operator: 'between' },
           { param: 'carrier', member: 'Carrier', operator: 'in' },
         ],
       },
@@ -163,9 +162,8 @@ WHERE o.delivered_ts IS NOT NULL
       cube: {
         dimensions: [],
         measures: ['Late'],
-        filters: [{ member: 'DeliveredAt', operator: 'lt', values: ['${dateTo__next_day}'] }],
         bindings: [
-          { param: 'dateFrom', member: 'DeliveredAt', operator: 'greater_or_equal' },
+          { param: 'dateFrom', paramTo: 'dateTo', member: 'DeliveredAt', operator: 'between' },
           { param: 'carrier', member: 'Carrier', operator: 'in' },
         ],
       },
@@ -201,10 +199,9 @@ WHERE o.delivered_ts IS NOT NULL
         dimensions: ['DeliveredAt'],
         measures: ['OnTimePct'],
         granularities: { DeliveredAt: 'week' },
-        filters: [{ member: 'DeliveredAt', operator: 'lt', values: ['${dateTo__next_day}'] }],
-        order: [{ member: 'DeliveredAt', dir: 'asc' }],
+        order: { member: 'DeliveredAt', dir: 'asc' },
         bindings: [
-          { param: 'dateFrom', member: 'DeliveredAt', operator: 'greater_or_equal' },
+          { param: 'dateFrom', paramTo: 'dateTo', member: 'DeliveredAt', operator: 'between' },
           { param: 'carrier', member: 'Carrier', operator: 'in' },
         ],
       },

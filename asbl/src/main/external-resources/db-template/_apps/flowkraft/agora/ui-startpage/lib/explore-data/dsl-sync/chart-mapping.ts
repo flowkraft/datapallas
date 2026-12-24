@@ -11,6 +11,10 @@
  * and the canvas widget render.
  * ============================================================================
  */
+import type { VisualQuery, WidgetDisplayConfig } from "@/lib/stores/canvas-store";
+import type { CellFormat } from "../cell-format";
+import { askedFormats } from "../column-settings";
+import { isTemporalExtraction } from "../smart-defaults";
 
 /** Chart's `data` block — Chart.js-aligned wrapper for axis/series fields. */
 export type ChartDataBlock = {
@@ -52,5 +56,17 @@ export type ChartDslOptions = {
   compact?: boolean;
   /** The column that says how large a bubble is. */
   bubbleSizeField?: string;
+  /** How the names under the chart and those of its series are written, by column; the canvas says the parts of a date itself. */
+  columnFormats?: Record<string, CellFormat>;
   [k: string]: unknown;
 };
+
+/** A chart as `<rb-chart>` draws it, here and on the published page (`chartAsDrawn` in `DashboardFileGenerator.java`): its columns
+ *  beside its other settings, and the days of the week, the months and the like by their names. */
+export function chartDrawnWith(config: WidgetDisplayConfig | undefined, query: VisualQuery | undefined): ChartDslOptions & ChartDataBlock {
+  const map = config?.dslConfig as ChartDslOptions | undefined;
+  const { labelField, seriesField } = map?.data ?? {};
+  const parts = Object.entries(askedFormats(query)).filter(([column, how]) => (column === labelField || column === seriesField) && isTemporalExtraction(how.dateUnit));
+  const columnFormats = { ...Object.fromEntries(parts), ...map?.columnFormats };
+  return { ...map, ...map?.data, ...(Object.keys(columnFormats).length > 0 ? { columnFormats } : {}) };
+}

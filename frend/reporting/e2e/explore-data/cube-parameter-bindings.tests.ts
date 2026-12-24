@@ -14,6 +14,7 @@ import {
   cubeBindableMembers,
   cubeDimensionNames,
   seedCubeColumnSettings,
+  readsDaysAsDeclared,
   selectionWithBindings,
 } from '@/lib/explore-data/cube-selection';
 import { askedFormats, titleOfColumn } from '@/lib/explore-data/column-settings';
@@ -207,6 +208,35 @@ describe('Cube parameter bindings', () => {
       expect(bindingsAsFilters([
         { param: 'fromDate', paramTo: '  ', member: 'OrderDate', operator: 'between' },
       ])).toEqual([]);
+    });
+
+    it('takes a filter declared as a Date for the whole day it names', () => {
+      const types = { from: 'date', to: 'date', moment: 'datetime' };
+      const one = (operator: string, param = 'to') => bindingsAsFilters([{ param, member: 'OrderDate', operator }], types)
+        .map((filter) => `${filter.operator} ${filter.values}`);
+      // The orders of the last afternoon are there as well: the column may hold the hours.
+      expect(bindingsAsFilters([{ param: 'from', paramTo: 'to', member: 'OrderDate', operator: 'between' }], types)).toEqual([
+        { member: 'OrderDate', operator: 'gte', values: ['${from}'] },
+        { member: 'OrderDate', operator: 'lt', values: ['${to__next_day}'] },
+      ]);
+      expect(one('less_or_equal')).toEqual(['lt ${to__next_day}']);
+      expect(one('greater_than')).toEqual(['gte ${to__next_day}']);
+      expect(one('equals')).toEqual(['gte ${to}', 'lt ${to__next_day}']);
+      expect(one('greater_or_equal')).toEqual(['gte ${to}']);
+      expect(one('less_than')).toEqual(['lt ${to}']);
+      // A date with an hour is that moment.
+      expect(one('less_or_equal', 'moment')).toEqual(['lte ${moment}']);
+      expect(one('equals', 'moment')).toEqual(['equals ${moment}']);
+    });
+
+    it('is written again when a filter becomes a Date, or stops being one', () => {
+      const bound: CubeParamBinding[] = [{ param: 'to', member: 'OrderDate', operator: 'less_or_equal' }];
+      const asDay = 'WHERE d < ${to__next_day}', asMoment = 'WHERE d <= ${to}';
+      expect(readsDaysAsDeclared(asDay, bound, { to: 'date' })).toBe(true);
+      expect(readsDaysAsDeclared(asMoment, bound, { to: 'datetime' })).toBe(true);
+      expect(readsDaysAsDeclared(asMoment, bound, { to: 'date' })).toBe(false);
+      expect(readsDaysAsDeclared(asDay, bound, { to: 'datetime' })).toBe(false);
+      expect(readsDaysAsDeclared('SELECT 1', undefined, { to: 'date' })).toBe(true);
     });
 
     it('is nothing at all when it is half written or cannot be asked', () => {

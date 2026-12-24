@@ -114,7 +114,7 @@ import {
   waitForWidgetData,
   addFilterBarParam,
   publishDashboard,
-  runVisualQuery,
+  waitForAnswer,
   type GridPos,
 } from '../../../helpers/explore-data-test-helper';
 import {
@@ -983,7 +983,7 @@ electronBeforeAfterAllTest(
       await addAggregation(page, 0, 'SUM', 'net_pnl');
       await addVisualFilter(page, 0, 'strategy_run_id', 'in');
       await bindVisualFilterToParam(page, 0, 'strategy_runs');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await waitForWidgetData(page, widgetPnl);
       await switchToWidget(page, 'value');
       await setWidgetTitle(page, 'Total P&L');
@@ -1000,7 +1000,7 @@ electronBeforeAfterAllTest(
       await addAggregation(page, 0, 'COUNT', 'id');
       await addVisualFilter(page, 0, 'strategy_run_id', 'in');
       await bindVisualFilterToParam(page, 0, 'strategy_runs');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await waitForWidgetData(page, widgetTrades);
       await switchToWidget(page, 'value');
       await setWidgetTitle(page, 'Total Trades', captureConfigPanel(page, '024_d1-total-trades-display.png'));
@@ -1016,7 +1016,7 @@ electronBeforeAfterAllTest(
       await addAggregation(page, 0, 'MIN', 'drawdown_pct');
       await addVisualFilter(page, 0, 'strategy_run_id', 'in');
       await bindVisualFilterToParam(page, 0, 'strategy_runs');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await waitForWidgetData(page, widgetMaxDD);
       await switchToWidget(page, 'value');
       await setWidgetTitle(page, 'Max Drawdown');
@@ -1033,7 +1033,7 @@ electronBeforeAfterAllTest(
       await addAggregation(page, 0, 'MAX', 'net_pnl');
       await addVisualFilter(page, 0, 'strategy_run_id', 'in');
       await bindVisualFilterToParam(page, 0, 'strategy_runs');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await waitForWidgetData(page, widgetBest);
       await switchToWidget(page, 'value');
       await setWidgetTitle(page, 'Best Trade');
@@ -1095,7 +1095,7 @@ electronBeforeAfterAllTest(
       await addVisualSort(page, 0, 'ts', 'ASC');
       await addVisualFilter(page, 0, 'strategy_run_id', 'in');
       await bindVisualFilterToParam(page, 0, 'strategy_runs');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await waitForWidgetData(page, widgetEquity);
       await switchToWidget(page, 'chart');
       await setChartType(page, 'line');
@@ -1117,7 +1117,7 @@ electronBeforeAfterAllTest(
       await addVisualSort(page, 0, 'ts', 'ASC');
       await addVisualFilter(page, 0, 'strategy_run_id', 'in');
       await bindVisualFilterToParam(page, 0, 'strategy_runs');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await waitForWidgetData(page, widgetDrawdown);
       await switchToWidget(page, 'chart');
       await setChartType(page, 'area');
@@ -1295,7 +1295,7 @@ electronBeforeAfterAllTest(
       await selectLastWidget(page);
       const d2GrossId = await getLastWidgetId(page);
       await addAggregation(page, 0, 'SUM', 'gross_value');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await waitForWidgetData(page, d2GrossId);
       await switchToWidget(page, 'gauge');
       await setGaugeConfig(page, {
@@ -1318,7 +1318,7 @@ electronBeforeAfterAllTest(
       await selectLastWidget(page);
       const d2NetId = await getLastWidgetId(page);
       await addAggregation(page, 0, 'SUM', 'net_value');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await waitForWidgetData(page, d2NetId);
       await switchToWidget(page, 'value');
       await setWidgetTitle(page, 'Net Exposure');
@@ -1337,7 +1337,7 @@ electronBeforeAfterAllTest(
       await selectLastWidget(page);
       const d2LevId = await getLastWidgetId(page);
       await addAggregation(page, 0, 'SUM', 'pct_of_portfolio');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await waitForWidgetData(page, d2LevId);
       await switchToWidget(page, 'gauge');
       await setGaugeConfig(page, {
@@ -1387,7 +1387,7 @@ electronBeforeAfterAllTest(
       // the #btnGroupBy-* pills when summarize.length > 0.
       await addAggregation(page, 0, 'SUM', 'gross_value');
       await addGroupBy(page, 'sector');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await waitForWidgetData(page, d2SectorId);
       await switchToWidget(page, 'chart');
       await setChartType(page, 'doughnut');
@@ -1414,7 +1414,7 @@ electronBeforeAfterAllTest(
       const d2WinnersId = await getLastWidgetId(page);
       await addVisualSort(page, 0, 'unrealized_pnl', 'DESC');
       await setVisualLimit(page, 5);
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await waitForWidgetData(page, d2WinnersId);
       await hideTabulatorColumns(page, D2_HIDE_COLS_TOP5, captureConfigPanel(page, '037_d2-top5-winners-display.png'));
       const d2Dispose7 = await arrangeAndHighlight(page, d2CanvasId, D2_LAYOUT.slice(0, 9), d2WinnersId);
@@ -1435,7 +1435,7 @@ electronBeforeAfterAllTest(
       const d2LosersId = await getLastWidgetId(page);
       await addVisualSort(page, 0, 'unrealized_pnl', 'ASC');
       await setVisualLimit(page, 5);
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await waitForWidgetData(page, d2LosersId);
       await hideTabulatorColumns(page, D2_HIDE_COLS_TOP5, captureConfigPanel(page, '038_d2-top5-losers-display.png'));
       const d2Dispose8 = await arrangeAndHighlight(page, d2CanvasId, D2_LAYOUT, d2LosersId);

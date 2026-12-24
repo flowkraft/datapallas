@@ -176,10 +176,9 @@
                 "column": "subscription_id_count",
                 "direction": "DESC"
               }
-            ],
-            "limit": 500
+            ]
           },
-          "generatedSql": "SELECT \"cancel_reason\", COUNT(\"subscription_id\") AS \"subscription_id_count\"\nFROM \"dash_demo\".\"subscriptions\"\nWHERE \"status\" = 'cancelled'\n  AND \"plan\" IN (${plan})\nGROUP BY \"cancel_reason\"\nORDER BY COUNT(\"subscription_id\") DESC\nLIMIT 500"
+          "generatedSql": "SELECT \"cancel_reason\", COUNT(\"subscription_id\") AS \"subscription_id_count\"\nFROM \"dash_demo\".\"subscriptions\"\nWHERE \"status\" = 'cancelled'\n  AND \"plan\" IN (${plan})\nGROUP BY \"cancel_reason\"\nORDER BY COUNT(\"subscription_id\") DESC\nLIMIT 10000"
         },
         "displayConfig": {
           "widgetTitle": "Churn reasons",

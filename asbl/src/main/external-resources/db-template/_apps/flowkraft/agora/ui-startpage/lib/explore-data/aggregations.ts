@@ -42,64 +42,21 @@ export const AGGREGATIONS: AggregationDef[] = [
 /** The aggregations the dropdown offers, as the widget stores them. */
 export const AGGREGATION_VALUES = AGGREGATIONS.map((a) => a.value);
 
-/**
- * "% of total": the share one group holds of the whole result (F9).
- *
- * It is not a seventh aggregate but a way of reading one the query already has:
- * the share of a SUM of amount, or of a COUNT of rows. So it rides on the
- * aggregate as a flag, and the generator divides that aggregate by the total of
- * the same aggregate over every group - a window, because the total is a number
- * no single group holds. The SQL is written by `sql-builder.ts`
- * (`percentOfTotalExpr`, ANSI), and the column is named `<alias>_pct`.
- *
- * Absent on every aggregate saved before this existed, which means the plain
- * aggregate the query has always written.
+/*
+ * The ways one aggregate can be read, one at a time; the names people read them by are in `question-steps.ts`, the SQL is written by
+ * `sql-builder.ts`, and only where a reading means something:
+ * - `share`: the part of the whole result a group holds, `<name>_pct`;
+ * - `runningTotal`: added up over the time bucket, in a series over one (`runsAsRunningTotal`), `<name>_running`;
+ * - `quickCalc` (`quickCalcOf`): `change` from the bucket before and `moving`, the average over the last buckets, both in a series over one
+ *   time bucket, `<name>_change` and `<name>_moving`; `rank` among the groups, the largest 1 and ties sharing one, `<name>_rank`.
  */
-export const SHARE_LABEL = "% of total";
-
-/**
- * "Running total": the aggregate accumulated up to this bucket (F10).
- *
- * Like the share, it is not another aggregate but a way of reading the one the
- * query already has - the money of the year so far, the deals so far - so it
- * rides on the aggregate as a flag too. It only means something in an order,
- * and the order a cumulative line is read in is time: `sql-builder.ts` writes
- * it (`runningTotalExpr`, ANSI) only when the query groups by one time bucket
- * and the aggregate is a SUM or a COUNT (`runsAsRunningTotal`, the one rule),
- * and names the column `<alias>_running`.
- *
- * Absent on every aggregate saved before this existed, which means the plain
- * aggregate the query has always written.
- */
-export const RUNNING_TOTAL_LABEL = "running total";
 
 /** The aggregations a running total may be taken of: adding up the buckets of a
  *  SUM or of a COUNT answers the money or the deals so far, while the running
  *  total of an average or of a MIN is not a number anyone asked for. */
 export const RUNNING_TOTAL_AGGREGATIONS = ["SUM", "COUNT", "COUNT DISTINCT"];
 
-/**
- * The quick calculations an aggregate can be read as (#11), one at a time:
- * - `change`: its change from the bucket before, in a series over one time bucket
- *   (the same shape a running total needs); the first bucket has none (NULL);
- * - `rank`: its rank among the groups, the largest 1 (ties share a rank).
- * Like the share and the running total, a way of reading the aggregate the query
- * already has; `sql-builder.ts` writes it (`changeExpr`, `rankExpr`, ANSI) under
- * `<alias>_change` / `<alias>_rank`, and only where it means something
- * (`quickCalcOf`, the one rule). Absent on every aggregate saved before it.
- */
 export type QuickCalc = "change" | "rank" | "moving";
-export const QUICK_CALCS: { value: QuickCalc; label: string }[] = [
-  { value: "change", label: "change vs previous" },
-  { value: "rank", label: "rank" },
-];
-/**
- * "Moving average" (#33): the aggregate averaged over this bucket and the ones just before it, a
- * checkbox next to the running total and under the same rule as a change (a series over one time
- * bucket). It is the quick calculation `moving`, so it is one reading at a time with the others;
- * `sql-builder.ts` writes it (`movingAverageExpr`, ANSI) under `<alias>_moving`.
- */
-export const MOVING_AVERAGE_LABEL = "moving average";
 /** How many buckets a moving average spans: this one and the two before it. */
 export const MOVING_AVERAGE_BUCKETS = 3;
 
@@ -123,11 +80,11 @@ export interface HavingOpDef {
  * the SQL. The SQL for it is written by `sql-builder.ts` (ANSI `HAVING`).
  */
 export const HAVING_OPS: HavingOpDef[] = [
-  { value: ">",  label: ">" },
-  { value: ">=", label: "\u2265" },
-  { value: "<",  label: "<" },
-  { value: "<=", label: "\u2264" },
-  { value: "=",  label: "=" },
+  { value: ">", label: "more than" },
+  { value: ">=", label: "at least" },
+  { value: "<", label: "less than" },
+  { value: "<=", label: "at most" },
+  { value: "=", label: "exactly" },
 ];
 
 /** The comparisons the dropdown offers, as the widget stores them. */
@@ -156,9 +113,6 @@ export interface AggregateWhere {
   value: string;
   valueTo?: string;
 }
-
-/** The label of the button that gives an aggregate its own condition. */
-export const WHERE_LABEL = "where";
 
 /** True when a condition is finished enough to go into a query: a comparison
  *  this list offers, and a value that is a number. Anything else - a half-typed

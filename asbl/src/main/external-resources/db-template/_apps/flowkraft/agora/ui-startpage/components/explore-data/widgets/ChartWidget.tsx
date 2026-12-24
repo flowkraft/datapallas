@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo } from "react";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
-import type { ChartDslOptions } from "@/lib/explore-data/dsl-sync/chart-mapping";
+import { chartDrawnWith } from "@/lib/explore-data/dsl-sync/chart-mapping";
 import { ROWS_READ } from "@/lib/explore-data/sql-builder";
+import { questionOf } from "@/lib/explore-data/widget-data";
 import { useCrossFilterClicks, useRbElement } from "./useCrossFilter";
 import { DrillRowsPanel, useDrillRows } from "./useDrillRows";
 import { useRbElementReady } from "./useRbElementReady";
@@ -39,9 +40,9 @@ export function ChartWidget({ widgetId }: { widgetId: string }) {
   const { drill, closeDrill } = useDrillRows(chartEl, widget);
 
   const rows = answer.result?.data;
-  const map = widget?.displayConfig.dslConfig as ChartDslOptions | undefined;
-  // As a published page hands it over: the columns beside the other settings.
-  const chartConfig = useMemo(() => ({ ...map, ...map?.data }), [map]);
+  const displayConfig = widget?.displayConfig;
+  const query = questionOf(widget);
+  const chartConfig = useMemo(() => chartDrawnWith(displayConfig, query), [displayConfig, query]);
   // A question in SQL may answer more than any other widget reads.
   const isTooMuch = (rows?.length ?? 0) > ROWS_READ;
 

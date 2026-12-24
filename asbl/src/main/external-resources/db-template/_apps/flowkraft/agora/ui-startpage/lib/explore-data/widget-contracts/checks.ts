@@ -134,8 +134,9 @@ export interface WidgetSettings {
 /** What differs from run to run or is worked out from the question, and says nothing about the state. By name, nothing else. */
 const NOT_COMPARED = new Set([
   "id", "gridPosition", // who it is and where it stands
-  "executeVersion", "scriptExecuteVersion", // how often Run was pressed
-  "generatedSql", "sql", "slicerSql", "slicerValuesSql", "rowsSql", "rowsFields", // written from the question (a question in SQL is compared, see below)
+  "executeVersion", // how often Run was pressed
+  "draft", "kept", // what was typed and is not the question
+  "generatedSql", "sql", "slicerSql", "slicerValuesSql", "rowsSql", "rowsFields", "tables", // written from the question (a question in SQL is compared, see below)
 ]);
 const notCompared = (name: string) => NOT_COMPARED.has(name) || name.startsWith("_auto_"); // _auto_<setting>: the Canvas picked it
 

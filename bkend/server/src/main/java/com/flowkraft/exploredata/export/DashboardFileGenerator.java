@@ -518,17 +518,34 @@ public class DashboardFileGenerator {
             Map<String, Object> cfg = displayConfig(w);
             // Single source of truth: displayConfig.dslConfig (Map). See
             // Principle 4 in DSLPrinciplesReadme.java.
-            Object dslConfig = cfg.get("dslConfig");
-            if (dslConfig instanceof Map<?, ?> map) {
-                @SuppressWarnings("unchecked")
-                Map<String, Object> opts = (Map<String, Object>) map;
-                return BlockFormEmitter.emitNamed("chart", id, opts, BlockFormRules.CHART);
+            if (cfg.get("dslConfig") instanceof Map<?, ?>) {
+                return BlockFormEmitter.emitNamed("chart", id, chartAsDrawn(w), BlockFormRules.CHART);
             }
             // Empty fallback — widget never opened in canvas, so no Map yet.
             Map<String, Object> opts = new LinkedHashMap<>();
             opts.put("type", "bar");
             return BlockFormEmitter.emitNamed("chart", id, opts, BlockFormRules.CHART);
         }).collect(Collectors.joining("\n\n"));
+    }
+
+    /** The parts of a date that come round again: the data has a number for each. */
+    private static final Set<String> PARTS_OF_A_DATE = Set.of("day-of-week", "hour-of-day", "month-of-year", "quarter-of-year");
+
+    /**
+     * The chart's own DSL (Principle 4 in DSLPrinciplesReadme.java), with the parts of a date its question groups by under their
+     * names: Monday, not 1. The Canvas draws the same ({@code chartDrawnWith} in {@code chart-mapping.ts}).
+     */
+    private static Map<String, Object> chartAsDrawn(Map<String, Object> widget) {
+        Map<String, Object> out = new LinkedHashMap<>(asMap(displayConfig(widget).get("dslConfig")));
+        Map<String, Object> data = asMap(out.get("data"));
+        Map<String, Object> formats = new LinkedHashMap<>();
+        askedUnits(widget).forEach((field, unit) -> {
+            boolean isNamed = field.equals(data.get("labelField")) || field.equals(data.get("seriesField"));
+            if (isNamed && PARTS_OF_A_DATE.contains(unit)) formats.put(field, Map.of("dateUnit", unit));
+        });
+        formats.putAll(asMap(out.get("columnFormats")));
+        if (!formats.isEmpty()) out.put("columnFormats", formats);
+        return out;
     }
 
     // ── Tabulator Config (Groovy DSL) ─────────────────────────────────────────
@@ -557,18 +574,25 @@ public class DashboardFileGenerator {
      */
     private static Map<String, Map<String, Object>> saidOfColumns(Map<String, Object> widget) {
         Map<String, Map<String, Object>> out = new LinkedHashMap<>();
-        Map<String, Object> question = visualQuery(widget);
+        askedUnits(widget).forEach((field, unit) -> saidOf(out, field).put("dateUnit", unit));
+        asMap(displayConfig(widget).get("columnSettings")).forEach((field, settings) ->
+            asMap(settings).forEach((key, value) -> {
+                if (value != null && !value.toString().isEmpty()) saidOf(out, field).put(key, value);
+            }));
+        return out;
+    }
+
+    /** How fine the question groups its dates, by the column of its answer ({@code askedFormats} in {@code column-settings.ts}). */
+    private static Map<String, Object> askedUnits(Map<String, Object> widget) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        Map<String, Object> question = questionOf(widget);
         boolean isCube = "cube".equals(question.get("kind"));
         Map<String, Object> picked = asMap(question.get("cubeSelection"));
         List<String> groups = !isCube ? listOfStr(question, "groupBy")
             : listOfStr(picked, "dimensions").stream().map(dimension -> dimension.split("\\.")[0]).toList();
         asMap(isCube ? picked.get("granularities") : question.get("groupByBuckets")).forEach((field, unit) -> {
-            if (unit != null && groups.contains(field)) saidOf(out, field).put("dateUnit", unit);
+            if (unit != null && groups.contains(field)) out.put(shownAs(question, field), unit);
         });
-        asMap(displayConfig(widget).get("columnSettings")).forEach((field, settings) ->
-            asMap(settings).forEach((key, value) -> {
-                if (value != null && !value.toString().isEmpty()) saidOf(out, field).put(key, value);
-            }));
         return out;
     }
 
@@ -631,18 +655,40 @@ public class DashboardFileGenerator {
     }
 
     /**
+     * What a widget asks, as far as clicks can say it: the Canvas writes down which question the SQL or the script of its author is, and
+     * draws it like that question ({@code questionOf} in {@code widget-data.ts}). None for SQL that does more.
+     */
+    private static Map<String, Object> questionOf(Map<String, Object> widget) {
+        return "visual".equals(str(asMap(widget.get("dataSource")), "mode")) ? visualQuery(widget) : asMap(widget.get("asks"));
+    }
+
+    /** The name a column of the question comes back under ({@code columnShownAs} in {@code sql-builder.ts}). */
+    private static String shownAs(Map<String, Object> question, String column) {
+        return strOr(asMap(question.get("names")), column, column);
+    }
+
+    /**
      * How a question is sorted, as the arrows of its table show it, the first key last, as Tabulator takes it. Groups nobody
      * sorted come in their own order, and not in another one each time ({@code sortOfQuestion} in {@code tabulator-mapping.ts}).
      */
     private static List<Map<String, Object>> sortOfQuestion(Map<String, Object> widget) {
-        Map<String, Object> question = visualQuery(widget);
-        if ("cube".equals(question.get("kind"))) return List.of();
+        Map<String, Object> question = questionOf(widget);
+        if ("cube".equals(question.get("kind")) || sortsByWhatIsLeftOut(question)) return List.of();
         List<Map<String, Object>> sort = new ArrayList<>();
         if (question.get("sort") instanceof List<?> keys)
-            for (Object key : keys) sort.add(sortKey(str(asMap(key), "column"), str(asMap(key), "direction")));
-        if (sort.isEmpty()) listOfStr(question, "groupBy").forEach(column -> sort.add(sortKey(column, "ASC")));
+            for (Object key : keys) sort.add(sortKey(shownAs(question, str(asMap(key), "column")), str(asMap(key), "direction")));
+        if (sort.isEmpty()) listOfStr(question, "groupBy").forEach(column -> sort.add(sortKey(shownAs(question, column), "ASC")));
         Collections.reverse(sort);
         return sort;
+    }
+
+    /** Rows in the order of a column that is left out come in it, and no arrow of the table can say so. */
+    private static boolean sortsByWhatIsLeftOut(Map<String, Object> question) {
+        if (!(question.get("columns") instanceof List<?>) || !(question.get("sort") instanceof List<?> keys)) return false;
+        if (!listOfStr(question, "groupBy").isEmpty() || question.get("summarize") instanceof List<?> sums && !sums.isEmpty()) return false;
+        Set<String> shown = new HashSet<>(listOfStr(question, "columns"));
+        if (question.get("computed") instanceof List<?> computed) computed.forEach(column -> shown.add(str(asMap(column), "name")));
+        return keys.stream().anyMatch(key -> !shown.contains(str(asMap(key), "column")));
     }
 
     private static Map<String, Object> sortKey(String column, String direction) {
@@ -657,7 +703,8 @@ public class DashboardFileGenerator {
 
     /** How many rows its question reads at most: one that got as many says that they are the first ones. */
     private static String rowLimitAttr(Map<String, Object> widget) {
-        if (visualQuery(widget).isEmpty()) return "";
+        if (visualQuery(widget).isEmpty())
+            return questionOf(widget).get("limit") instanceof Number limit && limit.intValue() > 0 ? String.format(" row-limit=\"%d\"", limit.intValue()) : "";
         Matcher limit = ROW_LIMIT.matcher(str(asMap(widget.get("dataSource")), "generatedSql"));
         return limit.find() ? String.format(" row-limit=\"%s\"", limit.group(limit.group(1) != null ? 1 : 2)) : "";
     }
@@ -852,32 +899,18 @@ public class DashboardFileGenerator {
 
     /**
      * The field one slicer filters by, from the canonical DSL Map
-     * ({@code displayConfig.dslConfig}, Principle 4 of DSLPrinciplesReadme), and its label the same
-     * way. The structured {@code filterField} / {@code slicerLabel} this used to read were
-     * removed from the canvas, so every slicer published since then named no field at all.
+     * ({@code displayConfig.dslConfig}, Principle 4 of DSLPrinciplesReadme), and its label the same way.
      *
      * <p>Mirrored in {@code ScriptAssembler} - the two have to name a slicer the same way, because one
      * writes the element and the other the block that fills it.
      */
     private static String slicerField(Map<String, Object> widget) {
-        Map<String, Object> dc = displayConfig(widget);
-        Object dsl = dc.get("dslConfig");
-        if (dsl instanceof Map<?, ?> map) {
-            Object field = map.get("field");
-            if (field instanceof String s && !s.isBlank()) return s;
-        }
-        return strOr(dc, "filterField", "");
+        return displayConfig(widget).get("dslConfig") instanceof Map<?, ?> dsl && dsl.get("field") instanceof String said ? said.strip() : "";
     }
 
     /** The label one slicer shows, from the same Map; "" when the author left it to the field. */
     private static String slicerLabel(Map<String, Object> widget) {
-        Map<String, Object> dc = displayConfig(widget);
-        Object dsl = dc.get("dslConfig");
-        if (dsl instanceof Map<?, ?> map) {
-            Object label = map.get("label");
-            if (label instanceof String s && !s.isBlank()) return s;
-        }
-        return strOr(dc, "slicerLabel", "");
+        return displayConfig(widget).get("dslConfig") instanceof Map<?, ?> dsl && dsl.get("label") instanceof String said ? said.strip() : "";
     }
 
     private static String inferSemanticSlug(String type, Map<String, Object> widget) {

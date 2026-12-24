@@ -326,10 +326,11 @@ LIMIT \${topN}`,
       query: {
         filters: [{ column: 'category', operator: 'equals', value: '${category}' }],
         sort: [{ column: 'name', direction: 'asc' }],
+        leaveOut: ['product_id', 'subcategory'],
       },
       shot: {
         title: 'Build the query for all products',
-        caption: 'Fill the Visual tab: the filters, grouping and sort, then run it.',
+        caption: 'On the **Data** tab, set the filter and the sort, and click the columns nobody needs out of the list.',
       },
     },
     {
@@ -354,7 +355,6 @@ LIMIT \${topN}`,
             paginationSize: 25,
             theme: 'modern',
           },
-          hiddenColumns: ['product_id', 'subcategory'],
         },
       },
       shot: {

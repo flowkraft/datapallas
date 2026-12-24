@@ -36,6 +36,23 @@ describe('the numbers of a chart', () => {
     assert.deepEqual(draw({ datasets: [own] }).datasets, [own]);
   });
 
+  test('the days of a week by their names, in the order of the week, and a click still says the number', () => {
+    const days = [{ day: 6, sold: 5 }, { day: 0, sold: 7 }, { day: 1, sold: 9 }];
+    const columnFormats = { day: { dateUnit: 'day-of-week' as const } };
+    const out = chartRows({ labelField: 'day', datasets: [{ field: 'sold' }], sort: 'name', columnFormats }, days);
+    assert.deepEqual(out.labels, ['Sunday', 'Monday', 'Saturday']);
+    assert.deepEqual(out.values, ['0', '1', '6']);
+    const [largest, other] = chartRows({ labelField: 'day', type: 'pie', datasets: [{ field: 'sold' }], sort: 'largest', topN: 1, columnFormats }, days).labels;
+    assert.deepEqual([largest, other], ['Monday', 'Other (2)']);
+  });
+
+  test('the series of a split chart by the names of their column', () => {
+    const rows = [{ channel: 'web', month: 2, sold: 1 }, { channel: 'web', month: 12, sold: 3 }];
+    const out = chartRows({ labelField: 'channel', seriesField: 'month', datasets: [{ field: 'sold' }], sort: 'name', columnFormats: { month: { dateUnit: 'month-of-year' } } }, rows);
+    assert.deepEqual(out.datasets.map((ds) => ds.label), ['February', 'December']);
+    assert.equal(out.values, undefined);
+  });
+
   test('no rows, nothing to draw', () => {
     assert.deepEqual(draw({}, []), { labels: [], datasets: [] });
   });

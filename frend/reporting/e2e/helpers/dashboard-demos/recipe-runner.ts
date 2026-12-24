@@ -29,22 +29,22 @@ import {
   addUIElement,
   addVisualFilter,
   addVisualSort,
-  applyCubeSelection,
+  askCube,
   bindCubeMember,
   bindVisualFilterToParam,
   getLastWidgetId,
   hideTabulatorColumns,
   layoutWidgetsByDrag,
+  leaveOutColumns,
+  matchAnyFilter,
   openMoreOptions,
   publishDashboard,
   runGroovyScript,
   runSqlQuery,
-  runVisualQuery,
-  setAggregationShare,
   setChartAxes,
   setChartType,
   setColumnTitle,
-  setFilterMatch,
+  setConditionValue,
   setGaugeConfig,
   setGaugeField,
   setMapConfig,
@@ -59,7 +59,9 @@ import {
   setVisualLimit,
   setWidgetDsl,
   setWidgetTitle,
+  showAggregationAs,
   switchToWidget,
+  waitForAnswer,
   type NumberFormat,
   type WidgetType,
 } from '../explore-data-test-helper';
@@ -240,6 +242,7 @@ async function doVisualQuery(page: Page, query: import('./recipe').VisualQuerySp
     if ('left' in c) {
       await addComputedColumn(page, i, c.name, c.left, c.operator, c.right);
     } else {
+      if (i === 0) await openMoreOptions(page);
       await page.locator('#btnAddFormula').click();
       await page.locator(`#inputComputedName-${i}`).fill(c.name);
       await page.locator(`#inputComputedFormula-${i}`).fill(c.formula);
@@ -248,11 +251,11 @@ async function doVisualQuery(page: Page, query: import('./recipe').VisualQuerySp
   }
 
   for (const [i, f] of (query.filters ?? []).entries()) await doFilterRow(page, i, f);
-  if (query.match === 'any') await setFilterMatch(page, 'any');
+  if (query.match === 'any') await matchAnyFilter(page);
 
   for (const [i, a] of (query.summarize ?? []).entries()) {
     await addAggregation(page, i, a.aggregation.replace(/_/g, ' '), a.field);
-    if (a.share) await setAggregationShare(page, i);
+    if (a.share) await showAggregationAs(page, i, 'share');
   }
   for (const column of query.groupBy ?? []) {
     await addGroupBy(page, column);
@@ -261,15 +264,16 @@ async function doVisualQuery(page: Page, query: import('./recipe').VisualQuerySp
   }
   for (const [i, s] of (query.sort ?? []).entries()) await addVisualSort(page, i, s.column, s.direction.toUpperCase() as 'ASC' | 'DESC');
   if (query.limit !== undefined) await setVisualLimit(page, query.limit);
+  if (query.leaveOut) await leaveOutColumns(page, query.leaveOut);
 
-  await runVisualQuery(page);
+  await waitForAnswer(page);
 }
 
-/** One filter row: a typed value, or the `${}` chip bound to a dashboard filter; then its switch. */
+/** One filter row: a value, or the filter of the dashboard it is taken from; then its switch. */
 async function doFilterRow(page: Page, index: number, f: VisualFilter): Promise<void> {
   await doFilterValue(page, index, f);
   if (f.switchParam) {
-    await page.locator(`#selectFilterSwitch-${index}`).selectOption(`${f.switchParam}:${f.switchOn ?? 'on'}`);
+    await page.locator(`#selectFilterSwitch-${index}`).selectOption(`${f.switchOn ?? 'on'}:${f.switchParam}`);
     await page.waitForTimeout(300);
   }
 }
@@ -282,9 +286,9 @@ async function doFilterValue(page: Page, index: number, f: VisualFilter): Promis
   if (f.operator === 'between') {
     await addVisualFilter(page, index, f.column, 'between');
     if (lower) await bindVisualFilterToParam(page, index, lower, 'value');
-    else if (f.value !== undefined) await page.locator(`#inputFilterValue-${index}`).fill(f.value);
+    else if (f.value !== undefined) await setConditionValue(page, `inputFilterValue-${index}`, f.value);
     if (upper) await bindVisualFilterToParam(page, index, upper, 'valueTo');
-    else if (f.valueTo !== undefined) await page.locator(`#inputFilterValueTo-${index}`).fill(f.valueTo);
+    else if (f.valueTo !== undefined) await setConditionValue(page, `inputFilterValueTo-${index}`, f.valueTo);
     await page.waitForTimeout(300);
     return;
   }
@@ -299,15 +303,7 @@ async function doFilterValue(page: Page, index: number, f: VisualFilter): Promis
 // ── A cube widget ─────────────────────────────────────────────────────────────
 
 async function doCubeFields(page: Page, cube: import('./recipe').CubeSpec): Promise<void> {
-  await applyCubeSelection(page, {
-    dimensions: cube.dimensions,
-    measures: cube.measures,
-    segments: cube.segments,
-    filters: cube.filters,
-    granularities: cube.granularities,
-    order: cube.order,
-    limit: cube.limit,
-  });
+  await askCube(page, cube);
   for (const [i, b] of (cube.bindings ?? []).entries()) {
     await bindCubeMember(page, i, { member: b.member, operator: b.operator, param: b.param, paramTo: b.paramTo });
   }

@@ -48,17 +48,16 @@ import {
   limitClause,
   medianExpr,
   quoteIdent,
-  quoteTableRef,
   sqlLiteral,
   type SqlDialect,
   type SqlLiteralKind,
   type TableRef,
 } from "./sql-dialects";
-import { comparesColumns, matchesAnyFilter, valueBoxIsEmpty } from "./filter-operators";
+import { comparesColumns, listedValues, valueBoxIsEmpty } from "./filter-operators";
 import { isDayParam, nextDayRef } from "./date-parameters";
 import { isRelativeDateOp, relativeDayRange, todayIso } from "./relative-dates";
-import { asTableRef } from "./table-ref";
-import { nicerBinWidth } from "./smart-defaults";
+import { rowsFrom } from "./sql-text";
+import { refForQuery } from "./table-ref";
 import { computedColumnsOf, isFormulaColumn, isNumberOperand, isTextComputedColumn, type ComputedColumn } from "./computed-columns";
 import { formulaSql, parseFormula } from "./formula";
 import { isCompleteCondition, MOVING_AVERAGE_BUCKETS, QUICK_CALC_AGGREGATIONS, type AggregateCondition, type AggregateWhere, type QuickCalc } from "./aggregations";
@@ -220,7 +219,7 @@ const COLUMN_COMPARISON_SQL: Record<string, string> = {
 function orGroupedConditions<F extends { join?: string }>(
   filters: F[],
   conditionFor: (f: F) => string | null,
-  notApplied: string | null,
+  notApplied: string,
 ): string[] {
   const groups: (string | null)[][] = [];
   filters.forEach((f, i) => {
@@ -322,52 +321,18 @@ export function numericBinExpr(
   return `FLOOR(CAST(${c} AS DECIMAL(31,4)) / ${w}) * ${w}`;
 }
 
-/**
- * Scan the visual query's filter list for bounds on `col`. Returns the
- * tightest `[min, max]` span expressed by any `>`/`>=`/`<`/`<=`/`between`
- * filter on the same column, or `null` if none apply. The SQL builder uses
- * this to recompute a tighter bin width when the user narrows the column
- * via a filter — bins follow the visible range, not the full table span.
- */
-function filterBoundsForColumn(
-  filters: VisualQuery["filters"],
-  col: string,
-): { min: number; max: number } | null {
-  let min: number | undefined;
-  let max: number | undefined;
-  for (const f of filters) {
-    if (f.column !== col) continue;
-    const v = Number(f.value);
-    const v2 = f.valueTo != null ? Number(f.valueTo) : NaN;
-    const op = (f.operator || "").toLowerCase();
-    // `>` / `>=` → raise min; `<` / `<=` → lower max; `between` → both.
-    if ((op === ">" || op === ">=" || op === "gt" || op === "gte") && Number.isFinite(v)) {
-      min = min == null ? v : Math.max(min, v);
-    } else if ((op === "<" || op === "<=" || op === "lt" || op === "lte") && Number.isFinite(v)) {
-      max = max == null ? v : Math.min(max, v);
-    } else if ((op === "between" || op === "btw") && Number.isFinite(v) && Number.isFinite(v2)) {
-      min = min == null ? v : Math.max(min, v);
-      max = max == null ? v2 : Math.min(max, v2);
-    } else if (op === "=" || op === "eq") {
-      // Equality filter collapses the range — not useful for binning.
-      if (Number.isFinite(v)) { min = v; max = v; }
-    }
-  }
-  if (min == null || max == null || !(max > min)) return null;
-  return { min, max };
-}
-
 /** So many rows of a table are enough to look through. */
 const ROWS_LISTED = 500;
 /** What a widget reads at most. */
 export const ROWS_READ = 10_000;
 
 /** Where a question stops: where its author says (0: nowhere), else a list of rows after the first ones. A question that groups
- *  them, or that is drawn from the rows themselves (`drawsRows`), reads all it can: the largest of 500 names is no largest one. */
+ *  them, that is drawn from the rows themselves (`drawsRows`), or that reads what SQL answered, reads all it can: the largest of 500
+ *  names is no largest one. */
 export function rowLimitOf(query: VisualQuery, drawsRows = false): number {
   if (query.limit !== undefined) return query.limit;
   if (query.groupBy.length > 0) return ROWS_READ;
-  return query.summarize.length > 0 ? 0 : drawsRows ? ROWS_READ : ROWS_LISTED;
+  return query.summarize.length > 0 ? 0 : drawsRows || query.from ? ROWS_READ : ROWS_LISTED;
 }
 
 export interface BuildSqlOptions {
@@ -418,7 +383,13 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
   const selectParts: string[] = [];
 
   const quote = (name: string) => quoteIdent(name, dialect);
-  const tableRef: TableRef = asTableRef(query.table, query.tableSchema);
+  const tableRef: TableRef = refForQuery(query);
+  const rows = rowsFrom(tableRef, dialect);
+  /** A column of the answer under the name the question gives it. */
+  const named = (expr: string, column: string): string => {
+    const name = columnShownAs(query, column);
+    return expr === quote(name) ? expr : `${expr} AS ${quote(name)}`;
+  };
 
   // The computed columns this query really has - the finished ones. An
   // unfinished one (no name yet, an empty operand box) is left out entirely,
@@ -474,30 +445,14 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
     const t = timeBuckets[col];
     if (t) return bucketExpr(col, t, dialect, tableRef);
     const n = numericBuckets[col];
-    if (n) {
-      // Filter-aware refinement: when the user's pick captured an intent
-      // (numBins) AND there's a narrowing filter on the column, recompute
-      // the bin width over the tighter range. Without a filter or intent
-      // we fall back to the stored width.
-      let width = n.width;
-      if (typeof n.numBins === "number" && n.numBins > 0) {
-        const bounds = filterBoundsForColumn(query.filters, col);
-        if (bounds) {
-          const refined = nicerBinWidth(bounds.min, bounds.max, n.numBins);
-          if (Number.isFinite(refined) && refined > 0) width = refined;
-        }
-      }
-      return numericBinExpr(col, width, dialect, tableRef);
-    }
+    if (n) return numericBinExpr(col, n.width, dialect, tableRef);
     return null;
   };
 
   const bucketSelect = (col: string): string => {
     // A computed column is an expression too, and it is aliased back to its own
     // name for the same reason a bucket is: everything downstream reads the name.
-    const expr = bucketedSelectExpr(col) ?? (computed.has(col) ? refFor(col) : null);
-    if (!expr) return quote(col);
-    return `${expr} AS ${quote(col)}`;
+    return named(bucketedSelectExpr(col) ?? refFor(col), col);
   };
 
   const bucketGroupBy = (col: string): string => {
@@ -515,17 +470,10 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
   // The conditions a filter row writes, built before the SELECT because an aggregate's own
   // `where` (#9) is written by the same code. The WHERE clause itself follows the FROM, below.
   //
-  // The conditions are joined with AND, or with OR inside one pair of brackets
-  // when the query matches any filter rather than all of them (F3). The
-  // brackets are what make the set one condition: without them a later clause
-  // would bind tighter than the OR.
-  const matchAny = matchesAnyFilter(query.filterMatch);
-  // A filter that is not applied - a half-typed value box, an empty IN list -
-  // is left out of the WHERE. `1=1` is the harmless filler for a set joined
-  // with AND and the exact opposite for one joined with OR, where it would
-  // answer every row of the table, so matching any leaves the filter out
-  // instead.
-  const notApplied: string | null = matchAny ? null : "1=1";
+  // A filter that is not applied - a half-typed value box, an empty IN list - keeps every row. `1=1` is the harmless filler among
+  // conditions joined with AND; in a group joined with OR it would keep every row whatever the others say, and is left out
+  // (`orGroupedConditions`).
+  const notApplied = "1=1";
   /** The SQL one filter row asks for, or null when the row is not applied at all.
    *
    *  Shared by the query's own filters and by the slicers' conditions (`options.slicerFilters`),
@@ -567,9 +515,8 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
     // date when the SQL is built, so `nextDay` refuses it; a parameter the
     // dashboard declared as a *Date* is nevertheless a whole day, and
     // `dayParamCondition` writes that day's range through a derived
-    // parameter. A parameter of any other declared type, and `equals` /
-    // `not equals` on a Date one, go on meaning the instant the parameter
-    // names, i.e. midnight on a timestamp column.
+    // parameter. A parameter of any other declared type goes on meaning the
+    // instant it names.
     // A relative date filter names a span of whole days that today's date
     // decides - "this month", "in the last 3 months" - so it is asked as that
     // span and nothing else: a null here (a "last N" whose value box holds no
@@ -626,7 +573,7 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
           // QueriesService splits the CSV value into a List for bindList.
           return `${cmp} ${op} (${rawList})`;
         }
-        const values = rawList.split(",").map((v) => v.trim()).filter(Boolean);
+        const values = listedValues(rawList);
         if (values.length === 0) return notApplied;
         const escaped = values.map((v) => lit(f.column, v)).join(", ");
         return `${cmp} ${op} (${escaped})`;
@@ -703,8 +650,11 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
   // rejects an unqualified `*` standing next to another select item. The star is
   // qualified by the table's name alone, not by `schema.table`: DuckDB cannot parse
   // `"schema"."table".*`, and the bare name finds the FROM's table on all nine.
+  // Some of the columns only, or some under a name of their own: they are written out one by one.
+  const listed = !hasAgg && !distinctOnly && query.columns ? query.columns : [];
+  for (const col of listed) selectParts.push(named(quote(col), col));
   if (!hasAgg && !distinctOnly && computedColumns.length > 0) {
-    selectParts.push(`${quoteIdent(tableRef.name, dialect)}.*`);
+    if (listed.length === 0) selectParts.push(`${quoteIdent(tableRef.name, dialect)}.*`);
     for (const one of computedColumns) {
       selectParts.push(`${computedExpr(one, dialect, columnKinds, today)} AS ${quote(one.name)}`);
     }
@@ -759,19 +709,15 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
   // DISTINCT stands right after SELECT, which is also where SQL Server's TOP
   // goes - `limitClause` writes it after the DISTINCT, never before it.
   let sql = `SELECT ${distinctOnly ? "DISTINCT " : ""}${select}`
-    + `\nFROM ${quoteTableRef(tableRef, dialect)}`;
+    + `\nFROM ${rows.from}`;
 
   // WHERE, the query's own filters.
   let hasWhere = false;
   if (query.filters.length > 0) {
-    const conditions = matchAny
-      ? query.filters.map(conditionFor).filter((condition): condition is string => condition !== null)
-      : orGroupedConditions(query.filters, conditionFor, notApplied);
+    const conditions = orGroupedConditions(query.filters, conditionFor, notApplied);
     // Every filter left out (all of them half-typed) means no WHERE at all.
     if (conditions.length > 0) {
-      sql += matchAny && conditions.length > 1
-        ? `\nWHERE (${conditions.join("\n  OR ")})`
-        : `\nWHERE ${conditions.join("\n  AND ")}`;
+      sql += `\nWHERE ${conditions.join("\n  AND ")}`;
       hasWhere = true;
     }
   }
@@ -873,7 +819,7 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
 
   if (sortKeys.length > 0) {
     const parts = sortKeys.map((s) => {
-      const expr = sortsOutside ? quote(s.column) : sortExpr(s.column);
+      const expr = sortsOutside ? quote(aggregateSortedOn(s.column) ? s.column : columnShownAs(query, s.column)) : sortExpr(s.column);
       const nullsLast = sortsOnACount(s.column) ? "" : `CASE WHEN ${expr} IS NULL THEN 1 ELSE 0 END, `;
       return `${nullsLast}${expr} ${s.direction}`;
     });
@@ -899,13 +845,35 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
   //   ' hasAgg=' + hasAgg +
   //   ' SQL=<<<' + sql.replace(/\n/g, ' ') + '>>>',
   // );
-  return sql;
+  return rows.head + sql;
+}
+
+/** The name one of the question's own columns comes back under: what the answer calls it. */
+export function columnShownAs(query: Pick<VisualQuery, "names">, column: string): string {
+  return query.names?.[column] || column;
+}
+
+/** The question's own column behind a name of its answer. */
+export function columnShownBy(query: Pick<VisualQuery, "names"> | undefined, name: string): string {
+  return Object.entries(query?.names ?? {}).find(([, shown]) => shown === name)?.[0] ?? name;
+}
+
+/** What a question groups and sorts by, in the names its answer has. */
+export function inShownNames(query: VisualQuery): Pick<VisualQuery, "groupBy" | "groupByBuckets" | "sort"> {
+  const { groupBy, groupByBuckets, sort, names } = query;
+  if (!names) return { groupBy, groupByBuckets, sort };
+  const shown = (column: string) => columnShownAs(query, column);
+  return {
+    groupBy: groupBy.map(shown),
+    groupByBuckets: Object.fromEntries(Object.entries(groupByBuckets ?? {}).map(([column, bucket]) => [shown(column), bucket])),
+    sort: sort.map((s) => ({ ...s, column: shown(s.column) })),
+  };
 }
 
 /** One entry of the Summarize step: what to compute, over which column. */
 type SummarizeEntry = {
   aggregation: string; field: string; having?: AggregateCondition; share?: boolean;
-  runningTotal?: boolean; where?: AggregateWhere; quickCalc?: QuickCalc;
+  runningTotal?: boolean; where?: AggregateWhere; quickCalc?: QuickCalc; name?: string;
 };
 
 /**
@@ -1056,6 +1024,7 @@ export function rankExpr(aggregate: string): string {
  * key uses to ask for it.
  */
 function aggregateAlias(agg: SummarizeEntry, running = false, calc: QuickCalc | null = null): string {
+  if (agg.name) return agg.name;
   const fn = agg.aggregation.toUpperCase();
   const bare = fn === "COUNT" && agg.field === "*"
     ? "count" : `${agg.field}_${agg.aggregation.toLowerCase()}`;
@@ -1340,10 +1309,8 @@ function dayLiteral(day: string | null, dialect: SqlDialect): string | null {
  *
  * `on or before ${to}` is every row up to the end of that day, so it is
  * `< ${to__next_day}`; `after ${from}` is every row from the day after, so it
- * is `>= ${from__next_day}`. `on or after` and `before` need no day after and
- * already write the right boundary, and the two `equals` forms would need both
- * bounds of the day; they keep the plain comparison they have always written
- * (a recorded limit).
+ * is `>= ${from__next_day}`. `on` that day is both bounds of it. `on or after`
+ * and `before` need no day after and already write the right boundary.
  */
 function dayParamCondition(
   cmp: string,
@@ -1353,6 +1320,8 @@ function dayParamCondition(
 ): string | null {
   if (!isDayParam(value, paramTypes)) return null;
   switch (operator) {
+    case "equals":        return `${cmp} >= ${value} AND ${cmp} < ${nextDayRef(value)}`;
+    case "not_equals":    return `(${cmp} < ${value} OR ${cmp} >= ${nextDayRef(value)})`;
     case "greater_than":  return `${cmp} >= ${nextDayRef(value)}`;
     case "less_or_equal": return `${cmp} < ${nextDayRef(value)}`;
     default:              return null;
@@ -1385,27 +1354,18 @@ export function buildDistinctValuesSql(
   const col = quoteIdent(field, dialect);
   const where = [`WHERE ${col} IS NOT NULL`, ...narrowingLines].join("\n");
   const count = quoteIdent(SLICER_COUNT_COLUMN, dialect);
-  const sql = `SELECT ${col}, COUNT(*) AS ${count} FROM ${quoteTableRef(asTableRef(table), dialect)}`
+  const { head, from } = rowsFrom(table, dialect);
+  const sql = `SELECT ${col}, COUNT(*) AS ${count} FROM ${from}`
     + `\n${where}\nGROUP BY ${col}\nORDER BY ${col}`;
-  return limitClause(sql, rowLimit, dialect);
+  return head + limitClause(sql, rowLimit, dialect);
 }
 
-/** Resolve the dataSource's raw SQL text — visual-mode buildSql result falling
- *  through to generatedSql for cube queries, direct sql for sql/ai-sql mode,
- *  and generatedSql as last resort. `${paramName}` placeholders are preserved
- *  verbatim; the backend resolves them via JDBI named-parameter binding
- *  (QueriesService → DatabaseHelper.convertToJdbiParameters).
+/** The SQL of a data source: a question by clicks as the builder writes it (a cube's as the server wrote it), or the person's own.
+ *  `${paramName}` stands in it as it is: the server binds the value.
  *
- *  The one way from a data source to its SQL: `useWidgetData` runs it and
- *  `ExportDialog` publishes it. */
+ *  The one way from a data source to its SQL: the canvas runs it and Publish writes it down. */
 export function sqlForDataSource(ds: DataSource, options: BuildSqlOptions): string | null {
-  if (ds.mode === "visual" && ds.visualQuery) {
-    const built = buildSql(ds.visualQuery, options);
-    if (built) return built;
-    // buildSql returns "" for cube queries — fall through.
-  }
-  if ((ds.mode === "sql" || ds.mode === "ai-sql") && ds.sql) {
-    return ds.sql;
-  }
-  return ds.generatedSql || null;
+  if (ds.mode === "sql") return ds.sql || null;
+  // The builder writes nothing for a cube: the server wrote its SQL.
+  return (ds.mode === "visual" && ds.visualQuery && buildSql(ds.visualQuery, options)) || ds.generatedSql || null;
 }

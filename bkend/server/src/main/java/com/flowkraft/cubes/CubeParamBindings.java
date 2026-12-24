@@ -148,7 +148,7 @@ public final class CubeParamBindings {
 	 *
 	 * <p>The same narrowing the canvas chip does with {@code NUMBER_OPS}, {@code STRING_OPS},
 	 * {@code DATE_OPS} and {@code BOOLEAN_OPS}, on this side: a measure and a number take all nine,
-	 * a date takes the comparisons and the range but not a list, a yes/no takes only {@code =}, and
+	 * a date takes the comparisons and the range but not a list or a "not on", a yes/no takes only {@code =}, and
 	 * text takes the two equalities and the two lists — {@code >} on a country is not a question,
 	 * and PostgreSQL refuses it outright.
 	 *
@@ -164,7 +164,7 @@ public final class CubeParamBindings {
 		if (measure || "number".equals(declared))
 			return BINDABLE_QUERY;
 		if ("time".equals(declared))
-			return List.of("equals", "notEquals", "gt", "gte", "lt", "lte", "between");
+			return List.of("equals", "gt", "gte", "lt", "lte", "between");
 		if ("boolean".equals(declared))
 			return List.of("equals");
 		return List.of("equals", "notEquals", "in", "notIn");

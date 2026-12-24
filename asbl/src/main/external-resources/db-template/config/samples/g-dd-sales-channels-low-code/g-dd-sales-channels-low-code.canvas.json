@@ -71,11 +71,10 @@
                 "direction": "DESC"
               }
             ],
-            "limit": 500,
             "groupByNumericBuckets": {},
             "groupByBuckets": {}
           },
-          "generatedSql": "SELECT \"channel\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\", (100.0 * CAST(CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS DECIMAL(20,4)) / NULLIF(SUM(CAST(SUM(\"total_amount\") AS DECIMAL(31,4))) OVER (), 0)) AS \"total_amount_sum_pct\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND (${includeReturns} = TRUE OR \"status\" <> 'returned')\nGROUP BY \"channel\"\nORDER BY CASE WHEN CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 500",
+          "generatedSql": "SELECT \"channel\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\", (100.0 * CAST(CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS DECIMAL(20,4)) / NULLIF(SUM(CAST(SUM(\"total_amount\") AS DECIMAL(31,4))) OVER (), 0)) AS \"total_amount_sum_pct\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND (${includeReturns} = TRUE OR \"status\" <> 'returned')\nGROUP BY \"channel\"\nORDER BY CASE WHEN CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 10000",
           "rowsSql": "SELECT *\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND (${includeReturns} = TRUE OR \"status\" <> 'returned')\n  AND \"channel\" = ${__drill_channel}\nLIMIT 500",
           "rowsFields": [
             "channel"
@@ -186,11 +185,10 @@
                 "direction": "DESC"
               }
             ],
-            "limit": 500,
             "groupByNumericBuckets": {},
             "groupByBuckets": {}
           },
-          "generatedSql": "SELECT \"channel\", CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"total_amount_avg\", COUNT(\"order_id\") AS \"order_id_count\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND (${includeReturns} = TRUE OR \"status\" <> 'returned')\nGROUP BY \"channel\"\nORDER BY CASE WHEN CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC\nLIMIT 500",
+          "generatedSql": "SELECT \"channel\", CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"total_amount_avg\", COUNT(\"order_id\") AS \"order_id_count\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND (${includeReturns} = TRUE OR \"status\" <> 'returned')\nGROUP BY \"channel\"\nORDER BY CASE WHEN CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC\nLIMIT 10000",
           "rowsSql": "SELECT *\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND (${includeReturns} = TRUE OR \"status\" <> 'returned')\n  AND \"channel\" = ${__drill_channel}\nLIMIT 500",
           "rowsFields": [
             "channel"

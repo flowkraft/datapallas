@@ -2,9 +2,10 @@
 // its columns, its type and the settings in force (`widget-settings.ts`), always together. The canvas store writes the widget
 // these functions return, and nothing else decides any of it.
 import type { DataSource, VisualQuery, Widget, WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
+import { tableKey } from "./table-ref";
 import type { QueryResult, TableSchema } from "./types";
 import { bestType } from "./smart-defaults";
-import { factsOf, isAggregated, readTable, readWidgetData, visualQueryOf } from "./widget-data";
+import { factsOf, isAggregated, questionOf, readTable, readWidgetData, visualQueryOf } from "./widget-data";
 import {
   changesOwnSettings, chosen, columnsNotInData, drawsData, isPickedFromData, ownSettings, settingsForType, settle, withoutColumns, withPersonsChanges,
 } from "./widget-settings";
@@ -62,10 +63,8 @@ const unlessSame = <T,>(before: T, now: T): T => (JSON.stringify(before) === JSO
 /** The widget as its data makes it: its columns, the type that suits them best while the data picks it, and the settings
  *  in force (`widget-settings.ts`). `currency`: the one the canvas is in, for money that names none. */
 export function settled(widget: Widget, result: QueryResult | null, table: TableSchema | null, currency?: string): Widget {
-  // A slicer offers the columns of its table; the other types draw the answer to a question.
-  const data = widget.type === "slicer"
-    ? table && readTable(table)
-    : readWidgetData(result, widget.dataSource, table);
+  // A slicer offers the columns of its table; the other types draw the answer to a question, and so does a slicer with its own SQL.
+  const data = widget.type === "slicer" && table ? readTable(table) : readWidgetData(result, questionOf(widget), table);
   let next: Widget = data
     ? { ...widget, columns: unlessSame(widget.columns, data.columns), shape: unlessSame(widget.shape, data.shape) }
     : widget;
@@ -77,11 +76,16 @@ export function settled(widget: Widget, result: QueryResult | null, table: Table
   return { ...next, displayConfig: settle(next.type, next.displayConfig, facts, widget.columns, currency) };
 }
 
-/** True when a widget asks another table or cube than before, or its first one. The same rows asked in SQL are not another table. */
+/** True when a widget asks another table or cube than before, or its first one. A person's own SQL about the same table, and clicks on
+ *  the answer of that SQL, are the same data asked otherwise. */
 function asksAnother(before: DataSource | null, after: DataSource): boolean {
-  const [a, b] = [visualQueryOf(before), visualQueryOf(after)];
+  const now = visualQueryOf(after);
+  if (!now) return false;
+  if (!before) return true;
   const source = (q: VisualQuery) => [q.kind ?? "table", q.table, q.tableSchema, q.cubeId, q.cubeName].join("\u0000");
-  return b !== undefined && (before === null || (a !== undefined && source(a) !== source(b)));
+  // Beside SQL or a script: the last question by clicks.
+  if (before.visualQuery && source(before.visualQuery) === source(now)) return false;
+  return before.mode === "visual" || !(now.from || before.tables?.includes(tableKey(now.table, now.tableSchema)));
 }
 
 /** A person picks how the widget shows its data: it is that type from now on, whatever the data does. */
@@ -93,7 +97,11 @@ export function pickedType(widget: Widget, type: WidgetType, result: QueryResult
 /** The widget with another question. One that asks another table takes the column picks away with it, and nothing is known of
  *  its data until its rows arrive (`isAnother`). */
 export function asked(widget: Widget, dataSource: DataSource, tableOf: (ds: DataSource) => TableSchema | null): { widget: Widget; isAnother: boolean } {
-  if (!asksAnother(widget.dataSource, dataSource)) return { widget: { ...widget, dataSource }, isAnother: false };
+  if (!asksAnother(widget.dataSource, dataSource)) {
+    // The columns of a slicer are known without asking.
+    const same = { ...widget, dataSource };
+    return { widget: widget.type === "slicer" && dataSource.mode === "visual" ? settled(same, null, tableOf(dataSource)) : same, isAnother: false };
+  }
   forgetFormer(widget.id);
   const bare = { ...widget, dataSource, columns: null, shape: null, displayConfig: withoutColumns(widget.displayConfig) };
   return { widget: settled(bare, null, tableOf(dataSource)), isAnother: true };
@@ -104,7 +112,7 @@ export function setByPerson(widget: Widget, config: WidgetDisplayConfig, result:
   const own = withPersonsChanges(widget.displayConfig, config);
   // Who sets up how something is drawn has chosen what it is drawn as. The rows of a table, before any question is
   // asked of them, are only being looked at.
-  const isTypeTheirs = changesOwnSettings(widget.type, widget.displayConfig, config) && isAggregated(widget.dataSource) !== false;
+  const isTypeTheirs = changesOwnSettings(widget.type, widget.displayConfig, config) && isAggregated(visualQueryOf(widget.dataSource)) !== false;
   return { ...widget, displayConfig: settle(widget.type, isTypeTheirs ? chosen(own, TYPE) : own, factsOf(widget, result), null, currency) };
 }
 

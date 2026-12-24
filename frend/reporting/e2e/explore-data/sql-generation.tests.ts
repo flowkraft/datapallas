@@ -45,7 +45,6 @@ import {
 import {
   ALL_OPERATOR_LISTS,
   BOOLEAN_OPS,
-  FILTER_MATCHES,
   DATE_OPS,
   NO_VALUE_OPS,
   NUMBER_OPS,
@@ -53,8 +52,6 @@ import {
   cubeQueryOperator,
   PARAM_BINDABLE_OPS,
   STRING_OPS,
-  matchesAnyFilter,
-  type FilterMatch,
   type OperatorDef,
 } from "@/lib/explore-data/filter-operators";
 import {
@@ -64,8 +61,6 @@ import {
   HAVING_OP_VALUES,
   MOVING_AVERAGE_BUCKETS,
   RUNNING_TOTAL_AGGREGATIONS,
-  RUNNING_TOTAL_LABEL,
-  SHARE_LABEL,
   isCompleteCondition,
 } from "@/lib/explore-data/aggregations";
 import {
@@ -116,6 +111,7 @@ import * as fs from "fs";
 import * as path from "path";
 
 import { buildAiPrompt, vendorNameFor } from "@/lib/explore-data/ai-prompt-builder";
+import { readingsOf } from "@/lib/explore-data/question-steps";
 
 import {
   buildAgoraCaseSql,
@@ -1199,7 +1195,7 @@ describe("ANSI — every filter operator the Filter step offers", () => {
         expect(written).withContext(`${list.name} | ${vendor}`).not.toContain("!=");
       }
     }
-    expect(STRING_OPS.find((op) => op.value === "not_equals")?.label).toBe("!=");
+    expect(STRING_OPS.find((op) => op.value === "not_equals")?.label).toBe("is not");
   });
 
   it("compares a date column through dateExpr, against the vendor's own date literals", () => {
@@ -1798,15 +1794,15 @@ describe("ANSI — how many rows a question asks for", () => {
 
 // ─── Block 16: the user's own SQL is sent verbatim (T10) ────────────────────
 //
-// In SQL and AI-SQL mode the text is the user's - typed by a person, or written
+// In SQL mode the text is the user's - typed by a person, or written
 // by the AI for the database it was told about. Nothing here rewrites it, and
 // nothing may: a generator that "helped" would turn working vendor SQL into
 // something the database has never heard of. The nine databases then run this
 // same text in group D of the Agora cases.
 describe("ANSI — the user's own SQL is sent verbatim", () => {
 
-  const sent = (mode: "sql" | "ai-sql", sql: string, vendor: string): string | null =>
-    sqlForDataSource({ mode, sql } as never, { connectionType: vendor });
+  const sent = (sql: string, vendor: string): string | null =>
+    sqlForDataSource({ mode: "sql", sql } as never, { connectionType: vendor });
 
   const TEXTS: [string, string][] = [
     ["a dashboard parameter", "SELECT *\nFROM t\nWHERE d <= ${to}"],
@@ -1821,29 +1817,23 @@ describe("ANSI — the user's own SQL is sent verbatim", () => {
     ["a comment and trailing whitespace", "-- the user's own note\nSELECT 1  \n"],
   ];
 
-  for (const mode of ["sql", "ai-sql"] as const) {
-    for (const [what, text] of TEXTS) {
-      it(`ANSI — ${mode} mode sends ${what} byte for byte, on every vendor`, () => {
-        for (const vendor of EVERY_VENDOR) {
-          expect(sent(mode, text, vendor)).withContext(`${vendor} / ${mode}`).toBe(text);
-        }
-      });
-    }
+  for (const [what, text] of TEXTS) {
+    it(`ANSI — ${what} is sent byte for byte, on every vendor`, () => {
+      for (const vendor of EVERY_VENDOR) expect(sent(text, vendor)).withContext(vendor).toBe(text);
+    });
   }
 
   it("ANSI — the text is the same on all nine vendors, so no vendor branch can reach it", () => {
     const text = "SELECT * FROM cube_demo.crm_deals OFFSET 2 ROWS FETCH NEXT 2 ROWS ONLY";
-    const answers = new Set(EVERY_VENDOR.map((vendor) => sent("sql", text, vendor)));
+    const answers = new Set(EVERY_VENDOR.map((vendor) => sent(text, vendor)));
     expect(answers.size).toBe(1);
     expect([...answers][0]).toBe(text);
   });
 
-  it("ANSI — an empty SQL text falls through to the generated SQL, and nothing else does", () => {
-    // The only case where the mode's own text is not what is sent: there is none.
-    expect(sqlForDataSource(
-      { mode: "sql", sql: "", generatedSql: "SELECT 1" } as never, { connectionType: "duckdb" })).toBe("SELECT 1");
-    expect(sqlForDataSource(
-      { mode: "ai-sql", sql: "SELECT 2", generatedSql: "SELECT 1" } as never, { connectionType: "duckdb" })).toBe("SELECT 2");
+  it("ANSI — the text is what is sent, and never the SQL of the question by clicks before it", () => {
+    const both = { mode: "sql", sql: "SELECT 2", generatedSql: "SELECT 1" } as never;
+    expect(sqlForDataSource(both, { connectionType: "duckdb" })).toBe("SELECT 2");
+    expect(sqlForDataSource({ mode: "sql", sql: "", generatedSql: "SELECT 1" } as never, { connectionType: "duckdb" })).toBeNull();
   });
 });
 
@@ -2836,131 +2826,6 @@ describe("ANSI — a condition on an aggregate (HAVING)", () => {
   });
 });
 
-// ── 25 ───────────────────────────────────────────────────────────────
-
-describe("ANSI — matching all the filters or any one of them", () => {
-
-  /** "Closed Won, or anything above 50000" - one question the AND join cannot
-   *  ask, because almost no row is both. */
-  const two = (filterMatch?: FilterMatch) => query({
-    filters: [
-      { column: "title", operator: "equals", value: "Acme" },
-      { column: "amount", operator: "greater_than", value: "50000" },
-    ],
-    ...(filterMatch === undefined ? {} : { filterMatch }),
-  } as Partial<VisualQuery>);
-
-  it("writes one text on every vendor", () => {
-    expect(oneAnsiTextFor(two("any")).length).toBeGreaterThan(0);
-  });
-
-  it("joins the conditions with OR inside one pair of brackets", () => {
-    expect(oneAnsiTextFor(two("any"))).toContain("WHERE (title = 'Acme'\n  OR amount > 50000)");
-  });
-
-  it("still joins them with AND, and writes no brackets, when matching all", () => {
-    const all = oneAnsiTextFor(two("all"));
-    expect(all).toContain("WHERE title = 'Acme'\n  AND amount > 50000");
-    expect(all).not.toContain("OR ");
-  });
-
-  it("means `all` when the query says nothing (every canvas saved until now)", () => {
-    expect(oneAnsiTextFor(two(undefined))).toBe(oneAnsiTextFor(two("all")));
-    expect(matchesAnyFilter(undefined)).toBe(false);
-    expect(matchesAnyFilter(null)).toBe(false);
-  });
-
-  it("offers exactly the two ways the generator knows", () => {
-    // The dropdown and the generator are one list: a third entry offered here
-    // would silently generate the SQL of `all`.
-    expect(FILTER_MATCHES.map((m) => m.value)).toEqual(["all", "any"]);
-    for (const match of FILTER_MATCHES) {
-      expect(matchesAnyFilter(match.value)).withContext(match.value).toBe(match.value === "any");
-      expect(oneAnsiTextFor(two(match.value)))
-        .withContext(match.value).toContain(match.value === "any" ? "OR " : "AND ");
-    }
-  });
-
-  it("writes no brackets and no OR for a single condition", () => {
-    const one = oneAnsiTextFor(query({
-      filters: [{ column: "amount", operator: "greater_than", value: "50000" }],
-      filterMatch: "any",
-    } as Partial<VisualQuery>));
-    expect(one).toContain("WHERE amount > 50000");
-    expect(one).not.toContain("WHERE (");
-    expect(one).not.toContain("OR ");
-  });
-
-  it("keeps the whole set inside the brackets, however many conditions there are", () => {
-    const three = oneAnsiTextFor(query({
-      filters: [
-        { column: "title", operator: "equals", value: "Acme" },
-        { column: "amount", operator: "greater_than", value: "50000" },
-        { column: "closed_on", operator: "is_null", value: "" },
-      ],
-      filterMatch: "any",
-    } as Partial<VisualQuery>));
-    const where = three.split("\nWHERE ")[1];
-    expect(where.startsWith("(")).toBe(true);
-    expect(where.trimEnd().endsWith(")")).toBe(true);
-    expect(where.split("\n  OR ").length).toBe(3);
-  });
-
-  it("stands where a WHERE always stands, before the GROUP BY", () => {
-    const ansi = oneAnsiTextFor(query({
-      filters: [
-        { column: "title", operator: "equals", value: "Acme" },
-        { column: "amount", operator: "greater_than", value: "50000" },
-      ],
-      filterMatch: "any",
-      groupBy: ["stage"],
-      summarize: [{ aggregation: "COUNT", field: "*" }],
-    } as Partial<VisualQuery>));
-    expect(ansi.indexOf("WHERE (")).toBeLessThan(ansi.indexOf("GROUP BY"));
-  });
-
-  it("drops a filter that is not applied instead of writing the `1=1` of an AND", () => {
-    // `1=1` is the harmless filler of a set joined with AND and the exact
-    // opposite in one joined with OR: `1=1 OR amount > 50000` answers the whole
-    // table, so an empty IN list would quietly undo every other condition.
-    const withEmptyList = (filterMatch: string) => query({
-      filters: [
-        { column: "title", operator: "in", value: "" },
-        { column: "amount", operator: "greater_than", value: "50000" },
-      ],
-      filterMatch,
-    } as Partial<VisualQuery>);
-    const any = oneAnsiTextFor(withEmptyList("any"));
-    expect(any).toContain("WHERE amount > 50000");
-    expect(any).not.toContain("1=1");
-    expect(any).not.toContain("OR ");
-    // Matching all keeps the filler it always wrote.
-    expect(oneAnsiTextFor(withEmptyList("all"))).toContain("WHERE 1=1\n  AND amount > 50000");
-  });
-
-  it("writes no WHERE at all when not one of the conditions is applied", () => {
-    const ansi = oneAnsiTextFor(query({
-      filters: [
-        { column: "title", operator: "in", value: "" },
-        { column: "amount", operator: "greater_than", value: "" },
-      ],
-      filterMatch: "any",
-    } as Partial<VisualQuery>));
-    expect(ansi).not.toContain("WHERE");
-    expect(ansi).not.toContain("1=1");
-  });
-
-  it("leaves a half-typed value box out of the set, as it always did", () => {
-    expect(oneAnsiTextFor(query({
-      filters: [
-        { column: "title", operator: "equals", value: "Acme" },
-        { column: "amount", operator: "greater_than", value: "" },
-      ],
-      filterMatch: "any",
-    } as Partial<VisualQuery>))).toContain("WHERE title = 'Acme'");
-  });
-});
-
 // ── 26 ───────────────────────────────────────────────────────────────
 
 describe("ANSI — grouping with nothing to summarize (SELECT DISTINCT)", () => {
@@ -3274,7 +3139,7 @@ describe("ANSI — an aggregate read as a % of the whole result", () => {
   });
 
   it("offers the option under the one label the step shows", () => {
-    expect(SHARE_LABEL).toBe("% of total");
+    expect(readingsOf({ aggregation: "SUM", field: "amount" }, true, false).map((r) => r.label)).toContain("% of the total");
   });
 
   it("changes nothing for an aggregate that is not read as a share", () => {
@@ -3394,7 +3259,7 @@ describe("ANSI — an aggregate accumulated up to this bucket (running total)", 
   });
 
   it("offers the option under the one label the step shows", () => {
-    expect(RUNNING_TOTAL_LABEL).toBe("running total");
+    expect(readingsOf({ aggregation: "SUM", field: "amount" }, true, true).map((r) => r.label)).toContain("running total");
   });
 
   it("changes nothing for an aggregate that is not accumulated", () => {
@@ -3825,18 +3690,16 @@ describe("ANSI — a column compared with another column, and an OR group (#10)"
     expect(ansi).not.toContain(" OR ");
   });
 
-  it("ignores the joins when the query matches any filter (all OR already), and on the first row", () => {
-    const any = oneAnsiTextFor(query({
-      filterMatch: "any",
-      filters: [
-        { column: "amount", operator: "greater_than", value: "100", join: "or" },
-        { column: "qty", operator: "less_than", value: "5", join: "or" },
-      ],
-    } as Partial<VisualQuery>));
-    expect(any).toContain("WHERE (amount > 100\n  OR qty < 5)");
+  it("ignores the join of the first row", () => {
     expect(oneAnsiTextFor(query({
       filters: [{ column: "amount", operator: "greater_than", value: "100", join: "or" }],
     } as Partial<VisualQuery>))).toContain("WHERE amount > 100");
+  });
+
+  it("keeps a value of a list that holds a comma in one piece", () => {
+    expect(oneAnsiTextFor(query({
+      filters: [{ column: "title", operator: "in", value: '"Smith, Jones", Brown' }],
+    } as Partial<VisualQuery>))).toContain("title IN ('Smith, Jones', 'Brown')");
   });
 
   it("changes nothing for filters that have neither (every canvas saved until now)", () => {

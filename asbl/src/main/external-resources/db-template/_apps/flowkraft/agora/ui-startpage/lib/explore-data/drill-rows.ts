@@ -14,6 +14,7 @@
  * rows query, and a click on it does what it always did.
  */
 import type { VisualQuery } from "@/lib/stores/canvas-store";
+import { columnShownAs } from "./sql-builder";
 import type { SqlLiteralKind } from "./sql-dialects";
 
 /**
@@ -34,8 +35,8 @@ export function drillParamName(column: string): string {
 }
 
 /**
- * The group columns a click on this query names, in the order it groups by them; none when the
- * query cannot be drilled (see the file comment).
+ * The group columns a click on this query names, as its answer calls them, in the order it groups by
+ * them; none when the query cannot be drilled (see the file comment).
  */
 export function drillFieldsOf(
   query: VisualQuery | null | undefined,
@@ -48,10 +49,10 @@ export function drillFieldsOf(
     if (query.groupByBuckets?.[column] || query.groupByNumericBuckets?.[column]) return [];
     if (computed.has(column)) return [];
     // The published tile names its group columns in one attribute, separated by commas.
-    if (column.includes(",")) return [];
+    if (columnShownAs(query, column).includes(",")) return [];
     if ((columnKinds?.get(column) ?? "string") !== "string") return [];
   }
-  return [...query.groupBy];
+  return query.groupBy.map((column) => columnShownAs(query, column));
 }
 
 /** The same question without its aggregation: the table's rows, under the query's own filters. */
@@ -69,8 +70,10 @@ export function rowsQueryOf(query: VisualQuery): VisualQuery {
 }
 
 /** One condition per group column, bound to the value clicked; AND-ed after the query's own. */
-export function drillFiltersOf(fields: readonly string[]): { column: string; operator: string; value: string }[] {
-  return fields.map((column) => ({ column, operator: "equals", value: "${" + drillParamName(column) + "}" }));
+export function drillFiltersOf(query: VisualQuery, fields: readonly string[]): { column: string; operator: string; value: string }[] {
+  return fields.map((name) => ({
+    column: query.groupBy.find((column) => columnShownAs(query, column) === name) ?? name, operator: "equals", value: "${" + drillParamName(name) + "}",
+  }));
 }
 
 /** The parameters a click sends: each group column's value, as text. */

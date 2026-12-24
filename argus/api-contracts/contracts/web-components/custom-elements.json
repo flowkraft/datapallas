@@ -2747,6 +2747,9 @@
               "fieldName": "apiBaseUrl"
             },
             {
+              "name": "component-id"
+            },
+            {
               "name": "embed-token",
               "fieldName": "embedToken"
             },
@@ -2777,6 +2780,9 @@
             {
               "name": "report-id",
               "fieldName": "reportId"
+            },
+            {
+              "name": "report-params"
             },
             {
               "name": "reportid",

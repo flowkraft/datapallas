@@ -31,7 +31,7 @@ function visualQueryOf(table: string, q: Json): Json {
   out.summarize = (q.summarize ?? []).map((a: Json) => ({ aggregation: a.aggregation, field: a.field, ...(a.share ? { share: true } : {}) }));
   out.groupBy = q.groupBy ?? [];
   out.sort = q.sort ?? [];
-  out.limit = q.limit ?? 500;
+  if (q.limit !== undefined) out.limit = q.limit;
   if (q.buckets) out.groupByBuckets = q.buckets;
   if (q.computed) out.computed = q.computed;
   return out;
@@ -88,7 +88,8 @@ function check(recipe: Recipe, canvas: Json): void {
       case 'visualQuery': {
         const vq = widgets[n].dataSource?.visualQuery ?? {};
         const want = visualQueryOf(`${vq.tableSchema}.${vq.table}`, step.query);
-        const have = Object.fromEntries(Object.entries(vq));
+        const { columns, ...have } = vq;
+        if ((step.query.leaveOut ?? []).some((c) => (columns ?? [step.query.leaveOut![0]]).includes(c))) fail(id, `${widgets[n].id}: columns ${JSON.stringify(columns)}`);
         if (!same(want, have)) fail(id, `${widgets[n].id}: visual query\n    recipe ${JSON.stringify(want)}\n    canvas ${JSON.stringify(have)}`);
         break;
       }
@@ -96,8 +97,8 @@ function check(recipe: Recipe, canvas: Json): void {
         const cs = widgets[n].dataSource.visualQuery.cubeSelection;
         const c = step.cube;
         const want = {
-          dimensions: c.dimensions, measures: c.measures, segments: c.segments ?? [], filters: c.filters ?? [],
-          granularities: c.granularities ?? {}, order: c.order ?? [], limit: c.limit ?? null, paramBindings: c.bindings ?? [],
+          dimensions: c.dimensions, measures: c.measures, segments: c.segments ?? [], filters: [],
+          granularities: c.granularities ?? {}, order: c.order ? [c.order] : [], limit: c.limit ?? null, paramBindings: c.bindings ?? [],
         };
         if (!same(want, cs)) fail(id, `${widgets[n].id}: cube selection\n    recipe ${JSON.stringify(want)}\n    canvas ${JSON.stringify(cs)}`);
         break;

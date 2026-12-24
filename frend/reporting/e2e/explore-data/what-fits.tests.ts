@@ -4,7 +4,7 @@
 
 import type { TimeBucket, VisualQuery, WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
 import type { ColumnSchema, TableSchema } from "@/lib/explore-data/types";
-import type { WidgetFacts } from "@/lib/explore-data/widget-data";
+import { factsOf, type WidgetFacts } from "@/lib/explore-data/widget-data";
 import {
   bestChart, bestType, CHART_KINDS, DATA_TYPES, drawsRows, misfitOf, namesOfBoxes, needsQuestion, numbersFor, whatChartLacks, whatItLacks,
 } from "@/lib/explore-data/smart-defaults";
@@ -282,6 +282,13 @@ describe("WHAT FITS — the rows of a table have no answer yet", () => {
     const offers = DATA_TYPES.filter((type) => needsQuestion(type, settle(type, {}, raw), raw));
     expect(offers).toEqual(["chart", "value", "pivot", "trend", "gauge", "progress", "map", "sankey"]);
     expect(CHART_KINDS.filter((kind) => !needsQuestion("chart", chart(kind), raw))).toEqual(["scatter", "bubble", "boxplot"]);
+  });
+  it("rows a person's own SQL lists are drawn as they come, also where clicks could ask for the same", () => {
+    const { columns, shape, rows } = raw;
+    const asks: VisualQuery = { table: "sales", filters: [], summarize: [], groupBy: [], sort: [] };
+    const listed = factsOf({ columns, shape, dataSource: { mode: "sql", sql: "SELECT * FROM sales" }, asks }, answer(rows))!;
+    for (const type of DATA_TYPES) expect(needsQuestion(type, settle(type, {}, listed), listed)).withContext(type).toBe(false);
+    expect((settle("pivot", {}, listed).dslConfig as { rows?: string[] }).rows?.length).withContext("the pivot sums them itself").toBeGreaterThan(0);
   });
   it("an answer needs none", () => {
     for (const type of DATA_TYPES) expect(needsQuestion(type, {}, byRegion)).withContext(type).toBe(false);

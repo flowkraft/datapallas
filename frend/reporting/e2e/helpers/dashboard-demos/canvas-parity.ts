@@ -31,6 +31,7 @@
 //     trend or sankey.
 //   A gauge `min` of 0: the box shows 0, and typing 0 over 0 writes nothing.
 //   The panel's three default gauge bands, when the shipped gauge has none of its own.
+//   What is kept beside a question: SQL or a script the widget had before, one not finished yet, the tables the SQL reads.
 //   A cube dimension's grain: `OrderDate.month` and `OrderDate` + `granularities` say one thing.
 //   `ASC` / `DESC` in the builder's SQL: its case is not a choice.
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -111,6 +112,8 @@ function normalizeDataSource(ds: Json | null | undefined): Json | null {
   if (ds.mode === 'sql') return stripUndefined({ mode: 'sql', sql: collapse(ds.sql) });
   if (ds.mode === 'script') return stripUndefined({ mode: 'script', script: String(ds.script).replace(/\r\n/g, '\n').trim() });
   const out: Json = { ...ds };
+  // Kept beside the question: SQL or a script the widget had before, one that is not finished, and the tables a query reads.
+  for (const k of ['draft', 'kept', 'tables']) delete out[k];
   if (out.generatedSql !== undefined) out.generatedSql = upperDirection(collapse(out.generatedSql));
   // A Visual query is read by its `generatedSql`; the `sql` next to it is that text, run.
   delete out.sql;

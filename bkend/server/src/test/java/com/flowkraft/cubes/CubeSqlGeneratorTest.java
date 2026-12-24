@@ -2225,6 +2225,36 @@ class CubeSqlGeneratorTest {
 			assertEquals("2024-07-01", range.getParams().get("cf2").toString(),
 					"The upper end is the day after, on " + vendor);
 
+			// A day is the whole day in every comparison, as it is for a table: the column may hold
+			// the hours, and "up to 30 June" includes that afternoon.
+			String at = oneLine(dateExpr);
+			for (List<String> one : List.of(
+					List.of("equals", "(" + at + " >= :cf1 AND " + at + " < :cf2)", "2024-06-30", "2024-07-01"),
+					List.of("notEquals", "(" + at + " < :cf1 OR " + at + " >= :cf2)", "2024-06-30", "2024-07-01"),
+					List.of("gt", at + " >= :cf1", "2024-07-01"),
+					List.of("gte", at + " >= :cf1", "2024-06-30"),
+					List.of("lt", at + " < :cf1", "2024-06-30"),
+					List.of("lte", at + " < :cf1", "2024-07-01"))) {
+				CubeQuery day = CubeSqlGenerator.buildQuery(cube,
+						request("dimensions", List.of("ShipCountry"), "measures", List.of("Revenue"),
+								"filters", List.of(filter("OrderDate", one.get(0), "2024-06-30"))),
+						vendor);
+				assertTrue(oneLine(day.getSql()).contains(one.get(1)),
+						one.get(0) + " a day, on " + vendor + ":\n" + day.getSql());
+				assertEquals(one.subList(2, one.size()),
+						day.getParams().values().stream().map(Object::toString).toList(),
+						one.get(0) + " a day, on " + vendor);
+			}
+
+			// A date with an hour is that moment, and a name is whatever it will be.
+			CubeQuery moment = CubeSqlGenerator.buildQuery(cube,
+					request("dimensions", List.of("ShipCountry"), "measures", List.of("Revenue"),
+							"filters", List.of(filter("OrderDate", "between", "2024-01-01", "2024-06-30 18:00:00"),
+									filter("OrderDate", "lt", "${to__next_day}"))),
+					vendor);
+			assertTrue(oneLine(moment.getSql()).contains(at + " <= :cf2) AND " + at + " < ${to__next_day}"),
+					"A moment, on " + vendor + ":\n" + moment.getSql());
+
 			// One end may be left open.
 			CubeQuery open = CubeSqlGenerator.buildQuery(cube,
 					request("dimensions", List.of("ShipCountry"), "measures", List.of("Revenue"),

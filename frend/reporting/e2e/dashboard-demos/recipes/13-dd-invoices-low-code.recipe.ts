@@ -227,8 +227,6 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
         dimensions: ['IssuedAt', 'Status'],
         measures: ['Billed'],
         granularities: { IssuedAt: 'month' },
-        order: [{ member: 'IssuedAt', dir: 'asc' }, { member: 'Status', dir: 'asc' }],
-        limit: 500,
         bindings: [
           { param: 'issuedFrom', paramTo: 'issuedTo', member: 'IssuedAt', operator: 'between' },
           { param: 'status', member: 'Status', operator: 'in' },
@@ -339,7 +337,7 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
       cube: {
         dimensions: ['Customer'],
         measures: ['Billed'],
-        order: [{ member: 'Billed', dir: 'desc' }],
+        order: { member: 'Billed', dir: 'desc' },
         limit: 10,
         bindings: [
           { param: 'issuedFrom', paramTo: 'issuedTo', member: 'IssuedAt', operator: 'between' },

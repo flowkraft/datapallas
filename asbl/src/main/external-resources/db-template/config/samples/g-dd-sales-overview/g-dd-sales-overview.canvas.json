@@ -310,12 +310,11 @@
                 "direction": "ASC"
               }
             ],
-            "limit": 500,
             "groupByBuckets": {
               "order_ts": "month"
             }
           },
-          "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"order_ts\", '%Y-%m') AS \"order_ts\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\n  FROM \"dash_demo\".\"orders\"\n  WHERE \"status\" <> 'cancelled'\n    AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n    AND \"country_code\" = ${country}\n    AND \"channel\" IN (${channel})\n  GROUP BY strftime(\"order_ts\", '%Y-%m')\n) grouped_rows\nORDER BY CASE WHEN \"order_ts\" IS NULL THEN 1 ELSE 0 END, \"order_ts\" ASC\nLIMIT 500"
+          "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"order_ts\", '%Y-%m') AS \"order_ts\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\n  FROM \"dash_demo\".\"orders\"\n  WHERE \"status\" <> 'cancelled'\n    AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n    AND \"country_code\" = ${country}\n    AND \"channel\" IN (${channel})\n  GROUP BY strftime(\"order_ts\", '%Y-%m')\n) grouped_rows\nORDER BY CASE WHEN \"order_ts\" IS NULL THEN 1 ELSE 0 END, \"order_ts\" ASC\nLIMIT 10000"
         },
         "displayConfig": {
           "widgetTitle": "Revenue per month",
@@ -494,10 +493,9 @@
                 "column": "total_amount_sum",
                 "direction": "DESC"
               }
-            ],
-            "limit": 500
+            ]
           },
-          "generatedSql": "SELECT \"country_code\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nGROUP BY \"country_code\"\nORDER BY CASE WHEN CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 500"
+          "generatedSql": "SELECT \"country_code\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nGROUP BY \"country_code\"\nORDER BY CASE WHEN CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 10000"
         },
         "displayConfig": {
           "widgetTitle": "Revenue by country",

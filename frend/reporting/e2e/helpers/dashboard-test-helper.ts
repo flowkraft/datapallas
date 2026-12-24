@@ -238,18 +238,10 @@ function slugify(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 }
 
-/**
- * One property of a slicer, from the canonical DSL Map the canvas writes it in, falling
- * back to the flat key older canvases used. Mirrors `ScriptAssembler.slicerField` and
- * `slicerLabel`: a slicer whose field is read from the wrong place is published under
- * `slicer_<id>` and not `slicer_<field>_<id>`, so nothing finds it.
- */
-function slicerDsl(dc: Record<string, unknown>, key: string, legacyKey: string): string {
-  const dsl = dc.dslConfig as Record<string, unknown> | undefined;
-  const fromDsl = dsl?.[key];
-  if (typeof fromDsl === 'string' && fromDsl.trim()) return fromDsl;
-  const legacy = dc[legacyKey];
-  return typeof legacy === 'string' ? legacy : '';
+/** One property of a slicer. Mirrors `ScriptAssembler.slicerField` and `slicerLabel`. */
+function slicerDsl(dc: Record<string, unknown>, key: string): string {
+  const value = (dc.dslConfig as Record<string, unknown> | undefined)?.[key];
+  return typeof value === 'string' ? value : '';
 }
 
 function inferSemanticSlug(type: string, w: WidgetState): string {
@@ -259,7 +251,7 @@ function inferSemanticSlug(type: string, w: WidgetState): string {
   switch (type) {
     case 'value':       raw = (dc.field as string) ?? ''; break;
     case 'tabulator':   raw = w.dataSource?.visualQuery?.table ?? ''; break;
-    case 'slicer': raw = slicerDsl(dc, 'field', 'filterField'); break;
+    case 'slicer': raw = slicerDsl(dc, 'field'); break;
     case 'gauge':       raw = (dc.field as string) ?? ''; break;
     case 'trend':       raw = (dc.dateField as string) ?? ''; break;
     case 'sankey':      raw = (dc.sourceField as string) ?? ''; break;
@@ -269,7 +261,7 @@ function inferSemanticSlug(type: string, w: WidgetState): string {
   let label = '';
   switch (type) {
     case 'value':       label = (dc.widgetTitle     as string) ?? ''; break;
-    case 'slicer': label = slicerDsl(dc, 'label', 'slicerLabel'); break;
+    case 'slicer': label = slicerDsl(dc, 'label'); break;
     case 'gauge':       label = (dc.widgetTitle     as string) ?? ''; break;
     case 'trend':       label = (dc.widgetTitle     as string) ?? ''; break;
   }

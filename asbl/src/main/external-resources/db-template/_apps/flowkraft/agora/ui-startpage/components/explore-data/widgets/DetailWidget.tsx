@@ -7,7 +7,7 @@ import { useRbElementReady } from "./useRbElementReady";
 import { useRbElement } from "./useCrossFilter";
 import { useColumnEvents } from "./useColumnEvents";
 import { rowLimitOf } from "@/lib/explore-data/sql-builder";
-import { visualQueryOf } from "@/lib/explore-data/widget-data";
+import { questionOf } from "@/lib/explore-data/widget-data";
 import { recordDrawnWith } from "@/lib/explore-data/column-settings";
 import { WidgetBody } from "./WidgetBody";
 
@@ -26,7 +26,7 @@ export function DetailWidget({ widgetId }: DetailWidgetProps) {
   useColumnEvents(el, widgetId);
 
   const displayConfig = widget?.displayConfig;
-  const query = visualQueryOf(widget?.dataSource);
+  const query = questionOf(widget);
   const options = useMemo(() => recordDrawnWith(displayConfig, query), [displayConfig, query]);
   const rowLimit = query && query.kind !== "cube" ? rowLimitOf(query) : 0;
   const data = result?.data;

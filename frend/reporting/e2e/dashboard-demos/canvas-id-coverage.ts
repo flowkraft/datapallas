@@ -83,8 +83,6 @@ const APPENDED_FROM = ['helpers/explore-data-test-helper.ts', '// ── Display
  * They are rows of the table, marked as exceptions, not holes: no test-only trigger is invented for them.
  */
 const NO_USER_PATH = new Map<string, string>([
-  ['btnAddElement', 'AddElementMenu.tsx is imported by nothing: it is never rendered (the live path is btnAddElement-<type> in the Elements tab)'],
-  ['overlayAddElementMenu', 'AddElementMenu.tsx is imported by nothing: it is never rendered'],
   ['btnRemoveSelection-*', 'the selection bar belongs to the Slicer, which the Elements tab no longer offers'],
   ['btnClearSelections', 'the selection bar belongs to the Slicer, which the Elements tab no longer offers'],
   ['btnRetryWidget-*', 'shown only after a widget crashes, and no user action crashes one (a test-only trigger is not invented)'],

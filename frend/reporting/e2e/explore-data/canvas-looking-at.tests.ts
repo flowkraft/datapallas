@@ -2,8 +2,8 @@
 // no app, no server, no browser.
 import { canvasAbout, queryTookMs, type CanvasView } from '@/lib/explore-data/canvas-door';
 
-const sql = { mode: 'sql' };
-const orders = { mode: 'visual', visualQuery: { table: 'orders', tableSchema: 'public' } };
+const sql = { mode: 'sql' as const };
+const orders = { mode: 'visual' as const, visualQuery: { table: 'orders', tableSchema: 'public', filters: [], summarize: [], groupBy: [], sort: [] } };
 const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ month: `2024-${String(i + 1).padStart(2, '0')}`, revenue: 1000 + i }));
 
 const canvas = (more: Partial<CanvasView> = {}): CanvasView => ({
@@ -30,8 +30,8 @@ describe("WHAT ATHENA IS TOLD — the canvas on the screen", () => {
       'The canvas: "Sales overview" (id c1), connection northwind, 4 widgets',
       'The widgets, top to bottom, and what each shows now:',
       '- w1 (chart "Revenue by month", table public.orders): 12 rows',
-      '- w3 (value, sql data source): loading',
-      '- w2 (tabulator, sql data source): error: ERROR: column "custid" does not exist',
+      '- w3 (value, its own SQL): loading',
+      '- w2 (tabulator, its own SQL): error: ERROR: column "custid" does not exist',
       '- w4 (text)',
     ]);
   });
@@ -40,9 +40,9 @@ describe("WHAT ATHENA IS TOLD — the canvas on the screen", () => {
     const text = canvasAbout(canvas({ selectedWidgetId: 'w1' }));
     expect(text.split('\n').slice(-1)[0]).toBe('The selected widget: w1 (chart "Revenue by month", table public.orders)');
     for (const value of ['2024-01', '1000', '1011', 'month | revenue']) expect(text).not.toContain(value);
-    expect(canvasAbout(canvas({ selectedWidgetId: 'w3' }))).toMatch(/The selected widget: w3 \(value, sql data source\)$/);
-    expect(canvasAbout(canvas({ selectedWidgetId: 'w2' }))).toMatch(/The selected widget: w2 \(tabulator, sql data source\)$/);
-    expect(canvasAbout(canvas())).toContain('- w2 (tabulator, sql data source)'); // the widget as it is: its error, no rows
+    expect(canvasAbout(canvas({ selectedWidgetId: 'w3' }))).toMatch(/The selected widget: w3 \(value, its own SQL\)$/);
+    expect(canvasAbout(canvas({ selectedWidgetId: 'w2' }))).toMatch(/The selected widget: w2 \(tabulator, its own SQL\)$/);
+    expect(canvasAbout(canvas())).toContain('- w2 (tabulator, its own SQL)'); // the widget as it is: its error, no rows
   });
 
   it('the filters are said set or not, never with their values', () => {
@@ -72,8 +72,8 @@ describe("WHAT ATHENA IS TOLD — the canvas on the screen", () => {
       },
     }));
     expect(line(text, 'w1')).toBe('- w1 (chart "Revenue by month", table public.orders): 12 rows in under 0.1 s');
-    expect(line(text, 'w2')).toBe('- w2 (tabulator, sql data source): error after 2.1 s: Query failed');
-    expect(line(text, 'w3')).toBe('- w3 (value, sql data source): 1 row in 13 s');
+    expect(line(text, 'w2')).toBe('- w2 (tabulator, its own SQL): error after 2.1 s: Query failed');
+    expect(line(text, 'w3')).toBe('- w3 (value, its own SQL): 1 row in 13 s');
     // the store's clock: from the query sent (loading) to its answer; nothing when it was not loading or not timed
     expect(queryTookMs({ loading: true, startedAt: 1_000 }, 1_420)).toBe(420);
     expect(queryTookMs({ loading: false, startedAt: 1_000 }, 1_420)).toBeUndefined();
@@ -109,12 +109,12 @@ describe("WHAT ATHENA IS TOLD — the canvas on the screen", () => {
         e1: answered([]), // the widget says that there are no rows
       },
     }));
-    expect(line(text, 'k1')).toBe('- k1 (value, sql data source): 1 row; it draws nothing and says: "total_amount_sum" is not in the data any more. Pick another column in the panel on the right.');
-    expect(line(text, 'k2')).toBe('- k2 (value, sql data source): 1 row');
+    expect(line(text, 'k1')).toBe('- k1 (value, its own SQL): 1 row; it draws nothing and says: "total_amount_sum" is not in the data any more. Pick another column in the panel on the right.');
+    expect(line(text, 'k2')).toBe('- k2 (value, its own SQL): 1 row');
     expect(line(text, 'c1')).toContain('"revenue" is not in the data any more.');
     expect(line(text, 'g1')).toContain('it draws nothing and says: How much is 100%?');
     expect(line(text, 'v1')).toContain('it draws nothing and says: A value needs one number, not 2 rows.');
-    expect(line(text, 'e1')).toBe('- e1 (value, sql data source): 0 rows');
+    expect(line(text, 'e1')).toBe('- e1 (value, its own SQL): 0 rows');
     for (const value of ['1599136', '2024-01']) expect(text).not.toContain(value);
   });
 

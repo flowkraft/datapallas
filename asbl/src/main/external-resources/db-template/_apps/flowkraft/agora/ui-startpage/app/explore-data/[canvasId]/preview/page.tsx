@@ -38,13 +38,8 @@ export default function CanvasPreviewPage({ params }: PageProps) {
         widgets: state.widgets || [],
         parametersConfig: (state.parametersConfig as ParametersConfig | undefined) ?? { parameters: [] },
         dashboardSettings: (state.dashboardSettings as DashboardSettings | undefined) ?? {},
-        filterValues: {},
-        filterVersion: 0,
-        selectedWidgetId: null,
         editMode: false,
         exportedReportCode: (canvas.exportedReportCode as string) || null,
-        exploreSelections: [],
-        exploreVersion: 0,
       });
       setLoading(false);
     };

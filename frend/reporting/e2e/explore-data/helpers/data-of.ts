@@ -1,7 +1,7 @@
 // The data of a widget, made for a rule test the way the canvas makes it: from the question and its rows.
 import type { DataSource, VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
 import type { QueryResult, TableSchema } from "@/lib/explore-data/types";
-import { factsOf, readWidgetData, type WidgetFacts } from "@/lib/explore-data/widget-data";
+import { factsOf, questionOf, readWidgetData, type WidgetFacts } from "@/lib/explore-data/widget-data";
 import { CHART_KINDS, DATA_TYPES, whatChartLacks, whatItLacks, type ChartKind } from "@/lib/explore-data/smart-defaults";
 
 type Row = Record<string, unknown>;
@@ -10,7 +10,7 @@ export const answer = (data: Row[], totalRows = data.length): QueryResult => ({ 
 
 /** The data of a widget after its query ran; `result` null is before. */
 export function factsAbout(source: DataSource, result: QueryResult | null, table: TableSchema | null): WidgetFacts {
-  const data = readWidgetData(result, source, table);
+  const data = readWidgetData(result, questionOf({ dataSource: source }), table);
   if (!data) throw new Error("nothing is known of this data");
   return factsOf({ ...data, dataSource: source }, result)!;
 }

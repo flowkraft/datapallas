@@ -1,0 +1,181 @@
+// The question of a widget on its two sides, Visual and Finetune (`lib/explore-data/question-sides.ts`): one of them is the source, the
+// other is worked out from it, and nothing a person wrote is lost on the way. With the script that says the same as a query
+// (`question-script.ts`), what is said of an error (`question-error.ts`) and the steps of the clicks (`question-steps.ts`).
+
+import type { DataSource, VisualQuery } from "@/lib/stores/canvas-store";
+import { whatIsWrong } from "@/lib/explore-data/question-error";
+import { scriptOf, sqlOfScript } from "@/lib/explore-data/question-script";
+import {
+  changedByClicks, editorText, hasClicksBefore, runsByItself, sqlOf, tablesOf, toRun, typed, visualSideOf, withText, writtenAs, type VisualSide,
+} from "@/lib/explore-data/question-sides";
+import { changed, needsOrder, nextFilter, nextMeasure, nextSort, stepsOf, withChange, withColumn } from "@/lib/explore-data/question-steps";
+import { buildSql, columnKindsOf } from "@/lib/explore-data/sql-builder";
+import { chosenColumns } from "@/lib/explore-data/shown-columns";
+import type { ColumnSchema, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
+
+const column = (columnName: string, typeName: string): ColumnSchema => ({ columnName, typeName, isNullable: true });
+const ORDERS: TableSchema = {
+  tableName: "orders", schemaName: "shop", tableType: "TABLE", primaryKeyColumns: ["order_id"],
+  columns: [column("order_id", "BIGINT"), column("order_ts", "TIMESTAMP"), column("channel", "VARCHAR"), column("status", "VARCHAR"), column("total_amount", "DECIMAL(12,2)"), column("is_gift", "BOOLEAN")],
+};
+const CUSTOMERS: TableSchema = { ...ORDERS, tableName: "customers", columns: [column("customer_id", "BIGINT"), column("segment", "VARCHAR")] };
+const SCHEMA = { defaultSchema: "main", tables: [ORDERS, CUSTOMERS], notes: null } as unknown as SchemaInfo;
+const CTX = { schema: SCHEMA, connectionType: "duckdb", today: "2026-09-30" };
+const question = (more: Partial<VisualQuery> = {}): VisualQuery =>
+  ({ kind: "table", table: "orders", tableSchema: "shop", filters: [], summarize: [{ aggregation: "SUM", field: "total_amount" }], groupBy: ["channel"], sort: [], ...more });
+const write = (query: VisualQuery) => buildSql(query, { connectionType: "duckdb", columnKinds: columnKindsOf(ORDERS.columns), today: CTX.today });
+const byClicks = (query = question()): DataSource => ({ mode: "visual", visualQuery: query, generatedSql: write(query) });
+const JOINED = "SELECT o.channel, SUM(o.total_amount) AS total FROM shop.orders o JOIN shop.customers c ON c.customer_id = o.customer_id GROUP BY o.channel ORDER BY total DESC";
+const ANSWER = [column("channel", "VARCHAR"), column("total", "DOUBLE")];
+const kindOf = (side: VisualSide) => side.kind;
+const run = (ds: DataSource | null, text: string, language: "sql" | "script" = "sql") => withText(typed(ds, language, text), language, text, CTX);
+
+describe("SIDES — looking at the other side changes nothing", () => {
+  it("Finetune opens with the question of the clicks, in SQL and as a script", () => {
+    const ds = byClicks();
+    expect(editorText(ds, "sql")).toBe(ds.generatedSql!);
+    expect(sqlOfScript(editorText(ds, "script"))).withContext("the script runs the same query").toBe(ds.generatedSql!);
+    expect([toRun(ds, "sql"), toRun(ds, "script")]).withContext("nothing to run again").toEqual([null, null]);
+  });
+  it("a text typed and taken back is no text", () => {
+    const ds = byClicks(), half = typed(ds, "sql", "SELECT chan");
+    expect([half.draft?.text, half.mode, sqlOf(half)]).toEqual(["SELECT chan", "visual", ds.generatedSql!]);
+    expect(typed(half, "sql", ds.generatedSql!)).toEqual(ds);
+  });
+  it("the very words of the clicks are the clicks, those of a cube too", () => {
+    const ds = byClicks();
+    expect(run(ds, `${ds.generatedSql!.replace(/\n/g, "  ")};`).mode).toBe("visual");
+    const cube: DataSource = { mode: "visual", visualQuery: { ...question(), kind: "cube", cubeId: "sales" }, generatedSql: "SELECT 1 AS a" };
+    expect(run({ ...cube, draft: { language: "sql", text: "SELECT 2" } }, "SELECT 1 AS a")).toEqual(jasmine.objectContaining(cube));
+  });
+});
+
+describe("SIDES — what a person writes is the question once it works", () => {
+  it("SQL that clicks can say shows as clicks, and stays as it was written", () => {
+    const sql = "SELECT channel, SUM(total_amount) AS revenue FROM shop.orders WHERE status = 'completed' GROUP BY channel";
+    const ds = run(byClicks(), sql), side = visualSideOf(ds, null, CTX);
+    expect([ds.mode, ds.sql, ds.draft]).toEqual(["sql", sql, undefined]);
+    expect(side.kind === "question" && side.query.filters).toEqual([jasmine.objectContaining({ column: "status", value: "completed" })]);
+    // One more click asks by clicks, with all the SQL said.
+    const next = side.kind === "question" ? withChange(side.query, { limit: 5 }, ORDERS.columns) : question(), clicked = changedByClicks(ds, next, write(next));
+    expect([clicked.mode, clicked.kept?.text]).withContext("what they wrote is one click away").toEqual(["visual", sql]);
+    expect(clicked.generatedSql).toContain("'completed'");
+  });
+  it("SQL that clicks cannot say stays, its answer can be asked like a table, and the clicks of before wait", () => {
+    const ds = run(byClicks(), JOINED), side = visualSideOf(ds, ANSWER, CTX);
+    expect([kindOf(side), hasClicksBefore(ds)]).toEqual(["answer", true]);
+    if (side.kind !== "answer") return;
+    expect(side.query.sort).withContext("in the order it puts its rows in").toEqual([{ column: "total", direction: "DESC" }]);
+    const filtered = buildSql({ ...side.query, filters: [{ column: "channel", operator: "equals", value: "web" }] }, { connectionType: "duckdb" });
+    expect(filtered).toContain("JOIN shop.customers"); expect(filtered).toMatch(/WHERE "channel" = 'web'/);
+    // And back: the same clicks on the same answer.
+    const again = visualSideOf(changedByClicks(ds, { ...side.query, limit: 3 }, filtered), ANSWER, CTX);
+    expect(again.kind === "question" && again.query.from?.sql).toContain("JOIN shop.customers");
+    expect(kindOf(visualSideOf(ds, null, CTX))).withContext("before it has answered").toBe("unread");
+  });
+  it("half a query stays half a query: the widget keeps the one that worked, and the other language does not wipe it out", () => {
+    const half = typed(byClicks(), "sql", "SELECT channel, SUM("), both = typed(half, "script", "[1, 2]");
+    expect([editorText(half, "sql"), toRun(half, "sql"), sqlOf(half)]).toEqual(["SELECT channel, SUM(", "SELECT channel, SUM(", byClicks().generatedSql!]);
+    expect([both.draft?.language, both.kept?.text]).toEqual(["script", "SELECT channel, SUM("]);
+    expect(changedByClicks(half, question({ limit: 5 }), "x").kept?.text).withContext("a click beside it").toBe("SELECT channel, SUM(");
+  });
+  it("a script that only runs a query is that query; one that does more says so, with a way back", () => {
+    const same = run(byClicks(), `ctx.reportData = query('''SELECT channel, COUNT(*) AS n FROM shop.orders WHERE status = :state GROUP BY channel''')`, "script");
+    const side = visualSideOf(same, null, CTX);
+    expect(side.kind === "question" && side.query.filters[0].value).withContext("a value of the filter bar").toBe("${state}");
+    expect(writtenAs(same, "sql")).toContain("${state}");
+    const own = run(byClicks(), "def rows = query('SELECT 1 AS a')\nrows.collect { [b: it.a * 2] }", "script");
+    expect([kindOf(visualSideOf(own, null, CTX)), hasClicksBefore(own), writtenAs(own, "sql")]).toEqual(["script", true, byClicks().generatedSql!]);
+    expect([toRun(own, "script"), toRun(own, "sql")]).withContext("the SQL beside it has to be asked for").toEqual([null, byClicks().generatedSql!]);
+    expect([runsByItself("sql", JOINED), runsByItself("script", scriptOf(JOINED)), runsByItself("script", own.script!)]).toEqual([true, true, false]);
+  });
+  it("a new widget starts with either side, and an empty one asks nothing", () => {
+    expect(run(null, JOINED)).toEqual({ mode: "sql", sql: JOINED, script: undefined });
+    expect(run({ mode: "sql" }, "[[a: 1]]", "script")).toEqual({ mode: "script", script: "[[a: 1]]", sql: undefined });
+    expect([kindOf(visualSideOf(null, null, CTX)), kindOf(visualSideOf({ mode: "sql" }, null, CTX)), kindOf(visualSideOf({ mode: "script" }, null, CTX))]).toEqual(["nothing", "nothing", "nothing"]);
+  });
+  it("the tables it reads are known, whichever way it is asked: a slicer on one of them filters it", () => {
+    const of = (ds: DataSource) => tablesOf(ds, SCHEMA, "duckdb");
+    const orders = of(byClicks());
+    expect(orders.length).toBe(1);
+    expect(of(run(null, "SELECT COUNT(*) FROM Shop.Orders"))).toEqual(orders);
+    expect(of(run(null, JOINED)).length).toBe(2);
+    expect(of(run(null, "WITH m AS (SELECT * FROM shop.orders) SELECT COUNT(*) FROM m"))).toEqual(orders);
+  });
+});
+
+describe("SCRIPT — a query as a script, and back", () => {
+  it("quotes, dollars, filters, casts and times of day come back as they were", () => {
+    for (const sql of [
+      "SELECT 'it''s' AS a", "SELECT * FROM t WHERE c = ${country} AND d >= #{from}".replace("#{from}", "${from}"), "SELECT x::date, '10:30:00' AS at FROM t", "SELECT '\\d+' AS r, \"a b\"\nFROM t -- :not_one\nWHERE a = ${b}",
+      "SELECT 'a'", "SELECT * FROM t WHERE note = '${name}'".replace("'${name}'", "${name}"),
+    ]) expect(sqlOfScript(scriptOf(sql))).withContext(sql).toBe(sql);
+  });
+  it("the ways people write it", () => {
+    const sql = "SELECT 1 AS a";
+    for (const script of [
+      `query('${sql}')`, `return query("${sql}")`, `// one number\nctx.reportData = query('''${sql}''');`, `def rows = query('${sql}')\nreturn rows`, `def rows = query('${sql}')\nctx.reportData = rows`, `ctx.dbSql.rows('${sql}')`,
+    ]) expect(sqlOfScript(script)).withContext(script).toBe(sql);
+    for (const script of [`query('${sql}').take(3)`, `query("SELECT \${x}")`, `[[a: 1]]`, "", `query('${sql}')\nquery('SELECT 2')`]) expect(sqlOfScript(script)).withContext(script).toBeNull();
+  });
+});
+
+describe("ERRORS — what is wrong, in the words of the database and without the wrapping", () => {
+  const sql = (error: string, text = "SELECT 1", filters: string[] = []) => whatIsWrong(error, { language: "sql", text }, filters);
+  it("the line and the place stay, the statement and the classes go", () => {
+    expect(sql('Parser Error: syntax error at or near "FORM"\nLINE 1: SELECT * FORM t [statement:"SELECT * FORM t"]')).toBe('Parser Error: syntax error at or near "FORM"\nLINE 1: SELECT * FORM t');
+    expect(whatIsWrong("startup failed:\nScript1.groovy: 2: Unexpected input: '}' @ line 2, column 7.\n1 error\n", { language: "script", text: "}" }, [])).toBe("Line 2: Unexpected input: '}' at character 7.");
+  });
+  it("a filter that is not there is named, and one the server sets itself is not", () => {
+    expect(sql("syntax error at $", "SELECT * FROM t WHERE a = ${country}")).toContain("no filter “country”");
+    expect(sql("no column a", "SELECT * FROM t WHERE a = ${country} AND b = ${dp_user}", ["country"])).toBe("no column a");
+    expect(sql("no ${to__next_day}", "SELECT * FROM t WHERE d < ${to__next_day}", ["to"])).toContain("the filter “to” is not a Date any more");
+  });
+  it("anything but a query is told what can run here", () => {
+    expect(sql("Only a single SELECT/WITH query is allowed in run-sql (it starts with DELETE)", "DELETE FROM t")).toContain("starts with DELETE");
+    expect(sql("")).not.toBe("");
+  });
+});
+
+describe("STEPS — every click makes a question that can be answered", () => {
+  it("what a type needs comes first", () => {
+    expect([stepsOf("value").first, stepsOf("trend").first, stepsOf("detail").first, stepsOf("slicer").first]).toEqual([["filter", "summarize"], ["filter", "summarize", "group"], ["filter", "sort"], []]);
+    expect(stepsOf("value").more).withContext("the others stand under More options").toContain("group");
+  });
+  it("a new row starts with the choice most people make, and never with one that fails", () => {
+    expect(nextFilter([], ORDERS.columns, ORDERS).column).toBe("channel");
+    expect(nextMeasure([], ORDERS.columns, ORDERS)).toEqual({ aggregation: "COUNT", field: "*" });
+    expect(nextMeasure([{ aggregation: "COUNT", field: "*" }], ORDERS.columns, ORDERS)).toEqual({ aggregation: "SUM", field: "total_amount" });
+    expect(nextSort(question(), ORDERS.columns, ORDERS)).toEqual({ column: "total_amount_sum", direction: "DESC" });
+  });
+  it("a condition on another column loses the value of the one before, and a value that still fits stays", () => {
+    const web = { column: "channel", operator: "equals", value: "web" };
+    expect(changed(web, { column: "total_amount" }, ORDERS.columns)).toEqual(jasmine.objectContaining({ operator: "greater_than", value: "" }));
+    expect([changed(web, { operator: "in" }, ORDERS.columns).value, changed({ ...web, operator: "in", value: "web, app" }, { operator: "equals" }, ORDERS.columns).value]).toEqual(["web", ""]);
+    expect(changed(web, { operator: "is_null" }, ORDERS.columns).value).toBe("");
+  });
+  it("an order goes on by the new name of its sum, and goes with a column that goes", () => {
+    const sorted = question({ sort: [{ column: "total_amount_sum", direction: "DESC" }] });
+    expect(withChange(sorted, { summarize: [{ aggregation: "AVG", field: "total_amount" }] }, ORDERS.columns).sort).toEqual([{ column: "total_amount_avg", direction: "DESC" }]);
+    expect(withChange(sorted, { summarize: [] }, ORDERS.columns).sort).toEqual([]);
+  });
+  it("the first ten groups are the ten largest or the ten newest, never any ten", () => {
+    const first = (query: VisualQuery) => withChange(query, { limit: 10 }, ORDERS.columns);
+    expect(first(question()).sort).toEqual([{ column: "total_amount_sum", direction: "DESC" }]);
+    expect(first(question({ groupBy: ["order_ts"], groupByBuckets: { order_ts: "month" } })).sort).toEqual([{ column: "order_ts", direction: "DESC" }]);
+    expect(first(question({ sort: [{ column: "channel", direction: "ASC" }] })).sort).withContext("a person's own order").toEqual([{ column: "channel", direction: "ASC" }]);
+    expect([needsOrder(first(question())), needsOrder(question()), needsOrder({ groupBy: [], limit: 10 })]).toEqual([true, false, false]);
+  });
+  it("a running total without its dates is the plain number again", () => {
+    const soFar = question({ summarize: [{ aggregation: "SUM", field: "total_amount", runningTotal: true }], groupBy: ["order_ts"], groupByBuckets: { order_ts: "month" } });
+    expect(withChange(soFar, { groupBy: ["channel"], groupByBuckets: {} }, ORDERS.columns).summarize).toEqual([{ aggregation: "SUM", field: "total_amount" }]);
+  });
+  it("a column of a list is left out and comes back at its place, and the last one stays", () => {
+    const all = ["a", "b", "c"];
+    expect([withColumn(undefined, all, "b"), withColumn(["a", "c"], all, "b"), withColumn(["b"], all, "b"), withColumn(["c", "a"], all, "b")]).toEqual([["a", "c"], undefined, ["b"], ["c", "a", "b"]]);
+  });
+  it("what is hidden in a table's settings is not among the columns its names choose", () => {
+    expect(chosenColumns("tabulator", { dslConfig: { hiddenColumns: ["b"] } }, ["a", "b"])).toEqual(["a"]);
+    expect(chosenColumns("detail", { hiddenColumns: ["a"] } as never, ["a", "b"])).toEqual(["b"]);
+  });
+});

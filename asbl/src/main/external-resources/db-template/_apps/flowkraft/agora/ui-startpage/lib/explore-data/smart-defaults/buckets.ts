@@ -17,14 +17,14 @@ import type { TimeBucket } from "@/lib/stores/canvas-store";
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Temporal buckets that produce discrete categorical values (not a timeline). */
-const TEMPORAL_EXTRACTIONS = new Set<TimeBucket>([
+const TEMPORAL_EXTRACTIONS = new Set<string>([
   "day-of-week",
   "hour-of-day",
   "month-of-year",
   "quarter-of-year",
 ]);
 
-export function isTemporalExtraction(bucket?: TimeBucket | null): boolean {
+export function isTemporalExtraction(bucket?: string | null): boolean {
   return !!bucket && TEMPORAL_EXTRACTIONS.has(bucket);
 }
 

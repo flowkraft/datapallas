@@ -57,12 +57,8 @@ function canvasIntoStore(canvasId: string, canvas: Record<string, unknown>, keep
     parametersConfig,
     dashboardSettings: (state.dashboardSettings as DashboardSettings | undefined) ?? {},
     filterValues: seededFilterValues,
-    filterVersion: 0,
     selectedWidgetId: keepSelected && widgets.some((w: { id?: string }) => w.id === keepSelected) ? keepSelected : null,
-    editMode: true,
     exportedReportCode: (canvas.exportedReportCode as string) || null,
-    exploreSelections: [],
-    exploreVersion: 0,
   });
   const signature = publishSignature(canvas.name as string, (canvas.connectionId as string) || null, (canvas.state as string) || "{}");
   usePublishStatusStore.getState().reset(!!canvas.exportedReportCode && isAsPublished(canvasId, signature));

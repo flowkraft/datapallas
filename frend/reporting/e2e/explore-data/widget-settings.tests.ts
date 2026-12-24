@@ -4,7 +4,7 @@
 
 import type { DataSource, VisualQuery, WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
 import type { ColumnSchema, QueryResult, TableSchema } from "@/lib/explore-data/types";
-import { factsOf, readWidgetData, type WidgetFacts } from "@/lib/explore-data/widget-data";
+import { factsOf, questionOf, readWidgetData, type WidgetFacts } from "@/lib/explore-data/widget-data";
 import {
   changesOwnSettings, isPickedFromData, limitOf, ownSettings, pickedAgain, problemOf, settingsForType, settle, tileDrawnWith, tileTitle, withNone, withoutColumns,
   withPersonsChanges,
@@ -28,7 +28,7 @@ const answer = (...data: Record<string, unknown>[]) => ({ data, totalRows: data.
 
 /** The data of a widget after its query ran. */
 function facts(source: DataSource, result: QueryResult | null, table: TableSchema | null = SALES): WidgetFacts {
-  const data = readWidgetData(result, source, table);
+  const data = readWidgetData(result, questionOf({ dataSource: source }), table);
   if (!data) throw new Error("nothing is known of this data");
   return factsOf({ ...data, dataSource: source }, result)!;
 }
@@ -77,7 +77,7 @@ describe("WIDGET DATA — what is known of a widget's data", () => {
   });
   it("without rows the question alone tells the columns, so a filter that finds nothing changes nothing", () => {
     const query = ask({ groupBy: ["region"], summarize: [sum("amount")] });
-    const none = readWidgetData(answer(), query, SALES)!;
+    const none = readWidgetData(answer(), query.visualQuery, SALES)!;
     expect(names(none.columns)).toEqual(["region", "amount_sum"]);
     const f = factsOf({ ...none, dataSource: query }, answer())!;
     expect(settle("chart", settle("chart", {}, byRegion), f)).toEqual(settle("chart", {}, byRegion));
@@ -88,12 +88,12 @@ describe("WIDGET DATA — what is known of a widget's data", () => {
     expect(names(f.numbers)).toEqual(["people"]);
   });
   it("SQL that has not run says nothing", () => {
-    expect(readWidgetData(null, bySql, null)).toBeNull();
-    expect(readWidgetData(answer(), bySql, null)).toBeNull();
+    expect(readWidgetData(null, undefined, null)).toBeNull();
+    expect(readWidgetData(answer(), undefined, null)).toBeNull();
   });
   it("an answer to the question before is not counted", () => {
     const query = ask({ groupBy: ["region"], summarize: [sum("amount")] });
-    const data = readWidgetData(null, query, SALES)!;
+    const data = readWidgetData(null, query.visualQuery, SALES)!;
     expect(factsOf({ ...data, dataSource: query }, answer({ category: "A", amount_sum: 1 }))!.cardinality).toEqual({});
   });
 });
@@ -198,6 +198,16 @@ describe("WIDGET SETTINGS — another type", () => {
     const gauge = { widgetTitle: "Sales", field: "quantity_sum", max: 500, bands: [{ to: 5 }, {}], _auto_format: true } as unknown as WidgetDisplayConfig;
     expect(settle("value", settingsForType("value", gauge), byMonth)).toEqual(jasmine.objectContaining({ widgetTitle: "Sales", field: "quantity_sum" }));
     expect(Object.keys(settingsForType("value", gauge)).sort()).toEqual(["field", "widgetTitle"]);
+  });
+  it("keeps what the columns are called and how they are written, whatever draws them", () => {
+    const columnSettings = { amount_sum: { columnTitle: "Revenue", format: "currency", currency: "EUR" } };
+    const types = ["chart", "trend", "gauge", "sankey", "map", "progress", "detail", "pivot", "value", "tabulator"] as const;
+    let config = settle("tabulator", { columnSettings }, byMonth);
+    for (const type of types) {
+      config = settle(type, settingsForType(type, config, type === "chart" ? { dslConfig: undefined } : {}), byMonth);
+      expect(config.columnSettings).withContext(type).toEqual(columnSettings);
+    }
+    expect(tileTitle(settle("trend", settingsForType("trend", config), byMonth))).toBe("Revenue");
   });
   it("gives back what the widget had as that type", () => {
     const gauge = settle("gauge", { field: "amount_sum", max: 500 }, byMonth);

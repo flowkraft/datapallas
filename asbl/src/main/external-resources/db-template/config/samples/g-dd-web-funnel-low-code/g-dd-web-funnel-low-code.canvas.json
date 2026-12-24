@@ -112,7 +112,6 @@
             ],
             "groupBy": [],
             "sort": [],
-            "limit": 500,
             "computed": [
               {
                 "name": "conversion",
@@ -125,7 +124,7 @@
             "groupByNumericBuckets": {},
             "groupByBuckets": {}
           },
-          "generatedSql": "SELECT CAST(AVG(CAST((CASE WHEN (\"purchased\" = TRUE) THEN 1 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"conversion_avg\"\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})\nLIMIT 500",
+          "generatedSql": "SELECT CAST(AVG(CAST((CASE WHEN (\"purchased\" = TRUE) THEN 1 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"conversion_avg\"\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})",
           "sql": "SELECT CAST(AVG(CAST((CASE WHEN (\"purchased\" = TRUE) THEN 1 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"conversion_avg\"\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})\nLIMIT 500",
           "executeVersion": 1
         },
@@ -211,13 +210,12 @@
                 "direction": "ASC"
               }
             ],
-            "limit": 500,
             "groupByNumericBuckets": {},
             "groupByBuckets": {
               "started_ts": "week"
             }
           },
-          "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"started_ts\", '%G-W%V') AS \"started_ts\", COUNT(\"session_id\") AS \"session_id_count\"\n  FROM \"dash_demo\".\"web_sessions\"\n  WHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n    AND \"device\" IN (${device})\n  GROUP BY strftime(\"started_ts\", '%G-W%V')\n) grouped_rows\nORDER BY CASE WHEN \"started_ts\" IS NULL THEN 1 ELSE 0 END, \"started_ts\" ASC\nLIMIT 500",
+          "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"started_ts\", '%G-W%V') AS \"started_ts\", COUNT(\"session_id\") AS \"session_id_count\"\n  FROM \"dash_demo\".\"web_sessions\"\n  WHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n    AND \"device\" IN (${device})\n  GROUP BY strftime(\"started_ts\", '%G-W%V')\n) grouped_rows\nORDER BY CASE WHEN \"started_ts\" IS NULL THEN 1 ELSE 0 END, \"started_ts\" ASC\nLIMIT 10000",
           "sql": "SELECT *\nFROM (\n  SELECT strftime(\"started_ts\", '%G-W%V') AS \"started_ts\", COUNT(\"session_id\") AS \"session_id_count\"\n  FROM \"dash_demo\".\"web_sessions\"\n  WHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n    AND \"device\" IN (${device})\n  GROUP BY strftime(\"started_ts\", '%G-W%V')\n) grouped_rows\nORDER BY CASE WHEN \"started_ts\" IS NULL THEN 1 ELSE 0 END, \"started_ts\" ASC\nLIMIT 500",
           "executeVersion": 1
         },
@@ -379,13 +377,12 @@
                 "direction": "ASC"
               }
             ],
-            "limit": 500,
             "groupByNumericBuckets": {},
             "groupByBuckets": {
               "started_ts": "week"
             }
           },
-          "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"started_ts\", '%G-W%V') AS \"started_ts\", \"device\", COUNT(\"session_id\") AS \"session_id_count\"\n  FROM \"dash_demo\".\"web_sessions\"\n  WHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n    AND \"device\" IN (${device})\n  GROUP BY strftime(\"started_ts\", '%G-W%V'), \"device\"\n) grouped_rows\nORDER BY CASE WHEN \"started_ts\" IS NULL THEN 1 ELSE 0 END, \"started_ts\" ASC\nLIMIT 500",
+          "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"started_ts\", '%G-W%V') AS \"started_ts\", \"device\", COUNT(\"session_id\") AS \"session_id_count\"\n  FROM \"dash_demo\".\"web_sessions\"\n  WHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n    AND \"device\" IN (${device})\n  GROUP BY strftime(\"started_ts\", '%G-W%V'), \"device\"\n) grouped_rows\nORDER BY CASE WHEN \"started_ts\" IS NULL THEN 1 ELSE 0 END, \"started_ts\" ASC\nLIMIT 10000",
           "sql": "SELECT *\nFROM (\n  SELECT strftime(\"started_ts\", '%G-W%V') AS \"started_ts\", \"device\", COUNT(\"session_id\") AS \"session_id_count\"\n  FROM \"dash_demo\".\"web_sessions\"\n  WHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n    AND \"device\" IN (${device})\n  GROUP BY strftime(\"started_ts\", '%G-W%V'), \"device\"\n) grouped_rows\nORDER BY CASE WHEN \"started_ts\" IS NULL THEN 1 ELSE 0 END, \"started_ts\" ASC\nLIMIT 500",
           "executeVersion": 1
         },

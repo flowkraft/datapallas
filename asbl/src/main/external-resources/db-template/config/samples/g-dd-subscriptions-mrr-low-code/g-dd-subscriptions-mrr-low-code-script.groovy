@@ -37,7 +37,6 @@ SELECT COUNT(*) AS "count"
 FROM "dash_demo"."subscriptions"
 WHERE "plan" IN (:plan)
   AND "cancel_date" IS NULL
-LIMIT 500
 ''')
 }
 
@@ -87,7 +86,7 @@ WHERE "status" = 'cancelled'
   AND "plan" IN (:plan)
 GROUP BY "cancel_reason"
 ORDER BY COUNT("subscription_id") DESC
-LIMIT 500
+LIMIT 10000
 ''')
 }
 

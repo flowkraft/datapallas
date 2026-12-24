@@ -21,6 +21,12 @@ export function filterValueApplies(
   return !current;
 }
 
+/** The value of a filter when it becomes a day or a moment: a day begins at midnight, and a moment is on its day. */
+export function asDayOrMoment(type: string | undefined, value: string): string {
+  if (type === "datetime" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return `${value}T00:00`;
+  return type === "date" ? value.replace(/^(\d{4}-\d{2}-\d{2})[T ]\d.*$/, "$1") : value;
+}
+
 /**
  * The other filters an options SELECT names as `${id}`, in the bar's order: the ones whose change
  * asks it again (#17). The same rule as the server's `ReportingService.optionsUses`, which the

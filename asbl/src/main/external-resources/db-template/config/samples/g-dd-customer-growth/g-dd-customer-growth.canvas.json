@@ -59,10 +59,9 @@
               }
             ],
             "groupBy": [],
-            "sort": [],
-            "limit": 500
+            "sort": []
           },
-          "generatedSql": "SELECT COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nLIMIT 500"
+          "generatedSql": "SELECT COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})"
         },
         "displayConfig": {
           "field": "customer_id_count",
@@ -134,12 +133,11 @@
                 "direction": "ASC"
               }
             ],
-            "limit": 500,
             "groupByBuckets": {
               "signup_date": "month"
             }
           },
-          "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"signup_date\", '%Y-%m') AS \"signup_date\", COUNT(\"customer_id\") AS \"customer_id_count\"\n  FROM \"dash_demo\".\"customers\"\n  WHERE \"segment\" = ${segment}\n    AND \"acquisition_channel\" IN (${acquisitionChannel})\n  GROUP BY strftime(\"signup_date\", '%Y-%m')\n) grouped_rows\nORDER BY CASE WHEN \"signup_date\" IS NULL THEN 1 ELSE 0 END, \"signup_date\" ASC\nLIMIT 500"
+          "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"signup_date\", '%Y-%m') AS \"signup_date\", COUNT(\"customer_id\") AS \"customer_id_count\"\n  FROM \"dash_demo\".\"customers\"\n  WHERE \"segment\" = ${segment}\n    AND \"acquisition_channel\" IN (${acquisitionChannel})\n  GROUP BY strftime(\"signup_date\", '%Y-%m')\n) grouped_rows\nORDER BY CASE WHEN \"signup_date\" IS NULL THEN 1 ELSE 0 END, \"signup_date\" ASC\nLIMIT 10000"
         },
         "displayConfig": {
           "dateField": "signup_date",
@@ -243,10 +241,9 @@
                 "column": "customer_id_count",
                 "direction": "DESC"
               }
-            ],
-            "limit": 500
+            ]
           },
-          "generatedSql": "SELECT \"segment\", COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nGROUP BY \"segment\"\nORDER BY COUNT(\"customer_id\") DESC\nLIMIT 500"
+          "generatedSql": "SELECT \"segment\", COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nGROUP BY \"segment\"\nORDER BY COUNT(\"customer_id\") DESC\nLIMIT 10000"
         },
         "displayConfig": {
           "widgetTitle": "Segment mix",
@@ -306,10 +303,9 @@
                 "column": "customer_id_count",
                 "direction": "DESC"
               }
-            ],
-            "limit": 500
+            ]
           },
-          "generatedSql": "SELECT \"country_code\", COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nGROUP BY \"country_code\"\nORDER BY COUNT(\"customer_id\") DESC\nLIMIT 500"
+          "generatedSql": "SELECT \"country_code\", COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nGROUP BY \"country_code\"\nORDER BY COUNT(\"customer_id\") DESC\nLIMIT 10000"
         },
         "displayConfig": {
           "widgetTitle": "Customers by country",

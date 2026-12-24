@@ -2,10 +2,12 @@
 
 import { useState, useMemo } from "react";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
-import type { DataSource, WidgetDisplayConfig } from "@/lib/stores/canvas-store";
+import type { Widget, WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { ColumnSchema } from "@/lib/explore-data/types";
-import { factsOf, visualQueryOf, type WidgetFacts } from "@/lib/explore-data/widget-data";
+import { factsOf, questionOf, visualQueryOf, type WidgetFacts } from "@/lib/explore-data/widget-data";
 import { drawsData, hasSettings, isTile, problemOf, tileName } from "@/lib/explore-data/widget-settings";
+import { sqlOf } from "@/lib/explore-data/question-sides";
+import { runEditor } from "@/lib/explore-data/question-run";
 import type { ComponentType } from "react";
 import type { WidgetType } from "@/lib/stores/canvas-store";
 import { QueryBuilder } from "./query-builder/QueryBuilder";
@@ -49,12 +51,19 @@ function CollapseButton({ onClick }: { onClick?: () => void }) {
   );
 }
 
+/** The names of the tables a slicer lists values of: it filters what is built on them. */
+const tablesFiltered = ({ dataSource }: Widget): string[] => {
+  const { table } = visualQueryOf(dataSource) ?? {};
+  return table ? [table] : (dataSource?.tables ?? []).map((key) => key.split(".").pop()!);
+};
+
 export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
   const selectedWidget = useCanvasStore((s) => s.widgets.find((w) => w.id === s.selectedWidgetId));
   const answer = useCanvasStore((s) => (s.selectedWidgetId ? s.queryResults[s.selectedWidgetId] : undefined));
+  const trial = useCanvasStore((s) => (s.selectedWidgetId ? s.trials[s.selectedWidgetId] : undefined));
   const connectionId = useCanvasStore((s) => s.connectionId);
   const isSchemaRead = useCanvasStore((s) => s.schema?.connectionId === s.connectionId);
-  const { updateWidgetDataSource, updateWidgetDisplayConfig, pickWidgetType, openColumnSettings } = useCanvasStore.getState();
+  const { updateWidgetDisplayConfig, pickWidgetType, openColumnSettings } = useCanvasStore.getState();
   const asksForColumn = useCanvasStore((s) => s.openColumn);
   const [activeTab, setActiveTab] = useState<"data" | "display">(asksForColumn ? "display" : "data");
   // The settings of a column, asked for on the table or in the list of its columns, stand under Display.
@@ -62,6 +71,12 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
   if (columnSeen !== asksForColumn) {
     setColumnSeen(asksForColumn);
     if (asksForColumn) setActiveTab("display");
+  }
+  // A widget that asks nothing yet starts with its question, whatever stood here for the one before.
+  const [idSeen, setIdSeen] = useState(selectedWidget?.id);
+  if (idSeen !== selectedWidget?.id) {
+    setIdSeen(selectedWidget?.id);
+    if (selectedWidget && !selectedWidget.columns) setActiveTab("data");
   }
   // What the data of the widget is: read here, decided in the store. The panel never fetches and never picks anything.
   const columns: ColumnSchema[] = selectedWidget?.columns ?? EMPTY_COLS;
@@ -72,20 +87,24 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
   const listsColumns = type === "tabulator" || type === "detail" || type === "pivot" ? type : null;
   const openColumn = listsColumns && facts?.columns.find((c) => c.columnName === asksForColumn?.field)?.columnName;
 
-  const widgetQueryLoading = answer?.loading ?? false;
-  const mode = selectedWidget?.dataSource?.mode;
-  const isWritten = (mode === "script" && !!selectedWidget?.dataSource?.script)
-    || ((mode === "sql" || mode === "ai-sql") && !!selectedWidget?.dataSource?.sql);
-  const isReading = !isWritten && !!selectedWidget?.dataSource?.visualQuery?.table && (!isSchemaRead || widgetQueryLoading);
-  const isCube = visualQueryOf(selectedWidget?.dataSource)?.kind === "cube";
+  const widgetQueryLoading = (answer?.loading ?? false) || (trial?.isRunning ?? false);
+  const source = selectedWidget?.dataSource;
+  const isWritten = source !== null && source !== undefined && source.mode !== "visual";
+  const isReading = !!visualQueryOf(source)?.table && (!isSchemaRead || widgetQueryLoading);
+  const isCube = visualQueryOf(source)?.kind === "cube";
   /** A written query names its columns with its rows only. */
   const hasNoRows = !widgetQueryLoading && !!result && result.data.length === 0;
+  const hasText = !!(source?.draft?.text ?? (source?.mode === "script" ? source.script : sqlOf(source)))?.trim();
+  const isWrong = !widgetQueryLoading && !!(source?.draft ? trial?.error : answer?.error);
+  const canRun = isWritten && hasText && !hasNoRows && !isWrong;
+  const noColumns = isReading ? "Reading the columns…"
+    : !isWritten ? (isCube ? "Pick fields of the cube in the Data tab first." : "Pick a table in the Data tab first.")
+      : !hasText ? "Write the query in the Data tab first."
+        : hasNoRows ? "The query answered no rows, so its columns are not known."
+          : isWrong ? "The query does not work yet. The Data tab says why."
+            : "The columns are known once the query has run.";
   const runTheQuery = () => {
-    const ds = selectedWidget?.dataSource;
-    if (!ds) return;
-    updateWidgetDataSource(selectedWidget.id, ds.mode === "script"
-      ? { ...ds, scriptExecuteVersion: (ds.scriptExecuteVersion ?? 0) + 1 }
-      : { ...ds, executeVersion: (ds.executeVersion ?? 0) + 1 });
+    if (selectedWidget && isWritten) runEditor(selectedWidget.id, source.draft?.language ?? (source.mode as "sql" | "script"));
   };
 
   // A type that still asks for something, as a progress bar for its goal, is answered under Display.
@@ -174,19 +193,14 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
 
         {/* Data tab */}
         {isDataWidget && activeTab === "data" && (
-          <QueryBuilder
-            widgetId={selectedWidget.id}
-            dataSource={selectedWidget.dataSource}
-            onChange={(ds: DataSource) => updateWidgetDataSource(selectedWidget.id, ds)}
-            connectionId={connectionId}
-          />
+          <QueryBuilder widgetId={selectedWidget.id} />
         )}
 
         {/* Display tab */}
         {listsColumns && facts && openColumn && activeTab === "display" && (
           <div id="widgetSettings" key={`${selectedWidget.id}-${openColumn}`}>
             <ColumnSettingsPanel type={listsColumns} field={openColumn} config={selectedWidget.displayConfig} facts={facts}
-              query={visualQueryOf(selectedWidget.dataSource)} onChange={handleDisplayChange} onBack={closeColumn} />
+              query={questionOf(selectedWidget)} onChange={handleDisplayChange} onBack={closeColumn} />
           </div>
         )}
         {isDataWidget && !openColumn && activeTab === "display" && (
@@ -195,12 +209,8 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
             {/* The columns are there as soon as a table is picked or a query has run. */}
             {columns.length === 0 && (
               <div id="noColumnsYet" className="p-3 rounded-md border border-dashed border-base-300 bg-base-200/30 text-xs space-y-2">
-                <p className="text-base-content/60">
-                  {isReading ? "Reading the columns…"
-                    : isWritten ? (hasNoRows ? "The query answered no rows, so its columns are not known." : "The columns are known once the query has run.")
-                      : isCube ? "Pick fields of the cube in the Data tab first." : "Pick a table in the Data tab first."}
-                </p>
-                {isWritten && !hasNoRows && <button
+                <p className="text-base-content/60">{noColumns}</p>
+                {canRun && <button
                   type="button"
                   id="btnDetectColumns"
                   onClick={runTheQuery}
@@ -306,37 +316,18 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
           </div>
         )}
 
-        {/* Slicer config — needs data source (for table) + display (for field) */}
+        {/* A slicer has one thing to ask, which column to list, so its table and its settings stand together. */}
         {isSlicer && (
           <div className="space-y-4">
-            <QueryBuilder
-              widgetId={selectedWidget.id}
-              dataSource={selectedWidget.dataSource}
-              onChange={(ds: DataSource) => updateWidgetDataSource(selectedWidget.id, ds)}
-              connectionId={connectionId}
-            />
-            <div className="pt-2 border-t border-base-300/50">
-              {columns.length === 0 && (
-                <div className="mb-3 p-3 rounded-md border border-dashed border-base-300 bg-base-200/30 text-xs space-y-2">
-                  {/* A slicer lists the values of one column of its table, and the columns come from the
-                      table's schema as soon as one is picked: there is no query of its own to run for them. */}
-                  <p className="text-base-content/60">
-                    No columns yet. Pick a table in the Data tab: the slicer lists the values of one of its columns.
-                  </p>
+            <QueryBuilder widgetId={selectedWidget.id} />
+            {facts && facts.columns.length > 0 && (
+              <div className="space-y-2 border-t border-base-300/50 pt-2">
+                <div id="widgetSettings" key={selectedWidget.id}>
+                  <SlicerConfig config={selectedWidget.displayConfig} facts={facts} tables={tablesFiltered(selectedWidget)} onChange={handleDisplayChange} />
                 </div>
-              )}
-              {facts && <div id="widgetSettings" key={selectedWidget.id}>
-                <SlicerConfig config={selectedWidget.displayConfig} facts={facts} table={selectedWidget.dataSource?.visualQuery?.table} onChange={handleDisplayChange} />
-              </div>}
-              <div className="pt-2">
-                <BidirectionalDslCustomizer
-                  widgetId={selectedWidget.id}
-                  widgetType="slicer"
-                  columns={columns}
-                  sampleData={sampleData}
-                />
+                <BidirectionalDslCustomizer widgetId={selectedWidget.id} widgetType="slicer" columns={columns} sampleData={sampleData} />
               </div>
-            </div>
+            )}
           </div>
         )}
       </div>

@@ -240,8 +240,8 @@
     const { data: drawnData } = chart ?? {};
     // "Other" (#29) is many values at once, and a total is all of them: a click on it selects and opens nothing.
     if (!point || drawnData.rbOtherIndex === point.index || drawnData.rbTotalIndex === point.index) return;
-    // What the bar, the slice or the point is called.
-    const label = drawnData.datasets[point.datasetIndex]?.data?.[point.index]?.name ?? drawnData.labels?.[point.index];
+    // What the bar, the slice or the point is called in the data.
+    const label = drawnData.datasets[point.datasetIndex]?.data?.[point.index]?.name ?? (drawnData.rbValues ?? drawnData.labels)?.[point.index];
     dispatch('chartClick', { event, datasetIndex: point.datasetIndex, index: point.index, element: point, label });
     const field = crossFilterField || drawnData.rbNamedBy || clickedField;
     if (!clicks || !field) return;

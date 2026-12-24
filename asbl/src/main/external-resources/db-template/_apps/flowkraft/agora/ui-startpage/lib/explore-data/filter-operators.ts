@@ -22,35 +22,35 @@ export interface OperatorDef {
 }
 
 export const STRING_OPS: OperatorDef[] = [
-  { value: "equals", label: "=" },
-  { value: "not_equals", label: "!=" },
+  { value: "equals", label: "is" },
+  { value: "not_equals", label: "is not" },
   { value: "contains", label: "contains" },
   { value: "not_contains", label: "does not contain" },
   { value: "starts_with", label: "starts with" },
   { value: "ends_with", label: "ends with" },
-  { value: "in", label: "in" },
-  { value: "not_in", label: "not in" },
-  { value: "is_null", label: "is null" },
-  { value: "is_not_null", label: "is not null" },
+  { value: "in", label: "is one of" },
+  { value: "not_in", label: "is not one of" },
+  { value: "is_null", label: "is empty" },
+  { value: "is_not_null", label: "is not empty" },
 ];
 
 export const NUMBER_OPS: OperatorDef[] = [
   { value: "equals", label: "=" },
-  { value: "not_equals", label: "!=" },
+  { value: "not_equals", label: "≠" },
   { value: "greater_than", label: ">" },
-  { value: "greater_or_equal", label: ">=" },
+  { value: "greater_or_equal", label: "≥" },
   { value: "less_than", label: "<" },
-  { value: "less_or_equal", label: "<=" },
+  { value: "less_or_equal", label: "≤" },
   { value: "between", label: "between" },
-  { value: "in", label: "in" },
-  { value: "not_in", label: "not in" },
-  { value: "is_null", label: "is null" },
-  { value: "is_not_null", label: "is not null" },
+  { value: "in", label: "is one of" },
+  { value: "not_in", label: "is not one of" },
+  { value: "is_null", label: "is empty" },
+  { value: "is_not_null", label: "is not empty" },
 ];
 
 export const DATE_OPS: OperatorDef[] = [
-  { value: "equals", label: "=" },
-  { value: "not_equals", label: "!=" },
+  { value: "equals", label: "on" },
+  { value: "not_equals", label: "not on" },
   { value: "greater_than", label: "after" },
   { value: "greater_or_equal", label: "on or after" },
   { value: "less_than", label: "before" },
@@ -63,9 +63,9 @@ export const DATE_OPS: OperatorDef[] = [
   // value box; the periods take no value at all.
   { value: "today", label: "today" },
   { value: "yesterday", label: "yesterday" },
-  { value: "last_n_days", label: "in the last N days" },
-  { value: "last_n_weeks", label: "in the last N weeks" },
-  { value: "last_n_months", label: "in the last N months" },
+  { value: "last_n_days", label: "in the last … days" },
+  { value: "last_n_weeks", label: "in the last … weeks" },
+  { value: "last_n_months", label: "in the last … months" },
   { value: "this_month", label: "this month" },
   { value: "previous_month", label: "previous month" },
   { value: "this_quarter", label: "this quarter" },
@@ -73,14 +73,14 @@ export const DATE_OPS: OperatorDef[] = [
   { value: "this_year", label: "this year" },
   { value: "previous_year", label: "previous year" },
   { value: "year_to_date", label: "year to date" },
-  { value: "is_null", label: "is null" },
-  { value: "is_not_null", label: "is not null" },
+  { value: "is_null", label: "is empty" },
+  { value: "is_not_null", label: "is not empty" },
 ];
 
 export const BOOLEAN_OPS: OperatorDef[] = [
-  { value: "equals", label: "=" },
-  { value: "is_null", label: "is null" },
-  { value: "is_not_null", label: "is not null" },
+  { value: "equals", label: "is" },
+  { value: "is_null", label: "is empty" },
+  { value: "is_not_null", label: "is not empty" },
 ];
 
 /** Every list the Filter step can show, so a test can walk all of them. */
@@ -99,31 +99,20 @@ export const ALL_OPERATOR_LISTS: ReadonlyArray<readonly OperatorDef[]> = [
  */
 export const NO_VALUE_OPS = ["is_null", "is_not_null", ...RELATIVE_DATE_PERIOD_OPS];
 
-/** How a query reads the filters it carries (F3): every one of them, or any one
- *  of them. `all` is what every canvas saved until now means. */
-export type FilterMatch = "all" | "any";
-
-/** One entry of the match dropdown: the value stored in the query, and the word
- *  the user reads. */
-export const FILTER_MATCHES: { value: FilterMatch; label: string }[] = [
-  { value: "all", label: "all" },
-  { value: "any", label: "any" },
-];
-
-/**
- * True when the query keeps a row that passes ANY of its filters.
- *
- * "Closed Won, or anything above 50000" is one question, and with AND between
- * the conditions it answers almost nothing. The generator joins the conditions
- * with OR inside one pair of brackets, so the whole set is one condition and a
- * later clause cannot bind tighter than intended.
- *
- * Absent - every canvas saved before this existed - means `all`, which is the
- * SQL those canvases already generate.
- */
-export function matchesAnyFilter(match?: FilterMatch | null): boolean {
-  return match === "any";
+/** The values of a list as a filter keeps it: "web, sales_rep", and in quotes a value that holds a comma itself:
+ *  `"Smith, Jones", Brown`. */
+export function listedValues(list: string): string[] {
+  const values: string[] = [];
+  list.replace(/\s*(?:"((?:[^"]|"")*)"\s*(?=,|$)|([^,]*))(?:,|$)/g, (_, quoted?: string, plain?: string) => {
+    values.push(quoted !== undefined ? quoted.replace(/""/g, '"') : (plain ?? "").trim());
+    return "";
+  });
+  return values.filter((v) => v !== "");
 }
+
+/** These values as a filter keeps them. */
+export const asList = (values: readonly string[]): string =>
+  values.map((v) => (/,|^"|^\s|\s$/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(", ");
 
 /** Re-exported so the Filter step reads its operator rules from one file. */
 export { RELATIVE_DATE_N_OPS, RELATIVE_DATE_PERIOD_OPS };
@@ -212,7 +201,7 @@ export function cubeBindableOpsFor(type: string | undefined, isMeasure: boolean)
   const allowed = isMeasure || kind === "number"
     ? CUBE_BINDABLE_OPS.map((operator) => operator.value)
     : kind === "time"
-      ? ["equals", "not_equals", "greater_than", "greater_or_equal", "less_than", "less_or_equal",
+      ? ["equals", "greater_than", "greater_or_equal", "less_than", "less_or_equal",
          "between"]
       : kind === "boolean"
         ? ["equals"]

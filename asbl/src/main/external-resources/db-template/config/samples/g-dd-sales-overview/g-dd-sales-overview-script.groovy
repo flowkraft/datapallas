@@ -71,7 +71,7 @@ FROM (
   GROUP BY strftime("order_ts", '%Y-%m')
 ) grouped_rows
 ORDER BY CASE WHEN "order_ts" IS NULL THEN 1 ELSE 0 END, "order_ts" ASC
-LIMIT 500
+LIMIT 10000
 ''')
 }
 
@@ -119,7 +119,7 @@ WHERE "status" <> 'cancelled'
   AND "channel" IN (:channel)
 GROUP BY "country_code"
 ORDER BY CASE WHEN CAST(SUM("total_amount") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM("total_amount") AS DECIMAL(31,4)) DESC
-LIMIT 500
+LIMIT 10000
 ''')
 }
 

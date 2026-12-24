@@ -13,9 +13,9 @@ SELECT
   CAST(AVG(CAST(dash_demo.support_tickets.csat_score AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "AvgCsat"
 FROM dash_demo.support_tickets
 LEFT JOIN dash_demo.support_agents ON dash_demo.support_tickets.agent_id = dash_demo.support_agents.agent_id
-WHERE dash_demo.support_tickets.opened_ts < :dateTo__next_day
-  AND dash_demo.support_agents.team = :team
+WHERE dash_demo.support_agents.team = :team
   AND dash_demo.support_tickets.opened_ts >= :dateFrom
+  AND dash_demo.support_tickets.opened_ts < :dateTo__next_day
 GROUP BY
   CAST(DATE_TRUNC('month', dash_demo.support_tickets.opened_ts) AS DATE)
 ORDER BY
@@ -71,9 +71,9 @@ SELECT
   CAST(AVG(CAST(dash_demo.support_tickets.csat_score AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "AvgCsat"
 FROM dash_demo.support_tickets
 LEFT JOIN dash_demo.support_agents ON dash_demo.support_tickets.agent_id = dash_demo.support_agents.agent_id
-WHERE dash_demo.support_tickets.opened_ts < :dateTo__next_day
-  AND dash_demo.support_agents.team = :team
+WHERE dash_demo.support_agents.team = :team
   AND dash_demo.support_tickets.opened_ts >= :dateFrom
+  AND dash_demo.support_tickets.opened_ts < :dateTo__next_day
 GROUP BY
   dash_demo.support_tickets.channel
 ORDER BY

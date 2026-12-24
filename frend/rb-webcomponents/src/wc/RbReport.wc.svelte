@@ -13,11 +13,13 @@
   // A click on a bar or a table row opens the rows behind it (#21).
   import { wireDrillThrough } from '../shared/drill-through';
   import { wireNoData } from '../shared/no-data';
+  import { nameForReader } from '../shared/column-titles';
+  import { writerOfPicks } from '../shared/cell-format';
   import { announceDemoReady, announceDemoEvent, watchFramedPage } from '../shared/demo-ready';
   // How often the dashboard asks its data again by itself, as its author set it (#22).
   import { autoRefreshMinutesOf } from '../shared/auto-refresh';
   import { storyToastLines } from '../shared/story-summary';
-  import { fieldOf, SLICER_TAG, slicerFieldsOnPage, slicerSelectionsFor, refreshDataWidgets,
+  import { fieldOf, SLICER_MAX_VALUES, SLICER_TAG, pickParamsOf, slicerSelectionsFor, startPicksOf, refreshDataWidgets,
            CROSS_FILTER_EVENT, DATA_WIDGET_TAGS,
            type SlicerSelection } from '../shared/slicer-selections';
   import { rbClient } from '../shared/rb-client';
@@ -396,8 +398,7 @@
   export async function reload(params: Record<string, string> = {}) {
     if (dashboardTemplate) {
       currentDashboardParams = { ...currentDashboardParams, ...params };
-      refreshDataWidgets(dashboardContainer, currentDashboardParams);
-      listenToCrossFilterTiles();
+      applySelections();
       return;
     }
     parameterValues = { ...parameterValues, ...params };
@@ -480,6 +481,13 @@
         embedToken,
         reportParams: currentDashboardParams,
       });
+      // The tiles ask for their rows a moment from now, with what the slicers start with already picked. The slicers themselves read
+      // their whole list first (`onSlicerListed`).
+      slicerSelectionsFor(reportId).startWith(startPicksOf(config?.namedSlicerOptions));
+      const picks = pickParamsOf(reportId, dashboardContainer);
+      if (Object.keys(picks).length > 0) dashboardContainer.querySelectorAll(DATA_WIDGET_TAGS).forEach((tile: Element) => {
+        tile.setAttribute('report-params', JSON.stringify({ ...JSON.parse(tile.getAttribute('report-params') || '{}'), ...picks }));
+      });
       decorateTiles(dashboardContainer);
       wireDrillThrough(dashboardContainer);
       wireNoData(dashboardContainer);
@@ -510,7 +518,7 @@
     // forgot.
     listenToSlicers();
     listenToCrossFilterTiles();
-    if (slicerSelectionsFor(reportId).size > 0) applySelections();
+    if (slicerSelectionsFor(reportId).size > 0) applySelections({ keepUnchanged: true });
     openHashTarget();
   }
 
@@ -743,7 +751,29 @@
     for (const slicer of slicersOf()) {
       slicer.removeEventListener('slicerSelect', handleSlicerSelect as EventListener);
       slicer.addEventListener('slicerSelect', handleSlicerSelect as EventListener);
+      if (heardSlicers.has(slicer)) continue;
+      heardSlicers.add(slicer);
+      slicer.addEventListener('dataFetched', ((e: CustomEvent) => onSlicerListed(slicer, e.detail?.data ?? [])) as EventListener);
     }
+  }
+
+  const heardSlicers = new WeakSet<Element>();
+  /** The slicers that have read their whole list: from then on they hear of the picks made elsewhere, for their greys. */
+  const listedSlicers = new WeakSet<Element>();
+
+  /**
+   * A slicer has its first list. A value the author picked to start with and the data does not have any more is dropped: nobody could
+   * see it in the list, or take it out, and every tile would stand empty. A list that was cut may still have it further on.
+   */
+  function onSlicerListed(slicer: Element, rows: Record<string, any>[]) {
+    if (listedSlicers.has(slicer)) return;
+    listedSlicers.add(slicer);
+    const field = fieldOf(slicer);
+    const selections = slicerSelectionsFor(reportId);
+    const most = config?.namedSlicerOptions?.[slicer.getAttribute('component-id') ?? '']?.maxValues ?? SLICER_MAX_VALUES;
+    const isWhole = rows.length > 0 && rows.length < most;
+    if (isWhole && selections.keepOnly(field, new Set(rows.map((row) => String(row[field]))))) applySelections();
+    else if (selections.size > 0) (slicer as unknown as { reportParams?: Record<string, any> }).reportParams = valuesWithPicks();
   }
 
   /**
@@ -832,29 +862,23 @@
    * values the other slicers' picks have left without rows; a slicer's own pick never narrows its own
    * list, so a reader can always pick twice.
    */
-  function applySelections() {
+  function applySelections(options: { keepUnchanged?: boolean } = {}) {
     const selections = slicerSelectionsFor(reportId);
     slicerChips = selections.list();
-    // Every slicer's field, always, so a field with nothing picked still sends the empty value
-    // that turns its condition off - plus every field something IS picked in, which is how a
-    // cross-filter click reaches the tiles: its field has no slicer on the page to be found by,
-    // and a tile whose SQL mentions a parameter the request says nothing about reads it as
-    // nothing picked (the script's own `query()` turns its line off), which is every row.
-    const picked = selections.fields();
-    const fields = [...slicerFieldsOnPage(dashboardContainer)];
-    for (const field of picked) if (!fields.includes(field)) fields.push(field);
-    const values = {
-      ...currentDashboardParams,
-      ...selections.paramValues(fields),
-    };
+    const values = valuesWithPicks();
     for (const slicer of slicersOf()) {
       const el = slicer as unknown as { selectedValues?: string[]; reportParams?: Record<string, any> };
       el.selectedValues = selections.valuesOf(fieldOf(slicer));
-      el.reportParams = values;
+      if (listedSlicers.has(slicer)) el.reportParams = values;
     }
-    refreshDataWidgets(dashboardContainer, values);
+    refreshDataWidgets(dashboardContainer, values, options);
     // The tiles were just replaced by copies of themselves, which carry no listeners.
     listenToCrossFilterTiles();
+  }
+
+  /** The values every tile asks with: the filter bar's and the picks. */
+  function valuesWithPicks(): Record<string, any> {
+    return { ...currentDashboardParams, ...pickParamsOf(reportId, dashboardContainer) };
   }
 
   /**
@@ -866,7 +890,7 @@
     if (autoRefreshTimer) clearInterval(autoRefreshTimer);
     autoRefreshTimer = null;
     const minutes = autoRefreshMinutesOf(dashboardContainer);
-    if (minutes > 0) autoRefreshTimer = setInterval(applySelections, minutes * 60_000);
+    if (minutes > 0) autoRefreshTimer = setInterval(() => applySelections(), minutes * 60_000);
   }
 
   function handleDashboardParamChange(e: CustomEvent) {
@@ -1056,12 +1080,12 @@
       <span class="rb-selections-label">Selections</span>
       {#each slicerChips as chip (chip.field + '=' + chip.value)}
         <span class="rb-selection-chip">
-          <span class="rb-selection-field">{chip.field}:</span> {chip.value}
+          <span class="rb-selection-field">{nameForReader(chip.field)}:</span> {writerOfPicks(chip.field, slicerChips.filter((c) => c.field === chip.field).map((c) => c.value))(chip.value)}
           <button
             type="button"
             id="btnRemoveSelection-{safeId(chip.field)}-{safeId(chip.value)}"
             class="rb-selection-drop"
-            title="Drop this selection"
+            title="Take it out"
             on:click={() => removeSlicerSelection(chip.field, chip.value)}>x</button>
         </span>
       {/each}

@@ -2,6 +2,8 @@
 
 import { useCanvasStore, type Widget, type WidgetType } from "@/lib/stores/canvas-store";
 import { chartTypeOf, firstQuestion } from "@/lib/explore-data/smart-defaults";
+import { ask } from "@/lib/explore-data/question-clicks";
+import { ANSWER_TABLE } from "@/lib/explore-data/question-sides";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 import { WidgetSuggestion } from "./WidgetSuggestion";
 
@@ -18,23 +20,22 @@ const COUNTS = "It shows one number: how many rows there are, or a sum or an ave
 /** A widget that lists the rows of a table and is to show an answer: it offers a first question about them. */
 export function FirstQuestion({ widget, facts }: { widget: Widget; facts: WidgetFacts }) {
   const connectionId = useCanvasStore((s) => s.connectionId);
-  const updateWidgetDataSource = useCanvasStore((s) => s.updateWidgetDataSource);
   const question = widget.dataSource;
   const query = question?.visualQuery;
   if (!question || !query) return null;
 
-  const ask = async () => {
+  const askFirst = async () => {
     if (!connectionId) throw new Error("The canvas has no connection yet.");
     const visualQuery = await firstQuestion(widget.type, connectionId, query, facts, chartTypeOf(widget.displayConfig));
     // The answer to a question that is no longer asked is not put over the new one.
     if (useCanvasStore.getState().widgets.find((w) => w.id === widget.id)?.dataSource !== question) return;
-    updateWidgetDataSource(widget.id, { ...question, visualQuery, generatedSql: undefined });
+    ask(widget.id, visualQuery);
   };
   const draws = DRAWS[widget.type];
   return (
     <WidgetSuggestion
-      title={`${query.table} is not summarized yet`} button={draws ? "Summarize it for me" : "Count the rows"}
-      buttonId={`btnAutoSummarize-${widget.id}`} onAccept={ask}
+      title={`${query.table === ANSWER_TABLE ? "The answer of your SQL" : query.table} is not summarized yet`} button={draws ? "Summarize it for me" : "Count the rows"}
+      buttonId={`btnAutoSummarize-${widget.id}`} onAccept={askFirst}
     >
       {draws ?? COUNTS} Take a first one, or make your own in the Data tab.
     </WidgetSuggestion>

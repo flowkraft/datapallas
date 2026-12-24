@@ -15,7 +15,7 @@
  */
 import { useEffect, useMemo } from "react";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
-import { visualQueryOf } from "@/lib/explore-data/widget-data";
+import { questionOf } from "@/lib/explore-data/widget-data";
 import { rowLimitOf } from "@/lib/explore-data/sql-builder";
 import { pivotDrawnWith, pivotOf, type PivotDslOptions } from "@/lib/explore-data/dsl-sync/pivot-mapping";
 import { useRbElement } from "./useCrossFilter";
@@ -31,8 +31,8 @@ export function PivotWidget({ widgetId }: { widgetId: string }) {
   const { el, attach } = useRbElement();
   const ready = useRbElementReady("rb-pivot-table");
   const data = answer.result?.data;
-  const { displayConfig, dataSource } = widget ?? {};
-  const query = visualQueryOf(dataSource);
+  const displayConfig = widget?.displayConfig;
+  const query = questionOf(widget);
   const rowLimit = query && query.kind !== "cube" ? rowLimitOf(query) : 0;
   const settings = useMemo(() => pivotDrawnWith(displayConfig, query), [displayConfig, query]);
 

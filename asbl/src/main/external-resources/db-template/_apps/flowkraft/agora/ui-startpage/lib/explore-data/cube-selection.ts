@@ -1,4 +1,5 @@
 import type { CubeParamBinding, CubeSelection, WidgetType } from "@/lib/stores/canvas-store";
+import { isDayParam, nextDayRef } from "./date-parameters";
 import { bindingTakesTwoEnds, cubeQueryOperator } from "./filter-operators";
 import { paramRefOf } from "./sql-builder";
 import type { ColumnSettings, ColumnSettingsMap } from "./column-settings";
@@ -108,8 +109,11 @@ export const DEFAULT_BINDING_OPERATOR = "in";
  *
  * A half-written binding is not a filter: one with no parameter, no member, or an operator that
  * has no cube form contributes nothing rather than a filter the cube would refuse.
+ *
+ * A parameter declared as a `date` is the whole day it names, as it is for a table
+ * (`dayParamCondition` in `sql-builder.ts`): "up to 31 January" includes that afternoon.
  */
-export function bindingsAsFilters(bindings: CubeParamBinding[] | undefined): CubeSelection["filters"] {
+export function bindingsAsFilters(bindings: CubeParamBinding[] | undefined, paramTypes?: Record<string, string>): CubeSelection["filters"] {
   const filters: CubeSelection["filters"] = [];
   for (const binding of bindings ?? []) {
     const param = String(binding?.param ?? "").trim();
@@ -123,10 +127,18 @@ export function bindingsAsFilters(bindings: CubeParamBinding[] | undefined): Cub
       // is a half-written binding, and a half-written binding is not a filter.
       const paramTo = String(binding?.paramTo ?? "").trim();
       if (!paramTo) continue;
-      filters.push({ member, operator, values: [paramRefOf(param), paramRefOf(paramTo)] });
+      const to = paramRefOf(paramTo);
+      if (isDayParam(to, paramTypes)) {
+        filters.push({ member, operator: "gte", values: [paramRefOf(param)] }, { member, operator: "lt", values: [nextDayRef(to)] });
+      } else filters.push({ member, operator, values: [paramRefOf(param), to] });
       continue;
     }
-    filters.push({ member, operator, values: [paramRefOf(param)] });
+    const value = paramRefOf(param);
+    const isDay = isDayParam(value, paramTypes);
+    if (isDay && operator === "equals") filters.push({ member, operator: "gte", values: [value] }, { member, operator: "lt", values: [nextDayRef(value)] });
+    else if (isDay && operator === "gt") filters.push({ member, operator: "gte", values: [nextDayRef(value)] });
+    else if (isDay && operator === "lte") filters.push({ member, operator: "lt", values: [nextDayRef(value)] });
+    else filters.push({ member, operator, values: [value] });
   }
   return filters;
 }
@@ -143,10 +155,18 @@ export function bindingsAsFilters(bindings: CubeParamBinding[] | undefined): Cub
 export function selectionWithBindings(
   selection: CubeSelection,
   bindings?: CubeParamBinding[],
+  paramTypes?: Record<string, string>,
 ): CubeSelection {
-  const asFilters = bindingsAsFilters(bindings ?? selection.paramBindings);
+  const asFilters = bindingsAsFilters(bindings ?? selection.paramBindings, paramTypes);
   if (!asFilters.length) return selection;
   return { ...selection, filters: [...(selection.filters ?? []), ...asFilters] };
+}
+
+/** Whether the SQL of a cube still reads its dates as the dashboard's filters are declared now: a Date is a whole day, a Date and time a moment. */
+export function readsDaysAsDeclared(sql: string, bindings: CubeParamBinding[] | undefined, paramTypes: Record<string, string>): boolean {
+  const asked = JSON.stringify(bindingsAsFilters(bindings, paramTypes));
+  const names = (bindings ?? []).flatMap((b) => [b.param, b.paramTo]).filter((name): name is string => Boolean(name));
+  return names.every((name) => { const day = nextDayRef(paramRefOf(name)); return sql.includes(day) === asked.includes(day); });
 }
 
 /** The cube of a parsed file: the unnamed one is the file itself, a named one sits under

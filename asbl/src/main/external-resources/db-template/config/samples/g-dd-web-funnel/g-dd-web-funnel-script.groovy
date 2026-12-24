@@ -41,7 +41,7 @@ FROM (
   GROUP BY strftime("started_ts", '%G-W%V')
 ) grouped_rows
 ORDER BY CASE WHEN "started_ts" IS NULL THEN 1 ELSE 0 END, "started_ts" ASC
-LIMIT 500
+LIMIT 10000
 ''')
 }
 
@@ -86,7 +86,7 @@ FROM (
   GROUP BY strftime("started_ts", '%G-W%V'), "device"
 ) grouped_rows
 ORDER BY CASE WHEN "started_ts" IS NULL THEN 1 ELSE 0 END, "started_ts" ASC
-LIMIT 500
+LIMIT 10000
 ''')
 }
 

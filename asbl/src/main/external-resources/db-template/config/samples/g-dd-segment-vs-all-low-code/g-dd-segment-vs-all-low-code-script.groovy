@@ -22,7 +22,6 @@ component('value_total_amount_avg_everywhere') {
 SELECT CAST(AVG(CAST("total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "total_amount_avg"
 FROM "dash_demo"."orders"
 WHERE "status" <> 'cancelled'
-LIMIT 500
 ''')
 }
 

@@ -1,5 +1,8 @@
-// Which columns a table or a record shows, and in which order: said with the same two words, `hiddenColumns` and `columnOrder`,
-// a record's in its settings, a table's in its DSL.
+// Which columns a table or a record shows, and in which order.
+//
+// Which ones is chosen in one place, the Data tab: a list of rows asks for the columns whose names are clicked there (`query.columns`),
+// a question that groups shows what it groups by and sums. SQL and scripts have no such names, so their columns are shown and hidden in
+// the Display tab, with the word `hiddenColumns`. The order is `columnOrder`. Both words are a record's in its settings, a table's in its DSL.
 import type { WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
 import { listedColumns, tableOf, withTableKey, withTableOption, type AutoColumnDefinition } from "./dsl-sync/tabulator-mapping";
 
@@ -23,6 +26,16 @@ export function shownColumns(type: WidgetType, config: WidgetDisplayConfig, fiel
     .filter((field) => fields.includes(field))
     .sort((a, b) => place(a) - place(b))
     .map((field) => ({ field, isHidden: hidden.has(field) }));
+}
+
+/**
+ * The columns a list of rows shows, of those its question asks for (`asked`): what is hidden besides, as the ids of a record, is not
+ * among them. null for a table whose author listed its columns in code: there is nothing to choose by clicks.
+ */
+export function chosenColumns(type: WidgetType, config: WidgetDisplayConfig, asked: string[]): string[] | null {
+  if (type === "tabulator" && listedColumns(tableOf(config))) return null;
+  const hidden = shownColumns(type, config, asked).filter((c) => c.isHidden).map((c) => c.field);
+  return asked.filter((field) => !hidden.includes(field));
 }
 
 /** The settings with these columns hidden and all others in sight. */

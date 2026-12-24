@@ -68,9 +68,8 @@ The board pack, in reading order: what the margin is, what it left and how much 
       cube: {
         dimensions: [],
         measures: ['MarginPct'],
-        filters: [{ member: 'OrderedAt', operator: 'lt', values: ['${dateTo__next_day}'] }],
         bindings: [
-          { param: 'dateFrom', member: 'OrderedAt', operator: 'greater_or_equal' },
+          { param: 'dateFrom', paramTo: 'dateTo', member: 'OrderedAt', operator: 'between' },
           { param: 'category', member: 'Category', operator: 'equals' },
         ],
       },
@@ -108,9 +107,8 @@ The board pack, in reading order: what the margin is, what it left and how much 
       cube: {
         dimensions: [],
         measures: ['GrossProfit'],
-        filters: [{ member: 'OrderedAt', operator: 'lt', values: ['${dateTo__next_day}'] }],
         bindings: [
-          { param: 'dateFrom', member: 'OrderedAt', operator: 'greater_or_equal' },
+          { param: 'dateFrom', paramTo: 'dateTo', member: 'OrderedAt', operator: 'between' },
           { param: 'category', member: 'Category', operator: 'equals' },
         ],
       },
@@ -350,11 +348,8 @@ ORDER BY ord`,
         dimensions: ['Category', 'OrderedAt'],
         measures: ['MarginPct'],
         granularities: { OrderedAt: 'quarter' },
-        filters: [{ member: 'OrderedAt', operator: 'lt', values: ['${dateTo__next_day}'] }],
-        order: [{ member: 'Category', dir: 'asc' }, { member: 'OrderedAt', dir: 'asc' }],
-        limit: 500,
         bindings: [
-          { param: 'dateFrom', member: 'OrderedAt', operator: 'greater_or_equal' },
+          { param: 'dateFrom', paramTo: 'dateTo', member: 'OrderedAt', operator: 'between' },
           { param: 'category', member: 'Category', operator: 'equals' },
         ],
       },

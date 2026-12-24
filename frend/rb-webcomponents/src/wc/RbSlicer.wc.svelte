@@ -7,6 +7,8 @@
   import { isSlicerParamName } from '../shared/slicer-selections';
   import { rbClient } from '../shared/rb-client';
   import { reportQuery } from '../shared/report-query';
+  import { writerOfPicks } from '../shared/cell-format';
+  import { nameForReader } from '../shared/column-titles';
 
   // ============================================================================
   // Two usage modes:
@@ -52,7 +54,7 @@
   // Groovy DSL example:
   //   slicer('countryFilter') {
   //     field 'ShipCountry'       // required
-  //     label 'Country'           // default: field name
+  //     label 'Country'           // default: the field, as a reader writes it
   //     sort 'asc'                // 'asc'|'desc'|'count_desc'|'none', default: 'asc'
   //     maxValues 500             // default: 500
   //     showSearch true           // default: auto (true when >10 values)
@@ -63,7 +65,7 @@
   //   }
   // ============================================================================
   export let field: string = '';                          // required
-  export let label: string = '';                          // default: field name
+  export let label: string = '';                          // default: the field, as a reader writes it
   export let sort: 'asc' | 'desc' | 'count_desc' | 'none' = 'asc';
   export let maxValues: number = 500;
   export let showSearch: boolean | 'auto' = 'auto';      // 'auto' = true when >10 values
@@ -88,6 +90,8 @@
   // Internal state
   // ============================================================================
   let allValues: { value: string; count?: number }[] = [];
+  /** How a value of the field is shown: a day as a day, a yes or no in words, everything else as the data has it. */
+  let written: (value: string) => string = (value) => value;
   /** Every value this slicer can show: the list it read while no slicer had a pick (see the greys). */
   let baselineValues: { value: string; count?: number }[] | null = null;
   /** The parameters the last fetch was made with, so the same ones are not fetched twice. */
@@ -101,7 +105,7 @@
   const dispatch = createEventDispatcher();
 
   // Computed: effective label
-  $: effectiveLabel = label || field || 'Slicer';
+  $: effectiveLabel = label || (field ? nameForReader(field) : 'Slicer');
 
   // Computed: should show search
   $: effectiveShowSearch = showSearch === 'auto'
@@ -200,8 +204,9 @@
       selectedValues = [...defaultValue];
     }
 
-    await loadDistinctValues();
+    // The dashboard may hand over the picks while the first list is still on its way: then it is read again.
     lastParamsKey = JSON.stringify(reportParams || {});
+    await loadDistinctValues();
     selfFetchReady = Boolean(reportId && apiBaseUrl);
   });
 
@@ -233,12 +238,16 @@
     }
     allValues = [...counts.entries()].map(([value, count]) => ({ value, count }));
     applySortAndLimit();
+    written = writerOfPicks(field, rows.map((row) => row[field]).filter((value) => value != null));
   }
 
   /** Apply sort order and maxValues limit to allValues */
   function applySortAndLimit() {
-    if (sort === 'asc') allValues.sort((a, b) => a.value.localeCompare(b.value));
-    else if (sort === 'desc') allValues.sort((a, b) => b.value.localeCompare(a.value));
+    // Numbers in the order of numbers: 9 before 10.
+    const isNumbers = allValues.every(({ value }) => value.trim() !== '' && Number.isFinite(Number(value)));
+    const compare = (a: { value: string }, b: { value: string }) => (isNumbers ? Number(a.value) - Number(b.value) : a.value.localeCompare(b.value));
+    if (sort === 'asc') allValues.sort(compare);
+    else if (sort === 'desc') allValues.sort((a, b) => compare(b, a));
     else if (sort === 'count_desc') allValues.sort((a, b) => (b.count || 0) - (a.count || 0));
 
     if (allValues.length > maxValues) allValues = allValues.slice(0, maxValues);
@@ -311,10 +320,9 @@
     excludedValues = baselineValues.filter(v => !stillAnswering.has(v.value)).map(v => v.value);
   }
 
-  function getState(value: string): 'selected' | 'associated' | 'excluded' {
-    if (selectedValues.includes(value)) return 'selected';
-    if (excludedValues && excludedValues.includes(value)) return 'excluded';
-    return 'associated';
+  function getState(value: string, selected: string[], excluded: string[] | null): 'selected' | 'associated' | 'excluded' {
+    if (selected.includes(value)) return 'selected';
+    return excluded?.includes(value) ? 'excluded' : 'associated';
   }
 
   /**
@@ -330,6 +338,7 @@
 
   function handleClick(value: string) {
     const isSelected = selectedValues.includes(value);
+    isOwnClick = true;
     // One event, on this element: both hosts listen on the slicer itself - the canvas's
     // `SlicerWidget` and a published dashboard's page, which attaches to every slicer it injected
     // (`RbReport.listenToSlicers`). Nothing listens further up, so the event does not need to
@@ -362,17 +371,23 @@
   }
 
   $: filteredValues = searchQuery
-    ? allValues.filter(v => v.value.toLowerCase().includes(searchQuery.toLowerCase()))
+    ? allValues.filter(v => written(v.value).toLowerCase().includes(searchQuery.toLowerCase()))
     : allValues;
 
-  // Re-sort: selected first, then associated, then excluded
-  $: sortedValues = [...filteredValues].sort((a, b) => {
-    const stateOrder = { selected: 0, associated: 1, excluded: 2 };
-    const sa = getState(a.value);
-    const sb = getState(b.value);
-    if (stateOrder[sa] !== stateOrder[sb]) return stateOrder[sa] - stateOrder[sb];
-    return 0; // preserve existing sort within same state
-  });
+  /** The values that stand first: those picked when the slicer opened, or picked elsewhere. */
+  let first: string[] = [];
+  let isOwnClick = false;
+  $: placeFirst(selectedValues);
+  /** A click in the list leaves the list where it is: the next value stays under the hand. */
+  function placeFirst(picked: string[]) {
+    if (!isOwnClick) first = [...picked];
+    isOwnClick = false;
+  }
+
+  // What the other slicers leave without rows stands last.
+  $: sortedValues = [...filteredValues].sort((a, b) => placeOf(a.value, first, excludedValues) - placeOf(b.value, first, excludedValues));
+  const placeOf = (value: string, before: string[], excluded: string[] | null) =>
+    (before.includes(value) ? 0 : excluded?.includes(value) && !selectedValues.includes(value) ? 2 : 1);
 
   // Reactive: if data prop changes after mount (Mode 1), re-extract values
   $: if (data && data.length > 0 && field) {
@@ -510,21 +525,22 @@
   {:else}
     <div class="slicer-list" style={heightStyle}>
       {#each sortedValues as item}
-        {@const state = getState(item.value)}
+        {@const state = getState(item.value, selectedValues, excludedValues)}
         <button
           id="slicerValue-{idBase}-{safeId(item.value)}"
           data-state={state}
           class="slicer-item {state}"
+          aria-pressed={state === 'selected'}
           on:click={() => handleClick(item.value)}
         >
           <span class="slicer-dot {state}"></span>
-          <span class="slicer-value">{item.value}</span>
+          <span class="slicer-value">{written(item.value)}</span>
           {#if showCount && item.count != null}
             <span class="slicer-item-count">({item.count})</span>
           {/if}
         </button>
       {/each}
     </div>
-    <div id="slicerCount-{idBase}" class="slicer-footer">{allValues.length} values</div>
+    <div id="slicerCount-{idBase}" class="slicer-footer">{allValues.length >= maxValues ? 'The first ' : ''}{allValues.length} {allValues.length === 1 ? 'value' : 'values'}</div>
   {/if}
 </div>

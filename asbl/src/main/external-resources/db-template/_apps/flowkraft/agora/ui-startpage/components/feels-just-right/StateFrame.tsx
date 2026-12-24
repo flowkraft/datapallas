@@ -16,11 +16,11 @@ import { tellThePage } from "./frame-report";
 /** The state as the only widget of a canvas nobody saves, wide enough to read, selected. */
 async function putOnCanvas(state: WidgetState) {
   const s = useCanvasStore.getState();
-  s.loadCanvas({
+  const canvas = {
     id: "", name: state.name, description: "", connectionId: SAMPLE_CONNECTION, widgets: [], parametersConfig: { parameters: [] },
-    dashboardSettings: {}, filterValues: {}, filterVersion: 0, selectedWidgetId: null, editMode: true, exportedReportCode: null,
-    exploreSelections: [], exploreVersion: 0,
-  });
+    dashboardSettings: {}, exportedReportCode: null,
+  };
+  s.loadCanvas(canvas);
   const id = s.addWidget(state.widget);
   const { gridPosition } = useCanvasStore.getState().widgets[0];
   s.updateWidgetPosition(id, { ...gridPosition, w: Math.min(12, gridPosition.w * 2) }); // the frame is about half a canvas wide
@@ -32,6 +32,8 @@ async function putOnCanvas(state: WidgetState) {
   if (question && cubeId && cubeSelection && cubeSelection.dimensions.length + cubeSelection.measures.length > 0) {
     s.updateWidgetDataSource(id, { ...question, generatedSql: await generateCubeSql(cubeId, SAMPLE_CONNECTION, cubeSelection) });
   }
+  // As it is opened the next day: a slicer has the values picked that it starts with.
+  s.loadCanvas({ ...canvas, widgets: useCanvasStore.getState().widgets, selectedWidgetId: id });
 }
 
 /** The answers the sample data cannot give. Only the widget's own question is answered here, everything else goes to the server. */
@@ -114,7 +116,7 @@ function LiveState({ stateId, messages }: { stateId: string; messages: string[] 
       const panel = document.getElementById(SETTINGS_AREA)?.closest(".overflow-y-auto");
       tellThePage({
         stateId,
-        seen: controlsOnScreen([SETTINGS_AREA, MORE_OPTIONS]),
+        seen: document.getElementById(SETTINGS_AREA) ? controlsOnScreen([SETTINGS_AREA, MORE_OPTIONS]) : null,
         widget: { type: widget?.type ?? "", dataSource: widget?.dataSource ?? null, displayConfig: widget?.displayConfig ?? {} },
         words: widget ? wordsOf(`widgetDragHandle-${widget.id}`) : "",
         // Without the empty room at its end, which is there to scroll into.

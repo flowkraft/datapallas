@@ -35,12 +35,12 @@
  * bound, which is what every multi-select dashboard parameter has always done.
  */
 
-import type { Widget } from "@/lib/stores/canvas-store";
-import type { ExploreSelection } from "@/lib/stores/canvas-store";
+import type { ExploreSelection, Widget, WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { SlicerDslOptions } from "./dsl-sync/slicer-mapping";
-import { paramRefOf } from "./sql-builder";
+import { columnShownAs, paramRefOf } from "./sql-builder";
 import { quoteIdent, type SqlDialect } from "./sql-dialects";
 import { tableKey } from "./table-ref";
+import { visualQueryOf } from "./widget-data";
 
 /**
  * The event a widget fires when a click of its own makes a selection.
@@ -77,24 +77,45 @@ export function slicerFieldOf(widget: Widget): string {
   return typeof field === "string" ? field : "";
 }
 
-/** The table one widget reads, as `schema.table` or `table`; "" when it reads none. */
-export function slicerTableKeyOf(widget: Widget): string {
-  const vq = widget.dataSource?.visualQuery;
-  if (!vq?.table) return "";
-  return tableKey(vq.table, vq.tableSchema);
+/** A slicer that lists this column from now on: the values it started with were of the one before. */
+export function listing(config: WidgetDisplayConfig, field: string | undefined): WidgetDisplayConfig {
+  const { field: _, defaultValue: _values, ...rest } = (config.dslConfig ?? {}) as SlicerDslOptions;
+  return { ...config, dslConfig: field ? { ...rest, field } : rest };
 }
 
+/** The values a slicer starts with: at most one where only one can be picked. */
+export function startValuesOf(widget: Widget): string[] {
+  const { defaultValue, control } = (widget.displayConfig?.dslConfig ?? {}) as SlicerDslOptions;
+  const values = (Array.isArray(defaultValue) ? defaultValue : defaultValue ? [defaultValue] : []).map(String);
+  return control === "select" ? values.slice(0, 1) : values;
+}
+
+/** What is picked on a dashboard that was just opened: the start values of its slicers. */
+export function startPicksOf(widgets: Widget[]): ExploreSelection[] {
+  return allSlicerFields(widgets).flatMap((field) => {
+    const slicer = widgets.find((w) => slicerFieldOf(w) === field && startValuesOf(w).length > 0);
+    return slicer ? startValuesOf(slicer).map((value) => ({ field, value })) : [];
+  });
+}
+
+/** The tables one widget reads, by their key: the one its question by clicks asks, or those its SQL names (`DataSource.tables`). */
+export function tablesReadBy(widget: Widget): string[] {
+  const query = visualQueryOf(widget.dataSource);
+  if (query?.table && !query.from) return [tableKey(query.table, query.tableSchema)];
+  return widget.dataSource?.tables ?? [];
+}
+
+const shareOne = (a: readonly string[], b: readonly string[]) => a.some((key) => b.includes(key));
+
 /**
- * The fields the slicers of this canvas filter by, for one table: in canvas order, no repeats.
+ * The fields the slicers of this canvas filter by, for these tables: in canvas order, no repeats.
  *
  * A slicer with no field yet filters nothing, and is left out.
  */
-export function slicerFieldsForTable(widgets: Widget[], tableKeyOfWidget: string): string[] {
-  if (!tableKeyOfWidget) return [];
+export function slicerFieldsForTables(widgets: Widget[], tables: readonly string[]): string[] {
   const fields: string[] = [];
   for (const w of widgets) {
-    if (w.type !== "slicer") continue;
-    if (slicerTableKeyOf(w) !== tableKeyOfWidget) continue;
+    if (w.type !== "slicer" || !shareOne(tablesReadBy(w), tables)) continue;
     const field = slicerFieldOf(w);
     if (field && !fields.includes(field)) fields.push(field);
   }
@@ -153,9 +174,9 @@ export function crossFilterFieldsOf(widget: Widget): string[] {
     return out;
   }
   if (widget.type === "tabulator") {
-    const groupBy = widget.dataSource?.visualQuery?.groupBy ?? [];
-    if (groupBy.length > 0) {
-      groupBy.forEach(add);
+    const query = visualQueryOf(widget.dataSource);
+    if (query && query.groupBy.length > 0) {
+      query.groupBy.forEach((column) => add(columnShownAs(query, column)));
       return out;
     }
     (widget.shape?.dims ?? []).forEach((d) => add(d.name));
@@ -174,17 +195,16 @@ export function crossFilterFieldsOf(widget: Widget): string[] {
 }
 
 /**
- * Every field a selection can be made on for one table: its slicers' fields and the fields the
- * cross-filtering widgets of that table click on, in canvas order, no repeats.
+ * Every field a selection can be made on for these tables: their slicers' fields and the fields the
+ * cross-filtering widgets of the same tables click on, in canvas order, no repeats.
  *
  * This is the set each widget of the table carries one condition for, so a click can only ever
  * narrow a query that was already written to expect it.
  */
-export function selectableFieldsForTable(widgets: Widget[], tableKeyOfWidget: string): string[] {
-  if (!tableKeyOfWidget) return [];
-  const fields = slicerFieldsForTable(widgets, tableKeyOfWidget);
+export function selectableFieldsForTables(widgets: Widget[], tables: readonly string[]): string[] {
+  const fields = slicerFieldsForTables(widgets, tables);
   for (const w of widgets) {
-    if (slicerTableKeyOf(w) !== tableKeyOfWidget) continue;
+    if (!shareOne(tablesReadBy(w), tables)) continue;
     for (const field of crossFilterFieldsOf(w)) if (!fields.includes(field)) fields.push(field);
   }
   return fields;
@@ -256,23 +276,24 @@ const NO_PLAN: SlicerFilterPlan = { filters: [], wrapFields: [], notFiltered: []
 /**
  * The plan for one widget.
  *
- * @param resultColumns the names the widget's result carries, for the wrap of a pasted-SQL widget.
- *                      Unknown (null) counts as "no column of that name": a wrap that asks for a
- *                      column the result has not got would fail the whole query.
+ * @param answered the columns of the widget's answer, for SQL a person wrote: only these can be asked of it.
+ * @param columns  the columns of the table a question by clicks asks. A click on a widget may name one the table has not got: the
+ *                 name another widget gave its group.
+ *                 Neither known: no column of that name. A condition on a column that is not there would fail the whole query.
  */
 export function slicerFilterPlanFor(
   widget: Widget | undefined,
   widgets: Widget[],
-  resultColumns?: readonly string[] | null,
+  answered: readonly string[] | null | undefined,
+  columns: readonly string[] | null | undefined,
 ): SlicerFilterPlan {
   if (!widget || widget.type === "slicer") return NO_PLAN;
   const own = crossFilterFieldsOf(widget);
-  const fields = selectableFieldsForTable(widgets, slicerTableKeyOf(widget))
+  const fields = selectableFieldsForTables(widgets, tablesReadBy(widget))
     .filter((f) => !own.includes(f));
   if (fields.length === 0) return NO_PLAN;
 
   const mode = widget.dataSource?.mode;
-  const kind = widget.dataSource?.visualQuery?.kind ?? "table";
 
   // A cube answers its own questions. The renderer does take a filter from outside
   // (`initialFilters`), but a slicer names a column of a table and a cube names a member of its own
@@ -280,24 +301,18 @@ export function slicerFilterPlanFor(
   // the canvas is told about a cube (`CubeRuntimeService.shown`: name, label, type, format). A
   // guess there would filter the tile by the wrong field and show a wrong number, so the tile says
   // it is not filtered instead.
-  if (kind === "cube") return { filters: [], wrapFields: [], notFiltered: fields };
+  if (visualQueryOf(widget.dataSource)?.kind === "cube") return { filters: [], wrapFields: [], notFiltered: fields };
 
-  if (mode === "visual") {
-    return { filters: slicerFiltersFor(fields), wrapFields: [], notFiltered: [] };
-  }
+  const reached = fields.filter((f) => ((mode === "visual" ? columns : answered) ?? []).includes(f));
+  const notFiltered = fields.filter((f) => !reached.includes(f));
+  if (mode === "visual") return { filters: slicerFiltersFor(reached), wrapFields: [], notFiltered };
 
   // A Groovy script is not SQL to wrap, and its rows are whatever the script made of them: filtering
   // them afterwards would re-answer an aggregate it already computed. So a script widget says it is
   // not filtered.
   if (mode === "script") return { filters: [], wrapFields: [], notFiltered: fields };
 
-  const columns = resultColumns ?? [];
-  const wrapFields = fields.filter((f) => columns.includes(f));
-  return {
-    filters: [],
-    wrapFields,
-    notFiltered: fields.filter((f) => !wrapFields.includes(f)),
-  };
+  return { filters: [], wrapFields: reached, notFiltered };
 }
 
 /**

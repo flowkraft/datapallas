@@ -815,6 +815,9 @@ public class CubeSqlGenerator {
 	 */
 	private static final Pattern NAMED_VALUE = Pattern.compile("^[$#]\\{[A-Za-z_][A-Za-z0-9_]*\\}$");
 
+	/** A day with no hour: {@code 2024-01-31}. */
+	private static final Pattern DAY = Pattern.compile("^\\d{4}-\\d{2}-\\d{2}$");
+
 	/**
 	 * The values a query carries, each under a name the SQL refers to.
 	 *
@@ -889,6 +892,9 @@ public class CubeSqlGenerator {
 					throw new IllegalArgumentException("The filter on '" + member + "' asks for '" + operator
 							+ "' without a value to compare with.");
 				}
+				if ("time".equals(type) && namesDay(values.get(0))) {
+					return wholeDay(expr, operator, values.get(0), member, vendor, binder);
+				}
 				return expr + " " + COMPARISONS.get(operator) + " "
 						+ value(values.get(0), type, member, vendor, false, binder);
 			}
@@ -926,12 +932,13 @@ public class CubeSqlGenerator {
 				}
 				if (to != null) {
 					// A time range includes the whole last day, and a timestamp column holds the
-					// hours too, so the upper end is the day after, excluded. A name is not a day
-					// yet - nobody has answered anything here - so it stays the day itself and the
-					// comparison includes it.
-					boolean time = "time".equals(type) && named(to) == null;
-					ends.add(expr + (time ? " < " : " <= ")
-							+ value(to, type, member, vendor, time, binder));
+					// hours too, so the upper end is the day after, excluded. An end with an hour is
+					// that moment. A name is not a day yet - nobody has answered anything here - so
+					// the comparison includes it; the canvas, which knows that a parameter is a day,
+					// asks for the day after it by name (bindingsAsFilters).
+					boolean day = "time".equals(type) && namesDay(to);
+					ends.add(expr + (day ? " < " : " <= ")
+							+ value(to, type, member, vendor, day, binder));
 				}
 				return "(" + String.join(" AND ", ends) + ")";
 			}
@@ -950,6 +957,35 @@ public class CubeSqlGenerator {
 				throw new IllegalArgumentException("The filter on '" + member + "' asks for '" + operator
 						+ "', which is not an operator. It may be one of: " + String.join(", ", OPERATORS) + ".");
 		}
+	}
+
+	/** A day with no hour said. A name is none: what it stands for is not known here. */
+	private static boolean namesDay(Object raw) {
+		return DAY.matcher(raw.toString().trim()).matches();
+	}
+
+	/**
+	 * A day compared with a time dimension is the whole day, from its midnight to the next one: the
+	 * column behind it may hold the hours, and "on" or "up to 31 January" includes that afternoon.
+	 * The same six forms the canvas writes for a table ({@code wholeDayCondition} in
+	 * {@code sql-builder.ts}).
+	 */
+	private static String wholeDay(String expr, String operator, Object day, String member,
+			String vendor, Binder binder) {
+
+		String from = "equals".equals(operator) || "notEquals".equals(operator)
+				|| "gte".equals(operator) || "lt".equals(operator)
+						? value(day, "time", member, vendor, false, binder) : null;
+		String after = "gte".equals(operator) || "lt".equals(operator)
+				? null : value(day, "time", member, vendor, true, binder);
+		return switch (operator) {
+			case "equals" -> "(" + expr + " >= " + from + " AND " + expr + " < " + after + ")";
+			case "notEquals" -> "(" + expr + " < " + from + " OR " + expr + " >= " + after + ")";
+			case "gt" -> expr + " >= " + after;
+			case "gte" -> expr + " >= " + from;
+			case "lt" -> expr + " < " + from;
+			default -> expr + " < " + after;
+		};
 	}
 
 	/** The SQL each comparison operator is, the same on every vendor. */
@@ -983,7 +1019,7 @@ public class CubeSqlGenerator {
 	 * A value the caller sent, as the type the member it filters is declared to be. A value that
 	 * does not convert is a bad request naming the member, never a database error later on.
 	 *
-	 * @param dayAfter the day after the value, for the upper end of a time range
+	 * @param dayAfter the day after the value, which is a day ({@link #namesDay}): where it ends
 	 */
 	private static Object convert(Object raw, String type, String member, String vendor, boolean dayAfter) {
 
@@ -1009,10 +1045,7 @@ public class CubeSqlGenerator {
 				String iso = text.replace(' ', 'T');
 				LocalDateTime stamp = iso.length() > 10 ? LocalDateTime.parse(iso) : null;
 				LocalDate day = stamp == null ? LocalDate.parse(iso) : null;
-				if (dayAfter) {
-					if (stamp != null) stamp = stamp.plusDays(1);
-					else day = day.plusDays(1);
-				}
+				if (dayAfter) day = day.plusDays(1);
 				// What a date is bound as is the vendor layer's business: on SQLite a time column
 				// is read as text, and a date bound as a date would compare with nothing.
 				return CubeSqlDialect.timeParameter(day, stamp, vendor);

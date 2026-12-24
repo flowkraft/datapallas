@@ -523,6 +523,8 @@ export function aliasSafeColumnRef(
 export interface TableRef {
   schema?: string;
   name: string;
+  /** The rows of this SQL instead of a table's, under this name (`rowsFrom` in `sql-text.ts`). */
+  sql?: string;
 }
 
 /**

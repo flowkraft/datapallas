@@ -10,11 +10,13 @@
 // refresh clears module state.
 
 export interface LastExec {
-  mode: string;
-  executeVersion?: number;
-  scriptVersion?: number;
-  sql?: string;           // visual mode — built-once SQL signature
-  filterSnapshot?: string; // JSON of filter values at last execution
+  mode: "sql" | "script";
+  /** How often the person asked for the same again. */
+  executeVersion: number;
+  /** The very text that was sent. */
+  sql: string;
+  /** The values it was sent with, where it names any. */
+  filterSnapshot: string;
 }
 
 /**
@@ -24,15 +26,10 @@ export interface LastExec {
  *
  * The skip is what keeps the effect from looping: it re-runs on every store
  * change, and without this it would fetch on each one.
- *
- * `next` carries only the keys its mode uses (a script has a `scriptVersion`, a
- * visual widget has its built `sql`), so a key neither side sets is `undefined`
- * on both and decides nothing.
  */
 export function shouldReExecute(prev: LastExec | undefined, next: LastExec): boolean {
   if (!prev || prev.mode !== next.mode) return true;
   return prev.executeVersion !== next.executeVersion
-    || prev.scriptVersion !== next.scriptVersion
     || prev.sql !== next.sql
     || prev.filterSnapshot !== next.filterSnapshot;
 }

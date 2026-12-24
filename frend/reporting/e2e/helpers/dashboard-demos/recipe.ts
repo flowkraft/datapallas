@@ -80,6 +80,8 @@ export interface VisualQuerySpec {
   buckets?: Record<string, string>;
   sort?: VisualSort[];
   limit?: number;
+  /** The columns a list of rows does not show. */
+  leaveOut?: string[];
 }
 
 /** One tick-box row of a cube: a dimension, measure or segment. */
@@ -89,10 +91,9 @@ export interface CubeSpec {
   segments?: string[];
   /** The time grain picked for a time dimension. */
   granularities?: Record<string, string>;
-  /** A filter written on the cube, not bound to a dashboard filter. */
-  filters?: Array<{ member: string; operator: string; values: string[] }>;
-  order?: Array<{ member: string; dir: 'asc' | 'desc' }>;
-  limit?: number | null;
+  /** The field the rows are sorted by; without one a cube goes by its dates, or by its largest number. */
+  order?: { member: string; dir: 'asc' | 'desc' };
+  limit?: number;
   /** The dashboard filters the cube's members are bound to. */
   bindings?: Array<{ param: string; paramTo?: string; member: string; operator: string }>;
 }

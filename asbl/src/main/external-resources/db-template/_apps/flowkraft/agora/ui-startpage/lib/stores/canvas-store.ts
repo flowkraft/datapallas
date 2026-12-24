@@ -3,13 +3,18 @@ import type { ColumnSchema, QueryResult, SchemaInfo, TableSchema } from "@/lib/e
 import { findTable, refForQuery } from "@/lib/explore-data/table-ref";
 import type { ComputedColumn } from "@/lib/explore-data/computed-columns";
 import type { AggregateCondition, AggregateWhere } from "@/lib/explore-data/aggregations";
-import type { FilterMatch } from "@/lib/explore-data/filter-operators";
 import type { DataShape } from "@/lib/explore-data/widget-data";
-import { visualQueryOf } from "@/lib/explore-data/widget-data";
+import { questionOf, visualQueryOf } from "@/lib/explore-data/widget-data";
 import { asked, forgetFormer, pickedType, setByPerson, settled, WIDGET_SIZES, TYPE_FROM_DATA } from "@/lib/explore-data/widget-record";
 import { currencyInUse } from "@/lib/explore-data/widget-settings";
 import { clearWidgetExecCache, forgetWidgetExec } from "@/lib/explore-data/widget-exec-cache";
 import { queryTookMs } from "@/lib/explore-data/canvas-door";
+import { startPicksOf } from "@/lib/explore-data/slicer-filters";
+import { asDayOrMoment } from "@/lib/explore-data/filter-values";
+import { askedInClicks, type Side } from "@/lib/explore-data/question-sides";
+import { rowLimitOf } from "@/lib/explore-data/sql-builder";
+import { howToRead } from "@/lib/explore-data/widget-request";
+import { getConnectionType } from "@/lib/rb-api";
 
 // --- Types ---
 
@@ -18,7 +23,8 @@ export type WidgetType =
   | "sankey" | "gauge" | "trend" | "progress" | "detail"
   | "text" | "divider" | "iframe" | "slicer";
 
-export type DataSourceMode = "visual" | "ai-sql" | "sql" | "script";
+/** What a widget's data is asked with: clicks, SQL or a Groovy script. */
+export type DataSourceMode = "visual" | "sql" | "script";
 
 /** Temporal group-by bucket.
  *
@@ -35,15 +41,9 @@ export type TimeBucket =
   | "day" | "week" | "month" | "quarter" | "year"
   | "day-of-week" | "hour-of-day" | "month-of-year" | "quarter-of-year";
 
-/** Numeric group-by bucket — binning width in column units.
- *  `numBins` captures the user's intent (Auto / 10 / 25 / 100); `width` is
- *  the pre-computed width at pick time (from `nicerBinWidth()` over the
- *  column's probed range). The SQL builder re-derives a tighter width from
- *  active filter bounds when `numBins` is set and a matching filter exists
- *  — bin boundaries follow the visible range, not the full column span. */
+/** A number a question groups by, in steps of this size. */
 export interface NumericBucket {
   width: number;
-  numBins?: number;
 }
 
 /** What a person ticked in a cube's field tree, in the structured query's own words.
@@ -104,16 +104,19 @@ export interface VisualQuery {
   // Agora could see schemas at all, and every canvas saved until now still
   // resolves and still generates the same SQL. See `table-ref.ts`.
   tableSchema?: string;
+  /** The rows of a person's own SQL, read as if they were a table (`table` is then the name they go by, `ANSWER_TABLE`): so the answer of
+   *  SQL that clicks cannot draw can still be filtered, grouped and sorted by clicks. `columns` are the ones it came back with. */
+  from?: { sql: string; columns: ColumnSchema[] };
+  /** The columns a list of rows shows, in this order; a column left out is not asked for. Absent: all of them. */
+  columns?: string[];
+  /** The name a group's column or a listed column comes back under, by column; absent: its own. */
+  names?: Record<string, string>;
   // Named columns the query computes for itself - one arithmetic step over two
   // operands, each a numeric column or a number (`computed-columns.ts`). Their
   // names are usable in Filter, Summarize and Sort like a column's, because the
   // SQL builder resolves a name to its expression everywhere. Absent on every
   // canvas saved before this existed, which therefore generates the SQL it did.
   computed?: ComputedColumn[];
-  // Whether a row has to pass every filter (`all`, the default and what every
-  // canvas saved before this existed means) or any one of them (`any`, joined
-  // with OR - `filter-operators.ts`).
-  filterMatch?: FilterMatch;
   // A filter row may compare its column with another column (`valueColumn`, #10), and may be
   // joined to the row above it by OR (`join: "or"`, #10): such rows make one bracketed OR
   // group, and the groups are AND-ed. Both absent on every canvas saved before them.
@@ -138,6 +141,8 @@ export interface VisualQuery {
     share?: boolean; runningTotal?: boolean; where?: AggregateWhere;
     /** Read as its change from the bucket before, or as its rank (#11). */
     quickCalc?: "change" | "rank" | "moving";
+    /** The name it comes back under ("revenue"); absent: `<field>_<fn>`. */
+    name?: string;
   }[];
   groupBy: string[];
   // Optional per-column time bucket. When set and the column is in `groupBy`,
@@ -171,12 +176,24 @@ export interface VisualQuery {
   showHints?: boolean | string[];
 }
 
+/** A question in a person's own words. */
+export interface OwnText { language: "sql" | "script"; text: string }
+
 export interface DataSource {
+  /** Which of the three below the widget asks. */
   mode: DataSourceMode;
+  /** The question by clicks. While the widget asks SQL or a script: the last one, for the way back. */
   visualQuery?: VisualQuery;
   sql?: string;
   script?: string;
+  /** What was typed and has not worked yet: saved with the canvas, and run and published by nobody (`question-sides.ts`). */
+  draft?: OwnText;
+  /** What the person wrote before they went on by clicks: one click brings it back. */
+  kept?: OwnText;
+  /** The question by clicks as SQL. A cube's is written by the server. */
   generatedSql?: string;
+  /** The tables the question reads, by their key (`tableKey`): which slicers have to do with it. */
+  tables?: string[];
   /** The SQL this widget runs while a slicer of its canvas reaches it: its own query with one
    *  `IN (${__slicer_<field>})` condition per slicer field, written by the canvas and run by the canvas
    *  (`useWidgetData`) and by the published dashboard (`ScriptAssembler.resolveSql` prefers it), so
@@ -196,8 +213,8 @@ export interface DataSource {
   rowsSql?: string;
   /** The group columns `rowsSql` takes a clicked value of, in the order the query groups by them. */
   rowsFields?: string[];
+  /** How often the person asked for the same again. */
   executeVersion?: number;
-  scriptExecuteVersion?: number;
 }
 
 export interface WidgetDisplayConfig {
@@ -215,6 +232,9 @@ export interface Widget {
   columns: ColumnSchema[] | null;
   /** Which of the columns name things and which are numbers. null when columns is null. */
   shape: DataShape | null;
+  /** What the SQL or the script of a person asks, where clicks would get the same answer (`askedInClicks`): written with `columns`, and what
+   *  makes the widget look like the one of that question. The published dashboard reads it too. */
+  asks?: VisualQuery;
 }
 
 /** Runtime cache of the latest QueryResult for each widget. Populated by
@@ -295,6 +315,13 @@ export function persistedStateOf(
   return JSON.stringify({ widgets, parametersConfig, ...settings });
 }
 
+/** One run of a text a person typed: its question is the widget's once it works. */
+export interface Trial extends OwnText {
+  isRunning: boolean;
+  /** What the database or the script said, whole. */
+  error: string | null;
+}
+
 export interface CanvasState {
   id: string;
   name: string;
@@ -322,7 +349,13 @@ export interface CanvasState {
   selectedWidgetId: string | null;
   /** The column of a table or a record whose settings stand in the panel. */
   openColumn: { widgetId: string; field: string } | null;
+  /** Which side of its question each widget shows in the Data tab; none: the side it is asked by. */
+  openSides: Record<string, Side | undefined>;
+  /** The last run of a text that is not the widget's question yet (`question-run.ts`). */
+  trials: Record<string, Trial | undefined>;
   editMode: boolean;
+  /** True while the settings of the filter bar are open. */
+  filterSettingsOpen: boolean;
   /** The reportId of the last successful "Save to DataPallas" export.
    *  null = never exported. Lives in its own DB column (not serialized into
    *  the state JSON). Updated by the ExportDialog after a successful export. */
@@ -348,7 +381,10 @@ const DEFAULT_STATE: CanvasState = {
   filterVersion: 0,
   selectedWidgetId: null,
   openColumn: null,
+  openSides: {},
+  trials: {},
   editMode: true,
+  filterSettingsOpen: false,
   exportedReportCode: null,
   exploreSelections: [],
   exploreVersion: 0,
@@ -362,11 +398,14 @@ export interface ExploreSelection {
 }
 
 
+/** What is saved of a canvas. */
+export type SavedCanvas = Pick<CanvasState, "id" | "name" | "description" | "connectionId" | "widgets" | "parametersConfig" | "dashboardSettings" | "exportedReportCode">;
+
 // --- Store ---
 
 interface CanvasActions {
-  // Accepts a persisted canvas shape, without what is kept per session (queryResults, schema, openColumn): those start empty.
-  loadCanvas: (canvas: Omit<CanvasState, "queryResults" | "schema" | "openColumn">) => void;
+  /** Opens a canvas. What is kept per session starts anew, and the slicers start with the values their author picked. */
+  loadCanvas: (canvas: SavedCanvas & Partial<Pick<CanvasState, "filterValues" | "selectedWidgetId" | "editMode">>) => void;
   resetCanvas: () => void;
   setName: (name: string) => void;
   setDescription: (description: string) => void;
@@ -376,6 +415,8 @@ interface CanvasActions {
   // schema; see VisualQuery.tableSchema and `table-ref.ts`.
   addWidgetFromTable: (tableName: string, tableSchema?: string) => string;
   addWidgetFromCube: (cubeId: string) => string;
+  /** A widget for SQL or a script the person is about to write: the editor is open, and the answer decides how it is shown. */
+  addWidgetFromQuery: () => string;
   /** A person picks how the widget shows its data ("Visualize as"): it is that type from now on, whatever the data does. */
   pickWidgetType: (id: string, type: WidgetType) => void;
   removeWidget: (id: string) => void;
@@ -405,7 +446,11 @@ interface CanvasActions {
   selectWidget: (id: string | null) => void;
   /** Opens the settings of one column in the panel, or, with `null`, goes back to those of its widget. */
   openColumnSettings: (widgetId: string, field: string | null) => void;
+  /** Shows a side of a widget's question in the Data tab. A look changes nothing of the question. */
+  openSide: (widgetId: string, side: Side) => void;
+  setTrial: (widgetId: string, trial: Trial | null) => void;
   setEditMode: (editMode: boolean) => void;
+  setFilterSettingsOpen: (open: boolean) => void;
   updateLayout: (layouts: { i: string; x: number; y: number; w: number; h: number }[]) => void;
   setParametersConfig: (next: ParametersConfig) => void;
   setDashboardSettings: (next: DashboardSettings) => void;
@@ -416,9 +461,26 @@ interface CanvasActions {
   /** A pick in a slicer; a single-select slicer (`multiSelect` false) replaces its field's pick,
    *  as the published page does (`slicer-selections.ts`). */
   toggleExploreSelection: (field: string, value: string, multiSelect?: boolean) => void;
+  /** These values and no others are picked in this field. */
+  setPicks: (field: string, values: string[]) => void;
   clearExploreSelections: () => void;
   isExploreActive: () => boolean; // true when ≥1 slicer widget exists
   getSerializableState: () => Pick<CanvasState, "id" | "name" | "description" | "connectionId" | "widgets" | "parametersConfig" | "dashboardSettings">;
+}
+
+/** The store is written with the outcome of what the person just typed: the same step back as the typing, and the next word is another. */
+let finishingWrite = false;
+export function isFinishingWrite(): boolean {
+  return finishingWrite;
+}
+
+export function asEndOfTyping(write: () => void): void {
+  finishingWrite = true;
+  try {
+    asDerivedWrite(write);
+  } finally {
+    finishingWrite = false;
+  }
 }
 
 /**
@@ -446,12 +508,45 @@ export function asDerivedWrite(write: () => void): void {
 
 const resultOf = (state: CanvasState, id: string) => state.queryResults[id]?.result ?? null;
 
+const ANSWERS = new WeakMap<ColumnSchema[], TableSchema>();
+
+/** The answer of a person's own SQL as a table. The same one each time: components compare it. */
+function answerAsTable(name: string, columns: ColumnSchema[]): TableSchema {
+  let table = ANSWERS.get(columns);
+  if (!table) ANSWERS.set(columns, (table = { tableName: name, tableType: "VIEW", columns, primaryKeyColumns: [] }));
+  return table;
+}
+
 /** The table a widget asks, as the connection describes it; null for SQL, a script or a cube, and while the tables are not read. */
 export function tableOf(state: Pick<CanvasState, "schema" | "connectionId">, dataSource: DataSource | null | undefined): TableSchema | null {
   const query = visualQueryOf(dataSource);
+  if (query?.from) return answerAsTable(query.table, query.from.columns);
   const tables = state.schema?.connectionId === state.connectionId ? state.schema.info : null;
   return (tables && query?.table && query.kind !== "cube" && findTable(tables, refForQuery(query))) || null;
 }
+/** The same for what the widget asks, by clicks or not. */
+const tableAsked = (state: CanvasState, widget: Widget): TableSchema | null => tableOf(state, { mode: "visual", visualQuery: questionOf(widget) });
+
+/** The widget with what its SQL or script asks, read again with each answer: only that one says how its columns are called. */
+function withAsks(state: CanvasState, widget: Widget, result: QueryResult | null): Widget {
+  const { asks: before, ...bare } = widget;
+  if (!widget.dataSource || widget.dataSource.mode === "visual") return before ? bare : widget;
+  // Nobody can read SQL without the tables and the vendor: what was read before stays.
+  if (state.schema?.connectionId !== state.connectionId || !getConnectionType(state.connectionId)) return widget;
+  const answered = result?.data?.[0] ? Object.keys(result.data[0]) : widget.columns?.map((c) => c.columnName);
+  const how = howToRead(state, widget);
+  const read = askedInClicks(widget.dataSource, answered, how);
+  if (!read) return before ? bare : widget;
+  const asks = { ...read, limit: rowLimitOf(read, how.drawsRows) };
+  return JSON.stringify(asks) === JSON.stringify(before) ? widget : { ...bare, asks };
+}
+
+/** The widget with everything that follows from its answer. */
+function settledNow(state: CanvasState, widget: Widget, result = resultOf(state, widget.id), currency = currencyInUse(state.widgets)): Widget {
+  const read = withAsks(state, widget, result);
+  return settled(read, result, tableAsked(state, read), currency);
+}
+
 const withWidget = (state: CanvasState, id: string, change: (widget: Widget) => Widget) =>
   state.widgets.map((w) => (w.id === id ? change(w) : w));
 
@@ -466,7 +561,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     // blank until a hard refresh wipes module state.
     clearWidgetExecCache();
     forgetFormer();
-    set({ ...canvas, queryResults: {}, schema: null, selectedWidgetId: null, openColumn: null, editMode: true });
+    set({ ...DEFAULT_STATE, ...canvas, exploreSelections: startPicksOf(canvas.widgets) });
   },
 
   resetCanvas: () => set({ ...DEFAULT_STATE }),
@@ -537,7 +632,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
       columns: null,
       shape: null,
     };
-    set({ widgets: [...widgets, settled(widget, null, tableOf(get(), widget.dataSource))], selectedWidgetId: id });
+    set({ widgets: [...widgets, settledNow(get(), widget)], selectedWidgetId: id });
     return id;
   },
 
@@ -577,8 +672,17 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     return id;
   },
 
+  addWidgetFromQuery: () => {
+    const id = get().addWidget("tabulator");
+    asDerivedWrite(() => set({
+      widgets: withWidget(get(), id, (w) => ({ ...w, dataSource: { mode: "sql" }, displayConfig: TYPE_FROM_DATA })),
+      openSides: { ...get().openSides, [id]: "sql" },
+    }));
+    return id;
+  },
+
   pickWidgetType: (id, type) => {
-    set({ widgets: withWidget(get(), id, (w) => pickedType(w, type, resultOf(get(), id), tableOf(get(), w.dataSource), currencyInUse(get().widgets))) });
+    set({ widgets: withWidget(get(), id, (w) => pickedType(w, type, resultOf(get(), id), tableAsked(get(), w), currencyInUse(get().widgets))) });
   },
 
   removeWidget: (id) => {
@@ -633,7 +737,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     set({
       widgets: currency === before ? widgets : widgets.map((w) => {
         const result = resultOf(state, w.id);
-        return result ? settled(w, result, tableOf(state, w.dataSource), currency) : w;
+        return result ? settledNow(state, w, result, currency) : w;
       }),
     });
   },
@@ -655,7 +759,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     // One write, so nobody ever sees the new rows with the old settings. It follows from the edit that asked for the rows and
     // is not an edit of its own (see isDerivedWrite).
     asDerivedWrite(() => set({
-      widgets: withWidget(get(), widgetId, (w) => settled(w, result, tableOf(get(), w.dataSource), currencyInUse(get().widgets))),
+      widgets: withWidget(get(), widgetId, (w) => settledNow(get(), w, result)),
       queryResults: {
         ...queryResults,
         [widgetId]: { result, error: null, loading: false, ms: queryTookMs(queryResults[widgetId]) },
@@ -668,7 +772,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     asDerivedWrite(() => set({
       schema: state.schema,
       widgets: state.widgets.map((w) => (
-        w.type === "slicer" || !w.columns ? settled(w, resultOf(state, w.id), tableOf(state, w.dataSource)) : w
+        w.type === "slicer" || !w.columns || (w.dataSource && w.dataSource.mode !== "visual") ? settledNow(state, w) : w
       )),
     }));
   },
@@ -699,7 +803,13 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
 
   openColumnSettings: (widgetId, field) => set({ selectedWidgetId: widgetId, openColumn: field === null ? null : { widgetId, field } }),
 
-  setEditMode: (editMode) => set({ editMode }),
+  openSide: (widgetId, side) => set({ openSides: { ...get().openSides, [widgetId]: side } }),
+
+  setTrial: (widgetId, trial) => set({ trials: { ...get().trials, [widgetId]: trial ?? undefined } }),
+
+  setEditMode: (editMode) => set({ editMode, ...(editMode ? {} : { filterSettingsOpen: false }) }),
+
+  setFilterSettingsOpen: (filterSettingsOpen) => set({ filterSettingsOpen }),
 
   updateLayout: (layouts) => {
     set({
@@ -714,7 +824,14 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
   },
 
   setParametersConfig: (next) => {
-    set({ parametersConfig: next });
+    // A filter that is a moment now, and was a day, keeps its value.
+    const { parametersConfig, filterValues, filterVersion } = get();
+    const typeBefore = new Map((parametersConfig?.parameters ?? []).map((p) => [p.id, p.type]));
+    const retyped = Object.fromEntries((next.parameters ?? []).flatMap(({ id, type }) => {
+      const now = filterValues[id], then = now && typeBefore.get(id) !== type ? asDayOrMoment(type, now) : now;
+      return then !== now ? [[id, then]] : [];
+    }));
+    set({ parametersConfig: next, ...(Object.keys(retyped).length > 0 ? { filterValues: { ...filterValues, ...retyped }, filterVersion: filterVersion + 1 } : {}) });
   },
 
   setDashboardSettings: (next) => {
@@ -745,6 +862,12 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
       ? state.exploreSelections.filter((s) => !(s.field === field && s.value === value))
       : [...kept, { field, value }];
     set({ exploreSelections: next, exploreVersion: state.exploreVersion + 1 });
+  },
+
+  setPicks: (field, values) => {
+    const { exploreSelections, exploreVersion } = get();
+    const others = exploreSelections.filter((s) => s.field !== field);
+    set({ exploreSelections: [...others, ...values.map((value) => ({ field, value }))], exploreVersion: exploreVersion + 1 });
   },
 
   clearExploreSelections: () => {

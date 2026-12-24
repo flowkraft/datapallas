@@ -67,11 +67,10 @@
             ],
             "groupBy": [],
             "sort": [],
-            "limit": 500,
             "groupByNumericBuckets": {},
             "groupByBuckets": {}
           },
-          "generatedSql": "SELECT CAST(SUM(\"amount\") AS DECIMAL(31,4)) AS \"amount_sum\"\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" NOT IN ('won', 'lost')\n  AND \"expected_close_date\" >= ${closeFrom}\n  AND \"expected_close_date\" < ${closeTo__next_day}\n  AND \"owner_employee_id\" = ${repEmployeeId}\nLIMIT 500",
+          "generatedSql": "SELECT CAST(SUM(\"amount\") AS DECIMAL(31,4)) AS \"amount_sum\"\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" NOT IN ('won', 'lost')\n  AND \"expected_close_date\" >= ${closeFrom}\n  AND \"expected_close_date\" < ${closeTo__next_day}\n  AND \"owner_employee_id\" = ${repEmployeeId}",
           "sql": "SELECT CAST(SUM(\"amount\") AS DECIMAL(31,4)) AS \"amount_sum\"\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" NOT IN ('won', 'lost')\n  AND \"expected_close_date\" >= ${closeFrom}\n  AND \"expected_close_date\" < ${closeTo__next_day}\n  AND \"owner_employee_id\" = ${repEmployeeId}\nLIMIT 500",
           "executeVersion": 1
         },
@@ -152,7 +151,6 @@
             ],
             "groupBy": [],
             "sort": [],
-            "limit": 500,
             "computed": [
               {
                 "name": "weighted",
@@ -165,7 +163,7 @@
             "groupByNumericBuckets": {},
             "groupByBuckets": {}
           },
-          "generatedSql": "SELECT CAST(SUM((CAST((\"amount\" * \"probability_pct\") AS DECIMAL(31,4)) / NULLIF(100, 0))) AS DECIMAL(31,4)) AS \"weighted_sum\"\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" NOT IN ('won', 'lost')\n  AND \"expected_close_date\" >= ${closeFrom}\n  AND \"expected_close_date\" < ${closeTo__next_day}\n  AND \"owner_employee_id\" = ${repEmployeeId}\nLIMIT 500",
+          "generatedSql": "SELECT CAST(SUM((CAST((\"amount\" * \"probability_pct\") AS DECIMAL(31,4)) / NULLIF(100, 0))) AS DECIMAL(31,4)) AS \"weighted_sum\"\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" NOT IN ('won', 'lost')\n  AND \"expected_close_date\" >= ${closeFrom}\n  AND \"expected_close_date\" < ${closeTo__next_day}\n  AND \"owner_employee_id\" = ${repEmployeeId}",
           "sql": "SELECT CAST(SUM((CAST((\"amount\" * \"probability_pct\") AS DECIMAL(31,4)) / NULLIF(100, 0))) AS DECIMAL(31,4)) AS \"weighted_sum\"\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" NOT IN ('won', 'lost')\n  AND \"expected_close_date\" >= ${closeFrom}\n  AND \"expected_close_date\" < ${closeTo__next_day}\n  AND \"owner_employee_id\" = ${repEmployeeId}\nLIMIT 500",
           "executeVersion": 1
         },
@@ -508,8 +506,7 @@
                 "column": "expected_close_date",
                 "direction": "ASC"
               }
-            ],
-            "limit": 500
+            ]
           },
           "generatedSql": "SELECT *\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" NOT IN ('won', 'lost')\n  AND \"expected_close_date\" >= ${closeFrom} AND \"expected_close_date\" < ${closeTo__next_day}\n  AND \"owner_employee_id\" = ${repEmployeeId}\nORDER BY CASE WHEN \"expected_close_date\" IS NULL THEN 1 ELSE 0 END, \"expected_close_date\" ASC\nLIMIT 500",
           "sql": "SELECT *\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" NOT IN ('won', 'lost')\n  AND \"expected_close_date\" >= ${closeFrom} AND \"expected_close_date\" < ${closeTo__next_day}\n  AND \"owner_employee_id\" = ${repEmployeeId}\nORDER BY CASE WHEN \"expected_close_date\" IS NULL THEN 1 ELSE 0 END, \"expected_close_date\" ASC\nLIMIT 500",

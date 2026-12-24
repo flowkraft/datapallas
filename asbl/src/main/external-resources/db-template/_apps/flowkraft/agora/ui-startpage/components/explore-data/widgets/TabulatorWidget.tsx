@@ -9,7 +9,7 @@ import { DrillRowsPanel, useDrillRows } from "./useDrillRows";
 import { useColumnEvents } from "./useColumnEvents";
 import { rowLimitOf } from "@/lib/explore-data/sql-builder";
 import { tableDrawnWith } from "@/lib/explore-data/dsl-sync/tabulator-mapping";
-import { visualQueryOf } from "@/lib/explore-data/widget-data";
+import { questionOf } from "@/lib/explore-data/widget-data";
 import { WidgetBody } from "./WidgetBody";
 
 /**
@@ -42,7 +42,7 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
   useColumnEvents(tableEl, widgetId);
 
   const displayConfig = widget?.displayConfig;
-  const query = visualQueryOf(widget?.dataSource);
+  const query = questionOf(widget);
   const config = useMemo(() => tableDrawnWith(displayConfig, query), [displayConfig, query]);
   const rowLimit = query && query.kind !== "cube" ? rowLimitOf(query) : 0;
   const data = result?.data;

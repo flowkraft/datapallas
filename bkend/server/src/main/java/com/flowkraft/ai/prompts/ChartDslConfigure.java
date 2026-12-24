@@ -86,6 +86,7 @@ chart {
   currency 'EUR'                    // ISO code, for the currency format
   decimals 0
   compact true                      // 1.2K for 1,234
+  columnFormats { order_date { dateUnit 'day-of-week' } }   // a 1 is Monday: day-of-week|month-of-year|quarter-of-year|hour-of-day
 
   // ─────────────────────────────────────────────────────────────────────────────
   // WHAT IT SHOWS - each of them only when asked for

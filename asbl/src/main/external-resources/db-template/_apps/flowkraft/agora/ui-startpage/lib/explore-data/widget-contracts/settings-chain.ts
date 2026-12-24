@@ -80,6 +80,14 @@ export const SETTINGS_CHAIN: SettingNames[] = [
   { label: "Legend", control: "chkMapLegend", option: "rb-map legend", dsl: "none: it belongs to the widget", backend: "MapOptions.legend" },
   { label: "From", control: "selectSankeySource", option: "rb-sankey sourceField", dsl: "none: it belongs to the widget", backend: "SankeyOptions.sourceField" },
   { label: "To", control: "selectSankeyTarget", option: "rb-sankey targetField", dsl: "none: it belongs to the widget", backend: "SankeyOptions.targetField" },
+  // Of a slicer. Its `control` and `defaultValue` are the words of a filter of the filter bar.
+  { label: "Column", control: "selectSlicerField", option: "rb-slicer field", dsl: "field", backend: "SlicerOptions.field" },
+  { label: "Title", control: "inputSlicerLabel", option: "rb-slicer label", dsl: "label", backend: "SlicerOptions.label" },
+  { label: "Several values at once", control: "chkSlicerMultiSelect", option: "rb-slicer control", dsl: "control 'multiselect' | 'select'", backend: "SlicerOptions.control" },
+  { label: "Starts with", control: "btnSlicerStart", option: "rb-slicer defaultValue", dsl: "defaultValue", backend: "SlicerOptions.defaultValue" },
+  { label: "Order", control: "selectSlicerSort", option: "rb-slicer sort", dsl: "sort", backend: "SlicerOptions.sort" },
+  { label: "Number of rows beside each value", control: "chkSlicerShowCount", option: "rb-slicer showCount", dsl: "showCount", backend: "SlicerOptions.showCount" },
+  { label: "Values at most", control: "inputSlicerMaxValues", option: "rb-slicer maxValues", dsl: "maxValues", backend: "SlicerOptions.maxValues" },
   // Of all that a reader can click.
   { label: "Clicks filter the dashboard", control: "chkChartClicksFilter", option: "rb-chart clicksFilter", dsl: "clicksFilter", backend: "ChartOptions.settings.clicksFilter" },
 ];

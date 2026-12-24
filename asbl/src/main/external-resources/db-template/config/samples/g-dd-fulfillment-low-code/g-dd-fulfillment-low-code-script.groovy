@@ -11,8 +11,8 @@ component('gauge_ontimepct_delivery') {
 SELECT
   1.0 * ((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)) - (COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END))) / NULLIF((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)), 0) AS "OnTimePct"
 FROM dash_demo.orders
-WHERE dash_demo.orders.delivered_ts < :dateTo__next_day
-  AND dash_demo.orders.delivered_ts >= :dateFrom
+WHERE dash_demo.orders.delivered_ts >= :dateFrom
+  AND dash_demo.orders.delivered_ts < :dateTo__next_day
   AND dash_demo.orders.carrier IN (:carrier)
 ''')
 }
@@ -35,8 +35,8 @@ component('value_late_orders') {
 SELECT
   COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END) AS "Late"
 FROM dash_demo.orders
-WHERE dash_demo.orders.delivered_ts < :dateTo__next_day
-  AND dash_demo.orders.delivered_ts >= :dateFrom
+WHERE dash_demo.orders.delivered_ts >= :dateFrom
+  AND dash_demo.orders.delivered_ts < :dateTo__next_day
   AND dash_demo.orders.carrier IN (:carrier)
 ''')
 }
@@ -48,8 +48,8 @@ SELECT
   CAST(DATE_TRUNC('week', dash_demo.orders.delivered_ts) AS DATE) AS "DeliveredAt",
   1.0 * ((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)) - (COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END))) / NULLIF((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)), 0) AS "OnTimePct"
 FROM dash_demo.orders
-WHERE dash_demo.orders.delivered_ts < :dateTo__next_day
-  AND dash_demo.orders.delivered_ts >= :dateFrom
+WHERE dash_demo.orders.delivered_ts >= :dateFrom
+  AND dash_demo.orders.delivered_ts < :dateTo__next_day
   AND dash_demo.orders.carrier IN (:carrier)
 GROUP BY
   CAST(DATE_TRUNC('week', dash_demo.orders.delivered_ts) AS DATE)

@@ -5,6 +5,7 @@
  * Pure, so `npm test` asks it directly - see chart-rows.test.ts.
  */
 import { boxPlotFromRows, medianOf } from './box-plot.ts';
+import { cellFormatOf, writeCellText, type CellFormat } from './cell-format.ts';
 import { pointsOf, type PointColumns } from './chart-points.ts';
 import { nameForReader } from './column-titles.ts';
 import { numberIn } from './number-format.ts';
@@ -30,10 +31,14 @@ export interface DataSettings {
   goalField?: string;
   /** The column with the size of each bubble. */
   bubbleSizeField?: string;
+  /** How the values of a column that names bars or series are written: `{ order_ts: { dateUnit: 'day-of-week' } }` is Monday for a 1. */
+  columnFormats?: Record<string, CellFormat>;
 }
 
 export interface DrawnRows {
   labels: string[];
+  /** What the data has for each label, where `columnFormats` writes them another way. */
+  values?: string[];
   datasets: any[];
   /** One per label, when `goalField` is set. */
   goals?: (number | null)[];
@@ -53,6 +58,14 @@ const count = (n: number) => n.toLocaleString('en-US');
 
 /** The name of a series that is one value of the column that splits a chart: the value itself. */
 export const splitSeriesName = (value: string): string => (value === '' ? '(none)' : value);
+
+/** How a column's values are written, when its settings say so. */
+function writerOf(settings: DataSettings, column: string, values: string[]): ((value: string) => string) | undefined {
+  const said = settings.columnFormats?.[column];
+  if (!said) return undefined;
+  const how = cellFormatOf(column, values, said);
+  return (value) => writeCellText(value, how, column);
+}
 
 /** The column with the names, when nobody said which: the first with a text in it. */
 function namesColumn(row: Row): string {
@@ -139,7 +152,7 @@ function orderGiven(called: string[], next: Map<string, Set<string>>): number[] 
 
 /** One line of numbers for each value of the column that splits the chart, all of them over the same names. A chart that puts its
  *  bars in order has its lines by name, and so has one whose rows say no order of the lines: each keeps its color. */
-function split(rows: Row[], names: string, by: string, series: { field?: string; label?: string }, isOrdered: boolean): { labels: string[]; datasets: any[] } {
+function split(rows: Row[], names: string, by: string, series: { field?: string; label?: string }, settings: DataSettings): { labels: string[]; datasets: any[] } {
   const field = series.field!;
   const labels = new Map<string, number>();
   const lines = new Map<string, Map<string, number | null>>();
@@ -156,10 +169,11 @@ function split(rows: Row[], names: string, by: string, series: { field?: string;
   }
   const all = [...labels.keys()];
   const called = [...lines.keys()];
-  const order = (isOrdered ? undefined : orderGiven(called, next)) ?? called.map((_, i) => i).sort(byName(called));
+  const write = writerOf(settings, by, called) ?? String;
+  const order = (settings.sort !== undefined ? undefined : orderGiven(called, next)) ?? called.map((_, i) => i).sort(byName(called));
   return {
     labels: all,
-    datasets: order.map((i) => [called[i], lines.get(called[i])!] as const).map(([line, values]) => ({ label: splitSeriesName(line), field, splitBy: by, data: all.map((label) => values.get(label) ?? null) })),
+    datasets: order.map((i) => [called[i], lines.get(called[i])!] as const).map(([line, values]) => ({ label: splitSeriesName(write(line)), field, splitBy: by, data: all.map((label) => values.get(label) ?? null) })),
   };
 }
 
@@ -187,8 +201,15 @@ export const OTHER_COLOR = '#9ca3af';
 
 export function chartRows(settings: DataSettings, rows: Row[]): DrawnRows {
   if (!Array.isArray(rows) || rows.length === 0) return { labels: [], datasets: [] };
-  const drawn = rowsAsDrawn(settings, rows);
+  const drawn = named(settings, rows, rowsAsDrawn(settings, rows));
   return rows.length < MOST_ROWS || drawn.note ? drawn : { ...drawn, note: `The first ${count(rows.length)} rows` };
+}
+
+/** With its names as they are written. They were put in order as the data has them, and a click still says those. */
+function named(settings: DataSettings, rows: Row[], drawn: DrawnRows): DrawnRows {
+  const { labels, otherIndex } = drawn;
+  const write = drawn.points ? undefined : writerOf(settings, settings.labelField || namesColumn(rows[0]), labels.filter((_, i) => i !== otherIndex));
+  return write ? { ...drawn, labels: labels.map((label, i) => (i === otherIndex ? label : write(label))), values: labels } : drawn;
 }
 
 function rowsAsDrawn(settings: DataSettings, rows: Row[]): DrawnRows {
@@ -200,7 +221,7 @@ function rowsAsDrawn(settings: DataSettings, rows: Row[]): DrawnRows {
   // The parts are those of one number, and no color tells them apart but their own.
   const series = hasParts ? said.slice(0, 1) : said;
   const isSplit = !isBox && !hasParts && Boolean(settings.seriesField && series[0]?.field);
-  const each: DrawnRows = isBox ? boxPlotFromRows(rows, names, series) : isSplit ? split(rows, names, settings.seriesField!, series[0], settings.sort !== undefined) : {
+  const each: DrawnRows = isBox ? boxPlotFromRows(rows, names, series) : isSplit ? split(rows, names, settings.seriesField!, series[0], settings) : {
     labels: rows.map((row) => textOf(row[names])),
     // A line written in code without a column has its numbers in it.
     datasets: series.map((one) => (one.field

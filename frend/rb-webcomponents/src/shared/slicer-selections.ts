@@ -57,6 +57,22 @@ export interface SlicerSelection {
 export class SlicerSelections {
 
   private picks: SlicerSelection[] = [];
+  private isStarted = false;
+
+  /** The picks a dashboard opens with, once: what a reader took out of them stays out when the page is drawn again. */
+  startWith(picks: SlicerSelection[]): void {
+    if (this.isStarted) return;
+    this.isStarted = true;
+    if (this.picks.length === 0) this.picks = picks.slice();
+  }
+
+  /** Drops the picks of a field that its data does not have (any more). Answers whether there were any. */
+  keepOnly(field: string, values: ReadonlySet<string>): boolean {
+    const kept = this.picks.filter((pick) => pick.field !== field || values.has(pick.value));
+    const isLess = kept.length < this.picks.length;
+    this.picks = kept;
+    return isLess;
+  }
 
   /** Every pick, in the order they were made. */
   list(): SlicerSelection[] {
@@ -134,7 +150,18 @@ export function slicerSelectionsFor(reportId: string): SlicerSelections {
   return selections;
 }
 
-/** The element a slicer is published as. */
+/** The start values of the slicers of a dashboard, from their settings: one slicer for each field, and one value where only one can be
+ *  picked at a time. */
+export function startPicksOf(slicers: Record<string, { field?: string; control?: string; defaultValue?: string | string[] } | undefined> | undefined): SlicerSelection[] {
+  const picks = new Map<string, string[]>();
+  for (const slicer of Object.values(slicers ?? {})) {
+    const values = [slicer?.defaultValue ?? []].flat().map(String);
+    if (!slicer?.field || values.length === 0 || picks.has(slicer.field)) continue;
+    picks.set(slicer.field, slicer.control === 'select' ? values.slice(0, 1) : values);
+  }
+  return [...picks].flatMap(([field, values]) => values.map((value) => ({ field, value })));
+}
+
 /**
  * The event a tile fires when a click of its own makes a selection: a chart bar, a table cell, a
  * map point, on a tile whose author ticked "Clicks filter the dashboard" (`clicksFilter`).
@@ -145,7 +172,11 @@ export function slicerSelectionsFor(reportId: string): SlicerSelections {
  */
 export const CROSS_FILTER_EVENT = 'crossFilterSelect';
 
+/** The element a slicer is published as. */
 export const SLICER_TAG = 'rb-slicer';
+
+/** How many values a slicer lists when its settings do not say. */
+export const SLICER_MAX_VALUES = 500;
 
 /**
  * The fields the slicers of this dashboard filter by, in the order the page lays them out.
@@ -164,6 +195,16 @@ export function slicerFieldsOnPage(host: Element | null | undefined): string[] {
     if (field && !fields.includes(field)) fields.push(field);
   });
   return fields;
+}
+
+/**
+ * What the picks add to the parameters of every request of this dashboard: every field a slicer of the page has, so one with nothing
+ * picked sends the empty value that turns its condition off, and every field something is picked in: a click on a tile picks in a field
+ * that may have no slicer on the page.
+ */
+export function pickParamsOf(reportId: string, host: Element | null | undefined): Record<string, string> {
+  const selections = slicerSelectionsFor(reportId);
+  return selections.paramValues([...new Set([...slicerFieldsOnPage(host), ...selections.fields()])]);
 }
 
 /** The field one slicer shows: its property when it is already a component, its attribute before. */

@@ -9,6 +9,9 @@ export type WidgetType =
   | 'map'   | 'sankey'   | 'gauge' | 'trend'
   | 'progress' | 'detail';
 
+/** What a number of a question can be shown as (the "Show as" list). */
+export type Reading = 'plain' | 'share' | 'runningTotal' | 'moving' | 'change' | 'rank';
+
 /** How text is delivered into CodeMirror editors.
  *   - "paste" (default): keyboard.insertText() — single input event, no per-char slowMo cost.
  *   - "typed": paste all but the last 2 chars, then type the last 2 char-by-char.
@@ -157,12 +160,6 @@ export async function addCubeToCanvas(page: Page, cubeId: string): Promise<void>
   await page.waitForTimeout(1_500);
 }
 
-/** Synthesize a `selectionChanged` event on the rb-cube-renderer for the
- *  currently-selected widget. VisualQueryBuilder listens for this event and
- *  calls generateCubeSql with the chosen dimensions/measures, which updates
- *  the widget's generatedSql and triggers a data refresh. Dispatching the
- *  event directly avoids needing to drive the cube renderer's internal
- *  shadow-DOM checkbox UI. */
 /**
  * Open the joined-table folders a spec is about to tick in.
  *
@@ -185,25 +182,76 @@ export async function openCubeFolders(page: Page, fieldIds: string[]): Promise<v
   }
 }
 
-export async function selectCubeFields(
-  page: Page,
-  dimensions: string[],
-  measures: string[],
-): Promise<void> {
-  await page.locator('#cubeQueryBuilderRenderer').waitFor({ state: 'visible', timeout: 15_000 });
-  await page.evaluate(({ dims, meas }) => {
-    const el = document.getElementById('cubeQueryBuilderRenderer');
-    if (!el) throw new Error('the cube picker (#cubeQueryBuilderRenderer) is not on the page');
-    el.dispatchEvent(new CustomEvent('selectionChanged', {
-      detail: {
-        selectedDimensions: dims,
-        selectedMeasures: meas,
-        selectedSegments: [],
-      },
-    }));
-  }, { dims: dimensions, meas: measures });
-  // generateCubeSql round-trip + useWidgetData query + render.
-  await page.waitForTimeout(3_000);
+/** What is asked of a cube, field by field. */
+export interface CubeQuestion {
+  dimensions: string[];
+  measures: string[];
+  segments?: string[];
+  /** The part of a date a dimension is asked by. */
+  granularities?: Record<string, string>;
+  /** Values picked in a field's own filter, or the two ends of its range. */
+  filters?: Array<{ member: string; operator: 'in' | 'between'; values: string[] }>;
+  /** The tree sorts by one field at a time. */
+  order?: { member: string; dir: 'asc' | 'desc' };
+  limit?: number;
+}
+
+/** Ticks these fields in the tree of the cube, one after the other, and unticks whatever else was ticked. */
+export async function selectCubeFields(page: Page, dimensions: string[], measures: string[]): Promise<void> {
+  await askCube(page, { dimensions, measures });
+}
+
+/** Asks a cube the way a person does: ticks its fields, then the part of a date, the filters, the order and how many rows. */
+export async function askCube(page: Page, ask: CubeQuestion): Promise<void> {
+  const tree = page.locator('#cubeQueryBuilderRenderer');
+  await tree.waitFor({ state: 'visible', timeout: 15_000 });
+  const wanted = [
+    ...ask.dimensions.map((name) => `chk-dim-${name}`),
+    ...ask.measures.map((name) => `chk-meas-${name}`),
+    ...(ask.segments ?? []).map((name) => `chk-seg-${name}`),
+  ];
+  const ticked = () => tree.locator('input[id^="chk-dim-"]:checked, input[id^="chk-meas-"]:checked, input[id^="chk-seg-"]:checked')
+    .evaluateAll((boxes) => boxes.map((box) => box.id));
+  for (const id of await ticked()) if (!wanted.includes(id)) await page.locator(`[id="${id}"]`).uncheck();
+  for (const id of wanted) {
+    await openCubeFolders(page, [id]);
+    await page.locator(`[id="${id}"]`).check();
+  }
+  for (const [member, part] of Object.entries(ask.granularities ?? {})) await page.locator(`[id="gran-${member}"]`).selectOption(part);
+  for (const filter of ask.filters ?? []) await filterCubeField(page, filter.member, filter.operator, filter.values);
+  if (ask.order) {
+    // Each click goes on to the next way: none, largest first, smallest first.
+    const { member, dir } = ask.order;
+    for (let click = 0; click < (dir === 'desc' ? 1 : 2); click++) await page.locator(`[id="btnOrder-${member}"]`).click();
+  }
+  if (ask.limit !== undefined) {
+    await page.locator('#inputCubeLimit').fill(String(ask.limit));
+    await page.locator('#inputCubeLimit').press('Enter');
+  }
+  await waitForAnswer(page);
+}
+
+/** The filter of one field of a cube: its values ticked in the list, or the two ends of its range typed. */
+async function filterCubeField(page: Page, member: string, operator: 'in' | 'between', values: string[]): Promise<void> {
+  await openCubeFolders(page, [`btnFilter-${member}`]);
+  await page.locator(`[id="btnFilter-${member}"]`).click();
+  await page.locator('#cubeFilterPopover').waitFor({ state: 'visible', timeout: 10_000 });
+  if (operator === 'between') {
+    for (const [end, value] of [['from', values[0]], ['to', values[1]]] as const) if (value) await page.locator(`[id="${member}__${end}"]`).fill(value);
+  } else {
+    await page.locator(`[id="${member}"]`).click();
+    for (const value of values) await page.locator(`[id="${member}_cb_${value}"]`).check();
+    await page.locator(`[id="${member}_btnOk"]`).click();
+  }
+  await page.locator('#btnFilterApply').click();
+}
+
+/** The answer of the selected widget is there. A question made by clicks runs by itself; a box is read a moment after the typing stops. */
+export async function waitForAnswer(page: Page): Promise<void> {
+  await page.waitForTimeout(800);
+  const widgetId = await page.locator('#widgetActive').getAttribute('data-widget-id');
+  await page.locator(`[id="widgetLoading-${widgetId}"]`).waitFor({ state: 'detached', timeout: 60_000 });
+  await page.waitForTimeout(400);
 }
 
 /** Add a UI element (text block, divider, iframe) as a self-contained operation.
@@ -270,8 +318,13 @@ export async function editorLines(page: Page, inputId: string): Promise<string[]
     .evaluate((el) => Array.from(el.children).map((line) => line.textContent ?? ''));
 }
 
-/** Switch to the Finetune SQL tab, select SQL mode, replace the editor content,
- *  then click Run Query. Does NOT click Detect Columns — call detectColumns() if needed. */
+/** Puts a widget on the canvas for whoever starts with a query of their own: it opens in Finetune, with nothing asked yet. */
+export async function addWidgetFromQuery(page: Page): Promise<void> {
+  await page.locator('#btnAddFromQuery').click();
+  await page.locator('#btnRunSqlQuery').waitFor({ state: 'visible', timeout: 15_000 });
+}
+
+/** Writes SQL in Finetune, over what is there, and runs it. */
 export async function runSqlQuery(
   page: Page,
   sql: string,
@@ -279,7 +332,7 @@ export async function runSqlQuery(
 ): Promise<void> {
   await page.locator('#btnQueryTab-finetune').click();
   await page.waitForTimeout(500);
-  await page.locator('#selectQueryMode').selectOption('sql');
+  await page.locator('#btnQueryLanguage-sql').click();
   await page.waitForTimeout(300);
   const editor = page.locator('#sqlEditorInput');
   await editor.waitFor({ state: 'visible', timeout: 5_000 });
@@ -298,22 +351,36 @@ export async function runSqlQuery(
   await page.waitForTimeout(2_000);
 }
 
-/** Click the Visual tab, answering the question the Canvas asks when the widget's SQL was written
- *  by hand: the Visual tab writes the query itself, so going back drops the hand-written one (D3).
- *  Every caller here means to leave it behind, so this answers Switch. A test about the question
- *  itself clicks the tab and the dialog's own buttons instead. */
+/** Goes to the clicks of the widget. SQL that clicks can say is there as clicks. */
 export async function goToVisualTab(page: Page): Promise<void> {
   await page.locator('#btnQueryTab-visual').click();
-  await page.waitForTimeout(300);
-  const switchAnyway = page.locator('#btnSwitchToVisual');
-  if (await switchAnyway.isVisible().catch(() => false)) await switchAnyway.click();
-  await page.waitForTimeout(500);
+  await page.locator('#btnPickTableOrCube').waitFor({ state: 'visible', timeout: 15_000 });
 }
 
-/** Switch to the Finetune tab, select Script mode, replace the editor content,
- *  then click Run Script. Mirrors runSqlQuery but targets the Groovy mode IDs
- *  (scriptEditorContainer / btnRunScript / selectQueryMode='script'). The script
- *  should return a List<Map> — typically `ctx.dbSql.rows(sql)` then `return data`. */
+/** Looks from Visual at the SQL of the clicks, and goes back: looking changes nothing. Gives the SQL. */
+export async function glanceAtFinetune(page: Page): Promise<string> {
+  await page.locator('#btnQueryTab-finetune').click();
+  await page.locator('#btnQueryLanguage-sql[aria-pressed="true"]').waitFor({ state: 'visible', timeout: 15_000 });
+  const sql = (await editorLines(page, 'sqlEditorInput')).join('\n');
+  expect(sql.trim(), 'the SQL of the clicks').not.toBe('');
+  await goToVisualTab(page);
+  return sql;
+}
+
+/** Looks from Finetune at the clicks that say the same, and goes back: looking changes nothing, the text is as it was. Gives what Visual says about the text, if anything. */
+export async function glanceAtVisual(page: Page): Promise<string | null> {
+  const input = await page.locator('#btnQueryLanguage-script[aria-pressed="true"]').isVisible() ? 'scriptEditorInput' : 'sqlEditorInput';
+  const before = await editorLines(page, input);
+  await goToVisualTab(page);
+  const note = page.locator('#visualNote');
+  const says = await note.isVisible() ? await note.textContent() : null;
+  await page.locator('#btnQueryTab-finetune').click();
+  await page.locator(`#${input}`).waitFor({ state: 'visible', timeout: 15_000 });
+  expect(await editorLines(page, input), 'the text after a look at the clicks').toEqual(before);
+  return says;
+}
+
+/** Writes a script in Finetune, over what is there, and runs it. */
 export async function runGroovyScript(
   page: Page,
   script: string,
@@ -321,7 +388,7 @@ export async function runGroovyScript(
 ): Promise<void> {
   await page.locator('#btnQueryTab-finetune').click();
   await page.waitForTimeout(500);
-  await page.locator('#selectQueryMode').selectOption('script');
+  await page.locator('#btnQueryLanguage-script').click();
   await page.waitForTimeout(300);
   const editor = page.locator('#scriptEditorInput');
   await editor.waitFor({ state: 'visible', timeout: 5_000 });
@@ -334,15 +401,6 @@ export async function runGroovyScript(
   await page.waitForTimeout(150);
   await page.locator('#btnRunScript').click();
   await page.waitForTimeout(2_000);
-}
-
-/** Switch to the Display tab and click Detect Columns to infer columns from the current SQL. */
-export async function detectColumns(page: Page): Promise<void> {
-  await page.locator('#btnDisplayTab').click();
-  await page.waitForTimeout(300);
-  await page.locator('#btnDetectColumns').waitFor({ state: 'visible', timeout: 5_000 });
-  await page.locator('#btnDetectColumns').click();
-  await page.waitForTimeout(3_000);
 }
 
 /** Open the DSL editor and wait for its serialize-driven content to populate.
@@ -469,6 +527,32 @@ export async function clickWidgetHeader(page: Page, widgetType: WidgetType): Pro
 
 // ── Summarize / Visual-query helpers ─────────────────────────────────────────
 
+/**
+ * A control of the Data tab. A step most people do not need for this type of widget waits under "More options", which is opened
+ * when the control is not in sight.
+ */
+async function reach(page: Page, selector: string): Promise<Locator> {
+  const control = page.locator(selector).first();
+  await control.or(page.locator('#btnMoreOptions')).first().waitFor({ state: 'visible', timeout: 15_000 });
+  if (!(await control.isVisible())) await openMoreOptions(page);
+  await control.waitFor({ state: 'visible', timeout: 5_000 });
+  return control;
+}
+
+/**
+ * Gives a value to a condition in whatever its box is: a list to pick from, values to tick, a calendar, or a box to type in.
+ * The values of a column with few of them come a moment after the column is picked, and the box becomes their list.
+ */
+export async function setConditionValue(page: Page, id: string, value: string): Promise<void> {
+  const box = page.locator(`[id="${id}"]`);
+  await box.waitFor({ state: 'visible', timeout: 5_000 });
+  await page.waitForTimeout(700);
+  const tag = await box.evaluate((el) => el.tagName);
+  if (tag === 'SELECT') await box.selectOption(value);
+  else if (tag === 'INPUT') { await box.fill(value); await box.press('Enter'); }
+  else for (const one of value.split(',').map((v) => v.trim())) await page.locator(`[id="${id}-${one}"]`).check();
+}
+
 /** Add one aggregation row in the Summarize UI. */
 export async function addAggregation(
   page: Page,
@@ -476,17 +560,18 @@ export async function addAggregation(
   func: string,
   field: string,
 ): Promise<void> {
-  await page.locator('#btnAddAggregation').click();
+  await (await reach(page, '#btnAddAggregation')).click();
   await page.locator(`#selectAggFunc-${index}`).selectOption(func);
   await page.locator(`#selectAggField-${index}`).selectOption(field);
   await page.waitForTimeout(300);
 }
 
-/** Click a group-by chip button — fails hard if not found. */
+/** Groups by a column: the ones that suit the widget are in sight, the others behind "… more". */
 export async function addGroupBy(page: Page, col: string): Promise<void> {
-  const btn = page.locator(`#btnGroupBy-${col}`);
-  await btn.waitFor({ state: 'visible', timeout: 5_000 });
-  await btn.click();
+  await reach(page, '[id^="btnGroupBy-"], #btnMoreGroupBy');
+  const chip = page.locator(`[id="btnGroupBy-${col}"]`);
+  if (!(await chip.isVisible())) await page.locator('#btnMoreGroupBy').click();
+  await chip.click();
   await page.waitForTimeout(300);
 }
 
@@ -510,12 +595,6 @@ export async function pickVisualCube(page: Page, cubeId: string): Promise<void> 
   await page.waitForTimeout(500);
 }
 
-/** Click the Visual "Run Query" button and wait for results to settle. */
-export async function runVisualQuery(page: Page): Promise<void> {
-  await page.locator('#btnRunQuery').click();
-  await page.waitForTimeout(2_000);
-}
-
 /** Add one sort row in the Visual SortStep UI: pick a column and direction. */
 export async function addVisualSort(
   page: Page,
@@ -523,7 +602,7 @@ export async function addVisualSort(
   column: string,
   direction: 'ASC' | 'DESC' = 'ASC',
 ): Promise<void> {
-  await page.locator('#btnAddSort').click();
+  await (await reach(page, '#btnAddSort')).click();
   await page.locator(`#selectSortCol-${index}`).selectOption(column);
   await page.locator(`#selectSortDir-${index}`).selectOption(direction);
   await page.waitForTimeout(300);
@@ -533,67 +612,47 @@ export async function addVisualSort(
  *  (F2): the comparison ('>', '>=', '<', '<=', '=' - the SQL sign, not the
  *  label the dropdown shows) and the number to compare to. The value box only
  *  exists once a comparison is picked, so the order here is the order the UI
- *  needs. Call AFTER addAggregation created that row. */
+ *  needs. Call AFTER addAggregation created that row, and the grouping: one
+ *  number has no groups to keep. */
 export async function setAggregationCondition(
   page: Page,
   index: number,
   operator: '>' | '>=' | '<' | '<=' | '=',
   value: string,
 ): Promise<void> {
+  await openAggregation(page, index);
   await page.locator(`#selectHavingOp-${index}`).selectOption(operator);
   await page.locator(`#inputHavingValue-${index}`).fill(value);
+  await page.locator(`#inputHavingValue-${index}`).press('Enter');
   await page.waitForTimeout(300);
 }
 
-/** Say whether a row has to pass every filter or any one of them (F3).
- *  The dropdown appears with the second filter - one filter is one condition -
- *  so call this AFTER adding at least two of them. `any` joins the conditions
- *  with OR inside one pair of brackets. */
-export async function setFilterMatch(
-  page: Page,
-  match: 'all' | 'any',
-): Promise<void> {
-  await page.locator('#selectFilterMatch').selectOption(match);
+/** Opens what else can be said about the number at `index`. Open already: nothing to do. */
+async function openAggregation(page: Page, index: number): Promise<void> {
+  const more = page.locator(`#btnAggMore-${index}`);
+  // The dots are gone once something behind them is used: then it is open.
+  if ((await more.isVisible()) && (await more.getAttribute('aria-expanded')) === 'false') await more.click();
+}
+
+/** A row has to pass any one of the filters, not every one: the "and" between each two is clicked to "or". */
+export async function matchAnyFilter(page: Page): Promise<void> {
+  for (const join of await page.locator('[id^="btnFilterJoin-"]').all()) if ((await join.textContent())?.trim() === 'and') await join.click();
   await page.waitForTimeout(300);
 }
 
-/** Read an aggregation as a % of the whole result (F9): the "% of total"
- *  checkbox of that Summarize row. The column is then written as
- *  `100.0 * <aggregate> / NULLIF(SUM(<aggregate>) OVER (), 0)` under the
- *  aggregate's own alias plus `_pct`. Call AFTER addAggregation created the row. */
-export async function setAggregationShare(
-  page: Page,
-  index: number,
-  share = true,
-): Promise<void> {
-  await page.locator(`#checkShare-${index}`).setChecked(share);
+/** What a number of the question is shown as: itself, its share of the whole, a running total, a moving average, its change or its rank. */
+export async function showAggregationAs(page: Page, index: number, reading: Reading): Promise<void> {
+  await openAggregation(page, index);
+  await page.locator(`#selectShowAs-${index}`).selectOption(reading);
   await page.waitForTimeout(300);
 }
 
-/** Read an aggregation as the total accumulated up to this bucket (F10): the
- *  "running total" checkbox of that Summarize row. The checkbox only exists
- *  while the query groups by one time-bucketed column and the aggregate is one
- *  that adds up (SUM, COUNT, COUNT DISTINCT) - the same rule the SQL follows -
- *  so call this AFTER addGroupBy and setTimeBucket. The column is written as
- *  `SUM(<aggregate>) OVER (ORDER BY <bucket> ROWS UNBOUNDED PRECEDING)` under
- *  the aggregate's own alias plus `_running`. */
-export async function setAggregationRunningTotal(
-  page: Page,
-  index: number,
-  running = true,
-): Promise<void> {
-  await page.locator(`#checkRunningTotal-${index}`).setChecked(running);
-  await page.waitForTimeout(300);
-}
-
-/** Bucket a grouped date column by day, week, month, quarter or year (or read
- *  it raw). Without this the step picks a bucket itself from the column's range
- *  (`guessTimeBucket`), which is the right default and the wrong thing for a
- *  test to depend on. Call AFTER addGroupBy named that column. */
+/** Which part of a grouped date column is asked for; '' is the date itself. Call AFTER addGroupBy named the column: it comes by the part
+ *  that suits its range. */
 export async function setTimeBucket(
   page: Page,
   column: string,
-  bucket: 'auto' | 'none' | 'day' | 'week' | 'month' | 'quarter' | 'year'
+  bucket: '' | 'day' | 'week' | 'month' | 'quarter' | 'year'
     | 'day-of-week' | 'hour-of-day' | 'month-of-year' | 'quarter-of-year',
 ): Promise<void> {
   await page.locator(`#selectTimeBucket-${column}`).selectOption(bucket);
@@ -605,8 +664,7 @@ export async function setTimeBucket(
  *  numeric columns or a number, which the "a number" option of the same dropdown
  *  opens a box for - this helper picks whichever the value is. `operator` is the
  *  SQL sign ('+', '-', '*', '/'), not the label the dropdown shows ('\u00d7' for '*').
- *  The Compute step only appears when the table has a numeric column, and a
- *  computed column is offered in Filter, Summarize and Sort, so call this BEFORE
+ *  The step waits under "More options", and a computed column is offered in Filter, Summarize and Sort, so call this BEFORE
  *  addVisualFilter / addAggregation / addVisualSort name it. */
 export async function addComputedColumn(
   page: Page,
@@ -616,7 +674,7 @@ export async function addComputedColumn(
   operator: '+' | '-' | '*' | '/',
   right: string,
 ): Promise<void> {
-  await page.locator('#btnAddComputed').click();
+  await (await reach(page, '#btnAddComputed')).click();
   await page.locator(`#inputComputedName-${index}`).fill(name);
   await page.locator(`#selectComputedOp-${index}`).selectOption(operator);
   for (const [suffix, value] of [['Left', left], ['Right', right]] as const) {
@@ -641,52 +699,45 @@ export async function addVisualFilter(
   operator: string,
   value?: string,
 ): Promise<void> {
-  await page.locator('#btnAddFilter').click();
+  await (await reach(page, '#btnAddFilter')).click();
   await page.locator(`#selectFilterCol-${index}`).selectOption(column);
   await page.locator(`#selectFilterOp-${index}`).selectOption(operator);
-  if (value !== undefined) {
-    await page.locator(`#inputFilterValue-${index}`).fill(value);
-  }
+  if (value !== undefined) await setConditionValue(page, `inputFilterValue-${index}`, value);
   await page.waitForTimeout(300);
 }
 
-/** Bind the filter row at `index` to a dashboard filter parameter (\${paramId}).
- *  Uses the `${}` chip in FilterStep: single-param → btnBindParam-${index};
- *  multi-param → selectBindParam-${index}. The operator must be param-bindable
- *  (equals / not_equals / numeric comparisons, and `between`); the LIKE-family is not.
- *  `between` has two boxes, so `box` says which one: 'value' is the lower bound
- *  and 'valueTo' the upper, whose controls carry the `To` suffix
- *  (btnBindParamTo-${index} / selectBindParamTo-${index}).
- *  Call AFTER addVisualFilter with a compatible operator (do NOT pass a value). */
+/** Lets the filter row at `index` take its value from a filter of the dashboard, with the small button beside the value.
+ *  `between` has two values, so `box` says which one: 'value' is where it starts and 'valueTo' where it ends.
+ *  Call AFTER addVisualFilter, without a value there. */
 export async function bindVisualFilterToParam(
   page: Page,
   index: number,
   paramId: string,
   box: 'value' | 'valueTo' = 'value',
 ): Promise<void> {
-  const suffix    = box === 'value' ? '' : 'To';
-  const singleBtn = page.locator(`#btnBindParam${suffix}-${index}`);
-  const multiSel  = page.locator(`#selectBindParam${suffix}-${index}`);
-  if (await singleBtn.count() > 0) {
-    await singleBtn.click();
-  } else {
-    await multiSel.selectOption(paramId);
-  }
+  await page.locator(`#inputFilterValue${box === 'value' ? '' : 'To'}-${index}-with`).selectOption(`filter:${paramId}`);
   await page.waitForTimeout(300);
 }
 
-/** Set the row Limit on the Visual query builder. Default is 500; tests that
- *  want top-N tables (e.g. Top 5 Winners) override it here. The input is in
- *  VisualQueryBuilder.tsx — `<input type="number" id="inputLimit" min={1} max={10000}>`. */
+/** How many rows at most. A question that groups gets an order with it, if it had none: the first ten of what. */
 export async function setVisualLimit(page: Page, n: number): Promise<void> {
-  const input = page.locator('#inputLimit');
-  await input.waitFor({ state: 'visible', timeout: 5_000 });
-  await input.click();
+  const input = await reach(page, '#inputLimit');
   await input.fill(String(n));
+  await input.press('Enter');
   await page.waitForTimeout(300);
 }
 
-/** Hide the named columns of the table on screen: the eye of each one in the list of columns on the
+/** Leaves columns of the table out of a widget that lists its rows: a click on the name of each in the Data tab. One that is out already stays out. */
+export async function leaveOutColumns(page: Page, columns: string[]): Promise<void> {
+  await page.locator('#btnDataTab').click();
+  for (const column of columns) {
+    const name = page.locator(`[id="btnColumn-${column}"]`);
+    if ((await name.getAttribute('aria-pressed')) === 'true') await name.click();
+  }
+  await waitForAnswer(page);
+}
+
+/** Hide the named columns of what a widget's own SQL or script answers: the eye of each one in the list of columns on the
  *  Display tab (`#btnToggleColumn-<column>`, pressed while the column is shown; `ColumnList.tsx`),
  *  then back to the Data tab. A column hidden already stays so. */
 export async function hideTabulatorColumns(
@@ -1625,45 +1676,6 @@ export async function setColumnTitle(
   await closeColumnSettings(page);
   await page.locator('#btnDataTab').click();
   await page.waitForTimeout(300);
-}
-
-/**
- * Hand the cube renderer of the selected widget the whole question: ticks, grains, order, limit and
- * the filters written on the cube. This is the renderer's own `applySelection`, the call a saved
- * widget and a hint's Show Me come through, so the tree ends up ticked exactly as a person's clicks
- * would leave it and `selectionChanged` regenerates the SQL. It is used because order, limit and a
- * filter that holds a `${…}` value have no tick-box of their own.
- */
-export async function applyCubeSelection(
-  page: Page,
-  selection: {
-    dimensions: string[];
-    measures: string[];
-    segments?: string[];
-    filters?: Array<{ member: string; operator: string; values: string[] }>;
-    granularities?: Record<string, string>;
-    order?: Array<{ member: string; dir: string }>;
-    limit?: number | null;
-  },
-): Promise<void> {
-  await page.locator('#cubeQueryBuilderRenderer').waitFor({ state: 'visible', timeout: 15_000 });
-  const accepted = await page.evaluate((ask) => {
-    const el = document.getElementById('cubeQueryBuilderRenderer') as
-      (HTMLElement & { applySelection?: (s: unknown) => boolean }) | null;
-    if (!el || typeof el.applySelection !== 'function') return false;
-    return el.applySelection({
-      dimensions: ask.dimensions,
-      measures: ask.measures,
-      segments: ask.segments ?? [],
-      filters: ask.filters ?? [],
-      granularities: ask.granularities ?? {},
-      order: ask.order ?? [],
-      limit: ask.limit ?? null,
-    }) !== false;
-  }, selection);
-  if (!accepted) throw new Error(`the cube renderer refused the selection ${JSON.stringify(selection)}`);
-  // generateCubeSql round-trip + useWidgetData query + render.
-  await page.waitForTimeout(3_000);
 }
 
 /**

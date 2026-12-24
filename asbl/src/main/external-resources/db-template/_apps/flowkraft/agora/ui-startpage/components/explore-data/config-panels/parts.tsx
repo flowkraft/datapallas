@@ -3,12 +3,12 @@
 // The parts every panel of the Canvas is made of, so the same setting looks and works the same in every widget: its name on
 // the left, its control on the right, one line. A switch for on and off, a few buttons for 2 to 4 choices, a list for many,
 // a number box that takes only what is allowed, a grid of choices that says why one of them does not fit.
-import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type ComponentType, type KeyboardEvent, type ReactNode } from "react";
 import { MORE_OPTIONS } from "@/lib/explore-data/widget-contracts/checks";
 import { readNumber, type NumberRules } from "@/lib/explore-data/number-box";
 import type { ColumnSchema } from "@/lib/explore-data/types";
 
-const BOX = "w-full text-ellipsis rounded-md border border-base-300 bg-base-100 px-2 py-1 text-xs text-base-content placeholder:text-base-content/40 "
+export const BOX = "w-full text-ellipsis rounded-md border border-base-300 bg-base-100 px-2 py-1 text-xs text-base-content placeholder:text-base-content/40 "
   + "focus-visible:outline-2 focus-visible:outline-primary/60";
 
 /** One setting: its name, its control, and what is wrong with it, if anything. */
@@ -156,28 +156,27 @@ export function IconButtons({ id, label, value, options, onChange }: {
   );
 }
 
+/** What stands in a box: the value it means, nothing to go by yet, or what is wrong with it. */
+export type ReadText<V> = (text: string) => { is: "value"; value: V } | { is: "unfinished" } | { is: "wrong"; why: string };
+
 /**
- * A number, or nothing. The text stays as it is typed; the widget gets a number once the person pauses, leaves the box or
- * presses Enter, and only if it is allowed. What is not allowed stays in the box with the reason under it, and is used as
- * soon as it becomes allowed (the other end of the range moved). Escape goes back to the number in use.
+ * A box a person types into. The text stays as it is typed; the widget gets the value once the person pauses, leaves the box or presses
+ * Enter, and only if it is allowed. What is not allowed stays in the box with what is wrong with it, and is used as soon as it becomes
+ * allowed (the other end of the range moved). Escape goes back to the value in use.
  */
-export function NumberSetting({ id, label, value, placeholder = "automatic", unit, rules = {}, onChange }: {
-  id: string; label: ReactNode; value: number | undefined; placeholder?: string; unit?: string; rules?: NumberRules;
-  onChange: (value: number | undefined) => void;
-}) {
-  const asText = value === undefined ? "" : String(value);
+export function useTypedBox<V>(value: V, asText: string, read: ReadText<V>, onChange: (value: V) => void) {
   const [text, setText] = useState(asText);
   const [typing, setTyping] = useState(false);
-  const typed = readNumber(unit && text.trimEnd().endsWith(unit) ? text.trimEnd().slice(0, -unit.length) : text, rules);
-  const next = typed.is === "number" ? typed.value : typed.is === "empty" ? undefined : value;
+  const typed = read(text);
+  const next = typed.is === "value" ? typed.value : value;
 
-  // The number in use changed elsewhere (undo, the code view): the box follows, unless it says the same thing already ("1.0" and 1).
+  // The value in use changed elsewhere (undo, the code view): the box follows, unless it says the same thing already ("1.0" and 1).
   const used = useRef(value);
   useEffect(() => {
     if (used.current === value) return;
     used.current = value;
-    setText((t) => { const now = readNumber(t); return now.is === "number" && now.value === value ? t : asText; });
-  }, [value, asText]);
+    setText((t) => { const now = read(t); return now.is === "value" && now.value === value ? t : asText; });
+  }, [value, asText, read]);
 
   const commit = () => {
     setTyping(false);
@@ -193,7 +192,6 @@ export function NumberSetting({ id, label, value, placeholder = "automatic", uni
     return () => clearTimeout(pause);
   }, [next, value, text]);
 
-  const problem = typed.is === "wrong" && !typing ? typed.why : "";
   // A pause in the typing is when a person looks up: only then does the box say what is wrong.
   useEffect(() => {
     if (!typing) return;
@@ -201,17 +199,35 @@ export function NumberSetting({ id, label, value, placeholder = "automatic", uni
     return () => clearTimeout(pause);
   }, [typing, text]);
 
+  return {
+    problem: typed.is === "wrong" && !typing ? typed.why : "",
+    box: {
+      value: text,
+      onChange: (e: ChangeEvent<HTMLInputElement>) => { setText(e.target.value); setTyping(true); },
+      onBlur: commit,
+      onKeyDown: (e: KeyboardEvent) => {
+        if (e.key === "Enter") commit();
+        if (e.key === "Escape") { setText(asText); setTyping(false); }
+      },
+    },
+  };
+}
+
+/** A number, or nothing. */
+export function NumberSetting({ id, label, value, placeholder = "automatic", unit, rules = {}, onChange }: {
+  id: string; label: ReactNode; value: number | undefined; placeholder?: string; unit?: string; rules?: NumberRules;
+  onChange: (value: number | undefined) => void;
+}) {
+  const read: ReadText<number | undefined> = (text) => {
+    const typed = readNumber(unit && text.trimEnd().endsWith(unit) ? text.trimEnd().slice(0, -unit.length) : text, rules);
+    return typed.is === "number" ? { is: "value", value: typed.value } : typed.is === "empty" ? { is: "value", value: undefined } : typed;
+  };
+  const { box, problem } = useTypedBox(value, value === undefined ? "" : String(value), read, onChange);
   return (
     <Setting id={id} label={label} problem={problem}>
       <input
-        id={id} type="text" inputMode="decimal" value={text} placeholder={placeholder}
+        id={id} type="text" inputMode="decimal" placeholder={placeholder} {...box}
         aria-invalid={problem !== "" || undefined} aria-describedby={problem ? `${id}-problem` : undefined}
-        onChange={(e) => { setText(e.target.value); setTyping(true); }}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") commit();
-          if (e.key === "Escape") { setText(asText); setTyping(false); }
-        }}
         className={`${BOX} text-right tabular-nums ${problem ? "border-error" : ""}`}
       />
       {unit && <span className="shrink-0 text-xs text-base-content/50">{unit}</span>}
@@ -269,9 +285,10 @@ export function ChoiceGrid({ id, label, value, choices, columns, onPick }: {
 }
 
 /** What most people do not need for this widget, closed at first. It says how many of its settings are not as they come. */
-export function MoreOptions({ changed, children }: { changed: number; children: ReactNode }) {
+export function MoreOptions({ changed, isOpen, children }: { changed: number; /** At first, for what has to be seen. */ isOpen?: boolean; children: ReactNode }) {
+  const [startsOpen] = useState(isOpen);
   return (
-    <details id={MORE_OPTIONS} className="group border-t border-base-300/60 pt-1">
+    <details id={MORE_OPTIONS} open={startsOpen} className="group border-t border-base-300/60 pt-1">
       <summary
         id="btnMoreOptions"
         className="flex cursor-pointer select-none list-none items-center gap-1.5 rounded py-1.5 text-xs font-medium text-base-content/70 hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary/60 [&::-webkit-details-marker]:hidden"

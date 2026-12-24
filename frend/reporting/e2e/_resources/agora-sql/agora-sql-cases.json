@@ -945,15 +945,14 @@
     {
       "id": "a39-closed-won-or-a-big-deal",
       "group": "A",
-      "proves": "matching ANY filter rather than all of them: `stage = 'Closed Won' OR amount > 80000` answers 474 deals, where the same two filters joined with AND answer 27 - the OR set stands inside one pair of brackets, so the five stages that are not Closed Won keep only their big deals",
+      "proves": "a filter row joined to the one above it by OR: `stage = 'Closed Won' OR amount > 80000` answers 474 deals, where the same two filters joined with AND answer 27 - the OR set stands inside one pair of brackets, so the five stages that are not Closed Won keep only their big deals",
       "query": {
         "table": "crm_deals",
         "tableSchema": "cube_demo",
         "filters": [
           { "column": "stage", "operator": "equals", "value": "Closed Won" },
-          { "column": "amount", "operator": "greater_than", "value": "80000" }
+          { "column": "amount", "operator": "greater_than", "value": "80000", "join": "or" }
         ],
-        "filterMatch": "any",
         "summarize": [{ "aggregation": "COUNT", "field": "*" }],
         "groupBy": ["stage"],
         "sort": [{ "column": "count", "direction": "DESC" }],

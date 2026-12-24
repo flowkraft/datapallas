@@ -1,7 +1,7 @@
 // The states of the charts that are no bars and no lines: the parts of a whole (pie, donut), steps (waterfall, funnel), points
 // (scatter, bubble) and boxes. What they share with a bar chart is the same control in the same place.
 import {
-  AXIS_ENDS, by, COLORS, CURRENCY, DECIMALS, END, FORMAT, LEFT_OUT, LEGEND, LOOK, names, ORDER, ORDERS, REVENUE, SHORT, TITLE, TOP, TYPE, X_TITLE, Y_TITLE,
+  AXIS_ENDS, by, COLORS, CURRENCY, DECIMALS, END, FORMAT, LEFT_OUT, LEGEND, names, ORDER, ORDERS, REVENUE, SHORT, TITLE, TOP, TYPE, X_TITLE, Y_TITLE,
 } from "./chart-controls";
 import type { ContractControl, LeftOut, WidgetState } from "./form";
 

@@ -11,7 +11,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SlicerSelections, slicerParamName, isSlicerParamName, slicerSelectionsFor } from './slicer-selections.ts';
+import { SlicerSelections, slicerParamName, isSlicerParamName, slicerSelectionsFor, startPicksOf } from './slicer-selections.ts';
 
 describe('a slicer parameter', () => {
 
@@ -100,5 +100,35 @@ describe('two dashboards on one page', () => {
     assert.equal(slicerSelectionsFor('sales-dashboard'), first);
     assert.deepEqual(slicerSelectionsFor('sales-dashboard').valuesOf('channel'), ['web']);
     first.clear();
+  });
+});
+
+describe('the values a slicer starts with', () => {
+
+  test('come from its settings, one of them where only one can be picked', () => {
+    assert.deepEqual(startPicksOf({
+      s1: { field: 'channel', defaultValue: ['web', 'store'] },
+      s2: { field: 'status', control: 'select', defaultValue: ['paid', 'open'] },
+      s3: { field: 'country' },
+      s4: { defaultValue: ['nothing to pick from'] },
+    }), [{ field: 'channel', value: 'web' }, { field: 'channel', value: 'store' }, { field: 'status', value: 'paid' }]);
+    assert.deepEqual(startPicksOf(undefined), []);
+  });
+
+  test('are picked once: what a reader took out stays out', () => {
+    const picks = new SlicerSelections();
+    picks.startWith([{ field: 'channel', value: 'web' }]);
+    assert.deepEqual(picks.valuesOf('channel'), ['web']);
+    picks.clear();
+    picks.startWith([{ field: 'channel', value: 'web' }]);
+    assert.equal(picks.size, 0);
+  });
+
+  test('that the data does not have any more are dropped, and those of other fields stay', () => {
+    const picks = new SlicerSelections();
+    picks.startWith([{ field: 'channel', value: 'fax' }, { field: 'channel', value: 'web' }, { field: 'status', value: 'paid' }]);
+    assert.equal(picks.keepOnly('channel', new Set(['web', 'store'])), true);
+    assert.deepEqual(picks.list(), [{ field: 'channel', value: 'web' }, { field: 'status', value: 'paid' }]);
+    assert.equal(picks.keepOnly('channel', new Set(['web', 'store'])), false);
   });
 });

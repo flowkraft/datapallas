@@ -14,7 +14,7 @@ WHERE "status" <> 'cancelled'
   AND (:includeReturns = TRUE OR "status" <> 'returned')
 GROUP BY "channel"
 ORDER BY CASE WHEN CAST(SUM("total_amount") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM("total_amount") AS DECIMAL(31,4)) DESC
-LIMIT 500
+LIMIT 10000
 ''')
 }
 
@@ -39,7 +39,7 @@ WHERE "status" <> 'cancelled'
   AND (:includeReturns = TRUE OR "status" <> 'returned')
 GROUP BY "channel"
 ORDER BY CASE WHEN CAST(AVG(CAST("total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST("total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC
-LIMIT 500
+LIMIT 10000
 ''')
 }
 

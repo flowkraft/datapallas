@@ -13,6 +13,7 @@
  */
 import type { VisualQuery, WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import { saidOfColumns, type ColumnSettings, type ColumnSettingsMap } from "../column-settings";
+import { inShownNames } from "../sql-builder";
 
 /** One column of the table, as the DSL's `column { }` writes it: `label` is its heading. */
 export type DslColumn = { field: string; label?: string; columns?: DslColumn[]; [k: string]: unknown };
@@ -73,10 +74,15 @@ export function listedColumns(table: TabulatorDslOptions): string[] | undefined 
   return table.columns?.length ? fieldsOf(table.columns) : undefined;
 }
 
-/** The sort of a question, as the arrows of its table show it. Groups nobody sorted come in their own order, and not in another one each time. */
+/** The sort of a question, as the arrows of its table show it. Groups nobody sorted come in their own order, and not in another one each time.
+ *  Rows in the order of a column that is left out come in it, and no arrow can say so. */
 export function sortOfQuestion(query: VisualQuery | undefined): TableSort {
   if (!query || query.kind === "cube") return [];
-  const keys = query.sort.length > 0 ? query.sort : query.groupBy.map((column) => ({ column, direction: "ASC" }));
+  const listed = query.summarize.length === 0 && query.groupBy.length === 0 && query.columns;
+  const isLeftOut = (column: string) => !!listed && !listed.includes(column) && !query.computed?.some((c) => c.name === column);
+  if (query.sort.some((s) => isLeftOut(s.column))) return [];
+  const { sort, groupBy } = inShownNames(query);
+  const keys = sort.length > 0 ? sort : groupBy.map((column) => ({ column, direction: "ASC" }));
   return keys.map(({ column, direction }) => ({ column, dir: direction === "DESC" ? "desc" as const : "asc" as const })).reverse();
 }
 

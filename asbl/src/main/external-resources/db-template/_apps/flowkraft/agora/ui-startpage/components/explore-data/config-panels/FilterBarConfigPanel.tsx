@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { EditorView } from "@codemirror/view";
 import { useCanvasStore, type ParamChoice, type ParamMeta } from "@/lib/stores/canvas-store";
-import { optionsUses } from "@/lib/explore-data/filter-values";
+import { asDayOrMoment, optionsUses } from "@/lib/explore-data/filter-values";
 import { fetchDslExample } from "@/lib/explore-data/ai-prompt-builder";
 import { parseDsl, serializeDsl } from "@/lib/rb-api";
 import { DslHelpDialog } from "./DslHelpDialog";
@@ -586,7 +586,7 @@ function typedValue(type: string | undefined, value: string): string | number | 
 function retypedDefault(type: string, value: unknown): unknown {
   if (value === undefined || value === null) return value;
   if (Array.isArray(value)) return value.map((v) => typedValue(type, String(v)));
-  return typedValue(type, String(value));
+  return typedValue(type, asDayOrMoment(type, String(value)));
 }
 
 /** Fixed choices kept across a change of type, their values as the new type holds them ("10" becomes 10 for an integer). */

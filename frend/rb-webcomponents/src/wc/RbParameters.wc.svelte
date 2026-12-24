@@ -9,7 +9,7 @@
   // Which control each declared type is filled in with lives in its own module, so `npm test`
   // can ask it directly - see src/shared/parameter-controls.test.ts.
   import { controlTypeOf, isTicked, selectValueOf } from '../shared/parameter-controls';
-  import { slicerFieldsOnPage, slicerSelectionsFor, refreshDataWidgets } from '../shared/slicer-selections';
+  import { pickParamsOf, refreshDataWidgets } from '../shared/slicer-selections';
   import { forgetConfigs, rbClient } from '../shared/rb-client';
   import { changedFilterIds, cleanOptionLabel } from '../shared/story-summary';
   // A `date-range` control draws `<id>From` and `<id>To` as one range with presets - see
@@ -829,14 +829,7 @@
     // watch their slicer selection undo itself. A slicer parameter is the slicer's own name and never a
     // name the author declared, so adding them here cannot overwrite a filter-bar value, a value
     // locked by a share link or anything an embed token fixed: the slicers only ever narrow.
-    // A click that filters is a pick too, of a field that may have no slicer on the page: its field
-    // rides along as well, or Apply would drop the click's selection while its chip stays up (the
-    // same fields rb-report's own refresh sends).
-    const selections = slicerSelectionsFor(reportId);
-    const fields = [...slicerFieldsOnPage(hostElement)];
-    for (const field of selections.fields()) if (!fields.includes(field)) fields.push(field);
-    const slicerPicks = selections.paramValues(fields);
-    refreshDataWidgets(hostElement, { ...values, ...slicerPicks }, { keepUnchanged });
+    refreshDataWidgets(hostElement, { ...values, ...pickParamsOf(reportId, hostElement) }, { keepUnchanged });
   }
 
   // Submit: user explicitly requests data refresh with current param values

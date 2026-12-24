@@ -4,6 +4,7 @@
 import type { VisualQuery, WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { CellFormat, DateUnit } from "./cell-format";
 import { nameForReader } from "./column-titles";
+import { inShownNames } from "./sql-builder";
 import { drawnWith } from "./widget-settings";
 
 /** A color scale, a bar in each cell, or a color for the numbers above or below `value`, their average when it is not said. */
@@ -31,7 +32,7 @@ export function titleOfColumn(field: string, settings: ColumnSettingsMap | undef
 export function askedFormats(query: VisualQuery | undefined): Record<string, CellFormat> {
   const [units, groups] = query?.kind === "cube"
     ? [query.cubeSelection?.granularities, query.cubeSelection?.dimensions.map((d) => d.split(".")[0])]
-    : [query?.groupByBuckets, query?.groupBy];
+    : query ? [inShownNames(query).groupByBuckets, inShownNames(query).groupBy] : [];
   return Object.fromEntries(Object.entries(units ?? {})
     .filter(([field, unit]) => unit && groups?.includes(field))
     .map(([field, unit]) => [field, { dateUnit: unit as DateUnit }]));

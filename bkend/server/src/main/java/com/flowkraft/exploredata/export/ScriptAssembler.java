@@ -329,7 +329,7 @@ public class ScriptAssembler {
                 sb.append("}\n");
 
             } else {
-                // SQL mode: visual → generatedSql; ai-sql / sql → sql field
+                // By clicks: generatedSql. In SQL: the person's own
                 String sqlOf = resolveSql(w);
 
                 if (sqlOf == null || sqlOf.isBlank()) {
@@ -461,32 +461,18 @@ public class ScriptAssembler {
 
     /**
      * The field one slicer filters by, from the canonical DSL Map
-     * ({@code displayConfig.dslConfig}, Principle 4 of DSLPrinciplesReadme), and its label the same
-     * way. The structured {@code filterField} / {@code slicerLabel} this used to read were
-     * removed from the canvas, so every slicer published since then named no field at all.
+     * ({@code displayConfig.dslConfig}, Principle 4 of DSLPrinciplesReadme), and its label the same way.
      *
      * <p>Mirrored in {@code DashboardFileGenerator} - the two have to name a slicer the same way, because one
      * writes the element and the other the block that fills it.
      */
     private static String slicerField(Map<String, Object> widget) {
-        Map<String, Object> dc = displayConfig(widget);
-        Object dsl = dc.get("dslConfig");
-        if (dsl instanceof Map<?, ?> map) {
-            Object field = map.get("field");
-            if (field instanceof String s && !s.isBlank()) return s;
-        }
-        return strOr(dc, "filterField", "");
+        return displayConfig(widget).get("dslConfig") instanceof Map<?, ?> dsl && dsl.get("field") instanceof String said ? said.strip() : "";
     }
 
     /** The label one slicer shows, from the same Map; "" when the author left it to the field. */
     private static String slicerLabel(Map<String, Object> widget) {
-        Map<String, Object> dc = displayConfig(widget);
-        Object dsl = dc.get("dslConfig");
-        if (dsl instanceof Map<?, ?> map) {
-            Object label = map.get("label");
-            if (label instanceof String s && !s.isBlank()) return s;
-        }
-        return strOr(dc, "slicerLabel", "");
+        return displayConfig(widget).get("dslConfig") instanceof Map<?, ?> dsl && dsl.get("label") instanceof String said ? said.strip() : "";
     }
 
     private static String inferSemanticSlug(String type, Map<String, Object> widget) {
@@ -567,13 +553,9 @@ public class ScriptAssembler {
         String underSlicers = dsField(widget, "slicerSql");
         if (!underSlicers.isBlank()) return underSlicers;
         String mode = dsField(widget, "mode");
-        if ("sql".equals(mode) || "ai-sql".equals(mode)) {
-            String sql = dsField(widget, "sql");
-            if (!sql.isBlank()) return sql;
-        }
-        // visual mode: use the pre-compiled generatedSql
-        String gen = dsField(widget, "generatedSql");
-        return gen.isBlank() ? null : gen;
+        // Beside a person's own SQL, `generatedSql` is the question of before: it is never asked in its place.
+        String sql = dsField(widget, "sql".equals(mode) ? "sql" : "generatedSql");
+        return sql.isBlank() ? null : sql;
     }
 
     /** Matches one {@code ${dp_…}} token — the reserved namespace, whatever the name after it. */

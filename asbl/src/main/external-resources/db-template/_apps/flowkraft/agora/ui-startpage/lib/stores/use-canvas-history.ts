@@ -1,5 +1,5 @@
 import { useRef, useCallback, useEffect } from "react";
-import { useCanvasStore, isDerivedWrite, type CanvasState } from "./canvas-store";
+import { useCanvasStore, isDerivedWrite, isFinishingWrite, type CanvasState } from "./canvas-store";
 
 const MAX_HISTORY = 50;
 
@@ -35,10 +35,11 @@ export function useCanvasHistory() {
       // current snapshot and leave past and future as they are.
       if (isDerivedWrite()) {
         lastSnapshotRef.current = key;
+        if (isFinishingWrite()) typedInRef.current = null;
         return;
       }
 
-      const box = document.activeElement?.matches("input[type=text],input:not([type]),textarea") ? document.activeElement : null;
+      const box = document.activeElement?.matches("input[type=text],input:not([type]),textarea,.cm-content") ? document.activeElement : null;
       const stillTyping = box !== null && box === typedInRef.current;
       typedInRef.current = box;
 

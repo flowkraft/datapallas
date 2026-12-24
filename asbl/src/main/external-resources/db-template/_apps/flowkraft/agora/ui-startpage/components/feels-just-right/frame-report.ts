@@ -3,7 +3,8 @@ import type { SeenControl, WidgetSettings } from "@/lib/explore-data/widget-cont
 
 export interface FrameReport {
   stateId: string;
-  seen: SeenControl[];
+  /** The controls of the widget's settings; null while they are not open. */
+  seen: SeenControl[] | null;
   widget: WidgetSettings;
   /** The words on the widget. */
   words: string;

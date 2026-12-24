@@ -150,15 +150,7 @@
                 "AvgCsat"
               ],
               "segments": [],
-              "filters": [
-                {
-                  "member": "OpenedAt",
-                  "operator": "lt",
-                  "values": [
-                    "${dateTo__next_day}"
-                  ]
-                }
-              ],
+              "filters": [],
               "granularities": {},
               "order": [
                 {
@@ -175,13 +167,14 @@
                 },
                 {
                   "param": "dateFrom",
+                  "paramTo": "dateTo",
                   "member": "OpenedAt",
-                  "operator": "greater_or_equal"
+                  "operator": "between"
                 }
               ]
             }
           },
-          "generatedSql": "SELECT\n  dash_demo.support_tickets.channel AS \"Channel\",\n  CAST(AVG(CAST(dash_demo.support_tickets.csat_score AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"AvgCsat\"\nFROM dash_demo.support_tickets\nLEFT JOIN dash_demo.support_agents ON dash_demo.support_tickets.agent_id = dash_demo.support_agents.agent_id\nWHERE dash_demo.support_tickets.opened_ts < ${dateTo__next_day}\n  AND dash_demo.support_agents.team = ${team}\n  AND dash_demo.support_tickets.opened_ts >= ${dateFrom}\nGROUP BY\n  dash_demo.support_tickets.channel\nORDER BY\n  \"AvgCsat\" DESC"
+          "generatedSql": "SELECT\n  dash_demo.support_tickets.channel AS \"Channel\",\n  CAST(AVG(CAST(dash_demo.support_tickets.csat_score AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"AvgCsat\"\nFROM dash_demo.support_tickets\nLEFT JOIN dash_demo.support_agents ON dash_demo.support_tickets.agent_id = dash_demo.support_agents.agent_id\nWHERE dash_demo.support_agents.team = ${team}\n  AND dash_demo.support_tickets.opened_ts >= ${dateFrom}\n  AND dash_demo.support_tickets.opened_ts < ${dateTo__next_day}\nGROUP BY\n  dash_demo.support_tickets.channel\nORDER BY\n  \"AvgCsat\" DESC"
         },
         "displayConfig": {
           "widgetTitle": "CSAT by channel",

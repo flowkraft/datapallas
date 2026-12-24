@@ -87,7 +87,7 @@ WHERE "status" = 'cancelled'
   AND "plan" IN (:plan)
 GROUP BY "cancel_reason"
 ORDER BY COUNT("subscription_id") DESC
-LIMIT 500
+LIMIT 10000
 ''')
 }
 

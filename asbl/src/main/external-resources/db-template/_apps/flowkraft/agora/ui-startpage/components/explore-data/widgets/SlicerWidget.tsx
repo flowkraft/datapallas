@@ -1,24 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { asDerivedWrite, tableOf, useCanvasStore } from "@/lib/stores/canvas-store";
-import type { QueryResult } from "@/lib/explore-data/types";
-import { executeQuery, getConnectionType } from "@/lib/rb-api";
-import { dialectFor } from "@/lib/explore-data/sql-dialects";
-import { buildDistinctValuesSql } from "@/lib/explore-data/sql-builder";
+import { executeQuery } from "@/lib/rb-api";
 import {
-  selectableFieldsForTable,
-  selectedValuesOf,
-  slicerGreys,
-  slicerNarrowingLines,
-  slicerParamValues,
-  slicerTableKeyOf,
+  listing, selectableFieldsForTables, selectedValuesOf, slicerFieldOf, slicerGreys, slicerParamValues, startValuesOf, tablesReadBy,
 } from "@/lib/explore-data/slicer-filters";
-import { asTableRef } from "@/lib/explore-data/table-ref";
+import { refForQuery } from "@/lib/explore-data/table-ref";
 import { autoSlicerField, probeCardinality, classifyColumn } from "@/lib/explore-data/smart-defaults";
-import { useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
 import { SLICER_MAX_VALUES, type SlicerDslOptions } from "@/lib/explore-data/dsl-sync/slicer-mapping";
 import { useRbElementReady } from "./useRbElementReady";
+import { useWidgetData } from "./useWidgetData";
 import { WidgetBody } from "./WidgetBody";
 import { WidgetSuggestion } from "./WidgetSuggestion";
 
@@ -43,122 +35,68 @@ export function SlicerWidget({ widgetId }: { widgetId: string }) {
   const widget = useCanvasStore((s) => s.widgets.find((w) => w.id === widgetId));
   const connectionId = useCanvasStore((s) => s.connectionId);
   const exploreSelections = useCanvasStore((s) => s.exploreSelections);
-  const toggleExploreSelection = useCanvasStore((s) => s.toggleExploreSelection);
   const widgets = useCanvasStore((s) => s.widgets);
-  const updateWidgetDisplayConfig = useCanvasStore((s) => s.updateWidgetDisplayConfig);
-  useConnectionSchema();
+  const answer = useWidgetData(widgetId);
 
-  const map = (widget?.displayConfig.dslConfig as SlicerDslOptions | undefined) ?? NO_SETTINGS;
-
-  // The slicer element in state, not in a ref alone: a ref being filled does not re-run an effect,
-  // and this element appears late - the widget renders a hint, then a spinner, and only then the
-  // slicer. An effect that read the ref on the first render found nothing and was never asked again,
-  // which is how a slicer ended up listening to nothing (its clicks reached no canvas selection).
+  // The element in state, not in a ref: it appears late, after a hint and a spinner, and the effects below have to run again then.
   const [slicerEl, setSlicerEl] = useState<HTMLElement | null>(null);
   const ready = useRbElementReady("rb-slicer");
-  const [answer, setAnswer] = useState<{ result: QueryResult | null; loading: boolean; error: string | null }>(
-    { result: null, loading: false, error: null });
-  const rows = answer.result?.data ?? NO_ROWS;
-  // The greys, with the picks they were read for (`pickParamsKey` below): greys read for other picks
-  // are not shown.
-  const [greysRead, setGreysRead] = useState<{
-    picks: string;
-    greys: { associated: string[]; excluded: string[] };
-  } | null>(null);
 
-  const field = map.field ?? "";
+  const map = (widget?.displayConfig.dslConfig as SlicerDslOptions | undefined) ?? NO_SETTINGS;
+  const field = widget ? slicerFieldOf(widget) : "";
+  const rows = answer.result?.data ?? NO_ROWS;
   const maxValues = map.maxValues ?? SLICER_MAX_VALUES;
-  const table = widget?.dataSource?.visualQuery?.table ?? "";
-  const tableSchema = widget?.dataSource?.visualQuery?.tableSchema;
-  // The OTHER fields this table can be selected on - the other slicers' and the ones a
-  // cross-filtering widget's clicks select - for the published value query below. Kept as one
-  // string, not the array, so the effect runs again when a field is added or changes, and not on
-  // every render, which a fresh array would do.
-  const otherSlicerFieldsKey = widget
-    ? selectableFieldsForTable(widgets, slicerTableKeyOf(widget))
-        .filter((f) => f !== field)
-        .join(",")
-    : "";
+  const query = widget?.dataSource?.mode === "visual" ? widget.dataSource.visualQuery : undefined;
 
   const pickField = async () => {
-    if (!widget || !connectionId) return;
-    const described = tableOf(useCanvasStore.getState(), widget.dataSource);
+    if (!query || !connectionId) return;
+    const described = tableOf(useCanvasStore.getState(), widget!.dataSource);
     if (!described) throw new Error("The columns of the table are not read yet. Try again in a moment.");
     const names = described.columns.filter((c) => classifyColumn(c, described) === "category-low").map((c) => c.columnName);
-    const cardinality = names.length > 0 ? await probeCardinality(connectionId, asTableRef(table, tableSchema), names) : {};
+    const cardinality = names.length > 0 ? await probeCardinality(connectionId, refForQuery(query), names) : {};
     const picked = autoSlicerField(described, cardinality);
     if (!picked) throw new Error("No column of this table has few enough values to pick from. Choose one in the panel on the right.");
-    const now = useCanvasStore.getState().widgets.find((w) => w.id === widgetId);
-    if (now) updateWidgetDisplayConfig(widgetId, { ...now.displayConfig, dslConfig: { ...(now.displayConfig.dslConfig as SlicerDslOptions), field: picked } });
+    const { widgets: now, updateWidgetDisplayConfig } = useCanvasStore.getState();
+    const mine = now.find((w) => w.id === widgetId);
+    if (mine) updateWidgetDisplayConfig(widgetId, listing(mine.displayConfig, picked));
   };
 
+  // The author picks other values to start with, or takes that back: the canvas shows what a reader will see first.
+  const start = JSON.stringify([field, widget ? startValuesOf(widget) : []]);
+  const started = useRef(start);
   useEffect(() => {
-    if (!connectionId || !field || !table) { setAnswer({ result: null, loading: false, error: null }); return; }
-    setAnswer((a) => ({ ...a, loading: true, error: null }));
-    // The query is `buildDistinctValuesSql`, a pure function of the table, the field, the cap and the vendor: ANSI SQL, with
-    // the names quoted and the row cap written by the vendor layer.
-    const dialect = dialectFor(getConnectionType(connectionId));
-    const tableRef = asTableRef(table, tableSchema);
-    const sql = buildDistinctValuesSql(tableRef, field, maxValues, dialect);
-    // The same query, kept on the widget, is the one the published dashboard fetches this slicer's
-    // value list with (`ScriptAssembler` writes a block for it). Without it the published slicer asked
-    // its report for the widget's own rows and counted the values of whatever came back, which is the
-    // first 500 rows of the table and not its values.
-    //
-    // The published one carries the other slicers' conditions as well, and the list here does not:
-    // this one is every value, and the greys come from the published query run with the picks
-    // (the effect below), the same way a published slicer reads them (`slicerNarrowingLines`).
-    const published = buildDistinctValuesSql(
-      tableRef,
-      field,
-      maxValues,
-      dialect,
-      slicerNarrowingLines(otherSlicerFieldsKey ? otherSlicerFieldsKey.split(",") : [], dialect),
-    );
-    const { widgets: now, updateWidgetDataSource } = useCanvasStore.getState();
-    const ds = now.find((w) => w.id === widgetId)?.dataSource;
-    if (ds && ds.slicerValuesSql !== published)
-      asDerivedWrite(() => updateWidgetDataSource(widgetId, { ...ds, slicerValuesSql: published }));
-    let isAsked = true;
-    executeQuery(connectionId, sql)
-      .then((result) => { if (isAsked) setAnswer({ result, loading: false, error: null }); })
-      .catch((e) => { if (isAsked) setAnswer({ result: null, loading: false, error: e instanceof Error ? e.message : String(e) }); });
-    return () => { isAsked = false; };
-  }, [widgetId, connectionId, field, maxValues, table, tableSchema, otherSlicerFieldsKey]);
+    if (started.current === start) return;
+    started.current = start;
+    const [of, values] = JSON.parse(start) as [string, string[]];
+    if (of) useCanvasStore.getState().setPicks(of, values);
+  }, [start]);
 
-  // The greys: the value query narrowed by the other fields' picks, against the whole list. The
-  // picks travel as the slicer parameters, and a field nothing is picked in is a line the server
-  // does not apply (`SqlParameterLines.linesThatApply`). They are kept as one string, so the effect
-  // runs again when a pick changes and not each time the canvas's widgets do.
-  const pickParamsKey = JSON.stringify(slicerParamValues(widgets, exploreSelections));
-  const pickedElsewhere = (otherSlicerFieldsKey ? otherSlicerFieldsKey.split(",") : [])
-    .some((f) => selectedValuesOf(exploreSelections, f).length > 0);
-  const greys = pickedElsewhere && greysRead?.picks === pickParamsKey ? greysRead.greys : null;
+  // A value that is not in the data any more is not picked: nobody could see it in the list, or take it out. A list that was cut may
+  // still have it further on.
   useEffect(() => {
-    if (!connectionId || !field || !table || !pickedElsewhere) return;
-    const otherFields = otherSlicerFieldsKey.split(",");
-    const dialect = dialectFor(getConnectionType(connectionId));
-    const narrowed = buildDistinctValuesSql(
-      asTableRef(table, tableSchema),
-      field,
-      maxValues,
-      dialect,
-      slicerNarrowingLines(otherFields, dialect),
-    );
-    const pickParams: Record<string, string> = JSON.parse(pickParamsKey);
-    let current = true;
-    executeQuery(connectionId, narrowed, pickParams)
-      .then((res) => {
-        if (current) {
-          setGreysRead({
-            picks: pickParamsKey,
-            greys: slicerGreys(rows.map((r) => r[field]), res.data.map((r) => r[field])),
-          });
-        }
-      })
+    if (!field || rows.length === 0 || rows.length >= maxValues) return;
+    const { exploreSelections: now, setPicks } = useCanvasStore.getState();
+    const picked = selectedValuesOf(now, field);
+    const there = new Set(rows.map((r) => String(r[field])));
+    if (picked.some((v) => !there.has(v))) asDerivedWrite(() => setPicks(field, picked.filter((v) => there.has(v))));
+  }, [field, rows, maxValues]);
+
+  // The greys: the list the published dashboard asks for, with the picks of the other fields, against the whole one. They are shown for
+  // the picks they were read for.
+  const narrowedSql = widget?.dataSource?.slicerValuesSql ?? "";
+  const picks = JSON.stringify(slicerParamValues(widgets, exploreSelections));
+  const isPickedElsewhere = widget !== undefined
+    && selectableFieldsForTables(widgets, tablesReadBy(widget)).some((f) => f !== field && selectedValuesOf(exploreSelections, f).length > 0);
+  const [greysRead, setGreysRead] = useState<{ picks: string; greys: ReturnType<typeof slicerGreys> } | null>(null);
+  const greys = isPickedElsewhere && greysRead?.picks === picks ? greysRead.greys : null;
+  useEffect(() => {
+    if (!connectionId || !field || !narrowedSql || !isPickedElsewhere) return;
+    let isAsked = true;
+    executeQuery(connectionId, narrowedSql, { ...useCanvasStore.getState().filterValues, ...JSON.parse(picks) })
+      .then((res) => { if (isAsked) setGreysRead({ picks, greys: slicerGreys(rows.map((r) => r[field]), res.data.map((r) => r[field])) }); })
       .catch((err) => console.warn("The slicer's narrowed values failed:", err));
-    return () => { current = false; };
-  }, [connectionId, field, maxValues, table, tableSchema, otherSlicerFieldsKey, pickedElsewhere, pickParamsKey, rows]);
+    return () => { isAsked = false; };
+  }, [connectionId, field, narrowedSql, isPickedElsewhere, picks, rows]);
 
   useEffect(() => {
     if (!slicerEl || !field) return;
@@ -167,7 +105,7 @@ export function SlicerWidget({ widgetId }: { widgetId: string }) {
     Object.assign(slicerEl, {
       componentId: widgetId,
       field,
-      label: map.label || field,
+      label: map.label ?? "",
       sort: map.sort ?? "asc",
       maxValues,
       showSearch: map.showSearch ?? "auto",
@@ -185,18 +123,16 @@ export function SlicerWidget({ widgetId }: { widgetId: string }) {
     if (!slicerEl) return;
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail as { field: string; value: string; multiSelect?: boolean };
-      if (detail?.field && detail?.value !== undefined) {
-        toggleExploreSelection(detail.field, detail.value, detail.multiSelect !== false);
-      }
+      if (detail?.field && detail.value !== undefined) useCanvasStore.getState().toggleExploreSelection(detail.field, detail.value, detail.multiSelect !== false);
     };
     slicerEl.addEventListener("slicerSelect", handler);
     return () => slicerEl.removeEventListener("slicerSelect", handler);
-  }, [slicerEl, toggleExploreSelection]);
+  }, [slicerEl]);
 
-  if (!field && table) {
+  if (!field && query?.table) {
     return (
       <WidgetSuggestion title="What should people pick from?" button="Choose a column for me" buttonId={`btnAutoSlicerField-${widgetId}`} onAccept={pickField}>
-        A slicer lists the values of one column of {table}. Choose it in the panel on the right.
+        A slicer lists the values of one column of {query.table}. Choose it in the panel on the right.
       </WidgetSuggestion>
     );
   }

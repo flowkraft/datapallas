@@ -3,7 +3,7 @@
 import {
   AXIS_ENDS, by, COLORS, DECIMALS, END, FORMAT, GOAL, LEFT_OUT, LEGEND, LOOK, MORE, MORE_WITH_LEGEND, names, NO_LEGEND, NO_TOP, number, NUMBERS, ONE_COLUMN, ORDER, ORDERS, OTHER, REVENUE, SHORT, SPLIT, STACKED, TITLE, TOP, TYPE, x, X_TITLE, Y_TITLE,
 } from "./chart-controls";
-import type { ContractControl, WidgetState } from "./form";
+import type { WidgetState } from "./form";
 
 export const CHART_STATES: WidgetState[] = [
   {

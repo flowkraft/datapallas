@@ -10,6 +10,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import com.flowkraft.reporting.dsl.chart.ChartOptionsParser;
 import com.flowkraft.reporting.dsl.pivottable.PivotTableOptions;
 import com.flowkraft.reporting.dsl.pivottable.PivotTableOptionsParser;
 import com.flowkraft.reporting.dsl.tabulator.TabulatorOptionsParser;
@@ -97,6 +98,32 @@ class TableExportTest {
 		Map<String, Object> said = Map.of("MarginPct", Map.of("columnTitle", "Margin %", "format", "percent"));
 		String table = filesOf(widget("tabulator", "", question, Map.of("columnSettings", said))).tabulatorConfigGroovy();
 		assertTrue(table.contains("Margin %") && table.contains("dateUnit: 'month'"), table);
+	}
+
+	@Test
+	void a_chart_by_the_day_of_the_week_names_the_days() throws Exception {
+		Map<String, Object> byDay = Map.of("table", "orders", "groupBy", List.of("created_at"), "groupByBuckets", Map.of("created_at", "day-of-week"));
+		Map<String, Object> dsl = Map.of("type", "bar", "data", Map.of("labelField", "created_at", "datasets", List.of(Map.of("field", "amount"))));
+		var options = ChartOptionsParser.parseGroovyChartDslCode(filesOf(widget("chart", "", byDay, Map.of("dslConfig", dsl))).chartConfigGroovy());
+		var chart = options.getNamedOptions().values().iterator().next();
+		assertEquals(Map.of("created_at", Map.of("dateUnit", "day-of-week")), chart.getSettings().get("columnFormats"));
+		assertEquals(List.of(), chart.getWarnings());
+
+		Map<String, Object> byMonth = Map.of("table", "orders", "groupBy", List.of("created_at"), "groupByBuckets", Map.of("created_at", "month"));
+		String months = filesOf(widget("chart", "", byMonth, Map.of("dslConfig", dsl))).chartConfigGroovy();
+		assertFalse(months.contains("columnFormats"), "a month says itself what it is: " + months);
+	}
+
+	@Test
+	void sql_that_clicks_could_have_asked_is_published_like_the_clicks() throws Exception {
+		Map<String, Object> asks = Map.of("table", "orders", "groupBy", List.of("created_at"), "groupByBuckets", Map.of("created_at", "day-of-week"),
+				"sort", List.of(), "limit", 500);
+		Map<String, Object> widget = new java.util.HashMap<>(widget("tabulator", "", Map.of(), Map.of()));
+		widget.put("dataSource", Map.of("mode", "sql", "sql", "SELECT dayofweek(created_at) AS created_at FROM orders GROUP BY 1 LIMIT 500"));
+		widget.put("asks", asks);
+		var files = filesOf(widget);
+		assertTrue(files.tabulatorConfigGroovy().contains("dateUnit: 'day-of-week'") && files.tabulatorConfigGroovy().contains("initialSort"), files.tabulatorConfigGroovy());
+		assertTrue(files.templateHtml().contains(" row-limit=\"500\""), files.templateHtml());
 	}
 
 	@Test

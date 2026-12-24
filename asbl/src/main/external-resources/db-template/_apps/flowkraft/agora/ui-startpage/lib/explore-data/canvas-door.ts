@@ -1,7 +1,7 @@
-import type { DataSource, WidgetType } from "@/lib/stores/canvas-store";
+import type { DataSource, VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
 import type { TurnHooks } from "../hub-window/chatSessions";
 import type { ColumnSchema, QueryResult } from "./types";
-import { factsOf, type DataShape } from "./widget-data";
+import { factsOf, visualQueryOf, type DataShape } from "./widget-data";
 import { problemOf } from "./widget-settings";
 
 /*
@@ -21,7 +21,8 @@ type WidgetLike = {
   /** The columns of its result, and what each one is. */
   columns?: ColumnSchema[] | null;
   shape?: DataShape | null;
-  dataSource?: { mode?: string; visualQuery?: { kind?: string; table?: string; tableSchema?: string; cubeId?: string } } | null;
+  asks?: VisualQuery;
+  dataSource?: Pick<DataSource, "mode" | "visualQuery" | "draft"> | null;
 };
 /** A widget's query answer as the canvas store keeps it (queryResults): what the widget shows now; `ms`, how long the answer took. */
 export type ResultLike = { result: { data: Record<string, unknown>[]; totalRows?: number } | null; error: string | null; loading: boolean; ms?: number };
@@ -37,14 +38,15 @@ export type CanvasView = {
   componentsReady?: boolean;
 };
 
-/** Where a widget's data comes from: its cube or table (Visual tab), else its tab's mode (SQL, script). */
+/** Where a widget's data comes from: its cube or table while it asks by clicks, else that it asks SQL or a script. */
 const sourceOf = (w: WidgetLike) => {
-  const d = w.dataSource, q = d?.visualQuery;
-  if (!d) return "";
-  if (q?.kind === "cube" && q.cubeId) return `cube ${q.cubeId}`;
-  if ((d.mode ?? "visual") === "visual" && q?.table) return `table ${q.tableSchema ? `${q.tableSchema}.` : ""}${q.table}`;
-  return d.mode ? `${d.mode} data source` : "";
+  const d = w.dataSource, q = visualQueryOf(d);
+  if (q?.kind === "cube") return q.cubeId ? `cube ${q.cubeId}` : "";
+  if (q) return q.from ? "clicks on the answer of SQL" : q.table ? `table ${q.tableSchema ? `${q.tableSchema}.` : ""}${q.table}` : "";
+  return !d || d.mode === "visual" ? "" : d.mode === "sql" ? "its own SQL" : "a script";
 };
+/** What was typed in the Data tab and is not the widget's question yet: the widget shows the question before it. */
+const typedIn = ({ dataSource }: WidgetLike) => (dataSource?.draft?.text.trim() ? `; ${dataSource.draft.language === "sql" ? "SQL" : "a script"} was typed that has not worked yet (dataSource.draft)` : "");
 
 const MAX_ERROR = 300, MAX_ABOUT = 6000;
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max)}…` : s);
@@ -68,7 +70,7 @@ const shownBy = (w: WidgetLike, r?: ResultLike) => {
   const t = took(r.ms);
   if (r.error) return `error${t ? ` after ${t}` : ""}: ${clip(r.error.replace(/\s+/g, " ").trim(), MAX_ERROR)}`;
   if (!r.result) return "";
-  const facts = factsOf({ columns: w.columns ?? null, shape: w.shape ?? null, dataSource: w.dataSource as DataSource }, r.result as QueryResult);
+  const facts = factsOf({ columns: w.columns ?? null, shape: w.shape ?? null, dataSource: w.dataSource as DataSource, asks: w.asks }, r.result as QueryResult);
   const whyNot = r.result.data.length > 0 ? problemOf(w.type as WidgetType, w.displayConfig ?? {}, facts)?.says : undefined;
   return `${plural(r.result.totalRows ?? r.result.data?.length ?? 0, "row")}${t ? ` in ${t}` : ""}${whyNot ? `; it draws nothing and says: ${clip(whyNot, MAX_ERROR)}` : ""}`;
 };
@@ -93,7 +95,7 @@ export function canvasAbout(c: CanvasView): string {
   const at = (w: WidgetLike) => [w.gridPosition?.y ?? 0, w.gridPosition?.x ?? 0];
   const ordered = [...c.widgets].sort((a, b) => at(a)[0] - at(b)[0] || at(a)[1] - at(b)[1]);
   if (ordered.length) lines.push("The widgets, top to bottom, and what each shows now:");
-  for (const w of ordered) { const now = shownBy(w, c.results?.[w.id]); lines.push(`- ${label(w)}${now ? `: ${now}` : ""}`); }
+  for (const w of ordered) { const now = shownBy(w, c.results?.[w.id]); lines.push(`- ${label(w)}${now ? `: ${now}` : ""}${typedIn(w)}`); }
   const w = c.selectedWidgetId ? c.widgets.find((x) => x.id === c.selectedWidgetId) : undefined;
   if (w) lines.push(`The selected widget: ${label(w)}`);
   return clip(lines.join("\n"), MAX_ABOUT);

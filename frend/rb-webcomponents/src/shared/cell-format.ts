@@ -230,6 +230,15 @@ export function writeCellText(value: unknown, how: CellFormat, name = ''): strin
   }
 }
 
+/** How the values of a column are written in a list to pick from: a day as a day, a yes or no in words, all else as the data has it. */
+export function writerOfPicks(name: string, values: unknown[]): (value: unknown) => string {
+  const how = formatOfCells(name, values);
+  if (how.format === 'boolean') return writeBoolean;
+  if (how.format !== 'date') return String;
+  const isDays = values.every((value) => { const at = dateIn(value); return at.getHours() + at.getMinutes() + at.getSeconds() === 0; });
+  return (value) => writeDate(value, how.dateUnit ?? (isDays ? 'day' : 'minute'));
+}
+
 const escaped = (text: string): string =>
   text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 

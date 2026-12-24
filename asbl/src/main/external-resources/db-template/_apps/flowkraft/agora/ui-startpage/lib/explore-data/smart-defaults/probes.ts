@@ -6,8 +6,9 @@
 // during a canvas edit session don't re-run `COUNT(DISTINCT)` or `MIN/MAX`.
 
 import { executeQuery, getConnectionType } from "@/lib/rb-api";
-import { quoteIdent, quoteTableRef, dialectFor, datetimeExpr, type SqlDialect } from "../sql-dialects";
-import { asTableRef, tableKey, type TableRef } from "../table-ref";
+import { quoteIdent, dialectFor, datetimeExpr, type SqlDialect } from "../sql-dialects";
+import { rowsFrom } from "../sql-text";
+import { tableKey, type TableRef } from "../table-ref";
 import { isCountry, isState, isTemporalByName, type CardinalityMap } from "./classification";
 import { isWrittenAsPlace, type MapRegion } from "../places";
 import type { ColumnSchema, SemanticHint } from "../types";
@@ -15,8 +16,8 @@ import type { ColumnSchema, SemanticHint } from "../types";
 export type { CardinalityMap };
 
 // THE RULE: every query below is ANSI SQL, the same text on all nine vendors.
-// The three things ANSI cannot say — quoting a name (`quoteIdent`), quoting a
-// table reference (`quoteTableRef`) and reading a datetime out of a column that may hold an epoch (`datetimeExpr`) — come from
+// The three things ANSI cannot say — quoting a name (`quoteIdent`), naming the
+// table the rows come from (`rowsFrom`) and reading a datetime out of a column that may hold an epoch (`datetimeExpr`) — come from
 // `sql-dialects.ts`, the vendor layer. There is no vendor check in this file.
 //
 // Each probe's SQL is a pure function of its inputs (`cardinalitySql`,
@@ -39,7 +40,7 @@ const CARDINALITY_CACHE: Map<string, { at: number; data: CardinalityMap }> = new
 const CARDINALITY_TTL_MS = 5 * 60 * 1000;
 
 function cacheKey(connectionId: string, table: TableRef | string): string {
-  return `${connectionId}\u0000${tableKey(table)}`;
+  return `${connectionId}\u0000${(typeof table !== "string" && table.sql) || tableKey(table)}`;
 }
 
 /**
@@ -55,7 +56,8 @@ export function cardinalitySql(
   const selects = columnNames
     .map((c) => `COUNT(DISTINCT ${quoteIdent(c, dialect)}) AS ${quoteIdent(c, dialect)}`)
     .join(", ");
-  return `SELECT ${selects} FROM ${quoteTableRef(asTableRef(table), dialect)}`;
+  const { head, from } = rowsFrom(table, dialect);
+  return `${head}SELECT ${selects} FROM ${from}`;
 }
 
 /**
@@ -126,8 +128,9 @@ export function dateRangeSql(
   // via `new Date(...)`. The vendor layer decodes it where that happens and
   // hands back the column itself everywhere else.
   const value = datetimeExpr(column, dialect);
-  return `SELECT MIN(${value}) AS ${quoteIdent("minv", dialect)}, MAX(${value}) AS ${quoteIdent("maxv", dialect)}`
-    + ` FROM ${quoteTableRef(asTableRef(table), dialect)} WHERE ${quoteIdent(column, dialect)} IS NOT NULL`;
+  const { head, from } = rowsFrom(table, dialect);
+  return `${head}SELECT MIN(${value}) AS ${quoteIdent("minv", dialect)}, MAX(${value}) AS ${quoteIdent("maxv", dialect)}`
+    + ` FROM ${from} WHERE ${quoteIdent(column, dialect)} IS NOT NULL`;
 }
 
 export async function probeDateRange(
@@ -158,8 +161,9 @@ export function numericRangeSql(
   dialect: SqlDialect,
 ): string {
   const c = quoteIdent(column, dialect);
-  return `SELECT MIN(${c}) AS ${quoteIdent("minv", dialect)}, MAX(${c}) AS ${quoteIdent("maxv", dialect)}`
-    + ` FROM ${quoteTableRef(asTableRef(table), dialect)} WHERE ${c} IS NOT NULL`;
+  const { head, from } = rowsFrom(table, dialect);
+  return `${head}SELECT MIN(${c}) AS ${quoteIdent("minv", dialect)}, MAX(${c}) AS ${quoteIdent("maxv", dialect)}`
+    + ` FROM ${from} WHERE ${c} IS NOT NULL`;
 }
 
 export async function probeNumericRange(

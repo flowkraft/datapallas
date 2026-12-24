@@ -77,14 +77,11 @@ export function FilterBar() {
   const baseParameters = parametersConfig?.parameters ?? [];
 
   const [parameters, setParameters] = useState<ParamMeta[]>(baseParameters);
-  const [configOpen, setConfigOpen] = useState(false);
+  const configOpen = useCanvasStore((s) => s.filterSettingsOpen);
+  const setConfigOpen = useCanvasStore((s) => s.setFilterSettingsOpen);
 
   const elRef = useRef<HTMLElement | null>(null);
   const ready = useRbElementReady("rb-parameters");
-
-  useEffect(() => {
-    if (!editMode) setConfigOpen(false);
-  }, [editMode]);
 
   // Resolve any `choices` SQL strings → executed choices. The resolved
   // choices (or the unchanged param if no SQL) drive <rb-parameters>.

@@ -1,6 +1,7 @@
 "use client";
 
-// The columns of a table or a record: which ones it shows, in which order, and the way to the settings of each.
+// The columns of a table or a record: their order, and the way to the settings of each. Which ones there are is chosen in the Data tab;
+// the answer of SQL or a script is shown and hidden here (`shown-columns.ts`).
 import { useState } from "react";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -28,7 +29,9 @@ export function ColumnList({ type, config, facts, onChange }: ColumnListProps) {
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-  const columns = shownColumns(type, config, facts.columns.map((c) => c.columnName));
+  const { isOwnQuery } = facts;
+  // A list of rows chooses its columns in the Data tab.
+  const columns = shownColumns(type, config, facts.columns.map((c) => c.columnName)).filter((c) => isOwnQuery || facts.isAggregated || !c.isHidden);
   const fields = columns.map((c) => c.field);
   const hidden = columns.filter((c) => c.isHidden).map((c) => c.field);
   const title = (field: string) => titleOfColumn(field, config.columnSettings as ColumnSettingsMap | undefined);
@@ -49,7 +52,7 @@ export function ColumnList({ type, config, facts, onChange }: ColumnListProps) {
     <div role="group" aria-label="Columns">
       <div className="flex min-h-7 items-center justify-between text-xs text-base-content/70">
         Columns
-        {(columns.length > FEW || hidden.length > 1) && (hidden.length > 0
+        {isOwnQuery && (columns.length > FEW || hidden.length > 1) && (hidden.length > 0
           ? <button id="btnShowAllColumns" type="button" onClick={() => hide([])} className={SMALL_BUTTON}>Show all</button>
           // A table without a column is none: the first one stays.
           : <button id="btnHideAllColumns" type="button" onClick={() => hide(fields.slice(1))} className={SMALL_BUTTON}>Hide all</button>)}
@@ -64,7 +67,7 @@ export function ColumnList({ type, config, facts, onChange }: ColumnListProps) {
             {listed.map((column) => (
               <Column
                 key={column.field} {...column} title={title(column.field)} canMove={columns.length > 1 && listed.length === columns.length}
-                canHide={columns.length - hidden.length > 1} onOpen={() => open(column.field)}
+                canHide={isOwnQuery && columns.length - hidden.length > 1} hasEye={isOwnQuery || column.isHidden} onOpen={() => open(column.field)}
                 onToggle={() => hide(column.isHidden ? hidden.filter((f) => f !== column.field) : [...hidden, column.field])}
               />
             ))}
@@ -76,8 +79,8 @@ export function ColumnList({ type, config, facts, onChange }: ColumnListProps) {
   );
 }
 
-function Column({ field, title, isHidden, canMove, canHide, onOpen, onToggle }: ShownColumn & {
-  title: string; canMove: boolean; canHide: boolean; onOpen: () => void; onToggle: () => void;
+function Column({ field, title, isHidden, canMove, canHide, hasEye, onOpen, onToggle }: ShownColumn & {
+  title: string; canMove: boolean; canHide: boolean; hasEye: boolean; onOpen: () => void; onToggle: () => void;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: field, disabled: !canMove });
   const Eye = isHidden ? IconEyeSlash : IconEye;
@@ -105,14 +108,14 @@ function Column({ field, title, isHidden, canMove, canHide, onOpen, onToggle }: 
           <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
         </svg>
       </button>
-      <button
+      {hasEye && <button
         id={`btnToggleColumn-${field}`} type="button" aria-pressed={!isHidden} aria-disabled={isLast || undefined} onClick={() => { if (!isLast) onToggle(); }}
         title={isLast ? "The last column in sight stays" : isHidden ? "Show" : "Hide"} aria-label={`Show ${title}`}
         className={`shrink-0 rounded p-1 focus-visible:outline-2 focus-visible:outline-primary/60 ${
           isLast ? "cursor-not-allowed text-base-content/20" : "text-base-content/50 hover:text-base-content"}`}
       >
         <Eye className="h-3.5 w-3.5" />
-      </button>
+      </button>}
     </li>
   );
 }

@@ -4,7 +4,8 @@
 // Comment above each `it(...)` is the matching row from README.md.
 
 import { autoSlicerField } from "@/lib/explore-data/smart-defaults";
-import { filterValueApplies } from "@/lib/explore-data/filter-values";
+import { asDayOrMoment, filterValueApplies } from "@/lib/explore-data/filter-values";
+import { useCanvasStore } from "@/lib/stores/canvas-store";
 
 import {
   customersSchema,
@@ -96,6 +97,24 @@ describe("Dashboard builder adds a 'filter employees by title' — only 2 distin
       employeesCardinality,
     );
     expect(suggested).toBe("Title");
+  });
+});
+
+describe("A dashboard filter whose type is changed keeps its value", () => {
+  it("a day begins at midnight, a moment is on its day, and anything else stays", () => {
+    expect(asDayOrMoment("datetime", "2026-01-31")).toBe("2026-01-31T00:00");
+    expect(asDayOrMoment("date", "2026-01-31T14:05")).toBe("2026-01-31");
+    expect([asDayOrMoment("string", "2026-01-31"), asDayOrMoment("date", "2026-01-31"), asDayOrMoment("date", "")]).toEqual(["2026-01-31", "2026-01-31", ""]);
+  });
+  it("what is picked in the bar goes along, and the other filters stay as they are", () => {
+    const before = useCanvasStore.getState();
+    const params = (type: string) => ({ parameters: [{ id: "to", type }, { id: "country", type: "string" }] }) as never;
+    useCanvasStore.setState({ parametersConfig: params("date"), filterValues: { to: "2026-01-31", country: "DE" }, filterVersion: 1 });
+    useCanvasStore.getState().setParametersConfig(params("datetime"));
+    expect([useCanvasStore.getState().filterValues, useCanvasStore.getState().filterVersion]).toEqual([{ to: "2026-01-31T00:00", country: "DE" }, 2]);
+    useCanvasStore.getState().setParametersConfig(params("datetime"));
+    expect(useCanvasStore.getState().filterVersion).toBe(2);
+    useCanvasStore.setState(before, true);
   });
 });
 

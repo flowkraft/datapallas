@@ -12,7 +12,6 @@ SELECT COUNT("customer_id") AS "customer_id_count"
 FROM "dash_demo"."customers"
 WHERE "segment" = :segment
   AND "acquisition_channel" IN (:acquisitionChannel)
-LIMIT 500
 ''')
 }
 
@@ -41,7 +40,7 @@ FROM (
   GROUP BY strftime("signup_date", '%Y-%m')
 ) grouped_rows
 ORDER BY CASE WHEN "signup_date" IS NULL THEN 1 ELSE 0 END, "signup_date" ASC
-LIMIT 500
+LIMIT 10000
 ''')
 }
 
@@ -73,7 +72,7 @@ FROM (
   GROUP BY strftime("signup_date", '%Y-%m'), (CASE WHEN (("acquisition_channel" = 'partner') OR ("acquisition_channel" = 'email')) THEN 'Other' ELSE "acquisition_channel" END)
 ) grouped_rows
 ORDER BY CASE WHEN "signup_date" IS NULL THEN 1 ELSE 0 END, "signup_date" ASC, CASE WHEN "channel" IS NULL THEN 1 ELSE 0 END, "channel" ASC
-LIMIT 500
+LIMIT 10000
 ''')
 }
 
@@ -86,7 +85,7 @@ WHERE "segment" = :segment
   AND "acquisition_channel" IN (:acquisitionChannel)
 GROUP BY "segment"
 ORDER BY COUNT("customer_id") DESC
-LIMIT 500
+LIMIT 10000
 ''')
 }
 
@@ -111,7 +110,7 @@ WHERE "segment" = :segment
   AND "acquisition_channel" IN (:acquisitionChannel)
 GROUP BY "country_code"
 ORDER BY COUNT("customer_id") DESC
-LIMIT 500
+LIMIT 10000
 ''')
 }
 

@@ -26,7 +26,9 @@ interface Judgement {
   missing: number;
 }
 
-function judge(state: WidgetState, report: FrameReport): Judgement {
+/** Null while the settings are not open: there is nothing to check then. */
+function judge(state: WidgetState, report: FrameReport): Judgement | null {
+  if (!report.seen) return null;
   const verdicts = controlVerdicts(state, report.seen);
   const said = new Set(verdicts.map((v) => v.problem).filter(Boolean));
   const tooMuch = controlDifferences(state, report.seen).filter((d) => !said.has(d));
@@ -39,13 +41,13 @@ function judge(state: WidgetState, report: FrameReport): Judgement {
 }
 
 export function StatesPage() {
-  const [judged, setJudged] = useState<Record<string, Judgement>>({});
+  const [judged, setJudged] = useState<Record<string, Judgement | null>>({});
   const groups = useMemo(() => {
     const out = new Map<WidgetType, WidgetState[]>();
     WIDGET_STATES.forEach((s) => out.set(s.widget, [...(out.get(s.widget) ?? []), s]));
     return Array.from(out);
   }, []);
-  const seen = Object.values(judged);
+  const seen = Object.values(judged).filter((j) => j !== null);
   const right = seen.filter((j) => j.wrong === 0 && j.missing === 0).length;
 
   return (
@@ -81,7 +83,7 @@ export function StatesPage() {
   );
 }
 
-function StateRow({ state, judgement, onJudged }: { state: WidgetState; judgement?: Judgement; onJudged: (j: Judgement) => void }) {
+function StateRow({ state, judgement, onJudged }: { state: WidgetState; judgement?: Judgement | null; onJudged: (j: Judgement | null) => void }) {
   const row = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   const [round, setRound] = useState(0); // Start over: a new frame
@@ -116,7 +118,8 @@ function StateRow({ state, judgement, onJudged }: { state: WidgetState; judgemen
   );
 }
 
-function Verdict({ judgement }: { judgement?: Judgement }) {
+function Verdict({ judgement }: { judgement?: Judgement | null }) {
+  if (judgement === null) return <span data-verdict="closed" className="text-xs text-base-content/60">Open Display to check this state</span>;
   if (!judgement) return <span className="text-xs text-base-content/40">not looked at yet</span>;
   const { wrong, missing } = judgement;
   if (!wrong && !missing) return <span data-verdict="right" className="text-xs font-medium text-success">just right</span>;
@@ -133,7 +136,7 @@ const MARKS = {
   right: { sign: "✓", color: "text-success", says: "as it should be" },
   wrong: { sign: "✗", color: "text-error", says: "wrong" },
   missing: { sign: "○", color: "text-warning", says: "missing today" },
-  waiting: { sign: "·", color: "text-base-content/40", says: "not looked at yet" },
+  waiting: { sign: "·", color: "text-base-content/40", says: "not checked" },
 };
 
 function Line({ mark, title, children }: { mark: keyof typeof MARKS; title?: string; children?: React.ReactNode }) {
@@ -146,7 +149,7 @@ function Line({ mark, title, children }: { mark: keyof typeof MARKS; title?: str
   );
 }
 
-function Contract({ state, judgement }: { state: WidgetState; judgement?: Judgement }) {
+function Contract({ state, judgement }: { state: WidgetState; judgement?: Judgement | null }) {
   const [open, setOpen] = useState(false);
   const controls = (list: WidgetState["visible"]) => list.map((control) => {
     const problem = judgement?.verdicts.find((v) => v.control.id === control.id)?.problem;

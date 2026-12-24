@@ -616,15 +616,15 @@
     "db2": "SELECT \"stage\", COUNT(*) AS \"count\", CAST(SUM(\"amount\") AS DECIMAL(31,4)) AS \"amount_sum\"\nFROM \"cube_demo\".\"crm_deals\"\nGROUP BY \"stage\"\nHAVING COUNT(*) > 150\n  AND CAST(SUM(\"amount\") AS DECIMAL(31,4)) > 10000000"
   },
   "a39-closed-won-or-a-big-deal": {
-    "sqlite": "SELECT \"stage\", COUNT(*) AS \"count\"\nFROM \"cube_demo\".\"crm_deals\"\nWHERE (\"stage\" = 'Closed Won'\n  OR \"amount\" > 80000)\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC\nLIMIT 3",
-    "duckdb": "SELECT \"stage\", COUNT(*) AS \"count\"\nFROM \"cube_demo\".\"crm_deals\"\nWHERE (\"stage\" = 'Closed Won'\n  OR \"amount\" > 80000)\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC\nLIMIT 3",
-    "postgres": "SELECT \"stage\", COUNT(*) AS \"count\"\nFROM \"cube_demo\".\"crm_deals\"\nWHERE (\"stage\" = 'Closed Won'\n  OR \"amount\" > 80000)\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC\nFETCH FIRST 3 ROWS ONLY",
-    "mysql": "SELECT `stage`, COUNT(*) AS `count`\nFROM `cube_demo`.`crm_deals`\nWHERE (`stage` = 'Closed Won'\n  OR `amount` > 80000)\nGROUP BY `stage`\nORDER BY COUNT(*) DESC\nLIMIT 3",
-    "mariadb": "SELECT `stage`, COUNT(*) AS `count`\nFROM `cube_demo`.`crm_deals`\nWHERE (`stage` = 'Closed Won'\n  OR `amount` > 80000)\nGROUP BY `stage`\nORDER BY COUNT(*) DESC\nLIMIT 3",
-    "clickhouse": "SELECT \"stage\", COUNT(*) AS \"count\"\nFROM \"cube_demo\".\"crm_deals\"\nWHERE (\"stage\" = 'Closed Won'\n  OR \"amount\" > 80000)\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC\nLIMIT 3",
-    "sqlserver": "SELECT TOP 3 [stage], COUNT(*) AS [count]\nFROM [cube_demo].[crm_deals]\nWHERE ([stage] = 'Closed Won'\n  OR [amount] > 80000)\nGROUP BY [stage]\nORDER BY COUNT(*) DESC",
-    "oracle": "SELECT \"stage\", COUNT(*) AS \"count\"\nFROM \"cube_demo\".\"crm_deals\"\nWHERE (\"stage\" = 'Closed Won'\n  OR \"amount\" > 80000)\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC\nFETCH FIRST 3 ROWS ONLY",
-    "db2": "SELECT \"stage\", COUNT(*) AS \"count\"\nFROM \"cube_demo\".\"crm_deals\"\nWHERE (\"stage\" = 'Closed Won'\n  OR \"amount\" > 80000)\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC\nFETCH FIRST 3 ROWS ONLY"
+    "sqlite": "SELECT \"stage\", COUNT(*) AS \"count\"\nFROM \"cube_demo\".\"crm_deals\"\nWHERE (\"stage\" = 'Closed Won' OR \"amount\" > 80000)\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC\nLIMIT 3",
+    "duckdb": "SELECT \"stage\", COUNT(*) AS \"count\"\nFROM \"cube_demo\".\"crm_deals\"\nWHERE (\"stage\" = 'Closed Won' OR \"amount\" > 80000)\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC\nLIMIT 3",
+    "postgres": "SELECT \"stage\", COUNT(*) AS \"count\"\nFROM \"cube_demo\".\"crm_deals\"\nWHERE (\"stage\" = 'Closed Won' OR \"amount\" > 80000)\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC\nFETCH FIRST 3 ROWS ONLY",
+    "mysql": "SELECT `stage`, COUNT(*) AS `count`\nFROM `cube_demo`.`crm_deals`\nWHERE (`stage` = 'Closed Won' OR `amount` > 80000)\nGROUP BY `stage`\nORDER BY COUNT(*) DESC\nLIMIT 3",
+    "mariadb": "SELECT `stage`, COUNT(*) AS `count`\nFROM `cube_demo`.`crm_deals`\nWHERE (`stage` = 'Closed Won' OR `amount` > 80000)\nGROUP BY `stage`\nORDER BY COUNT(*) DESC\nLIMIT 3",
+    "clickhouse": "SELECT \"stage\", COUNT(*) AS \"count\"\nFROM \"cube_demo\".\"crm_deals\"\nWHERE (\"stage\" = 'Closed Won' OR \"amount\" > 80000)\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC\nLIMIT 3",
+    "sqlserver": "SELECT TOP 3 [stage], COUNT(*) AS [count]\nFROM [cube_demo].[crm_deals]\nWHERE ([stage] = 'Closed Won' OR [amount] > 80000)\nGROUP BY [stage]\nORDER BY COUNT(*) DESC",
+    "oracle": "SELECT \"stage\", COUNT(*) AS \"count\"\nFROM \"cube_demo\".\"crm_deals\"\nWHERE (\"stage\" = 'Closed Won' OR \"amount\" > 80000)\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC\nFETCH FIRST 3 ROWS ONLY",
+    "db2": "SELECT \"stage\", COUNT(*) AS \"count\"\nFROM \"cube_demo\".\"crm_deals\"\nWHERE (\"stage\" = 'Closed Won' OR \"amount\" > 80000)\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC\nFETCH FIRST 3 ROWS ONLY"
   },
   "a40-the-stages-there-are": {
     "sqlite": "SELECT *\nFROM (\n  SELECT DISTINCT \"stage\"\n  FROM \"cube_demo\".\"crm_deals\"\n) distinct_rows\nORDER BY CASE WHEN \"stage\" IS NULL THEN 1 ELSE 0 END, \"stage\" ASC",

@@ -5,6 +5,8 @@ import { withColumnSettings } from "@/lib/explore-data/column-settings";
 import { tableOf, withTableOption } from "@/lib/explore-data/dsl-sync/tabulator-mapping";
 import { withColumnOrder } from "@/lib/explore-data/shown-columns";
 import { visualQueryOf } from "@/lib/explore-data/widget-data";
+import { ask } from "@/lib/explore-data/question-clicks";
+import { columnShownBy } from "@/lib/explore-data/sql-builder";
 import { useCanvasStore, type Widget } from "@/lib/stores/canvas-store";
 
 type Told = { field: string; width: number; columnOrder: string[]; dir: "asc" | "desc" };
@@ -20,15 +22,12 @@ const HEARD: Record<string, (widget: Widget, told: Told) => void> = {
   columnResized: ({ id, displayConfig }, { field, width }) =>
     useCanvasStore.getState().updateWidgetDisplayConfig(id, withColumnSettings(displayConfig, field, { width })),
   columnSorted: ({ id, displayConfig, dataSource }, { field, dir }) => {
-    const { updateWidgetDataSource, updateWidgetDisplayConfig } = useCanvasStore.getState();
     const query = visualQueryOf(dataSource);
     const isAsked = !!query && query.kind !== "cube";
     // The question is sorted, and with it which rows come first; the answer of SQL, a script or a cube is sorted as it stands.
     const table = withTableOption(tableOf(displayConfig), "initialSort", isAsked || !field ? undefined : [{ column: field, dir }]);
-    if (!isAsked || tableOf(displayConfig).options?.initialSort) updateWidgetDisplayConfig(id, { ...displayConfig, dslConfig: table });
-    if (isAsked) {
-      updateWidgetDataSource(id, { ...dataSource!, visualQuery: { ...query, sort: field ? [{ column: field, direction: dir === "desc" ? "DESC" : "ASC" }] : [] } });
-    }
+    if (!isAsked || tableOf(displayConfig).options?.initialSort) useCanvasStore.getState().updateWidgetDisplayConfig(id, { ...displayConfig, dslConfig: table });
+    if (isAsked) ask(id, { sort: field ? [{ column: columnShownBy(query, field), direction: dir === "desc" ? "DESC" : "ASC" }] : [] });
   },
 };
 

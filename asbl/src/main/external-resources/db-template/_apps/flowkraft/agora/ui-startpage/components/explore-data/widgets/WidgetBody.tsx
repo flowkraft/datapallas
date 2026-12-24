@@ -33,7 +33,7 @@ export function WidgetBody({ widgetId, answer, ready, problem, children }: Widge
     );
   }
   if (loading && !result) return <Waiting id={`widgetLoading-${widgetId}`} />;
-  if (!result) return <Note>Pick what to show in the panel on the right.</Note>;
+  if (!result) return <Note id={`widgetAsksNothing-${widgetId}`}>{widget ? askFor(widget) : ""}</Note>;
   if (result.data.length === 0) return <Note id={`widgetEmpty-${widgetId}`}>No rows to show.</Note>;
   const why = (widget && problemOf(widget.type, widget.displayConfig, facts)) ?? (problem ? { says: problem } : null);
   if (widget && facts && why?.asks) return <FirstQuestion widget={widget} facts={facts} />;
@@ -50,6 +50,13 @@ export function WidgetBody({ widgetId, answer, ready, problem, children }: Widge
     </div>
   );
 }
+
+/** What a widget without a question waits for. */
+const askFor = ({ dataSource, type }: Widget): string => {
+  if (!dataSource || dataSource.mode === "visual") return type === "slicer" ? "Pick a table and a column in the panel on the right." : "Pick what to show in the panel on the right.";
+  const what = dataSource.mode === "sql" ? "SQL" : "script";
+  return dataSource.draft?.text.trim() ? `Your ${what} has not worked yet. The panel on the right has it.` : `Write your ${what} in the panel on the right. What it answers is shown here.`;
+};
 
 const WAY_OUT = "rounded-md border border-base-300 bg-base-100 px-2.5 py-1 text-xs font-medium text-base-content hover:bg-base-200";
 

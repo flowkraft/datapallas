@@ -74,7 +74,7 @@ LIMIT :topN
 // ─── Widget: tabulator_products_products (type=tabulator, dataSource=visual) ───
 component('tabulator_products_products') {
     ctx.reportData = query('''
-SELECT *
+SELECT "sku", "name", "category", "brand", "unit_cost", "list_price", "launch_date", "discontinued", "rating"
 FROM "dash_demo"."products"
 WHERE "category" = :category
 ORDER BY CASE WHEN "name" IS NULL THEN 1 ELSE 0 END, "name" asc

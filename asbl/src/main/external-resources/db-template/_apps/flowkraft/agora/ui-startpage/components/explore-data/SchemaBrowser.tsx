@@ -61,7 +61,7 @@ export function SchemaBrowser({
   const isPicker = mode === "ai-prompt";
 
   // ── Store (used in left-panel mode for connectionId + widget actions) ──
-  const { connectionId, setConnectionId, addWidgetFromTable, addWidgetFromCube, addWidget } = useCanvasStore();
+  const { connectionId, setConnectionId, addWidgetFromTable, addWidgetFromCube, addWidgetFromQuery, addWidget } = useCanvasStore();
 
   // ── Left-panel tabs ──
   const [activeTab, setActiveTab] = useState<"data" | "elements">("data");
@@ -283,6 +283,16 @@ export function SchemaBrowser({
               </button>
             )}
           </div>
+        )}
+
+        {/* Who knows the query needs no table to start from. */}
+        {!isPicker && activeConnectionId && !searchTerm && (
+          <button id="btnAddFromQuery" type="button" onClick={addWidgetFromQuery} title="A new widget that shows what your query answers"
+            className="flex w-full items-center gap-2 rounded-md border border-base-300 bg-base-100 px-2 py-1.5 text-left text-xs text-base-content transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-primary/60">
+            {/* Heroicon: code-bracket */}
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-base-content/60"><path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5" /></svg>
+            Write SQL or a script
+          </button>
         )}
 
         {!activeConnectionId && (

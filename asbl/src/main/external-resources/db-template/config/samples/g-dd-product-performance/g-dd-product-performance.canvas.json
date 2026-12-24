@@ -168,6 +168,17 @@
           "visualQuery": {
             "table": "products",
             "tableSchema": "dash_demo",
+            "columns": [
+              "sku",
+              "name",
+              "category",
+              "brand",
+              "unit_cost",
+              "list_price",
+              "launch_date",
+              "discontinued",
+              "rating"
+            ],
             "filters": [
               {
                 "column": "category",
@@ -182,10 +193,9 @@
                 "column": "name",
                 "direction": "asc"
               }
-            ],
-            "limit": 500
+            ]
           },
-          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"products\"\nWHERE \"category\" = ${category}\nORDER BY CASE WHEN \"name\" IS NULL THEN 1 ELSE 0 END, \"name\" asc\nLIMIT 500"
+          "generatedSql": "SELECT \"sku\", \"name\", \"category\", \"brand\", \"unit_cost\", \"list_price\", \"launch_date\", \"discontinued\", \"rating\"\nFROM \"dash_demo\".\"products\"\nWHERE \"category\" = ${category}\nORDER BY CASE WHEN \"name\" IS NULL THEN 1 ELSE 0 END, \"name\" asc\nLIMIT 500"
         },
         "displayConfig": {
           "widgetTitle": "All products",
@@ -197,11 +207,7 @@
               "pagination": true,
               "paginationSize": 25,
               "theme": "modern"
-            },
-            "hiddenColumns": [
-              "product_id",
-              "subcategory"
-            ]
+            }
           }
         },
         "columns": null,

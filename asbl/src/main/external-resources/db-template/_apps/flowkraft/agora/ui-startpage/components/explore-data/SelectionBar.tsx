@@ -2,6 +2,8 @@
 
 // lucide-react removed
 import { useCanvasStore } from "@/lib/stores/canvas-store";
+import { writerOfPicks } from "@/lib/explore-data/cell-format";
+import { nameForReader } from "@/lib/explore-data/column-titles";
 
 export function SelectionBar() {
   const selections = useCanvasStore((s) => s.exploreSelections);
@@ -21,9 +23,12 @@ export function SelectionBar() {
           key={`${s.field}-${s.value}-${i}`}
           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-primary/10 text-primary border border-primary/20"
         >
-          <span className="font-medium">{s.field}:</span> {s.value}
+          <span className="font-medium">{nameForReader(s.field)}:</span> {writerOfPicks(s.field, selections.filter((o) => o.field === s.field).map((o) => o.value))(s.value)}
           <button
             id={`btnRemoveSelection-${s.field}-${s.value}`}
+            type="button"
+            title="Take it out"
+            aria-label={`Take ${s.value} out`}
             onClick={() => toggleSelection(s.field, s.value)}
             className="p-0.5 rounded-full hover:bg-primary/20 transition-colors"
           >

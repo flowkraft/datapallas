@@ -9,6 +9,11 @@ chart('chart_dd06-chart-orders-by-month-of-year') {
       }
     }
   }
+  columnFormats {
+    order_ts {
+      dateUnit 'month-of-year'
+    }
+  }
 }
 
 

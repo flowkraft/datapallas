@@ -97,7 +97,7 @@ export function buildChart(settings: ChartSettings, given: ChartGiven, host: Cha
   const text = labelsOf(settings, type);
   if (text) options.plugins = { ...options.plugins, [VALUE_LABELS_PLUGIN_ID]: { display: true, text } };
 
-  const data: Dict = { labels: drawn.labels, datasets, rbOtherIndex: drawn.otherIndex };
+  const data: Dict = { labels: drawn.labels, datasets, rbOtherIndex: drawn.otherIndex, ...(drawn.values ? { rbValues: drawn.values } : {}) };
   const config = asKind(type, { data, options }, settings, host, drawn);
   config.plugins = host.plugins ?? [];
 

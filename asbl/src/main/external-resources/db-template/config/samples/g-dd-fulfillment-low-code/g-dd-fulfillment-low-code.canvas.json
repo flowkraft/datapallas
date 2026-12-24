@@ -48,23 +48,16 @@
                 "OnTimePct"
               ],
               "segments": [],
-              "filters": [
-                {
-                  "member": "DeliveredAt",
-                  "operator": "lt",
-                  "values": [
-                    "${dateTo__next_day}"
-                  ]
-                }
-              ],
+              "filters": [],
               "granularities": {},
               "order": [],
               "limit": null,
               "paramBindings": [
                 {
                   "param": "dateFrom",
+                  "paramTo": "dateTo",
                   "member": "DeliveredAt",
-                  "operator": "greater_or_equal"
+                  "operator": "between"
                 },
                 {
                   "param": "carrier",
@@ -74,7 +67,7 @@
               ]
             }
           },
-          "generatedSql": "SELECT\n  1.0 * ((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)) - (COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END))) / NULLIF((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)), 0) AS \"OnTimePct\"\nFROM dash_demo.orders\nWHERE dash_demo.orders.delivered_ts < ${dateTo__next_day}\n  AND dash_demo.orders.delivered_ts >= ${dateFrom}\n  AND dash_demo.orders.carrier IN (${carrier})"
+          "generatedSql": "SELECT\n  1.0 * ((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)) - (COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END))) / NULLIF((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)), 0) AS \"OnTimePct\"\nFROM dash_demo.orders\nWHERE dash_demo.orders.delivered_ts >= ${dateFrom}\n  AND dash_demo.orders.delivered_ts < ${dateTo__next_day}\n  AND dash_demo.orders.carrier IN (${carrier})"
         },
         "displayConfig": {
           "columnSettings": {
@@ -192,23 +185,16 @@
                 "Late"
               ],
               "segments": [],
-              "filters": [
-                {
-                  "member": "DeliveredAt",
-                  "operator": "lt",
-                  "values": [
-                    "${dateTo__next_day}"
-                  ]
-                }
-              ],
+              "filters": [],
               "granularities": {},
               "order": [],
               "limit": null,
               "paramBindings": [
                 {
                   "param": "dateFrom",
+                  "paramTo": "dateTo",
                   "member": "DeliveredAt",
-                  "operator": "greater_or_equal"
+                  "operator": "between"
                 },
                 {
                   "param": "carrier",
@@ -218,7 +204,7 @@
               ]
             }
           },
-          "generatedSql": "SELECT\n  COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END) AS \"Late\"\nFROM dash_demo.orders\nWHERE dash_demo.orders.delivered_ts < ${dateTo__next_day}\n  AND dash_demo.orders.delivered_ts >= ${dateFrom}\n  AND dash_demo.orders.carrier IN (${carrier})"
+          "generatedSql": "SELECT\n  COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END) AS \"Late\"\nFROM dash_demo.orders\nWHERE dash_demo.orders.delivered_ts >= ${dateFrom}\n  AND dash_demo.orders.delivered_ts < ${dateTo__next_day}\n  AND dash_demo.orders.carrier IN (${carrier})"
         },
         "displayConfig": {
           "field": "Late",
@@ -261,15 +247,7 @@
                 "OnTimePct"
               ],
               "segments": [],
-              "filters": [
-                {
-                  "member": "DeliveredAt",
-                  "operator": "lt",
-                  "values": [
-                    "${dateTo__next_day}"
-                  ]
-                }
-              ],
+              "filters": [],
               "granularities": {
                 "DeliveredAt": "week"
               },
@@ -283,8 +261,9 @@
               "paramBindings": [
                 {
                   "param": "dateFrom",
+                  "paramTo": "dateTo",
                   "member": "DeliveredAt",
-                  "operator": "greater_or_equal"
+                  "operator": "between"
                 },
                 {
                   "param": "carrier",
@@ -294,7 +273,7 @@
               ]
             }
           },
-          "generatedSql": "SELECT\n  CAST(DATE_TRUNC('week', dash_demo.orders.delivered_ts) AS DATE) AS \"DeliveredAt\",\n  1.0 * ((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)) - (COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END))) / NULLIF((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)), 0) AS \"OnTimePct\"\nFROM dash_demo.orders\nWHERE dash_demo.orders.delivered_ts < ${dateTo__next_day}\n  AND dash_demo.orders.delivered_ts >= ${dateFrom}\n  AND dash_demo.orders.carrier IN (${carrier})\nGROUP BY\n  CAST(DATE_TRUNC('week', dash_demo.orders.delivered_ts) AS DATE)\nORDER BY\n  \"DeliveredAt\" ASC"
+          "generatedSql": "SELECT\n  CAST(DATE_TRUNC('week', dash_demo.orders.delivered_ts) AS DATE) AS \"DeliveredAt\",\n  1.0 * ((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)) - (COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END))) / NULLIF((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)), 0) AS \"OnTimePct\"\nFROM dash_demo.orders\nWHERE dash_demo.orders.delivered_ts >= ${dateFrom}\n  AND dash_demo.orders.delivered_ts < ${dateTo__next_day}\n  AND dash_demo.orders.carrier IN (${carrier})\nGROUP BY\n  CAST(DATE_TRUNC('week', dash_demo.orders.delivered_ts) AS DATE)\nORDER BY\n  \"DeliveredAt\" ASC"
         },
         "displayConfig": {
           "columnSettings": {

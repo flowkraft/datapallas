@@ -625,9 +625,19 @@ const settlePivot: Settle = (config, facts, picker, currency) => {
   config.dslConfig = dsl;
 };
 
+/** SQL of a person's own names the column it lists: the first one of its answer. Of a table the person picks one. */
+const settleSlicer: Settle = (config, facts, picker) => {
+  const dsl = dslOf(config);
+  const isOwnAnswer = facts.isAggregated === undefined;
+  if (picker.has(dsl.field) || !(isOwnAnswer || isPickedFromData(config, "slicerField"))) return;
+  const field = isOwnAnswer ? (facts.dims[0] ?? facts.columns[0]).columnName : undefined;
+  config.dslConfig = { ...withoutValues(dsl), ...(field ? { field } : {}) };
+  mark(config, "slicerField", field !== undefined);
+};
+
 const SETTLE: Partial<Record<WidgetType, Settle>> = {
   value: settleValue, gauge: settleGauge, progress: settleProgress, trend: settleTrend, sankey: settleSankey, map: settleMap,
-  detail: settleDetail, tabulator: settleTable, chart: settleChart, pivot: settlePivot,
+  detail: settleDetail, tabulator: settleTable, chart: settleChart, pivot: settlePivot, slicer: settleSlicer,
 };
 
 /**
@@ -719,7 +729,7 @@ export function withNone(config: Settings, part: string): Settings {
   return { ...config, ...(DSL_PARTS[part] ? {} : { [part]: undefined }), [MARK + part]: false };
 }
 
-/** The settings each type has for itself. */
+/** The settings each type has for itself. What a column is called and how it is written (`columnSettings`) is the question's, whatever draws it. */
 const NUMBER = ["format", "currency", "decimals", "compact"];
 /** How a tile writes its one number. */
 const TILE_NUMBER = [...NUMBER, "prefix", "suffix"];
@@ -730,15 +740,15 @@ const OWN: Partial<Record<WidgetType, string[]>> = {
   trend: ["dateField", "field", ...TILE_NUMBER, "higherIsWorse"],
   sankey: ["sourceField", "targetField", "field", ...NUMBER, "palette", "valueLabels", "clicksFilter"],
   map: ["mapType", "region", "regionField", "latitudeField", "longitudeField", "field", ...NUMBER, "palette", "legend", "clicksFilter"],
-  detail: ["hiddenColumns", "columnOrder", "columnTitles", "columnFormats", "rowIndex", "columnSettings", "currency"],
-  tabulator: ["dslConfig", "columnSettings", "dslCurrency"],
+  detail: ["hiddenColumns", "columnOrder", "columnTitles", "columnFormats", "rowIndex", "currency"],
+  tabulator: ["dslConfig", "dslCurrency"],
   chart: ["dslConfig", ...Object.keys(CHART_PARTS), "dslFormat", "dslCurrency"],
-  pivot: ["dslConfig", "columnSettings", "pivotLayout", "pivotRowOrder", "pivotColOrder", "dslCurrency"],
+  pivot: ["dslConfig", "pivotLayout", "pivotRowOrder", "pivotColOrder", "dslCurrency"],
   slicer: ["dslConfig"],
 };
 const SOMEBODYS = new Set(Object.values(OWN).flat());
 /** The settings that mean the same in every type that has them: a choice made in one is kept in the next. */
-const SHARED = ["field", ...TILE_NUMBER, "higherIsWorse", "columnSettings", "palette", "clicksFilter"];
+const SHARED = ["field", ...TILE_NUMBER, "higherIsWorse", "palette", "clicksFilter"];
 
 const partOf = (key: string) => (key.startsWith(MARK) ? key.slice(MARK.length) : key);
 
@@ -759,12 +769,12 @@ export function tileTitle(config: Settings): string {
 
 /** True for the types that draw rows, false for a slicer, a text, a divider or an embedded page. */
 export function drawsData(type: WidgetType): boolean {
-  return SETTLE[type] !== undefined;
+  return type !== "slicer" && SETTLE[type] !== undefined;
 }
 
 /** True when a person changed something the type draws with, and not only a title around it. */
 export function changesOwnSettings(type: WidgetType, before: Settings, after: Settings): boolean {
-  return (OWN[type] ?? []).some((part) => part !== "columnSettings" && !same(valueOf(before, part), valueOf(after, part)));
+  return (OWN[type] ?? []).some((part) => !same(valueOf(before, part), valueOf(after, part)));
 }
 
 /** The settings to hand to the web component that draws the widget: without the canvas' own notes. */
@@ -824,10 +834,12 @@ export function withoutColumns(config: Settings): Settings {
   } else if (isTableDsl(dsl)) {
     delete next.dslConfig;
   } else if (typeof dsl.field === "string") {
-    next.dslConfig = without(dsl, "field"); // a slicer
+    next.dslConfig = withoutValues(dsl);
   }
   return next;
 }
+/** A slicer without the column it lists, and without the values of that column it starts with. */
+const withoutValues = (dsl: Dsl): Dsl => without(without(dsl, "field"), "defaultValue");
 function without(dsl: Dsl, key: string): Dsl {
   const { [key]: _gone, ...rest } = dsl;
   return rest;

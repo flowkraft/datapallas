@@ -1,6 +1,6 @@
 // The states of a detail: one row as a record, a line for each column.
 import type { ContractControl, LeftOut, WidgetState } from "./form";
-import { AROUND_THE_TILE, COLUMN_AROUND, COLUMN_BACK, COLUMN_NUMBER, COLUMN_TITLE, COLUMNS } from "./table-states";
+import { AROUND_THE_TILE, COLUMN_AROUND, COLUMN_BACK, COLUMN_NUMBER, COLUMN_TITLE, OWN_COLUMNS } from "./table-states";
 
 const TITLE: ContractControl = { id: "inputWidgetTitle", label: "Title", why: "Whose record it is, in the owner's words." };
 const SHOW_ALL: ContractControl = { id: "btnShowAllColumns", label: "Columns", why: "The ids are hidden, a record is read and not joined. One click brings them back." };
@@ -18,7 +18,7 @@ export const DETAIL_STATES: WidgetState[] = [
     settings: { hiddenColumns: ["customer_id", "city_id", "account_manager_id"] },
     shows: "One customer, a line for each thing known about them, without the ids.",
     widgetSays: ["Signup date", "Segment"],
-    visible: [SHOW_ALL, ...COLUMNS, TITLE],
+    visible: [SHOW_ALL, ...OWN_COLUMNS, TITLE],
     moreOptions: AROUND_THE_TILE,
     leftOut: LEFT_OUT,
     traps: [{ what: "The names of the database", why: "A reader of the dashboard should not meet a name with a \"_\" in it.", widgetNeverSays: "signup_date" }],
@@ -31,7 +31,7 @@ export const DETAIL_STATES: WidgetState[] = [
     settings: {},
     shows: "The first row, and that there are more: one of many must not look like the only one.",
     widgetSays: ["Row 1 of 100", "Filter or sort"],
-    visible: [...COLUMNS, TITLE],
+    visible: [...OWN_COLUMNS, TITLE],
     moreOptions: AROUND_THE_TILE,
     leftOut: LEFT_OUT,
     traps: [{ what: "Hide all", why: "Four columns are hidden faster one by one.", control: "btnHideAllColumns" }],
@@ -40,7 +40,7 @@ export const DETAIL_STATES: WidgetState[] = [
     id: "detail-no-rows",
     name: "Detail: no rows",
     widget: "detail",
-    question: { sql: "SELECT name, segment FROM dash_demo.customers WHERE customer_id = 0" },
+    question: { sql: "SELECT name, segment FROM dash_demo.customers WHERE credit_limit > (SELECT MAX(credit_limit) FROM dash_demo.customers)" },
     answer: "empty",
     settings: {},
     shows: "That there is no row to show, instead of an empty frame.",

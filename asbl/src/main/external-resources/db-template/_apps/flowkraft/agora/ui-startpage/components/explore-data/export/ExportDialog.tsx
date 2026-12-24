@@ -2,11 +2,12 @@
 
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { persistedStateOf, tableOf, useCanvasStore } from "@/lib/stores/canvas-store";
+import { persistedStateOf, useCanvasStore } from "@/lib/stores/canvas-store";
 import { usePublishStatusStore, publishSignature, rememberPublished } from "@/lib/stores/publish-status-store";
-import { drawsRows } from "@/lib/explore-data/smart-defaults";
-import { columnKindsOf, extractParamTypes, sqlForDataSource } from "@/lib/explore-data/sql-builder";
-import { cubeSqlAnswered, ensureDataTodayLoaded, getConnectionType, getDataToday, updateCanvas } from "@/lib/rb-api";
+import { whatKeepsFromPublishing, type PublishStop } from "@/lib/explore-data/publish-check";
+import { asPublished } from "@/lib/explore-data/widget-request";
+import { drawsData } from "@/lib/explore-data/widget-settings";
+import { cubeSqlAnswered, ensureConnectionsLoaded, ensureDataTodayLoaded, updateCanvas } from "@/lib/rb-api";
 import { saveDashboardToDataPallas } from "@/lib/rb-api";
 
 interface ExportDialogProps {
@@ -18,7 +19,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
   const state = useCanvasStore();
 
   const [saving, setSaving] = useState(false);
-  const [result, setResult] = useState<{ success: boolean; dashboardUrl?: string; error?: string } | null>(null);
+  const [result, setResult] = useState<{ success: boolean; dashboardUrl?: string; error?: string; at?: PublishStop } | null>(null);
 
   useEffect(() => {
     if (open) { setResult(null); setSaving(false); }
@@ -26,51 +27,27 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
 
   const isOverride = !!state.exportedReportCode;
 
-  const hasWidgets = state.widgets.some((w) =>
-    ["chart", "tabulator", "pivot", "value", "map", "sankey", "gauge", "trend", "progress", "detail"].includes(w.type),
-  );
+  const hasWidgets = state.widgets.some((w) => drawsData(w.type));
 
   const handleSave = async () => {
     if (!state.connectionId || !hasWidgets) return;
     setSaving(true);
     setResult(null);
 
+    const stop = await whatKeepsFromPublishing();
+    if (stop) {
+      setResult({ success: false, error: stop.says, at: stop });
+      setSaving(false);
+      return;
+    }
     // A cube widget takes a new selection only with its SQL, from the server: the canvas is read once every
     // selection asked for has it, or the filter the author has just applied is not published.
     await cubeSqlAnswered();
+    // SQL is written for the database, and a relative date counts from the data's today: both are known before any is written.
+    await Promise.all([ensureConnectionsLoaded(), ensureDataTodayLoaded(state.connectionId)]);
     const canvas = useCanvasStore.getState();
-
-    // Populate generatedSql for visual-mode widgets that have no explicit
-    // Finetune SQL — "as if" the user had pasted it into the SQL editor.
-    // Backend ScriptAssembler reads dataSource.generatedSql to emit the
-    // dispatcher groovy; without this, raw-table-drop widgets publish as
-    // "no data source configured" and their /dashboard shows 0 rows.
-    //
-    // We PATCH the canvas state directly rather than updating the store +
-    // waiting for autosave (1200 ms debounce) — avoids a race where /export
-    // reads stale state from SQLite.
-    const connectionType = getConnectionType(canvas.connectionId);
-    // A relative date filter counts from the data's today: known before any SQL is built here,
-    // not only when a widget on the canvas happened to ask for it first.
-    await ensureDataTodayLoaded(canvas.connectionId);
-    const patchedWidgets = canvas.widgets.map((w) => {
-      const ds = w.dataSource;
-      if (!ds) return w;
-      const hasExplicitSql = (ds.mode === "sql" || ds.mode === "ai-sql") && !!ds.sql?.trim();
-      const alreadyPersisted = !!ds.generatedSql?.trim();
-      if (hasExplicitSql || alreadyPersisted) return w;
-      // The columns of the table give the literal kinds. This is a fallback path: a widget the builder has already touched
-      // arrives with generatedSql and returns above.
-      const built = sqlForDataSource(ds, {
-        connectionType,
-        columnKinds: columnKindsOf(tableOf(canvas, ds)?.columns ?? w.columns),
-        // A Date parameter a filter is bound to means the whole day it names (F8).
-        paramTypes: extractParamTypes(canvas.parametersConfig?.parameters),
-        today: getDataToday(canvas.connectionId),
-        drawsRows: drawsRows(w.type, w.displayConfig),
-      });
-      return built ? { ...w, dataSource: { ...ds, generatedSql: built } } : w;
-    });
+    // The canvas is saved with it here, not through the store: the autosave comes a moment later, and the server reads it now.
+    const patchedWidgets = canvas.widgets.map((w) => asPublished(canvas, w));
     const persistedState = persistedStateOf(patchedWidgets, canvas.parametersConfig, canvas.dashboardSettings);
     try {
       await updateCanvas(canvas.id, { state: persistedState });
@@ -91,6 +68,13 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
       usePublishStatusStore.getState().markClean();
       rememberPublished(canvas.id, publishSignature(canvas.name, canvas.connectionId || null, persistedState));
     }
+  };
+
+  const show = ({ widgetId, side }: PublishStop) => {
+    const { selectWidget, openSide } = useCanvasStore.getState();
+    selectWidget(widgetId);
+    openSide(widgetId, side);
+    onClose();
   };
 
   if (!open) return null;
@@ -152,6 +136,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
             {result && !result.success && (
               <p id="publishError" className="text-xs text-error bg-error/10 border border-error/20 rounded-md px-3 py-2">
                 {result.error}
+                {result.at && <>{" "}<button id="btnPublishShowWidget" type="button" onClick={() => show(result.at!)} className="underline underline-offset-2">Show it</button></>}
               </p>
             )}
           </div>

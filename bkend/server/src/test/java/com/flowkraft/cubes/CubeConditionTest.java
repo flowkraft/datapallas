@@ -894,7 +894,7 @@ class CubeConditionTest {
 		Map<String, Object> widget = new LinkedHashMap<>();
 		widget.put("id", "w-live");
 		widget.put("type", "table");
-		widget.put("dataSource", new LinkedHashMap<>(Map.of("visualQuery", visualQuery)));
+		widget.put("dataSource", new LinkedHashMap<>(Map.of("mode", "visual", "visualQuery", visualQuery)));
 		return widget;
 	}
 
@@ -924,7 +924,8 @@ class CubeConditionTest {
 	/** A canvas widget with Show In Dashboard ticked: what makes a cube go live on a dashboard. */
 	private static Map<String, Object> liveWidget(String cubeId) {
 		return Map.of("type", "table", "dataSource",
-				Map.of("visualQuery", Map.of("showInDashboard", Boolean.TRUE, "cubeId", cubeId)));
+				Map.of("mode", "visual", "visualQuery",
+						Map.of("showInDashboard", Boolean.TRUE, "cubeId", cubeId)));
 	}
 
 	// ═══════════════════════════════════════════════════════════════════════════

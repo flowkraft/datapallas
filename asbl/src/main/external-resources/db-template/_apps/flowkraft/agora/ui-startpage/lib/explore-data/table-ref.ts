@@ -56,13 +56,11 @@ export function findTable(
 }
 
 /**
- * The table reference a visual query points at. `tableSchema` is set only when
- * the table is outside the connection's default schema, so this is a bare name
- * for every canvas saved before schemas were reported and for every table in
- * `main`, `public` or `dbo`.
+ * What a question by clicks reads: a table, with its schema only when that is not the connection's default one, or the answer of a
+ * person's own SQL (`from`).
  */
-export function refForQuery(query: { table: string; tableSchema?: string }): TableRef {
-  return asTableRef(query.table, query.tableSchema);
+export function refForQuery(query: { table: string; tableSchema?: string; from?: { sql: string } }): TableRef {
+  return query.from ? { name: query.table, sql: query.from.sql } : asTableRef(query.table, query.tableSchema);
 }
 
 /**

@@ -57,11 +57,10 @@
             ],
             "groupBy": [],
             "sort": [],
-            "limit": 500,
             "groupByNumericBuckets": {},
             "groupByBuckets": {}
           },
-          "generatedSql": "SELECT COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nLIMIT 500",
+          "generatedSql": "SELECT COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})",
           "sql": "SELECT COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nLIMIT 500",
           "executeVersion": 1
         },
@@ -191,13 +190,12 @@
                 "direction": "ASC"
               }
             ],
-            "limit": 500,
             "groupByNumericBuckets": {},
             "groupByBuckets": {
               "signup_date": "month"
             }
           },
-          "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"signup_date\", '%Y-%m') AS \"signup_date\", COUNT(\"customer_id\") AS \"customer_id_count\"\n  FROM \"dash_demo\".\"customers\"\n  WHERE \"segment\" = ${segment}\n    AND \"acquisition_channel\" IN (${acquisitionChannel})\n  GROUP BY strftime(\"signup_date\", '%Y-%m')\n) grouped_rows\nORDER BY CASE WHEN \"signup_date\" IS NULL THEN 1 ELSE 0 END, \"signup_date\" ASC\nLIMIT 500",
+          "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"signup_date\", '%Y-%m') AS \"signup_date\", COUNT(\"customer_id\") AS \"customer_id_count\"\n  FROM \"dash_demo\".\"customers\"\n  WHERE \"segment\" = ${segment}\n    AND \"acquisition_channel\" IN (${acquisitionChannel})\n  GROUP BY strftime(\"signup_date\", '%Y-%m')\n) grouped_rows\nORDER BY CASE WHEN \"signup_date\" IS NULL THEN 1 ELSE 0 END, \"signup_date\" ASC\nLIMIT 10000",
           "sql": "SELECT *\nFROM (\n  SELECT strftime(\"signup_date\", '%Y-%m') AS \"signup_date\", COUNT(\"customer_id\") AS \"customer_id_count\"\n  FROM \"dash_demo\".\"customers\"\n  WHERE \"segment\" = ${segment}\n    AND \"acquisition_channel\" IN (${acquisitionChannel})\n  GROUP BY strftime(\"signup_date\", '%Y-%m')\n) grouped_rows\nORDER BY CASE WHEN \"signup_date\" IS NULL THEN 1 ELSE 0 END, \"signup_date\" ASC\nLIMIT 500",
           "executeVersion": 1
         },
@@ -364,7 +362,6 @@
                 "direction": "ASC"
               }
             ],
-            "limit": 500,
             "computed": [
               {
                 "name": "channel",
@@ -379,7 +376,7 @@
               "signup_date": "month"
             }
           },
-          "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"signup_date\", '%Y-%m') AS \"signup_date\", (CASE WHEN ((\"acquisition_channel\" = 'partner') OR (\"acquisition_channel\" = 'email')) THEN 'Other' ELSE \"acquisition_channel\" END) AS \"channel\", COUNT(\"customer_id\") AS \"customer_id_count\"\n  FROM \"dash_demo\".\"customers\"\n  WHERE \"segment\" = ${segment}\n    AND \"acquisition_channel\" IN (${acquisitionChannel})\n    AND \"signup_date\" >= DATE '2024-01-01'\n  GROUP BY strftime(\"signup_date\", '%Y-%m'), (CASE WHEN ((\"acquisition_channel\" = 'partner') OR (\"acquisition_channel\" = 'email')) THEN 'Other' ELSE \"acquisition_channel\" END)\n) grouped_rows\nORDER BY CASE WHEN \"signup_date\" IS NULL THEN 1 ELSE 0 END, \"signup_date\" ASC, CASE WHEN \"channel\" IS NULL THEN 1 ELSE 0 END, \"channel\" ASC\nLIMIT 500",
+          "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"signup_date\", '%Y-%m') AS \"signup_date\", (CASE WHEN ((\"acquisition_channel\" = 'partner') OR (\"acquisition_channel\" = 'email')) THEN 'Other' ELSE \"acquisition_channel\" END) AS \"channel\", COUNT(\"customer_id\") AS \"customer_id_count\"\n  FROM \"dash_demo\".\"customers\"\n  WHERE \"segment\" = ${segment}\n    AND \"acquisition_channel\" IN (${acquisitionChannel})\n    AND \"signup_date\" >= DATE '2024-01-01'\n  GROUP BY strftime(\"signup_date\", '%Y-%m'), (CASE WHEN ((\"acquisition_channel\" = 'partner') OR (\"acquisition_channel\" = 'email')) THEN 'Other' ELSE \"acquisition_channel\" END)\n) grouped_rows\nORDER BY CASE WHEN \"signup_date\" IS NULL THEN 1 ELSE 0 END, \"signup_date\" ASC, CASE WHEN \"channel\" IS NULL THEN 1 ELSE 0 END, \"channel\" ASC\nLIMIT 10000",
           "sql": "SELECT *\nFROM (\n  SELECT strftime(\"signup_date\", '%Y-%m') AS \"signup_date\", (CASE WHEN ((\"acquisition_channel\" = 'partner') OR (\"acquisition_channel\" = 'email')) THEN 'Other' ELSE \"acquisition_channel\" END) AS \"channel\", COUNT(\"customer_id\") AS \"customer_id_count\"\n  FROM \"dash_demo\".\"customers\"\n  WHERE \"segment\" = ${segment}\n    AND \"acquisition_channel\" IN (${acquisitionChannel})\n    AND \"signup_date\" >= DATE '2024-01-01'\n  GROUP BY strftime(\"signup_date\", '%Y-%m'), (CASE WHEN ((\"acquisition_channel\" = 'partner') OR (\"acquisition_channel\" = 'email')) THEN 'Other' ELSE \"acquisition_channel\" END)\n) grouped_rows\nORDER BY CASE WHEN \"signup_date\" IS NULL THEN 1 ELSE 0 END, \"signup_date\" ASC, CASE WHEN \"channel\" IS NULL THEN 1 ELSE 0 END, \"channel\" ASC\nLIMIT 500",
           "executeVersion": 1
         },
@@ -478,11 +475,10 @@
                 "direction": "DESC"
               }
             ],
-            "limit": 500,
             "groupByNumericBuckets": {},
             "groupByBuckets": {}
           },
-          "generatedSql": "SELECT \"segment\", COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nGROUP BY \"segment\"\nORDER BY COUNT(\"customer_id\") DESC\nLIMIT 500",
+          "generatedSql": "SELECT \"segment\", COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nGROUP BY \"segment\"\nORDER BY COUNT(\"customer_id\") DESC\nLIMIT 10000",
           "rowsSql": "SELECT *\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\n  AND \"segment\" = ${__drill_segment}\nLIMIT 500",
           "rowsFields": [
             "segment"
@@ -564,11 +560,10 @@
                 "direction": "DESC"
               }
             ],
-            "limit": 500,
             "groupByNumericBuckets": {},
             "groupByBuckets": {}
           },
-          "generatedSql": "SELECT \"country_code\", COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nGROUP BY \"country_code\"\nORDER BY COUNT(\"customer_id\") DESC\nLIMIT 500",
+          "generatedSql": "SELECT \"country_code\", COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nGROUP BY \"country_code\"\nORDER BY COUNT(\"customer_id\") DESC\nLIMIT 10000",
           "sql": "SELECT \"country_code\", COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nGROUP BY \"country_code\"\nORDER BY COUNT(\"customer_id\") DESC\nLIMIT 500",
           "executeVersion": 1
         },

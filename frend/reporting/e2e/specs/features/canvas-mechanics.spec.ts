@@ -50,7 +50,7 @@ import {
   addUIElement,
   addVisualFilter,
   addVisualSort,
-  applyCubeSelection,
+  askCube,
   bindCubeMember,
   bindVisualFilterToParam,
   clickDataTab,
@@ -66,7 +66,7 @@ import {
   publishDashboard,
   runGroovyScript,
   runSqlQuery,
-  runVisualQuery,
+  waitForAnswer,
   selectLastWidget,
   setChartAxes,
   setChartType,
@@ -592,7 +592,7 @@ async function eCountWhere(page: Page, table: string, field: string, filters: EF
     if (f.valueTo !== undefined) await page.locator(`#inputFilterValueTo-${i}`).fill(f.valueTo);
   }
   await addAggregation(page, 0, 'COUNT', field);
-  await runVisualQuery(page);
+  await waitForAnswer(page);
   return eScalar(await eWidgetRows(page, id));
 }
 
@@ -600,7 +600,7 @@ async function eCountWhere(page: Page, table: string, field: string, filters: EF
 async function eAggregateOf(page: Page, id: string, func: 'MIN' | 'MAX' | 'AVG'): Promise<number> {
   await page.locator('#selectAggFunc-0').selectOption(func);
   await page.waitForTimeout(300);
-  await runVisualQuery(page);
+  await waitForAnswer(page);
   const rows = await eWidgetRows(page, id);
   // The old rows stay until the new answer lands: wait for the column of this aggregate.
   await expect
@@ -1560,7 +1560,7 @@ test.describe('Canvas mechanics', () => {
         // Bind the filter to Channel and count the orders: the number that must narrow to the truth.
         await bindVisualFilterToParam(page, 0, channel);
         await addAggregation(page, 0, 'COUNT', 'order_id');
-        await runVisualQuery(page);
+        await waitForAnswer(page);
         await switchToWidget(page, 'value');
         await setValueField(page, 'order_id_count');
 
@@ -1739,7 +1739,7 @@ test.describe('Canvas mechanics', () => {
       await addAggregation(page, 1, 'SUM', 'shipping_fee');
       await addGroupBy(page, 'channel');
       await addGroupBy(page, 'status');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'chart');
       const id = await getLastWidgetId(page);
       await setChartType(page, 'bar');
@@ -1918,7 +1918,7 @@ test.describe('Canvas mechanics', () => {
 
       // − "capped by the query limit": a limit of 50 leaves 50 rows, still without pages.
       await setVisualLimit(page, 50);
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await expect.poll(async () => (await cReadTabulator(page, id)).rows, { message: 'the query limit caps the table', timeout: 30_000 }).toBe(50);
     });
   });
@@ -1930,7 +1930,7 @@ test.describe('Canvas mechanics', () => {
       await addTableToCanvas(page, 'dash_demo.products');
       await addGroupBy(page, 'sku');
       await addAggregation(page, 0, 'SUM', 'list_price');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'chart');
       const barId = await getLastWidgetId(page);
       await setChartType(page, 'bar');
@@ -2112,7 +2112,7 @@ test('(canvas mechanics) M09 Finetune → Visual', async () => {
     await addTableToCanvas(page, 'dash_demo.orders');
     await addGroupBy(page, 'channel');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await expect(dRowCount(page), 'the visual query has a row per channel').toContainText(`${D_ORDER_CHANNELS} rows returned`, { timeout: 30_000 });
 
     // Finetune → SQL with an edited statement.
@@ -2235,7 +2235,7 @@ test('(canvas mechanics) M16 Detect columns; add a cube from the schema browser'
     await addCubeToCanvas(page, 'dd-sales');
     expect(await dWidgetCount(page), 'the cube adds one widget').toBe(before + 1);
     await clickDataTab(page);
-    await applyCubeSelection(page, { dimensions: ['Channel'], measures: ['Revenue'] });
+    await askCube(page, { dimensions: ['Channel'], measures: ['Revenue'] });
     await expect(dRowCount(page), 'the cube answers a row per channel').toContainText(`${D_ORDER_CHANNELS} rows returned`, { timeout: 30_000 });
     await expect
       .poll(async () => (await dStoredWidgets(page, canvasId))[1]?.dataSource?.visualQuery?.cubeId, { timeout: 20_000 })
@@ -2346,7 +2346,7 @@ test('(canvas mechanics) M11 Map settings', async () => {
     const regionId = await eNewVisualWidget(page, 'orders');
     await addGroupBy(page, 'country_code');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'map');
     await setMapConfig(page, {
       type: 'region', region: 'world_countries', regionField: 'country_code', field: 'order_id_count',
@@ -2358,7 +2358,7 @@ test('(canvas mechanics) M11 Map settings', async () => {
 
     // + pin: one pin per city of geo_cities.
     const pinId = await eNewVisualWidget(page, 'geo_cities');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'map');
     await setMapConfig(page, { type: 'pin', latitudeField: 'latitude', longitudeField: 'longitude' });
     await expect
@@ -2392,7 +2392,7 @@ test('(canvas mechanics) M11 Map settings', async () => {
     const noLatLonId = await eNewVisualWidget(page, 'orders');
     await addGroupBy(page, 'country_code');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'map');
     await page.locator('#btnDisplayTab').click();
     await page.locator('#configPanel-map').waitFor({ state: 'visible', timeout: 10_000 });
@@ -2546,7 +2546,7 @@ test('(canvas mechanics) M23 Visual filter operators', async () => {
     await addVisualFilter(page, 0, 'channel', 'equals');
     await bindVisualFilterToParam(page, 0, 'channel');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await expect(page.locator('#btnUnbindFilterValue-0'), 'the filter is bound to ${channel}').toBeVisible();
     await expect
       .poll(async () => eScalar(await eWidgetRows(page, id)), { timeout: 20_000 })
@@ -2555,7 +2555,7 @@ test('(canvas mechanics) M23 Visual filter operators', async () => {
     await expect(page.locator('#btnUnbindFilterValue-0'), 'the chip is gone').toHaveCount(0);
     await expect(page.locator('#inputFilterValue-0'), 'a typed value is asked for again').toHaveValue('');
     await page.locator('#inputFilterValue-0').fill('marketplace');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await expect
       .poll(async () => eScalar(await eWidgetRows(page, id)), { timeout: 20_000 })
       .toBe(orders.filter((r) => r.channel === 'marketplace').length);
@@ -2604,7 +2604,7 @@ test('(canvas mechanics) M24 AI help prompt builders', async () => {
     await goToVisualTab(page);
     await addGroupBy(page, 'channel');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'chart');
     await setChartType(page, 'bar');
     await page.locator('#btnDisplayTab').click();
@@ -2658,7 +2658,7 @@ test('(canvas mechanics) M27 Pastel and Mono palettes', async () => {
     const id = await eNewVisualWidget(page, 'orders');
     await addGroupBy(page, 'channel');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'chart');
     await setChartType(page, 'bar');
     const defaultColour = await eFirstDatasetColour(page, id);
@@ -2760,14 +2760,14 @@ test('(canvas mechanics) M30 Sort direction', async () => {
     const id = await eNewVisualWidget(page, 'orders');
     await setVisualLimit(page, 5);
     await addVisualSort(page, 0, 'total_amount', 'ASC');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
 
     // + ascending starts at the lowest amount, descending at the highest.
     await expect
       .poll(async () => Number((await eWidgetRows(page, id))[0].total_amount), { timeout: 20_000 })
       .toBeCloseTo(lowest, 2);
     await page.locator('#selectSortDir-0').selectOption('DESC');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await expect
       .poll(async () => Number((await eWidgetRows(page, id))[0].total_amount), { timeout: 20_000 })
       .toBeCloseTo(highest, 2);
@@ -2776,7 +2776,7 @@ test('(canvas mechanics) M30 Sort direction', async () => {
     await page.locator('#btnToggleVisualSql').click();
     await expect(page.locator('#preVisualSql')).toContainText(/ORDER BY .*DESC/);
     await page.locator('#btnRemoveSort-0').click();
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await expect(page.locator('#preVisualSql')).not.toContainText('ORDER BY');
     await expect
       .poll(async () => Number((await eWidgetRows(page, id))[0].total_amount), { timeout: 20_000 })
@@ -2791,7 +2791,7 @@ test('(canvas mechanics) M31 MIN, MAX and AVG', async () => {
     const amounts = frozenRows('orders').map((r) => Number(r.total_amount));
     const id = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'MIN', 'total_amount');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
 
     // + each aggregation of total_amount equals its truth.
     expect(await eAggregateOf(page, id, 'MIN')).toBeCloseTo(Math.min(...amounts), 2);
@@ -2800,7 +2800,7 @@ test('(canvas mechanics) M31 MIN, MAX and AVG', async () => {
 
     // − AVG over a filter nothing passes is empty, never NaN.
     await addVisualFilter(page, 0, 'total_amount', 'greater_than', '1000000000');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await expect
       .poll(async () => (await eWidgetText(page, id)).includes('NaN'), { timeout: 10_000 })
       .toBe(false);
@@ -3618,18 +3618,18 @@ test('(canvas mechanics) M46 Remove aggregation, filter and computed rows', asyn
     const agg = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await addAggregation(page, 1, 'SUM', 'total_amount');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4RowsWhere(page, agg, (r) => Object.keys(r[0]).length === 2, 'two aggregates answer in two columns');
     await page.locator('#btnRemoveAgg-1').click();
     await expect(page.locator('#selectAggFunc-1'), 'the second aggregation row is gone').toHaveCount(0);
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     const one = await g4RowsWhere(page, agg, (r) => Object.keys(r[0]).length === 1, 'one aggregate answers in one column');
     expect(eScalar(one), 'the remaining aggregation still counts every order').toBe(orders.length);
 
     // − removing the last aggregation hands back the table's own rows.
     await page.locator('#btnRemoveAgg-0').click();
     await expect(page.locator('#selectAggFunc-0'), 'no aggregation row is left').toHaveCount(0);
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4RowsWhere(page, agg, (r) => 'total_amount' in r[0] && 'order_id' in r[0], 'the table answers with its own columns');
 
     // + a filter row: removing the first leaves the second, which moves up to position 0.
@@ -3637,39 +3637,39 @@ test('(canvas mechanics) M46 Remove aggregation, filter and computed rows', asyn
     await addVisualFilter(page, 0, 'channel', 'equals', 'web');
     await addVisualFilter(page, 1, 'status', 'equals', 'completed');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, flt,
       orders.filter((r) => r.channel === 'web' && r.status === 'completed').length, 'both filters narrow the count');
     await page.locator('#btnRemoveFilter-0').click();
     await expect(page.locator('#selectFilterCol-1'), 'one filter row is left').toHaveCount(0);
     await expect(page.locator('#selectFilterCol-0'), 'the second filter moved up').toHaveValue('status');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, flt, orders.filter((r) => r.status === 'completed').length, 'only the status filter narrows the count');
 
     // − removing the last filter counts every order again.
     await page.locator('#btnRemoveFilter-0').click();
     await expect(page.locator('#selectFilterCol-0'), 'no filter row is left').toHaveCount(0);
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, flt, orders.length, 'no filter counts every order');
 
     // + a computed column: it is in the answer, and removing the first leaves the second.
     const cmp = await eNewVisualWidget(page, 'orders');
     await addComputedColumn(page, 0, 'double_amount', 'total_amount', '*', '2');
     await addComputedColumn(page, 1, 'half_amount', 'total_amount', '/', '2');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     const both = await g4RowsWhere(page, cmp, (r) => 'double_amount' in r[0] && 'half_amount' in r[0], 'both computed columns are answered');
     expect(Number(both[0].double_amount)).toBeCloseTo(2 * Number(both[0].total_amount), 0);
     expect(Number(both[0].half_amount)).toBeCloseTo(Number(both[0].total_amount) / 2, 0);
     await page.locator('#btnRemoveComputed-0').click();
     await expect(page.locator('#inputComputedName-1'), 'one computed row is left').toHaveCount(0);
     await expect(page.locator('#inputComputedName-0'), 'the second computed column moved up').toHaveValue('half_amount');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4RowsWhere(page, cmp, (r) => !('double_amount' in r[0]) && 'half_amount' in r[0], 'the removed column left the answer');
 
     // − removing the last computed column leaves the table's own columns only.
     await page.locator('#btnRemoveComputed-0').click();
     await expect(page.locator('#inputComputedName-0'), 'no computed row is left').toHaveCount(0);
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4RowsWhere(page, cmp, (r) => !('half_amount' in r[0]) && 'total_amount' in r[0], 'only the table columns remain');
   });
 });
@@ -3702,7 +3702,7 @@ test('(canvas mechanics) M47 Unbind a between filter', async () => {
     await bindVisualFilterToParam(page, 0, 'since');
     await bindVisualFilterToParam(page, 0, 'until', 'valueTo');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await expect(page.locator('#btnUnbindFilterBetween-0'), 'the lower end is bound to ${since}').toBeVisible();
     await expect(page.locator('#btnUnbindFilterBetweenTo-0'), 'the upper end is bound to ${until}').toBeVisible();
     await g4ScalarIs(page, id, 0, 'a range that starts in 2099 holds no order');
@@ -3713,7 +3713,7 @@ test('(canvas mechanics) M47 Unbind a between filter', async () => {
     await expect(page.locator('#btnUnbindFilterBetweenTo-0'), 'the upper end is still bound').toBeVisible();
     await expect(page.locator('#inputFilterValue-0'), 'a typed date is asked for').toHaveValue('');
     await page.locator('#inputFilterValue-0').fill('2000-01-01');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, id, orders.length, 'from the typed date to the bound end holds every order');
 
     // + the upper end unbound too: the typed date, not the bound one, now decides.
@@ -3721,12 +3721,12 @@ test('(canvas mechanics) M47 Unbind a between filter', async () => {
     await expect(page.locator('#btnUnbindFilterBetweenTo-0'), 'the upper chip is gone').toHaveCount(0);
     await expect(page.locator('#inputFilterValueTo-0'), 'a typed date is asked for').toHaveValue('');
     await page.locator('#inputFilterValueTo-0').fill('2000-01-02');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, id, 0, 'a range of two days in 2000 holds no order');
 
     // − typing a wide range again counts every order, and no chip comes back.
     await page.locator('#inputFilterValueTo-0').fill('2099-12-31');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, id, orders.length, 'a typed wide range holds every order');
     await expect(page.locator('#btnUnbindFilterBetween-0')).toHaveCount(0);
     await expect(page.locator('#btnUnbindFilterBetweenTo-0')).toHaveCount(0);
@@ -3744,7 +3744,7 @@ test('(canvas mechanics) M48 Numeric group-by bins', async () => {
     const id = await eNewVisualWidget(page, 'orders');
     await addGroupBy(page, 'total_amount');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
 
     // − not binned, every distinct amount is its own group (up to the limit).
     expect(distinctAmounts, 'the amounts are more distinct than the limit lets through').toBeGreaterThan(queryLimit);
@@ -3753,7 +3753,7 @@ test('(canvas mechanics) M48 Numeric group-by bins', async () => {
 
     // + 10 bins: a handful of groups that still add up to every order.
     await page.locator('#selectNumericBin-total_amount').selectOption('10');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     // ten groups of a number and a count are drawn as a chart, and a chart keeps no rows to read: look at the table
     await switchToWidget(page, 'tabulator');
     const binned = await g4RowsWhere(page, id, (r) => r.length > 1 && r.length <= 11, 'ten bins answer in at most eleven groups');
@@ -3762,7 +3762,7 @@ test('(canvas mechanics) M48 Numeric group-by bins', async () => {
 
     // − Don't bin goes back to a group per amount.
     await page.locator('#selectNumericBin-total_amount').selectOption('none');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await expect(g4RowCount(page)).toContainText(`${queryLimit} rows returned`);
 
     // − a column that is not numeric offers no bins.
@@ -3794,13 +3794,13 @@ test('(canvas mechanics) M49 Pick a table or a cube, and bind a cube to a dashbo
     await pickVisualTable(page, 'products');
     await expect(page.locator('#btnPickTableOrCube'), 'the picker names the table').toContainText('products');
     await addAggregation(page, 0, 'COUNT', 'product_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, id, products.length, 'the products are counted');
 
     // + the picker moves the widget to a cube.
     await pickVisualCube(page, 'dd-sales');
     await expect(page.locator('#btnPickTableOrCube'), 'the picker names the cube').toContainText('(cube)');
-    await applyCubeSelection(page, { dimensions: ['Channel'], measures: ['Revenue'] });
+    await askCube(page, { dimensions: ['Channel'], measures: ['Revenue'] });
     await expect(g4RowCount(page), 'the cube answers a row per channel').toContainText(`${channels} rows returned`, { timeout: 30_000 });
 
     // + a bound member narrows the cube to the dashboard filter's value.
@@ -3852,7 +3852,7 @@ test('(canvas mechanics) M51 Chart stacked bars and bubble size', async () => {
     await addGroupBy(page, 'channel');
     await addGroupBy(page, 'status');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'chart');
     await setChartType(page, 'bar');
     await page.locator('#btnDisplayTab').click();
@@ -3872,7 +3872,7 @@ test('(canvas mechanics) M51 Chart stacked bars and bubble size', async () => {
     // − with no second dimension there is nothing to stack, and no choice is offered.
     await page.locator('#btnDataTab').click();
     await page.locator('#btnRemoveGroupBy-status').click();
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await page.locator('#btnDisplayTab').click();
     await expect(page.locator('#btnChartStacked-on')).toHaveCount(0);
     await expect(page.locator('#btnChartStacked-off')).toHaveCount(0);
@@ -3884,7 +3884,7 @@ test('(canvas mechanics) M51 Chart stacked bars and bubble size', async () => {
     await addGroupBy(page, 'channel');
     await addAggregation(page, 0, 'SUM', 'total_amount');
     await addAggregation(page, 1, 'SUM', 'tax_amount');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'chart');
     await setChartType(page, 'bubble');
     await page.locator('#btnDisplayTab').click();
@@ -3921,7 +3921,7 @@ test('(canvas mechanics) M52 Sankey colour palette', async () => {
     await addGroupBy(page, 'channel');
     await addGroupBy(page, 'status');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'sankey');
     await setSankeyConfig(page, { source: 'channel', target: 'status' });
     await expect.poll(() => g4SankeyColour(page, id), { timeout: 20_000 }).toBe('#509ee3');
@@ -4151,14 +4151,14 @@ test('(canvas mechanics) M56 A slicer filters every widget built on its table', 
     // carries neither. Each answers for the whole table here, which is what the slicers then change.
     const kpi = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'value');
     await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
 
     const chart = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await addGroupBy(page, 'channel');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'chart');
     await setChartType(page, 'bar');
     await cWaitChart(page, chart, (s) => cSame([...new Set(s.labels)], pChannels), 'a bar per channel');
@@ -4264,7 +4264,7 @@ test('(canvas mechanics) M57 The same slicers on the published dashboard, and a 
 
       const kpi = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
 
@@ -4418,7 +4418,7 @@ test('(canvas mechanics) M58 Clicks that filter the dashboard, in the Canvas and
       // there is no slicer anywhere on this dashboard: a click is the only way to select here.
       const kpi = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
 
@@ -4430,7 +4430,7 @@ test('(canvas mechanics) M58 Clicks that filter the dashboard, in the Canvas and
       const chart = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'chart');
       await setChartType(page, 'bar');
       await cWaitChart(page, chart, (s) => cSame([...new Set(s.labels)], pChannels), 'a bar per channel');
@@ -4539,7 +4539,7 @@ async function oneKpiCanvas(page: Page, name: string): Promise<string> {
   const canvasId = canvasIdOf(page);
   const kpi = await eNewVisualWidget(page, 'orders');
   await addAggregation(page, 0, 'COUNT', 'order_id');
-  await runVisualQuery(page);
+  await waitForAnswer(page);
   await switchToWidget(page, 'value');
   await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
   return canvasId;
@@ -4636,7 +4636,7 @@ test('(canvas mechanics) M60 Going back to Visual asks before it drops a hand-wr
     await addTableToCanvas(page, 'dash_demo.orders');
     await addGroupBy(page, 'channel');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await expect(dRowCount(page), 'the visual query has a row per channel')
       .toContainText(`${D_ORDER_CHANNELS} rows returned`, { timeout: 30_000 });
     const sqlEditor = page.locator('#sqlEditorInput');
@@ -4698,7 +4698,7 @@ test('(canvas mechanics) M61 What the author puts before and after a number, in 
     // sign no format writes, and a unit after the number.
     const money = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'value');
     await g4ScalarIs(page, money, pOrders.length, 'the KPI counts every order');
     await clickDisplayTab(page);
@@ -4716,7 +4716,7 @@ test('(canvas mechanics) M61 What the author puts before and after a number, in 
     await clickDataTab(page);
     const unit = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'value');
     await clickDisplayTab(page);
     await page.locator('#selectValueFormat').selectOption('number');
@@ -4777,7 +4777,7 @@ test('(canvas mechanics) M62 The colours an author picks for a chart, in the Can
     const bars = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await addGroupBy(page, 'channel');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'chart');
     await setChartType(page, 'bar');
     const houseColours = await pChartColors(page, bars);
@@ -4794,7 +4794,7 @@ test('(canvas mechanics) M62 The colours an author picks for a chart, in the Can
     const pie = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await addGroupBy(page, 'channel');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'chart');
     await setChartType(page, 'pie');
     await clickDisplayTab(page);
@@ -4883,7 +4883,7 @@ test('(canvas mechanics) M64 A combo chart names its series, draws each as bars 
     await addGroupBy(page, 'channel');
     await addAggregation(page, 0, 'SUM', 'total_amount');
     await addAggregation(page, 1, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'chart');
     await setChartType(page, 'combo');
     await clickDisplayTab(page);
@@ -4978,7 +4978,7 @@ test('(canvas mechanics) M65 The filter form names a filter, and writes its valu
   await withFreshCanvas(page, 'E2E mech M65 Filter form', async (canvasId) => {
     await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
 
     await page.locator('#btnConfigureFilters').click();
     await page.locator('#btnAddParameter').waitFor({ state: 'visible', timeout: 5_000 });
@@ -5096,13 +5096,13 @@ test('(canvas mechanics) M66 A relative date filter counts from the data\'s toda
     const kpi = await eNewVisualWidget(page, 'orders');
     await addVisualFilter(page, 0, 'order_ts', 'last_n_days', '7');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'value');
     await g4ScalarIs(page, kpi, lastWeek, 'the last 7 days end on the data\'s today');
 
     // + a period: this month is the data's month.
     await page.locator('#selectFilterOp-0').selectOption('this_month');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, kpi, september, 'this month is the data\'s month');
 
     // + published, the same day: the SQL written for the page counts from it too.
@@ -5137,7 +5137,7 @@ test('(canvas mechanics) M67 Need another table? A cube carries the joins and th
     await expect(page.locator('#hintUseCube')).toHaveCount(0);
 
     // + On-Time % per carrier: a measure made of two others, answered as the frozen rows answer it.
-    await applyCubeSelection(page, { dimensions: ['Carrier'], measures: ['Delivered', 'Late', 'OnTimePct'] });
+    await askCube(page, { dimensions: ['Carrier'], measures: ['Delivered', 'Late', 'OnTimePct'] });
     // A dimension and measures make the widget a chart by itself; the rows are read off a table.
     await switchToWidget(page, 'tabulator');
     const byCarrier = await g4RowsWhere(page, id,
@@ -5153,7 +5153,7 @@ test('(canvas mechanics) M67 Need another table? A cube carries the joins and th
     }
 
     // + Return Rate by the customer's segment: the cube joins the customers, the Visual tab never does.
-    await applyCubeSelection(page, { dimensions: ['Segment'], measures: ['ReturnRatePct'] });
+    await askCube(page, { dimensions: ['Segment'], measures: ['ReturnRatePct'] });
     await switchToWidget(page, 'tabulator');
     const bySegment = await g4RowsWhere(page, id,
       (rows) => rows.length === segments.length && rows.every((r) => 'ReturnRatePct' in r), 'one row per segment');
@@ -5187,7 +5187,7 @@ test('(canvas mechanics) M68 Count where and Sum where sit beside the plain aggr
     await page.locator('#selectAggWhereCol-2').selectOption('status');
     await page.locator('#inputAggWhereValue-2').fill('completed');
     await addGroupBy(page, 'channel');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'tabulator');
 
     const rows = await g4RowsWhere(page, id,
@@ -5207,7 +5207,7 @@ test('(canvas mechanics) M68 Count where and Sum where sit beside the plain aggr
 
     // − the condition is the aggregate's own: without it the sum takes every order again.
     await page.locator('#btnRemoveAggWhere-2').click();
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4RowsWhere(page, id,
       (r) => r.length === channels.length && r.every((x) => 'total_amount_sum' in x && Math.abs(Number(x.total_amount_sum)
         - orders.filter((o) => o.channel === x.channel).reduce((sum, o) => sum + Number(o.total_amount), 0)) < 0.01),
@@ -5241,7 +5241,7 @@ test('(canvas mechanics) M69 A formula column: a condition, days between two dat
     await addAggregation(page, 0, 'SUM', 'returned_money');
     await addAggregation(page, 1, 'MAX', 'days_late');
     await addGroupBy(page, 'channel');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'tabulator');
 
     const rows = await g4RowsWhere(page, id,
@@ -5264,7 +5264,7 @@ test('(canvas mechanics) M69 A formula column: a condition, days between two dat
     await page.locator('#inputComputedFormula-0').fill("CONCAT(channel, ' / ', device)");
     await addAggregation(page, 0, 'COUNT', '*');
     await addGroupBy(page, 'route');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'tabulator');
     const routes = new Map<string, number>();
     for (const o of orders) routes.set(`${o.channel} / ${o.device}`, (routes.get(`${o.channel} / ${o.device}`) ?? 0) + 1);
@@ -5291,7 +5291,7 @@ test('(canvas mechanics) M70 A cube answer sorted and cut to its first rows by c
 
     const id = await eNewVisualWidget(page, 'orders');
     await pickVisualCube(page, 'dd-delivery');
-    await applyCubeSelection(page, { dimensions: ['Carrier'], measures: ['Orders'] });
+    await askCube(page, { dimensions: ['Carrier'], measures: ['Orders'] });
     await switchToWidget(page, 'tabulator');
     await g4RowsWhere(page, id, (r) => r.length === perCarrier.size, 'one row per carrier');
 
@@ -5430,7 +5430,7 @@ test('(canvas mechanics) M72 A filter compares two columns, and two filter rows 
     await page.locator('#btnFilterValueColumn-0').click();
     await page.locator('#selectFilterValueColumn-0').selectOption('promised_date');
     await addAggregation(page, 0, 'COUNT', '*');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, id, late, 'the orders delivered after their promised day');
 
     // − back to a value: the column picker goes and the value box is back.
@@ -5444,13 +5444,13 @@ test('(canvas mechanics) M72 A filter compares two columns, and two filter rows 
     await addVisualFilter(page, 1, 'status', 'equals', s2);
     await addVisualFilter(page, 2, 'channel', 'equals', 'web');
     await expect(page.locator('#btnFilterJoin-1'), 'rows are joined by and until one is switched').toHaveText('and');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, id, 0, 'one order cannot have two statuses');
 
     // + the second row joined by or: (s1 OR s2) AND web.
     await page.locator('#btnFilterJoin-1').click();
     await expect(page.locator('#btnFilterJoin-1')).toHaveText('or');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, id,
       orders.filter((o) => (o.status === s1 || o.status === s2) && o.channel === 'web').length,
       `the ${s1} or ${s2} orders of the web channel`);
@@ -5458,7 +5458,7 @@ test('(canvas mechanics) M72 A filter compares two columns, and two filter rows 
     // − matching any filter joins every row with OR already: no join to choose.
     await page.locator('#selectFilterMatch').selectOption('any');
     await expect(page.locator('#btnFilterJoin-1')).toHaveCount(0);
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, id,
       orders.filter((o) => o.status === s1 || o.status === s2 || o.channel === 'web').length,
       'any of the three');
@@ -5479,7 +5479,7 @@ test('(canvas mechanics) M73 Quick calcs: the change from the month before, and 
     await addGroupBy(page, 'order_ts');
     await setTimeBucket(page, 'order_ts', 'month');
     await page.locator('#selectQuickCalc-0').selectOption('change');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'tabulator');
     const rows = await g4RowsWhere(page, id,
       (r) => r.length === sums.length && r.every((x) => 'total_amount_sum_change' in x), 'one row per month, with its change');
@@ -5498,7 +5498,7 @@ test('(canvas mechanics) M73 Quick calcs: the change from the month before, and 
     await addGroupBy(page, 'channel');
     await expect(page.locator('#selectQuickCalc-0 option[value="change"]'), 'a change needs a time bucket').toHaveCount(0);
     await page.locator('#selectQuickCalc-0').selectOption('rank');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'tabulator');
     const ranked = await g4RowsWhere(page, rid,
       (r) => r.length === perChannel.size && r.every((x) => 'count_rank' in x), 'one row per channel, with its rank');
@@ -5553,7 +5553,7 @@ test('(canvas mechanics) M74 A limit bound to a dashboard filter, a filter row s
     await page.locator('#selectBindLimit').selectOption('topN');
     await expect(page.locator('#chipLimitParam'), 'the limit is bound to ${topN}').toBeVisible();
     await expect(page.locator('#inputLimit'), 'no typed limit while bound').toHaveCount(0);
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'tabulator');
     const kept = orders.filter((o) => o.status !== 'returned');
     let rows = await g4RowsWhere(page, id, (r) => r.length === 2, 'two channels');
@@ -5605,7 +5605,7 @@ test('(canvas mechanics) M75 Chart axis min and max', async () => {
       const id = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'chart');
       await setChartType(page, 'bar');
       await page.locator('#btnDisplayTab').click();
@@ -5709,7 +5709,7 @@ test('(canvas mechanics) M76 A date range: one control, two dates, presets from 
       await bindVisualFilterToParam(page, 0, 'dateFrom');
       await bindVisualFilterToParam(page, 0, 'dateTo', 'valueTo');
       await addAggregation(page, 0, 'COUNT', 'order_id');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, between('2026-01-02', '2026-09-30'), 'the defaults: 2 January to the data\'s today');
 
@@ -5804,7 +5804,7 @@ test('(canvas mechanics) M77 Cascading filters: a city list that follows the cou
       await addVisualFilter(page, 0, 'city', 'equals');
       await bindVisualFilterToParam(page, 0, 'city');
       await addAggregation(page, 0, 'COUNT', 'city_id');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, 1, 'Berlin');
 
@@ -5869,7 +5869,7 @@ test('(canvas mechanics) M78 A long select can be searched; Apply and Reset on t
       await addVisualFilter(page, 0, 'city', 'equals');
       await bindVisualFilterToParam(page, 0, 'city');
       await addAggregation(page, 0, 'COUNT', 'city_id');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, 1, 'Lyon');
 
@@ -5922,12 +5922,12 @@ test('(canvas mechanics) M79 The menu on a published tile: CSV, PNG, maximise, r
       await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'chart');
       await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'tabulator');
       // The published tiles carry the component ids the export gives the widgets.
       let ids: Record<string, string[]> = {};
@@ -6014,12 +6014,12 @@ test('(canvas mechanics) M80 On a phone the published dashboard is one column', 
       await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'chart');
       await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'tabulator');
       await layoutWidgetsByDrag(page, [{ x: 0, y: 0, w: 6, h: 4 }, { x: 6, y: 0, w: 6, h: 4 }]);
       const published = await publishDashboard(page);
@@ -6091,13 +6091,13 @@ test('(canvas mechanics) M81 A click on a bar or a table row opens the rows behi
       await addVisualFilter(page, 0, 'city', 'not_equals', 'Berlin');
       await addAggregation(page, 0, 'COUNT', 'city_id');
       await addGroupBy(page, 'country_code');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'chart');
       const tableW = await eNewVisualWidget(page, 'geo_cities');
       await addVisualFilter(page, 0, 'city', 'not_equals', 'Berlin');
       await addAggregation(page, 0, 'COUNT', 'city_id');
       await addGroupBy(page, 'country_code');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'tabulator');
 
       // + Canvas: the bar DE opens the German rows, under the widget's own filter.
@@ -6158,7 +6158,7 @@ test('(canvas mechanics) M82 Dashboard settings: refresh every N minutes; a page
       await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'tabulator');
 
       // + the settings dialog: minutes, a whole number from 1 up, or nothing for never.
@@ -6240,12 +6240,12 @@ test('(canvas mechanics) M83 A click still filters after Apply and after a tile\
 `);
       await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'value');
       await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'chart');
       await setChartType(page, 'bar');
       await setClicksFilter(page, 'chart', true);
@@ -6297,12 +6297,12 @@ test('(canvas mechanics) M84 A title and a subtitle over a widget, in the Canvas
       // A KPI left as it is, and a bar chart of the orders per channel that gets a title.
       const kpi = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'value');
       const chart = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'chart');
       await setChartType(page, 'bar');
 
@@ -6361,7 +6361,7 @@ test('(canvas mechanics) M85 Data labels on the bars, in the Canvas and publishe
       const chart = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'chart');
       await setChartType(page, 'bar');
       await cWaitChart(page, chart, (s) => cSame([...new Set(s.labels)], pChannels), 'a bar per channel');
@@ -6421,7 +6421,7 @@ test('(canvas mechanics) M86 Stacked areas, and bars stacked to 100%, in the Can
       await addGroupBy(page, 'channel');
       await addGroupBy(page, 'status');
       await addAggregation(page, 0, 'COUNT', 'order_id');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'chart');
 
       // + an area chart stacks, as it always did, and can now be told not to.
@@ -6484,7 +6484,7 @@ test('(canvas mechanics) M87 A chart written in a number format, in the Canvas a
       const chart = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'chart');
       await setChartType(page, 'bar');
       await cWaitChart(page, chart, (s) => cSame([...new Set(s.labels)], pChannels), 'a bar per channel');
@@ -6543,7 +6543,7 @@ test('(canvas mechanics) M88 Tables: a line of totals, search, dragged columns, 
       const table = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'tabulator');
       await pWaitRows(page, table, (rows) => rows.length === pChannels.length, 'a row per channel');
       const canvasTable = page.locator(`[id="widgetViz-${table}"]`);
@@ -6657,7 +6657,7 @@ test('(canvas mechanics) M89 The top N bars and one "Other", in the Canvas and p
       const chart = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'chart');
       await setChartType(page, 'bar');
       await cWaitChart(page, chart, (s) => cSame([...new Set(s.labels)], pChannels), 'a bar per channel');
@@ -6698,7 +6698,7 @@ test('(canvas mechanics) M90 The words a widget says when its query answers no r
       // A KPI that has rows, and a table whose query answers none; both are given the same words.
       const kpi = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
       await page.locator('#btnDisplayTab').click();
@@ -6745,7 +6745,7 @@ test('(canvas mechanics) M91 One colour set for every chart of a dashboard, in t
     const plain = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await addGroupBy(page, 'channel');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'chart');
     await setChartType(page, 'bar');
     const houseColour = (await pChartColors(page, plain))[0];
@@ -6754,7 +6754,7 @@ test('(canvas mechanics) M91 One colour set for every chart of a dashboard, in t
     const own = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await addGroupBy(page, 'channel');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'chart');
     await setChartType(page, 'bar');
     await clickDisplayTab(page);
@@ -6814,7 +6814,7 @@ test('(canvas mechanics) M92 A filter value picked from the column\'s own values
     await pick.selectOption(channels[0]);
     await expect(box, 'the picked value is in the box').toHaveValue(channels[0]);
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, id, ofChannels(channels[0]), 'the picked value filters');
 
     // + "in": each pick adds to the list.
@@ -6822,12 +6822,12 @@ test('(canvas mechanics) M92 A filter value picked from the column\'s own values
     await pick.selectOption(channels[1]);
     await pick.selectOption(channels[1]);
     await expect(box, 'a value is in the list once').toHaveValue(`${channels[0]}, ${channels[1]}`);
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, id, ofChannels(channels[0], channels[1]), 'two picks, two channels');
 
     // + typing still works.
     await box.fill(channels[2]);
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, id, ofChannels(channels[2]), 'a typed value still filters');
 
     // A date column: no list of values, a calendar instead, whose day goes into the box. The days
@@ -6839,10 +6839,10 @@ test('(canvas mechanics) M92 A filter value picked from the column\'s own values
     await page.locator('#inputFilterDatePick-0').fill('2000-01-01');
     await expect(page.locator('#inputFilterValue-0'), 'the picked day is in the box').toHaveValue('2000-01-01');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, day, promised, 'every order is promised on or after 2000');
     await page.locator('#inputFilterDatePick-0').fill('2100-01-01');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, day, 0, 'none is promised on or after 2100');
 
     // + between: a calendar beside each box.
@@ -6850,7 +6850,7 @@ test('(canvas mechanics) M92 A filter value picked from the column\'s own values
     await page.locator('#inputFilterDatePick-0').fill('2000-01-01');
     await page.locator('#inputFilterDatePickTo-0').fill('2100-01-01');
     await expect(page.locator('#inputFilterValueTo-0'), 'the second day is in the second box').toHaveValue('2100-01-01');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, day, promised, 'every order is promised between 2000 and 2100');
   });
 });
@@ -6869,7 +6869,7 @@ test('(canvas mechanics) M93 The median, and a moving average next to the runnin
     const med = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'MEDIAN', 'total_amount');
     await addGroupBy(page, 'channel');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     // Grouped, the widget draws itself as a chart; the rows are read off a table.
     await switchToWidget(page, 'tabulator');
     const channels = [...new Set(orders.map((o) => o.channel))];
@@ -6890,7 +6890,7 @@ test('(canvas mechanics) M93 The median, and a moving average next to the runnin
     await addGroupBy(page, 'order_ts');
     await setTimeBucket(page, 'order_ts', 'month');
     await page.locator('#checkMovingAverage-1').check();
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'tabulator');
     const months = (await g4RowsWhere(page, mov, (r) => r.length > 3 && 'total_amount_sum_moving' in r[0],
       'a moving average per month'))
@@ -6925,7 +6925,7 @@ test('(canvas mechanics) M94 More filter operators: does not contain, today, yes
     const kpi = await eNewVisualWidget(page, 'orders');
     await addVisualFilter(page, 0, 'channel', 'not_contains', 'WEB');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     const withoutWeb = pCount((r) => !r.channel.toLowerCase().includes('web'));
     expect(withoutWeb, 'some orders are not web ones').toBeGreaterThan(0);
     await g4ScalarIs(page, kpi, withoutWeb, 'does not contain, whatever the case');
@@ -6943,7 +6943,7 @@ test('(canvas mechanics) M94 More filter operators: does not contain, today, yes
     ];
     for (const [operator, inPeriod] of periods) {
       await page.locator('#selectFilterOp-0').selectOption(operator);
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await g4ScalarIs(page, kpi, pCount((r) => inPeriod(day(r))), `${operator} counts from the data's today`);
     }
     expect(pCount((r) => day(r) >= '2026-04-01' && day(r) < '2026-07-01'), 'the previous quarter has orders').toBeGreaterThan(0);
@@ -6965,7 +6965,7 @@ test('(canvas mechanics) M95 Duplicate a widget; duplicate, rename and search ca
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
       await addVisualSort(page, 0, 'channel');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'tabulator');
       await clickDisplayTab(page);
       await page.locator('#inputWidgetTitle').fill('Orders by channel');
@@ -7194,13 +7194,13 @@ test('(canvas mechanics) M98 Text filters contains and ends with; the relative d
     const kpi = await eNewVisualWidget(page, 'orders');
     await addVisualFilter(page, 0, 'channel', 'contains', 'APP');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     // SELECT count(*) FROM dash_demo.orders WHERE lower(channel) LIKE '%app%'  -> 4932
     await g4ScalarIs(page, kpi, pCount((r) => r.channel.toLowerCase().includes('app')), 'contains, whatever the case');
 
     // + an underscore typed is an underscore, not LIKE's "any one character" (that would be all 24000).
     await page.locator('#inputFilterValue-0').fill('_');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     // ... WHERE lower(channel) LIKE '%!_%' ESCAPE '!'  -> 7108 (mobile_app + sales_rep)
     const withUnderscore = pCount((r) => r.channel.includes('_'));
     expect(withUnderscore, 'some channels hold an underscore, not all').toBeLessThan(pCount(() => true));
@@ -7208,27 +7208,27 @@ test('(canvas mechanics) M98 Text filters contains and ends with; the relative d
 
     // − a percent sign typed is a percent sign: no channel holds one.
     await page.locator('#inputFilterValue-0').fill('%');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     // ... WHERE lower(channel) LIKE '%!%%' ESCAPE '!'  -> 0
     await g4ScalarIs(page, kpi, 0, 'contains % matches nothing');
 
     // + ends with, whatever the case.
     await page.locator('#selectFilterOp-0').selectOption('ends_with');
     await page.locator('#inputFilterValue-0').fill('EB');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     // ... WHERE lower(channel) LIKE '%eb' ESCAPE '!'  -> 13169 (web)
     await g4ScalarIs(page, kpi, pCount((r) => r.channel.toLowerCase().endsWith('eb')), 'ends with, whatever the case');
 
     // − the start of a value is not its end: "mobile" begins mobile_app and ends nothing.
     await page.locator('#inputFilterValue-0').fill('mobile');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     // ... WHERE lower(channel) LIKE '%mobile' ESCAPE '!'  -> 0
     expect(pCount((r) => r.channel.startsWith('mobile')), 'mobile begins some channel').toBeGreaterThan(0);
     await g4ScalarIs(page, kpi, pCount((r) => r.channel.toLowerCase().endsWith('mobile')), 'ends with mobile matches nothing');
 
     // − the filter taken away: every order again.
     await page.locator('#btnRemoveFilter-0').click();
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     // SELECT count(*) FROM dash_demo.orders  -> 24000
     await g4ScalarIs(page, kpi, pCount(() => true), 'no filter, every order');
 
@@ -7239,19 +7239,19 @@ test('(canvas mechanics) M98 Text filters contains and ends with; the relative d
 
     // + the last 2 weeks: the 14 days that end on the data's today.
     await addVisualFilter(page, 0, 'order_ts', 'last_n_weeks', '2');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     // ... WHERE order_ts >= DATE '2026-09-17' AND order_ts < DATE '2026-10-01'  -> 451
     await g4ScalarIs(page, kpi, between('2026-09-17', '2026-09-30'), 'the last 2 weeks end on the data\'s today');
 
     // − a count that is not a whole number asks nothing: the filter is left out, every order is counted.
     await page.locator('#inputFilterValue-0').fill('1.5');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await g4ScalarIs(page, kpi, pCount(() => true), '1.5 weeks is not a period');
 
     // + the last 2 months: from the day after 2026-07-30 to the data's today.
     await page.locator('#selectFilterOp-0').selectOption('last_n_months');
     await page.locator('#inputFilterValue-0').fill('2');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     // ... WHERE order_ts >= DATE '2026-07-31' AND order_ts < DATE '2026-10-01'  -> 1516
     await g4ScalarIs(page, kpi, between('2026-07-31', '2026-09-30'), 'the last 2 months end on the data\'s today');
 
@@ -7267,7 +7267,7 @@ test('(canvas mechanics) M98 Text filters contains and ends with; the relative d
     for (const [operator, from, to] of periods) {
       await page.locator('#selectFilterOp-0').selectOption(operator);
       await expect(page.locator('#inputFilterValue-0'), `${operator} takes no value`).toHaveCount(0);
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await g4ScalarIs(page, kpi, between(from, to), `${operator} counts from the data's today`);
     }
   });
@@ -7319,11 +7319,11 @@ test('(canvas mechanics) M99 Time buckets: day, quarter, year, day of week, hour
 
     // − Raw timestamp: a group per instant, so the query stops at its limit (inputLimit's default 500).
     const queryLimit = 500;
-    await setTimeBucket(page, 'order_ts', 'none');
-    await runVisualQuery(page);
+    await setTimeBucket(page, 'order_ts', '');
+    await waitForAnswer(page);
     expect(new Set(pOrders.map((r) => r.order_ts)).size, 'the instants are more than the limit lets through')
       .toBeGreaterThan(queryLimit);
-    await expect(page.locator('#selectTimeBucket-order_ts')).toHaveValue('none');
+    await expect(page.locator('#selectTimeBucket-order_ts')).toHaveValue('');
     await expect(g4RowCount(page)).toContainText(`${queryLimit} rows returned`);
 
     // + every bucket: one row per group, each with its orders, adding up to every order. The days
@@ -7331,7 +7331,7 @@ test('(canvas mechanics) M99 Time buckets: day, quarter, year, day of week, hour
     await setVisualLimit(page, 2000);
     for (const [bucket, want] of buckets) {
       await setTimeBucket(page, 'order_ts', bucket);
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       // a handful of groups is drawn as a chart, and a chart keeps no rows to read: look at the table
       await switchToWidget(page, 'tabulator');
       const groups = Object.keys(want).length;
@@ -7417,7 +7417,7 @@ test('(canvas mechanics) M100 A date range chosen in the filter form, and its hi
       await bindVisualFilterToParam(page, 0, 'order_date_from');
       await bindVisualFilterToParam(page, 0, 'order_date_to', 'valueTo');
       await addAggregation(page, 0, 'COUNT', 'order_id');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'value');
       // SELECT count(*) FROM dash_demo.orders WHERE order_ts >= DATE '2026-01-02' AND order_ts < DATE '2026-10-01'  -> 7230
       await g4ScalarIs(page, kpi, between('2026-01-02', '2026-09-30'), 'the defaults: 2 January to the data\'s today');
@@ -7625,7 +7625,7 @@ test('(canvas mechanics) M102 A scatter chart, in the Canvas and published', asy
       await addAggregation(page, 0, 'SUM', 'total_amount');
       await addAggregation(page, 1, 'SUM', 'shipping_fee');
       await addGroupBy(page, 'channel');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'chart');
       await setChartType(page, 'scatter');
 
@@ -7723,7 +7723,7 @@ test('(canvas mechanics) M103 Table highlights: a colour scale, below a value in
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addAggregation(page, 1, 'SUM', 'total_amount');
       await addGroupBy(page, 'channel');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'tabulator');
       await pWaitRows(page, table, (rows) => rows.length === pChannels.length, 'a row per channel');
       const canvasTable = page.locator(`[id="widgetViz-${table}"]`);
@@ -7830,7 +7830,7 @@ test('(canvas mechanics) M104 A number tile shows the value field the author pic
       const tile = await eNewVisualWidget(page, 'order_lines');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addAggregation(page, 1, 'SUM', 'qty');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'value');
       await clickDisplayTab(page);
       // A plain number, so what the tile writes is the value itself.
@@ -7997,7 +7997,7 @@ test('(canvas mechanics) M106 A slicer picking one value at a time, with its lab
       // A KPI of the orders, then a slicer on their channel: the slicer is the widget the panel shows.
       const kpi = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
       const slicer = await addSlicer(page, 'orders', 'channel');
@@ -8144,7 +8144,7 @@ test('(canvas mechanics) M107 A slicer\'s search box, height and code view', asy
   await withFreshCanvas(page, 'E2E mech M107 Slicer search height DSL', async (canvasId) => {
     const kpi = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
     await switchToWidget(page, 'value');
     await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
 
@@ -8294,14 +8294,14 @@ test('(canvas mechanics) M108 A table row and a map region filter the dashboard,
       // built in the Visual tab on the same table, so a click on either reaches the other and the KPI.
       const kpi = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
 
       const table = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'tabulator');
       await pWaitRows(page, table, (rows) => rows.length === pChannels.length, 'a row per channel');
       await setClicksFilter(page, 'table', true);
@@ -8309,7 +8309,7 @@ test('(canvas mechanics) M108 A table row and a map region filter the dashboard,
       const map = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'country_code');
-      await runVisualQuery(page);
+      await waitForAnswer(page);
       await switchToWidget(page, 'map');
       await setMapConfig(page, {
         type: 'region', region: 'world_countries', regionField: 'country_code', field: 'order_id_count',
@@ -8495,7 +8495,7 @@ test('(canvas mechanics) M110 A sales region draws a bar chart, not a US map', a
     const id = await getLastWidgetId(page);
     await addGroupBy(page, 'region');
     await addAggregation(page, 0, 'SUM', 'revenue_target');
-    await runVisualQuery(page);
+    await waitForAnswer(page);
 
     // + the widget the canvas picks on its own is a bar chart, one bar per region.
     const chart = await cWaitChart(page, id, (s) => cSame(s.labels, regions), 'a bar per sales region');

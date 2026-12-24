@@ -358,6 +358,17 @@ public abstract class ChartOptionsScript extends Script {
 		/** The column that says how large each bubble of a bubble chart is. */
 		public void bubbleSizeField(String column) { settings.put("bubbleSizeField", column); }
 
+		/** How the values that name the bars or the series are written, by column: {@code order_ts { dateUnit 'day-of-week' }} is Monday
+		 *  for a 1. */
+		public void columnFormats(Closure<?> body) {
+			Map<String, Object> formats = new LinkedHashMap<>();
+			body.setDelegate(new NestedMapDelegate(formats));
+			body.setResolveStrategy(Closure.DELEGATE_FIRST);
+			body.call();
+			columnFormats(formats);
+		}
+		public void columnFormats(Map<String, Object> formats) { settings.put("columnFormats", formats); }
+
 		/** Keeps a setting that is one of a few words; another word is left out, and said. */
 		private void oneOf(String key, String word, String... words) {
 			if (Arrays.asList(words).contains(word))

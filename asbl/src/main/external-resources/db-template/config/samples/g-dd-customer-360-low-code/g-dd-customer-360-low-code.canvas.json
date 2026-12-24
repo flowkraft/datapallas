@@ -245,11 +245,10 @@
             ],
             "groupBy": [],
             "sort": [],
-            "limit": 500,
             "groupByNumericBuckets": {},
             "groupByBuckets": {}
           },
-          "generatedSql": "SELECT CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"customer_id\" = ${customerId}\nLIMIT 500",
+          "generatedSql": "SELECT CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"customer_id\" = ${customerId}",
           "sql": "SELECT CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"customer_id\" = ${customerId}\nLIMIT 500",
           "executeVersion": 1
         },
@@ -320,11 +319,10 @@
             ],
             "groupBy": [],
             "sort": [],
-            "limit": 500,
             "groupByNumericBuckets": {},
             "groupByBuckets": {}
           },
-          "generatedSql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"invoices\"\nWHERE \"status\" IN ('open', 'overdue', 'partially_paid')\n  AND \"customer_id\" = ${customerId}\nLIMIT 500",
+          "generatedSql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"invoices\"\nWHERE \"status\" IN ('open', 'overdue', 'partially_paid')\n  AND \"customer_id\" = ${customerId}",
           "sql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"invoices\"\nWHERE \"status\" IN ('open', 'overdue', 'partially_paid')\n  AND \"customer_id\" = ${customerId}\nLIMIT 500",
           "executeVersion": 1
         },
@@ -393,11 +391,10 @@
             ],
             "groupBy": [],
             "sort": [],
-            "limit": 500,
             "groupByNumericBuckets": {},
             "groupByBuckets": {}
           },
-          "generatedSql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"support_tickets\"\nWHERE \"status\" <> 'closed'\n  AND \"customer_id\" = ${customerId}\nLIMIT 500",
+          "generatedSql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"support_tickets\"\nWHERE \"status\" <> 'closed'\n  AND \"customer_id\" = ${customerId}",
           "sql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"support_tickets\"\nWHERE \"status\" <> 'closed'\n  AND \"customer_id\" = ${customerId}\nLIMIT 500",
           "executeVersion": 1
         },

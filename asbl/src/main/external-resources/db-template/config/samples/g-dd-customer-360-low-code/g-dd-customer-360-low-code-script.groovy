@@ -34,7 +34,6 @@ SELECT CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
 FROM "dash_demo"."orders"
 WHERE "status" <> 'cancelled'
   AND "customer_id" = :customerId
-LIMIT 500
 ''')
 }
 
@@ -45,7 +44,6 @@ SELECT COUNT(*) AS "count"
 FROM "dash_demo"."invoices"
 WHERE "status" IN ('open', 'overdue', 'partially_paid')
   AND "customer_id" = :customerId
-LIMIT 500
 ''')
 }
 
@@ -56,7 +54,6 @@ SELECT COUNT(*) AS "count"
 FROM "dash_demo"."support_tickets"
 WHERE "status" <> 'closed'
   AND "customer_id" = :customerId
-LIMIT 500
 ''')
 }
 

@@ -228,8 +228,6 @@ WHERE i.status = 'overdue'`,
         dimensions: ['IssuedAt', 'Status'],
         measures: ['Billed'],
         granularities: { IssuedAt: 'month' },
-        order: [{ member: 'IssuedAt', dir: 'asc' }, { member: 'Status', dir: 'asc' }],
-        limit: 500,
         bindings: [
           { param: 'issuedFrom', paramTo: 'issuedTo', member: 'IssuedAt', operator: 'between' },
           { param: 'status', member: 'Status', operator: 'in' },
@@ -369,7 +367,7 @@ WHERE i.status = 'overdue'`,
       cube: {
         dimensions: ['Customer'],
         measures: ['Billed'],
-        order: [{ member: 'Billed', dir: 'desc' }],
+        order: { member: 'Billed', dir: 'desc' },
         limit: 10,
         bindings: [
           { param: 'issuedFrom', paramTo: 'issuedTo', member: 'IssuedAt', operator: 'between' },

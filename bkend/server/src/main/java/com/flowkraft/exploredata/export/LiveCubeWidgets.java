@@ -165,11 +165,14 @@ final class LiveCubeWidgets {
         return bindings;
     }
 
-    /** Where a canvas widget keeps its cube query — read here, so nobody looks it up elsewhere. */
+    /**
+     * The question a canvas widget asks by clicks, its cube among it — read here, so nobody looks it up elsewhere. Beside
+     * SQL or a script it is the question of before, and none.
+     */
     @SuppressWarnings("unchecked")
     static Map<String, Object> visualQuery(Map<String, Object> widget) {
         Object dataSource = widget.get("dataSource");
-        if (dataSource instanceof Map<?, ?> ds && ds.get("visualQuery") instanceof Map<?, ?> vq)
+        if (dataSource instanceof Map<?, ?> ds && "visual".equals(ds.get("mode")) && ds.get("visualQuery") instanceof Map<?, ?> vq)
             return (Map<String, Object>) vq;
         return Map.of();
     }

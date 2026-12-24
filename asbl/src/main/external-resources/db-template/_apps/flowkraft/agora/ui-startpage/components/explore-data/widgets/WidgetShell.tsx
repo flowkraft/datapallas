@@ -17,11 +17,14 @@ const _FileText = ({ className }: { className?: string }) => <svg xmlns="http://
 const _FrameIcon = ({ className }: { className?: string }) => <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M6 20.25h12m-7.5-3v3m3-3v3m-10.125-3h17.25c.621 0 1.125-.504 1.125-1.125V4.875c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125Z" /></svg>;
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { flushSync } from "react-dom";
 import type { WidgetType } from "@/lib/stores/canvas-store";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
-import { notFilteredNote, slicerFilterPlanFor } from "@/lib/explore-data/slicer-filters";
+import { notFilteredNote } from "@/lib/explore-data/slicer-filters";
+import { slicerPlanOf } from "@/lib/explore-data/widget-request";
+import { visualQueryOf } from "@/lib/explore-data/widget-data";
+import { ANSWER_TABLE } from "@/lib/explore-data/question-sides";
 import { ChartWidget } from "./ChartWidget";
 import { TabulatorWidget } from "./TabulatorWidget";
 import { PivotWidget } from "./PivotWidget";
@@ -69,11 +72,12 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
   const editMode = useCanvasStore((s) => s.editMode);
   const widget = useCanvasStore((s) => s.widgets.find((w) => w.id === widgetId));
   const widgets = useCanvasStore((s) => s.widgets);
+  const connectionId = useCanvasStore((s) => s.connectionId);
+  const schema = useCanvasStore((s) => s.schema);
 
-  // A slicer filters every widget built on its table. A widget it cannot reach - a cube, a
-  // Groovy script, a pasted query whose result has no column of that name - says so itself, rather
-  // than leaving the reader to wonder why its numbers did not move (`slicer-filters.ts`).
-  const notFilteredBy = slicerFilterPlanFor(widget, widgets, widget?.columns?.map((c) => c.columnName)).notFiltered;
+  // A slicer filters every widget built on its table. One it cannot reach - a cube, a script, SQL whose answer has no column of that
+  // name - says so itself, or the reader wonders why its numbers did not move (`slicer-filters.ts`).
+  const notFilteredBy = useMemo(() => (widget ? slicerPlanOf({ connectionId, schema, widgets }, widget).notFiltered : []), [connectionId, schema, widgets, widget]);
 
   const isSelected = selectedWidgetId === widgetId;
   // Instant visual feedback: local state flipped on mousedown via flushSync so
@@ -102,8 +106,10 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
   const hasData = widget?.dataSource != null;
   // Show In Dashboard: the widget is the cube itself, whatever its type — the field tree with its
   // result below, exactly what the published dashboard will hold (W3).
-  const showsCube = widget?.dataSource?.visualQuery?.kind === "cube"
-    && !!widget?.dataSource?.visualQuery?.showInDashboard;
+  const query = visualQueryOf(widget?.dataSource);
+  const showsCube = query?.kind === "cube" && !!query.showInDashboard;
+  // What it reads, for who points at its name.
+  const reads = query?.kind === "cube" ? query.cubeId : query?.table && query.table !== ANSWER_TABLE ? query.table : widget?.dataSource?.tables?.join(", ");
   const textContent = (widget?.displayConfig?.textContent as string) || "";
   const heading = widgetHeadingOf(widget?.displayConfig);
   // #30: a query that answered no rows shows the author's words instead, when there are any.
@@ -166,7 +172,7 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
             ? "border-primary/50 bg-primary/20"
             : "border-base-300/50 bg-base-200/30"
         }${editMode ? " react-grid-drag-handle" : ""}`}
-        title={[widget?.dataSource?.visualQuery?.table || "", widget?.dataSource?.visualQuery?.cubeId || ""].filter(Boolean).join(" · ") || undefined}
+        title={reads || undefined}
       >
         <div className="flex items-center gap-2">
           <Icon className={`w-3.5 h-3.5 ${meta.color}`} />
@@ -258,7 +264,7 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
             <div className="flex items-center justify-center h-full p-2">
               <div className="text-center">
                 <Icon className={`w-8 h-8 mx-auto mb-1.5 ${meta.color} opacity-20`} />
-                <p className="text-[11px] text-base-content/60">Set the URL in the Display tab</p>
+                <p className="text-[11px] text-base-content/60">Give its address in the panel on the right</p>
               </div>
             </div>
           )
@@ -290,7 +296,7 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
           <div className="flex items-center justify-center h-full p-2">
             <div className="text-center">
               <Icon className={`w-8 h-8 mx-auto mb-1.5 ${meta.color} opacity-20`} />
-              <p className="text-[11px] text-base-content/60">Select to configure data</p>
+              <p className="text-[11px] text-base-content/60">Pick its data in the panel on the right</p>
             </div>
           </div>
         )}

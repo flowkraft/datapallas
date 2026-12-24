@@ -24,7 +24,6 @@ SELECT CAST(AVG(CAST((CASE WHEN ("purchased" = TRUE) THEN 1 ELSE 0 END) AS DECIM
 FROM "dash_demo"."web_sessions"
 WHERE "started_ts" >= :dateFrom AND "started_ts" < :dateTo__next_day
   AND "device" IN (:device)
-LIMIT 500
 ''')
 }
 
@@ -40,7 +39,7 @@ FROM (
   GROUP BY strftime("started_ts", '%G-W%V')
 ) grouped_rows
 ORDER BY CASE WHEN "started_ts" IS NULL THEN 1 ELSE 0 END, "started_ts" ASC
-LIMIT 500
+LIMIT 10000
 ''')
 }
 
@@ -85,7 +84,7 @@ FROM (
   GROUP BY strftime("started_ts", '%G-W%V'), "device"
 ) grouped_rows
 ORDER BY CASE WHEN "started_ts" IS NULL THEN 1 ELSE 0 END, "started_ts" ASC
-LIMIT 500
+LIMIT 10000
 ''')
 }
 
