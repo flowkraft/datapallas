@@ -61,19 +61,18 @@ the nearest one and change what differs, instead of writing one from memory.
 
 **Traps the types do not show:**
 - **The type I choose holds only with `displayConfig.userPicked: true`** (the palette's click sets it). Without it the
-  page picks the type itself from the widget's first result and saves that (`setWidgetQueryResult` in
-  `canvas-store.ts`), so what I made one kind can come back as another.
+  page picks the type itself from the widget's first result and saves that, so what I made one kind can come back as
+  another.
 - **Some settings are read by the component that draws, whose code is not here** (most of a chart's `dslConfig.options`).
   The names and values the panel writes are the real ones, also where no file in `widgets/` speaks of them.
 - **A percent is a fraction:** 0.73 reads 73%. A gauge's `min`, `max` and bands are then fractions too, as in the demos.
-- **A setting that names a column names one of the result,** and a summarized column has a name of its own there
-  (`aggregateAlias` in `lib/explore-data/sql-builder.ts`; any visual query of a demo shows one).
+- **A setting that names a column names one of the result,** and a summarized column has a name of its own there: a
+  demo's visual query beside its settings shows how it is made.
 - **A cube widget runs the SQL it holds** (`dataSource.generatedSql`), not its `cubeSelection`: after I set or change
   the selection, `cube-sql` gets that SQL from the backend (the page's own call). The members are the cube's own names
   (its definition on disk: my `datapallas-semantic-layer-cubes` skill); one the cube does not have is left out without
-  a word. The filter bar's `paramBindings` go into the `filters` I give `cube-sql`, as the page adds them
-  (`selectionWithBindings` in `lib/explore-data/cube-selection.ts`); the low-code twins of the demos (below) show the
-  three side by side.
+  a word. The filter bar's `paramBindings` go into the `filters` I give `cube-sql`, as the page adds them; the low-code
+  twins of the demos (below) show the three side by side.
 - **A Groovy script as a widget's source** runs on the server: only for a user allowed to run scripts, else the backend
   refuses the whole change.
 - **A new widget** gets an `id` no other widget has, in the form the canvas's other ids have, and a place on the grid
