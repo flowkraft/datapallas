@@ -191,6 +191,7 @@ import {
   toConnectionCode,
   selectConnection,
   addTableToCanvas,
+  runSqlQuery,
   visualizeAs,
 } from '../../helpers/explore-data-test-helper';
 
@@ -528,32 +529,6 @@ async function configureSummarize(page: Page, branch: Branch): Promise<void> {
   await page.waitForTimeout(2000);
 }
 
-/**
- * Execute a SQL query for scalar/SQL-based branches.
- * Switches to SQL mode in the Data tab, writes the query, and detects columns.
- */
-async function executeSqlForBranch(page: Page, sql: string): Promise<void> {
-  // Switch to Finetune tab, then ensure SQL mode is selected
-  await page.locator('#btnQueryTab-finetune').click();
-  await page.waitForTimeout(500);
-  await page.locator('#selectQueryMode').selectOption('sql');
-  await page.waitForTimeout(300);
-
-  // Focus the CodeMirror editor inside #sqlEditorContainer and replace content
-  const editor = page.locator('#sqlEditorInput');
-  await editor.waitFor({ state: 'visible', timeout: 5000 });
-  await editor.click();
-  await page.keyboard.press('Control+a');
-  await page.keyboard.type(sql);
-
-  // Click "Detect columns" button to infer columns from query result
-  const detectBtn = page.locator('#btnDetectColumns');
-  await detectBtn.waitFor({ state: 'visible', timeout: 5000 });
-  await detectBtn.click();
-  // Wait for column detection to complete
-  await page.waitForTimeout(3000);
-}
-
 /** LAYER 1 ASSERTION: "Visualize as" offers what fits the data, and marks the best one. */
 async function assertVisualizeAs(
   page: Page,
@@ -773,7 +748,7 @@ test.describe('Smart Defaults E2E', () => {
             // Configure aggregation if this is an aggregated branch
             if (branch.sql) {
               console.log(`[BRANCH] running SQL data context: ${branch.sql.slice(0, 80)}...`);
-              await executeSqlForBranch(page, branch.sql);
+              await runSqlQuery(page, branch.sql);
               console.log(`[BRANCH] SQL executed`);
             } else if (branch.groupBy || branch.summarize) {
               console.log(`[BRANCH] configuring Summarize: groupBy=[${(branch.groupBy ?? []).join(', ')}], agg=[${(branch.summarize ?? []).map(a => `${a.aggregation}(${a.field})`).join(', ')}]`);

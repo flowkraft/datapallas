@@ -208,7 +208,7 @@
   {#if loading}
     <span class="rb-value-loading" id={componentId ? `widgetLoading-${componentId}` : undefined}>...</span>
   {:else if error}
-    <span class="rb-value-error" id={componentId ? `widgetError-${componentId}` : undefined} title={error}>--</span>
+    <span class="rb-value-error" id={componentId ? `widgetError-${componentId}` : undefined} title={error}>The data could not be read</span>
   {:else if displayValue === ''}
     <!-- No row, or no value in it: a dash says so, where an empty tile read as one still asking. -->
     {NO_VALUE}
@@ -227,5 +227,7 @@
   .rb-value-error {
     color: var(--color-error, #dc2626);
     cursor: help;
+    /* Words, where the figure of a tile is written large. */
+    font-size: min(1em, 0.875rem);
   }
 </style>

@@ -161,7 +161,7 @@ export type ReadText<V> = (text: string) => { is: "value"; value: V } | { is: "u
 
 /**
  * A box a person types into. The text stays as it is typed; the widget gets the value once the person pauses, leaves the box or presses
- * Enter, and only if it is allowed. What is not allowed stays in the box with what is wrong with it, and is used as soon as it becomes
+ * Enter, and only if it is allowed; then the box says it as it is used: an address without the code it was pasted in, 1200 for "1,200". What is not allowed stays in the box with what is wrong with it, and is used as soon as it becomes
  * allowed (the other end of the range moved). Escape goes back to the value in use.
  */
 export function useTypedBox<V>(value: V, asText: string, read: ReadText<V>, onChange: (value: V) => void) {
@@ -177,6 +177,13 @@ export function useTypedBox<V>(value: V, asText: string, read: ReadText<V>, onCh
     used.current = value;
     setText((t) => { const now = read(t); return now.is === "value" && now.value === value ? t : asText; });
   }, [value, asText, read]);
+
+  const [isDone, setIsDone] = useState(false);
+  useEffect(() => {
+    if (!isDone || typed.is !== "value" || typed.value !== value) return;
+    setIsDone(false);
+    setText(asText);
+  }, [isDone, typed, value, asText]);
 
   const commit = () => {
     setTyping(false);
@@ -203,10 +210,10 @@ export function useTypedBox<V>(value: V, asText: string, read: ReadText<V>, onCh
     problem: typed.is === "wrong" && !typing ? typed.why : "",
     box: {
       value: text,
-      onChange: (e: ChangeEvent<HTMLInputElement>) => { setText(e.target.value); setTyping(true); },
-      onBlur: commit,
+      onChange: (e: ChangeEvent<HTMLInputElement>) => { setText(e.target.value); setTyping(true); setIsDone(false); },
+      onBlur: () => { commit(); setIsDone(true); },
       onKeyDown: (e: KeyboardEvent) => {
-        if (e.key === "Enter") commit();
+        if (e.key === "Enter") { commit(); setIsDone(true); }
         if (e.key === "Escape") { setText(asText); setTyping(false); }
       },
     },

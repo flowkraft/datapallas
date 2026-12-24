@@ -69,6 +69,16 @@ export function rowsOf(answer: unknown): Record<string, unknown>[] {
   return Array.isArray(data) ? data : [];
 }
 
+/** What went wrong, when the answer is the one row a widget is handed instead of its data (`WidgetLimits.overRow` on the server); else null. */
+export function failureIn(answer: unknown): string | null {
+  const rows = rowsOf(answer);
+  const said = rows.length === 1 && Object.keys(rows[0]).length === 1 ? rows[0].ERROR_MESSAGE : undefined;
+  if (typeof said !== 'string') return null;
+  // The file the dashboard keeps its questions in means nothing to who reads the dashboard: the reason does.
+  const why = said.split('\n')[0].replace(/^Failed to fetch data using script '[^']*': /, '');
+  return `The data could not be read. ${why}`;
+}
+
 /**
  * What the reader is told of a refused request, with its status: a host page tells a refusal (401,
  * 403) from a failure by it, and the reader can quote it.
@@ -116,7 +126,7 @@ export interface RbClient {
   send<T = any>(url: string, request?: RbRequest): Promise<T>;
   /** `GET /reports/{reportId}/config`, asked once per page. */
   config<T = any>(reportId: string): Promise<T>;
-  /** `GET /reports/{reportId}/data`: the answer as it is (rows, or `{ data, totalRows, … }`). */
+  /** `GET /reports/{reportId}/data`: the answer as it is (rows, or `{ data, totalRows, … }`); a failure handed over as a row throws. */
   data<T = any>(reportId: string, query?: URLSearchParams): Promise<T>;
   /** The URL of `GET /reports/{reportId}/data`, for a table that pages through the server itself. */
   dataUrl(reportId: string, query?: URLSearchParams): string;
@@ -182,8 +192,11 @@ export function rbClient(address: string, embedToken = ''): RbClient {
     return asked ? `${url}?${asked}` : url;
   }
 
-  function data<T>(reportId: string, query?: URLSearchParams): Promise<T> {
-    return send(dataUrl(reportId, query), { method: 'GET', failure: 'The data could not be read' });
+  async function data<T>(reportId: string, query?: URLSearchParams): Promise<T> {
+    const answer = await send<T>(dataUrl(reportId, query), { method: 'GET', failure: 'The data could not be read' });
+    const failed = failureIn(answer);
+    if (failed) throw new RbRequestError(failed, 200);
+    return answer;
   }
 
   async function runSql<T>(body: unknown): Promise<T> {

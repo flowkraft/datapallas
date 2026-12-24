@@ -306,8 +306,6 @@ export async function executeQuery(
   filterValues?: Record<string, string>,
   paramTypes?: Record<string, string>,
 ): Promise<QueryResult> {
-  console.log('[executeQuery] FETCH-START sql=' + sql.slice(0, 80));
-
   // A cube's accessFilter, and any widget SQL that names ${dp_…}, reaches this one place with
   // its placeholders still in it - that is what the generated text is meant to carry, so that the
   // published dashboard binds the person looking at it. Here there is no such person: the author
@@ -336,7 +334,6 @@ export async function executeQuery(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  console.log('[executeQuery] FETCH-DONE status=' + res.status);
   if (!res.ok) throw new Error(await refusedOrFailed(res, "Query failed"));
   return res.json();
 }

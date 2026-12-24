@@ -2,15 +2,17 @@
  * The clicks of the Data tab. Each one changes the question as the widget asks it at that moment, not as a screen drew it: an answer that
  * comes late (the SQL of a cube, what the dates of a column span) finds what the person did meanwhile, and keeps it.
  */
-import { asDerivedWrite, tableOf, useCanvasStore, type CubeSelection, type DataSource, type VisualQuery, type Widget } from "@/lib/stores/canvas-store";
+import { asDerivedWrite, tableOf, useCanvasStore, type CanvasState, type CubeSelection, type DataSource, type VisualQuery, type Widget } from "@/lib/stores/canvas-store";
 import { generateCubeSql } from "@/lib/rb-api";
 import type { ColumnSettingsMap } from "./column-settings";
 import { seedCubeColumnSettings, selectionWithBindings } from "./cube-selection";
 import { changedByClicks, visualSideOf } from "./question-sides";
-import { withChange } from "./question-steps";
+import { goneFrom, withChange, withoutGone } from "./question-steps";
+import { slicerFieldOf } from "./slicer-filters";
 import { buildSql, extractParamTypes } from "./sql-builder";
 import { refForTable } from "./table-ref";
 import type { SchemaInfo, TableSchema } from "./types";
+import { visualQueryOf } from "./widget-data";
 import { howToRead, howToWrite } from "./widget-request";
 
 export type Change = Partial<VisualQuery> | ((now: VisualQuery) => Partial<VisualQuery> | null);
@@ -38,6 +40,25 @@ export function ask(widgetId: string, change: Change): void {
 
 /** What the data says of a click that is made already, as the step that suits its dates: no step of its own for undo. */
 export const guess = (widgetId: string, change: Change): void => asDerivedWrite(() => ask(widgetId, change));
+
+/**
+ * What the question by clicks names and the database does not have: its table, or only some of its columns. null when all of it is there,
+ * or nobody knows what is there.
+ */
+export function goneOf(canvas: Pick<CanvasState, "connectionId" | "schema">, widget: Widget): { table: string; columns: string[]; canGo: boolean } | null {
+  const query = visualQueryOf(widget.dataSource);
+  if (!query?.table || query.kind === "cube" || query.from || !canvas.schema?.info || canvas.schema.connectionId !== canvas.connectionId) return null;
+  const table = tableOf(canvas, widget.dataSource)?.columns;
+  if (!table) return { table: query.table, columns: [], canGo: false };
+  // A slicer lists one column: without it there is nothing left to ask.
+  const listed = widget.type === "slicer" ? slicerFieldOf(widget) : "";
+  if (listed && !table.some((c) => c.columnName.toLowerCase() === listed.toLowerCase())) return { table: query.table, columns: [listed], canGo: false };
+  const columns = goneFrom(query, table);
+  return columns.length > 0 ? { table: query.table, columns, canGo: true } : null;
+}
+
+/** Takes what the table does not have any more out of the question. */
+export const takeOut = (widgetId: string, gone: string[]): void => ask(widgetId, (now) => withoutGone(now, gone));
 
 /** Another table: its rows, and nothing of the question to the one before. */
 export function askTable(widgetId: string, table: TableSchema, schema: SchemaInfo): void {

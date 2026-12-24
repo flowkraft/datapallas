@@ -6,7 +6,7 @@ import type { AggregateCondition, AggregateWhere } from "@/lib/explore-data/aggr
 import type { DataShape } from "@/lib/explore-data/widget-data";
 import { questionOf, visualQueryOf } from "@/lib/explore-data/widget-data";
 import { asked, forgetFormer, pickedType, setByPerson, settled, WIDGET_SIZES, TYPE_FROM_DATA } from "@/lib/explore-data/widget-record";
-import { currencyInUse } from "@/lib/explore-data/widget-settings";
+import { currencyInUse, drawsData } from "@/lib/explore-data/widget-settings";
 import { clearWidgetExecCache, forgetWidgetExec } from "@/lib/explore-data/widget-exec-cache";
 import { queryTookMs } from "@/lib/explore-data/canvas-door";
 import { startPicksOf } from "@/lib/explore-data/slicer-filters";
@@ -347,6 +347,9 @@ export interface CanvasState {
   filterValues: Record<string, string>;
   filterVersion: number;
   selectedWidgetId: string | null;
+  /** The panel on the right: whether it is there, and which half of it. */
+  isPanelOpen: boolean;
+  panelTab: PanelTab;
   /** The column of a table or a record whose settings stand in the panel. */
   openColumn: { widgetId: string; field: string } | null;
   /** Which side of its question each widget shows in the Data tab; none: the side it is asked by. */
@@ -365,6 +368,8 @@ export interface CanvasState {
   exploreVersion: number; // bumped on selection change — widgets watch this
 }
 
+export type PanelTab = "data" | "display";
+
 // --- Default state for a new canvas ---
 
 const DEFAULT_STATE: CanvasState = {
@@ -380,6 +385,8 @@ const DEFAULT_STATE: CanvasState = {
   filterValues: {},
   filterVersion: 0,
   selectedWidgetId: null,
+  isPanelOpen: false,
+  panelTab: "data",
   openColumn: null,
   openSides: {},
   trials: {},
@@ -389,6 +396,16 @@ const DEFAULT_STATE: CanvasState = {
   exploreSelections: [],
   exploreVersion: 0,
 };
+
+const NONE_SELECTED = { selectedWidgetId: null, isPanelOpen: false, openColumn: null } satisfies Partial<CanvasState>;
+
+/** A widget is selected: the panel is there for it. One that asks nothing yet starts with its question, whatever stood in the panel for
+ *  the one before. */
+const selecting = ({ id, type, columns }: Widget): Partial<CanvasState> =>
+  ({ selectedWidgetId: id, isPanelOpen: true, openColumn: null, ...(drawsData(type) && !columns ? { panelTab: "data" } : {}) });
+
+/** A widget just added is selected too, and what comes next is what it asks of its data, whichever half was open. */
+const adding = (widget: Widget): Partial<CanvasState> => ({ ...selecting(widget), panelTab: "data" });
 
 // --- Associative exploration types ---
 
@@ -444,6 +461,9 @@ interface CanvasActions {
   /** The tables of a connection, once they are read: the columns of a widget are known before any of its rows is. */
   setSchema: (connectionId: string, info: SchemaInfo | null) => void;
   selectWidget: (id: string | null) => void;
+  /** Shows a half of the panel: what the widget asks, or how it looks. */
+  openPanel: (tab?: PanelTab) => void;
+  closePanel: () => void;
   /** Opens the settings of one column in the panel, or, with `null`, goes back to those of its widget. */
   openColumnSettings: (widgetId: string, field: string | null) => void;
   /** Shows a side of a widget's question in the Data tab. A look changes nothing of the question. */
@@ -480,6 +500,21 @@ export function asEndOfTyping(write: () => void): void {
     asDerivedWrite(write);
   } finally {
     finishingWrite = false;
+  }
+}
+
+/** The store is written by a button that works on a text while the cursor stays in it: a step of its own, not part of the typing. */
+let ownStep = false;
+export function isOwnStep(): boolean {
+  return ownStep;
+}
+
+export function asOwnStep(write: () => void): void {
+  ownStep = true;
+  try {
+    write();
+  } finally {
+    ownStep = false;
   }
 }
 
@@ -561,7 +596,9 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     // blank until a hard refresh wipes module state.
     clearWidgetExecCache();
     forgetFormer();
-    set({ ...DEFAULT_STATE, ...canvas, exploreSelections: startPicksOf(canvas.widgets) });
+    // The widget somebody works on stays as it stands in front of them.
+    const { isPanelOpen, panelTab } = canvas.selectedWidgetId ? get() : DEFAULT_STATE;
+    set({ ...DEFAULT_STATE, isPanelOpen, panelTab, ...canvas, exploreSelections: startPicksOf(canvas.widgets) });
   },
 
   resetCanvas: () => set({ ...DEFAULT_STATE }),
@@ -594,7 +631,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
       shape: null,
     };
 
-    set({ widgets: [...widgets, widget], selectedWidgetId: id });
+    set({ widgets: [...widgets, widget], ...adding(widget) });
     return id;
   },
 
@@ -632,7 +669,8 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
       columns: null,
       shape: null,
     };
-    set({ widgets: [...widgets, settledNow(get(), widget)], selectedWidgetId: id });
+    const settled = settledNow(get(), widget);
+    set({ widgets: [...widgets, settled], ...adding(settled) });
     return id;
   },
 
@@ -668,7 +706,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
       columns: null,
       shape: null,
     };
-    set({ widgets: [...widgets, widget], selectedWidgetId: id });
+    set({ widgets: [...widgets, widget], ...adding(widget) });
     return id;
   },
 
@@ -694,7 +732,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     set({
       widgets: state.widgets.filter((w) => w.id !== id),
       queryResults: nextQueryResults,
-      selectedWidgetId: state.selectedWidgetId === id ? null : state.selectedWidgetId,
+      ...(state.selectedWidgetId === id ? NONE_SELECTED : {}),
     });
   },
 
@@ -708,7 +746,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     const { x, y, w, h } = source.gridPosition;
     const gridPosition = x + 2 * w <= 12 ? { x: x + w, y, w, h } : { x, y: y + h, w, h };
     const copy: Widget = { ...structuredClone(source), id: newId, gridPosition };
-    set({ widgets: [...widgets, copy], selectedWidgetId: newId });
+    set({ widgets: [...widgets, copy], ...selecting(copy) });
     return newId;
   },
 
@@ -799,11 +837,21 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     });
   },
 
-  selectWidget: (id) => set({ selectedWidgetId: id, ...(get().openColumn?.widgetId === id ? {} : { openColumn: null }) }),
+  selectWidget: (id) => {
+    // Another press on the widget that is selected already leaves the panel as it is.
+    if (id === get().selectedWidgetId) return;
+    const widget = get().widgets.find((w) => w.id === id);
+    set(widget ? selecting(widget) : NONE_SELECTED);
+  },
 
-  openColumnSettings: (widgetId, field) => set({ selectedWidgetId: widgetId, openColumn: field === null ? null : { widgetId, field } }),
+  openPanel: (panelTab = get().panelTab) => set({ isPanelOpen: true, panelTab }),
 
-  openSide: (widgetId, side) => set({ openSides: { ...get().openSides, [widgetId]: side } }),
+  closePanel: () => set({ isPanelOpen: false }),
+
+  openColumnSettings: (widgetId, field) =>
+    set({ selectedWidgetId: widgetId, ...(field === null ? { openColumn: null } : { openColumn: { widgetId, field }, isPanelOpen: true, panelTab: "display" }) }),
+
+  openSide: (widgetId, side) => set({ openSides: { ...get().openSides, [widgetId]: side }, isPanelOpen: true, panelTab: "data" }),
 
   setTrial: (widgetId, trial) => set({ trials: { ...get().trials, [widgetId]: trial ?? undefined } }),
 

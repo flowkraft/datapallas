@@ -14,7 +14,7 @@ import {
 } from "./filter-operators";
 import { classifyColumn, isIdColumn, isPlace, nicerBinWidth } from "./smart-defaults";
 import { aggregateColumnName, columnClassOf, columnKindsOf, isParamRef, sortableColumns } from "./sql-builder";
-import { computedColumnSchemas, type ComputedColumn } from "./computed-columns";
+import { computedColumnSchemas, isFormulaColumn, isNumberOperand, type ComputedColumn } from "./computed-columns";
 import type { ColumnSchema, TableSchema } from "./types";
 
 export type Filter = VisualQuery["filters"][number];
@@ -260,12 +260,16 @@ function withComputed(query: VisualQuery, computed: ComputedColumn[]): VisualQue
     if (computed.some((now) => now.name === c.name)) return;
     names.set(c.name, isSameList ? computed[i].name : null);
   });
-  const next = { ...query, computed };
-  if (names.size === 0) return next;
+  return withNames({ ...query, computed }, names);
+}
+
+/** The question with these columns by their new names, and without what used one that has none any more (`null`). */
+function withNames(query: VisualQuery, names: Map<string, string | null>): VisualQuery {
+  if (names.size === 0) return query;
   const now = (column: string) => (names.has(column) ? names.get(column)! : column);
   const isLeft = (...columns: (string | undefined)[]) => columns.every((c) => !c || now(c) !== null);
   return {
-    ...next,
+    ...query,
     columns: query.columns?.filter((c) => isLeft(c)).map(now),
     filters: query.filters.filter((f) => isLeft(f.column, f.valueColumn)).map((f) => ({ ...f, column: now(f.column), ...(f.valueColumn ? { valueColumn: now(f.valueColumn) } : {}) })),
     groupBy: query.groupBy.filter((c) => isLeft(c)).map(now),
@@ -273,6 +277,40 @@ function withComputed(query: VisualQuery, computed: ComputedColumn[]): VisualQue
       .map((m) => ({ ...m, field: now(m.field), ...(m.where ? { where: { ...m.where, column: now(m.where.column) } } : {}) })),
     sort: query.sort.filter((s) => isLeft(s.column)).map((s) => ({ ...s, column: now(s.column) })),
   };
+}
+
+/* ---- a table that changed ---- */
+
+/** The columns of the table a calculated column is worked out from; a formula is read by the database. */
+const operandsOf = (c: ComputedColumn): string[] => (isFormulaColumn(c) ? [] : [c.left, c.right].filter((o) => o?.trim() && !isNumberOperand(o)));
+
+/** The columns the question names and its table does not have: they were renamed or dropped since it was asked. */
+export function goneFrom(query: VisualQuery, table: ColumnSchema[]): string[] {
+  const computed = query.computed ?? [], isList = query.groupBy.length === 0 && query.summarize.length === 0;
+  const there = new Set([...table.map((c) => c.columnName), ...computed.map((c) => c.name)].map((name) => name.toLowerCase()));
+  const named = [
+    ...(query.columns ?? []), ...query.filters.flatMap((f) => [f.column, f.valueColumn]), ...query.groupBy,
+    ...query.summarize.flatMap((m) => [m.field, m.where?.column]), ...computed.flatMap(operandsOf),
+    // A question that sums is sorted by its sums too.
+    ...(isList ? query.sort.map((s) => s.column) : []),
+  ];
+  return [...new Set(named.filter((name): name is string => Boolean(name) && name !== "*" && !there.has(name!.toLowerCase())))];
+}
+
+/** What is gone, in words. */
+export function saysGone({ table, columns }: { table: string; columns: string[] }): string {
+  if (columns.length === 0) return `There is no table “${table}” any more.`;
+  const names = columns.map((c) => `“${c}”`);
+  return `The table “${table}” has no column${names.length > 1 ? "s" : ""} ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]} any more.`;
+}
+
+/** The question without these columns, and without everything that used one of them. */
+export function withoutGone(query: VisualQuery, gone: string[]): VisualQuery {
+  const isGone = (c: ComputedColumn) => operandsOf(c).some((o) => gone.includes(o));
+  const computed = query.computed?.filter((c) => !isGone(c));
+  const names = [...gone, ...(query.computed ?? []).filter(isGone).map((c) => c.name)];
+  const { columns, ...next } = withNames({ ...query, computed }, new Map(names.map((name) => [name, null])));
+  return { ...next, columns: columns?.length ? columns : undefined };
 }
 
 /* ---- the whole question ---- */

@@ -51,8 +51,8 @@ export function useCanvasAutosave(canvasId: string, enabled: boolean): { flushSa
       return;
     }
 
-    const { markSaving, markSaved, markError, hasShownFirstSavedToast, markFirstSavedToastShown } =
-      useSaveStatusStore.getState();
+    // The toolbar says "Saved": nothing more pops up over the canvas for what goes on by itself.
+    const { markSaving, markSaved, markError } = useSaveStatusStore.getState();
 
     markSaving();
     const req = (async () => {
@@ -60,10 +60,6 @@ export function useCanvasAutosave(canvasId: string, enabled: boolean): { flushSa
         await pushToServer(canvasId);
         lastSnapshotRef.current = JSON.stringify(snapshotPersisted());
         markSaved();
-        if (!hasShownFirstSavedToast) {
-          toast.success("Canvas saved");
-          markFirstSavedToastShown();
-        }
       } catch (e) {
         const msg = e instanceof Error ? e.message : "Unknown error";
         markError(msg);

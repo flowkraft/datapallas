@@ -58,6 +58,8 @@ export interface WidgetState {
   /** The state's one plain name: the same on the page, in the spec's step and in a report. */
   name: string;
   widget: WidgetType;
+  /** The same for every type: shown once, on one of them. */
+  isShared?: true;
   /** The data. None: the widget was just added. */
   question?: Question;
   /** The widget's settings, what the Canvas picked for the data and what a person set: the page prepares them, the spec compares

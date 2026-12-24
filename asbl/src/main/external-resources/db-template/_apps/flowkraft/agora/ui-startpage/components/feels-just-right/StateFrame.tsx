@@ -13,8 +13,8 @@ import {
 } from "@/lib/explore-data/widget-contracts";
 import { tellThePage } from "./frame-report";
 
-/** The state as the only widget of a canvas nobody saves, wide enough to read, selected. */
-async function putOnCanvas(state: WidgetState) {
+/** The state as the only widget of a canvas nobody saves, wide enough to read, selected. Stops when somebody looks at another by then. */
+async function putOnCanvas(state: WidgetState, isGone: () => boolean) {
   const s = useCanvasStore.getState();
   const canvas = {
     id: "", name: state.name, description: "", connectionId: SAMPLE_CONNECTION, widgets: [], parametersConfig: { parameters: [] },
@@ -30,7 +30,9 @@ async function putOnCanvas(state: WidgetState) {
   // The SQL of a cube is written by the server when its fields are picked in the Data tab.
   const { cubeId, cubeSelection } = question?.visualQuery ?? {};
   if (question && cubeId && cubeSelection && cubeSelection.dimensions.length + cubeSelection.measures.length > 0) {
-    s.updateWidgetDataSource(id, { ...question, generatedSql: await generateCubeSql(cubeId, SAMPLE_CONNECTION, cubeSelection) });
+    const generatedSql = await generateCubeSql(cubeId, SAMPLE_CONNECTION, cubeSelection);
+    if (isGone()) return;
+    s.updateWidgetDataSource(id, { ...question, generatedSql });
   }
   // As it is opened the next day: a slicer has the values picked that it starts with.
   s.loadCanvas({ ...canvas, widgets: useCanvasStore.getState().widgets, selectedWidgetId: id });
@@ -75,7 +77,7 @@ export function StateFrame({ stateId }: { stateId: string }) {
     const stopListening = listenToTheBrowser(messages);
     const stopFaking = state.answer ? fakeAnswer(state.answer) : undefined;
     let isGone = false;
-    putOnCanvas(state).catch((e) => messages.push(String(e))).finally(() => { if (!isGone) setReady(true); });
+    putOnCanvas(state, () => isGone).catch((e) => messages.push(String(e))).finally(() => { if (!isGone) setReady(true); });
     return () => { isGone = true; stopFaking?.(); stopListening(); setReady(false); };
   }, [stateId, messages]);
 
@@ -101,8 +103,8 @@ function LiveState({ stateId, messages }: { stateId: string; messages: string[] 
 
   // The panel opens on its Data tab; a contract is about the other one, or about one column of a table.
   useEffect(() => {
-    document.getElementById("btnDisplayTab")?.click();
-    const { widgets, openColumnSettings } = useCanvasStore.getState();
+    const { widgets, openColumnSettings, openPanel } = useCanvasStore.getState();
+    openPanel("display");
     const { column } = stateById(stateId);
     if (column && widgets[0]) openColumnSettings(widgets[0].id, column);
   }, [stateId]);

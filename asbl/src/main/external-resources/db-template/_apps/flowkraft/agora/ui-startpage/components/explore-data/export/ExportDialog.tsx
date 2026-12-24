@@ -53,7 +53,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
       await updateCanvas(canvas.id, { state: persistedState });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      setResult({ success: false, error: `Failed to persist canvas before publish: ${msg}` });
+      setResult({ success: false, error: `The canvas could not be saved, so it was not published: ${msg}` });
       setSaving(false);
       return;
     }
@@ -70,10 +70,10 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
     }
   };
 
-  const show = ({ widgetId, side }: PublishStop) => {
-    const { selectWidget, openSide } = useCanvasStore.getState();
+  const show = ({ widgetId, at }: PublishStop) => {
+    const { selectWidget, openSide, openPanel } = useCanvasStore.getState();
     selectWidget(widgetId);
-    openSide(widgetId, side);
+    if (at === "data" || at === "display") openPanel(at); else openSide(widgetId, at);
     onClose();
   };
 
@@ -91,7 +91,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-base-300">
             <h2 className="text-base font-semibold text-base-content">
-              {isOverride ? "Update Dashboard" : "Save to DataPallas"}
+              Publish dashboard
             </h2>
             <button id="btnCloseExportDialog" onClick={onClose} className="p-1 rounded-md text-base-content/60 hover:bg-base-200">
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
@@ -104,8 +104,8 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
             {!result?.success && (
               <p className="text-sm text-base-content">
                 {isOverride
-                  ? <>This will <span className="font-semibold text-warning">override the existing &ldquo;{state.name}&rdquo; dashboard</span> and all existing configurations will be lost. Are you sure you want to continue?</>
-                  : <>This will publish <span className="font-semibold">&ldquo;{state.name}&rdquo;</span> as a new dashboard in DataPallas.</>
+                  ? <><span className="font-semibold">&ldquo;{state.name}&rdquo;</span> is published already. This puts what is on the canvas now in its place, also where its files were changed by hand. Its address stays the same.</>
+                  : <><span className="font-semibold">&ldquo;{state.name}&rdquo;</span> gets a page of its own, for the people you share it with.</>
                 }
               </p>
             )}
@@ -117,7 +117,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
             )}
             {!hasWidgets && (
               <p id="publishWarnNoDataWidget" className="text-xs text-warning bg-warning/10 border border-warning/20 rounded-md px-3 py-2">
-                Add at least one data widget before saving
+                Add at least one data widget first
               </p>
             )}
 
@@ -125,10 +125,10 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
               <div id="publishSuccess" className="flex items-center gap-2 text-xs text-success bg-success/10 border border-success/20 rounded-md px-3 py-2">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4 shrink-0"><path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>
                 <div>
-                  Dashboard published!{" "}
+                  Published.{" "}
                   <a id="lnkViewPublishedDashboard" href={result.dashboardUrl} target="_blank" rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-success underline">
-                    View dashboard <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3 h-3"><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" /></svg>
+                    Open the dashboard <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3 h-3"><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" /></svg>
                   </a>
                 </div>
               </div>
@@ -158,7 +158,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
                   onClick={onClose}
                   className="px-4 py-1.5 rounded-md text-xs font-medium border border-base-300 text-base-content hover:bg-base-200 transition-colors"
                 >
-                  No
+                  Cancel
                 </button>
                 <button
                   id="btnPublishConfirm"
@@ -167,9 +167,9 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
                   className="flex items-center gap-1.5 px-4 py-1.5 rounded-md text-xs font-medium bg-primary text-primary-content hover:bg-primary/90 transition-colors disabled:opacity-50"
                 >
                   {saving ? (
-                    <><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3.5 h-3.5 animate-spin"><path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>Saving…</>
+                    <><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3.5 h-3.5 animate-spin"><path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>Publishing…</>
                   ) : (
-                    "Yes, save"
+                    "Publish"
                   )}
                 </button>
               </>

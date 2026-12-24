@@ -6,13 +6,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   controlDifferences, controlVerdicts, settingDifferences, wordDifferences, WIDGET_STATES, type ControlVerdict, type WidgetState,
 } from "@/lib/explore-data/widget-contracts";
+import { WIDGET_NAMES } from "@/components/explore-data/widget-names";
 import type { WidgetType } from "@/lib/stores/canvas-store";
 import { onReport, type FrameReport } from "./frame-report";
 
-const WIDGET_NAMES: Record<WidgetType, string> = {
-  chart: "Chart", tabulator: "Table", pivot: "Pivot", value: "Value", map: "Map", sankey: "Sankey", gauge: "Gauge", trend: "Trend",
-  progress: "Progress", detail: "Detail", text: "Text", divider: "Divider", iframe: "Frame", slicer: "Slicer",
-};
+/** The part of the page a state stands in: its widget, or "any" for what is the same for every widget. */
+type Part = WidgetType | "any";
+const partName = (part: Part) => (part === "any" ? "Every widget" : WIDGET_NAMES[part]);
 
 /** What the checks say of a frame. `wrong`: how many things differ; `missing`: how many controls are still to be built. */
 interface Judgement {
@@ -43,8 +43,11 @@ function judge(state: WidgetState, report: FrameReport): Judgement | null {
 export function StatesPage() {
   const [judged, setJudged] = useState<Record<string, Judgement | null>>({});
   const groups = useMemo(() => {
-    const out = new Map<WidgetType, WidgetState[]>();
-    WIDGET_STATES.forEach((s) => out.set(s.widget, [...(out.get(s.widget) ?? []), s]));
+    const out = new Map<Part, WidgetState[]>();
+    WIDGET_STATES.forEach((s) => {
+      const part = s.isShared ? "any" : s.widget;
+      out.set(part, [...(out.get(part) ?? []), s]);
+    });
     return Array.from(out);
   }, []);
   const seen = Object.values(judged).filter((j) => j !== null);
@@ -53,9 +56,9 @@ export function StatesPage() {
   return (
     <div id="statesPage" className="mx-auto flex max-w-[1560px] gap-8 px-6 py-8">
       <nav aria-label="Widgets" className="sticky top-24 hidden w-36 shrink-0 self-start text-sm xl:block">
-        {groups.map(([type, states]) => (
-          <a key={type} href={`#${type}`} className="flex justify-between rounded-md px-2 py-1 text-base-content/70 hover:bg-base-200 hover:text-base-content">
-            {WIDGET_NAMES[type]} <span className="tabular-nums text-base-content/40">{states.length}</span>
+        {groups.map(([part, states]) => (
+          <a key={part} href={`#${part}`} className="flex justify-between rounded-md px-2 py-1 text-base-content/70 hover:bg-base-200 hover:text-base-content">
+            {partName(part)} <span className="tabular-nums text-base-content/40">{states.length}</span>
           </a>
         ))}
       </nav>
@@ -70,9 +73,9 @@ export function StatesPage() {
             {seen.length === 0 ? "Looking at the first ones…" : `${right} of the ${seen.length} looked at are just right. ${WIDGET_STATES.length} in all.`}
           </p>
         </header>
-        {groups.map(([type, states]) => (
-          <section key={type} id={type} className="scroll-mt-24">
-            <h2 className="mb-6 border-b border-base-300 pb-2 text-2xl">{WIDGET_NAMES[type]}</h2>
+        {groups.map(([part, states]) => (
+          <section key={part} id={part} className="scroll-mt-24">
+            <h2 className="mb-6 border-b border-base-300 pb-2 text-2xl">{partName(part)}</h2>
             {states.map((state) => (
               <StateRow key={state.id} state={state} judgement={judged[state.id]} onJudged={(j) => setJudged((all) => ({ ...all, [state.id]: j }))} />
             ))}

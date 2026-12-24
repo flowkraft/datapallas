@@ -20,6 +20,13 @@ function load(connectionId: string): Promise<void> {
   return asked;
 }
 
+/** Reads the tables anew: a question failed, and one of them may have changed since. What cannot be read now is as it was. */
+export async function readTablesAgain(connectionId: string): Promise<void> {
+  const info = await fetchSchema(connectionId).catch(() => null);
+  const { connectionId: now, schema, setSchema } = useCanvasStore.getState();
+  if (info && now === connectionId && JSON.stringify(info) !== JSON.stringify(schema?.info)) setSchema(connectionId, info);
+}
+
 /**
  * The tables of the canvas' connection, with their columns: read once per canvas, for the list on the left, the query
  * builder, the panel and the widgets. undefined while they are being read, null when the server could not say.

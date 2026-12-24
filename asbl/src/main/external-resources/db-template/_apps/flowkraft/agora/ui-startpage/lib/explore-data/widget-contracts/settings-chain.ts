@@ -18,6 +18,8 @@ export const SETTINGS_CHAIN: SettingNames[] = [
   { label: "Title", control: "inputWidgetTitle", option: "the label of a tile with one number; over the others the Canvas and the page write it", dsl: "label, in the settings of a tile; the others have none", backend: "displayConfig.widgetTitle" },
   { label: "Subtitle", control: "inputWidgetSubtitle", option: "none: the Canvas and the page write it", dsl: "none: it belongs to the widget", backend: "displayConfig.widgetSubtitle" },
   { label: "When there is no data, say", control: "inputNoDataMessage", option: "none: the Canvas and the page write it", dsl: "none: it belongs to the widget", backend: "displayConfig.noDataMessage" },
+  { label: "Text", control: "txtWidgetTextContent", option: "none: the Canvas and the page write it", dsl: "none: it belongs to the widget", backend: "displayConfig.textContent" },
+  { label: "Address", control: "txtIframeUrl", option: "none: the Canvas and the page write it", dsl: "none: it belongs to the widget", backend: "displayConfig.iframeUrl" },
   // The same four in every widget that writes numbers and in a column of a table: `selectGaugeFormat`, rb-gauge format.
   { label: "Number format", control: "selectChartFormat", option: "rb-chart format", dsl: "format", backend: "ChartOptions.settings.format" },
   { label: "Currency", control: "selectChartCurrency", option: "rb-chart currency", dsl: "currency", backend: "ChartOptions.settings.currency" },

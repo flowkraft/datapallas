@@ -2220,7 +2220,7 @@ test('(canvas mechanics) M16 Detect columns; add a cube from the schema browser'
     for (const column of ['order_id', 'channel', 'total_amount']) {
       await expect(page.locator(`#btnEditColumn-${column}`), `the Display tab lists ${column}`).toBeVisible({ timeout: 15_000 });
     }
-    // − and the "Detect columns" hint, which is for a widget with no columns yet, is not offered.
+    // − and "Run the query", which is for SQL that was typed and never run, is not offered.
     await expect(page.locator('#btnDetectColumns')).toHaveCount(0);
     await clickDataTab(page);
 
@@ -2690,7 +2690,7 @@ test('(canvas mechanics) M27 Pastel and Mono palettes', async () => {
   });
 });
 
-test('(canvas mechanics) M28 iFrame title and sandbox', async () => {
+test('(canvas mechanics) M28 a web page on the dashboard: its address, its title, a wrong address', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   let reportId: string | undefined;
   try {
@@ -2698,28 +2698,33 @@ test('(canvas mechanics) M28 iFrame title and sandbox', async () => {
       // A data widget so the dashboard has something to publish besides the frames.
       await addTableToCanvas(page, 'dash_demo.geo_cities');
 
-      // + a frame with its own title and sandbox.
+      // + a page with a title of its own.
       await addUIElement(page, 'iframe');
       await selectLastWidget(page);
       await page.locator('#txtIframeUrl').fill(`${SERVER_URL}/`);
-      await page.locator('#txtIframeTitle').fill('Mechanics frame');
-      await page.locator('#txtIframeSandbox').fill('allow-scripts allow-forms');
+      await page.locator('#inputWidgetTitle').fill('Mechanics frame');
 
-      // − a second frame whose sandbox is never touched.
+      // − what is no address is said under the box, and the canvas is not published with a page that has none.
       await addUIElement(page, 'iframe');
       await selectLastWidget(page);
+      await page.locator('#txtIframeUrl').fill('our web page');
+      await expect(page.locator('#txtIframeUrl'), 'the box says it is no address').toHaveAttribute('aria-invalid', 'true');
+      await page.locator('#btnPublishDashboard').click();
+      await page.locator('#btnPublishConfirm').click();
+      await expect(page.locator('#publishError'), 'and so does publishing').toContainText('has no address yet');
+
+      // + "Show it" leads back to it; with an address and no title it is published too.
+      await page.locator('#btnPublishShowWidget').click();
       await page.locator('#txtIframeUrl').fill(`${SERVER_URL}/?second`);
-      await expect(page.locator('#txtIframeSandbox'), 'the panel shows the default').toHaveValue(
-        'allow-scripts allow-same-origin allow-popups allow-forms');
 
       const published = await publishDashboard(page);
       reportId = published.reportId;
       const template = await fetch(`${SERVER_URL}/api/reports/${published.reportId}/template`, {
         headers: Helpers.apiKeyHeader(),
       }).then((r) => r.text());
-      expect(template).toContain('title="Mechanics frame" sandbox="allow-scripts allow-forms"');
-      expect(template, 'the untouched frame keeps the default title and sandbox').toContain(
-        'title="Embedded content" sandbox="allow-scripts allow-same-origin allow-popups allow-forms"');
+      const rules = 'sandbox="allow-scripts allow-same-origin allow-popups allow-forms"';
+      expect(template, 'its title is over it, and is what a screen reader calls it').toContain(`title="Mechanics frame" ${rules}`);
+      expect(template, 'a page without a title is called by its site').toContain(`title="${new URL(SERVER_URL).host}" ${rules}`);
     });
   } finally {
     if (reportId) await deleteReportAsAdmin(reportId);
@@ -2813,15 +2818,15 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   const canvasName = 'E2E mech D01 defect fixes';
   const OLD_TEXT_HINT = 'Edit text in the Display tab';
-  const NEW_TEXT_HINT = 'Edit the text in the panel on the right';
+  const NEW_TEXT_HINT = 'Write its text in the panel on the right';
   const OLD_CONNECTION_HINT = "any widget's Data tab";
   const NEW_CONNECTION_HINT = 'Pick a connection in the left panel (Data Source) first';
   let reportId: string | undefined;
 
   try {
     await withFreshCanvas(page, canvasName, async (canvasId) => {
-      // Three widgets, in this order: an empty Text (T), a table of orders (B), a table of customers (C).
-      await addUIElement(page, 'text');
+      // Three widgets, in this order: a Text (T), a table of orders (B), a table of customers (C).
+      await addUIElement(page, 'text', { textContent: 'Orders and customers' });
       const tId = (await fWidgetIds(page))[0];
       const bId = await fAddTabulator(page, 'dash_demo.orders',
         'SELECT order_id, total_amount, status FROM dash_demo.orders LIMIT 20');
@@ -2928,8 +2933,10 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       await expect(page.locator('#dslEditorContainer'), 'the widget toggle opens the widget editor').toBeVisible();
 
       // 5. TODO 5e item 5: the Text widget's empty-state hint names the right place.
-      //    + an empty Text widget shows the new wording.
+      //    + a Text widget whose text was deleted shows the new wording.
       //    − the old "Edit text in the Display tab" appears nowhere on the page.
+      await fSelectWidget(page, tId);
+      await page.locator('#txtWidgetTextContent').fill('');
       await expect(page.locator(`[id="txtTextEmptyHint-${tId}"]`), 'the empty Text widget says where to write')
         .toHaveText(NEW_TEXT_HINT);
       await expect(page.locator('body'), 'the old wording is nowhere').not.toContainText(OLD_TEXT_HINT);

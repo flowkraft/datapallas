@@ -7,7 +7,7 @@ import { fetchIdentity } from '@/lib/rb-api';
 type DpSession = {
   /** True only on a server with nobody signed in — the one state that hides things. */
   needsSignIn: boolean;
-  /** False until the first answer arrives, so nothing flashes while it is unknown. */
+  /** False until it is known who is there, or that DataPallas does not say, so nothing flashes and nothing is asked too early. */
   resolved: boolean;
   /** Empty on the desktop, where there is nobody to name. */
   username: string;
@@ -93,12 +93,15 @@ export function DpSessionProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    // An unreachable backend is a different failure with its own symptoms. Staying quiet keeps "needs sign-in" meaning one thing only.
+    const unanswered = () => { if (!cancelled) setSession((now) => ({ ...now, resolved: true })); };
 
     // Also what earns a CSRF token: the backend sets it on any response and the proxy relays it, so
     // the sign-in POST has one to echo.
     fetchIdentity()
       .then((identity) => {
-        if (cancelled || !identity) return;
+        if (!identity) return unanswered();
+        if (cancelled) return;
         setSession({
           // Nobody is named on the desktop: it has no sign-in, so showing a user menu there would
           // invent an experience the main application deliberately does not have either.
@@ -112,10 +115,7 @@ export function DpSessionProvider({ children }: { children: React.ReactNode }) {
           canUseAi: identity.capabilities?.useAi !== false,
         });
       })
-      .catch(() => {
-        // An unreachable backend is a different failure with its own symptoms. Staying quiet keeps
-        // "needs sign-in" meaning one thing only.
-      });
+      .catch(unanswered);
 
     return () => {
       cancelled = true;

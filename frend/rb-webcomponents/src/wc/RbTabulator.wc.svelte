@@ -12,7 +12,7 @@
   import { fitColumnsToContent, withColumnFloor } from '../shared/column-widths';
   import { highlighter, tableColumns, type Column, type SaidOfColumns, type TableColumns } from '../shared/table-columns';
   import { tabulatorSettingsOf, type TabulatorConfig } from '../shared/tabulator-config';
-  import { rbClient } from '../shared/rb-client';
+  import { failureIn, rbClient } from '../shared/rb-client';
   import {
     onMount,
     afterUpdate,
@@ -671,8 +671,13 @@
       if (Object.keys(params).length > 0) opts.ajaxParams = params;
       // Tabulator takes the rows out of the answer itself only where it asks for pages.
       opts.ajaxResponse = (_url: string, _params: any, response: any) => {
-        page = Array.isArray(response) ? response : (response?.data ?? []);
-        return isPaged ? response : page;
+        const failed = failureIn(response);
+        if (failed) {
+          error = failed;
+          dispatch('fetchError', { message: failed });
+        }
+        page = failed ? [] : Array.isArray(response) ? response : (response?.data ?? []);
+        return isPaged && !failed ? response : isPaged ? { data: [], last_page: 1 } : page;
       };
     }
 

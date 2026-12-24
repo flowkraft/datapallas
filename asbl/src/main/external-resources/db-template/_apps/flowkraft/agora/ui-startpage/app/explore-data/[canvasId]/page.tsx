@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback, use } from "react";
+import { useEffect, useState, useCallback, use } from "react";
 import { useRouter } from "next/navigation";
 // heroicons replace lucide ChevronRight / ChevronLeft
 import { persistedStateOf, useCanvasStore, type DashboardSettings, type ParametersConfig } from "@/lib/stores/canvas-store";
@@ -72,30 +72,15 @@ export default function CanvasEditorPage({ params }: PageProps) {
   const { canvasId } = use(params);
   const router = useRouter();
   const [loading, setLoading] = useState(true);
+  /** Set when the canvas could not be read although it may be there; `asked` counts the tries. */
+  const [unread, setUnread] = useState("");
+  const [asked, setAsked] = useState(0);
   const store = useCanvasStore();
   const history = useCanvasHistory();
 
   // Sidebar collapse state
   const [leftOpen, setLeftOpen] = useState(true);
-  const [rightOpen, setRightOpen] = useState(false);
-  // Track if the user manually closed the right panel — if so, don't auto-reopen.
-  const rightManualClose = useRef(false);
-
-  // Auto-show right panel when a widget is selected; auto-hide when deselected.
-  const selectedWidgetId = store.selectedWidgetId;
-  useEffect(() => {
-    if (selectedWidgetId) {
-      rightManualClose.current = false;
-      setRightOpen(true);
-    } else {
-      setRightOpen(false);
-    }
-  }, [selectedWidgetId]);
-  // The settings of a column stand in the panel: asking for them brings it back.
-  const openColumn = store.openColumn;
-  useEffect(() => {
-    if (openColumn) setRightOpen(true);
-  }, [openColumn]);
+  const { selectedWidgetId } = store;
 
   useCanvasShortcuts({ onUndo: history.undo, onRedo: history.redo });
 
@@ -110,9 +95,10 @@ export default function CanvasEditorPage({ params }: PageProps) {
       let canvas: Record<string, unknown>;
       try {
         canvas = await fetchCanvas(canvasId) as Record<string, unknown>;
-      } catch {
+      } catch (e) {
         if (!isHere) return;
-        toast.error("Canvas not found");
+        if (!/\b404\b/.test(String(e))) { setUnread("DataPallas did not answer, so this canvas could not be opened."); return; }
+        toast.error("There is no such canvas any more");
         router.push("/explore-data");
         return;
       }
@@ -123,7 +109,7 @@ export default function CanvasEditorPage({ params }: PageProps) {
     load();
     return () => { isHere = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canvasId]);
+  }, [canvasId, asked]);
 
   const handleSave = useCallback(() => { void flushSave(); }, [flushSave]);
 
@@ -185,7 +171,12 @@ export default function CanvasEditorPage({ params }: PageProps) {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-[calc(100vh-4rem)]">
-        <div className="text-base-content/60 text-sm">Loading canvas...</div>
+        {unread ? (
+          <div id="canvasUnread" role="alert" className="space-y-3 text-center text-sm text-base-content/70">
+            <p>{unread}</p>
+            <button type="button" id="btnOpenAgain" onClick={() => { setUnread(""); setAsked((n) => n + 1); }} className="btn btn-sm">Try again</button>
+          </div>
+        ) : <div className="text-base-content/60 text-sm">Loading canvas…</div>}
       </div>
     );
   }
@@ -224,14 +215,12 @@ export default function CanvasEditorPage({ params }: PageProps) {
         <div id="canvasWorkArea" className="flex flex-1 overflow-hidden">
           <Canvas />
           {store.editMode && (
-            rightOpen ? (
-              <ConfigPanel
-                onCollapse={() => { rightManualClose.current = true; setRightOpen(false); }}
-              />
+            store.isPanelOpen ? (
+              <ConfigPanel />
             ) : (
               <button
                 id="btnExpandRightPanel"
-                onClick={() => { rightManualClose.current = false; setRightOpen(true); }}
+                onClick={() => store.openPanel()}
                 className="w-6 shrink-0 border-l border-base-300 bg-base-200/30 flex items-center justify-center hover:bg-base-200 transition-colors"
                 title="Show config panel"
               >

@@ -109,6 +109,18 @@ class WidgetHeadingExportTest {
 	}
 
 	@Test
+	void a_web_page_stands_under_its_title_or_fills_its_tile() throws Exception {
+		String url = "https://example.com/map?a=1&b=2";
+		String titled = templateOf(widget("iframe", Map.of("iframeUrl", url, "widgetTitle", "Our shops")));
+		assertTrue(Pattern.compile("<div class=\"rb-tile-title\" id=\"tileTitle-[^\"]+\"[^>]*>Our shops</div>\n"
+				+ "\\s*<iframe src=\"https://example\\.com/map\\?a=1&amp;b=2\" title=\"Our shops\" ").matcher(titled).find(), titled);
+		String untitled = templateOf(widget("iframe", Map.of("iframeUrl", url)));
+		assertTrue(untitled.contains(" title=\"example.com\" ") && untitled.contains("padding: 0;"), untitled);
+		assertFalse(untitled.contains("rb-tile-title"));
+		assertFalse(templateOf(widget("iframe", Map.of("iframeUrl", " "))).contains("<iframe"), "no address, no tile");
+	}
+
+	@Test
 	void a_layout_piece_has_no_heading() throws Exception {
 		assertFalse(templateOf(widget("divider", Map.of("widgetTitle", "Section"))).contains("rb-tile-title"));
 	}

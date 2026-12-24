@@ -842,6 +842,11 @@
     emitHostEvent('submit', values);
     applyParamsToSiblings(values);
   }
+  /** Enter in a box is Apply. Left to the browser, a form with one box in it loads the whole page anew, and what was typed is gone.
+   *  Where there is no Apply, whoever shows this form has heard of each change already. */
+  function handleEnter() {
+    if (showReload) confirmReload();
+  }
   /** Reset: every filter back to its default, and the dashboard reloaded with them. */
   function resetAndApply() {
     selectSearch = {};
@@ -1050,7 +1055,7 @@
   <div bind:this={container} id={formId} class="rb-parameters-form">
     {#if parameters && parameters.length}
       <!-- Debug: rendering {parameters.length} parameters -->
-      <form class="report-parameters-form" style="display: flex; flex-direction: column; gap: 1rem;">
+      <form class="report-parameters-form" on:submit|preventDefault|stopPropagation={handleEnter} style="display: flex; flex-direction: column; gap: 1rem;">
         {#each parameters.filter((q) => !rangeToIds.has(q.id)) as p (p.id)}
           {@const partner = rangePartnerOf(p, parameters)}
           {@const aboutStory = involvedIds.has(p.id) || (partner ? involvedIds.has(partner.id) : false)}

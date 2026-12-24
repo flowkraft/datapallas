@@ -48,7 +48,6 @@ export function RbWebComponentsLoader() {
       src={src}
       strategy="afterInteractive"
       onLoad={() => {
-        console.log("DataPallas web components loaded successfully")
         // Dispatch a custom event that pages can listen for
         window.dispatchEvent(new CustomEvent("rb-components-loaded"))
       }}

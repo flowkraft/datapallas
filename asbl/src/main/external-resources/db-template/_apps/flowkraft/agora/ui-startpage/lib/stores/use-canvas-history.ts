@@ -1,7 +1,9 @@
 import { useRef, useCallback, useEffect } from "react";
-import { useCanvasStore, isDerivedWrite, isFinishingWrite, type CanvasState } from "./canvas-store";
+import { useCanvasStore, isDerivedWrite, isFinishingWrite, isOwnStep, type CanvasState } from "./canvas-store";
 
 const MAX_HISTORY = 50;
+/** Who types on after this many milliseconds has thought about it: what comes next is another step. */
+const PAUSE = 1500;
 
 type Snapshot = Pick<CanvasState, "widgets" | "parametersConfig" | "connectionId">;
 
@@ -19,8 +21,9 @@ export function useCanvasHistory() {
   const futureRef = useRef<Snapshot[]>([]);
   const skipRef = useRef(false);
   const lastSnapshotRef = useRef<string>("");
-  // The text box whose typing the last step holds: a word typed is one step back, not one per letter.
+  // The text box whose typing the last step holds: what is typed in one go is one step back, not one per letter.
   const typedInRef = useRef<Element | null>(null);
+  const typedAtRef = useRef(0);
 
   // Auto-record: subscribe to Zustand and push snapshot when widgets/parametersConfig change
   useEffect(() => {
@@ -40,8 +43,9 @@ export function useCanvasHistory() {
       }
 
       const box = document.activeElement?.matches("input[type=text],input:not([type]),textarea,.cm-content") ? document.activeElement : null;
-      const stillTyping = box !== null && box === typedInRef.current;
-      typedInRef.current = box;
+      const stillTyping = box !== null && box === typedInRef.current && !isOwnStep() && Date.now() - typedAtRef.current < PAUSE;
+      typedInRef.current = isOwnStep() ? null : box;
+      typedAtRef.current = Date.now();
 
       if (lastSnapshotRef.current && !stillTyping) {
         const prev = JSON.parse(lastSnapshotRef.current);

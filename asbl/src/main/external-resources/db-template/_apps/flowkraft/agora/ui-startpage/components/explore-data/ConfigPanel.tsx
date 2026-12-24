@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useMemo } from "react";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import type { Widget, WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { ColumnSchema } from "@/lib/explore-data/types";
@@ -9,7 +9,7 @@ import { drawsData, hasSettings, isTile, problemOf, tileName } from "@/lib/explo
 import { sqlOf } from "@/lib/explore-data/question-sides";
 import { runEditor } from "@/lib/explore-data/question-run";
 import type { ComponentType } from "react";
-import type { WidgetType } from "@/lib/stores/canvas-store";
+import type { PanelTab, WidgetType } from "@/lib/stores/canvas-store";
 import { QueryBuilder } from "./query-builder/QueryBuilder";
 import { VisualizeAs } from "./config-panels/VisualizeAs";
 import { ChartConfig } from "./config-panels/ChartConfig";
@@ -26,6 +26,9 @@ import { SlicerConfig } from "./config-panels/SlicerConfig";
 import { BidirectionalDslCustomizer } from "./config-panels/BidirectionalDslCustomizer";
 import { ColumnSettingsPanel } from "./config-panels/ColumnSettingsPanel";
 import { MoreSettings, TitleSetting } from "./config-panels/WidgetHeadingConfig";
+import { FrameConfig } from "./config-panels/FrameConfig";
+import { TextConfig } from "./config-panels/TextConfig";
+import { WIDGET_NAMES } from "./widget-names";
 
 // Stable empty array for the `widget.columns ?? EMPTY_COLS` fallback so
 // downstream useMemo/useEffect deps don't invalidate on every render of a
@@ -41,9 +44,9 @@ const TYPE_CONFIG: Partial<Record<WidgetType, ComponentType<{
 };
 
 /** On the edge of the panel, where the button stands that brings it back: a line of its own would take the room of a setting. */
-function CollapseButton({ onClick }: { onClick?: () => void }) {
+function CollapseButton() {
   return (
-    <button id="btnCollapseRightPanel" type="button" onClick={onClick} title="Hide this panel" aria-label="Hide this panel"
+    <button id="btnCollapseRightPanel" type="button" onClick={() => useCanvasStore.getState().closePanel()} title="Hide this panel" aria-label="Hide this panel"
       className="absolute left-0 top-1/2 z-10 -translate-y-1/2 rounded-r py-3 text-base-content/50 transition-colors hover:bg-base-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary/60">
       {/* Heroicon: chevron-right */}
       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true" className="h-3.5 w-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
@@ -57,27 +60,15 @@ const tablesFiltered = ({ dataSource }: Widget): string[] => {
   return table ? [table] : (dataSource?.tables ?? []).map((key) => key.split(".").pop()!);
 };
 
-export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
+export function ConfigPanel() {
   const selectedWidget = useCanvasStore((s) => s.widgets.find((w) => w.id === s.selectedWidgetId));
   const answer = useCanvasStore((s) => (s.selectedWidgetId ? s.queryResults[s.selectedWidgetId] : undefined));
   const trial = useCanvasStore((s) => (s.selectedWidgetId ? s.trials[s.selectedWidgetId] : undefined));
   const connectionId = useCanvasStore((s) => s.connectionId);
   const isSchemaRead = useCanvasStore((s) => s.schema?.connectionId === s.connectionId);
-  const { updateWidgetDisplayConfig, pickWidgetType, openColumnSettings } = useCanvasStore.getState();
+  const { updateWidgetDisplayConfig, pickWidgetType, openColumnSettings, openPanel } = useCanvasStore.getState();
   const asksForColumn = useCanvasStore((s) => s.openColumn);
-  const [activeTab, setActiveTab] = useState<"data" | "display">(asksForColumn ? "display" : "data");
-  // The settings of a column, asked for on the table or in the list of its columns, stand under Display.
-  const [columnSeen, setColumnSeen] = useState(asksForColumn);
-  if (columnSeen !== asksForColumn) {
-    setColumnSeen(asksForColumn);
-    if (asksForColumn) setActiveTab("display");
-  }
-  // A widget that asks nothing yet starts with its question, whatever stood here for the one before.
-  const [idSeen, setIdSeen] = useState(selectedWidget?.id);
-  if (idSeen !== selectedWidget?.id) {
-    setIdSeen(selectedWidget?.id);
-    if (selectedWidget && !selectedWidget.columns) setActiveTab("data");
-  }
+  const activeTab = useCanvasStore((s) => s.panelTab);
   // What the data of the widget is: read here, decided in the store. The panel never fetches and never picks anything.
   const columns: ColumnSchema[] = selectedWidget?.columns ?? EMPTY_COLS;
   const result = answer?.result ?? null;
@@ -90,14 +81,17 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
   const widgetQueryLoading = (answer?.loading ?? false) || (trial?.isRunning ?? false);
   const source = selectedWidget?.dataSource;
   const isWritten = source !== null && source !== undefined && source.mode !== "visual";
-  const isReading = !!visualQueryOf(source)?.table && (!isSchemaRead || widgetQueryLoading);
+  const isAsking = widgetQueryLoading || (!!visualQueryOf(source)?.table && !isSchemaRead);
   const isCube = visualQueryOf(source)?.kind === "cube";
   /** A written query names its columns with its rows only. */
   const hasNoRows = !widgetQueryLoading && !!result && result.data.length === 0;
   const hasText = !!(source?.draft?.text ?? (source?.mode === "script" ? source.script : sqlOf(source)))?.trim();
   const isWrong = !widgetQueryLoading && !!(source?.draft ? trial?.error : answer?.error);
-  const canRun = isWritten && hasText && !hasNoRows && !isWrong;
-  const noColumns = isReading ? "Reading the columns…"
+  /** Typed and never run: a script that does more than ask is not run by itself. */
+  const canRun = isWritten && hasText && !hasNoRows && !isWrong && !isAsking;
+  /** The question of the widget itself does not work: it draws nothing, so there is nothing to set about how. */
+  const isBroken = !widgetQueryLoading && !!answer?.error;
+  const noColumns = isAsking ? "How it looks can be set once its data is there."
     : !isWritten ? (isCube ? "Pick fields of the cube in the Data tab first." : "Pick a table in the Data tab first.")
       : !hasText ? "Write the query in the Data tab first."
         : hasNoRows ? "The query answered no rows, so its columns are not known."
@@ -113,13 +107,13 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
     pickWidgetType(selectedWidget.id, type);
     const now = useCanvasStore.getState().widgets.find((w) => w.id === selectedWidget.id);
     const problem = now && problemOf(type, now.displayConfig, factsOf(now, result));
-    if (problem && !problem.asks && !problem.instead) setActiveTab("display");
+    if (problem && !problem.asks && !problem.instead) openPanel("display");
   };
 
   if (!selectedWidget) {
     return (
       <div className="relative w-80 shrink-0 border-l border-base-300 bg-base-200/30">
-        <CollapseButton onClick={onCollapse} />
+        <CollapseButton />
         <div className="flex h-full items-center justify-center">
           <div className="text-center p-6">
             {/* Heroicon: adjustments-horizontal */}
@@ -134,22 +128,19 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
   const isDataWidget = drawsData(selectedWidget.type);
   const TypeConfig = TYPE_CONFIG[selectedWidget.type];
   const isSlicer = selectedWidget.type === "slicer";
-  const isText = selectedWidget.type === "text";
-  const isDivider = selectedWidget.type === "divider";
-  const isIframe = selectedWidget.type === "iframe";
 
   const handleDisplayChange = (config: WidgetDisplayConfig) => {
     updateWidgetDisplayConfig(selectedWidget.id, config);
   };
   const closeColumn = () => openColumnSettings(selectedWidget.id, null);
-  const turnTo = (tab: "data" | "display") => {
-    setActiveTab(tab);
+  const turnTo = (tab: PanelTab) => {
+    openPanel(tab);
     if (asksForColumn) closeColumn();
   };
 
   return (
     <div id="configPanel" className="relative w-80 shrink-0 border-l border-base-300 bg-base-200/30 flex flex-col overflow-hidden">
-      <CollapseButton onClick={onCollapse} />
+      <CollapseButton />
       {/* Room under the last setting: the round chat button stands over the corner of the panel. */}
       <div className="p-4 pb-20 space-y-3 overflow-y-auto flex-1">
         {isDataWidget && (
@@ -158,9 +149,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
 
         {/* Widget type label (for non-data widgets) */}
         {!isDataWidget && (
-          <h3 className="text-xs font-semibold text-base-content/60 uppercase tracking-wider">
-            {selectedWidget.type}
-          </h3>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-base-content/60">{WIDGET_NAMES[selectedWidget.type]}</p>
         )}
 
         {/* Tab switcher — only for data widgets */}
@@ -197,37 +186,36 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
         )}
 
         {/* Display tab */}
-        {listsColumns && facts && openColumn && activeTab === "display" && (
+        {listsColumns && facts && openColumn && !isBroken && activeTab === "display" && (
           <div id="widgetSettings" key={`${selectedWidget.id}-${openColumn}`}>
             <ColumnSettingsPanel type={listsColumns} field={openColumn} config={selectedWidget.displayConfig} facts={facts}
               query={questionOf(selectedWidget)} onChange={handleDisplayChange} onBack={closeColumn} />
           </div>
         )}
-        {isDataWidget && !openColumn && activeTab === "display" && (
+        {isDataWidget && (isBroken || !openColumn) && activeTab === "display" && (
           <div className="space-y-3">
           <div id="widgetSettings" key={`${selectedWidget.id}-${selectedWidget.type}`} className="space-y-3">
             {/* The columns are there as soon as a table is picked or a query has run. */}
-            {columns.length === 0 && (
+            {isBroken ? (
+              <p id="questionIsBroken" role="status" className="rounded-md border border-dashed border-base-300 bg-base-200/30 p-3 text-xs text-base-content/60">
+                How it looks can be set again once its question works. The widget says what is wrong.
+              </p>
+            ) : columns.length === 0 && (
               <div id="noColumnsYet" className="p-3 rounded-md border border-dashed border-base-300 bg-base-200/30 text-xs space-y-2">
                 <p className="text-base-content/60">{noColumns}</p>
-                {canRun && <button
-                  type="button"
-                  id="btnDetectColumns"
-                  onClick={runTheQuery}
-                  disabled={widgetQueryLoading || !connectionId}
-                  className="inline-flex items-center gap-1.5 px-2 py-1 text-xs rounded border border-base-300 bg-base-100 hover:bg-base-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {widgetQueryLoading
-  ? <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3 h-3 animate-spin"><path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>
-  : <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3 h-3"><path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456ZM16.894 20.567 16.5 21.75l-.394-1.183a2.25 2.25 0 0 0-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 0 0 1.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 0 0 1.423 1.423l1.183.394-1.183.394a2.25 2.25 0 0 0-1.423 1.423Z" /></svg>
-}
-                  {widgetQueryLoading ? "Running…" : "Run the query"}
-                </button>}
+                {canRun && (
+                  <button type="button" id="btnDetectColumns" onClick={runTheQuery} disabled={!connectionId}
+                    className="inline-flex items-center gap-1.5 rounded border border-base-300 bg-base-100 px-2 py-1 text-xs hover:bg-base-200 disabled:cursor-not-allowed disabled:opacity-50">
+                    {/* Heroicon: play */}
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true" className="h-3 w-3"><path strokeLinecap="round" strokeLinejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" /></svg>
+                    {source?.mode === "script" || source?.draft?.language === "script" ? "Run the script" : "Run the query"}
+                  </button>
+                )}
               </div>
             )}
 
             {/* The settings of the type itself, once there is something to set. A chart has its kind to choose before that. */}
-            {facts && TypeConfig && (selectedWidget.type === "chart" || hasSettings(selectedWidget.type, selectedWidget.displayConfig, facts))
+            {facts && TypeConfig && !isBroken && (selectedWidget.type === "chart" || hasSettings(selectedWidget.type, selectedWidget.displayConfig, facts))
               ? <TypeConfig config={selectedWidget.displayConfig} facts={facts} onChange={handleDisplayChange} />
               : (
                 <div className="space-y-1.5">
@@ -238,8 +226,8 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
               )}
           </div>
 
-            {/* DSL Customizer — only the 3 widget types that have a DSL surface. */}
-            {(selectedWidget.type === "chart" ||
+            {/* The code view of the three types that have one, once there is something it can name. */}
+            {!isBroken && columns.length > 0 && (selectedWidget.type === "chart" ||
               selectedWidget.type === "tabulator" ||
               selectedWidget.type === "pivot") && (
               <div className="pt-1 border-t border-base-300/50">
@@ -254,66 +242,14 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
           </div>
         )}
 
-        {/* Text widget — textarea; rendered as markdown in the widget */}
-        {isText && (
-          <div id="widgetSettings" className="space-y-2">
-            <label className="text-xs font-medium text-base-content/60">Text</label>
-            <textarea
-              id="txtWidgetTextContent"
-              value={(selectedWidget.displayConfig.textContent as string) || ""}
-              onChange={(e) => handleDisplayChange({ ...selectedWidget.displayConfig, textContent: e.target.value })}
-              placeholder={"# Heading\n**bold**, *italic*\n- bullet one\n- bullet two"}
-              rows={10}
-              className="w-full text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content font-mono resize-y min-h-[120px]"
-            />
-            <p className="text-[11px] text-base-content/60">
-              Supports simple markdown: <code># heading</code>, <code>**bold**</code>, <code>*italic*</code>, <code>- list</code>, <code>[link](url)</code>, tables.
-            </p>
-          </div>
+        {selectedWidget.type === "text" && (
+          <div id="widgetSettings" key={selectedWidget.id}><TextConfig config={selectedWidget.displayConfig} onChange={handleDisplayChange} /></div>
         )}
-
-        {/* Divider widget — purely visual, no config */}
-        {isDivider && (
-          <div className="text-xs text-base-content/60 p-3 rounded-md border border-dashed border-base-300 bg-base-200/30">
-            A divider has no configuration — it's a visual separator. Drag the corners to resize, or delete it with the × button.
-          </div>
+        {selectedWidget.type === "divider" && (
+          <p id="widgetSettings" className="text-xs text-base-content/60">A line between two parts of the dashboard. There is nothing to set: drag it where it belongs, and pull at its corner to make it longer.</p>
         )}
-
-        {/* iFrame widget — embed an external page. Sandboxed by default. */}
-        {isIframe && (
-          <div id="widgetSettings" className="space-y-2">
-            <label className="text-xs font-medium text-base-content/60">URL</label>
-            <input
-              id="txtIframeUrl"
-              type="url"
-              value={(selectedWidget.displayConfig.iframeUrl as string) || ""}
-              onChange={(e) => handleDisplayChange({ ...selectedWidget.displayConfig, iframeUrl: e.target.value })}
-              placeholder="https://example.com/embed"
-              className="w-full text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
-            />
-            <label className="text-xs font-medium text-base-content/60 mt-2 block">Title (a11y)</label>
-            <input
-              id="txtIframeTitle"
-              value={(selectedWidget.displayConfig.iframeTitle as string) || ""}
-              onChange={(e) => handleDisplayChange({ ...selectedWidget.displayConfig, iframeTitle: e.target.value })}
-              placeholder="Embedded content"
-              className="w-full text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
-            />
-            <label className="text-xs font-medium text-base-content/60 mt-2 block">
-              Sandbox
-              <span className="ml-1 text-[10px] font-normal text-base-content/60">(space-separated tokens)</span>
-            </label>
-            <input
-              id="txtIframeSandbox"
-              value={(selectedWidget.displayConfig.iframeSandbox as string) ?? "allow-scripts allow-same-origin allow-popups allow-forms"}
-              onChange={(e) => handleDisplayChange({ ...selectedWidget.displayConfig, iframeSandbox: e.target.value })}
-              placeholder="allow-scripts allow-same-origin"
-              className="w-full text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content font-mono"
-            />
-            <p className="text-[11px] text-base-content/60">
-              Default sandbox blocks the embed from navigating the parent page. Clear to remove all restrictions, or use only the tokens you need (e.g. <code>allow-scripts</code>).
-            </p>
-          </div>
+        {selectedWidget.type === "iframe" && (
+          <div id="widgetSettings" key={selectedWidget.id}><FrameConfig config={selectedWidget.displayConfig} onChange={handleDisplayChange} /></div>
         )}
 
         {/* A slicer has one thing to ask, which column to list, so its table and its settings stand together. */}

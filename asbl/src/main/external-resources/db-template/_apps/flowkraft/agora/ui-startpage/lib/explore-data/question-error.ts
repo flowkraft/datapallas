@@ -6,6 +6,11 @@
 import type { OwnText } from "@/lib/stores/canvas-store";
 import { NEXT_DAY_SUFFIX } from "./date-parameters";
 
+const NO_ANSWER = /connection (?:refused|reset|timed out|is closed|has been closed|attempt failed)|communications link failure|connect(?:ion)? timed? ?out|could not (?:connect|open|get|acquire)\b|(?:unable|failed) to (?:connect|acquire|obtain|open)\b.*(?:connection|connect|server|database)|no route to host|unknown host/i;
+
+/** Whether nobody answered: then the question may be as good as before, and asking it again is what there is to do. */
+export const isUnanswered = (says: string): boolean => /^(?:The database|DataPallas) did not answer\./.test(says);
+
 /** `asked`: what was sent. `filters`: the filters of the dashboard. */
 export function whatIsWrong(error: string, asked: OwnText, filters: string[]): string {
   // The database only sees odd signs where SQL names a filter that is not there. (`dp_…` and `__…` are set by the server and by the page.)
@@ -27,5 +32,7 @@ export function whatIsWrong(error: string, asked: OwnText, filters: string[]): s
     .replace(/ for class: Script\d+/g, "")
     .replace(/\n\d+ errors?\s*$/, "")
     .trim();
-  return said || "It did not work, and the database did not say why.";
+  if (!said) return "It did not work, and the database did not say why.";
+  if (/^(?:failed to fetch|networkerror\b.*|load failed)$/i.test(said)) return "DataPallas did not answer. Is it running, and are you still connected to it?";
+  return NO_ANSWER.test(said) ? `The database did not answer. Is it running? It says: ${said}` : said;
 }

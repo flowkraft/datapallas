@@ -2,7 +2,14 @@
 
 import { useMemo, type ReactNode } from "react";
 import { useCanvasStore, type Widget } from "@/lib/stores/canvas-store";
-import { factsOf } from "@/lib/explore-data/widget-data";
+import { goneOf, takeOut } from "@/lib/explore-data/question-clicks";
+import { isUnanswered } from "@/lib/explore-data/question-error";
+import { tryAgain } from "@/lib/explore-data/question-run";
+import type { Side } from "@/lib/explore-data/question-sides";
+import { saysGone } from "@/lib/explore-data/question-steps";
+import { useLasting } from "@/lib/explore-data/use-lasting";
+import { factsOf, visualQueryOf } from "@/lib/explore-data/widget-data";
+import { narrowedBy } from "@/lib/explore-data/widget-request";
 import { pickedAgain, problemOf, type Problem } from "@/lib/explore-data/widget-settings";
 import { FirstQuestion } from "./FirstQuestion";
 import type { useWidgetData } from "./useWidgetData";
@@ -25,16 +32,17 @@ export function WidgetBody({ widgetId, answer, ready, problem, children }: Widge
   const { result, loading, error } = answer;
   const widget = useCanvasStore((s) => s.widgets.find((w) => w.id === widgetId));
   const facts = useMemo(() => (widget ? factsOf(widget, result) : null), [widget, result]);
-  if (error) {
+  const isSlow = useLasting(loading && !result, SLOW);
+  if (error && widget) return <Failed widget={widget} error={error} />;
+  if (loading && !result) {
     return (
-      <div id={`widgetError-${widgetId}`} className="text-xs text-error p-2 overflow-hidden">
-        Query error: {error.split("\n")[0].slice(0, 200)}
-      </div>
+      <Waiting id={`widgetLoading-${widgetId}`}>
+        {isSlow && <p id={`widgetSlow-${widgetId}`}>Still waiting for the database. The rest of the canvas works meanwhile.</p>}
+      </Waiting>
     );
   }
-  if (loading && !result) return <Waiting id={`widgetLoading-${widgetId}`} />;
   if (!result) return <Note id={`widgetAsksNothing-${widgetId}`}>{widget ? askFor(widget) : ""}</Note>;
-  if (result.data.length === 0) return <Note id={`widgetEmpty-${widgetId}`}>No rows to show.</Note>;
+  if (result.data.length === 0) return <NoRows widgetId={widgetId} widget={widget} />;
   const why = (widget && problemOf(widget.type, widget.displayConfig, facts)) ?? (problem ? { says: problem } : null);
   if (widget && facts && why?.asks) return <FirstQuestion widget={widget} facts={facts} />;
   if (widget && why) return <Needs widget={widget} why={why} />;
@@ -51,6 +59,9 @@ export function WidgetBody({ widgetId, answer, ready, problem, children }: Widge
   );
 }
 
+/** Most answers are there long before. */
+const SLOW = 5000;
+
 /** What a widget without a question waits for. */
 const askFor = ({ dataSource, type }: Widget): string => {
   if (!dataSource || dataSource.mode === "visual") return type === "slicer" ? "Pick a table and a column in the panel on the right." : "Pick what to show in the panel on the right.";
@@ -58,7 +69,65 @@ const askFor = ({ dataSource, type }: Widget): string => {
   return dataSource.draft?.text.trim() ? `Your ${what} has not worked yet. The panel on the right has it.` : `Write your ${what} in the panel on the right. What it answers is shown here.`;
 };
 
-const WAY_OUT = "rounded-md border border-base-300 bg-base-100 px-2.5 py-1 text-xs font-medium text-base-content hover:bg-base-200";
+const SIDES: Record<Side, { failed: string; open: string }> = {
+  visual: { failed: "This question does not work.", open: "Open the question" },
+  sql: { failed: "This SQL does not work.", open: "Open the SQL" },
+  script: { failed: "This script does not work.", open: "Open the script" },
+};
+
+/** The question of the widget, in the panel on the right. */
+function OpenQuestion({ widget }: { widget: Widget }) {
+  const side = widget.dataSource?.mode ?? "visual";
+  const open = () => { const { selectWidget, openSide } = useCanvasStore.getState(); selectWidget(widget.id); openSide(widget.id, side); };
+  return <button id={`btnOpenQuestion-${widget.id}`} type="button" onClick={open} className={WAY_OUT}>{SIDES[side].open}</button>;
+}
+
+/** There is no answer: why, and what can be done about it from here. */
+function Failed({ widget, error }: { widget: Widget; error: string }) {
+  const editMode = useCanvasStore((s) => s.editMode);
+  const schema = useCanvasStore((s) => s.schema);
+  const connectionId = useCanvasStore((s) => s.connectionId);
+  const gone = useMemo(() => goneOf({ connectionId, schema }, widget), [connectionId, schema, widget]);
+  // "The database did not answer." says it all, the rest is for whoever looks after it.
+  const unanswered = isUnanswered(error), end = error.indexOf(".") + 1;
+  const [what, why] = gone ? [saysGone(gone)] : unanswered ? [error.slice(0, end), error.slice(end).trim()] : [SIDES[widget.dataSource?.mode ?? "visual"].failed, error];
+  // What a database says after its first paragraph points into the text of the query: that stands with the query, in the panel.
+  const inShort = why?.split(/\n\s*\n|\nLINE /)[0];
+  return (
+    <div id={`widgetError-${widget.id}`} role="alert" className="h-full w-full overflow-auto text-center text-xs">
+      <div className="flex min-h-full flex-col items-center justify-center gap-1.5 p-1">
+        <p className="font-medium text-error">{what}</p>
+        {why && <p title={why} className="line-clamp-3 max-w-md whitespace-pre-line break-words text-base-content/70">{inShort}</p>}
+        <div className="flex flex-wrap justify-center gap-1">
+          {editMode && gone?.canGo && (
+            <button id={`btnTakeOut-${widget.id}`} type="button" onClick={() => takeOut(widget.id, gone.columns)} className={WAY_OUT}>Take {gone.columns.length > 1 ? "them" : "it"} out</button>
+          )}
+          {editMode && !unanswered && <OpenQuestion widget={widget} />}
+          {!gone && <button id={`btnTryAgain-${widget.id}`} type="button" onClick={() => void tryAgain(widget.id)} className={WAY_OUT}>Try again</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The question works and has no answer: what may be the reason, and where to change it. */
+function NoRows({ widgetId, widget }: { widgetId: string; widget?: Widget }) {
+  const editMode = useCanvasStore((s) => s.editMode);
+  const by = widget ? narrowedBy(useCanvasStore.getState(), widget) : null;
+  const table = visualQueryOf(widget?.dataSource)?.table;
+  const why = by === "picks" ? "Nothing matches what is picked in the filters."
+    : !editMode ? "" : by === "conditions" ? "Nothing meets its conditions." : table ? `The table “${table}” is empty.` : "";
+  return (
+    <Note id={`widgetEmpty-${widgetId}`}>
+      <div className="space-y-2">
+        <p>No rows to show.{why && ` ${why}`}</p>
+        {editMode && widget && by === "conditions" && <OpenQuestion widget={widget} />}
+      </div>
+    </Note>
+  );
+}
+
+const WAY_OUT = "rounded-md border border-base-300 bg-base-100 px-2 py-1 text-xs font-medium text-base-content hover:bg-base-200";
 
 /** Why the widget draws nothing, and the way out of it one click away: the setting that is missing, or the type that would show
  *  its data. What a person picked is never changed behind their back. */
@@ -96,8 +165,10 @@ function Note({ id, children }: { id?: string; children: ReactNode }) {
   );
 }
 
-function Waiting({ id }: { id?: string }) {
-  return <div id={id} className="flex items-center justify-center h-full"><Turning className="w-5 h-5" /></div>;
+function Waiting({ id, children }: { id?: string; children?: ReactNode }) {
+  return (
+    <div id={id} role="status" className="flex h-full flex-col items-center justify-center gap-2 p-3 text-center text-xs text-base-content/60"><Turning className="w-5 h-5" />{children}</div>
+  );
 }
 
 /** Heroicon: arrow-path */

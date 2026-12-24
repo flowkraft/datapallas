@@ -43,7 +43,7 @@ export const DETAIL_STATES: WidgetState[] = [
     question: { sql: "SELECT name, segment FROM dash_demo.customers WHERE credit_limit > (SELECT MAX(credit_limit) FROM dash_demo.customers)" },
     answer: "empty",
     settings: {},
-    shows: "That there is no row to show, instead of an empty frame.",
+    shows: "That there is no row to show, and why.",
     widgetSays: ["No rows to show"],
     visible: [TITLE],
     moreOptions: AROUND_THE_TILE,

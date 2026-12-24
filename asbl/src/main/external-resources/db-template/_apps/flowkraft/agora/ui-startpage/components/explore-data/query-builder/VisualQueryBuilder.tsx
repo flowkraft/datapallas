@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { asDerivedWrite, tableOf, useCanvasStore, type DataSource, type Trial, type VisualQuery, type WidgetType } from "@/lib/stores/canvas-store";
 import { fetchCubes, type CubeInfo } from "@/lib/rb-api";
-import { ask, askAsBefore, askCube, askTable, guess } from "@/lib/explore-data/question-clicks";
+import { ask, askAsBefore, askCube, askTable, goneOf, guess, takeOut } from "@/lib/explore-data/question-clicks";
 import { runWhatWasTyped } from "@/lib/explore-data/question-run";
 import { ANSWER_TABLE, hasClicksBefore, runsByItself, visualSideOf, type VisualSide } from "@/lib/explore-data/question-sides";
-import { columnsFor, stepsOf, stepsUsed, type Step } from "@/lib/explore-data/question-steps";
+import { columnsFor, saysGone, stepsOf, stepsUsed, type Step } from "@/lib/explore-data/question-steps";
 import { drawsRows } from "@/lib/explore-data/smart-defaults";
 import { chosenColumns, withHidden } from "@/lib/explore-data/shown-columns";
 import { rowLimitOf } from "@/lib/explore-data/sql-builder";
@@ -16,6 +16,7 @@ import type { ColumnSchema, SchemaInfo, TableSchema } from "@/lib/explore-data/t
 import { useBindings, type DashboardBindings } from "@/lib/explore-data/use-bindings";
 import { useConnectionType } from "@/lib/explore-data/use-connection-type";
 import { useDataToday } from "@/lib/explore-data/use-data-today";
+import { useLasting } from "@/lib/explore-data/use-lasting";
 import { howToRead } from "@/lib/explore-data/widget-request";
 import { MoreOptions } from "../config-panels/parts";
 import { ComputeStep } from "./ComputeStep";
@@ -58,6 +59,7 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
       : query?.kind === "cube" && query.cubeId ? { kind: "cube", key: query.cubeId }
         : query?.table ? { kind: "table", key: tableKey(refForQuery(query)) } : null;
   const isGone = source?.kind === "table" && !table;
+  const gone = goneOf({ connectionId, schema: { connectionId: connectionId ?? "", info: schema } }, widget);
   // A list of rows shows the columns that are clicked. A question that groups or sums, and any other widget, shows what it asks;
   // one that was a list with some columns left out can have them back.
   const isList = query?.groupBy.length === 0 && query.summarize.length === 0 && (type === "tabulator" || type === "detail" || query.columns !== undefined);
@@ -81,7 +83,12 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
         {(joins) => (query && table && type !== "slicer" ? <ColumnNames key={source?.kind === "table" ? source.key : ""} table={table} chosen={chosen ?? undefined} onChoose={chosen ? choose : undefined} joins={joins} />
           : side.kind === "script" && widget.columns ? <ColumnNames table={asTable(widget.columns)} /> : null)}
       </DataStep>
-      {isGone && <p id="tableIsGone" role="status" className="text-xs text-error">This table is not there any more. Pick another one.</p>}
+      {isGone && <Line id="tableIsGone" isProblem>This table is not there any more. Pick another one.</Line>}
+      {gone && gone.columns.length > 0 && (
+        <Line id="columnsAreGone" isProblem action={gone.canGo && <button id="btnTakeOut" type="button" className={LINK} onClick={() => takeOut(widgetId, gone.columns)}>Take {gone.columns.length > 1 ? "them" : "it"} out</button>}>
+          {saysGone(gone)}
+        </Line>
+      )}
       {query?.kind === "cube" && query.cubeId && <CubeQuestion key={query.cubeId} widgetId={widgetId} query={query} connectionId={connectionId} bindings={bindings} />}
       {query && table && (
         <Steps key={`${source?.kind === "table" ? source.key : ""}:${type}`} type={type} isRowByRow={drawsRows(type, widget.displayConfig)} {...{ widgetId, connectionId, table, query, bindings }}
@@ -146,7 +153,7 @@ function Note({ widgetId, side, dataSource, trial, cubes }: { widgetId: string; 
   const draft = dataSource?.draft?.text.trim() ? dataSource.draft : undefined;
   const isWrong = draft && trial?.error && trial.language === draft.language && trial.text === draft.text;
   const isRunning = Boolean(trial?.isRunning || (draft && !isWrong && runsByItself(draft.language, draft.text)));
-  const lasts = useLasting(isRunning);
+  const lasts = useLasting(isRunning, 400);
   if (isRunning) return lasts && <Line>Running your {(trial ?? draft)?.language === "script" ? "script" : "SQL"}…</Line>;
   if (draft) {
     return (
@@ -165,20 +172,9 @@ function Note({ widgetId, side, dataSource, trial, cubes }: { widgetId: string; 
   return null;
 }
 
-/** True once something goes on for longer than a blink: a line that comes and goes at once is only a jump. */
-function useLasting(is: boolean): boolean {
-  const [lasts, setLasts] = useState(false);
-  useEffect(() => {
-    if (!is) { setLasts(false); return; }
-    const soon = setTimeout(() => setLasts(true), 400);
-    return () => clearTimeout(soon);
-  }, [is]);
-  return is && lasts;
-}
-
-function Line({ isProblem, action, children }: { isProblem?: boolean; action?: React.ReactNode; children: React.ReactNode }) {
+function Line({ id = "visualNote", isProblem, action, children }: { id?: string; isProblem?: boolean; action?: ReactNode; children: ReactNode }) {
   return (
-    <p id="visualNote" role="status" className={`rounded-md px-2 py-1.5 text-xs ${isProblem ? "bg-error/10 text-error" : "bg-base-200/60 text-base-content/70"}`}>
+    <p id={id} role="status" className={`rounded-md px-2 py-1.5 text-xs ${isProblem ? "bg-error/10 text-error" : "bg-base-200/60 text-base-content/70"}`}>
       {children}{action && <> {action}</>}
     </p>
   );

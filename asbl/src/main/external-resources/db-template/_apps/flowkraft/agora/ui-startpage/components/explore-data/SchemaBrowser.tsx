@@ -15,6 +15,7 @@ import { useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
 import type { ConnectionInfo, TableSchema } from "@/lib/explore-data/types";
 import { refForTable, tableKey } from "@/lib/explore-data/table-ref";
 import { getFieldKind } from "@/lib/explore-data/field-utils";
+import { WIDGET_NAMES } from "./widget-names";
 
 // ── Props ──────────────────────────────────────────────────────────────────────
 
@@ -205,11 +206,11 @@ export function SchemaBrowser({
         <div className="p-3 space-y-1 overflow-y-auto flex-1">
           {(
             [
-              { type: "text",    label: "Text Block", icon: _TypeIcon,  description: "Notes, headings, captions" },
-              { type: "divider", label: "Divider",    icon: _MinusIcon, description: "Visual separator" },
-              { type: "iframe",  label: "iFrame",     icon: _FrameIcon, description: "Embed an external page" },
-              { type: "slicer", label: "Slicer", icon: _ListFilter, description: "Picks values; filters every widget on its table" },
-            ] as { type: WidgetType; label: string; icon: React.ElementType; description: string }[]
+              { type: "text",    icon: _TypeIcon,  description: "Notes, headings, captions" },
+              { type: "divider", icon: _MinusIcon, description: "Visual separator" },
+              { type: "iframe",  icon: _FrameIcon, description: "Another page inside the dashboard" },
+              { type: "slicer", icon: _ListFilter, description: "Picks values; filters every widget on its table" },
+            ] as { type: WidgetType; icon: React.ElementType; description: string }[]
           ).map((item) => {
             const Icon = item.icon;
             return (
@@ -222,7 +223,7 @@ export function SchemaBrowser({
               >
                 <Icon className="w-4 h-4 text-base-content/60 shrink-0" />
                 <div className="min-w-0">
-                  <div className="text-xs font-medium text-base-content">{item.label}</div>
+                  <div className="text-xs font-medium text-base-content">{WIDGET_NAMES[item.type]}</div>
                   <div className="text-[11px] text-base-content/60 truncate">{item.description}</div>
                 </div>
               </button>

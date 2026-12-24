@@ -165,11 +165,11 @@ export function SignInGate({ children }: { children: React.ReactNode }) {
         )}
 
         <label className="label mt-4" htmlFor="dp-username">Username</label>
-        <input id="dp-username" className="input input-bordered w-full" autoFocus
+        <input id="dp-username" autoComplete="username" className="input input-bordered w-full" autoFocus
                value={username} onChange={(e) => setUsername(e.target.value)} />
 
         <label className="label mt-2" htmlFor="dp-password">Password</label>
-        <input id="dp-password" type="password" className="input input-bordered w-full"
+        <input id="dp-password" type="password" autoComplete="current-password" className="input input-bordered w-full"
                value={password} onChange={(e) => setPassword(e.target.value)} />
 
         <button type="submit" className="btn btn-primary mt-5"

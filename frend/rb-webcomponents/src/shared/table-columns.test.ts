@@ -90,6 +90,14 @@ describe('how the cells of a column are written', () => {
     assert.equal(shown(share, 0.5), '0.5%');
   });
 
+  test('filtered by a list: of its own values, unless the author says which', () => {
+    const list = (params?: any) => made(said({ field: 'product', headerFilter: 'list', headerFilterParams: params }))[0].headerFilterParams;
+    assert.deepEqual(list(), { valuesLookup: true, clearable: true });
+    assert.deepEqual(list({ multiselect: true }), { valuesLookup: true, clearable: true, multiselect: true });
+    assert.deepEqual(list({ values: ['Lamp'] }), { values: ['Lamp'] });
+    assert.equal(made(said({ field: 'product', headerFilter: 'input' }))[0].headerFilterParams, undefined);
+  });
+
   test('sorted as what all its rows hold, the empty ones last', () => {
     const [n, code, name] = made({}, [{ n: null, code: 'A1', name: 'Zoe' }, { n: '7', code: 'A12', name: 'ann b' }]);
     assert.deepEqual([n.sorter, code.sorter, name.sorter], ['number', 'alphanum', 'string']);

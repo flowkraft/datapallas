@@ -6,6 +6,7 @@ import { asEndOfTyping, useCanvasStore, type DataSource, type OwnText, type Widg
 import { ensureConnectionsLoaded, ensureDataTodayLoaded } from "@/lib/rb-api";
 import { editorText, runsByItself, toRun, typed, withText, type Language } from "./question-sides";
 import { whatIsWrong } from "./question-error";
+import { readTablesAgain } from "./use-connection-schema";
 import { extractParamIds } from "./sql-builder";
 import { readWidgetData } from "./widget-data";
 import { forgetWidgetExec, LAST_EXEC } from "./widget-exec-cache";
@@ -81,6 +82,13 @@ export function runEditor(widgetId: string, language: Language): void {
 export function askAgain(widgetId: string): void {
   const ds = widgetOf(widgetId)?.dataSource;
   if (ds) asEndOfTyping(() => useCanvasStore.getState().updateWidgetDataSource(widgetId, { ...ds, executeVersion: (ds.executeVersion ?? 0) + 1 }));
+}
+
+/** "Try again" of a widget that failed: the tables may have changed meanwhile, so they are read anew first. */
+export async function tryAgain(widgetId: string): Promise<void> {
+  const { connectionId } = useCanvasStore.getState();
+  if (connectionId) await readTablesAgain(connectionId);
+  askAgain(widgetId);
 }
 
 /** The person leaves the editor: what they typed and never ran is run for them, once. An editor left empty has its question again. */

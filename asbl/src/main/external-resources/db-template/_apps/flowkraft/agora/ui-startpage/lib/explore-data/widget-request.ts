@@ -18,6 +18,7 @@ import { buildDistinctValuesSql, buildSql, columnKindsOf, extractParamTypes, sql
 import { dialectFor } from "./sql-dialects";
 import type { ReadContext } from "./sql-reader";
 import { refForQuery } from "./table-ref";
+import { questionOf } from "./widget-data";
 import type { QueryResult } from "./types";
 import type { LastExec } from "./widget-exec-cache";
 
@@ -156,6 +157,18 @@ export function requestOf(canvas: Canvas, widget: Widget): WidgetRequest | null 
     },
     send: () => executeQuery(connectionId, asked, values, how.paramTypes),
   };
+}
+
+/** What may leave a widget without a row: what is picked in the filters of the dashboard, or the conditions of its own question. */
+export function narrowedBy(canvas: Canvas, widget: Widget): "picks" | "conditions" | null {
+  const text = requestOf(canvas, widget)?.exec.sql;
+  if (!text) return null;
+  const picks = { ...(canvas.filterValues ?? {}), ...slicerParamValues(canvas.widgets, canvas.exploreSelections) };
+  if (Object.entries(picks).some(([name, value]) => value?.trim() && new RegExp(`\\b${name}\\b`).test(text))) return "picks";
+  const query = questionOf(widget);
+  const isNarrowed = query?.kind === "cube" ? (query.cubeSelection?.filters?.length ?? 0) + (query.cubeSelection?.segments?.length ?? 0) > 0
+    : query ? query.filters.length > 0 : /\b(?:where|having)\b/i.test(text);
+  return isNarrowed ? "conditions" : null;
 }
 
 const KEYS = ["generatedSql", "slicerSql", "slicerValuesSql", "rowsSql", "rowsFields", "tables"] as const;

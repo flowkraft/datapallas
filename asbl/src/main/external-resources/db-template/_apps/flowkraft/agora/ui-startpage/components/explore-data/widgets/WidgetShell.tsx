@@ -40,23 +40,25 @@ import { SlicerWidget } from "./SlicerWidget";
 import { CubeRendererWidget } from "./CubeRendererWidget";
 import { WidgetErrorBoundary } from "./WidgetErrorBoundary";
 import { widgetHeadingOf } from "../config-panels/WidgetHeadingConfig";
+import { WIDGET_NAMES } from "../widget-names";
+import { siteOf } from "@/lib/explore-data/web-address";
 import { isTile } from "@/lib/explore-data/widget-settings";
 
-const WIDGET_META: Record<WidgetType, { label: string; icon: React.ElementType; color: string }> = {
-  chart: { label: "Chart", icon: _BarChart3, color: "text-blue-500" },
-  tabulator: { label: "Data Table", icon: _TableIcon, color: "text-emerald-500" },
-  pivot: { label: "Pivot Table", icon: _PieChart, color: "text-violet-500" },
-  value: { label: "Value", icon: _Hash, color: "text-amber-500" },
-  map: { label: "Map", icon: _MapIcon, color: "text-sky-500" },
-  sankey: { label: "Sankey", icon: _Workflow, color: "text-fuchsia-500" },
-  gauge: { label: "Gauge", icon: _GaugeIcon, color: "text-rose-500" },
-  trend: { label: "Trend", icon: _TrendingUp, color: "text-orange-500" },
-  progress: { label: "Progress", icon: _BarChartH, color: "text-lime-500" },
-  detail: { label: "Detail", icon: _FileText, color: "text-indigo-500" },
-  "slicer": { label: "Slicer", icon: _ListFilter, color: "text-cyan-500" },
-  text: { label: "Text Block", icon: _TypeIcon, color: "text-slate-500" },
-  divider: { label: "Divider", icon: _MinusIcon, color: "text-slate-400" },
-  iframe: { label: "iFrame", icon: _FrameIcon, color: "text-teal-500" },
+const WIDGET_META: Record<WidgetType, { icon: React.ElementType; color: string }> = {
+  chart: { icon: _BarChart3, color: "text-blue-500" },
+  tabulator: { icon: _TableIcon, color: "text-emerald-500" },
+  pivot: { icon: _PieChart, color: "text-violet-500" },
+  value: { icon: _Hash, color: "text-amber-500" },
+  map: { icon: _MapIcon, color: "text-sky-500" },
+  sankey: { icon: _Workflow, color: "text-fuchsia-500" },
+  gauge: { icon: _GaugeIcon, color: "text-rose-500" },
+  trend: { icon: _TrendingUp, color: "text-orange-500" },
+  progress: { icon: _BarChartH, color: "text-lime-500" },
+  detail: { icon: _FileText, color: "text-indigo-500" },
+  "slicer": { icon: _ListFilter, color: "text-cyan-500" },
+  text: { icon: _TypeIcon, color: "text-slate-500" },
+  divider: { icon: _MinusIcon, color: "text-slate-400" },
+  iframe: { icon: _FrameIcon, color: "text-teal-500" },
 };
 
 interface WidgetShellProps {
@@ -110,7 +112,8 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
   const showsCube = query?.kind === "cube" && !!query.showInDashboard;
   // What it reads, for who points at its name.
   const reads = query?.kind === "cube" ? query.cubeId : query?.table && query.table !== ANSWER_TABLE ? query.table : widget?.dataSource?.tables?.join(", ");
-  const textContent = (widget?.displayConfig?.textContent as string) || "";
+  const textContent = ((widget?.displayConfig?.textContent as string) || "").trim();
+  const frameUrl = (widget?.displayConfig?.iframeUrl as string) || "";
   const heading = widgetHeadingOf(widget?.displayConfig);
   // #30: a query that answered no rows shows the author's words instead, when there are any.
   const answer = useCanvasStore((s) => s.queryResults[widgetId]);
@@ -176,7 +179,7 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
       >
         <div className="flex items-center gap-2">
           <Icon className={`w-3.5 h-3.5 ${meta.color}`} />
-          <span className="text-[11px] font-semibold text-base-content">{meta.label}</span>
+          <span className="text-[11px] font-semibold text-base-content">{WIDGET_NAMES[type]}</span>
           {notFilteredBy.length > 0 && (
             <span
               id={`widgetNotFiltered-${widgetId}`}
@@ -238,33 +241,37 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
           </WidgetErrorBoundary>
         ) : type === "text" ? (
           textContent ? (
-            <div className="p-3 h-full overflow-auto prose prose-sm max-w-none">
+            // Its headings in the font of the published page, not in the one of the Agora's own headings.
+            <div className="p-3 h-full overflow-auto prose prose-sm max-w-none [&_:is(h1,h2,h3)]:font-sans! [&_:is(h1,h2,h3)]:tracking-normal!">
               <ReactMarkdown remarkPlugins={[remarkGfm]}>{textContent}</ReactMarkdown>
             </div>
           ) : (
             <div className="flex items-center justify-center h-full p-2">
               <div className="text-center">
                 <Icon className={`w-8 h-8 mx-auto mb-1.5 ${meta.color} opacity-20`} />
-                <p id={`txtTextEmptyHint-${widgetId}`} className="text-[11px] text-base-content/60">Edit the text in the panel on the right</p>
+                <p id={`txtTextEmptyHint-${widgetId}`} className="text-[11px] text-base-content/60">Write its text in the panel on the right</p>
               </div>
             </div>
           )
         ) : type === "iframe" ? (
-          (widget?.displayConfig?.iframeUrl as string) ? (
-            <iframe
-              src={widget!.displayConfig.iframeUrl as string}
-              title={(widget!.displayConfig.iframeTitle as string) || "Embedded content"}
-              sandbox={(widget!.displayConfig.iframeSandbox as string) ?? "allow-scripts allow-same-origin allow-popups allow-forms"}
-              referrerPolicy="no-referrer"
-              loading="lazy"
-              className="w-full h-full border-0"
-              style={{ pointerEvents: editMode && !isSelected ? "none" : "auto" }}
-            />
+          frameUrl ? (
+            <div className="flex h-full flex-col">
+              {title && <div id={`widgetTitle-${widgetId}`} className="shrink-0 truncate px-3 py-2 text-sm font-semibold text-base-content">{title}</div>}
+              <iframe
+                src={frameUrl}
+                title={title || siteOf(frameUrl)}
+                sandbox={(widget!.displayConfig.iframeSandbox as string) ?? "allow-scripts allow-same-origin allow-popups allow-forms"}
+                referrerPolicy="no-referrer"
+                loading="lazy"
+                className="min-h-0 w-full flex-1 border-0"
+                style={{ pointerEvents: editMode && !isSelected ? "none" : "auto" }}
+              />
+            </div>
           ) : (
             <div className="flex items-center justify-center h-full p-2">
               <div className="text-center">
                 <Icon className={`w-8 h-8 mx-auto mb-1.5 ${meta.color} opacity-20`} />
-                <p className="text-[11px] text-base-content/60">Give its address in the panel on the right</p>
+                <p id={`txtFrameEmptyHint-${widgetId}`} className="text-[11px] text-base-content/60">Give its address in the panel on the right</p>
               </div>
             </div>
           )

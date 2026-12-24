@@ -355,9 +355,9 @@ public class DashboardFileGenerator {
                "</div>\n";
     }
 
-    /** The data widgets a title and a subtitle can sit over (#23): every one but the layout pieces. */
+    /** The widgets a title and a subtitle can sit over (#23): every one but a text, a line and a slicer, which names its column itself. */
     private static final Set<String> HEADED_TYPES = Set.of(
-        "chart", "tabulator", "pivot", "value", "map", "sankey", "gauge", "trend", "progress", "detail");
+        "chart", "tabulator", "pivot", "value", "map", "sankey", "gauge", "trend", "progress", "detail", "iframe");
 
     /** One number and its name: they write their title themselves, and a subtitle stands under the number. */
     private static final Set<String> TILE_TYPES = Set.of("value", "gauge", "trend", "progress");
@@ -407,6 +407,16 @@ public class DashboardFileGenerator {
 
     private static String widgetHtml(Map<String, Object> w, String reportId, String apiBaseUrl) {
         return withNoDataMessage(w, withHeading(w, componentId(w), tileHtml(w, reportId, apiBaseUrl)));
+    }
+
+    /** What a page inside the dashboard is called for who does not see it: the site it is on, when it has no title. */
+    private static String siteOf(String url) {
+        try {
+            String host = java.net.URI.create(url).getHost();
+            return host == null ? url : host;
+        } catch (IllegalArgumentException e) {
+            return url;
+        }
     }
 
     private static String tileHtml(Map<String, Object> w, String reportId, String apiBaseUrl) {
@@ -496,14 +506,17 @@ public class DashboardFileGenerator {
                     style);
             case "iframe" -> {
                 Map<String, Object> dc = displayConfig(w);
-                String url = escapeHtml(strOr(dc, "iframeUrl", ""));
-                if (url.isBlank()) yield "";
+                String url = strOr(dc, "iframeUrl", "").trim();
+                if (url.isEmpty()) yield "";
+                String title = strOr(dc, "widgetTitle", "").trim();
+                // Without a title the page fills its tile to the edges; with one it takes the room under it.
                 yield String.format(
-                    "    <div class=\"grid-item\" style=\"%s; padding: 0;\">\n" +
-                    "      <iframe src=\"%s\" title=\"%s\" sandbox=\"%s\" referrerpolicy=\"no-referrer\" loading=\"lazy\" style=\"width:100%%; height:100%%; border:0; display:block;\"></iframe>\n" +
-                    "    </div>", style, url,
-                    escapeHtml(strOr(dc, "iframeTitle", "Embedded content")),
-                    escapeHtml(strOr(dc, "iframeSandbox", "allow-scripts allow-same-origin allow-popups allow-forms")));
+                    "    <div class=\"grid-item\" style=\"%s %s\">\n" +
+                    "      <iframe src=\"%s\" title=\"%s\" sandbox=\"%s\" referrerpolicy=\"no-referrer\" loading=\"lazy\" style=\"width:100%%; %s border:0; display:block;\"></iframe>\n" +
+                    "    </div>", style, title.isEmpty() ? "padding: 0;" : "display: flex; flex-direction: column;", escapeHtml(url),
+                    escapeHtml(title.isEmpty() ? siteOf(url) : title),
+                    escapeHtml(strOr(dc, "iframeSandbox", "allow-scripts allow-same-origin allow-popups allow-forms")),
+                    title.isEmpty() ? "height:100%;" : "flex: 1; min-height: 0;");
             }
             default -> "";
         };

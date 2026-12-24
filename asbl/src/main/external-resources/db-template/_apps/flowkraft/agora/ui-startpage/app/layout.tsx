@@ -42,22 +42,13 @@ export const metadata: Metadata = {
 
 // App-wide default daisyUI theme for first-time visitors (no saved choice).
 // Single source of truth in code — change this one value to change the default.
-// A user's pick is persisted (localStorage 'rb-theme' + server 'theme.color') and always wins.
+// A user's pick is kept in the browser (localStorage 'rb-theme') and always wins.
 const DEFAULT_THEME = "dark";
 const noFlashScript = `(function() {
   var DEFAULT_THEME = ${JSON.stringify(DEFAULT_THEME)};
   var THEMES = ['light','dark','cupcake','bumblebee','emerald','corporate','synthwave','retro','cyberpunk','valentine','halloween','garden','forest','aqua','lofi','pastel','fantasy','wireframe','black','luxury','dracula','cmyk','autumn','business','acid','lemonade','night','coffee','winter','dim','nord','sunset','caramellatte','abyss','silk'];
   var cached = localStorage.getItem('rb-theme') || DEFAULT_THEME;
   document.documentElement.setAttribute('data-theme', THEMES.indexOf(cached) >= 0 ? cached : DEFAULT_THEME);
-  fetch('/api/config?key=theme.color')
-    .then(function(r){ return r.json(); })
-    .then(function(d){
-      if (d.value && !localStorage.getItem('rb-theme') && THEMES.indexOf(d.value) >= 0) {
-        document.documentElement.setAttribute('data-theme', d.value);
-        localStorage.setItem('rb-theme', d.value);
-      }
-    })
-    .catch(function(){});
 })();`;
 
 export default function RootLayout({

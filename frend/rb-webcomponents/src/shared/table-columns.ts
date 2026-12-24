@@ -38,6 +38,8 @@ export interface TableColumns {
   highlights: Map<string, Highlight>;
 }
 
+/** Tabulator's three ways to say what a list holds. */
+const LISTED_BY = ['values', 'valuesURL', 'valuesLookup'];
 const CELL_SETTINGS = ['format', 'currency', 'decimals', 'compact', 'prefix', 'suffix', 'dateUnit'] as const;
 
 // ── Which columns, and in which order ───────────────────────────────────────
@@ -109,6 +111,10 @@ function tabulatorColumn(column: Column, rows: () => Row[], { totals, currency }
     out.bottomCalc = total === 'avg' ? averageOf : sumOf;
   }
   if (out.bottomCalc) out.bottomCalcFormatter ??= write;
+  // A list to filter by that is not told its values has the column's own.
+  if (out.headerFilter === 'list' && !LISTED_BY.some((word) => word in (out.headerFilterParams ?? {}))) {
+    out.headerFilterParams = { valuesLookup: true, clearable: true, ...out.headerFilterParams };
+  }
   return out;
 }
 

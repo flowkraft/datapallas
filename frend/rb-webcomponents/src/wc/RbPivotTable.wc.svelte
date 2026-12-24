@@ -416,14 +416,6 @@
           // Backend returns { data: [...] }, extract the array
           data = Array.isArray(dataResult) ? dataResult : (dataResult?.data || []);
 
-          // Check if backend returned an error payload (ClickHouse unavailable, SQL error, etc.)
-          if (data && data.length === 1 && data[0].ERROR_MESSAGE) {
-            error = data[0].ERROR_MESSAGE;
-            dispatch('fetchError', { message: error });
-            loading = false;
-            return;
-          }
-
           dispatch('dataFetched', {
             data,
             executionTimeMs: dataResult?.executionTimeMs || 0,
@@ -891,14 +883,6 @@
       const dataResult: any = await client().data(reportId, mergedParams);
       // Backend returns { data: [...] }, extract the array
       data = Array.isArray(dataResult) ? dataResult : (dataResult?.data || []);
-
-      // Check if backend returned an error payload (ClickHouse unavailable, SQL error, etc.)
-      if (data && data.length === 1 && data[0].ERROR_MESSAGE) {
-        error = data[0].ERROR_MESSAGE;
-        dispatch('fetchError', { message: error });
-        loading = false;
-        return;
-      }
 
       materializeInput(data);
       dispatch('dataFetched', {

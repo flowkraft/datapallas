@@ -8,6 +8,7 @@ import { MAP_STATES } from "./map-states";
 import { PIVOT_STATES } from "./pivot-states";
 import { PROGRESS_STATES } from "./progress-states";
 import { SANKEY_STATES } from "./sankey-states";
+import { SHARED_STATES } from "./shared-states";
 import { SLICER_STATES } from "./slicer-states";
 import { TABLE_COLUMN_STATES, TABLE_STATES } from "./table-states";
 import { TREND_STATES } from "./trend-states";
@@ -20,7 +21,7 @@ export * from "./settings-chain";
 /** Every state, in the order of the page. */
 export const WIDGET_STATES: WidgetState[] = [
   ...VALUE_STATES, ...GAUGE_STATES, ...PROGRESS_STATES, ...TREND_STATES, ...CHART_STATES, ...CHART_KIND_STATES, ...TABLE_STATES, ...TABLE_COLUMN_STATES, ...PIVOT_STATES, ...DETAIL_STATES,
-  ...MAP_STATES, ...SANKEY_STATES, ...SLICER_STATES,
+  ...MAP_STATES, ...SANKEY_STATES, ...SLICER_STATES, ...SHARED_STATES,
 ];
 
 /** A state by its id, for the page's address and for the spec. */

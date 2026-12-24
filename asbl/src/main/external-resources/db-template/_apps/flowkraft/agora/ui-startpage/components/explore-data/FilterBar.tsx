@@ -60,6 +60,9 @@ interface RbParametersElement extends HTMLElement {
   setDependentOptions?: (id: string, choices: ParamChoice[]) => void;
 }
 
+/** The boxes a value is typed into, letter by letter. */
+const TYPED_IN = new Set(["text", "number", "date", "datetime-local"]);
+
 /** A filter's value as the text a query is sent: a list as its comma-separated values. */
 function valueText(value: unknown): string {
   if (Array.isArray(value)) return value.map(String).join(",");
@@ -142,22 +145,30 @@ export function FilterBar() {
   useEffect(() => {
     const el: RbParametersElement | null = elRef.current;
     if (!el) return;
+    let pause: ReturnType<typeof setTimeout> | undefined;
     const handler = (e: Event) => {
-      const ce = e as CustomEvent<Record<string, unknown>>;
-      const values = ce.detail ?? {};
+      const values = (e as CustomEvent<Record<string, unknown>>).detail ?? {};
       // <rb-parameters> echoes valueChange when it seeds itself as well as when a
       // person changes a filter, and says which through `rbInit` (not part of the
       // values: it is non-enumerable, so every other consumer sees what it always
       // saw). A seeded empty may not shadow a default; a cleared one must go
       // through - an empty filter is not a filter, and the widgets have to hear it.
       // setFilterValue is idempotent, so same-value echoes are no-ops.
-      const fromInit = (ce.detail as { rbInit?: boolean })?.rbInit === true;
-      const currentFV = useCanvasStore.getState().filterValues;
-      for (const [paramName, value] of Object.entries(values)) {
-        const next = value == null ? "" : String(value);
-        if (!filterValueApplies(next, currentFV[paramName], fromInit)) continue;
-        setFilterValue(paramName, next);
-      }
+      const fromInit = (values as { rbInit?: boolean }).rbInit === true;
+      const use = () => {
+        const currentFV = useCanvasStore.getState().filterValues;
+        for (const [paramName, value] of Object.entries(values)) {
+          const next = value == null ? "" : String(value);
+          if (!filterValueApplies(next, currentFV[paramName], fromInit)) continue;
+          setFilterValue(paramName, next);
+        }
+      };
+      // While somebody types, half a word is no question for every widget of the canvas: a pause is.
+      const box = el.shadowRoot?.activeElement;
+      const isTyping = !fromInit && box instanceof HTMLInputElement && TYPED_IN.has(box.type);
+      clearTimeout(pause);
+      if (isTyping) pause = setTimeout(use, 400);
+      else use();
     };
     el.addEventListener("valueChange", handler);
     // A filter whose choices SELECT names another asks for its choices again when that one changes:
@@ -179,6 +190,7 @@ export function FilterBar() {
     el.parameters = parameters;
     el.dataToday = dataToday ?? "";
     return () => {
+      clearTimeout(pause);
       el.removeEventListener("valueChange", handler);
       el.removeEventListener("optionsChange", onOptionsChange);
     };

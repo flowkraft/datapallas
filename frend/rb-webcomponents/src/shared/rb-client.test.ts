@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { forgetConfigs, rbClient, RbRequestError, rowsOf } from './rb-client.ts';
+import { failureIn, forgetConfigs, rbClient, RbRequestError, rowsOf } from './rb-client.ts';
 
 interface Asked {
   url: string;
@@ -288,5 +288,14 @@ describe('the rows of a data answer', () => {
     assert.deepEqual(rowsOf({ data: [{ a: 2 }], totalRows: 1 }), [{ a: 2 }]);
     assert.deepEqual(rowsOf({ error: 'x' }), []);
     assert.deepEqual(rowsOf(null), []);
+  });
+
+  test('a failure handed over as a row is a failure, a table of messages is not', async () => {
+    assert.equal(failureIn({ data: [{ ERROR_MESSAGE: 'Catalog Error: no table t\nLINE 1' }] }), 'The data could not be read. Catalog Error: no table t');
+    assert.equal(failureIn({ data: [{ ERROR_MESSAGE: "Failed to fetch data using script 'sales-script.groovy': Conversion Error: 'five'" }] }), "The data could not be read. Conversion Error: 'five'");
+    assert.equal(failureIn({ data: [{ id: 1, ERROR_MESSAGE: 'x' }] }), null);
+    assert.equal(failureIn({ data: [] }), null);
+    answers = [{ status: 200, body: { data: [{ ERROR_MESSAGE: 'too many rows' }] } }];
+    await assert.rejects(rbClient('/api').data('r'), /could not be read\. too many rows/);
   });
 });

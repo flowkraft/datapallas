@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { asDerivedWrite, useCanvasStore } from "@/lib/stores/canvas-store";
 import { useConnectionType } from "@/lib/explore-data/use-connection-type";
-import { useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
+import { readTablesAgain, useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
 import { useDataToday } from "@/lib/explore-data/use-data-today";
 import { readsDaysAsDeclared } from "@/lib/explore-data/cube-selection";
 import { askOfCube } from "@/lib/explore-data/question-clicks";
@@ -26,8 +26,11 @@ function run(widgetId: string, { exec, send }: WidgetRequest): void {
   send()
     .then((res) => { if (isLatest()) setWidgetQueryResult(widgetId, res); })
     .catch((e) => {
-      const filters = extractParamIds(useCanvasStore.getState().parametersConfig?.parameters);
-      if (isLatest()) setWidgetQueryError(widgetId, whatIsWrong(e instanceof Error ? e.message : String(e), { language: exec.mode, text: exec.sql }, filters));
+      if (!isLatest()) return;
+      const { parametersConfig, connectionId, widgets } = useCanvasStore.getState();
+      setWidgetQueryError(widgetId, whatIsWrong(e instanceof Error ? e.message : String(e), { language: exec.mode, text: exec.sql }, extractParamIds(parametersConfig?.parameters)));
+      // Clicks make no question that cannot be answered, so the table is not what it was: what is gone from it is said by its name.
+      if (connectionId && widgets.find((w) => w.id === widgetId)?.dataSource?.mode === "visual") void readTablesAgain(connectionId);
     });
 }
 

@@ -14,8 +14,8 @@ const rate = (n?: number) => (n && n > 0 ? `$${n.toFixed(2)}/h` : "");
 const PHASE: Record<string, string> = { renting: "renting", loading: "loading", starting: "starting", ready: "running", stopping: "stopping", stopped: "stopped, disk kept", error: "problem" };
 
 export function GpuBar() {
-  const { needsSignIn, canUseAi, dashboardsOnly } = useDpSession();
-  const on = !!canUseAi && !needsSignIn && !dashboardsOnly;
+  const { resolved, needsSignIn, canUseAi, dashboardsOnly } = useDpSession();
+  const on = resolved && !!canUseAi && !needsSignIn && !dashboardsOnly;
   const [machines, setMachines] = useState<BarMachine[]>([]);
   const fallback = machines.some((m) => m.onFallback);
   useEffect(() => {
