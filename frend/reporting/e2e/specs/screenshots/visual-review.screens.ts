@@ -137,9 +137,10 @@ async function stillDrawing(root: Locator): Promise<string[]> {
         .filter((level) => level.querySelector('img.leaflet-tile')).length;
       const tiles = Array.from(box.querySelectorAll('img.leaflet-tile')) as HTMLImageElement[];
       const loading = tiles.filter((tile) => !tile.complete).length;
-      return { levels, tiles: tiles.length, loading };
+      return { levels, tiles: tiles.length, loading, shapes: Number(box.getAttribute('data-shape-count') ?? 0) };
     });
-    if (state.tiles === 0) pending.push(`map ${i + 1} has no tile yet`);
+    // Countries and states are drawn from their outlines, without tiles.
+    if (state.tiles === 0) { if (state.shapes === 0) pending.push(`map ${i + 1} has nothing drawn yet`); }
     else if (state.levels !== 1 || state.loading > 0) pending.push(`map ${i + 1} still loading tiles`);
   }
 
@@ -442,7 +443,7 @@ test.describe('Visual review — the Gallery', () => {
 
   test('(visual) gallery page', async () => {
     test.setTimeout(10 * 60_000);
-    const meta = newMeta('gallery-page', 'The Gallery: its title, its areas and the first area's list');
+    const meta = newMeta('gallery-page', "The Gallery: its title, its areas and the first area's list");
     try {
       meta.url = `/dashboard/${GALLERY_REPORT_ID}`;
       meta.theme = await themeOf(page);

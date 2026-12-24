@@ -214,7 +214,7 @@ export function isState(col: ColumnSchema): boolean {
   return geoHeadOrTail(col.columnName, STATE_KEYWORDS) && !NUMERIC_TYPES.has(normalizeType(col.typeName));
 }
 export function isCountry(col: ColumnSchema): boolean {
-  if (col.semanticHint === "country") return true;
+  if (col.semanticHint) return col.semanticHint === "country";
   return geoHeadOrTail(col.columnName, COUNTRY_KEYWORDS) && !NUMERIC_TYPES.has(normalizeType(col.typeName));
 }
 export function isLatitude(col: ColumnSchema): boolean {

@@ -116,8 +116,8 @@ export function allSlicerFields(widgets: Widget[]): string[] {
  * Whether this widget's clicks make a selection: the author's tick, off everywhere until ticked.
  *
  * A chart, a table and a pivot keep it in their canonical DSL Map (Principle 4) beside every other
- * display setting, so it travels into the published config file with them. A map has no DSL of its
- * own - its settings are display-config keys - so there it is one of those.
+ * display setting, so it travels into the published config file with them. A map and a sankey have no
+ * DSL of their own - their settings are display-config keys - so there it is one of those.
  */
 export function clicksFilterOf(widget: Widget): boolean {
   const dsl = widget.displayConfig?.dslConfig as Record<string, unknown> | undefined;
@@ -132,7 +132,8 @@ export function clicksFilterOf(widget: Widget): boolean {
  *   - a chart: the field its labels come from, and the one its series come from;
  *   - a table: the columns it groups by, or, when it groups by nothing, its dimension columns -
  *     a click lands on one cell, and the cell's column is the field;
- *   - a map: the field its regions or points are named by.
+ *   - a map: the field its regions or points are named by;
+ *   - a sankey: the fields its flows start from and go to.
  *
  * These are also the fields every OTHER widget of the table carries a condition for, so the set
  * has to be the same before and after a click: it is read from the widget's configuration, never
@@ -162,6 +163,11 @@ export function crossFilterFieldsOf(widget: Widget): string[] {
   }
   if (widget.type === "map") {
     add(widget.displayConfig?.regionField);
+    return out;
+  }
+  if (widget.type === "sankey") {
+    add(widget.displayConfig?.sourceField);
+    add(widget.displayConfig?.targetField);
     return out;
   }
   return out;

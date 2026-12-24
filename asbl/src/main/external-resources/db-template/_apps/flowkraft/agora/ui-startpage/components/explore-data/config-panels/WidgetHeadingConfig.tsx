@@ -45,29 +45,12 @@ export function MoreSettings({ config, onChange, parts = [], changed = 0, isName
       {isNamedByData && (
         <SwitchSetting id="chkWidgetTitle" label="Show the title" value={!isUntitled} onChange={(on) => onChange(on ? pickedAgain(config, TITLE) : withNone(config, TITLE))} />
       )}
-      <SubtitleAndNoData config={config} onChange={onChange} />
-    </MoreOptions>
-  );
-}
-
-function SubtitleAndNoData({ config, onChange }: HeadingProps) {
-  return (
-    <>
       <TextSetting id="inputWidgetSubtitle" label="Subtitle" value={(config.widgetSubtitle as string) ?? ""} placeholder="none"
         onChange={(v) => onChange({ ...config, widgetSubtitle: v })} />
       {/* #30: what the widget says when its query answers no rows; empty, it shows what it always did. */}
       <TextSetting id="inputNoDataMessage" label="When there is no data, say" value={(config.noDataMessage as string) ?? ""} placeholder="No rows to show."
         onChange={(v) => onChange({ ...config, noDataMessage: v })} />
-    </>
+    </MoreOptions>
   );
 }
 
-/** All three together, for a panel that has no "More options" yet. */
-export function WidgetHeadingConfig({ config, onChange }: HeadingProps) {
-  return (
-    <div className="space-y-1.5">
-      <TitleSetting config={config} onChange={onChange} />
-      <SubtitleAndNoData config={config} onChange={onChange} />
-    </div>
-  );
-}

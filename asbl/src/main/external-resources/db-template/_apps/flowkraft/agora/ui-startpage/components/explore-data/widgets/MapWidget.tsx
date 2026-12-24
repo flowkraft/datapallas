@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
-import { drawnWith } from "@/lib/explore-data/widget-settings";
+import { drawnWithNumber } from "@/lib/explore-data/widget-settings";
 import { useCrossFilterClicks, useRbElement } from "./useCrossFilter";
 import { useRbElementReady } from "./useRbElementReady";
 import { useWidgetData } from "./useWidgetData";
@@ -18,7 +18,7 @@ export function MapWidget({ widgetId }: { widgetId: string }) {
   useCrossFilterClicks(mapEl, widget);
   const { result } = answer;
   // A map is drawn anew only when something it draws with changed.
-  const options = JSON.stringify(drawnWith(widget?.displayConfig));
+  const options = JSON.stringify(drawnWithNumber(widget?.displayConfig));
   const drawnOptions = useRef<{ el: HTMLElement; options: string } | null>(null);
 
   useEffect(() => {

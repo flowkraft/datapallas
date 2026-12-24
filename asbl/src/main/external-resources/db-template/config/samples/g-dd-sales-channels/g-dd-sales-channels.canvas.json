@@ -139,7 +139,10 @@
           "widgetTitle": "Revenue from channel to category",
           "sourceField": "channel",
           "targetField": "category",
-          "field": "revenue"
+          "field": "revenue",
+          "format": "currency",
+          "currency": "EUR",
+          "decimals": 0
         },
         "columns": null,
         "shape": null

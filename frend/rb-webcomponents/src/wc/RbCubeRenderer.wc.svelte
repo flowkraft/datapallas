@@ -2489,6 +2489,8 @@
     latitudeField: geoName ? geoName + '_lat' : '',
     longitudeField: geoName ? geoName + '_lng' : '',
     field: askedMeasures[0] ?? '',
+    label: measureTitle(askedMeasures[0] ?? ''),
+    ...columnFormat(askedMeasures[0] ?? ''),
   };
 
   // ── W4.6: the rows behind one number ────────────────────────────────────────
@@ -3523,7 +3525,7 @@
               </div>
             {/if}
           {:else if resultShape === 'map'}
-            <rb-map data={runtimeRows} options={mapOptions} on:pointClick={onPointClick}></rb-map>
+            <rb-map class:rb-drill-points={isDrillable(askedMeasures[0] ?? '')} data={runtimeRows} options={mapOptions} on:pointClick={onPointClick}></rb-map>
           {:else}
             <rb-tabulator id="cubeRuntimeTable" data={runtimeRows} columns={resultColumns}
                           on:cellClick={onCellClick}></rb-tabulator>
@@ -3595,6 +3597,9 @@
 </div>
 
 <style>
+  /* A point whose rows can be opened says so. */
+  :global(rb-map.rb-drill-points .rb-map-frame .rb-map-root .leaflet-interactive) { cursor: pointer; }
+
   /* Cube Stories: the hints, the shape switch, and the two panels the author opened up */
   /*
    * D9: the cube on the left half and its stories on the right, with the answer under both. The

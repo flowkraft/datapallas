@@ -372,7 +372,7 @@ ORDER BY g.country`,
     {
       kind: 'displayConfig',
       widget: 'map',
-      config: { widgetTitle: 'Late deliveries by country, %', mapType: 'region', region: 'world_countries', regionField: 'country', field: 'late_pct' },
+      config: { widgetTitle: 'Late deliveries by country, %', mapType: 'region', region: 'world_countries', regionField: 'country', field: 'late_pct', format: 'percent100' },
       shot: {
         title: 'Set up late by country',
         caption: 'On the **Display** tab, set the map\'s fields, label and format.',

@@ -73,5 +73,13 @@ export const SETTINGS_CHAIN: SettingNames[] = [
   { label: "X axis title", control: "inputChartXTitle", option: "rb-chart options.scales.x.title", dsl: "options { scales { x { title { text } } } }", backend: "ChartOptions.options" },
   { label: "Axis minimum", control: "inputChartAxisMin", option: "rb-chart options.scales.y.min", dsl: "options { scales { y { min } } }", backend: "ChartOptions.options" },
   { label: "Legend", control: "selectChartLegend", option: "rb-chart options.plugins.legend", dsl: "options { plugins { legend { position } } }", backend: "ChartOptions.options" },
+  // Of a map and a flow.
+  { label: "Show", control: "btnMapType-*", option: "rb-map mapType", dsl: "none: it belongs to the widget", backend: "MapOptions.mapType" },
+  { label: "Place", control: "selectMapDimension", option: "rb-map regionField", dsl: "none: it belongs to the widget", backend: "MapOptions.regionField" },
+  { label: "Map of", control: "selectMapRegion", option: "rb-map region", dsl: "none: it belongs to the widget", backend: "MapOptions.region" },
+  { label: "Legend", control: "chkMapLegend", option: "rb-map legend", dsl: "none: it belongs to the widget", backend: "MapOptions.legend" },
+  { label: "From", control: "selectSankeySource", option: "rb-sankey sourceField", dsl: "none: it belongs to the widget", backend: "SankeyOptions.sourceField" },
+  { label: "To", control: "selectSankeyTarget", option: "rb-sankey targetField", dsl: "none: it belongs to the widget", backend: "SankeyOptions.targetField" },
+  // Of all that a reader can click.
   { label: "Clicks filter the dashboard", control: "chkChartClicksFilter", option: "rb-chart clicksFilter", dsl: "clicksFilter", backend: "ChartOptions.settings.clicksFilter" },
 ];

@@ -1402,7 +1402,7 @@
           "name": "RbMap",
           "customElement": true,
           "tagName": "rb-map",
-          "description": "A report's rows on a map: regions coloured by a value, or points.",
+          "description": "A report's rows on a map: countries or states coloured by a value, points, or a heat map.",
           "attributes": [
             {
               "name": "api-base-url",
@@ -1443,10 +1443,6 @@
             {
               "name": "height",
               "fieldName": "height"
-            },
-            {
-              "name": "loading",
-              "fieldName": "loading"
             },
             {
               "name": "options",
@@ -1510,7 +1506,7 @@
               "kind": "field",
               "name": "data",
               "type": {
-                "text": "Record<string, unknown>[]"
+                "text": "Record<string, any>[]"
               },
               "default": "[]"
             },
@@ -1537,17 +1533,9 @@
             },
             {
               "kind": "field",
-              "name": "loading",
-              "type": {
-                "text": "boolean"
-              },
-              "default": "false"
-            },
-            {
-              "kind": "field",
               "name": "options",
               "type": {
-                "text": "{ mapType?: \"auto\" | \"region\" | \"pin\" | \"grid\"; region?: \"auto\" | \"us_states\" | \"world_countries\"; regionField?: string; field?: string; latitudeField?: string; longitudeField?: string; geoJsonUrl?: string; geoJsonKey?: string; // feature.properties key to match rows against tileUrl?: string; attribution?: string; colorScale?: string[]; zoom?: number | null; center?: [number, number] | null; fitBounds?: boolean; /** A click on a region or a point selects its region value (`slicer-filters.ts`). */ clicksFilter?: boolean; }"
+                "text": "{ mapType?: \"auto\" | \"region\" | \"pin\" | \"grid\"; /** Without one the names in the data say it. */ region?: \"auto\" | MapRegion; /** The column with the countries or states; on a map of points, the one with their names. */ regionField?: string; /** The number. Without one the map counts its rows. */ field?: string; /** What the number is called. */ label?: string; format?: string; currency?: string; decimals?: number; compact?: boolean; prefix?: string; suffix?: string; latitudeField?: string; longitudeField?: string; /** The name of a color set (`chart-colors.ts`): the map is drawn in shades of its first color. */ palette?: string; /** Colors of an author's own, from the smallest value to the largest. */ colorScale?: string[]; legend?: boolean; clicksFilter?: boolean; geoJsonUrl?: string; /** The property of an author's own outlines that holds the name or the code of the place. */ geoJsonKey?: string; tileUrl?: string; attribution?: string; zoom?: number | null; center?: [number, number] | null; fitBounds?: boolean; }"
               },
               "default": "{}"
             },
@@ -2937,6 +2925,14 @@
               "fieldName": "apiBaseUrl"
             },
             {
+              "name": "clicks-filter",
+              "fieldName": "clicksFilter"
+            },
+            {
+              "name": "clicksfilter",
+              "fieldName": "clicksFilter"
+            },
+            {
               "name": "component-id",
               "fieldName": "componentId"
             },
@@ -3004,6 +3000,14 @@
             },
             {
               "kind": "field",
+              "name": "clicksFilter",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
               "name": "componentId",
               "type": {
                 "text": "string"
@@ -3014,7 +3018,7 @@
               "kind": "field",
               "name": "data",
               "type": {
-                "text": "Record<string, unknown>[]"
+                "text": "Record<string, any>[]"
               },
               "default": "[]"
             },
@@ -3038,7 +3042,7 @@
               "kind": "field",
               "name": "options",
               "type": {
-                "text": "{ sourceField?: string; targetField?: string; field?: string; nodePadding?: number; nodeWidth?: number; palette?: string[]; }"
+                "text": "{ sourceField?: string; targetField?: string; /** The number. Without one each row counts. */ field?: string; /** What the number is called. */ label?: string; format?: string; currency?: string; decimals?: number; compact?: boolean; prefix?: string; suffix?: string; /** The name of a color set (`chart-colors.ts`). */ palette?: string; /** The number of each name beside it. On unless `false`. */ valueLabels?: boolean; clicksFilter?: boolean; nodePadding?: number; nodeWidth?: number; }"
               },
               "default": "{}"
             },
@@ -3089,6 +3093,12 @@
             }
           ],
           "events": [
+            {
+              "name": "crossFilterSelect",
+              "type": {
+                "text": "CustomEvent<{ field, value }>"
+              }
+            },
             {
               "name": "dataFetched",
               "type": {

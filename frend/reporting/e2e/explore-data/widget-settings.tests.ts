@@ -434,6 +434,27 @@ describe("WIDGET SETTINGS — the other types", () => {
     expect([pins.mapType, pins.latitudeField, pins.longitudeField, pins.field]).toEqual(["pin", "latitude", "longitude", "people"]);
     expect(settle("map", { ...world, mapType: "auto", _auto_mapType: false }, byCountry).mapType).toBe("region");
   });
+  it("a map that a filter leaves with CA alone stays the one it was", () => {
+    const by = (...regions: string[]) => facts(bySql, answer(...regions.map((region_code, i) => ({ region_code, orders: i + 1 }))), null);
+    const us = settle("map", {}, by("CA", "NY", "TX", "OH"));
+    expect([us.region, us.regionField]).toEqual(["us_states", "region_code"]);
+    expect(settle("map", us, by("CA", "DE")).region).toBe("us_states");
+    expect(settle("map", us, by("Spain", "Italy")).region).withContext("other data").toBe("world_countries");
+  });
+  it("the size of a point is an amount or a count, or nothing", () => {
+    const place = { latitude: 47.1, longitude: 7.5 };
+    const one = (extra: Record<string, unknown>) => facts(bySql, answer({ ...place, ...extra }), null);
+    expect(settle("map", {}, one({ avg_price: 5 })).field).toBeUndefined();
+    const plain = settle("map", withNone(settle("map", {}, one({ visitors: 5 })), "field"), one({ visitors: 5 }));
+    expect([plain.field, plain.format, plain.widgetTitle]).toEqual([undefined, undefined, undefined]);
+  });
+  it("a map and a flow are called by what they show", () => {
+    const flow = (from: string, to: string) => settle("sankey", {}, facts(bySql, answer({ [from]: "a", [to]: "b", revenue: 5 }), null));
+    expect(flow("channel", "order_status").widgetTitle).toBe("Revenue from channel to order status");
+    expect(flow("from_status", "to_status").widgetTitle).toBe("Revenue");
+    const map = settle("map", {}, facts(bySql, answer({ country_code: "DE", revenue: 5000 }, { country_code: "FR", revenue: 200 }), null));
+    expect([map.widgetTitle, map.format, map.decimals]).toEqual(["Revenue by country", "currency", 0]);
+  });
   it("IDs are hidden in a record, until the person says which columns", () => {
     const one = facts(ask({}), answer({ order_id: 1, region: "North", amount: 2 }));
     expect(settle("detail", {}, one).hiddenColumns).toEqual(["order_id"]);

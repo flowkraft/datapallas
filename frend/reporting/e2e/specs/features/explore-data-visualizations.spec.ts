@@ -708,10 +708,10 @@ test.describe('Data Canvas Visualizations', () => {
   //   chart    → aria-pressed="true" on #btnChartType-bar (categorical → bar)
   //   value    → #selectValueField has a value
   //   trend    → #selectTrendDate + #selectTrendValue have values
-  //   map      → #btnMapType-region has aria-pressed="true" (ShipCountry → region)
+  //   map      → a map of countries by itself (ShipCountry), and nothing asks for points there are none of
   //   gauge    → #inputGaugeMin/#inputGaugeMax present, and the ends picked for the number in them
   //   progress → #inputProgressGoal asks for the goal
-  //   sankey   → #selectSankeySource, #selectSankeyTarget, #selectSankeyValue have values
+  //   sankey   → #selectSankeySource and #selectSankeyTarget have values; the one number is in the title
   //   pivot    → #configPanel-pivot visible
   //   tabulator→ #configPanel-tabulator visible
   //   detail   → #configPanel-detail visible
@@ -836,9 +836,9 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[D-trend] DONE — trend date/value fields auto-picked');
   });
 
-  test('D-map: ShipCountry → region map type, aria-pressed', async () => {
+  test('D-map: ShipCountry → a map of countries, no points offered', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    console.log('[D-map] START — categorical SQL, assert region map type auto-selected, verify pin toggle');
+    console.log('[D-map] START — categorical SQL, assert a map of countries by itself');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'D — Map | Region auto-select ShipCountry');
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
@@ -847,24 +847,11 @@ test.describe('Data Canvas Visualizations', () => {
     await switchToWidget(page, 'map');
     await clickDisplayTab(page);
     await expect(page.locator('#configPanel-map')).toBeVisible({ timeout: 5_000 });
-    // ShipCountry should trigger auto-pick of "region" map type
-    const regionBtn = page.locator('#btnMapType-region');
-    await regionBtn.waitFor({ state: 'visible', timeout: 3_000 });
-    await expect(regionBtn).toHaveAttribute('aria-pressed', 'true');
-
-    // Verify switching to pin works.
-    // rb-map (Leaflet) blocks the main thread after initial render in the
-    // full-suite context (heap pressure). Use a browser-side setTimeout so
-    // we only proceed once the event loop is actually free — unlike
-    // page.waitForTimeout which is Node.js-side and doesn't observe the
-    // browser's blocked state.
-    await page.evaluate(() => new Promise<void>(r => setTimeout(r, 2000)));
-    const pinBtn = page.locator('#btnMapType-pin');
-    await pinBtn.click();
-    await page.evaluate(() => new Promise<void>(r => setTimeout(r, 1000)));
-    await expect(pinBtn).toHaveAttribute('aria-pressed', 'true');
-    await expect(regionBtn).toHaveAttribute('aria-pressed', 'false');
-    console.log('[D-map] DONE — region/pin toggle works');
+    // ShipCountry names countries, and there is no latitude or longitude: one map fits, so nothing is asked.
+    await expect.poll(() => page.locator('[id^="widgetViz-"]').last().evaluate((el) => (el as unknown as { options?: { mapType?: string } }).options?.mapType),
+      { timeout: 10_000 }).toBe('region');
+    await expect(page.locator('#configPanel-map [id^="btnMapType-"]'), 'one kind of map fits, and nothing to choose').toHaveCount(0);
+    console.log('[D-map] DONE — a map of countries, nothing to choose');
   });
 
   test('D-gauge: scalar → no list of one column, min/max inputs present', async () => {
@@ -910,9 +897,9 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[D-progress] DONE — goal input present');
   });
 
-  test('D-sankey: 2-dim → source/target/value selects have values', async () => {
+  test('D-sankey: 2-dim → source and target have values, no list of one number', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    console.log('[D-sankey] START — Sankey SQL, assert source/target/value selects have values');
+    console.log('[D-sankey] START — Sankey SQL, assert source and target have values');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'D — Sankey | Auto-pick source/target/value');
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
@@ -924,13 +911,13 @@ test.describe('Data Canvas Visualizations', () => {
     // Source and target should auto-pick the two dimension columns
     const sourceSelect = page.locator('#selectSankeySource');
     const targetSelect = page.locator('#selectSankeyTarget');
-    const valueSelect  = page.locator('#selectSankeyValue');
     await sourceSelect.waitFor({ state: 'visible', timeout: 3_000 });
     await targetSelect.waitFor({ state: 'visible', timeout: 3_000 });
-    await valueSelect.waitFor({ state: 'visible', timeout: 3_000 });
-    // Value field should be auto-picked to total_freight
-    const valueVal = await valueSelect.inputValue();
-    expect(valueVal).toBeTruthy();
+    expect(await sourceSelect.inputValue()).toBeTruthy();
+    expect(await targetSelect.inputValue()).toBeTruthy();
+    // The number is total_freight, the only one: the title names it, and nothing to choose.
+    await expect(page.locator('#selectSankeyValue'), 'one number, and nothing to choose').toHaveCount(0);
+    await expect(page.locator('#inputWidgetTitle')).toHaveAttribute('placeholder', /^Total freight from /);
     console.log('[D-sankey] DONE — sankey mapping fields auto-picked');
   });
 

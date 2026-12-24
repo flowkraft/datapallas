@@ -44,7 +44,10 @@
           "mapType": "region",
           "region": "world_countries",
           "regionField": "country",
-          "field": "revenue"
+          "field": "revenue",
+          "format": "currency",
+          "currency": "EUR",
+          "decimals": 0
         },
         "columns": null,
         "shape": null
@@ -100,7 +103,8 @@
           "latitudeField": "latitude",
           "longitudeField": "longitude",
           "regionField": "city",
-          "field": "orders"
+          "field": "orders",
+          "format": "number"
         },
         "columns": null,
         "shape": null

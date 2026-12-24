@@ -490,12 +490,6 @@
         },
         "displayConfig": {
           "widgetTitle": "Late deliveries by country, %",
-          "dslConfig": {
-            "options": {
-              "layout": "fitColumns",
-              "autoColumns": true
-            }
-          },
           "mapType": "region",
           "_auto_mapType": true,
           "region": "world_countries",
@@ -503,7 +497,9 @@
           "regionField": "country",
           "_auto_regionField": true,
           "field": "late_pct",
-          "_auto_field": true
+          "_auto_field": true,
+          "format": "percent100",
+          "_auto_format": true
         },
         "columns": [
           {

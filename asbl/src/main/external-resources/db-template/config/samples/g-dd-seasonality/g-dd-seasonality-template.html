@@ -32,12 +32,14 @@
       padding: 16px;
       overflow: hidden;
     }
-    .rb-dashboard-root .rb-chart-tile, .rb-dashboard-root .rb-table-tile {
+    .rb-dashboard-root .rb-chart-tile, .rb-dashboard-root .rb-table-tile,
+    .rb-dashboard-root .rb-map-tile, .rb-dashboard-root .rb-sankey-tile {
       display: flex;
       flex-direction: column;
     }
     .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator,
-    .rb-dashboard-root .rb-table-tile > rb-pivot-table {
+    .rb-dashboard-root .rb-table-tile > rb-pivot-table,
+    .rb-dashboard-root .rb-map-tile > rb-map, .rb-dashboard-root .rb-sankey-tile > rb-sankey {
       flex: 1 1 auto;
       min-height: 0;
       position: relative;

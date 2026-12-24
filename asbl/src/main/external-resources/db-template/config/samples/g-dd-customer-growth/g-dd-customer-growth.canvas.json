@@ -316,7 +316,8 @@
           "mapType": "region",
           "region": "world_countries",
           "regionField": "country_code",
-          "field": "customer_id_count"
+          "field": "customer_id_count",
+          "format": "number"
         },
         "columns": null,
         "shape": null

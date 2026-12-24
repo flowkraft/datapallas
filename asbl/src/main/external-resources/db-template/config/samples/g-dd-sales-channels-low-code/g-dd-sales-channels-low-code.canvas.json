@@ -348,25 +348,16 @@
         },
         "displayConfig": {
           "widgetTitle": "Revenue from channel to category",
-          "dslConfig": {
-            "type": "bar",
-            "data": {
-              "labelField": "channel",
-              "datasets": [
-                {
-                  "field": "revenue",
-                  "label": "revenue"
-                }
-              ],
-              "seriesField": "category"
-            }
-          },
           "sourceField": "channel",
           "_auto_sourceField": true,
           "targetField": "category",
           "_auto_targetField": true,
           "field": "revenue",
-          "_auto_field": true
+          "_auto_field": true,
+          "format": "currency",
+          "currency": "EUR",
+          "decimals": 0,
+          "_auto_format": true
         },
         "columns": [
           {

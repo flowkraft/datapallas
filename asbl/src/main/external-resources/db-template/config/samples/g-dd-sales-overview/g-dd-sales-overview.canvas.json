@@ -504,7 +504,10 @@
           "mapType": "region",
           "region": "world_countries",
           "regionField": "country_code",
-          "field": "total_amount_sum"
+          "field": "total_amount_sum",
+          "format": "currency",
+          "currency": "EUR",
+          "decimals": 0
         },
         "columns": null,
         "shape": null

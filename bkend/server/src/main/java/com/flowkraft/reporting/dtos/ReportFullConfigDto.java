@@ -44,8 +44,7 @@ public class ReportFullConfigDto {
     /** Map options parsed from {reportId}-map-config.json.
      *  Unlike the other widget configs this is plain JSON (no DSL) — map has
      *  no callback surface, so Groovy buys us nothing. Shape mirrors the
-     *  `options` prop of <rb-map>: { mapType, region, field, regionField,
-     *  latitudeField, longitudeField, colorScale, tileUrl, geoJsonUrl, zoom, center }. */
+     *  `options` prop of <rb-map>, one property for each in {@code MapOptions}. */
     public Map<String, Object> mapOptions;
 
     /** Sankey, gauge, trend, progress, detail options — same JSON-sidecar pattern

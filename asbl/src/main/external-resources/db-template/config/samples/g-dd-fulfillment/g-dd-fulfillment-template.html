@@ -32,12 +32,14 @@
       padding: 16px;
       overflow: hidden;
     }
-    .rb-dashboard-root .rb-chart-tile, .rb-dashboard-root .rb-table-tile {
+    .rb-dashboard-root .rb-chart-tile, .rb-dashboard-root .rb-table-tile,
+    .rb-dashboard-root .rb-map-tile, .rb-dashboard-root .rb-sankey-tile {
       display: flex;
       flex-direction: column;
     }
     .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator,
-    .rb-dashboard-root .rb-table-tile > rb-pivot-table {
+    .rb-dashboard-root .rb-table-tile > rb-pivot-table,
+    .rb-dashboard-root .rb-map-tile > rb-map, .rb-dashboard-root .rb-sankey-tile > rb-sankey {
       flex: 1 1 auto;
       min-height: 0;
       position: relative;
@@ -183,7 +185,7 @@
       <div class="rb-tile-title" id="tileTitle-chart_dd20-chart-boxplot-delivery-days-by-carrier" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Delivery days by carrier</div>
       <rb-chart fill-height report-id="g-dd-fulfillment" api-base-url="http://localhost:9090/api" component-id="chart_dd20-chart-boxplot-delivery-days-by-carrier"></rb-chart>
     </div>
-    <div class="grid-item" style="grid-column: 1 / span 6; grid-row: 9 / span 4;">
+    <div class="grid-item rb-map-tile" style="grid-column: 1 / span 6; grid-row: 9 / span 4; min-height: 320px;">
       <div class="rb-tile-title" id="tileTitle-map_dd20-map-late-by-country" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Late deliveries by country, %</div>
       <rb-map report-id="g-dd-fulfillment" api-base-url="http://localhost:9090/api" component-id="map_dd20-map-late-by-country"></rb-map>
     </div>

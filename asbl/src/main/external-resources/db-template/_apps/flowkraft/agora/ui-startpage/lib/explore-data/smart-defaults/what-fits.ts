@@ -30,11 +30,11 @@ const CHARTS_CALLED: Record<ChartKind, string> = {
   bubble: "bubble chart", pie: "pie chart", doughnut: "donut chart", boxplot: "box plot", waterfall: "waterfall chart", funnel: "funnel",
 };
 
-/** Above this many ends a flow is a tangle, and the browser stands still. */
-export const SANKEY_MAX_TARGET_CARDINALITY = 100;
-
 /** More colors than this nobody tells apart, and the legend is longer than the chart. */
 export const MAX_COLORS = 50;
+
+/** The parts of one whole add up to it, and so do the rows of one place: an average of averages would be no true number. */
+const PARTS = "sums or counts, not averages";
 
 /** A box of fewer numbers is made of single ones: its quarters say nothing. */
 const LEAST_IN_A_BOX = 5;
@@ -46,9 +46,10 @@ const isRaw = (f: WidgetFacts) => f.isAggregated === false;
 const count = (f: WidgetFacts, column: string) => f.cardinality[column] ?? 0;
 /** True when a column has the same value in several rows. */
 const repeats = (f: WidgetFacts, column: string) => f.cardinality[column] !== undefined && f.cardinality[column] < (f.rowCount ?? 0);
-const isPlace = (c: ColumnSchema) => isState(c) || isCountry(c);
+export const isPlace = (c: ColumnSchema): boolean => isState(c) || isCountry(c);
 const has = (f: WidgetFacts, is: (c: ColumnSchema) => boolean) => f.columns.some(is);
-const isPinned = (f: WidgetFacts) => has(f, isLatitude) && has(f, isLongitude);
+/** True when each row says where it is on the globe. */
+export const isPinned = (f: WidgetFacts): boolean => has(f, isLatitude) && has(f, isLongitude);
 
 /** The columns that are a time line: dates, not a day of the week. */
 export function datesOf(f: WidgetFacts): string[] {
@@ -124,12 +125,18 @@ export function whatNumberLacks(kind: ChartKind, f: WidgetFacts, column: string)
   if (!isWhole && kind !== "waterfall" && kind !== "funnel") return null;
   // A name in several rows is one step with all of them.
   const isAdded = kind !== "funnel" || (f.dims.length > 0 && f.dims.every((c) => repeats(f, c.columnName)));
-  if (isAdded && !addsUp(column) && !(kind === "waterfall" && isChange(column))) return "numbers that add up, as amounts and counts do";
+  if (isAdded && !addsUp(column) && !(kind === "waterfall" && isChange(column))) return PARTS;
   return kind !== "waterfall" && (endsOfNumbers(f, [column])?.min ?? 0) < 0 ? "numbers of zero and more" : null;
 }
 /** The numbers this kind of chart can show. */
 export const numbersFor = (kind: ChartKind, f: WidgetFacts): string[] =>
   f.numbers.map((c) => c.columnName).filter((n) => whatNumberLacks(kind, f, n) === null);
+
+/** The numbers a flow can be as wide as. */
+export const flowNumbers = (f: WidgetFacts): ColumnSchema[] => f.numbers.filter((c) => addsUp(c.columnName));
+/** The numbers a map can color these places by. */
+export const placeNumbers = (f: WidgetFacts, place: string | undefined): ColumnSchema[] =>
+  (!isRaw(f) && place !== undefined && repeats(f, place) ? f.numbers.filter((c) => addsUp(c.columnName)) : f.numbers);
 
 /** The kind of chart that shows the data best: a line over time, bars by name, with a line over them for a number on another
  *  scale, points where there are only numbers. */
@@ -194,19 +201,20 @@ export function whatItLacks(type: WidgetType, f: WidgetFacts, config: WidgetDisp
       // The names of a query in SQL can be counted. What a question grouped stands there once.
       return f.isAggregated === true && f.numbers.length === 0 ? "a number" : null;
     case "sankey": {
-      const ends = endsOf(f);
-      if (ends.length < 2 || (isAsked && f.numbers.length === 0)) return isAsked ? "two names, from and to, and a number" : "two names, from and to";
-      const target = own(f, config.targetField);
-      const few = (name: string) => count(f, name) <= SANKEY_MAX_TARGET_CARDINALITY;
-      return (target ? few(target) : ends.some((c) => few(c.columnName))) ? null : `at most ${SANKEY_MAX_TARGET_CARDINALITY} names to go to`;
+      // The rows of a query without a number are counted.
+      if (endsOf(f).length < 2 || (f.isAggregated === true && f.numbers.length === 0)) return isAsked ? "two names, from and to, and a number" : "two names, from and to";
+      const field = own(f, config.field);
+      const fits = f.numbers.length === 0 || (field === undefined ? flowNumbers(f).length > 0 : addsUp(field));
+      return isAsked && !fits ? PARTS : null;
     }
     case "map": {
       if (!isRegionMap(f, config)) return isPinned(f) ? null : "a latitude and a longitude";
       const place = f.columns.find((c) => c.columnName === own(f, config.regionField)) ?? f.columns.find(isState) ?? f.columns.find(isCountry);
       if (!place) return config.mapType === "region" ? "a country or a state" : "a country, a state, or a latitude and longitude";
       if (!isAsked) return null;
-      if (f.numbers.length === 0) return "a number per place";
-      return repeats(f, place.columnName) ? "one row per place" : null;
+      if (f.numbers.length === 0) return repeats(f, place.columnName) ? null : "a number per place";
+      const [field, fitting] = [own(f, config.field), placeNumbers(f, place.columnName)];
+      return (field === undefined ? fitting.length > 0 : fitting.some((c) => c.columnName === field)) ? null : `${PARTS}, or one row per place`;
     }
     default: return null;
   }

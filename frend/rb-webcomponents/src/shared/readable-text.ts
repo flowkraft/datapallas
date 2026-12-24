@@ -36,6 +36,14 @@ export function readableTextOn(background: string): string | null {
   return luminance > EQUAL_CONTRAST ? DARK : LIGHT;
 }
 
+/** Is a page dark, told by the color its text has: `rgb(...)`, `#rrggbb`, or as a browser says the colors of a page of today,
+ *  `oklch(0.84 0.01 252)` with its lightness up to 1 and `lab(97.4 -1.9 -10.6)` with its lightness up to 100. */
+export function isLightColor(color: string): boolean {
+  const lightness = /^(ok)?(?:lch|lab)\(\s*([\d.]+)(%?)/i.exec(color || '');
+  if (lightness) return Number(lightness[2]) / (lightness[1] && !lightness[3] ? 1 : 100) > 0.6;
+  return readableTextOn(color) === DARK;
+}
+
 /** The `style` attribute of a cell painted `background`: the background and the text that reads on it. */
 export function paintedCellStyle(background: string | undefined): string {
   if (!background) return '';

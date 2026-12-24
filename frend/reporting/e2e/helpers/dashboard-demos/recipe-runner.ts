@@ -52,7 +52,7 @@ import {
   setValueField,
   setValueFormat,
   setProgressConfig,
-  setSankeyFields,
+  setSankeyConfig,
   setTabulatorOptions,
   setTimeBucket,
   setTrendConfig,
@@ -361,19 +361,20 @@ async function doDisplayConfig(
       await setMapConfig(page, {
         type: config.mapType as 'region' | 'pin' | 'grid',
         region: config.region as string | undefined,
-        // Only a region map has a region field to pick; a pin or grid map is placed by its coordinates.
-        regionField: config.mapType === 'region' ? (config.regionField as string | undefined) : undefined,
+        regionField: config.regionField as string | undefined,
         field: config.field as string | undefined,
         latitudeField: config.latitudeField as string | undefined,
         longitudeField: config.longitudeField as string | undefined,
+        ...numberFormatOf(config),
       });
       return;
 
     case 'sankey':
-      await setSankeyFields(page, {
+      await setSankeyConfig(page, {
         source: config.sourceField as string | undefined,
         target: config.targetField as string | undefined,
         value: config.field as string | undefined,
+        ...numberFormatOf(config),
       });
       return;
 

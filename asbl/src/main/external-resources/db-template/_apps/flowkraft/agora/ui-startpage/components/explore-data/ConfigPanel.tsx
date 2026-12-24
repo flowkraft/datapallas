@@ -23,7 +23,7 @@ import { DetailConfig } from "./config-panels/DetailConfig";
 import { SlicerConfig } from "./config-panels/SlicerConfig";
 import { BidirectionalDslCustomizer } from "./config-panels/BidirectionalDslCustomizer";
 import { ColumnSettingsPanel } from "./config-panels/ColumnSettingsPanel";
-import { MoreSettings, TitleSetting, WidgetHeadingConfig } from "./config-panels/WidgetHeadingConfig";
+import { MoreSettings, TitleSetting } from "./config-panels/WidgetHeadingConfig";
 
 // Stable empty array for the `widget.columns ?? EMPTY_COLS` fallback so
 // downstream useMemo/useEffect deps don't invalidate on every render of a
@@ -37,9 +37,6 @@ const TYPE_CONFIG: Partial<Record<WidgetType, ComponentType<{
   chart: ChartConfig, tabulator: TabulatorConfig, pivot: PivotConfig, value: ValueConfig, map: MapConfig, sankey: SankeyConfig,
   gauge: GaugeConfig, trend: TrendConfig, progress: ProgressConfig, detail: DetailConfig,
 };
-
-/** The types whose own settings do not hold the title and the other words around them yet. */
-const HAS_HEADING: WidgetType[] = ["map", "sankey"];
 
 /** On the edge of the panel, where the button stands that brings it back: a line of its own would take the room of a setting. */
 function CollapseButton({ onClick }: { onClick?: () => void }) {
@@ -219,12 +216,10 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
               </div>
             )}
 
-            {HAS_HEADING.includes(selectedWidget.type) && <WidgetHeadingConfig config={selectedWidget.displayConfig} onChange={handleDisplayChange} />}
-
             {/* The settings of the type itself, once there is something to set. A chart has its kind to choose before that. */}
             {facts && TypeConfig && (selectedWidget.type === "chart" || hasSettings(selectedWidget.type, selectedWidget.displayConfig, facts))
               ? <TypeConfig config={selectedWidget.displayConfig} facts={facts} onChange={handleDisplayChange} />
-              : !HAS_HEADING.includes(selectedWidget.type) && (
+              : (
                 <div className="space-y-1.5">
                   <TitleSetting config={selectedWidget.displayConfig} onChange={handleDisplayChange} placeholder={(isTile(selectedWidget.type) && tileName(selectedWidget.displayConfig)) || "none"} />
                   {/* What an empty widget says is one of its settings. */}

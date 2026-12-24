@@ -18,10 +18,10 @@ public class MapOptions {
     // 'auto' | 'us_states' | 'world_countries'
     private String region;
 
-    // Numeric measure column for the color ramp
+    // The number: the colors of a region map and a heat map, the sizes of points. Without one the map counts its rows
     private String field;
 
-    // Region column for choropleth matching (state / country)
+    // The column with the countries or states; on a map of points, the one with their names
     private String regionField;
 
     // Latitude column (for pin maps)
@@ -42,7 +42,7 @@ public class MapOptions {
     // Attribution text displayed on the map
     private String attribution;
 
-    // Color scale array (CSS colors) for choropleth ramp
+    // An author's own colors (CSS colors), from the smallest number to the largest
     private List<String> colorScale = new ArrayList<>();
 
     // Initial zoom level (null = auto-fit)
@@ -53,6 +53,33 @@ public class MapOptions {
 
     // When true, pan/zoom to fit visible features on load
     private Boolean fitBounds;
+
+    // What the number is called in the legend and the tooltips; its column says it otherwise
+    private String label;
+
+    // How the number is written, as in ValueOptions
+    private String format;
+
+    // ISO 4217 code, for the format 'currency'
+    private String currency;
+
+    // Decimals of the number
+    private Integer decimals;
+
+    // Large numbers short: 1.2K
+    private Boolean compact;
+
+    // Text before the number
+    private String prefix;
+
+    // Text after the number
+    private String suffix;
+
+    // Name of a color set ('default', 'warm', 'cool', 'pastel', 'mono'): the map is drawn in shades of its first color
+    private String palette;
+
+    // What the colors, or the sizes of the points, mean; shown unless false
+    private Boolean legend;
 
     // When true, a click on a region or a point selects its region value, as a slicer pick does
     private Boolean clicksFilter;
@@ -104,6 +131,33 @@ public class MapOptions {
 
     public Boolean getClicksFilter() { return clicksFilter; }
     public void setClicksFilter(Boolean clicksFilter) { this.clicksFilter = clicksFilter; }
+
+    public String getLabel() { return label; }
+    public void setLabel(String label) { this.label = label; }
+
+    public String getFormat() { return format; }
+    public void setFormat(String format) { this.format = format; }
+
+    public String getCurrency() { return currency; }
+    public void setCurrency(String currency) { this.currency = currency; }
+
+    public Integer getDecimals() { return decimals; }
+    public void setDecimals(Integer decimals) { this.decimals = decimals; }
+
+    public Boolean getCompact() { return compact; }
+    public void setCompact(Boolean compact) { this.compact = compact; }
+
+    public String getPrefix() { return prefix; }
+    public void setPrefix(String prefix) { this.prefix = prefix; }
+
+    public String getSuffix() { return suffix; }
+    public void setSuffix(String suffix) { this.suffix = suffix; }
+
+    public String getPalette() { return palette; }
+    public void setPalette(String palette) { this.palette = palette; }
+
+    public Boolean getLegend() { return legend; }
+    public void setLegend(Boolean legend) { this.legend = legend; }
 
     public Map<String, MapOptions> getNamedOptions() { return namedOptions; }
     public void setNamedOptions(Map<String, MapOptions> namedOptions) { this.namedOptions = namedOptions; }

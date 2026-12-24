@@ -126,7 +126,7 @@ export function ButtonsSetting<V extends string>({ id, label, value, options, on
         {options.map((o) => (
           <button
             key={o.value} id={`${id}-${o.value}`} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}
-            className={`flex-1 rounded px-1 py-0.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-primary/60 ${
+            className={`flex-1 whitespace-nowrap rounded px-1 py-0.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-primary/60 ${
               value === o.value ? "bg-base-100 font-medium text-base-content shadow-sm" : "text-base-content/60 hover:text-base-content"}`}
           >
             {o.label}

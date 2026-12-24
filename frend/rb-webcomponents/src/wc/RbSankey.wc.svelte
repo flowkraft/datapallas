@@ -3,32 +3,33 @@
 <!-- @component A report's rows as flows between nodes (a Sankey diagram). -->
 
 <!--
-  rb-sankey — flow diagram (source → target ribbons weighted by value).
-  
+  rb-sankey — how much goes from one name to another: a ribbon for each pair, as wide as its number.
+
   ── Consumer modes (mirror rb-map) ─────────────────────────────────────────
   1. Self-contained: set `report-id` + `api-base-url` attributes; component
      fetches { sankeyOptions: { sourceField, targetField, field } } + data.
   2. Props-pushed: parent assigns
        el.data    = [{ source: "A", target: "B", value: 12 }, ...]
        el.options = { sourceField: "source", targetField: "target", field: "value" }
+
+  Any rows can be drawn: names that go in a circle stand on both sides, and more names than there is room for are drawn as one
+  (`services/flows.ts`).
 -->
-
-<script context="module" lang="ts">
-
-  const PALETTE = [
-    "#509ee3", "#88bf4d", "#a989c5", "#ef8c8c", "#f9d45c",
-    "#f2a86f", "#98d9d9", "#7172ad",
-  ];
-</script>
 
 <script lang="ts">
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from "svelte";
-  import { reportQuery } from '../shared/report-query';
-  import { redrawOnResize } from '../shared/redraw-on-resize';
-  import { readableLabelWriter } from '../shared/chart-axes';
   import { sankey as d3Sankey, sankeyLinkHorizontal, sankeyJustify } from "d3-sankey";
+  import { readableLabelWriter } from '../shared/chart-axes';
+  import { colorAt, PALETTES, paletteOf } from '../shared/chart-colors';
+  import { nameForReader } from '../shared/column-titles';
+  import { numberIn, writeNumber, type NumberFormat } from '../shared/number-format';
   import { rbClient } from '../shared/rb-client';
-  import { writeNumber } from '../shared/number-format';
+  import { redrawOnResize } from '../shared/redraw-on-resize';
+  import { reportQuery } from '../shared/report-query';
+  import { CROSS_FILTER_EVENT } from '../shared/slicer-selections';
+  import { flowsOf, type FlowNode } from './services/flows';
+
+  type Row = Record<string, unknown>;
 
   export let reportId: string = "";
   export let apiBaseUrl: string = "";
@@ -40,178 +41,201 @@
   export let reportParams: Record<string, string> = {};
   export let testMode: boolean = false;
 
-  export let data: Record<string, unknown>[] = [];
+  /** A click on a name selects it for the whole dashboard, the way a slicer pick does. */
+  export let clicksFilter: boolean = false;
+
+  export let data: Record<string, any>[] = [];
   export let options: {
     sourceField?: string;
     targetField?: string;
+    /** The number. Without one each row counts. */
     field?: string;
+    /** What the number is called. */
+    label?: string;
+    format?: string;
+    currency?: string;
+    decimals?: number;
+    compact?: boolean;
+    prefix?: string;
+    suffix?: string;
+    /** The name of a color set (`chart-colors.ts`). */
+    palette?: string;
+    /** The number of each name beside it. On unless `false`. */
+    valueLabels?: boolean;
+    clicksFilter?: boolean;
     nodePadding?: number;
     nodeWidth?: number;
-    palette?: string[];
   } = {};
 
   export let width: string | number | undefined = undefined;
-  // Drawn again when its box changes size (V35).
-  let stopRedraw: (() => void) | undefined;
   export let height: string | number | undefined = undefined;
 
+  let stopRedraw: (() => void) | undefined;
   let container: HTMLDivElement;
   let selfFetchLoading = false;
   let error: string | null = null;
+  let note = "";
   const dispatch = createEventDispatcher();
 
-  function inferField(rows: Record<string, unknown>[], pred: (v: unknown) => boolean, skip: string[] = []): string {
-    if (!rows[0]) return "";
-    for (const k of Object.keys(rows[0])) {
-      if (skip.includes(k)) continue;
-      if (pred(rows[0][k])) return k;
-    }
-    return "";
+  $: clicks = clicksFilter || options?.clicksFilter === true;
+  /** Everything a drawing is made of: another one of these is another drawing. */
+  $: wanted = { data, options, clicks };
+
+  /** The columns, when nobody said which: the first two names, and the first number. */
+  function columnsOf(rows: Row[]) {
+    const names = Object.keys(rows[0] ?? {});
+    const texts = names.filter((name) => numberIn(rows[0][name]) === null);
+    const sourceField = options.sourceField || texts.find((name) => name !== options.targetField) || "";
+    const targetField = options.targetField || texts.find((name) => name !== sourceField) || "";
+    const isTold = !!options.sourceField && !!options.targetField;
+    return { sourceField, targetField, field: options.field || (isTold ? "" : names.find((name) => !texts.includes(name))) || "" };
   }
 
-  function resolveFields(rows: Record<string, unknown>[], opts: typeof options) {
-    const isStr = (v: unknown) => typeof v === "string";
-    const isNum = (v: unknown) => typeof v === "number" || (typeof v === "string" && v !== "" && !isNaN(Number(v)));
-    const sourceField = opts.sourceField || inferField(rows, isStr);
-    const targetField = opts.targetField || inferField(rows, isStr, [sourceField]);
-    const valueField  = opts.field       || inferField(rows, isNum);
-    return { sourceField, targetField, valueField };
+  const SVG = "http://www.w3.org/2000/svg";
+  function shape(name: string, attributes: Record<string, string | number>): SVGElement {
+    const el = document.createElementNS(SVG, name);
+    for (const [key, value] of Object.entries(attributes)) el.setAttribute(key, String(value));
+    return el;
   }
 
-  function render() {
-    if (!container) return;
+  /** The names there is no room for are nobody's color. */
+  const OTHERS = "color-mix(in oklab, currentColor 45%, transparent)";
+  const FONT = 12;
+  /** The height a name needs, with the air above it. */
+  const LINE = 20;
+
+  function draw() {
+    if (!container || selfFetchLoading || error) return;
+    container.innerHTML = "";
+    note = "";
+    if (!data?.length) return;
     try {
-      container.innerHTML = "";
-      if (!data || data.length === 0) return;
+      const { sourceField, targetField, field } = columnsOf(data);
+      if (!sourceField || !targetField) return say("A Sankey diagram needs two columns of names: where each flow comes from and where it goes.");
+      const [w, h] = [container.clientWidth || 600, container.clientHeight || 400];
+      const { nodes, flows, isChain, note: missing } = flowsOf(data, { sourceField, targetField, field }, Math.floor((h - 16) / LINE), options);
+      if (flows.length === 0) return say("Nothing flows here: every number is zero or less.");
+      note = missing ?? "";
 
-      const { sourceField, targetField, valueField } = resolveFields(data, options);
-      if (!sourceField || !targetField || !valueField) {
-        container.innerHTML = '<div class="rb-sankey-error">Sankey needs source, target, and value columns.</div>';
-        return;
-      }
-
-      // Build nodes + links from rows.
-      const nodeIndex = new Map<string, number>();
-      const nodes: { name: string }[] = [];
-      const links: { source: number; target: number; value: number }[] = [];
-      for (const row of data) {
-        const s = String(row[sourceField] ?? "");
-        const t = String(row[targetField] ?? "");
-        const v = Number(row[valueField]);
-        if (!s || !t || !Number.isFinite(v) || v <= 0) continue;
-        if (s === t) continue;
-        if (!nodeIndex.has(s)) { nodeIndex.set(s, nodes.length); nodes.push({ name: s }); }
-        if (!nodeIndex.has(t)) { nodeIndex.set(t, nodes.length); nodes.push({ name: t }); }
-        links.push({ source: nodeIndex.get(s)!, target: nodeIndex.get(t)!, value: v });
-      }
-      if (nodes.length === 0 || links.length === 0) {
-        container.innerHTML = '<div class="rb-sankey-error">No valid flows in the data.</div>';
-        return;
-      }
-
-      // Safety cap — d3-sankey layout + SVG with thousands of elements will
-      // wedge the browser. Bail early with a helpful message so random field
-      // picks never freeze the page.
-      const MAX_NODES = 200;
-      if (nodes.length > MAX_NODES) {
-        container.innerHTML =
-          '<div class="rb-sankey-error">Too many categories for a readable sankey (' +
-          nodes.length + ' nodes, limit ' + MAX_NODES +
-          '). Pick lower-cardinality Source / Target columns or add a filter.</div>';
-        return;
-      }
-
-      const w = container.clientWidth || 600;
-      const h = container.clientHeight || 400;
-      const palette = options.palette && options.palette.length > 0 ? options.palette : PALETTE;
-
-      const sankeyGen = d3Sankey<any, any>()
+      const place = (node: any) => nodes[node.index];
+      const largestFirst = (a: any, b: any) => (place(a).name === undefined ? 1 : 0) - (place(b).name === undefined ? 1 : 0) || b.value - a.value;
+      const layout = d3Sankey<any, any>()
         .nodeWidth(options.nodeWidth ?? 14)
         .nodePadding(options.nodePadding ?? 12)
         .nodeAlign(sankeyJustify)
-        .extent([[8, 8], [w - 8, h - 8]]);
+        // Through several steps the layout finds the order with the fewest crossings itself.
+        .nodeSort((isChain ? undefined : largestFirst) as any)
+        .extent([[1, 8], [w - 1, h - 8]]);
+      const graph = layout({ nodes: nodes.map(() => ({})), links: flows.map(({ from, to, value }) => ({ source: from, target: to, value })) });
 
-      const graph = sankeyGen({
-        nodes: nodes.map((d) => ({ ...d })),
-        links: links.map((d) => ({ ...d })),
-      });
+      // A name the database keeps its way (`sales_rep`) is written as the charts write it ("Sales rep"); a click still names it as stored.
+      const readable = readableLabelWriter(nodes.map((n) => n.name)) ?? ((name: unknown) => String(name ?? ""));
+      const called = ({ name, label }: FlowNode) => (name === undefined ? label : readable(name));
+      const numberName = options.label || (field ? nameForReader(field) : "Rows");
+      const written = (value: number) => writeNumber(value, options);
+      const share = (part: number, all: number) => writeNumber(part / all, { format: "percent", decimals: part / all < 0.1 ? 1 : 0 });
+      // The same name has the same color on both sides.
+      const colors = paletteOf(options.palette) ?? paletteOf(container.closest('[data-palette]')?.getAttribute('data-palette') ?? '') ?? PALETTES[0].colors;
+      const names = [...new Set(nodes.map(called))];
+      const colorOf = (node: any) => (place(node).name === undefined ? OTHERS : colorAt(colors, names.indexOf(called(place(node)))));
 
-      // A name the database keeps its way (`sales_rep`) is written as the charts write it
-      // ("Sales rep"), in labels and hovers; a click still names the node as stored.
-      const write = readableLabelWriter((graph.nodes as any[]).map((nd) => nd.name)) ?? ((name: unknown) => String(name ?? ""));
-
-      const svgNS = "http://www.w3.org/2000/svg";
-      const svg = document.createElementNS(svgNS, "svg");
-      svg.setAttribute("width", String(w));
-      svg.setAttribute("height", String(h));
-      // Never wider than its box: a box made narrower shows the drawing scaled down until it is
-      // drawn again to the new size (redrawOnResize), never cut at the tile's edge.
-      svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+      const svg = shape("svg", { width: w, height: h, viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": `${numberName} from ${nameForReader(sourceField)} to ${nameForReader(targetField)}` });
+      // Never wider than its box: a box made narrower shows the drawing scaled down until it is drawn again to the new size
+      // (redrawOnResize), never cut at the tile's edge.
       svg.style.maxWidth = "100%";
       svg.style.display = "block";
-
-      // Links — paths beneath nodes.
-      const linkG = document.createElementNS(svgNS, "g");
-      linkG.setAttribute("fill", "none");
-      const linkPath = sankeyLinkHorizontal();
-      for (const lk of graph.links as any[]) {
-        const path = document.createElementNS(svgNS, "path");
-        path.setAttribute("d", linkPath(lk) || "");
-        const srcColor = palette[(lk.source.index ?? 0) % palette.length];
-        path.setAttribute("stroke", srcColor);
-        path.setAttribute("stroke-opacity", "0.35");
-        path.setAttribute("stroke-width", String(Math.max(1, lk.width ?? 1)));
-        const title = document.createElementNS(svgNS, "title");
-        title.textContent = `${write(lk.source.name)} → ${write(lk.target.name)}: ${formatNumber(lk.value)}`;
-        path.appendChild(title);
-        path.style.cursor = "pointer";
-        path.addEventListener("click", () => dispatch("linkClick", { source: lk.source.name, target: lk.target.name, value: lk.value }));
-        linkG.appendChild(path);
-      }
-      svg.appendChild(linkG);
-
-      // Nodes — rectangles + labels.
-      const nodeG = document.createElementNS(svgNS, "g");
-      for (const nd of graph.nodes as any[]) {
-        const rect = document.createElementNS(svgNS, "rect");
-        rect.setAttribute("x", String(nd.x0));
-        rect.setAttribute("y", String(nd.y0));
-        rect.setAttribute("width", String(Math.max(1, (nd.x1 ?? 0) - (nd.x0 ?? 0))));
-        rect.setAttribute("height", String(Math.max(1, (nd.y1 ?? 0) - (nd.y0 ?? 0))));
-        rect.setAttribute("fill", palette[(nd.index ?? 0) % palette.length]);
-        rect.setAttribute("stroke", "var(--rb-surface, Canvas)");
-        rect.style.cursor = "pointer";
-        const title = document.createElementNS(svgNS, "title");
-        title.textContent = `${write(nd.name)}: ${formatNumber(nd.value ?? 0)}`;
-        rect.appendChild(title);
-        rect.addEventListener("click", () => dispatch("nodeClick", { name: nd.name, value: nd.value }));
-        nodeG.appendChild(rect);
-
-        const label = document.createElementNS(svgNS, "text");
-        const onLeft = (nd.x0 ?? 0) < w / 2;
-        label.setAttribute("x", String(onLeft ? (nd.x1 ?? 0) + 6 : (nd.x0 ?? 0) - 6));
-        label.setAttribute("y", String(((nd.y0 ?? 0) + (nd.y1 ?? 0)) / 2));
-        label.setAttribute("dy", "0.35em");
-        label.setAttribute("text-anchor", onLeft ? "start" : "end");
-        label.setAttribute("font-size", "11");
-        label.setAttribute("fill", "currentColor");
-        label.textContent = write(nd.name);
-        nodeG.appendChild(label);
-      }
-      svg.appendChild(nodeG);
-
       container.appendChild(svg);
+
+      const ribbons = shape("g", { fill: "none" });
+      svg.appendChild(ribbons);
+      const path = sankeyLinkHorizontal();
+      for (const link of graph.links as any[]) {
+        const ribbon = shape("path", { d: path(link) || "", stroke: colorOf(link.source), "stroke-width": Math.max(1, link.width ?? 1), class: "rb-sankey-flow" });
+        const [from, to] = [place(link.source), place(link.target)];
+        tell(ribbon, [`${called(from)} → ${called(to)}`, `${numberName}: ${written(link.value)}`, `${share(link.value, link.source.value)} of ${called(from)}`]);
+        ribbon.addEventListener("click", () => dispatch("linkClick", { source: from.name, target: to.name, value: link.value }));
+        ribbons.appendChild(ribbon);
+      }
+
+      const steps = Math.max(...(graph.nodes as any[]).map((n) => n.layer)) + 1;
+      // A name has the space up to the next step, or half of it where one from the other side comes towards it.
+      const isLeftOf = (node: any) => node.layer < steps / 2;
+      const gapOf = (node: any) => (isLeftOf(node) ? node.layer : node.layer - 1);
+      const gap = (w - (options.nodeWidth ?? 14)) / Math.max(1, steps - 1) - (options.nodeWidth ?? 14) - 12;
+      const meets = (node: any) => (graph.nodes as any[]).some((o) => isLeftOf(o) !== isLeftOf(node) && gapOf(o) === gapOf(node) && Math.abs(o.y0 + o.y1 - node.y0 - node.y1) < 2 * FONT);
+      for (const node of graph.nodes as any[]) {
+        const { x0, x1, y0, y1, value } = node;
+        const own = place(node);
+        const box = shape("rect", { x: x0, y: y0, width: x1 - x0, height: Math.max(1, y1 - y0), fill: colorOf(node) });
+        const isLeft = isLeftOf(node);
+        const text = shape("text", { x: isLeft ? x1 + 6 : x0 - 6, y: (y0 + y1) / 2, dy: "0.35em", "text-anchor": isLeft ? "start" : "end", "font-size": FONT, fill: "currentColor", class: "rb-sankey-name" });
+        text.textContent = called(own);
+        const number = options.valueLabels === false ? null : shape("tspan", { "fill-opacity": 0.7, dx: 6 });
+        if (number) { number.textContent = written(value); text.appendChild(number); }
+        const pick = () => {
+          dispatch("nodeClick", { name: own.name, value });
+          if (clicks && own.name !== undefined && own.name !== "(none)") dispatch(CROSS_FILTER_EVENT, { field: own.side === "from" ? sourceField : targetField, value: own.name });
+        };
+        for (const part of [box, text]) {
+          tell(part, [called(own), `${numberName}: ${written(value)}`]);
+          part.addEventListener("click", pick);
+          if (clicks && own.name !== undefined) part.style.cursor = "pointer";
+          svg.appendChild(part);
+        }
+        const room = meets(node) ? gap / 2 : gap;
+        // The name says more than its number, which the pointer tells too.
+        if (number && (text as SVGTextElement).getComputedTextLength() > room) number.remove();
+        shorten(text as SVGTextElement, called(own), room);
+      }
       dispatch("ready", { nodeCount: graph.nodes.length, linkCount: graph.links.length });
     } catch (err: any) {
-      const msg = err?.message ?? "Sankey render failed";
-      container.innerHTML = `<div class="rb-sankey-error">${msg}</div>`;
-      dispatch("renderError", { message: msg });
+      const message = err?.message ?? "The diagram could not be drawn.";
+      say(message);
+      dispatch("renderError", { message });
     }
   }
 
-  function formatNumber(n: number): string {
-    return Number.isFinite(n) ? writeNumber(n, { compact: true }) : "—";
+  function say(text: string) {
+    container.innerHTML = "";
+    const line = document.createElement("div");
+    line.className = "rb-sankey-problem";
+    if (componentId) line.id = `widgetSankeyProblem-${componentId}`;
+    line.textContent = text;
+    container.appendChild(line);
   }
+
+  /** A name longer than its place ends in "…"; all of it is in the tooltip. */
+  function shorten(text: SVGTextElement, name: string, room: number) {
+    const words = text.firstChild as Text;
+    for (let left = name.length; left > 3 && text.getComputedTextLength() > room; left = Math.min(left - 1, Math.floor(left * 0.9))) words.data = `${name.slice(0, left).trimEnd()}…`;
+  }
+
+  // ── What the pointer is on ────────────────────────────────────────────────
+
+  let tip: HTMLDivElement;
+  let told: string[] = [];
+  function tell(part: SVGElement, lines: string[]) {
+    part.addEventListener("pointermove", (event) => {
+      told = lines;
+      const [box, { clientX, clientY }] = [container.getBoundingClientRect(), event as PointerEvent];
+      const [x, y] = [clientX - box.left, clientY - box.top];
+      tip.style.left = `${Math.max(0, Math.min(x + 14, box.width - tip.offsetWidth))}px`;
+      tip.style.top = `${y + 18 + tip.offsetHeight > box.height ? Math.max(0, y - tip.offsetHeight - 10) : y + 18}px`;
+    });
+    part.addEventListener("pointerleave", () => { told = []; });
+  }
+
+  // ── Its life ──────────────────────────────────────────────────────────────
+
+  let isReady = false;
+  let drawn: unknown;
+  /** Only when something of the drawing changed: what `draw` writes itself (`note`) comes through here too. */
+  function drawWhatChanged() {
+    if (!isReady || selfFetchLoading || error || wanted === drawn) return;
+    drawn = wanted;
+    draw();
+  }
+  afterUpdate(drawWhatChanged);
 
   onMount(async () => {
     await tick();
@@ -229,13 +253,11 @@
         if (rp) try { reportParams = JSON.parse(rp); } catch(e) {}
       }
       if (!testMode) {
+        if (hostEl.getAttribute("clicks-filter") === "true") clicksFilter = true;
         const tm = hostEl.getAttribute("test-mode");
         if (tm === "true" || tm === "") testMode = true;
       }
     }
-
-    if (width) container.style.width = String(width);
-    if (height) container.style.height = String(height);
 
     if (reportId && apiBaseUrl) {
       selfFetchLoading = true;
@@ -246,49 +268,62 @@
         } else if (config.sankeyOptions) {
           options = { ...config.sankeyOptions, ...options };
         }
-        const qs = reportQuery(reportParams);
-        if (testMode) qs.set("testMode", "true");
-        if (componentId) qs.set("componentId", componentId);
-        const result: any = await client().data(reportId, qs);
-        data = Array.isArray(result) ? result : (result?.data ?? []);
-        dispatch("dataFetched", { data, totalRows: result?.totalRows ?? data.length });
+        await fetchRows(reportParams);
       } catch (err: any) {
         error = err?.message ?? "Self-fetch failed";
         dispatch("fetchError", { message: error });
-        selfFetchLoading = false;
-        return;
       }
       selfFetchLoading = false;
     }
-
-    render();
-    stopRedraw = redrawOnResize(container, render);
+    isReady = true;
+    await tick();
+    drawWhatChanged();
+    // Drawn again when its box changes size (V35).
+    stopRedraw = redrawOnResize(container, draw);
   });
 
-  afterUpdate(() => { render(); });
+  async function fetchRows(params: Record<string, string>) {
+    const qs = reportQuery(params);
+    if (testMode) qs.set("testMode", "true");
+    if (componentId) qs.set("componentId", componentId);
+    const result: any = await client().data(reportId, qs);
+    data = Array.isArray(result) ? result : (result?.data ?? []);
+    dispatch("dataFetched", { data, totalRows: result?.totalRows ?? data.length });
+  }
+
+  /** Asks for its rows again, with these parameters over its own. */
+  export async function reload(params: Record<string, string> = {}) {
+    if (reportId && apiBaseUrl) await fetchRows({ ...reportParams, ...params });
+  }
 
   onDestroy(() => {
     stopRedraw?.();
     if (container) container.innerHTML = "";
   });
-
-  export async function reload(params: Record<string, string> = {}) {
-    if (reportId && apiBaseUrl) {
-      const qs = reportQuery({ ...reportParams, ...params });
-      if (testMode) qs.set("testMode", "true");
-      if (componentId) qs.set("componentId", componentId);
-      const result: any = await client().data(reportId, qs);
-      data = Array.isArray(result) ? result : (result?.data ?? []);
-    }
-    render();
-  }
 </script>
 
 <style>
-  .rb-sankey-root { width: 100%; height: 100%; position: relative; min-height: 240px; overflow: hidden; }
+  .rb-sankey-box { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 240px; }
+  .rb-sankey-frame { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  /* Drawn to its box, never making it: a drawing that counts as content makes its tile taller, and
+     a taller tile is drawn again, without end. */
+  .rb-sankey-root { position: absolute; inset: 0; }
   .rb-sankey-loading, .rb-sankey-error { padding: 1rem; text-align: center; font-size: 12px; }
   .rb-sankey-loading { color: var(--color-base-content, #666); }
   .rb-sankey-error { color: var(--color-error, #dc3545); background: var(--color-base-100, #fff5f5); border: 1px solid var(--color-error, #dc3545); border-radius: 4px; }
+  :global(.rb-sankey-problem) { height: 100%; display: flex; align-items: center; justify-content: center; padding: 1rem; text-align: center; font-size: 13px; line-height: 1.45; opacity: 0.8; }
+  :global(.rb-sankey-flow) { stroke-opacity: 0.35; transition: stroke-opacity 0.15s; }
+  :global(.rb-sankey-flow:hover) { stroke-opacity: 0.6; }
+  /* A name is read over the thin flows that end at it. */
+  :global(.rb-sankey-name) { paint-order: stroke; stroke: var(--rb-surface, var(--color-base-100, #fff)); stroke-opacity: 0.7; stroke-width: 3px; stroke-linejoin: round; }
+  /* What a reader has to know of what is not drawn. */
+  .rb-sankey-note { flex: none; font-size: 11px; line-height: 16px; padding: 2px 4px 0; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rb-sankey-tip {
+    position: absolute; z-index: 1; pointer-events: none; max-width: 100%; padding: 4px 8px; border-radius: 4px; font-size: 12px; line-height: 1.4; white-space: nowrap;
+    background: var(--rb-surface, var(--color-base-100, #fff)); color: var(--color-base-content, #222); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  }
+  .rb-sankey-tip :first-child { font-weight: 600; }
+  .rb-sankey-quiet { visibility: hidden; }
 </style>
 
 {#if selfFetchLoading}
@@ -297,9 +332,12 @@
 {#if error}
   <div class="rb-sankey-error" id={componentId ? `widgetError-${componentId}` : undefined}>{error}</div>
 {/if}
-<div
-  class="rb-sankey-root"
-  bind:this={container}
-  id={componentId ? `widgetSankey-${componentId}` : undefined}
-  style:display={selfFetchLoading || error ? "none" : "block"}
-></div>
+<div class="rb-sankey-box" style:display={selfFetchLoading || error ? "none" : "flex"} style:width={width ? String(width) : undefined} style:height={height ? String(height) : undefined}>
+  <div class="rb-sankey-frame">
+    <div class="rb-sankey-root" bind:this={container} id={componentId ? `widgetSankey-${componentId}` : undefined}></div>
+  </div>
+  <div class="rb-sankey-tip" class:rb-sankey-quiet={told.length === 0} bind:this={tip}>{#each told as line}<div>{line}</div>{/each}</div>
+  {#if note}
+    <div class="rb-sankey-note" id={componentId ? `widgetSankeyNote-${componentId}` : undefined} title={note}>{note}</div>
+  {/if}
+</div>

@@ -120,7 +120,12 @@ describe("WHAT FITS — every type in every state", () => {
     expect(needs(total, "chart", "pivot")).toEqual(["a name or a date, and a number", "a name or a date to group by"]);
     expect(needs(DATA["one text"], "value", "gauge")).toEqual([null, "a number"]);
     expect(needs(DATA["a number per month and name"], "trend")).toEqual(["one row per date"]);
-    expect(needs(DATA["a number per country and month"], "map")).toEqual(["one row per place"]);
+    expect(needs(DATA["a number per country and month"], "map")).withContext("amounts of one place add up").toEqual([null]);
+    const twice = (field: string) => sql({ country: "Germany", [field]: 5 }, { country: "Germany", [field]: 7 }, { country: "Spain", [field]: 1 });
+    expect(needs(twice("avg_price"), "map")).toEqual(["sums or counts, not averages, or one row per place"]);
+    expect(needs(twice("revenue"), "map")).toEqual([null]);
+    expect(needs(sql({ country: "Germany" }, { country: "Germany" }, { country: "Spain" }), "map")).withContext("the rows are counted").toEqual([null]);
+    expect(needs(sql({ channel: "web", status: "paid", avg_price: 5 }, { channel: "shop", status: "open", avg_price: 7 }), "sankey")).toEqual(["sums or counts, not averages"]);
     expect(needs(DATA["the rows of a list of names"], "trend", "sankey")).toEqual(["a date", "two names, from and to"]);
     expect(CHART_KINDS.map((kind) => whatChartLacks(kind, byRegionAndCategory)).filter(Boolean)).toEqual([
       "a name or a date, and two numbers", "two numbers, and many rows", "three numbers, and many rows", "a name with 5 rows or more, and a number",
@@ -128,7 +133,7 @@ describe("WHAT FITS — every type in every state", () => {
   });
   it("a chart that shows the parts of something is offered only where the numbers are parts", () => {
     const refused = (rows: Row[]) => Object.fromEntries(CHART_KINDS.flatMap((kind) => { const why = whatChartLacks(kind, sql(...rows)); return why && kind !== "boxplot" && kind !== "combo" && !kind.startsWith("s") && kind !== "bubble" ? [[kind, why]] : []; }));
-    const [adds, noLoss] = ["numbers that add up, as amounts and counts do", "numbers of zero and more"];
+    const [adds, noLoss] = ["sums or counts, not averages", "numbers of zero and more"];
     expect(refused([{ product: "a", revenue: 5 }, { product: "b", revenue: 7 }])).toEqual({});
     expect(refused([{ product: "a", profit: 5 }, { product: "b", profit: -7 }])).toEqual({ pie: noLoss, doughnut: noLoss, funnel: noLoss });
     expect(refused([{ product: "a", avg_price: 5 }, { product: "b", avg_price: 7 }])).toEqual({ pie: adds, doughnut: adds, waterfall: adds });
@@ -150,6 +155,8 @@ describe("WHAT FITS — every type in every state", () => {
 describe("WHAT FITS — what people ask", () => {
   const { ordersSchema, customersSchema, productsSchema, employeesSchema, categoriesSchema, suppliersSchema, shippersSchema, orderDetailsSchema } = northwind;
   const rows = (table: TableSchema, count: number, different?: Record<string, number>) => opened(table, rowsFor(table, count, different));
+  /** With a country among the names a map fits too: the amounts of one country add up. */
+  const withMap = ({ best, fits }: VisualizeAs): VisualizeAs => ({ best, fits: DATA_TYPES.filter((type) => type === "map" || fits.includes(type)) });
   const ASKED: [string, WidgetFacts, VisualizeAs, string?][] = [
     ["Nancy opens the customers to phone her German accounts", rows(customersSchema, 25, northwind.customersCardinality), northwind.ROWS_WITH_PLACES],
     ["a new hire puts the orders on the canvas", rows(ordersSchema, 79, northwind.ordersCardinality), northwind.ROWS_WITH_PLACES_AND_DATES],
@@ -168,10 +175,10 @@ describe("WHAT FITS — what people ask", () => {
     ["marketing: how many products per category?", bySql(northwind.productsPerCategoryResult), northwind.NUMBER_PER_NAME, "bar"],
     ["operations: which shipper handles most orders?", bySql(northwind.ordersByShipperResult), northwind.NUMBER_PER_NAME, "bar"],
     ["marketing: which day of the week has most orders?", bySql(northwind.ordersByDayOfWeekResult), northwind.NUMBER_PER_NAME, "bar"],
-    ["the regional manager: freight per country and month", bySql(northwind.salesByCountryAndMonthResult), northwind.NUMBER_PER_DATE_AND_NAME, "line"],
+    ["the regional manager: freight per country and month", bySql(northwind.salesByCountryAndMonthResult), withMap(northwind.NUMBER_PER_DATE_AND_NAME), "line"],
     ["the sales director: freight per employee and month", bySql(northwind.employeePerformanceByMonthResult), northwind.NUMBER_PER_DATE_AND_NAME, "line"],
     ["an analyst: which customer buys which product?", bySql(northwind.customerProductFlowResult), northwind.NUMBER_PER_TWO_NAMES, "bar"],
-    ["an analyst: which customer ships to which country?", bySql(northwind.customerCountryFlowResult), northwind.NUMBER_PER_TWO_NAMES, "bar"],
+    ["an analyst: which customer ships to which country?", bySql(northwind.customerCountryFlowResult), withMap(northwind.NUMBER_PER_TWO_NAMES), "bar"],
     ["three names and a number", DATA["a number per three names"], northwind.NUMBER_PER_THREE_NAMES],
   ];
   for (const [question, facts, { best, fits }, chart] of ASKED) {
@@ -213,6 +220,9 @@ describe("WHAT FITS — the best one", () => {
     expect([bestType(status), whatItLacks("map", status)]).toEqual(["chart", "a country, a state, or a latitude and longitude"]);
     expect(bestType(sql({ state: "Texas", orders: 5 }, { state: "Ohio", orders: 7 }))).toBe("map");
     expect(bestType(sql({ region: "EMEA", orders: 5 }, { region: "APAC", orders: 7 }))).toBe("chart");
+    expect(bestType(sql({ market: "Germany", orders: 5 }, { market: "Spain", orders: 7 }))).withContext("countries, whatever their column is called").toBe("map");
+    expect(bestType(sql({ state: "OK", orders: 5 }, { state: "FAILED", orders: 7 }))).withContext("not Oklahoma").toBe("chart");
+    expect(bestType(sql({ word: "it", uses: 5 }, { word: "no", uses: 7 }))).withContext("not Italy and Norway").toBe("chart");
     expect(bestChart(sql({ date: "soon", orders: 5 }, { date: "later", orders: 7 }))).toBe("bar");
   });
   it("a flow is one when its columns say so, two other names are bars in colors", () => {

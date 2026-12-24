@@ -79,7 +79,7 @@ import {
   setMapConfig,
   setValueField,
   setProgressConfig,
-  setSankeyFields,
+  setSankeyConfig,
   setTabulatorOptions,
   setTimeBucket,
   setTrendConfig,
@@ -900,14 +900,10 @@ async function g4ChartStack(page: Page, widgetId: string): Promise<{ stacked: bo
   }, widgetId);
 }
 
-/** The first colour of the palette the Sankey of a widget was handed (`<rb-sankey>`'s own options). */
+/** The colour of the first name of a widget's Sankey, as it is drawn. */
 async function g4SankeyColour(page: Page, widgetId: string): Promise<string> {
-  const colour = await page.evaluate((id) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const options = (document.getElementById(`widgetViz-${id}`) as any)?.options;
-    return String(options?.palette?.[0] ?? '');
-  }, widgetId);
-  return colour.toLowerCase();
+  const colour = await page.locator(`[id="widgetSankey-${widgetId}"] svg rect`).first().getAttribute('fill', { timeout: 10_000 }).catch(() => null);
+  return (colour ?? '').toLowerCase();
 }
 
 // ── Group G5 ─────────────────────────────────────────────────────────────────
@@ -2392,17 +2388,18 @@ test('(canvas mechanics) M11 Map settings', async () => {
     expect(maps[1]).toMatchObject({ latitudeField: 'latitude', longitudeField: 'longitude' });
     expect(maps[2]).toMatchObject({ latitudeField: 'latitude', longitudeField: 'longitude', field: 'cities' });
 
-    // − pin over data that has no latitude or longitude: the map says what it needs, it is not broken.
+    // − data that has no latitude or longitude: points are not offered, and the map of countries stays.
     const noLatLonId = await eNewVisualWidget(page, 'orders');
     await addGroupBy(page, 'country_code');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await runVisualQuery(page);
     await switchToWidget(page, 'map');
-    await setMapConfig(page, { type: 'pin' });
+    await page.locator('#btnDisplayTab').click();
+    await page.locator('#configPanel-map').waitFor({ state: 'visible', timeout: 10_000 });
+    await expect(page.locator('#btnMapType-pin'), 'no points without a position').toHaveCount(0);
     await expect
-      .poll(() => eWidgetText(page, noLatLonId), { timeout: 30_000 })
-      .toContain('Pin map needs latitude/longitude columns.');
-    expect(await eMapShapes(page, noLatLonId), 'no pin is drawn').toBe(0);
+      .poll(() => eMapShapes(page, noLatLonId), { timeout: 60_000, intervals: [1_000] })
+      .toBeGreaterThanOrEqual(countries);
   });
 });
 
@@ -3926,7 +3923,7 @@ test('(canvas mechanics) M52 Sankey colour palette', async () => {
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await runVisualQuery(page);
     await switchToWidget(page, 'sankey');
-    await setSankeyFields(page, { source: 'channel', target: 'status' });
+    await setSankeyConfig(page, { source: 'channel', target: 'status' });
     await expect.poll(() => g4SankeyColour(page, id), { timeout: 20_000 }).toBe('#509ee3');
 
     const pick = async (palette: string) => {
@@ -3938,18 +3935,18 @@ test('(canvas mechanics) M52 Sankey colour palette', async () => {
     };
 
     // + warm, cool and mono change the colours the flows are drawn in, and are stored.
-    for (const [palette, colour] of [['warm', '#d62728'], ['cool', '#1f77b4'], ['mono', '#1a1a1a']] as const) {
+    for (const [palette, colour] of [['warm', '#d62728'], ['cool', '#1f77b4'], ['mono', '#64748b']] as const) {
       await pick(palette);
       await expect.poll(() => g4SankeyColour(page, id), { timeout: 15_000 }).toBe(colour);
-      const stored = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.sankeyPalette === palette);
-      expect(stored[0].displayConfig.sankeyPalette).toBe(palette);
+      const stored = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.palette === palette);
+      expect(stored[0].displayConfig.palette).toBe(palette);
     }
 
     // − Default restores the default colours.
     await pick('default');
     await expect.poll(() => g4SankeyColour(page, id), { timeout: 15_000 }).toBe('#509ee3');
-    const stored = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.sankeyPalette === 'default');
-    expect(stored[0].displayConfig.sankeyPalette).toBe('default');
+    const stored = await eStoredWidgets(page, canvasId, (w) => w[0]?.type === 'sankey' && w[0]?.displayConfig?.palette === undefined);
+    expect(stored[0].displayConfig.palette, 'the colours of the dashboard, nothing of its own').toBeUndefined();
   });
 });
 
@@ -7871,8 +7868,8 @@ test('(canvas mechanics) M104 A number tile shows the value field the author pic
 });
 
 /**
- * The regions a map coloured with data (`rb-map` draws a region that has a row at fill opacity 0.85, one
- * without at 0.35), each with the number its tooltip gives, keyed by the region's name in the GeoJSON.
+ * The regions a map coloured with data, each with the number its tooltip gives (one without data says
+ * "No data" there), keyed by the region's name in the GeoJSON.
  * Read off the Leaflet map `rb-map` hands out (`getMapInstance`). Canvas: the locator is the map itself
  * (`widgetViz-<id>`); published: the map's own box (`widgetMap-<cid>`), inside the `rb-map` element.
  */
@@ -7885,12 +7882,10 @@ async function mColouredRegions(map: Locator): Promise<Record<string, number> | 
     const out: Record<string, number> = {};
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     leaflet.eachLayer((layer: any) => {
-      if (!layer.feature || layer.options?.fillOpacity !== 0.85) return;
-      const props = layer.feature.properties ?? {};
-      const name = String(props.name ?? props.NAME ?? props.ADMIN ?? layer.feature.id ?? '');
-      const tip = String(layer.getTooltip?.()?.getContent?.() ?? '');
-      const value = tip.match(/:\s*([\d.,]+)\s*$/);
-      out[name] = value ? Number(value[1].replace(/,/g, '')) : NaN;
+      if (!layer.feature) return;
+      const said = String(layer.getTooltip?.()?.getContent?.()?.textContent ?? '');
+      const value = said.match(/:\s*([\d.,]+)$/);
+      if (value) out[String(layer.feature.properties?.name ?? '')] = Number(value[1].replace(/,/g, ''));
     });
     return out;
   });
@@ -7943,6 +7938,7 @@ test('(canvas mechanics) M105 A map of US states', async () => {
       // - Region "World countries": the same answer draws the world, and no US state is among what it colours
       //   (CA, GA and IL read there as Canada, Gabon and Israel: what the wrong region gives, so not asserted).
       await page.locator('#btnDisplayTab').click();
+      await openMoreOptions(page);
       await page.locator('#selectMapRegion').selectOption('world_countries');
       await expect.poll(() => eMapShapes(page, mapId), { message: 'the world map', timeout: 60_000, intervals: [1_000] })
         .toBeGreaterThan(US_SHAPES);
@@ -8227,8 +8223,8 @@ test('(canvas mechanics) M107 A slicer\'s search box, height and code view', asy
  * component id published - the same box either way).
  *
  * `rb-map` draws its regions on one canvas (`preferCanvas`), so there is no element per country to
- * find by id. The map itself is asked where that country's shape is (its feature carries the code,
- * under one of the keys `rb-map` reads a world map by), and the mouse is clicked in the middle of
+ * find by id. The map itself is asked where that country's shape is (its feature carries the code),
+ * and the mouse is clicked in the middle of
  * it, the way pClickBar clicks a bar. Polled, because a published tile is replaced by a copy of itself
  * whenever the selections change, and the copy draws its map again from scratch.
  */
@@ -8243,16 +8239,13 @@ async function m108ClickRegion(page: Page, mapId: string, code: string): Promise
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const map = ((el.closest('rb-map') ?? el) as any).getMapInstance?.();
         if (!map) return null;
-        const keys = ['ISO3166-1-Alpha-2', 'ISO_A2', 'iso_a2', 'ISO2', 'A2'];
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         let region: any = null;
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         map.eachLayer((layer: any) => {
           const feature = layer.feature;
           if (region || !feature || typeof layer.getBounds !== 'function') return;
-          const names = [feature.id, ...keys.map((k) => feature.properties?.[k])]
-            .map((v) => String(v ?? '').toUpperCase());
-          if (names.includes(wanted)) region = layer;
+          if (feature.properties?.['ISO3166-1-Alpha-2'] === wanted) region = layer;
         });
         if (!region) return null;
         const middle = region.getBounds().getCenter();

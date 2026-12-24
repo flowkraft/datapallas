@@ -109,8 +109,11 @@ public class DashboardFileGenerator {
             generateSlicerConfig(byType(widgets, "slicer")),
             parametersSpec,
             generateValueConfig(byType(widgets, "value")),
-            generateMapConfig(byType(widgets, "map")),
-            generateJsonSidecar(byType(widgets, "sankey"),   "sourceField", "targetField", "field", "nodePadding", "nodeWidth", "palette"),
+            // A map and a sankey have no DSL of their own, so `clicksFilter` - whether a click selects what it lands on, like a
+            // slicer pick (`slicer-filters.ts`) - is one of their settings and travels with the others.
+            generateNumberSidecar(byType(widgets, "map"),    "mapType", "region", "regionField", "latitudeField", "longitudeField",
+                "palette", "colorScale", "legend", "clicksFilter", "geoJsonUrl", "geoJsonKey", "tileUrl", "attribution", "zoom", "center", "fitBounds"),
+            generateNumberSidecar(byType(widgets, "sankey"), "sourceField", "targetField", "palette", "valueLabels", "clicksFilter", "nodePadding", "nodeWidth"),
             generateTileSidecar(byType(widgets, "gauge"),    "min", "max", "maxField", "bands", "higherIsWorse"),
             generateTileSidecar(byType(widgets, "trend"),    "dateField", "higherIsWorse"),
             generateTileSidecar(byType(widgets, "progress"), "goal", "goalField", "color"),
@@ -219,12 +222,14 @@ public class DashboardFileGenerator {
                "      padding: 16px;\n" +
                "      overflow: hidden;\n" +
                "    }\n" +
-               "    .rb-dashboard-root .rb-chart-tile, .rb-dashboard-root .rb-table-tile {\n" +
+               "    .rb-dashboard-root .rb-chart-tile, .rb-dashboard-root .rb-table-tile,\n" +
+               "    .rb-dashboard-root .rb-map-tile, .rb-dashboard-root .rb-sankey-tile {\n" +
                "      display: flex;\n" +
                "      flex-direction: column;\n" +
                "    }\n" +
                "    .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator,\n" +
-               "    .rb-dashboard-root .rb-table-tile > rb-pivot-table {\n" +
+               "    .rb-dashboard-root .rb-table-tile > rb-pivot-table,\n" +
+               "    .rb-dashboard-root .rb-map-tile > rb-map, .rb-dashboard-root .rb-sankey-tile > rb-sankey {\n" +
                "      flex: 1 1 auto;\n" +
                "      min-height: 0;\n" +
                "      position: relative;\n" +
@@ -427,7 +432,8 @@ public class DashboardFileGenerator {
         // chart fills its allotted vertical real estate. The chart itself is told to fill the tile
         // (`fill-height`, under its title and subtitle), as it does in the canvas: keeping its own
         // shape, it stood in the top of a tile its neighbours made taller. A table fills its tile the
-        // same way and scrolls in it, however many rows it has, and so does a pivot.
+        // same way and scrolls in it, however many rows it has, and so does a pivot. A map and a Sankey are drawn to
+        // the room their heading leaves them.
         String chartStyle = style + String.format(" min-height: %dpx;", row * 80);
 
         // Show In Dashboard: this widget is the cube, whatever type the widget picker says. The
@@ -457,9 +463,9 @@ public class DashboardFileGenerator {
                     escapeHtml(title.isEmpty() ? ReaderNames.of(strOr(displayConfig(w), "field", "")) : title), attrs);
             }
             case "map" ->
-                String.format("    <div class=\"grid-item\" style=\"%s\">\n      <rb-map %s></rb-map>\n    </div>", style, attrs);
+                String.format("    <div class=\"grid-item rb-map-tile\" style=\"%s\">\n      <rb-map %s></rb-map>\n    </div>", chartStyle, attrs);
             case "sankey" ->
-                String.format("    <div class=\"grid-item\" style=\"%s\">\n      <rb-sankey %s></rb-sankey>\n    </div>", style, attrs);
+                String.format("    <div class=\"grid-item rb-sankey-tile\" style=\"%s\">\n      <rb-sankey %s></rb-sankey>\n    </div>", chartStyle, attrs);
             case "gauge" ->
                 String.format("    <div class=\"grid-item kpi-card\" style=\"%s\">\n      <rb-gauge %s></rb-gauge>\n    </div>", style, attrs);
             case "trend" ->
@@ -730,30 +736,6 @@ public class DashboardFileGenerator {
         }).collect(Collectors.joining("\n\n"));
     }
 
-    // ── Map Config (JSON) ─────────────────────────────────────────────────────
-
-    private static String generateMapConfig(List<Map<String, Object>> maps) throws Exception {
-        if (maps.isEmpty()) return "";
-        Map<String, Object> out = new LinkedHashMap<>();
-        // A map has no DSL of its own, so `clicksFilter` - whether a click on a region or a point
-        // selects its region value, like a slicer pick (`slicer-filters.ts`) - is one of these
-        // keys, and travels to the published map the way every other map setting does.
-        List<String> keys = List.of("mapType", "region", "field", "regionField",
-            "latitudeField", "longitudeField", "geoJsonUrl", "geoJsonKey",
-            "tileUrl", "attribution", "colorScale", "zoom", "center", "fitBounds",
-            "clicksFilter");
-        for (Map<String, Object> w : maps) {
-            Map<String, Object> cfg = displayConfig(w);
-            Map<String, Object> entry = new LinkedHashMap<>();
-            for (String k : keys) {
-                Object v = cfg.get(k);
-                if (v != null && !v.toString().isEmpty()) entry.put(k, v);
-            }
-            out.put(componentId(w), entry);
-        }
-        return PRETTY_JSON.writeValueAsString(out) + "\n";
-    }
-
     // ── Value Config (JSON) ──────────────────────────────────────────────────
 
     /**
@@ -767,11 +749,15 @@ public class DashboardFileGenerator {
     /** What every tile reads of its one number. */
     private static final String[] TILE_NUMBER = { "field", "format", "currency", "decimals", "compact", "prefix", "suffix" };
 
-    /** What a tile is called: the title its author gave it, else what the cube calls its column, else "" for the column's own name. */
-    private static String tileTitle(Map<String, Object> widget) {
+    /** What is said of the column of its number, the cube's name for it or the author's, else "" for the column's own name. */
+    private static String numberTitle(Map<String, Object> widget) {
         Map<String, Object> dc = displayConfig(widget);
-        Map<String, Object> said = asMap(asMap(dc.get("columnSettings")).get(strOr(dc, "field", "")));
-        return strOr(dc, "widgetTitle", strOr(said, COLUMN_TITLE, "")).trim();
+        return strOr(asMap(asMap(dc.get("columnSettings")).get(strOr(dc, "field", ""))), COLUMN_TITLE, "").trim();
+    }
+
+    /** What a tile is called: the title its author gave it, else what its number is called. */
+    private static String tileTitle(Map<String, Object> widget) {
+        return strOr(displayConfig(widget), "widgetTitle", numberTitle(widget)).trim();
     }
 
     /** The settings of a tile that draws its title itself: its number, its {@code label}, and those it has for itself. */
@@ -788,6 +774,21 @@ public class DashboardFileGenerator {
         if (tiles.isEmpty()) return "";
         Map<String, Object> out = new LinkedHashMap<>();
         for (Map<String, Object> w : tiles) out.put(componentId(w), tileEntry(w, own));
+        return PRETTY_JSON.writeValueAsString(out) + "\n";
+    }
+
+    /** The settings of a map or a sankey: its number and what that is called, for its legend and its tooltips, and those it has for itself. */
+    private static String generateNumberSidecar(List<Map<String, Object>> widgets, String... own) throws Exception {
+        if (widgets.isEmpty()) return "";
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (Map<String, Object> w : widgets) {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            forward(displayConfig(w), entry, TILE_NUMBER);
+            String label = numberTitle(w);
+            if (!label.isEmpty()) entry.put("label", label);
+            forward(displayConfig(w), entry, own);
+            out.put(componentId(w), entry);
+        }
         return PRETTY_JSON.writeValueAsString(out) + "\n";
     }
 

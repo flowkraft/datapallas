@@ -32,12 +32,14 @@
       padding: 16px;
       overflow: hidden;
     }
-    .rb-dashboard-root .rb-chart-tile, .rb-dashboard-root .rb-table-tile {
+    .rb-dashboard-root .rb-chart-tile, .rb-dashboard-root .rb-table-tile,
+    .rb-dashboard-root .rb-map-tile, .rb-dashboard-root .rb-sankey-tile {
       display: flex;
       flex-direction: column;
     }
     .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator,
-    .rb-dashboard-root .rb-table-tile > rb-pivot-table {
+    .rb-dashboard-root .rb-table-tile > rb-pivot-table,
+    .rb-dashboard-root .rb-map-tile > rb-map, .rb-dashboard-root .rb-sankey-tile > rb-sankey {
       flex: 1 1 auto;
       min-height: 0;
       position: relative;
@@ -172,7 +174,7 @@
       <div class="rb-tile-title" id="tileTitle-chart_dd04-chart-channel-share-per-month" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Channel share of orders per month</div>
       <rb-chart fill-height report-id="g-dd-sales-channels" api-base-url="http://localhost:9090/api" component-id="chart_dd04-chart-channel-share-per-month"></rb-chart>
     </div>
-    <div class="grid-item" style="grid-column: 1 / span 12; grid-row: 10 / span 5;">
+    <div class="grid-item rb-sankey-tile" style="grid-column: 1 / span 12; grid-row: 10 / span 5; min-height: 400px;">
       <div class="rb-tile-title" id="tileTitle-sankey_channel_category" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Revenue from channel to category</div>
       <rb-sankey report-id="g-dd-sales-channels" api-base-url="http://localhost:9090/api" component-id="sankey_channel_category"></rb-sankey>
     </div>

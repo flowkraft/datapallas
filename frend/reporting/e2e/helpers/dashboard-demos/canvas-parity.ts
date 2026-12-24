@@ -55,18 +55,6 @@ export const KNOWN_GAPS: ReadonlyArray<{
   only?: (cfg: Json) => boolean;
 }> = [
   {
-    widget: 'map',
-    key: 'regionField',
-    why: 'the Map panel offers a region field only for a region map; a pin or grid map is placed by its two coordinates',
-    only: (cfg) => cfg.mapType !== undefined && cfg.mapType !== 'region',
-  },
-  {
-    widget: 'map',
-    key: 'region',
-    why: 'the Map panel starts every map on the world countries and keeps the pick when the type changes; a pin or grid map reads no region',
-    only: (cfg) => cfg.mapType !== undefined && cfg.mapType !== 'region',
-  },
-  {
     widget: 'gauge',
     key: 'bands',
     why: 'the Gauge panel gives its colored ranges the colors of their place; others are for the code view',

@@ -12,11 +12,11 @@ import type { WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store"
 import type { ColumnSchema } from "./types";
 import type { WidgetFacts } from "./widget-data";
 import {
-  bestChart, type ChartKind, colorColumns, datesOf, endsOf, isCountry, isIdColumn, isLatitude, isLongitude, isState, misfitOf,
-  namesOfBoxes, needsQuestion, SANKEY_MAX_TARGET_CARDINALITY, whatItLacks, whatNumberLacks, type Misfit,
+  bestChart, type ChartKind, colorColumns, datesOf, endsOf, flowEnds, flowNumbers, isCountry, isIdColumn, isLatitude, isLongitude, isPinned, isPlace, isState,
+  misfitOf, namesOfBoxes, needsQuestion, placeNumbers, whatItLacks, whatNumberLacks, type Misfit,
 } from "./smart-defaults";
 import {
-  actualNumbers, axisEndOf, axisTitleOf, canSort, canStack, type ChartMap, type ChartSeries, endsOfNumbers, hasParts, innerTitleOf, isInOrder, isNamed, isPie, isPoints,
+  actualNumbers, axisEndOf, axisTitleOf, canSort, canStack, type ChartMap, type ChartSeries, endsOfNumbers, hasParts, innerTitleOf, inText, isInOrder, isNamed, isPie, isPoints,
   numbersOf, onAnotherScale, optionAt, rightOf, saidAbout, seriesOf, stackingOf, titleOfChart, withAxisTitle, withColumns, withKey, withoutSaid, withRight, withSeries,
   withSeriesKey, withType, xOf,
 } from "./chart-settings";
@@ -25,6 +25,7 @@ import { titleOfColumn, type ColumnSettingsMap } from "./column-settings";
 import { listsOf, pivotOf, withPivotKey, type PivotDslOptions } from "./dsl-sync/pivot-mapping";
 import { gaugeEnds, type GaugeBand } from "./gauge-scale";
 import { addsUp, currencyOfName, DEFAULT_CURRENCY, formatOfColumn, kindOfName, namesBadNews, namesGoal, namesLimit, numberIn } from "./number-format";
+import { type MapRegion, regionsOf } from "./places";
 import { keptLayout, pivotProblem, repairedLayout, suggestedOrder, type PivotProblem } from "./pivot-layout";
 
 type Settings = WidgetDisplayConfig;
@@ -300,19 +301,45 @@ const settleTrend: Settle = (config, facts, picker, currency) => {
   settleDirection(config);
 };
 
-const settleSankey: Settle = (config, facts, picker) => {
-  const ends = endsOf(facts);
-  // A column with too many values cannot be the right side.
-  const few = ends.filter((c) => (facts.cardinality[c.columnName] ?? 0) <= SANKEY_MAX_TARGET_CARDINALITY);
+/** A map or a flow that counts its rows has no number to write. */
+function settleCount(config: Settings, facts: WidgetFacts, currency: string | undefined): void {
+  if (config.field === undefined) for (const part of NUMBER) write(config, part, undefined, false);
+  else settleFormat(config, facts, currency);
+}
+
+/** The title the data gives a widget, unless a person gave it one or wants none. */
+function settleTitle(config: Settings, title: string | undefined): void {
+  if (personsOwn(config, "widgetTitle") === undefined && !isRefused(config, "widgetTitle")) write(config, "widgetTitle", title, true);
+}
+const columnTitle = (config: Settings, field: string | undefined) => (field === undefined ? "" : titleOfColumn(field, config.columnSettings as ColumnSettingsMap | undefined));
+
+const settleSankey: Settle = (config, facts, picker, currency) => {
+  const ends = namesOf(endsOf(facts));
   const ownTarget = personsOwn(config, "targetField");
-  const source = picker.pick(personsOwn(config, "sourceField"), namesOf(ends), { taken: [ownTarget] });
+  const source = picker.pick(personsOwn(config, "sourceField"), ends, { taken: [ownTarget] });
   write(config, "sourceField", source.value, source.fromData);
-  const target = picker.pick(ownTarget, namesOf(few), { taken: [source.value] });
+  const target = picker.pick(ownTarget, ends, { taken: [source.value] });
   write(config, "targetField", target.value, target.fromData);
-  settleNumber(config, facts, picker);
+  const parts = flowNumbers(facts);
+  settleNumber(config, facts, picker, { columns: parts.length > 0 ? parts : facts.numbers });
+  settleCount(config, facts, currency);
+
+  const number = columnTitle(config, config.field as string | undefined) || "Rows";
+  const [from, to] = [source.value, target.value].map((column) => inText(columnTitle(config, column)));
+  // "From status" and "to status" say it themselves.
+  const isSaid = flowEnds(facts.columns.filter((c) => c.columnName === source.value || c.columnName === target.value)) !== null;
+  settleTitle(config, !from || !to || needsQuestion("sankey", config, facts) ? undefined : isSaid ? number : `${number} from ${from} to ${to}`);
 };
 
-const settleMap: Settle = (config, facts, picker) => {
+/** The column that names a point: the one a person would call its name, else one that is another word in every row. */
+function nameOfPoints(facts: WidgetFacts): string | undefined {
+  const dates = datesOf(facts);
+  const names = namesOf(facts.dims).filter((n) => !dates.includes(n));
+  const tells = names.filter((n) => facts.cardinality[n] === facts.rowCount && !isIdColumn(n));
+  return tells.find((n) => /name|title/i.test(n)) ?? tells[0] ?? names.find((n) => !isIdColumn(n));
+}
+
+const settleMap: Settle = (config, facts, picker, currency) => {
   const own = (part: string) => {
     const value = personsOwn(config, part);
     return value === "auto" ? undefined : value; // "Auto" gives the choice back to the data
@@ -323,16 +350,22 @@ const settleMap: Settle = (config, facts, picker) => {
   const type = own("mapType") ?? (isPair ? "pin" : state ?? country ? "region" : undefined);
   write(config, "mapType", type, own("mapType") === undefined);
 
-  const isRegion = type === "region";
+  const isRegion = type !== "pin" && type !== "grid";
+  const before = { place: config.regionField, region: isPickedFromData(config, "region") ? (config.region as MapRegion | undefined) : undefined };
   const place = isRegion
-    ? picker.pick(own("regionField"), namesOf(facts.dims), { suggested: state ?? country ?? facts.dims[0]?.columnName })
-    : { value: own("regionField") as string | undefined, fromData: false };
+    ? picker.pick(own("regionField"), namesOf(facts.dims.filter(isPlace)), { suggested: state ?? country })
+    : picker.pick(own("regionField"), [], { suggested: nameOfPoints(facts), optional: true });
   write(config, "regionField", place.value, place.fromData);
+
+  // The map stays the one it was while it knows the places a filter leaves: "CA" alone is California and Canada.
   const placeColumn = facts.columns.find((c) => c.columnName === place.value);
-  const region = placeColumn && isRegion
-    ? (isState(placeColumn) ? "us_states" : isCountry(placeColumn) ? "world_countries" : undefined)
-    : undefined;
-  write(config, "region", own("region") ?? region, own("region") === undefined);
+  const known = isRegion ? regionsOf(facts.rows.map((r) => r[place.value ?? ""])) : [];
+  const isStill = before.place === place.value && before.region !== undefined && known.includes(before.region);
+  const told = placeColumn && isRegion ? (isState(placeColumn) ? "us_states" : isCountry(placeColumn) ? "world_countries" : known[0]) : undefined;
+  const ownRegion = own("region") as MapRegion | undefined;
+  const isWrong = ownRegion !== undefined && known.length > 0 && !known.includes(ownRegion) && !config.geoJsonUrl;
+  const fromData = ownRegion === undefined || isWrong;
+  write(config, "region", fromData ? (isStill ? before.region : told) : ownRegion, fromData);
 
   for (const [part, suggested, is] of [["latitudeField", lat, isLatitude], ["longitudeField", lon, isLongitude]] as const) {
     const { value, fromData } = isRegion
@@ -340,7 +373,18 @@ const settleMap: Settle = (config, facts, picker) => {
       : picker.pick(own(part), namesOf(facts.columns.filter(is)), { suggested });
     write(config, part, value, fromData);
   }
-  settleNumber(config, facts, picker);
+
+  // Points are as large as an amount or a count, and all the same where there is none; the author can want that too.
+  const fitting = isRegion ? placeNumbers(facts, place.value) : flowNumbers(facts);
+  if (isRegion || !isRefused(config, "field")) settleNumber(config, facts, picker, { columns: isRegion && fitting.length === 0 ? facts.numbers : fitting });
+  settleCount(config, facts, currency);
+
+  const field = config.field as string | undefined;
+  const number = columnTitle(config, field) || "Rows";
+  // "Ship country code" is a name for a database: a map is by ship country.
+  const by = inText(columnTitle(config, place.value)).replace(/ (code|name|iso ?\d?)$/i, "");
+  const isNamed = type === "grid" || place.value === undefined || needsQuestion("map", config, facts);
+  settleTitle(config, field === undefined && !isRegion ? undefined : isNamed ? (isRegion ? undefined : number) : `${number} by ${by}`);
 };
 
 /** The columns of money that names no currency: what a table, a record or a pivot is asked its currency for. */
@@ -516,12 +560,10 @@ const settleChart: Settle = (config, facts, picker, currency) => {
   config.dslConfig = dsl;
 
   // A chart without a title says nothing about what its bars are. One that is written into the drawing, in code, is enough.
-  if (personsOwn(config, "widgetTitle") === undefined && !isRefused(config, "widgetTitle")) {
-    const isDrawn = !innerTitleOf(map) && !needsQuestion("chart", config, facts);
-    // A name the data gave stands in the middle of the title in small letters, one a person gave as they wrote it.
-    const named = isPickedFromData(config, "chartNames") ? withSeries(map, seriesOf(map).map(({ label: _label, ...d }) => d)) : map;
-    write(config, "widgetTitle", isDrawn ? titleOfChart(named, facts, (column) => titleOfColumn(column, titles)) : undefined, true);
-  }
+  const isDrawn = !innerTitleOf(map) && !needsQuestion("chart", config, facts);
+  // A name the data gave stands in the middle of the title in small letters, one a person gave as they wrote it.
+  const named = isPickedFromData(config, "chartNames") ? withSeries(map, seriesOf(map).map(({ label: _label, ...d }) => d)) : map;
+  settleTitle(config, isDrawn ? titleOfChart(named, facts, (column) => titleOfColumn(column, titles)) : undefined);
 };
 
 /** How the bars, the lines and the areas stand: in which order and how many, on each other or side by side, on one axis or on two. */
@@ -686,8 +728,8 @@ const OWN: Partial<Record<WidgetType, string[]>> = {
   gauge: ["field", ...TILE_NUMBER, "min", "max", "maxField", "bands", "higherIsWorse"],
   progress: ["field", ...TILE_NUMBER, "goal", "goalField", "color"],
   trend: ["dateField", "field", ...TILE_NUMBER, "higherIsWorse"],
-  sankey: ["sourceField", "targetField", "field", "sankeyPalette"],
-  map: ["mapType", "region", "regionField", "latitudeField", "longitudeField", "field", "clicksFilter"],
+  sankey: ["sourceField", "targetField", "field", ...NUMBER, "palette", "valueLabels", "clicksFilter"],
+  map: ["mapType", "region", "regionField", "latitudeField", "longitudeField", "field", ...NUMBER, "palette", "legend", "clicksFilter"],
   detail: ["hiddenColumns", "columnOrder", "columnTitles", "columnFormats", "rowIndex", "columnSettings", "currency"],
   tabulator: ["dslConfig", "columnSettings", "dslCurrency"],
   chart: ["dslConfig", ...Object.keys(CHART_PARTS), "dslFormat", "dslCurrency"],
@@ -696,7 +738,7 @@ const OWN: Partial<Record<WidgetType, string[]>> = {
 };
 const SOMEBODYS = new Set(Object.values(OWN).flat());
 /** The settings that mean the same in every type that has them: a choice made in one is kept in the next. */
-const SHARED = ["field", ...TILE_NUMBER, "higherIsWorse", "columnSettings"];
+const SHARED = ["field", ...TILE_NUMBER, "higherIsWorse", "columnSettings", "palette", "clicksFilter"];
 
 const partOf = (key: string) => (key.startsWith(MARK) ? key.slice(MARK.length) : key);
 
@@ -705,7 +747,7 @@ export function isTile(type: WidgetType): boolean {
   return type === "value" || type === "gauge" || type === "progress" || type === "trend";
 }
 
-/** What a tile without a title is called: its column. */
+/** What the one number of a widget is called: its column. */
 export function tileName(config: Settings): string {
   return typeof config.field === "string" && config.field ? titleOfColumn(config.field, config.columnSettings as ColumnSettingsMap | undefined) : "";
 }
@@ -728,6 +770,11 @@ export function changesOwnSettings(type: WidgetType, before: Settings, after: Se
 /** The settings to hand to the web component that draws the widget: without the canvas' own notes. */
 export function drawnWith(config: Settings | undefined): Settings {
   return Object.fromEntries(Object.entries(config ?? {}).filter(([key]) => !key.startsWith("_")));
+}
+
+/** The same for a map and a flow, which say what their number is called. */
+export function drawnWithNumber(config: Settings | undefined): Settings {
+  return { ...drawnWith(config), label: tileName(config ?? {}) || undefined };
 }
 
 /** The same for a tile, which writes its title itself. */
@@ -794,7 +841,7 @@ const NEEDS: Partial<Record<WidgetType, [part: string, name: string][]>> = {
   gauge: [["field", "a number"]],
   progress: [["field", "a number"]],
   trend: [["dateField", "a date"], ["field", "a number"]],
-  sankey: [["sourceField", "a column to start from"], ["targetField", "a column to go to"], ["field", "a number"]],
+  sankey: [["sourceField", "a column to start from"], ["targetField", "a column to go to"]],
   chart: [["chartX", "a column for the X axis"], ["chartY", "a number"]],
   slicer: [["slicerField", "a column to pick from"]],
 };
@@ -803,7 +850,7 @@ const NEEDS: Partial<Record<WidgetType, [part: string, name: string][]>> = {
 export function columnsNotInData(type: WidgetType, config: Settings, columns: ColumnSchema[] | null): string[] {
   if (!columns?.length) return [];
   const names = new Set(namesOf(columns));
-  const parts = [...(NEEDS[type] ?? []).map(([part]) => part), ...(type === "map" ? ["regionField", "latitudeField", "longitudeField", "field"] : [])];
+  const parts = [...(NEEDS[type] ?? []).map(([part]) => part), ...(type === "map" ? ["regionField", "latitudeField", "longitudeField", "field"] : type === "sankey" ? ["field"] : [])];
   const picked = parts.flatMap((part) => valueOf(config, part) ?? []) as string[];
   return Array.from(new Set(picked.filter((n) => !names.has(n))));
 }
@@ -884,6 +931,7 @@ function gaugeProblem(config: Settings, facts: WidgetFacts): Problem | null {
 /** False while there is nothing to set: nobody asked the data anything yet, or it cannot be shown this way at all. */
 export function hasSettings(type: WidgetType, config: Settings, facts: WidgetFacts): boolean {
   const problem = problemOf(type, config, facts);
-  if (problem?.asks) return false;
+  // A map of countries that waits for a question can still be one of points.
+  if (problem?.asks) return type === "map" && isPinned(facts);
   return type === "chart" ? !problem?.instead : whatItLacks(type, facts) === null;
 }

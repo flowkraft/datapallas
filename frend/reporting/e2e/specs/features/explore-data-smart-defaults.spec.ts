@@ -578,12 +578,12 @@ async function assertVisualizeAs(
  *   value   → valueField (the column shown, by its name for the reader where the title goes; the list #selectValueField is only
  *             there with two or more)
  *   trend   → trendDateField, trendValueField (#selectTrendDate, #selectTrendValue)
- *   map     → mapType (aria-pressed on #btnMapType-{val})
+ *   map     → mapType (what the map is drawn as; the buttons #btnMapType-{val} are only there when more than one fits)
  *   gauge   → gaugeField (as valueField), gaugeMin (#inputGaugeMin), gaugeMax (#inputGaugeMax): the ends picked for it, which
  *             the empty boxes show
  *   progress→ progressField (as valueField), progressGoal (#inputProgressGoal)
  *   sankey  → sankeySource (#selectSankeySource), sankeyTarget (#selectSankeyTarget),
- *             sankeyValue (#selectSankeyValue)
+ *             sankeyValue (named in the title; the list #selectSankeyValue is only there with two or more)
  */
 async function assertDefaultConfig(
   page: Page,
@@ -613,7 +613,7 @@ async function assertDefaultConfig(
     chart:    `#configPanel-chart [id^="btnChartType-"]`,
     value:    `#configPanel-value`,
     trend:    `#selectTrendDate`,
-    map:      `#configPanel-map [id^="btnMapType-"]`,
+    map:      `#configPanel-map`,
     gauge:    `#inputGaugeMax`,
     progress: `#inputProgressGoal`,
     sankey:   `#selectSankeySource`,
@@ -662,9 +662,8 @@ async function assertDefaultConfig(
 
       // ── Map widget ─────────────────────────────────────────────────────────
       case 'mapType': {
-        const btn = page.locator(`#btnMapType-${expectedValue}`);
-        await btn.waitFor({ state: 'visible', timeout: 3_000 });
-        await expect(btn).toHaveAttribute('aria-pressed', 'true');
+        await expect.poll(() => page.locator('[id^="widgetViz-"]').last().evaluate((el) => (el as unknown as { options?: { mapType?: string } }).options?.mapType),
+          { timeout: 5_000 }).toBe(expectedValue);
         break;
       }
 
@@ -702,7 +701,7 @@ async function assertDefaultConfig(
         break;
       }
       case 'sankeyValue': {
-        await expect(page.locator('#selectSankeyValue')).toHaveValue(expectedValue, { timeout: 3_000 });
+        await expect(page.locator('#inputWidgetTitle')).toHaveAttribute('placeholder', new RegExp(`^${nameForReader(expectedValue)} from `), { timeout: 3_000 });
         break;
       }
 

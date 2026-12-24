@@ -381,6 +381,7 @@ FROM (SELECT (SELECT count(*) FROM dash_demo.orders o
         region: 'world_countries',
         regionField: 'country_code',
         field: 'customer_id_count',
+        format: 'number',
       },
       shot: {
         title: 'Set up customers by country',

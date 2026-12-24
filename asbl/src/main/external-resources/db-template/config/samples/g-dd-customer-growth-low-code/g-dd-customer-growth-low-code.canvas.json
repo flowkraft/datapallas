@@ -574,12 +574,6 @@
         },
         "displayConfig": {
           "widgetTitle": "Customers by country",
-          "dslConfig": {
-            "options": {
-              "layout": "fitColumns",
-              "autoColumns": true
-            }
-          },
           "mapType": "region",
           "_auto_mapType": true,
           "region": "world_countries",
@@ -587,7 +581,9 @@
           "regionField": "country_code",
           "_auto_regionField": true,
           "field": "customer_id_count",
-          "_auto_field": true
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true
         },
         "columns": [
           {

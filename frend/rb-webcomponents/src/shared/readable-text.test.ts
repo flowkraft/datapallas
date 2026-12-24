@@ -6,7 +6,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { paintedCellStyle, readableTextOn } from './readable-text.ts';
+import { isLightColor, paintedCellStyle, readableTextOn } from './readable-text.ts';
 
 describe('the text colour that reads on a background', () => {
   test('dark text on the heatmap\'s near-white and red cells', () => {
@@ -25,6 +25,10 @@ describe('the text colour that reads on a background', () => {
     assert.equal(readableTextOn('red'), null);
     assert.equal(readableTextOn(''), null);
   });
+});
+
+test('a light color, in the ways a page says it', () => {
+  assert.deepEqual(['#ffffff', 'rgb(20, 20, 40)', 'oklch(0.84 0.01 252)', 'oklch(27% 0.02 252)', 'lab(97.4 -1.9 -10.6)', 'lab(20 0 0)', ''].map(isLightColor), [true, false, true, false, true, false, false]);
 });
 
 describe('the style of a painted cell', () => {

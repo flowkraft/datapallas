@@ -58,7 +58,7 @@ import {
   asStanding,
   assertDemoDashboard,
   assertChartsFillTheirTiles,
-  assertMapsFillTheirBoxes,
+  assertMapsAreDrawn,
   areaOf,
   assertUniqueIds,
   cardOf,
@@ -464,11 +464,7 @@ test.describe('Dashboard Demos — the gallery of 25 dashboards', () => {
 
       await assertUniqueIds(card);
       await assertChartsFillTheirTiles(card, demo.id);
-      // A card with a map drew it on real tiles: the watch below refuses a tile asked without a Referer.
-      if (await card.locator('rb-map').count() > 0) {
-        expect(watch.mapTiles, `${demo.id}'s map asked for its tiles`).toBeGreaterThan(0);
-        await assertMapsFillTheirBoxes(card, demo.id);
-      }
+      await assertMapsAreDrawn(card, demo.id, watch);
       watch.assertNone(`${demo.id} on the Gallery`);
     });
   }

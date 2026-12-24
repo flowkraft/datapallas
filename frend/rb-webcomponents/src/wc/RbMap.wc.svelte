@@ -1,113 +1,89 @@
 <svelte:options customElement={{ tag: "rb-map", shadow: "none" }} />
 
-<!-- @component A report's rows on a map: regions coloured by a value, or points. -->
+<!-- @component A report's rows on a map: countries or states coloured by a value, points, or a heat map. -->
 
 <!--
-  rb-map — Leaflet-backed geographic visualization.
-  
-  ── How it picks a mode ─────────────────────────────────────────────────────
-  mapType="auto" (default) inspects the data + options:
-    - latitudeField + longitudeField present AND both numeric → "pin"
-    - latitudeField + longitudeField present AND the query binned both → "grid"
-    - regionField column looks like a US state         → "region" + us_states
-    - regionField column looks like a country          → "region" + world_countries
-    - fallback → "region" + world_countries
+  rb-map — a map, drawn with Leaflet.
+
+  mapType:
+    - "region": each country (or US state) in a shade of one color by its value. It is drawn from the outlines the product
+      serves itself, so it needs no internet, and stands on the page as a chart does, light or dark.
+    - "pin": a point for each row with a latitude and a longitude, as large as its value.
+    - "grid": a heat map: the points in cells, each in a shade by what is in it.
+    - "auto" (default): "pin" when the data has a latitude and a longitude, else "region".
+  The street map under points and cells comes from OpenStreetMap. Where it cannot be reached the outlines of the countries stand in,
+  and a line under the map says so. `tileUrl` / `attribution` name another street map.
 
   ── Consumer modes (same as every other rb-* component) ────────────────────
-  1. Self-contained: set `report-id` + `api-base-url` attributes; the
-     component fetches config + data from the reporting REST API. Config
-     shape: { mapOptions: { regionField, field, mapType, region, ... } }.
-  2. Props-pushed: parent (React data-canvas ChartWidget) assigns
-       el.data    = [{country: "Germany", sales: 12345}, ...]
-       el.options = { regionField: "country", field: "sales", mapType: "auto" }
-     No fetch happens — map renders immediately.
+  1. Self-contained: `report-id` + `api-base-url` attributes; the component fetches config + data.
+     Config: { mapOptions: { regionField, field, mapType, ... } }.
+  2. Props-pushed: el.data = [{ country: "Germany", sales: 12345 }, ...], el.options = { regionField: "country", field: "sales" }.
 
-  ── GeoJSON ────────────────────────────────────────────────────────────────
-  Loaded at runtime from a public CDN (overridable via `geoJsonUrl` prop).
-  Defaults pick sensible Natural Earth / US Census files keyed by
-  ISO_A2 (countries) or STUSPS (states).
-
-  ── Tiles ──────────────────────────────────────────────────────────────────
-  OpenStreetMap (free, no API key). Override via `tileUrl` / `attribution`
-  props if you want a different basemap (Carto, Stamen, Mapbox with key…).
+  What is not on the map is said under it (`widgetMapNote-<component id>`), so its colors never pass for all of the data.
 -->
 
 <script context="module" lang="ts">
+  import leafletCss from 'leaflet/dist/leaflet.css?inline';
   import { fetchOnceMoreIfUnanswered } from '../shared/rb-client';
+  import type { MapRegion } from '../shared/places';
+  import type { Outline } from './services/map-data';
 
-  const _geoJsonCache = new Map<string, Promise<any>>();
+  /** The outlines the product serves. An author's own are named by `geoJsonUrl`. */
+  const OUTLINES: Record<MapRegion, string> = { world_countries: "/geojson/countries.geojson", us_states: "/geojson/us-states.geojson" };
 
-  function fetchGeoJsonCached(url: string): Promise<any> {
-    let p = _geoJsonCache.get(url);
-    if (p) return p;
-    p = fetchOnceMoreIfUnanswered(url)
-      .then(r => { if (!r.ok) throw new Error(`GeoJSON fetch failed: ${r.status}`); return r.json(); })
-      .catch(e => { _geoJsonCache.delete(url); throw e; });
-    _geoJsonCache.set(url, p);
-    return p;
+  const outlinesByUrl = new Map<string, Promise<Outline[]>>();
+  function outlinesFrom(url: string): Promise<Outline[]> {
+    let asked = outlinesByUrl.get(url);
+    if (!asked) {
+      asked = fetchOnceMoreIfUnanswered(url)
+        .then((r) => { if (!r.ok) throw new Error(`The outlines of the map could not be loaded (${r.status}).`); return r.json(); })
+        .then((geo) => geo.features as Outline[])
+        .catch((e) => { outlinesByUrl.delete(url); throw e; });
+      outlinesByUrl.set(url, asked);
+    }
+    return asked;
   }
 
-  // Inject Leaflet's stylesheet into document.head exactly once. The file is
-  // pulled from the CDN (same version as the bundled JS) so we don't have to
-  // bundle ~14KB of CSS ourselves. Falls back gracefully if CDN blocked.
-  let _leafletCssInjected = false;
-  function injectLeafletCss() {
-    if (_leafletCssInjected) return;
-    if (typeof document === "undefined") return;
-    if (document.getElementById("rb-map-leaflet-css")) { _leafletCssInjected = true; return; }
-    const link = document.createElement("link");
-    link.id = "rb-map-leaflet-css";
-    link.rel = "stylesheet";
-    link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
-    link.crossOrigin = "";
-    link.integrity = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=";
-    document.head.appendChild(link);
-    _leafletCssInjected = true;
+  function addLeafletCss() {
+    if (document.getElementById("rb-map-leaflet-css")) return;
+    const style = document.createElement("style");
+    style.id = "rb-map-leaflet-css";
+    style.textContent = leafletCss;
+    // Before the styles of the component, which say more.
+    document.head.prepend(style);
   }
-
-  // Default GeoJSON sources. Overridable per-instance via `geoJsonUrl` prop.
-  // world.geojson — natural earth 110m admin_0 countries, has ISO_A2 property.
-  // us-states — PublicaMundi mirror of US census states, has `id` = STUSPS code.
-  const DEFAULT_GEOJSON_URLS: Record<string, string> = {
-    world_countries: "/geojson/countries.geojson",
-    us_states: "/geojson/us-states.geojson",
-  };
-
-  // Property keys used to identify a feature in each built-in GeoJSON. When
-  // `geoJsonKey` isn't explicitly set we try these in order.
-  const DEFAULT_KEY_CANDIDATES: Record<string, string[]> = {
-    world_countries: ["ISO3166-1-Alpha-2", "ISO_A2", "iso_a2", "ISO2", "A2", "id"],
-    // The shipped us-states.geojson keys its features by FIPS number (`id` "41" is Oregon) and names
-    // them (`name` "Oregon"), so the name comes before the id; `featureKey` reads it as a USPS code.
-    us_states:       ["STUSPS", "STATE", "postal", "abbr", "name", "id"],
-  };
-
-  // ColorBrewer-style 5-bucket blue sequential palette. Meaningful without
-  // configuration, accessible contrast.
-  const DEFAULT_COLOR_SCALE = [
-    "#deebf7", "#9ecae1", "#4292c6", "#2171b5", "#08519c",
-  ];
 
   // The world as the tiles draw it: Web Mercator stops at 85.0511 degrees north and south.
-  const WORLD_BOUNDS: [[number, number], [number, number]] = [[-85.0511, -180], [85.0511, 180]];
-
-  const MISSING_COLOR = "#f0f0f0";
-  const MISSING_STROKE = "#cccccc";
+  const TILES_WORLD = [[-85.0511, -180], [85.0511, 180]];
+  /** The street map goes on at the sides, where the world starts again. */
+  const TILES_AROUND = [[-85.0511, -540], [85.0511, 540]];
+  /** Closer than this a single town fills the box, and nobody knows where it is. */
+  const CLOSEST = { tiles: 12, outlines: 7 };
+  /** The pixels of a tile, with one more: between two scales of the street map the seams between its tiles would show. */
+  const TILE = "257px";
+  /** So many columns of a row are read in one glance. */
+  const MOST_LINES = 8;
 </script>
 
 <script lang="ts">
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from "svelte";
+  import { cellFormatOf, writeCellText } from '../shared/cell-format';
+  import { PALETTES, paletteOf } from '../shared/chart-colors';
+  import { nameForReader } from '../shared/column-titles';
+  import { findLatitudeColumn, findLongitudeColumn, isStateColumnName } from "../shared/map-column-names";
+  import { numberIn, writeNumber, type NumberFormat } from '../shared/number-format';
+  import { placeName, regionsOf } from '../shared/places';
+  import { rbClient } from '../shared/rb-client';
+  import { isLightColor } from '../shared/readable-text';
   import { reportQuery } from '../shared/report-query';
   import { CROSS_FILTER_EVENT } from '../shared/slicer-selections';
-  import { normalizeCountryToIso2 } from "./map/country-lookup";
-  import { normalizeStateToUsps } from "./map/state-lookup";
-  import { findLatitudeColumn, findLongitudeColumn } from "../shared/map-column-names";
-  import { rbClient } from '../shared/rb-client';
-  import { writeNumber } from '../shared/number-format';
+  import {
+    cellsOf, frameOf, noteOfPoints, noteOfUnknown, placeOfOutline, placesOf, pointsOf, radiusOf, shadesFor, withInsets,
+    type Bounds, type Shades,
+  } from './services/map-data';
 
-  // ============================================================================
-  // Hybrid Mode Props — when reportId is provided, component self-fetches.
-  // ============================================================================
+  type Row = Record<string, unknown>;
+
   export let reportId: string = "";
   export let apiBaseUrl: string = "";
   /** Short-lived token minted by the embedding page's server; unlocks only this report. */
@@ -118,586 +94,362 @@
   export let reportParams: Record<string, string> = {};
   export let testMode: boolean = false;
 
-  // Clicks that filter the dashboard: a click on a region or a point selects the value its own
-  // region column holds for it, the way a slicer pick does. A map has no DSL of its own, so a
-  // published map is told by its `-map-config.json` entry (`clicksFilter`), and the canvas sets
-  // the prop.
+  /** A click on a country, a state or a point selects its value for the whole dashboard, the way a slicer pick does. */
   export let clicksFilter: boolean = false;
 
-  // ============================================================================
-  // Props Mode — row objects + options passed by the parent (React / Angular).
-  // ============================================================================
-  export let data: Record<string, unknown>[] = [];
+  export let data: Record<string, any>[] = [];
   export let options: {
     mapType?: "auto" | "region" | "pin" | "grid";
-    region?: "auto" | "us_states" | "world_countries";
+    /** Without one the names in the data say it. */
+    region?: "auto" | MapRegion;
+    /** The column with the countries or states; on a map of points, the one with their names. */
     regionField?: string;
+    /** The number. Without one the map counts its rows. */
     field?: string;
+    /** What the number is called. */
+    label?: string;
+    format?: string;
+    currency?: string;
+    decimals?: number;
+    compact?: boolean;
+    prefix?: string;
+    suffix?: string;
     latitudeField?: string;
     longitudeField?: string;
+    /** The name of a color set (`chart-colors.ts`): the map is drawn in shades of its first color. */
+    palette?: string;
+    /** Colors of an author's own, from the smallest value to the largest. */
+    colorScale?: string[];
+    legend?: boolean;
+    clicksFilter?: boolean;
     geoJsonUrl?: string;
-    geoJsonKey?: string;            // feature.properties key to match rows against
+    /** The property of an author's own outlines that holds the name or the code of the place. */
+    geoJsonKey?: string;
     tileUrl?: string;
     attribution?: string;
-    colorScale?: string[];
     zoom?: number | null;
     center?: [number, number] | null;
     fitBounds?: boolean;
-    /** A click on a region or a point selects its region value (`slicer-filters.ts`). */
-    clicksFilter?: boolean;
   } = {};
 
-  // What a published map is told by its own `-map-config.json` entry.
-  $: if (options?.clicksFilter === true) clicksFilter = true;
-
-  export let loading: boolean = false;
   export let width: string | number | undefined = undefined;
   export let height: string | number | undefined = undefined;
 
-  // ============================================================================
-  // Internal state
-  // ============================================================================
   let container: HTMLDivElement;
   let selfFetchLoading = false;
   let error: string | null = null;
-  let mapInstance: any = null;          // L.Map
-  let layerGroup: any = null;           // L.LayerGroup holding data layers
-  // What the map frames: the data's bounds, kept so that the box can be framed again once it has its
-  // real size (fitToData). Null when the author set a centre and zoom, or turned fitting off.
-  let fitTarget: any = null;
-  let resolved: ResolvedOptions = {
-    mapType: "region", region: "world_countries", regionField: "", field: "",
-    latitudeField: "", longitudeField: "", geoJsonUrl: "", geoJsonKey: "", tileUrl: "",
-    attribution: "", colorScale: DEFAULT_COLOR_SCALE, zoom: null, center: null, fitBounds: true,
-  };
+  let problem = "";
+  let note = "";
+  let legend: { title: string; shades?: Shades; sizes?: number[]; ends: string[] } | null = null;
+  /** Alaska and Hawaii stand where a legend is on every other map. */
+  let isUsMap = false;
   const dispatch = createEventDispatcher();
 
-  // Public accessor — lets parents poke at the Leaflet map directly after `ready`.
-  export function getMapInstance() { return mapInstance; }
+  $: clicks = clicksFilter || options?.clicksFilter === true;
+  /** Everything a drawing is made of: another one of these is another drawing. */
+  $: wanted = { data, options };
 
-  // ──────────────────────────────────────────────────────────────────────────
-  // Mode detection
-  // ──────────────────────────────────────────────────────────────────────────
+  let L: any = null;
+  let map: any = null;
+  let shapes: any = null;
+  let tiles: any = null;
+  let pointsRenderer: any = null;
+  /** What the map frames: kept, so the box can be framed again once it has its real size. */
+  let frame: Bounds | null = null;
+  let isDark = false;
 
-  interface ResolvedOptions {
-    mapType: "region" | "pin" | "grid";
-    region: "us_states" | "world_countries";
-    regionField: string;
-    field: string;
-    latitudeField: string;
-    longitudeField: string;
-    geoJsonUrl: string;
-    geoJsonKey: string;
-    tileUrl: string;
-    attribution: string;
-    colorScale: string[];
-    zoom: number | null;
-    center: [number, number] | null;
-    fitBounds: boolean;
+  /** The Leaflet map, for a page that wants to add its own to it after `ready`. */
+  export function getMapInstance() { return map; }
+
+  // ── What is asked ─────────────────────────────────────────────────────────
+
+  /** The columns as the data writes them: a database can answer in capitals. */
+  function columnsOf(rows: Row[]) {
+    const names = Object.keys(rows[0] ?? {});
+    const said = (name: string | undefined) => name && (names.find((c) => c.toLowerCase() === name.toLowerCase()) ?? name);
+    const isNumber = (name: string) => rows.slice(0, 20).some((row) => numberIn(row[name]) !== null);
+    // A map that was told what it is and names no number counts its rows.
+    const isTold = !!options.mapType && options.mapType !== "auto";
+    const latitude = said(options.latitudeField) || findLatitudeColumn(names) || "";
+    const longitude = said(options.longitudeField) || findLongitudeColumn(names) || "";
+    const others = names.filter((c) => c !== latitude && c !== longitude);
+    const texts = others.filter((c) => !isNumber(c));
+    const place = said(options.regionField) || texts.find((c) => regionsOf(rows.slice(0, 200).map((row) => row[c])).length > 0) || texts[0] || "";
+    return { latitude, longitude, place, field: said(options.field) || (isTold ? "" : others.find(isNumber)) || "" };
   }
 
-  function resolveOptions(rows: Record<string, unknown>[], opts: typeof options): ResolvedOptions {
-    const cols = rows[0] ? Object.keys(rows[0]) : [];
-    const lower = (s: string) => s.toLowerCase();
-
-    // Infer lat/lon columns by common names if not specified. Uses the
-    // shared name predicates (same regex source of truth as the Next.js
-    // classification layer — see frend/rb-webcomponents/src/shared/map-column-names.ts).
-    const latitudeField = opts.latitudeField ?? findLatitudeColumn(cols) ?? "";
-    const longitudeField = opts.longitudeField ?? findLongitudeColumn(cols) ?? "";
-
-    // Infer the regionField: first non-numeric, non-lat-lon column.
-    // When opts.regionField is configured (e.g. "shipcountry"), resolve it
-    // case-insensitively against actual data keys (API may return "ShipCountry").
-    const regionField = opts.regionField
-      ? (cols.find((c) => lower(c) === lower(opts.regionField!)) ?? opts.regionField)
-      : (cols.find((c) => c !== latitudeField && c !== longitudeField && !isNumericCol(rows, c)) ?? "");
-
-    // Infer the field: first numeric column that isn't lat/lon.
-    const field = opts.field
-      ? (cols.find((c) => lower(c) === lower(opts.field!)) ?? opts.field)
-      : (cols.find((c) => c !== latitudeField && c !== longitudeField && isNumericCol(rows, c)) ?? "");
-
-    // Pick map type.
-    let mapType: "region" | "pin" | "grid" = "region";
-    if (opts.mapType && opts.mapType !== "auto") {
-      mapType = opts.mapType;
-    } else if (latitudeField && longitudeField && rows.length > 0) {
-      // If the query binned both lat and lon (values land on a grid),
-      // prefer grid heatmap; otherwise pins.
-      mapType = looksBinned(rows, latitudeField) && looksBinned(rows, longitudeField) ? "grid" : "pin";
-    } else {
-      mapType = "region";
-    }
-
-    // Pick region sub-type by sniffing the regionField values.
-    let region: "us_states" | "world_countries" = "world_countries";
-    if (opts.region && opts.region !== "auto") {
-      region = opts.region;
-    } else if (mapType === "region" && regionField && rows.length > 0) {
-      region = sniffRegion(rows, regionField);
-    }
-
-    const geoJsonUrl = opts.geoJsonUrl ?? DEFAULT_GEOJSON_URLS[region];
-    const geoJsonKey = opts.geoJsonKey ?? "";
-    // OpenStreetMap's own address, with no a/b/c subdomain: OSM no longer asks for them.
-    const tileUrl = opts.tileUrl ?? "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-    const attribution = opts.attribution
-      ?? "© <a href='https://www.openstreetmap.org/copyright' target='_blank' rel='noopener'>OpenStreetMap</a> contributors";
-    const colorScale = opts.colorScale && opts.colorScale.length > 0 ? opts.colorScale : DEFAULT_COLOR_SCALE;
-
-    return {
-      mapType, region, regionField, field, latitudeField, longitudeField,
-      geoJsonUrl, geoJsonKey, tileUrl, attribution, colorScale,
-      zoom: opts.zoom ?? null,
-      center: opts.center ?? null,
-      fitBounds: opts.fitBounds !== false,
-    };
+  /** Which map: the author's, else the one that knows the places. CA, DE and IN are on both, and then the name of the column says it. */
+  function regionOf(rows: Row[], place: string): MapRegion {
+    if (options.region && options.region !== "auto") return options.region;
+    const known = regionsOf(rows.map((row) => row[place]));
+    return known.length > 1 && isStateColumnName(place) ? "us_states" : known[0] ?? "world_countries";
   }
 
-  function isNumericCol(rows: Record<string, unknown>[], col: string): boolean {
-    for (let i = 0; i < Math.min(rows.length, 20); i++) {
-      const v = rows[i][col];
-      if (v == null) continue;
-      if (typeof v === "number") return true;
-      if (typeof v === "string" && v !== "" && !isNaN(Number(v))) return true;
-      return false;
-    }
-    return false;
-  }
+  // ── The map ───────────────────────────────────────────────────────────────
 
-  function looksBinned(rows: Record<string, unknown>[], col: string): boolean {
-    // Heuristic: if the distinct count is much smaller than the row count,
-    // the values are likely bucketed. 50 bins / 10000 rows → binned.
-    const seen = new Set<number>();
-    for (const r of rows) {
-      const n = Number(r[col]);
-      if (Number.isFinite(n)) seen.add(n);
-      if (seen.size > 200) return false;
-    }
-    return rows.length > seen.size * 4;
-  }
+  // Drawings overlap (the first one on mount, the next when the data lands) and a map of countries waits for its outlines:
+  // only the newest may draw, or both add their shapes.
+  let drawing = 0;
 
-  function sniffRegion(rows: Record<string, unknown>[], col: string): "us_states" | "world_countries" {
-    // Try the first 30 distinct values — if most normalize as US states → us_states,
-    // if most normalize as countries → world_countries.
-    let states = 0, countries = 0, total = 0;
-    const seen = new Set<string>();
-    for (const r of rows) {
-      const raw = r[col];
-      const key = raw == null ? "" : String(raw);
-      if (!key || seen.has(key)) continue;
-      seen.add(key);
-      total++;
-      if (normalizeStateToUsps(raw)) states++;
-      if (normalizeCountryToIso2(raw)) countries++;
-      if (total >= 30) break;
-    }
-    // States win only if strictly more state-matches than country-matches AND
-    // states cover ≥50% of distinct values (avoids matching "GA" as Georgia US
-    // when the dataset is really full country names).
-    if (states > countries && states / Math.max(total, 1) >= 0.5) return "us_states";
-    return "world_countries";
-  }
-
-  // ──────────────────────────────────────────────────────────────────────────
-  // GeoJSON key discovery + row→feature join
-  // ──────────────────────────────────────────────────────────────────────────
-
-  function pickGeoJsonKey(geo: any, region: "us_states" | "world_countries", override: string): string {
-    if (override) return override;
-    const feat = geo?.features?.[0];
-    if (!feat) return "id";
-    const candidates = DEFAULT_KEY_CANDIDATES[region];
-    for (const k of candidates) {
-      if (k === "id" && feat.id != null) return "id";
-      if (feat.properties && feat.properties[k] != null) return k;
-    }
-    return "id";
-  }
-
-  function canonicalKey(
-    raw: unknown,
-    region: "us_states" | "world_countries",
-  ): string | null {
-    if (region === "us_states") return normalizeStateToUsps(raw);
-    return (normalizeCountryToIso2(raw) ?? "").toUpperCase() || null;
-  }
-
-  function featureKey(feature: any, keyProp: string, region: "us_states" | "world_countries"): string {
-    const rawKey = keyProp === "id" ? feature.id : feature.properties?.[keyProp];
-    if (rawKey == null) return "";
-    // A state is matched as its data is (`canonicalKey`): a name or a code, read as the USPS code.
-    if (region === "us_states") return normalizeStateToUsps(rawKey) ?? String(rawKey).toUpperCase();
-    // Natural Earth gives a few countries no code ("-99": France, Norway, Kosovo), so no row ever
-    // coloured them: France sat white among its neighbours with the most revenue of the four. Such
-    // a country is read by its name.
-    if (String(rawKey) === "-99") {
-      const named = normalizeCountryToIso2(feature.properties?.name ?? feature.properties?.NAME ?? feature.properties?.ADMIN);
-      if (named) return named.toUpperCase();
-    }
-    return String(rawKey).toUpperCase();
-  }
-
-  // ──────────────────────────────────────────────────────────────────────────
-  // Color scale — quantile bucketing over non-zero field values.
-  // ──────────────────────────────────────────────────────────────────────────
-
-  function buildQuantileScale(values: number[], palette: string[]): (v: number) => string {
-    const sorted = values.filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
-    if (sorted.length === 0) return () => MISSING_COLOR;
-    const buckets = palette.length;
-    const thresholds: number[] = [];
-    for (let i = 1; i < buckets; i++) {
-      const q = i / buckets;
-      const pos = q * (sorted.length - 1);
-      const lo = Math.floor(pos), hi = Math.ceil(pos);
-      thresholds.push(sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo));
-    }
-    return (v: number) => {
-      if (!Number.isFinite(v)) return MISSING_COLOR;
-      let i = 0;
-      while (i < thresholds.length && v >= thresholds[i]) i++;
-      return palette[i];
-    };
-  }
-
-  // ──────────────────────────────────────────────────────────────────────────
-  // Render paths
-  // ──────────────────────────────────────────────────────────────────────────
-
-  // Renders overlap (the first one on mount, the next when the data lands) and a region map waits
-  // for its GeoJSON: only the newest render may draw, or both add their shapes to the map.
-  let renderGeneration = 0;
-
-  async function renderMap() {
+  async function draw() {
     if (!container) return;
-    const generation = ++renderGeneration;
+    const mine = ++drawing;
     try {
-      showRuntimeError(null);   // imperative — does NOT trigger $invalidate
-      injectLeafletCss();
+      addLeafletCss();
+      L = L ?? (await import("leaflet")).default;
+      if (mine !== drawing || !container) return;
+      const isNew = !map;
+      if (isNew) open();
 
-      const L = (await import("leaflet")).default as any;
-      if (generation !== renderGeneration) return;
+      const rows = data ?? [];
+      const columns = columnsOf(rows);
+      const type = options.mapType && options.mapType !== "auto" ? options.mapType : columns.latitude && columns.longitude ? "pin" : "region";
+      const isRegion = type === "region";
+      const region = isRegion ? regionOf(rows, columns.place) : null;
+      const outlines = region ? await outlinesFrom(options.geoJsonUrl || OUTLINES[region]) : [];
+      if (mine !== drawing || !map) return;
 
-      // Resolve options first — they drive tile URL, mode selection, etc.
-      resolved = resolveOptions(data ?? [], options);
-
-      if (!mapInstance) {
-        // The map never shows past the world's edges. A view zoomed out further than the world is
-        // tall - a country map fitting every country, Antarctica included, into a wide box - left a
-        // grey band under the world. So the map can neither be dragged past the top or bottom
-        // (maxBounds, viscosity 1) nor zoomed out below the zoom at which the world fills the box
-        // (fillWithWorld, again on every resize). Quarter steps let that zoom fit the box closely
-        // instead of jumping a whole level, which would show half the world.
-        mapInstance = L.map(container, {
-          preferCanvas: true, zoomSnap: 0.25, maxBounds: WORLD_BOUNDS, maxBoundsViscosity: 1,
-        });
-        // Each tile names the site it is drawn on (its origin, nothing more). OpenStreetMap's tile
-        // policy requires it: a tile asked with no Referer comes back as an "Access blocked" picture,
-        // with status 200, so nothing reports it. A published dashboard sends no referrer at all
-        // (<meta name="referrer" content="no-referrer">, to keep a share token in its address from
-        // leaving the page); this attribute overrides that for the tiles only, and the origin
-        // carries no path and no query, so the token stays where it is.
-        L.tileLayer(resolved.tileUrl, { maxZoom: 18, referrerPolicy: "strict-origin" }).addTo(mapInstance);
-        layerGroup = L.layerGroup().addTo(mapInstance);
-        // World fallback view until fitBounds runs (prevents blank canvas). The lowest zoom is
-        // known before it, so the map opens there and fetches no tiles for a zoom it then leaves.
-        fillWithWorld();
-        mapInstance.setView([20, 0], 2);
-        // Leaflet computes viewport from container.clientHeight at init time.
-        // In a flex/grid layout the container can still be sizing up when
-        // L.map() runs, leaving the tile pane rendered at a stale (too-short)
-        // height — the grey strip at the bottom. Call invalidateSize() after
-        // the browser has committed layout (100ms) AND again on any container
-        // resize (grid-item drag, window resize, panel toggle).
-        setTimeout(() => { try { mapInstance?.invalidateSize(); fillWithWorld(); fitToData(); } catch {} }, 100);
-        if (typeof ResizeObserver !== "undefined") {
-          const ro = new ResizeObserver(() => {
-            // debounce: let the final size settle before telling Leaflet
-            setTimeout(() => { try { mapInstance?.invalidateSize(); fillWithWorld(); fitToData(); } catch {} }, 0);
-          });
-          ro.observe(container);
-          (mapInstance as any)._rbResizeObserver = ro;
-        }
-        dispatch("ready", { map: mapInstance });
-      } else {
-        layerGroup.clearLayers();
-      }
-      fitTarget = null;
-      publishShapeCount();
-
-      if (!data || data.length === 0) return;
-
-      if (resolved.mapType === "pin") {
-        renderPins(L, resolved);
-      } else if (resolved.mapType === "grid") {
-        renderGrid(L, resolved);
-      } else {
-        await renderRegion(L, resolved, generation);
-        if (generation !== renderGeneration) return;
-      }
-      publishShapeCount();
-
-      if (resolved.center && resolved.zoom != null) {
-        fitTarget = null;
-        mapInstance.setView(resolved.center, resolved.zoom);
-      }
+      shapes.clearLayers();
+      frame = null;
+      [problem, note, legend] = ["", "", null];
+      streets(!isRegion || !!options.tileUrl);
+      isUsMap = region === "us_states" && !options.geoJsonUrl && !options.tileUrl;
+      if (region) drawRegions(rows, columns, region, isUsMap ? withInsets(outlines) : outlines);
+      else if (rows.length > 0) drawPoints(rows, columns, type === "grid");
+      if (!isRegion && !tiles) void withoutStreets();
+      container.setAttribute("data-shape-count", String(shapes.getLayers().reduce((n: number, layer: any) => n + (layer.getLayers?.().length ?? 1), 0)));
+      look();
+      if (isNew) dispatch("ready", { map });
     } catch (err: any) {
-      const msg = err?.message ?? "Map render failed";
-      showRuntimeError(msg);   // imperative
-      dispatch("renderError", { message: msg });
+      problem = err?.message ?? "The map could not be drawn.";
+      dispatch("renderError", { message: problem });
     }
   }
 
-  // Canvas-drawn shapes leave nothing in the DOM to count, so the number drawn is written on the
-  // container: a person can't count them either, but a test (and a curious developer) can.
-  /**
-   * The lowest zoom is the one at which the world still fills the box, in both directions: below
-   * it the box would show grey past the world's edges. Asked again whenever the box changes size,
-   * because a taller box needs a closer zoom. A box not laid out yet has no size to fill.
-   *
-   * A view below the new lowest zoom is raised to it by Leaflet, with its zoom animation, and while
-   * that animation runs Leaflet drops any other change of zoom: the fit to the data that follows
-   * (fitToData) did nothing, and the map kept its opening centre, West Africa, at the lowest zoom
-   * (DD02's Gallery card). So the data is framed again once that zoom has ended. Raising the view
-   * at once instead sent a box that was tall for a moment to zoom 9, thousands of tiles.
-   */
-  function fillWithWorld() {
-    if (!mapInstance || !container || container.clientWidth === 0 || container.clientHeight === 0) return;
-    const lowest = mapInstance.getBoundsZoom(WORLD_BOUNDS, true);
-    if (mapInstance.getZoom() < lowest) mapInstance.once("zoomend", () => fitToData());
-    mapInstance.setMinZoom(lowest);
+  function open() {
+    map = L.map(container, { zoomSnap: 0.25, maxBoundsViscosity: 1, scrollWheelZoom: false, dragging: !L.Browser.mobile });
+    map.attributionControl.setPrefix(false);
+    map.setView([20, 0], 2);
+    shapes = L.layerGroup().addTo(map);
+    pointsRenderer = L.canvas({ padding: 0.3 });
+    // Over the street map, under the points.
+    map.createPane("outlines").style.zIndex = "250";
+    // The wheel scrolls the page until the reader clicks the map, and again when the pointer leaves it.
+    map.on("click", () => map.scrollWheelZoom.enable());
+    container.addEventListener("mouseleave", () => map?.scrollWheelZoom.disable());
+    resizes = new ResizeObserver(() => { setTimeout(() => { if (map) { map.invalidateSize({ animate: false }); look(); } }, 0); });
+    resizes.observe(container);
+    themes = new MutationObserver(readTheme);
+    themes.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class", "style"] });
+    readTheme();
   }
-
-  /**
-   * Frame the data, now and again whenever the box changes size.
-   *
-   * A fit is worked out for the box as it is at that moment. On a dashboard's own page the tile was
-   * still sizing up when the data arrived, so the fit was made for a box that was not the final one,
-   * and the lowest zoom set afterwards for the real box kept the view where that fit left it: DD02's
-   * countries map opened on the Gulf of Guinea, DD03's pins on Greenland, while the same maps framed
-   * well in the narrower Gallery cards. So the bounds are kept, and framed again once the box has
-   * its size - which also keeps the data framed when a tile is resized.
-   *
-   * Without the zoom animation: an animated fit ends a few frames later, and on a box that had left
-   * the page by then (a Cube Stories panel closed by the next one) Leaflet threw on its own
-   * (`_leaflet_pos` of undefined), outside any try.
-   */
-  function fitToData(bounds?: any) {
-    if (bounds !== undefined) fitTarget = bounds;
-    if (!mapInstance || !fitTarget || !container || !container.isConnected
-        || container.clientWidth === 0 || container.clientHeight === 0) return;
-    try { mapInstance.fitBounds(fitTarget, { animate: false }); } catch {}
-  }
-
-  function publishShapeCount() {
-    if (!container || !layerGroup) return;
-    let n = 0;
-    const walk = (layer: any) => { if (typeof layer.eachLayer === "function") layer.eachLayer(walk); else n++; };
-    layerGroup.eachLayer(walk);
-    container.setAttribute("data-shape-count", String(n));
-  }
-
-  function renderPins(L: any, r: ResolvedOptions) {
-    if (!r.latitudeField || !r.longitudeField) {
-      showRuntimeError("Pin map needs latitude/longitude columns.");
-      return;
-    }
-    const markers: any[] = [];
-    const metricValues: number[] = [];
-    if (r.field) {
-      for (const row of data) {
-        const m = Number(row[r.field]);
-        if (Number.isFinite(m)) metricValues.push(m);
-      }
-    }
-    for (const row of data) {
-      const lat = Number(row[r.latitudeField]);
-      const lon = Number(row[r.longitudeField]);
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-      const m = L.circleMarker([lat, lon], {
-        radius: 5,
-        color: "#2171b5",
-        fillColor: "#4292c6",
-        fillOpacity: 0.7,
-        weight: 1,
-      });
-      m.bindPopup(buildPopup(row));
-      m.on("click", () => {
-        dispatch("pointClick", { row, lat, lon });
-        maybeCrossFilter(row, r.regionField);
-      });
-      markers.push(m);
-      layerGroup.addLayer(m);
-    }
-    if (r.fitBounds && markers.length > 0) {
-      fitToData(L.featureGroup(markers).getBounds().pad(0.1));
-    }
-  }
-
-  function renderGrid(L: any, r: ResolvedOptions) {
-    if (!r.latitudeField || !r.longitudeField || !r.field) {
-      showRuntimeError("Grid map needs latitudeField, longitudeField, and field.");
-      return;
-    }
-    // Cell size: distance between the two lowest distinct lat values.
-    const latVals = [...new Set(data.map((d) => Number(d[r.latitudeField])).filter(Number.isFinite))].sort((a, b) => a - b);
-    const lonVals = [...new Set(data.map((d) => Number(d[r.longitudeField])).filter(Number.isFinite))].sort((a, b) => a - b);
-    const latStep = latVals.length > 1 ? latVals[1] - latVals[0] : 1;
-    const lonStep = lonVals.length > 1 ? lonVals[1] - lonVals[0] : 1;
-
-    const values = data.map((d) => Number(d[r.field])).filter(Number.isFinite);
-    const colorFor = buildQuantileScale(values, r.colorScale);
-
-    const rects: any[] = [];
-    for (const row of data) {
-      const lat = Number(row[r.latitudeField]);
-      const lon = Number(row[r.longitudeField]);
-      const m = Number(row[r.field]);
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-      const rect = L.rectangle(
-        [[lat, lon], [lat + latStep, lon + lonStep]],
-        { color: "#666", weight: 0.5, fillColor: colorFor(m), fillOpacity: 0.7 },
-      );
-      rect.bindPopup(buildPopup(row));
-      rects.push(rect);
-      layerGroup.addLayer(rect);
-    }
-    if (r.fitBounds && rects.length > 0) {
-      fitToData(L.featureGroup(rects).getBounds().pad(0.05));
-    }
-  }
+  let resizes: ResizeObserver | null = null;
+  let themes: MutationObserver | null = null;
+  const readTheme = () => { isDark = isLightColor(getComputedStyle(container).color); };
 
   /**
-   * The one click that filters: the row behind the region or the point just clicked, read at its
-   * own regionField column, as a selection of that field.
+   * The part of the map to show: what the data is on, or what the author says. Asked again whenever the box changes its size, for on
+   * a dashboard that is still laid out it is not the final one.
    *
-   * Nothing is sent when the author did not tick the box, when the map has no regionField column, or
-   * when the click landed on a shape no row answers for - a region with no data is not a value.
+   * Without an animation. One that still runs swallows the next change of the zoom, and the map stayed where it opened, West Africa;
+   * and one that ends after its box left the page throws inside Leaflet.
    */
-  function maybeCrossFilter(row: Record<string, unknown> | undefined, regionField: string) {
-    if (!clicksFilter || !row || !regionField) return;
-    const raw = row[regionField];
-    const value = raw == null ? "" : String(raw);
-    if (!value) return;
-    dispatch(CROSS_FILTER_EVENT, { field: regionField, value });
+  function look() {
+    // A box higher than any screen is one still being laid out: thousands of tiles would be asked for it.
+    if (!map || !container?.isConnected || container.clientWidth === 0 || container.clientHeight === 0 || container.clientHeight > 5000) return;
+    const onStreets = !!tiles;
+    const world = onStreets ? L.latLngBounds(TILES_AROUND) : L.latLngBounds(everything ?? TILES_WORLD).pad(0.1);
+    // Streets fill the box to its edges, never with gray beyond the world: as high as the box, and over again at its sides, so that all the
+    // points have room in a wide and flat box too. Outlines stand in it as a drawing does, all of them at once.
+    map.options.minZoom = 0;
+    map.options.minZoom = onStreets ? Math.max(0, Math.ceil(4 * Math.log2(container.clientHeight / 256)) / 4) : map.getBoundsZoom(world);
+    map.setMaxBounds(null);
+    if (options.center && options.zoom != null) map.setView(options.center, options.zoom, { animate: false });
+    else if (options.fitBounds === false) map.setView([20, 0], Math.max(2, map.options.minZoom), { animate: false });
+    else map.fitBounds(L.latLngBounds(frame ?? everything ?? TILES_WORLD).pad(0.04), {
+      animate: false, maxZoom: onStreets ? CLOSEST.tiles : CLOSEST.outlines, padding: onStreets ? [16, 16] : [0, 0], // a point is drawn whole
+    });
+    if (onStreets) map.panInsideBounds(world, { animate: false });
+    map.options.maxBounds = world;
+    map.fire("zoomlevelschange");
+  }
+  /** All that a map of countries or states can show. */
+  let everything: Bounds | null = null;
+
+  // ── The street map ────────────────────────────────────────────────────────
+
+  /** The street map that did not answer: it is not asked again for every new drawing. */
+  let missing = "";
+
+  function streets(wantsThem: boolean) {
+    const url = options.tileUrl || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+    if (tiles && (!wantsThem || tiles._url !== url)) { tiles.remove(); tiles = null; }
+    if (!wantsThem || tiles || missing === url) return;
+    // Each tile names the site it is drawn on (its origin, nothing more): OpenStreetMap answers a tile asked with no Referer with a
+    // picture that says "Access blocked", with status 200. A published dashboard sends no referrer at all, to keep a share token in its
+    // address from leaving the page; an origin carries no path and no query, so the token stays where it is.
+    tiles = L.tileLayer(url, {
+      maxZoom: 18, referrerPolicy: "strict-origin",
+      attribution: options.attribution ?? '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+    });
+    tiles.on("tileloadstart", ({ tile }: any) => { tile.style.width = tile.style.height = TILE; });
+    let hasOne = false;
+    tiles.once("tileload", () => { hasOne = true; });
+    tiles.once("tileerror", () => setTimeout(() => {
+      if (hasOne || tiles?._url !== url) return;
+      missing = url;
+      tiles.remove();
+      tiles = null;
+      void withoutStreets();
+      look();
+    }, 1500));
+    tiles.addTo(map);
   }
 
-  async function renderRegion(L: any, r: ResolvedOptions, generation: number) {
-    if (!r.regionField || !r.field) {
-      showRuntimeError("Region map needs regionField + field columns.");
-      return;
-    }
-    const geo = await fetchGeoJsonCached(r.geoJsonUrl);
-    if (generation !== renderGeneration) return;
-    const keyProp = pickGeoJsonKey(geo, r.region, r.geoJsonKey);
+  async function withoutStreets() {
+    note = [note, "The street map could not be loaded."].filter(Boolean).join(". ");
+    const mine = drawing;
+    const outlines = await outlinesFrom(OUTLINES.world_countries).catch(() => []);
+    if (mine !== drawing || !map) return;
+    L.geoJSON({ type: "FeatureCollection", features: outlines }, { interactive: false, renderer: L.svg({ pane: "outlines" }), pane: "outlines", style: () => EMPTY })
+      .addTo(shapes);
+  }
 
-    // Build row lookup keyed by canonical code.
-    const rowByKey = new Map<string, Record<string, unknown>>();
-    const metricByKey = new Map<string, number>();
-    for (const row of data) {
-      const k = canonicalKey(row[r.regionField], r.region);
-      if (!k) continue;
-      rowByKey.set(k, row);
-      const m = Number(row[r.field]);
-      if (Number.isFinite(m)) metricByKey.set(k, m);
-    }
+  // ── What is drawn ─────────────────────────────────────────────────────────
 
-    const colorFor = buildQuantileScale([...metricByKey.values()], r.colorScale);
-    // The regions the data answers for: the map frames them, not the whole world (fitToData).
-    const answered = L.latLngBounds([]);
+  const LINE = "color-mix(in oklab, currentColor 35%, transparent)";
+  const EMPTY = { fillColor: "color-mix(in oklab, currentColor 9%, transparent)", fillOpacity: 1, color: LINE, weight: 0.5, opacity: 1 };
 
-    const layer = L.geoJSON(geo, {
-      style: (feature: any) => {
-        const fk = featureKey(feature, keyProp, r.region);
-        const m = metricByKey.get(fk);
-        return {
-          fillColor: m == null ? MISSING_COLOR : colorFor(m),
-          fillOpacity: m == null ? 0.35 : 0.85,
-          weight: 0.7,
-          color: MISSING_STROKE,
-        };
+  /** The one color of the map: the author's pick, the dashboard's, or the first of the charts'. */
+  function color(): string {
+    const page = container.closest('[data-palette]')?.getAttribute('data-palette') ?? '';
+    return (paletteOf(options.palette) ?? paletteOf(page) ?? PALETTES[0].colors)[0];
+  }
+
+  type Columns = ReturnType<typeof columnsOf>;
+  const labelOf = ({ field }: Columns) => options.label || (field ? nameForReader(field) : "Rows");
+  const written = (value: number | null) => (value === null ? "No data" : writeNumber(value, options));
+
+  function drawRegions(rows: Row[], columns: Columns, region: MapRegion, outlines: Outline[]) {
+    everything = frameOf(outlines);
+    const { places, unknown } = placesOf(rows, region, columns.place, columns.field);
+    note = noteOfUnknown(places, unknown, columns.field, options) ?? "";
+    if (rows.length > 0 && places.size === 0) problem = `None of these is ${region === "us_states" ? "a US state" : "a country"} the map knows.`;
+    const shades = shadesFor([...places.values()].map((p) => p.value), color(), options.colorScale);
+    legendOf(columns, shades);
+
+    const answered: Outline[] = [];
+    const layer = L.geoJSON({ type: "FeatureCollection", features: outlines }, {
+      style: (outline: Outline) => {
+        const value = places.get(placeOfOutline(outline, region, options.geoJsonKey ?? ""))?.value ?? null;
+        return value === null || !shades ? EMPTY : { ...EMPTY, fillColor: shades.of(value) };
       },
-      onEachFeature: (feature: any, fLayer: any) => {
-        const fk = featureKey(feature, keyProp, r.region);
-        const row = rowByKey.get(fk);
-        const regionName =
-          feature.properties?.NAME ??
-          feature.properties?.name ??
-          feature.properties?.ADMIN ??
-          fk;
-        const metricVal = row ? row[r.field] : null;
-        if (row && typeof fLayer.getBounds === "function") answered.extend(fLayer.getBounds());
-        fLayer.bindTooltip(
-          `<strong>${escapeHtml(String(regionName))}</strong>` +
-          (metricVal == null ? "<br><em>no data</em>" : `<br>${escapeHtml(r.field)}: ${formatNumber(Number(metricVal))}`),
-          { sticky: true },
-        );
-        fLayer.on({
-          mouseover: (e: any) => e.target.setStyle({ weight: 2, color: "#333" }),
-          mouseout: (e: any) => layer.resetStyle(e.target),
+      onEachFeature: (outline: Outline, shape: any) => {
+        const code = placeOfOutline(outline, region, options.geoJsonKey ?? "");
+        const place = places.get(code);
+        if (place) answered.push(outline);
+        const name = place && place.name.length > 3 ? place.name : code.length === 2 ? placeName(region, code) : String(outline.properties?.name ?? code);
+        shape.bindTooltip(tooltip(name, [[labelOf(columns), written(place?.value ?? null)]]), { sticky: true });
+        shape.on({
+          mouseover: () => shape.setStyle({ weight: 1.5, color: "currentColor" }).bringToFront(),
+          mouseout: () => layer.resetStyle(shape),
           click: () => {
-            dispatch("regionClick", { row, key: fk, feature });
-            maybeCrossFilter(row, r.regionField);
+            dispatch("regionClick", { row: place?.rows[0], key: code, feature: outline });
+            select(place?.rows[0], columns.place);
           },
         });
       },
     });
-    layerGroup.addLayer(layer);
+    shapes.addLayer(layer);
+    // People know the US by its whole shape; of the world they want the part with the data.
+    frame = isUsMap ? everything : frameOf(answered);
+  }
 
-    if (r.fitBounds) {
-      try { fitToData((answered.isValid() ? answered : layer.getBounds()).pad(0.05)); } catch {}
+  function drawPoints(rows: Row[], columns: Columns, asCells: boolean) {
+    everything = null;
+    if (!columns.latitude || !columns.longitude) { problem = "A map of points needs a latitude and a longitude."; return; }
+    const { points, without } = pointsOf(rows, columns.latitude, columns.longitude, columns.field);
+    note = noteOfPoints(without, rows.length) ?? "";
+    if (points.length === 0) return;
+    const numbers = points.map((p) => p.value).filter((v): v is number => v !== null);
+    const drawn = color();
+    if (asCells) {
+      const cells = cellsOf(points, columns.field);
+      const shades = shadesFor(cells.map((c) => c.value), drawn, options.colorScale);
+      legendOf(columns, shades);
+      for (const cell of cells) {
+        const corners = [[cell.south, cell.west], [cell.north, cell.east]];
+        const count = `${cell.rows.length.toLocaleString()} ${cell.rows.length === 1 ? "row" : "rows"}`;
+        shapes.addLayer(L.rectangle(corners, {
+          renderer: pointsRenderer, stroke: false, fillOpacity: 0.85,
+          fillColor: cell.value === null || !shades ? "rgba(128, 128, 128, 0.3)" : shades.of(cell.value),
+        }).bindTooltip(tooltip("", [[labelOf(columns), written(cell.value)], ...(cell.rows.length > 1 && columns.field ? [["", count]] : [])] as [string, string][]), { sticky: true })
+          .on("click", () => dispatch("pointClick", { row: cell.rows[0], lat: cell.south, lon: cell.west })));
+      }
+      frame = cells.reduce<Bounds>(([[s, w], [n, e]], c) => [[Math.min(s, c.south), Math.min(w, c.west)], [Math.max(n, c.north), Math.max(e, c.east)]], [[90, 180], [-90, -180]]);
+      return;
     }
-  }
-
-  // ──────────────────────────────────────────────────────────────────────────
-  // Misc helpers
-  // ──────────────────────────────────────────────────────────────────────────
-
-  function buildPopup(row: Record<string, unknown>): string {
-    const entries = Object.entries(row).slice(0, 8);
-    const cells = entries.map(([k, v]) =>
-      `<tr><td style="padding:2px 6px;font-weight:600">${escapeHtml(k)}</td><td style="padding:2px 6px">${escapeHtml(String(v ?? ""))}</td></tr>`
-    ).join("");
-    return `<table style="font-size:11px;border-collapse:collapse">${cells}</table>`;
-  }
-
-  function formatNumber(n: number): string {
-    return Number.isFinite(n) ? writeNumber(n, { compact: true }) : "—";
-  }
-
-  function escapeHtml(s: string): string {
-    return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-  }
-
-  // Imperative runtime-error display. Writing to the reactive `error` let
-  // from render paths triggers Svelte `$invalidate` → afterUpdate → renderMap
-  // → error=null → invalidate → infinite loop (see README "Contributor Rule
-  // — Svelte reactive-write discipline"). This helper manipulates container
-  // DOM directly, bypassing Svelte's reactivity. The top-level `error` let
-  // stays reactive for onMount's self-fetch catch path, which is safe.
-  function showRuntimeError(msg: string | null) {
-    if (!container) return;
-    const prev = container.querySelector(':scope > .rb-map-runtime-error');
-    prev?.remove();
-    if (msg) {
-      const div = document.createElement("div");
-      div.className = "rb-map-runtime-error rb-map-error";
-      div.textContent = msg;
-      div.style.cssText = "position:absolute;top:0;left:0;right:0;padding:1rem;background:var(--color-base-100, #fff5f5);color:var(--color-error, #dc3545);border:1px solid var(--color-error, #dc3545);z-index:1000;font-size:12px;";
-      container.appendChild(div);
+    const largest = numbers.reduce((a, b) => Math.max(a, b), 0);
+    const hasSizes = !!columns.field && numbers.some((n) => n !== numbers[0]);
+    if (hasSizes) legendOf(columns, null, [numbers.reduce((a, b) => Math.min(a, b), Infinity), largest].map((n) => [n, radiusOf(n, largest, points.length)]) as [number, number][]);
+    const others = Object.keys(rows[0]).filter((c) => ![columns.latitude, columns.longitude, columns.place, columns.field].includes(c)).slice(0, MOST_LINES);
+    const formats = others.map((c) => cellFormatOf(c, rows.map((r) => r[c])));
+    for (const { lat, lon, value, row } of points) {
+      const lines = others.map((c, i): [string, string] => [nameForReader(c), writeCellText(row[c], formats[i], c)]).filter(([, text]) => text !== "");
+      if (columns.field) lines.unshift([labelOf(columns), written(value)]);
+      shapes.addLayer(L.circleMarker([lat, lon], {
+        renderer: pointsRenderer, radius: hasSizes ? radiusOf(value, largest, points.length) : points.length > 60 ? 5 : 8,
+        color: "#fff", weight: 1, opacity: 0.9, fillColor: drawn, fillOpacity: hasSizes ? 0.65 : 0.85,
+      }).bindTooltip(() => tooltip(columns.place ? String(row[columns.place] ?? "") : "", lines))
+        .on("click", () => {
+          dispatch("pointClick", { row, lat, lon });
+          select(row, columns.place);
+        }));
     }
+    frame = points.reduce<Bounds>(([[s, w], [n, e]], p) => [[Math.min(s, p.lat), Math.min(w, p.lon)], [Math.max(n, p.lat), Math.max(e, p.lon)]], [[90, 180], [-90, -180]]);
   }
 
-  // ──────────────────────────────────────────────────────────────────────────
-  // Lifecycle
-  // ──────────────────────────────────────────────────────────────────────────
+  /** What the colors and the sizes mean. Values that are all the same need no scale. */
+  function legendOf(columns: Columns, shades: Shades | null, sizes?: [number, number][]) {
+    const isScale = shades !== null && shades.min !== shades.max;
+    if (options.legend === false || (!isScale && !sizes)) return;
+    const ends = sizes ? sizes.map(([n]) => n) : [shades!.min, shades!.max];
+    legend = { title: labelOf(columns), shades: isScale ? shades! : undefined, sizes: sizes?.map(([, radius]) => radius), ends: ends.map(written) };
+  }
+
+  /** The value of what was clicked, for the other widgets of the dashboard. A country without data has none. */
+  function select(row: Row | undefined, field: string) {
+    const value = row && field ? String(row[field] ?? "") : "";
+    if (clicks && value) dispatch(CROSS_FILTER_EVENT, { field, value });
+  }
+
+  function tooltip(name: string, lines: [string, string][]): HTMLElement {
+    const all = document.createElement("div");
+    const add = (text: string, isTitle: boolean) => {
+      const line = document.createElement("div");
+      line.textContent = text;
+      if (isTitle) line.style.fontWeight = "600";
+      all.appendChild(line);
+    };
+    if (name) add(name, true);
+    for (const [label, value] of lines) add(label ? `${label}: ${value}` : value, false);
+    return all;
+  }
+
+  // ── Its life ──────────────────────────────────────────────────────────────
+
+  let isReady = false;
+  let drawn: unknown;
+  /** Only when something of the drawing changed: what `draw` writes itself (`note`, `legend`) comes through here too. */
+  function drawWhatChanged() {
+    if (!isReady || selfFetchLoading || error || wanted === drawn) return;
+    drawn = wanted;
+    void draw();
+  }
+  afterUpdate(drawWhatChanged);
 
   onMount(async () => {
     await tick();
-
-    // Read attributes off the host element (Svelte props may be populated late).
     const hostEl = container?.closest("rb-map");
     if (hostEl) {
       if (!reportId) reportId = hostEl.getAttribute("report-id") || "";
@@ -714,113 +466,91 @@
         if (tm === "true" || tm === "") testMode = true;
       }
     }
-
-    if (width) container.style.width = String(width);
-    if (height) container.style.height = String(height);
-
-    // Self-fetch path: load config + data from the reporting REST API.
     if (reportId && apiBaseUrl) {
       selfFetchLoading = true;
       try {
         const config = await client().config(reportId);
-
-        // Map-specific config lives under `mapOptions` (mirrors chartOptions).
-        if (componentId && config.namedMapOptions?.[componentId]) {
-          options = { ...config.namedMapOptions[componentId], ...options };
-        } else if (config.mapOptions) {
-          options = { ...config.mapOptions, ...options };
-        }
-
-        const qs = reportQuery(reportParams);
-        if (testMode) qs.set("testMode", "true");
-        if (componentId) qs.set("componentId", componentId);
-        const result: any = await client().data(reportId, qs);
-        data = Array.isArray(result) ? result : (result?.data ?? []);
-        dispatch("dataFetched", { data, totalRows: result?.totalRows ?? data.length });
+        if (componentId && config.namedMapOptions?.[componentId]) options = { ...config.namedMapOptions[componentId], ...options };
+        else if (config.mapOptions) options = { ...config.mapOptions, ...options };
+        await fetchRows(reportParams);
       } catch (err: any) {
         error = err?.message ?? "Self-fetch failed";
         dispatch("fetchError", { message: error });
-        selfFetchLoading = false;
-        return;
       }
       selfFetchLoading = false;
     }
-
-    await renderMap();
-  });
-
-  let _dirty = 0;
-  afterUpdate(async () => {
-    // Re-render on data/options change. Debounce via a counter so we don't
-    // queue a new render while one is in-flight.
-    const tag = ++_dirty;
+    isReady = true;
     await tick();
-    if (tag !== _dirty) return;
-    if (mapInstance) await renderMap();
+    drawWhatChanged();
   });
 
-  onDestroy(() => {
-    try { (mapInstance as any)?._rbResizeObserver?.disconnect(); } catch {}
-    // A zoom still animating ends on a 250 ms timer that remove() does not cancel, and on the
-    // removed map that end threw from inside Leaflet (`_leaflet_pos` of undefined): a Cube Stories
-    // card removes its map when the next answer is a table (V59). Leaflet's end of a zoom does
-    // nothing when the map is not zooming, so the map is told it is not before it goes.
-    try { if (mapInstance) (mapInstance as any)._animatingZoom = false; } catch {}
-    try { mapInstance?.remove(); } catch {}
-    mapInstance = null;
-    layerGroup = null;
-  });
-
-  // Public reload method — useful from React when filters change.
-  export async function reload(params: Record<string, string> = {}) {
-    if (reportId && apiBaseUrl) {
-      const qs = reportQuery({ ...reportParams, ...params });
-      if (testMode) qs.set("testMode", "true");
-      if (componentId) qs.set("componentId", componentId);
-      const result: any = await client().data(reportId, qs);
-      data = Array.isArray(result) ? result : (result?.data ?? []);
-    }
-    await renderMap();
+  async function fetchRows(params: Record<string, string>) {
+    const qs = reportQuery(params);
+    if (testMode) qs.set("testMode", "true");
+    if (componentId) qs.set("componentId", componentId);
+    const result: any = await client().data(reportId, qs);
+    data = Array.isArray(result) ? result : (result?.data ?? []);
+    dispatch("dataFetched", { data, totalRows: result?.totalRows ?? data.length });
   }
 
+  /** Asks for its rows again, with these parameters over its own. */
+  export async function reload(params: Record<string, string> = {}) {
+    if (reportId && apiBaseUrl) await fetchRows({ ...reportParams, ...params });
+  }
+
+  onDestroy(() => {
+    drawing++;
+    resizes?.disconnect();
+    themes?.disconnect();
+    // A zoom still animating ends on a 250 ms timer that remove() does not cancel, and on the removed map that end throws from inside
+    // Leaflet. Its end of a zoom does nothing when the map is not zooming, so the map is told it is not before it goes.
+    if (map) map._animatingZoom = false;
+    try { map?.remove(); } catch {}
+    map = null;
+  });
 </script>
 
 <style>
-  .rb-map-root {
-    width: 100%;
-    height: 100%;
-    position: relative;
-    min-height: 240px;
-  }
-  .rb-map-loading, .rb-map-error {
-    padding: 1rem;
-    text-align: center;
-    font-size: 12px;
-  }
+  .rb-map-box { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 240px; }
+  .rb-map-frame { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  /* A stacking context of its own: the panes of the map stand under the menus of the page. */
+  .rb-map-root { position: absolute; inset: 0; z-index: 0; }
+  .rb-map-loading, .rb-map-error { padding: 1rem; text-align: center; font-size: 12px; }
   .rb-map-loading { color: var(--color-base-content, #666); }
   .rb-map-error { color: var(--color-error, #dc3545); background: var(--color-base-100, #fff5f5); border: 1px solid var(--color-error, #dc3545); border-radius: 4px; }
-  /* Leaflet tiles should fill the container */
-  :global(.leaflet-container) { background: transparent; font-family: inherit; }
-  /* Overlay chrome (tooltips, popups, zoom controls) — Leaflet's CDN CSS hardcodes
-     white surfaces + dark text. Theme them so they read against the host's palette.
-     Data-feature colors (markers, choropleth, grid) are left untouched. */
-  :global(.leaflet-tooltip),
-  :global(.leaflet-popup-content-wrapper),
-  :global(.leaflet-popup-tip) {
-    background: var(--rb-surface, Canvas);
-    color: inherit;
+  /* What a reader has to know of what is not drawn. */
+  .rb-map-note { flex: none; font-size: 11px; line-height: 16px; padding: 2px 4px 0; opacity: 0.7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rb-map-problem {
+    position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center; padding: 1rem; text-align: center;
+    font-size: 13px; line-height: 1.45; pointer-events: none;
+  }
+  .rb-map-legend {
+    position: absolute; left: 8px; bottom: 8px; z-index: 1; pointer-events: none; padding: 4px 8px 5px; border-radius: 4px; font-size: 11px; line-height: 15px;
+    background: color-mix(in oklab, var(--rb-surface, var(--color-base-100, #fff)) 82%, transparent);
+  }
+  .rb-map-legend-right { left: auto; right: 8px; }
+  .rb-map-shades { height: 8px; min-width: 120px; margin: 3px 0 2px; border-radius: 2px; }
+  .rb-map-ends { display: flex; justify-content: space-between; gap: 16px; opacity: 0.8; }
+  .rb-map-size { display: inline-flex; align-items: center; gap: 6px; }
+  .rb-map-size i { display: block; border-radius: 50%; border: 1px solid currentColor; opacity: 0.8; }
+
+  :global(rb-map .leaflet-container) { background: transparent; font: inherit; }
+  /* The map is moved with the pointer; a hand says something happens on a click. */
+  :global(rb-map .rb-map-root:not(.rb-map-clicks) .leaflet-interactive) { cursor: inherit; }
+  :global(rb-map .leaflet-interactive:focus) { outline: none; }
+  /* The streets are drawn for a light page. */
+  :global(rb-map .rb-map-dark .leaflet-tile-pane) { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85); }
+  :global(rb-map .leaflet-container img.leaflet-tile) { mix-blend-mode: normal; }
+  :global(rb-map .leaflet-tooltip), :global(rb-map .leaflet-bar), :global(rb-map .leaflet-bar a), :global(rb-map .leaflet-bar a:hover) {
+    background: var(--rb-surface, var(--color-base-100, #fff)); color: var(--color-base-content, #222);
     border-color: var(--rb-border, color-mix(in oklab, currentColor 18%, transparent));
   }
-  :global(.leaflet-tooltip) { font-size: 11px; }
-  :global(.leaflet-bar a),
-  :global(.leaflet-bar a:hover) {
-    background: var(--rb-surface, Canvas);
-    color: inherit;
-    border-color: var(--rb-border, color-mix(in oklab, currentColor 18%, transparent));
-  }
-  /* Hide Leaflet / OpenStreetMap attribution without affecting map sizing —
-     disabling attributionControl in map options triggered a Leaflet sizing regression. */
-  :global(.leaflet-control-attribution) { display: none !important; }
+  :global(rb-map .leaflet-tooltip) { font-size: 12px; line-height: 1.4; }
+  :global(rb-map .leaflet-tooltip::before) { display: none; }
+  :global(rb-map .leaflet-bar a.leaflet-disabled) { background: var(--rb-surface, var(--color-base-100, #fff)); color: color-mix(in oklab, currentColor 40%, transparent); }
+  :global(rb-map .leaflet-container .leaflet-control-attribution) { font-size: 10px; background: color-mix(in oklab, var(--rb-surface, var(--color-base-100, #fff)) 70%, transparent); color: inherit; }
+  :global(rb-map .leaflet-control-attribution:empty) { display: none; }
+  :global(rb-map .leaflet-control-attribution a) { color: inherit; }
 </style>
 
 {#if selfFetchLoading}
@@ -829,11 +559,27 @@
 {#if error}
   <div class="rb-map-error" id={componentId ? `widgetError-${componentId}` : undefined}>{error}</div>
 {/if}
-<div
-  class="rb-map-root"
-  bind:this={container}
-  id={componentId ? `widgetMap-${componentId}` : undefined}
-  style:display={selfFetchLoading || error ? "none" : "block"}
-  style:width={width ? String(width) : undefined}
-  style:height={height ? String(height) : undefined}
-></div>
+<div class="rb-map-box" style:display={selfFetchLoading || error ? "none" : "flex"} style:width={width ? String(width) : undefined} style:height={height ? String(height) : undefined}>
+  <div class="rb-map-frame">
+    <div class="rb-map-root" class:rb-map-dark={isDark} class:rb-map-clicks={clicks} bind:this={container} id={componentId ? `widgetMap-${componentId}` : undefined}></div>
+    {#if problem}
+      <div class="rb-map-problem" id={componentId ? `widgetMapProblem-${componentId}` : undefined}>{problem}</div>
+    {/if}
+    {#if legend}
+      <div class="rb-map-legend" class:rb-map-legend-right={isUsMap} id={componentId ? `widgetMapLegend-${componentId}` : undefined}>
+        <div>{legend.title}</div>
+        {#if legend.shades}
+          <div class="rb-map-shades" style:background={`linear-gradient(to right, ${legend.shades.stops.join(", ")})`}></div>
+          <div class="rb-map-ends">{#each legend.ends as end}<span>{end}</span>{/each}</div>
+        {:else if legend.sizes}
+          <div class="rb-map-ends">
+            {#each legend.sizes as radius, i}<span class="rb-map-size"><i style:width={`${2 * radius}px`} style:height={`${2 * radius}px`}></i>{legend.ends[i]}</span>{/each}
+          </div>
+        {/if}
+      </div>
+    {/if}
+  </div>
+  {#if note}
+    <div class="rb-map-note" id={componentId ? `widgetMapNote-${componentId}` : undefined} title={note}>{note}</div>
+  {/if}
+</div>

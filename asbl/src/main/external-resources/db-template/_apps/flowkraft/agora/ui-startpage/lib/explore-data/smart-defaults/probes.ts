@@ -9,6 +9,7 @@ import { executeQuery, getConnectionType } from "@/lib/rb-api";
 import { quoteIdent, quoteTableRef, dialectFor, datetimeExpr, type SqlDialect } from "../sql-dialects";
 import { asTableRef, tableKey, type TableRef } from "../table-ref";
 import { isCountry, isState, isTemporalByName, type CardinalityMap } from "./classification";
+import { isWrittenAsPlace, type MapRegion } from "../places";
 import type { ColumnSchema, SemanticHint } from "../types";
 
 export type { CardinalityMap };
@@ -209,34 +210,9 @@ const EMAIL_VALUE_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const URL_VALUE_RX = /^https?:\/\/[^\s]+$/i;
 const IMAGE_URL_VALUE_RX = /^https?:\/\/[^\s]+\.(png|jpe?g|gif|webp|svg|bmp)(\?.*)?$/i;
 const ZIP_US_VALUE_RX = /^\d{5}(-\d{4})?$/;
-const ZIP_OTHER_VALUE_RX = /^[A-Z0-9]{3,10}$/;
+/** "SW1A1AA": a short word is no zip code. */
+const ZIP_OTHER_VALUE_RX = /^(?=.*\d)[A-Z0-9]{3,10}$/;
 const JSON_START_RX = /^\s*[\[{]/;
-
-// US state 2-letter codes (50 + DC). Used for the `state` fingerprint threshold.
-const US_STATE_CODES = new Set([
-  "AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA",
-  "KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ",
-  "NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT",
-  "VA","WA","WV","WI","WY","DC",
-]);
-
-const US_STATE_NAMES = new Set([
-  "ALABAMA","ALASKA","ARIZONA","ARKANSAS","CALIFORNIA","COLORADO","CONNECTICUT","DELAWARE","FLORIDA","GEORGIA","HAWAII","IDAHO",
-  "ILLINOIS","INDIANA","IOWA","KANSAS","KENTUCKY","LOUISIANA","MAINE","MARYLAND","MASSACHUSETTS","MICHIGAN","MINNESOTA",
-  "MISSISSIPPI","MISSOURI","MONTANA","NEBRASKA","NEVADA","NEW HAMPSHIRE","NEW JERSEY","NEW MEXICO","NEW YORK","NORTH CAROLINA",
-  "NORTH DAKOTA","OHIO","OKLAHOMA","OREGON","PENNSYLVANIA","RHODE ISLAND","SOUTH CAROLINA","SOUTH DAKOTA","TENNESSEE","TEXAS",
-  "UTAH","VERMONT","VIRGINIA","WASHINGTON","WEST VIRGINIA","WISCONSIN","WYOMING","DISTRICT OF COLUMBIA",
-]);
-const isUsState = (text: string) => US_STATE_CODES.has(text.trim().toUpperCase()) || US_STATE_NAMES.has(text.trim().toUpperCase());
-
-// ISO 3166-1 alpha-2 country codes — subset that covers the common ones.
-// Full list is too long to inline; the 45 here are enough to fingerprint
-// typical business data without false-negatives on cross-region samples.
-const COUNTRY_CODES = new Set([
-  "US","GB","CA","AU","DE","FR","IT","ES","NL","BE","CH","AT","SE","NO","DK",
-  "FI","IE","PT","PL","CZ","RU","CN","JP","KR","IN","BR","MX","AR","CL","ZA",
-  "EG","NG","KE","SA","AE","IL","TR","GR","UA","HU","RO","BG","HR","SK","SI",
-]);
 
 interface PredicateSample {
   /** How many non-null samples were tested. */
@@ -254,8 +230,8 @@ function testValue(v: string, sample: PredicateSample): void {
     try { JSON.parse(v); sample.hits.json = (sample.hits.json ?? 0) + 1; } catch { /* ignore */ }
   }
   const upper = v.trim().toUpperCase();
-  if (US_STATE_CODES.has(upper)) sample.hits.state = (sample.hits.state ?? 0) + 1;
-  if (COUNTRY_CODES.has(upper)) sample.hits.country = (sample.hits.country ?? 0) + 1;
+  if (isWrittenAsPlace("world_countries", v)) sample.hits.country = (sample.hits.country ?? 0) + 1;
+  if (isWrittenAsPlace("us_states", v)) sample.hits.state = (sample.hits.state ?? 0) + 1;
   if (ZIP_US_VALUE_RX.test(v) || ZIP_OTHER_VALUE_RX.test(upper)) {
     sample.hits.zip_code = (sample.hits.zip_code ?? 0) + 1;
   }
@@ -264,8 +240,8 @@ function testValue(v: string, sample: PredicateSample): void {
 function bestHint(sample: PredicateSample): SemanticHint | null {
   if (sample.n === 0) return null;
   // Priority order: image_url before url (image is a stricter url), then
-  // email/json/state/country/zip. Threshold check stops at first match.
-  const priority: Exclude<SemanticHint, "text">[] = ["image_url", "url", "email", "json", "state", "country", "zip_code", "city"];
+  // email/json/country/state/zip. Threshold check stops at first match.
+  const priority: Exclude<SemanticHint, "text">[] = ["image_url", "url", "email", "json", "country", "state", "zip_code", "city"];
   let best: SemanticHint | null = null;
   let bestPct = 0;
   for (const k of priority) {
@@ -289,9 +265,12 @@ export function hintOf(col: ColumnSchema, values: readonly unknown[]): SemanticH
   const sample: PredicateSample = { n: 0, hits: {} };
   for (const text of texts) testValue(text, sample);
   const says = bestHint(sample) ?? undefined;
-  // CA, DE and IN are countries and states both: the name of the column decides.
-  if (isCountry(col)) return "country";
-  if (isState(col)) return texts.some(isUsState) ? "state" : says === "country" ? says : "text";
+  // CA, DE and IN are countries and states both: the name of the column decides. A word with the letters of a place is none yet: the
+  // state of an order can be "OK", and that is Oklahoma.
+  const different = [...new Set(texts)];
+  const known = (region: MapRegion) => different.filter((text) => isWrittenAsPlace(region, text)).length;
+  if (isCountry(col)) return known("world_countries") > 0 || different.length === 1 ? "country" : says === "state" ? says : "text";
+  if (isState(col)) return known("us_states") * 2 > different.length ? "state" : says === "country" ? says : "text";
   // A date written as text has a number in it: 2026-01, Q3, week 12.
   if (isTemporalByName(col.columnName)) return texts.filter((t) => /\d/.test(t)).length * 2 >= texts.length ? undefined : says ?? "text";
   return says;

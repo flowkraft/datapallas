@@ -826,16 +826,29 @@ export function interactionOf(checks: DemoChecks, id: string): Interaction {
 
 // ── Maps ────────────────────────────────────────────────────────────────────
 
+/** Whether a map is drawn over the street map: points and cells are, countries and states are drawn from their outlines alone. */
+export async function isOnStreetMap(map: Locator): Promise<boolean> {
+  return map.evaluate((box) => {
+    const { mapType } = (box.closest('rb-map') as unknown as { options?: { mapType?: string } }).options ?? {};
+    return mapType === 'pin' || mapType === 'grid';
+  });
+}
+
 /**
- * Every map in the root is covered by the world from edge to edge: no grey band past the world's
+ * Every map in the root is drawn. Countries and states: their outlines. Points: over the street map, whose real tiles were asked for
+ * (the watch refuses one asked without a Referer), and covered by the world from edge to edge: no grey band past the world's
  * top or bottom, or beside it. Read off the tiles themselves - Leaflet places a tile only where the
  * world is - so it holds whether or not the tile pictures could be downloaded.
  */
-export async function assertMapsFillTheirBoxes(root: Locator, context: string): Promise<void> {
+export async function assertMapsAreDrawn(root: Locator, context: string, watch: ErrorWatch): Promise<void> {
   const maps = root.locator('rb-map .leaflet-container');
   const count = await maps.count();
   for (let i = 0; i < count; i++) {
     const map = maps.nth(i);
+    await expect.poll(async () => Number(await map.getAttribute('data-shape-count') ?? 0),
+      { message: `${context}: map ${i + 1} draws its data`, timeout: 60_000 }).toBeGreaterThan(0);
+    if (!(await isOnStreetMap(map))) continue;
+    expect(watch.mapTiles, `${context}: map ${i + 1} asked for its tiles`).toBeGreaterThan(0);
     // Leaflet keeps the tiles of the zoom it left until the new ones are in; wait for one level.
     // The level it left stays in the page, emptied, until the next change of zoom: count only
     // the levels that hold a tile.

@@ -1174,7 +1174,7 @@ export interface NumberFormat { format?: string; currency?: string; decimals?: n
 
 /**
  * On the open Display tab or column panel: how the numbers are written. `name` is the one in the ids of its controls
- * (`Value`, `Gauge`, `Progress`, `Trend`, `Chart`, `Column`). What is not named stays as it is.
+ * (`Value`, `Gauge`, `Progress`, `Trend`, `Chart`, `Map`, `Sankey`, `Column`). What is not named stays as it is.
  */
 export async function setNumberFormat(page: Page, name: string, how: NumberFormat): Promise<void> {
   if (how.format !== undefined) await pickOption(page.locator(`#select${name}Format`), how.format);
@@ -1482,54 +1482,61 @@ export async function setGaugeField(page: Page, field: string): Promise<void> {
   await page.waitForTimeout(300);
 }
 
-/** Open Display tab and pick the Map type (`region`, `pin` or `grid`). */
-export async function setMapType(page: Page, type: 'region' | 'pin' | 'grid'): Promise<void> {
-  await page.locator('#btnDisplayTab').click();
-  await page.locator(`#btnMapType-${type}`).waitFor({ state: 'visible', timeout: 10_000 });
-  await page.locator(`#btnMapType-${type}`).click();
-  await page.waitForTimeout(300);
-  await page.locator('#btnDataTab').click();
-  await page.waitForTimeout(300);
+/** On the open Display tab: a choice the panel offers only when the data leaves one. Chosen from the data already, there is nothing to choose. */
+async function pickIfAsked(select: Locator, value: string): Promise<void> {
+  if ((await select.count()) > 0) await pickOption(select, value);
 }
 
-/** Open Display tab, configure the Map widget: its type, then the fields that type shows. */
+/**
+ * Open Display tab and set up the Map widget: what it shows, the columns, how its numbers are written. A map finds its place, its
+ * position and its number by itself: a choice the data leaves none for is not asked, so what matters is checked in what is saved.
+ */
 export async function setMapConfig(
   page: Page,
   opts: {
-    type: 'region' | 'pin' | 'grid';
+    type?: 'region' | 'pin' | 'grid';
     region?: string;
     regionField?: string;
     field?: string;
     latitudeField?: string;
     longitudeField?: string;
-  },
+  } & NumberFormat,
   captureBeforeReturn?: () => Promise<void>,
 ): Promise<void> {
   await page.locator('#btnDisplayTab').click();
-  await page.locator(`#btnMapType-${opts.type}`).waitFor({ state: 'visible', timeout: 10_000 });
-  await page.locator(`#btnMapType-${opts.type}`).click();
-  if (opts.region !== undefined) await pickOption(page.locator('#selectMapRegion'), opts.region);
-  if (opts.regionField !== undefined) await pickOption(page.locator('#selectMapDimension'), opts.regionField);
-  if (opts.latitudeField !== undefined) await pickOption(page.locator('#selectMapLatField'), opts.latitudeField);
-  if (opts.longitudeField !== undefined) await pickOption(page.locator('#selectMapLonField'), opts.longitudeField);
-  if (opts.field !== undefined) await pickOption(page.locator('#selectMapMetric'), opts.field);
+  await page.locator('#configPanel-map').waitFor({ state: 'visible', timeout: 10_000 });
+  if (opts.type !== undefined) {
+    const kind = page.locator(`#btnMapType-${opts.type}`);
+    if ((await kind.count()) > 0) await kind.click();
+  }
+  if (opts.regionField !== undefined) await pickIfAsked(page.locator('#selectMapDimension'), opts.regionField);
+  if (opts.latitudeField !== undefined) await pickIfAsked(page.locator('#selectMapLatField'), opts.latitudeField);
+  if (opts.longitudeField !== undefined) await pickIfAsked(page.locator('#selectMapLonField'), opts.longitudeField);
+  if (opts.field !== undefined) await pickIfAsked(page.locator('#selectMapMetric'), opts.field);
+  await setNumberFormat(page, 'Map', opts);
+  if (opts.region !== undefined) {
+    // Only when the values are names of countries and of states both: CA, DE and IN are.
+    await openMoreOptions(page);
+    await pickIfAsked(page.locator('#selectMapRegion'), opts.region);
+  }
   await page.waitForTimeout(400);
   if (captureBeforeReturn) await captureBeforeReturn();
   await page.locator('#btnDataTab').click();
   await page.waitForTimeout(300);
 }
 
-/** Open Display tab, pick the Sankey widget's source, target and value columns. */
-export async function setSankeyFields(
+/** Open Display tab and set up the Sankey widget: where a flow comes from, where it goes, how much it is and how that is written. */
+export async function setSankeyConfig(
   page: Page,
-  opts: { source?: string; target?: string; value?: string },
+  opts: { source?: string; target?: string; value?: string } & NumberFormat,
   captureBeforeReturn?: () => Promise<void>,
 ): Promise<void> {
   await page.locator('#btnDisplayTab').click();
   await page.locator('#configPanel-sankey').waitFor({ state: 'visible', timeout: 10_000 });
   if (opts.source !== undefined) await pickOption(page.locator('#selectSankeySource'), opts.source);
   if (opts.target !== undefined) await pickOption(page.locator('#selectSankeyTarget'), opts.target);
-  if (opts.value !== undefined) await pickOption(page.locator('#selectSankeyValue'), opts.value);
+  if (opts.value !== undefined) await pickIfAsked(page.locator('#selectSankeyValue'), opts.value);
+  await setNumberFormat(page, 'Sankey', opts);
   await page.waitForTimeout(400);
   if (captureBeforeReturn) await captureBeforeReturn();
   await page.locator('#btnDataTab').click();

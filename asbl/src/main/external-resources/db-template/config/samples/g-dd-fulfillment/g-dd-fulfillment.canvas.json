@@ -202,7 +202,8 @@
           "mapType": "region",
           "region": "world_countries",
           "regionField": "country",
-          "field": "late_pct"
+          "field": "late_pct",
+          "format": "percent100"
         },
         "columns": null,
         "shape": null
