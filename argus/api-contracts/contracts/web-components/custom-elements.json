@@ -361,7 +361,7 @@
             {
               "name": "chartClick",
               "type": {
-                "text": "CustomEvent<{ datasetIndex, element, event, index }>"
+                "text": "CustomEvent<{ datasetIndex, element, event, index, label }>"
               }
             },
             {

@@ -3,14 +3,14 @@
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import { PALETTES } from "@/lib/explore-data/chart-colors";
 import {
-  addsUp, axesOf, axisEndOf, axisTitleOf, canSort, canStack, type ChartMap, type ChartSort, drawnAs, endsOfNumbers, isNamed, isPie, isPoints, type Legend,
+  addsUp, axesOf, axisEndOf, axisTitleOf, canSort, canStack, type ChartMap, type ChartSort, drawnAs, endsOfNumbers, hasParts, hasShares, isNamed, isPie, isPoints, type Legend,
   legendOf, numbersOf, rightOf, secondAxisOf, seriesOf, splitOf, type Stacking, stackingOf, withAxisEnd, withAxisTitle, withColumns, withKey, withLegend,
-  withNumberAt, withNumbers, withRight, withSeriesKey, withStacking, withType, withXColumn, xOf,
+  withNumberAt, withNumbers, withRight, withSeriesKey, withStacking, withType, withWritten, withXColumn, writtenOf, xOf,
 } from "@/lib/explore-data/chart-settings";
 import type { ColumnSettingsMap } from "@/lib/explore-data/column-settings";
 import { titleOfColumn } from "@/lib/explore-data/column-settings";
 import { formatOfColumn, type NumberFormat } from "@/lib/explore-data/number-format";
-import { bestChart, datesOf, whatChartLacks, type ChartKind } from "@/lib/explore-data/smart-defaults";
+import { bestChart, colorColumns, datesOf, namesOfBoxes, whatChartLacks, whatNumberLacks, type ChartKind } from "@/lib/explore-data/smart-defaults";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 import { hasSettings, isPickedFromData, pickedAgain, TOP_N, withNone } from "@/lib/explore-data/widget-settings";
 import { CHART_ICONS } from "./chart-icons";
@@ -37,14 +37,17 @@ const ORDERS: { value: ChartSort | ""; label: string }[] = [
 const LEGENDS: { value: Legend; label: string }[] = [
   { value: "auto", label: "Automatic" }, { value: "top", label: "Top" }, { value: "right", label: "Right" }, { value: "bottom", label: "Bottom" }, { value: "none", label: "None" },
 ];
+const WRITTEN_OPTIONS = [{ value: "percent", label: "%" }, { value: "number", label: "Number" }, { value: "both", label: "Both" }, { value: "none", label: "None" }] as const;
 /** So few names are all seen at once: nobody asks for the top of them. */
 const FEW = 6;
 
-/** What stands along each axis is called by where it is: a row chart lies on its side, a pie has none. */
-function axisNames(type: string): { names: string; numbers: string } {
-  if (type === "row") return { names: "Y axis", numbers: "X axis" };
-  if (isPie(type) || type === "funnel") return { names: type === "funnel" ? "Steps" : "Slices", numbers: "Number" };
-  return { names: "X axis", numbers: "Y axis" };
+/** What stands along each axis is called by where it is: a row chart lies on its side, a pie has none. `drawn`: what the numbers are
+ *  written on. */
+function axisNames(type: string): { names: string; numbers: string; drawn: string } {
+  if (type === "row") return { names: "Y axis", numbers: "X axis", drawn: "bars" };
+  if (type === "funnel") return { names: "Steps", numbers: "Number", drawn: "steps" };
+  if (isPie(type)) return { names: "Slices", numbers: "Number", drawn: "slices" };
+  return { names: "X axis", numbers: "Y axis", drawn: "bars" };
 }
 
 /** What is written along an axis. `automatic`: what stands there while nobody says anything. */
@@ -113,22 +116,27 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
   const title = <TitleSetting config={config} onChange={onChange} />;
   if (!hasSettings("chart", config, facts)) return <div id="configPanel-chart" className="space-y-1.5">{grid}{title}</div>;
 
-  const [x, split, numbers] = [xOf(map), splitOf(map), numbersOf(map)];
-  const [isSeveral, hasPoints, called] = [numbers.length > 1, isPoints(type), axisNames(type)];
+  // The parts of a pie, a waterfall and a funnel are those of one number, and have their own colors.
+  const [isParts, hasPoints, called] = [hasParts(type), isPoints(type), axisNames(type)];
+  const [x, split, numbers] = [xOf(map), isParts || type === "boxplot" ? undefined : splitOf(map), isParts ? numbersOf(map).slice(0, 1) : numbersOf(map)];
+  const isSeveral = numbers.length > 1;
   const free = facts.numbers.filter((c) => c.columnName !== x && !numbers.includes(c.columnName));
 
   // Rows named by two columns need both, one along the axis and one as colors. Where the first one names every row by itself
   // (a product's number and its name), colors are a choice.
-  const canSplit = !hasPoints && facts.dims.length > 1 && !isSeveral;
-  const isSplitFree = facts.rowCount !== undefined && x !== undefined && facts.cardinality[x] === facts.rowCount;
+  const colors = hasPoints ? facts.dims.filter((c) => colorColumns(facts).includes(c.columnName)) : facts.dims;
+  const canSplit = !isSeveral && (hasPoints ? colors.length > 0 : isNamed(type) && colors.length > 1);
+  const isSplitFree = hasPoints || (facts.rowCount !== undefined && x !== undefined && facts.cardinality[x] === facts.rowCount);
+  const names = type === "boxplot" ? facts.dims.filter((c) => namesOfBoxes(facts).includes(c.columnName)) : facts.dims;
   const setSplit = (column: string | undefined) => write(withColumns(map, column !== undefined && column === x ? split : x, column));
 
   // Time has one order, and nobody looks for the ten largest months.
-  const isTime = x !== undefined && isNamed(type) && datesOf(facts).includes(x);
+  const isTime = x !== undefined && !isPie(type) && datesOf(facts).includes(x);
   const many = x === undefined ? 0 : facts.cardinality[x] ?? 0;
   const hasOrder = canSort(type) && !isTime && many > 1;
   // A question without an order gives its rows in another one each time: the first ones of a long list would be others at every look.
-  const orders = facts.isSorted || many <= TOP_N || map.sort === undefined ? ORDERS : ORDERS.filter((o) => o.value !== "");
+  // The smallest first says nothing of a whole or of what is left step by step.
+  const orders = ORDERS.filter((o) => (o.value !== "" || facts.isSorted || many <= TOP_N || map.sort === undefined) && (o.value !== "smallest" || !hasShares(type)));
   const isAutomaticTop = isPickedFromData(config, "chartTopN");
   const isCut = map.topN !== undefined && many > map.topN + 1;
 
@@ -152,7 +160,8 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
 
   // Without a format every line is written as its own column says (`<rb-chart>`): the money among them is what a currency is for.
   const valuesOf = (field: string) => facts.rows.map((r) => r[field]);
-  const kinds = numbers.map((field) => formatOfColumn(field, valuesOf(field)));
+  const written = [...numbers, ...(hasPoints ? [x, map.bubbleSizeField] : [])].filter((field): field is string => field !== undefined);
+  const kinds = written.map((field) => formatOfColumn(field, valuesOf(field)));
   const picked: NumberFormat = isPickedFromData(config, "dslFormat") ? { format: map.format } : {};
   const automatic: NumberFormat = { ...(kinds.find((k) => k.format === "currency") ?? kinds[0]), ...picked };
   const setNumbers = (change: NumberFormat) => {
@@ -161,12 +170,22 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
     write(next);
   };
 
+  // A pie that says shares alone has its numbers in the tooltips only: how those are written is a second thought.
+  const numberFormat = (
+    <NumberFormatSetting name="Chart" how={{ ...map, format: isPickedFromData(config, "dslFormat") ? undefined : map.format }}
+      numbers={(map.format ? numbers : written).flatMap(valuesOf)} automatic={automatic} isMixed={kinds.some((k) => k.format !== automatic.format)} onChange={setNumbers} />
+  );
+  const isWritten = !hasShares(type) || writtenOf(map) === "number" || writtenOf(map) === "both";
+  const ownNumberFormat = [picked.format ? undefined : map.format, isPickedFromData(config, "dslCurrency") ? undefined : map.currency, map.decimals, map.compact];
+
   const more = [
+    ...(isWritten ? [] : ownNumberFormat),
     ...(axes ? [axisTitleOf(map, axes.names), axisTitleOf(map, axes.values), axisTitleOf(map, second), axisMin, axisMax] : []),
     ...(hasOwnNames && split === undefined ? seriesOf(map).map((d) => d.label) : []), isSeveral && hasStack && stacking !== "off" ? stacking : undefined,
-    map.goal, isPickedFromData(config, "chartGoal") ? undefined : map.goalField, legendOf(map) === "auto" ? undefined : legendOf(map), map.clicksFilter || undefined,
+    map.goal, isPickedFromData(config, "chartGoal") ? undefined : map.goalField, map.total, map.trendLine || undefined, legendOf(map) === "auto" ? undefined : legendOf(map), map.clicksFilter || undefined,
   ].filter((v) => v !== undefined && v !== "").length;
 
+  const colorsBy = <ColumnSetting id="selectChartXAxis-1" label="Colors by" value={split} columns={colors} none={isSplitFree ? "Nothing" : undefined} onChange={setSplit} />;
   // The parts of one number are often put on each other, several numbers seldom: revenue and cost add up to nothing.
   const stacked = (
     <ButtonsSetting id="btnChartStacked" label="Stacked" value={stacking} options={isBelowZero && stacking !== "percent" ? STACK_OPTIONS.slice(0, 2) : STACK_OPTIONS}
@@ -176,16 +195,14 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
   return (
     <div id="configPanel-chart" className="space-y-1.5">
       {grid}
-      <ColumnSetting id="selectChartXAxis-0" label={called.names} value={x} columns={hasPoints ? facts.numbers : facts.dims} onChange={(column) => write(withXColumn(map, column))}
-        others={hasPoints ? [] : facts.numbers.filter((c) => c.columnName === x || !numbers.includes(c.columnName))} />
-      {canSplit && (
-        <ColumnSetting id="selectChartXAxis-1" label="Colors by" value={split} columns={facts.dims} none={isSplitFree ? "Nothing" : undefined} onChange={setSplit} />
-      )}
+      <ColumnSetting id="selectChartXAxis-0" label={called.names} value={x} columns={hasPoints ? facts.numbers : names} onChange={(column) => write(withXColumn(map, column))}
+        others={hasPoints || type === "boxplot" ? [] : facts.numbers.filter((c) => c.columnName === x || !numbers.includes(c.columnName))} />
+      {canSplit && !hasPoints && colorsBy}
       {numbers.map((field, i) => (
-        <SeriesSetting key={`${i}-${field}`} map={map} at={i} columns={facts.numbers.filter((c) => hasPoints || c.columnName !== x)} label={called.numbers} isApart={isApart} onChange={write}
+        <SeriesSetting key={`${i}-${field}`} map={map} at={i} columns={facts.numbers.filter((c) => (hasPoints || c.columnName !== x) && (c.columnName === field || whatNumberLacks(type as ChartKind, facts, c.columnName) === null))} label={called.numbers} isApart={isApart} onChange={write}
           onRight={(columns) => (columns.length > 0 ? write(withRight(map, columns)) : writeNone("chartRight", withRight(map, [])))} />
       ))}
-      {free.length > 0 && !hasPoints && !split && numbers.length > 0 && (
+      {free.length > 0 && isNamed(type) && !split && numbers.length > 0 && (
         <button id="btnAddChartYAxis" type="button" onClick={() => write(withNumbers(map, [...numbers, free[0].columnName]))}
           className="ml-[6.5rem] block text-[11px] text-base-content/60 hover:text-base-content">
           + Another number
@@ -195,6 +212,7 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
         <ColumnSetting id="selectChartBubbleSize" label="Bubble size" value={map.bubbleSizeField} columns={facts.numbers}
           onChange={(v) => { if (v) write(withKey(map, "bubbleSizeField", v)); }} />
       )}
+      {canSplit && hasPoints && colorsBy}
 
       {title}
       {hasOrder && (
@@ -206,27 +224,37 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
           unit={`of ${many.toLocaleString("en-US")}`} rules={{ whole: true, atLeast: 1 }}
           onChange={(v) => { const next = withKey(map, "topN", v); if (v === undefined) onChange(pickedAgain({ ...config, dslConfig: next }, "chartTopN")); else write(next); }} />
       )}
-      {hasOrder && (map.others === true || (isCut && numbers.every(addsUp))) && (
+      {hasOrder && isNamed(type) && (map.others === true || (isCut && numbers.every(addsUp))) && (
         <SwitchSetting id="chkChartOthers" label="Add up the rest as Other" value={map.others === true} onChange={(on) => write(withKey(map, "others", on || undefined))} />
       )}
       {hasStack && split !== undefined && stacked}
-      <NumberFormatSetting name="Chart" how={{ ...map, format: isPickedFromData(config, "dslFormat") ? undefined : map.format }}
-        numbers={numbers.flatMap(valuesOf)} automatic={automatic} isMixed={kinds.some((k) => k.format !== automatic.format)} onChange={setNumbers} />
-      <SwatchesSetting id="btnChartPalette" label="Colors" value={map.palette ?? "default"} sets={PALETTES}
-        onChange={(id) => write(withKey(map, "palette", id === "default" ? undefined : id))} />
-      <SwitchSetting id="chkChartLabels" label="Write the numbers on the chart" value={map.valueLabels === true}
-        onChange={(on) => write(withKey(map, "valueLabels", on || undefined))} />
+      {!hasShares(type) && numberFormat}
+      {/* The colors of a waterfall say up and down. */}
+      {type !== "waterfall" && (
+        <SwatchesSetting id="btnChartPalette" label="Colors" value={map.palette ?? "default"} sets={PALETTES}
+          onChange={(id) => write(withKey(map, "palette", id === "default" ? undefined : id))} />
+      )}
+      {hasShares(type) ? (
+        <>
+          <ButtonsSetting id="btnChartLabels" label={`On the ${called.drawn}`} value={writtenOf(map)} options={WRITTEN_OPTIONS} onChange={(v) => write(withWritten(map, v))} />
+          {isWritten && numberFormat}
+        </>
+      ) : (!hasPoints || facts.dims.length > 0) && type !== "boxplot" && (
+        <SwitchSetting id="chkChartLabels" label={`Write the ${hasPoints ? "names" : "numbers"} on the chart`} value={writtenOf(map) !== "none"}
+          onChange={(on) => { const next = withWritten(map, on ? "number" : "none"); if (on || !hasPoints) write(next); else writeNone("chartLabels", next); }} />
+      )}
 
       <MoreSettings config={config} onChange={onChange} changed={more} isNamedByData>
-        {split === undefined && numbers.map((field, i) => (
+        {!isWritten && numberFormat}
+        {split === undefined && !isParts && numbers.map((field, i) => (
           <TextSetting key={field} id={`inputChartSeriesLabel-${i}`} label={`Name of ${titleOf(field)}`} value={hasOwnNames ? seriesOf(map)[i].label ?? "" : ""} placeholder={titleOf(field)}
             onChange={(v) => write(withSeriesKey(map, i, "label", v))} />
         ))}
         {hasStack && split === undefined && stacked}
         {axes && (
           <>
-            <AxisTitle id="inputChartXTitle" label="X axis title" axis="x" automatic={axes.values === "x" ? saidByLeft : ""} map={map} onChange={write} />
-            <AxisTitle id="inputChartYTitle" label="Y axis title" axis="y" automatic={axes.values === "y" ? saidByLeft : ""} map={map} onChange={write} />
+            <AxisTitle id="inputChartXTitle" label="X axis title" axis="x" automatic={hasPoints && x !== undefined ? titleOf(x) : axes.values === "x" ? saidByLeft : ""} map={map} onChange={write} />
+            <AxisTitle id="inputChartYTitle" label="Y axis title" axis="y" automatic={hasPoints ? numbers.map(nameOf).join(", ") : axes.values === "y" ? saidByLeft : ""} map={map} onChange={write} />
             {right.length > 0 && (
               <AxisTitle id="inputChartRightTitle" label={type === "row" ? "Top axis title" : "Right axis title"} axis={second} automatic={saidByRight} map={map} onChange={write} />
             )}
@@ -246,6 +274,12 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
         )}
         {hasGoal && !map.goalField && (
           <AmountSetting id="inputChartGoal" label="Goal" format={map.format ?? kinds[0]?.format} value={map.goal} placeholder="none" onChange={(v) => write(withKey(map, "goal", v))} />
+        )}
+        {type === "waterfall" && (
+          <SwitchSetting id="chkChartTotal" label="A bar for the total at the end" value={map.total !== false} onChange={(on) => write(withKey(map, "total", on ? undefined : false))} />
+        )}
+        {hasPoints && (
+          <SwitchSetting id="chkChartTrend" label="A line for the trend" value={map.trendLine === true} onChange={(on) => write(withKey(map, "trendLine", on || undefined))} />
         )}
         {hasLegend && <ListSetting id="selectChartLegend" label="Legend" value={legendOf(map)} options={LEGENDS} onChange={(v) => write(withLegend(map, v as Legend))} />}
         {/* The widget's one interaction setting: its clicks make a selection, exactly as a slicer's do (`slicer-filters.ts`).

@@ -152,7 +152,8 @@ export interface VisualQuery {
   /** The limit bound to a dashboard filter (#12): its id, e.g. `topN` for a "How many" select.
    *  While set, the SQL limits to `${topN}` and `limit` waits for it to be unbound. */
   limitParam?: string;
-  limit: number;
+  /** How many rows at most, when a person says so (0: all). Else the question says it (`rowLimitOf`). */
+  limit?: number;
   // For kind === "cube" — the cube's own selection, kept beside the table query's steps because
   // a cube widget has no columns, filters or sort of its own: the field tree holds all of it.
   // Absent on every canvas saved before this existed, which therefore reopens with an empty tree
@@ -524,7 +525,6 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
           summarize: [],
           groupBy: [],
           sort: [],
-          limit: 500,
         },
       },
       // It starts as a table.
@@ -561,7 +561,6 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
           summarize: [],
           groupBy: [],
           sort: [],
-          limit: 500,
         },
       },
       // It starts as a pivot.

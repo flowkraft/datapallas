@@ -6,7 +6,7 @@ import type { TimeBucket, VisualQuery, WidgetDisplayConfig, WidgetType } from "@
 import type { ColumnSchema, TableSchema } from "@/lib/explore-data/types";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 import {
-  bestChart, bestType, CHART_KINDS, DATA_TYPES, misfitOf, needsQuestion, whatChartLacks, whatItLacks,
+  bestChart, bestType, CHART_KINDS, DATA_TYPES, drawsRows, misfitOf, namesOfBoxes, needsQuestion, numbersFor, whatChartLacks, whatItLacks,
 } from "@/lib/explore-data/smart-defaults";
 import { hasSettings, pickedAgain, problemOf, settingsForType, settle } from "@/lib/explore-data/widget-settings";
 import { answer, asked, bySql, fitting, fittingCharts, opened, rowsFor } from "./helpers/data-of";
@@ -123,9 +123,27 @@ describe("WHAT FITS — every type in every state", () => {
     expect(needs(DATA["a number per country and month"], "map")).toEqual(["one row per place"]);
     expect(needs(DATA["the rows of a list of names"], "trend", "sankey")).toEqual(["a date", "two names, from and to"]);
     expect(CHART_KINDS.map((kind) => whatChartLacks(kind, byRegionAndCategory)).filter(Boolean)).toEqual([
-      "a name or a date, and two numbers", "two numbers, and many rows", "three numbers, and many rows", "one name, not two",
+      "a name or a date, and two numbers", "two numbers, and many rows", "three numbers, and many rows", "a name with 5 rows or more, and a number",
     ]);
-    expect(whatChartLacks("boxplot", byRegion)).toBe("many rows per name, and a number");
+  });
+  it("a chart that shows the parts of something is offered only where the numbers are parts", () => {
+    const refused = (rows: Row[]) => Object.fromEntries(CHART_KINDS.flatMap((kind) => { const why = whatChartLacks(kind, sql(...rows)); return why && kind !== "boxplot" && kind !== "combo" && !kind.startsWith("s") && kind !== "bubble" ? [[kind, why]] : []; }));
+    const [adds, noLoss] = ["numbers that add up, as amounts and counts do", "numbers of zero and more"];
+    expect(refused([{ product: "a", revenue: 5 }, { product: "b", revenue: 7 }])).toEqual({});
+    expect(refused([{ product: "a", profit: 5 }, { product: "b", profit: -7 }])).toEqual({ pie: noLoss, doughnut: noLoss, funnel: noLoss });
+    expect(refused([{ product: "a", avg_price: 5 }, { product: "b", avg_price: 7 }])).toEqual({ pie: adds, doughnut: adds, waterfall: adds });
+    expect(refused([{ product: "a", change: 5 }, { product: "b", change: 7 }])).withContext("a change is a step").toEqual({ pie: adds, doughnut: adds });
+  });
+  it("one that has a number it cannot show says so, and one that fits is there to pick", () => {
+    const facts = sql({ product: "a", revenue: 5, profit: 2 }, { product: "b", revenue: 7, profit: -1 });
+    expect([numbersFor("pie", facts), numbersFor("waterfall", facts), numbersFor("bar", facts)]).toEqual([["revenue"], ["revenue", "profit"], ["revenue", "profit"]]);
+    const pie = { dslConfig: { type: "pie", data: { labelField: "product", datasets: [{ field: "profit" }] } } } as WidgetDisplayConfig;
+    expect(misfitOf("chart", pie, facts)?.says).toBe("A pie chart needs numbers of zero and more.");
+  });
+  it("a box is made of five rows or more", () => {
+    const people = (each: number) => sql(...["junior", "senior"].flatMap((level) => Array.from({ length: each }, (_, i) => ({ level, name: `${level} ${i}`, salary: 100 + i }))));
+    expect([whatChartLacks("boxplot", people(4)), whatChartLacks("boxplot", people(5))]).toEqual(["a name with 5 rows or more, and a number", null]);
+    expect(namesOfBoxes(people(5))).withContext("not one box for each person").toEqual(["level"]);
   });
 });
 
@@ -256,5 +274,9 @@ describe("WHAT FITS — the rows of a table have no answer yet", () => {
   it("bars count the rows by a name; a second number is there for a combo chart when the table has one", () => {
     expect(fittingCharts(raw)).toEqual([...CHART_KINDS]);
     expect(whatChartLacks("combo", DATA["the rows of a list of names"])).toBe("a name or a date, and two numbers");
+  });
+  it("only what draws the rows themselves needs all of them", () => {
+    expect(CHART_KINDS.filter((kind) => drawsRows("chart", chart(kind)))).toEqual(["scatter", "bubble", "boxplot"]);
+    expect(DATA_TYPES.filter((type) => drawsRows(type, {}))).toEqual(["pivot", "map"]);
   });
 });

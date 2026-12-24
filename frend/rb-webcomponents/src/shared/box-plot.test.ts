@@ -4,7 +4,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { boxPlotFromDrawn, boxPlotFromRows, boxTooltipLines } from './box-plot.ts';
+import { boxPlotFromDrawn, boxPlotFromRows, boxTooltipLines, medianOf } from './box-plot.ts';
 
 const rows = [
   { carrier: 'UPS', delivery_days: 2 },
@@ -16,10 +16,18 @@ const rows = [
 
 describe('box plot data', () => {
   test('rows: one box per category, every value of it, an empty cell left out', () => {
-    assert.deepEqual(boxPlotFromRows(rows, 'carrier', 'delivery_days'), {
+    assert.deepEqual(boxPlotFromRows(rows, 'carrier', [{ field: 'delivery_days' }]), {
       labels: ['UPS', 'DHL'],
-      datasets: [{ label: 'delivery_days', data: [[2, 4], [5, 7]] }],
+      datasets: [{ field: 'delivery_days', label: 'Delivery days', data: [[2, 4], [5, 7]] }],
     });
+  });
+
+  test('a category without a value has no box', () => {
+    assert.deepEqual(boxPlotFromRows([...rows, { carrier: 'GLS', delivery_days: null }], 'carrier', [{ field: 'delivery_days' }]).labels, ['UPS', 'DHL']);
+  });
+
+  test('the middle of its numbers', () => {
+    assert.deepEqual([medianOf([9, 1, 5]), medianOf([4, 1, 2, 3]), medianOf([])], [5, 2.5, null]);
   });
 
   test('drawn data with one point per row gives the same boxes as the rows', () => {
@@ -28,7 +36,7 @@ describe('box plot data', () => {
       labels: rows.map((r) => r.carrier),
       datasets: [{ label: 'delivery_days', data: rows.map((r) => r.delivery_days) }],
     };
-    assert.deepEqual(boxPlotFromDrawn(drawn), boxPlotFromRows(rows, 'carrier', 'delivery_days'));
+    assert.deepEqual(boxPlotFromDrawn(drawn).datasets[0].data, boxPlotFromRows(rows, 'carrier', [{ field: 'delivery_days' }]).datasets[0].data);
   });
 
   test('drawn points that are lists already give all their values', () => {
@@ -39,7 +47,7 @@ describe('box plot data', () => {
   test('nothing drawn is no box, not an error', () => {
     assert.deepEqual(boxPlotFromDrawn({ labels: [], datasets: [] }), { labels: [], datasets: [] });
     assert.deepEqual(boxPlotFromDrawn(undefined), { labels: [], datasets: [] });
-    assert.deepEqual(boxPlotFromRows([], 'x', 'y').labels, []);
+    assert.deepEqual(boxPlotFromRows([], 'x', [{ field: 'y' }]).labels, []);
   });
 });
 

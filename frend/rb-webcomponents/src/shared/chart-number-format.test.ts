@@ -138,16 +138,13 @@ describe('a chart that says nothing', () => {
     assert.equal(tick(config, 'y', 20), '$20');
   });
 
-  test('what the bars of a waterfall stand on says nothing, and neither does a series with nothing there', () => {
-    const config = chart('bar', [
-      { label: 'floor', data: [0, 40], backgroundColor: 'rgba(0,0,0,0)' },
-      { label: 'Amount', field: 'amount', data: [40, 10] },
-    ]);
+  test('a step of a waterfall says what it stands for, and a series with nothing there says nothing', () => {
+    const config = chart('bar', [{ label: 'Amount', field: 'amount', data: [[0, 40], [40, 30]], rbAmounts: [40, -10] }]);
     applyNumberFormat(config);
     assert.equal(tick(config, 'y', 40), '$40');
+    assert.equal(says(config, 0, [40, 30] as any, { dataIndex: 1 }), 'Amount: -$10.00');
     const { filter } = config.options.plugins.tooltip;
-    assert.deepEqual(config.data.datasets.map((dataset: any) => filter({ dataset, raw: 40 })), [false, true]);
-    assert.equal(filter({ dataset: config.data.datasets[1], raw: null }), false);
+    assert.deepEqual([40, null].map((raw) => filter({ dataset: config.data.datasets[0], raw })), [true, false]);
   });
 
   test('a scatter point says its value up the chart, and a box plot its figures', () => {

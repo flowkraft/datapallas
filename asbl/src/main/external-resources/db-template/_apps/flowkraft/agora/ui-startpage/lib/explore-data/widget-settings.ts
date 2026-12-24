@@ -13,10 +13,10 @@ import type { ColumnSchema } from "./types";
 import type { WidgetFacts } from "./widget-data";
 import {
   autoPivotLayout, bestChart, type ChartKind, colorColumns, datesOf, endsOf, isCountry, isIdColumn, isLatitude, isLongitude, isState, misfitOf,
-  needsQuestion, SANKEY_MAX_TARGET_CARDINALITY, whatItLacks, type Misfit,
+  namesOfBoxes, needsQuestion, SANKEY_MAX_TARGET_CARDINALITY, whatItLacks, whatNumberLacks, type Misfit,
 } from "./smart-defaults";
 import {
-  actualNumbers, addsUp, axisEndOf, canSort, canStack, type ChartMap, type ChartSeries, endsOfNumbers, innerTitleOf, isInOrder, isNamed, isPie, isPoints,
+  actualNumbers, addsUp, axisEndOf, canSort, canStack, type ChartMap, type ChartSeries, endsOfNumbers, hasParts, innerTitleOf, isInOrder, isNamed, isPie, isPoints,
   numbersOf, onAnotherScale, optionAt, rightOf, saidAbout, seriesOf, stackingOf, titleOfChart, withColumns, withKey, withoutSaid, withRight, withSeries,
   withSeriesKey, withType, xOf,
 } from "./chart-settings";
@@ -66,6 +66,7 @@ const CHART_PARTS: Record<string, (map: ChartMap) => unknown> = {
   chartStacked: (map) => map.stacked ?? optionAt(map, "scales", "y", "stacked") ?? optionAt(map, "scales", "x", "stacked"),
   chartGoal: (map) => map.goalField,
   bubbleSize: (map) => map.bubbleSizeField,
+  chartLabels: (map) => map.valueLabels,
 };
 /** The same for every type that keeps its settings in a `dslConfig`. */
 const DSL_PARTS: Record<string, (dsl: Dsl) => unknown> = {
@@ -366,6 +367,8 @@ const settleTable: Settle = (config, facts, _picker, currency) => {
 
 /** More bars than this nobody reads: the first ones of their order are drawn, and the chart says of how many. */
 export const TOP_N = 20;
+/** More slices than this are thin ones, and more colors than the chart has. */
+const SLICES = 7;
 /** As many still fit beside each other, thin as they are. */
 const READABLE = 50;
 
@@ -396,10 +399,16 @@ const settleChart: Settle = (config, facts, picker, currency) => {
   const hasPoints = isPoints(type);
   const others = namesOf(facts.columns).filter((n) => !dims.includes(n) && !numbers.includes(n));
   const names = namesOfChart(facts);
-  const xFits = hasPoints ? numbers : dims.length > 0 ? names : others.length > 0 ? others : numbers.slice(0, numbers.length > 1 ? 1 : 0);
+  const boxes = type === "boxplot" ? namesOfBoxes(facts) : [];
+  const xFits = boxes.length > 0 ? boxes : hasPoints ? numbers : dims.length > 0 ? names : others.length > 0 ? others : numbers.slice(0, numbers.length > 1 ? 1 : 0);
   const ownX = personsOwn(config, "chartX") as string | undefined;
-  const ownXFits = ownX !== undefined && !(hasPoints && picker.has(ownX) && !numbers.includes(ownX));
-  const ownNumbers = personsOwn(config, "chartY") !== undefined ? seriesOf(map) : [];
+  const canStand = (name: string) => !picker.has(name) || (hasPoints ? numbers.includes(name) : boxes.length === 0 || boxes.includes(name));
+  const ownXFits = ownX !== undefined && canStand(ownX);
+  // A pie has room for one number, and not for every one: the first that can be cut into parts. The others stay behind it.
+  const canBe = (field: string) => !picker.has(field) || whatNumberLacks(type, facts, field) === null;
+  const picked = personsOwn(config, "chartY") !== undefined ? seriesOf(map) : [];
+  const ownNumbers = !hasParts(type) || picked.length === 0 || canBe(picked[0].field) ? picked
+    : picked.some((d) => canBe(d.field)) ? [...picked.filter((d) => canBe(d.field)), ...picked.filter((d) => !canBe(d.field))] : [];
   const x = picker.pick(ownXFits ? ownX : undefined, xFits, hasPoints ? { taken: ownNumbers.map((d) => d.field) } : {});
 
   // The numbers the person chose, each one with its name, its color and its axis. A line written in code without a column
@@ -419,7 +428,7 @@ const settleChart: Settle = (config, facts, picker, currency) => {
   // Where X alone names every row (a product's number beside its name) there is nothing to split.
   const ownSeries = personsOwn(config, "chartSeries");
   const isNamedByX = x.value !== undefined && facts.rowCount !== undefined && facts.rowCount > 1 && facts.cardinality[x.value] === facts.rowCount;
-  const canSplit = !hasPoints && y.length <= 1 && !isNamedByX;
+  const canSplit = isNamed(type) && y.length <= 1 && !isNamedByX;
   const split = picker.has(ownSeries) ? { value: ownSeries as string, fromData: false }
     : { value: canSplit ? names.find((n) => n !== x.value) : undefined, fromData: true };
 
@@ -434,7 +443,8 @@ const settleChart: Settle = (config, facts, picker, currency) => {
 
   if (ownNumbers.length === 0) {
     const free = (hasPoints ? numbers : actual).filter((n) => n !== x.value);
-    y = (split.value !== undefined || hasPoints ? free.slice(0, 1) : free).map((field) => known.find((d) => d.field === field) ?? { field });
+    const fitting = free.filter(canBe);
+    y = (split.value !== undefined || !isNamed(type) ? (fitting.length > 0 ? fitting : free).slice(0, 1) : free).map((field) => known.find((d) => d.field === field) ?? { field });
   }
   map = withColumns(isCoded ? map : withSeries(map, y), x.value, split.value);
   mark(config, "chartX", x.fromData && x.value !== undefined);
@@ -454,7 +464,9 @@ const settleChart: Settle = (config, facts, picker, currency) => {
 
   const ownSize = personsOwn(config, "bubbleSize");
   if (ownSize === undefined || (type === "bubble" && !picker.has(ownSize))) {
-    const size = type === "bubble" ? numbers.find((n) => n !== x.value && !y.some((d) => d.field === n)) : undefined;
+    const sizes = type === "bubble" ? numbers.filter((n) => n !== x.value && !y.some((d) => d.field === n)) : [];
+    // Nothing is smaller than nothing: a number that goes below zero is no size.
+    const size = sizes.find((n) => (endsOfNumbers(facts, [n])?.min ?? 0) >= 0) ?? sizes[0];
     map = withKey(map, "bubbleSizeField", size);
     mark(config, "bubbleSize", size !== undefined);
   }
@@ -464,8 +476,11 @@ const settleChart: Settle = (config, facts, picker, currency) => {
   const said = y.map((d) => saidOf(config, d.field));
   const agreed = <K extends keyof CellFormat>(key: K) => (said.every((s) => s[key] === said[0][key]) ? said[0]?.[key] : undefined);
   suggest(config, dsl, "dslFormat", "format", agreed("format"));
-  const isMoney = dsl.format ? dsl.format === "currency" : y.some((d) => kindOfName(d.field) === "currency");
-  const isInCurrency = y.some((d) => currencyOfName(d.field) !== undefined);
+  const isNamedMoney = (column: string | undefined) => column !== undefined && kindOfName(column) === "currency";
+  // The other numbers of a point are always written as their own columns say.
+  const beside = isPoints(type) ? [xOf(map), map.bubbleSizeField] : [];
+  const isMoney = (dsl.format ? dsl.format === "currency" : y.some((d) => isNamedMoney(d.field))) || beside.some(isNamedMoney);
+  const isInCurrency = [...y.map((d) => d.field), ...beside].some((column) => column !== undefined && currencyOfName(column) !== undefined);
   suggest(config, dsl, "dslCurrency", "currency", isMoney && !isInCurrency ? agreed("currency") ?? currency ?? dsl.currency : undefined);
   config.dslConfig = dsl;
 
@@ -488,11 +503,13 @@ function settleLook(config: Settings, facts: WidgetFacts, chart: ChartMap): void
   };
 
   const inOrder = x !== undefined && isInOrder(facts, x);
-  settle("chartSort", !canSort(type) || x === undefined || facts.isSorted ? undefined : inOrder && !isPie(type) ? "name" : "largest",
+  // The slices of a pie are too many long before the bars are, and those it shows are the largest.
+  const isCutPie = isPie(type) && x !== undefined && facts.cardinality[x] > SLICES + 1;
+  settle("chartSort", !canSort(type) || x === undefined || (facts.isSorted && !isCutPie) ? undefined : inOrder && !isPie(type) ? "name" : "largest",
     (sort) => withKey(map, "sort", sort));
   // The first 20 of a question that has an order of its own may be no top of anything: it is cut where nobody could read it.
-  const isLong = isNamed(type) && x !== undefined && !inOrder && facts.cardinality[x] > (facts.isSorted ? READABLE : TOP_N);
-  settle("chartTopN", isLong ? TOP_N : undefined, (n) => withKey(map, "topN", n));
+  const isLong = canSort(type) && !isPie(type) && x !== undefined && !inOrder && facts.cardinality[x] > (facts.isSorted ? READABLE : TOP_N);
+  settle("chartTopN", isCutPie ? SLICES : isLong ? TOP_N : undefined, (n) => withKey(map, "topN", n));
 
   // The parts of one number add up to something. Two numbers seldom do (revenue and cost), averages never, and what is below zero
   // stands on nothing.
@@ -503,6 +520,10 @@ function settleLook(config: Settings, facts: WidgetFacts, chart: ChartMap): void
   // Two numbers of different kinds, or one a hundred times the other: each has its own axis.
   const isTogether = !isNamed(type) || isSplit || (canStack(type) && stackingOf(map) !== "off");
   settle("chartRight", isTogether ? undefined : orNone(onAnotherScale(facts, numbers)), (right) => withRight(map, right ?? []));
+
+  // A handful of points are looked at one by one, and there is room for their names.
+  const hasNames = facts.dims.some((c) => c.columnName !== map.data?.seriesField && facts.cardinality[c.columnName] === facts.rowCount);
+  settle("chartLabels", isPoints(type) && hasNames && (facts.rowCount ?? 0) <= TOP_N ? true : undefined, (on) => withKey(map, "valueLabels", on));
   config.dslConfig = map;
 }
 

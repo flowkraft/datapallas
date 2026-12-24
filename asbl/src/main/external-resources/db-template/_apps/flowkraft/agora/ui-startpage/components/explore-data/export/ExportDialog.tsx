@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { persistedStateOf, tableOf, useCanvasStore } from "@/lib/stores/canvas-store";
 import { usePublishStatusStore, publishSignature, rememberPublished } from "@/lib/stores/publish-status-store";
+import { drawsRows } from "@/lib/explore-data/smart-defaults";
 import { columnKindsOf, extractParamTypes, sqlForDataSource } from "@/lib/explore-data/sql-builder";
 import { cubeSqlAnswered, ensureDataTodayLoaded, getConnectionType, getDataToday, updateCanvas } from "@/lib/rb-api";
 import { saveDashboardToDataPallas } from "@/lib/rb-api";
@@ -60,15 +61,14 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
       if (hasExplicitSql || alreadyPersisted) return w;
       // The columns of the table give the literal kinds. This is a fallback path: a widget the builder has already touched
       // arrives with generatedSql and returns above.
-      const built = sqlForDataSource(
-        ds,
+      const built = sqlForDataSource(ds, {
         connectionType,
-        columnKindsOf(tableOf(canvas, ds)?.columns ?? w.columns),
+        columnKinds: columnKindsOf(tableOf(canvas, ds)?.columns ?? w.columns),
         // A Date parameter a filter is bound to means the whole day it names (F8).
-        extractParamTypes(canvas.parametersConfig?.parameters),
-        undefined,
-        getDataToday(canvas.connectionId),
-      );
+        paramTypes: extractParamTypes(canvas.parametersConfig?.parameters),
+        today: getDataToday(canvas.connectionId),
+        drawsRows: drawsRows(w.type, w.displayConfig),
+      });
       return built ? { ...w, dataSource: { ...ds, generatedSql: built } } : w;
     });
     const persistedState = persistedStateOf(patchedWidgets, canvas.parametersConfig, canvas.dashboardSettings);

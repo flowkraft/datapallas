@@ -37,7 +37,9 @@ export type ChartDslOptions = {
   /** On top of each other, or each as its share of the whole. */
   stacked?: boolean | "percent";
   /** The numbers written on the chart. */
-  valueLabels?: boolean;
+  valueLabels?: boolean | "percent" | "both";
+  total?: boolean | string;
+  trendLine?: boolean;
   /** The number to reach, or the column with one for each name, drawn as a line; `goalLabel`: what it is called. */
   goal?: number;
   goalField?: string;

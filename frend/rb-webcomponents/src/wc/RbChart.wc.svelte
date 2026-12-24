@@ -73,6 +73,8 @@
   let chart: any = null;
   /** What is not drawn and why, under the chart. */
   let note = '';
+  /** Why there is no drawing, in its place. */
+  let problem = '';
   const dispatch = createEventDispatcher();
 
   /** The settings the chart came with; what the element says itself stands over them. */
@@ -210,6 +212,7 @@
       const { config } = built;
       if (!responsive) config.options.responsive = false;
       note = built.note ?? '';
+      problem = built.problem ?? '';
       if (chart && (chart.config.type !== config.type || chart.config.options.indexAxis !== config.options.indexAxis)) destroyChart();
       if (chart) {
         chart.data = config.data;
@@ -234,13 +237,17 @@
 
   function onClick(event: MouseEvent) {
     const point = chart && pointAt(event);
-    // "Other" (#29) is many values at once: a click on it selects and opens nothing.
-    if (!point || chart.data.rbOtherIndex === point.index) return;
-    dispatch('chartClick', { event, datasetIndex: point.datasetIndex, index: point.index, element: point });
-    if (!clicks || !clickedField) return;
-    // The label of the bar, as a selection of its field. A selection of nothing would take every row away.
-    const value = String(chart.data.labels?.[point.index] ?? '');
-    if (value) dispatch(CROSS_FILTER_EVENT, { field: clickedField, value });
+    const { data: drawnData } = chart ?? {};
+    // "Other" (#29) is many values at once, and a total is all of them: a click on it selects and opens nothing.
+    if (!point || drawnData.rbOtherIndex === point.index || drawnData.rbTotalIndex === point.index) return;
+    // What the bar, the slice or the point is called.
+    const label = drawnData.datasets[point.datasetIndex]?.data?.[point.index]?.name ?? drawnData.labels?.[point.index];
+    dispatch('chartClick', { event, datasetIndex: point.datasetIndex, index: point.index, element: point, label });
+    const field = crossFilterField || drawnData.rbNamedBy || clickedField;
+    if (!clicks || !field) return;
+    // It is a selection of its field. A selection of nothing would take every row away.
+    const value = String(label ?? '');
+    if (value) dispatch(CROSS_FILTER_EVENT, { field, value });
   }
 
   function destroyChart() {
@@ -390,6 +397,22 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* In the place of the drawing: why there is none. */
+  .rb-chart-problem {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.45;
+    opacity: 0.8;
+  }
+  canvas.rb-chart-hidden {
+    visibility: hidden;
+  }
   .rb-chart-fill ~ .rb-chart-note {
     position: absolute;
     left: 4px;
@@ -453,7 +476,10 @@
     <div class="rb-chart-overlay"><div class="rb-chart-spinner"></div></div>
   {/if}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <canvas bind:this={canvas} id={componentId ? `chartCanvas-${componentId}` : undefined} class:rb-clickable={clicks} on:click={onClick}></canvas>
+  <canvas bind:this={canvas} id={componentId ? `chartCanvas-${componentId}` : undefined} class:rb-clickable={clicks} class:rb-chart-hidden={problem} on:click={onClick}></canvas>
+  {#if problem}
+    <div class="rb-chart-problem" id={componentId ? `widgetChartProblem-${componentId}` : undefined}>{problem}</div>
+  {/if}
 </div>
 {#if note && !selfFetchLoading && !error}
   <div class="rb-chart-note" id={componentId ? `widgetChartNote-${componentId}` : undefined}>{note}</div>

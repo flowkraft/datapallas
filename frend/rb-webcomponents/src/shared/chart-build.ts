@@ -7,18 +7,21 @@
  *
  * Pure, so `npm test` asks it directly - see chart-build.test.ts.
  */
-import { boxPlotFromDrawn, boxPlotFromRows, boxTooltipLines } from './box-plot.ts';
+import { boxPlotFromDrawn, boxTooltipLines } from './box-plot.ts';
 import { applyBubbleRoom, applyDateLabels, applyShareStackMax } from './chart-axes.ts';
 import { colorAt, seenThrough } from './chart-colors.ts';
 import { applyGoal, isGoal } from './chart-goal.ts';
 import { legendShown, readableLegend } from './chart-legend.ts';
 import { applyNumberFormat } from './chart-number-format.ts';
-import { chartRows, type DataSettings, type DrawnRows } from './chart-rows.ts';
+import { isSlices } from './chart-parts.ts';
+import { asPoints, isTrendLine } from './chart-points.ts';
+import { chartRows, OTHER_COLOR, type DataSettings, type DrawnRows } from './chart-rows.ts';
+import { asFunnel, asWaterfall } from './chart-steps.ts';
 import { nameForReader } from './column-titles.ts';
 import { numberFormatOf } from './number-settings.ts';
 import { writeNumber, type NumberFormat } from './number-format.ts';
 import { applyStackPercent, STACK_PERCENT_KEY } from './stack-percent.ts';
-import { VALUE_LABELS_PLUGIN_ID } from './value-labels.ts';
+import { VALUE_LABELS_PLUGIN_ID, type LabelText } from './value-labels.ts';
 
 type Dict = Record<string, any>;
 
@@ -28,11 +31,15 @@ export interface ChartSettings extends DataSettings, NumberFormat {
   palette?: string;
   /** Bars or areas on top of each other, or each of them as a share of its whole. An area chart is stacked unless this is false. */
   stacked?: boolean | 'percent';
-  /** Every number written on its bar, point or slice. */
-  valueLabels?: boolean;
+  /** Every number written on its bar or slice, and every name on its point. A pie has its shares there, a waterfall its numbers and
+   *  a funnel both, unless this says something else. */
+  valueLabels?: boolean | LabelText;
   goal?: number;
   goalLabel?: string;
-  bubbleSizeField?: string;
+  /** The bar at the end of a waterfall where all its steps end: its name, or false for none. */
+  total?: boolean | string;
+  /** The straight line through the points of a scatter or a bubble chart. */
+  trendLine?: boolean;
 }
 
 /** What a chart takes from the page it is on. */
@@ -54,7 +61,6 @@ export interface ChartHost {
 /** The rows of a query, or data somebody has already drawn. */
 export type ChartGiven = { rows: Record<string, unknown>[] } | { labels?: unknown[]; datasets?: any[] };
 
-const PIES = new Set(['pie', 'doughnut', 'polarArea']);
 const POINTS = new Set(['scatter', 'bubble']);
 /** A name along one axis and numbers along the other: the whole name answers when one points at it. */
 const NAMED = new Set(['bar', 'row', 'line', 'area', 'combo']);
@@ -75,7 +81,8 @@ export function merged(base: Dict, over: Dict): Dict {
   return out;
 }
 
-export function buildChart(settings: ChartSettings, given: ChartGiven, host: ChartHost): { config: Dict; note?: string } {
+/** `problem`: why there is nothing to draw, said to whoever looks at the chart. */
+export function buildChart(settings: ChartSettings, given: ChartGiven, host: ChartHost): { config: Dict; note?: string; problem?: string } {
   const rows = 'rows' in given ? given.rows : undefined;
   const drawn: DrawnRows = rows ? chartRows(settings, rows)
     : { labels: ((given as DrawnRows).labels ?? []) as string[], datasets: (given as DrawnRows).datasets ?? [] };
@@ -85,12 +92,13 @@ export function buildChart(settings: ChartSettings, given: ChartGiven, host: Cha
   const datasets = drawn.datasets.map((ds) => (isRow && ds.yAxisID === RIGHT_AXIS ? { ...ds, yAxisID: undefined, xAxisID: 'x1' } : { ...ds }));
 
   const options = merged(defaultsOf(type, isRow, datasets, settings, host), own);
-  if (PIES.has(type)) delete options.scales;
+  if (isSlices(type)) delete options.scales;
   if (settings.stacked === 'percent') options[STACK_PERCENT_KEY] = true;
-  if (settings.valueLabels) options.plugins = { ...options.plugins, [VALUE_LABELS_PLUGIN_ID]: { display: true } };
+  const text = labelsOf(settings, type);
+  if (text) options.plugins = { ...options.plugins, [VALUE_LABELS_PLUGIN_ID]: { display: true, text } };
 
   const data: Dict = { labels: drawn.labels, datasets, rbOtherIndex: drawn.otherIndex };
-  const config = asKind(type, { data, options }, settings, rows);
+  const config = asKind(type, { data, options }, settings, host, drawn);
   config.plugins = host.plugins ?? [];
 
   applyStackPercent(config);
@@ -103,7 +111,22 @@ export function buildChart(settings: ChartSettings, given: ChartGiven, host: Cha
   applyBubbleRoom(config);
   applyColors(config, type, host);
   applyLegend(config, host);
-  return { config, note: drawn.note };
+  return { config, note: drawn.note, problem: isSlices(type) ? noWhole(drawn, config) : undefined };
+}
+
+/** What is written on the drawing when nobody said: a pie is read by its shares, a funnel has no axis to read a number from, and a
+ *  step in the air stands on none. */
+const WRITTEN: Record<string, LabelText> = { pie: 'percent', doughnut: 'percent', polarArea: 'percent', funnel: 'both', waterfall: 'number' };
+const labelsOf = ({ valueLabels }: ChartSettings, type: string): LabelText | undefined =>
+  (valueLabels === true ? 'number' : valueLabels || (valueLabels === false ? undefined : WRITTEN[type]));
+
+/** A pie is a whole cut into its parts: no part is less than nothing, and nothing has no parts. */
+function noWhole({ labels }: DrawnRows, config: Dict): string | undefined {
+  const [first] = config.data.datasets;
+  const values: unknown[] = first?.data ?? [];
+  const at = values.findIndex((v) => typeof v === 'number' && v < 0);
+  if (at >= 0) return `A pie cannot show a number below zero: ${labels[at]} is ${writeNumber(values[at], numberFormatOf(first))}. A bar chart can.`;
+  return values.length > 0 && !values.some((v) => typeof v !== 'number' || v > 0) ? 'There is nothing to share out: every number is 0.' : undefined;
 }
 
 const numbersOf = ({ format, currency, decimals, compact }: ChartSettings): NumberFormat => ({ format, currency, decimals, compact });
@@ -114,14 +137,15 @@ function defaultsOf(type: string, isRow: boolean, datasets: any[], settings: Cha
   const options: Dict = { responsive: true, plugins: {} };
   if (host.fills) options.maintainAspectRatio = false;
   if (host.animates === false) options.animation = false;
-  if (PIES.has(type)) return options;
+  // The slices stand apart by a small gap, on a light page and on a dark one.
+  if (isSlices(type)) return { ...options, elements: { arc: { borderWidth: 0 } }, ...(type === 'polarArea' ? {} : { spacing: 2 }) };
   if (type === 'radar') return { ...options, scales: { r: {} } };
 
   const [names, values] = isRow ? ['y', 'x'] : ['x', 'y'];
   const stacked = settings.stacked ?? (type === 'area' ? true : undefined);
   const isStacked = stacked === undefined ? {} : { stacked: Boolean(stacked) };
   // Room for a number at the end of the longest bar.
-  const room = settings.valueLabels && !stacked ? { grace: '8%' } : {};
+  const room = labelsOf(settings, type) && !stacked ? { grace: '8%' } : {};
   options.scales = {
     [names]: { ...isStacked, grid: { display: POINTS.has(type) } },
     // Numbers are read lying flat, and a handful of them is enough. An area is as large as its number only from zero on, as a bar is.
@@ -150,15 +174,17 @@ function defaultsOf(type: string, isRow: boolean, datasets: any[], settings: Cha
 
 interface Built { data: Dict; options: Dict }
 
-function asKind(type: string, { data, options }: Built, settings: ChartSettings, rows?: Record<string, unknown>[]): Dict {
+function asKind(type: string, { data, options }: Built, settings: ChartSettings, host: ChartHost, drawn: DrawnRows): Dict {
+  const [color] = host.colors;
   switch (type) {
     case 'row': return { type: 'bar', data, options: { ...options, indexAxis: 'y' } };
     case 'area': return { type: 'line', data: { ...data, datasets: asAreas(data.datasets, options) }, options };
     case 'combo': return { type: 'bar', data: { ...data, datasets: asCombo(data.datasets) }, options };
-    case 'bubble': return { type, data: { ...data, datasets: asBubbles(data, settings, rows) }, options };
-    case 'boxplot': return asBoxPlot({ data, options }, settings, rows);
-    case 'waterfall': return asWaterfall({ data, options });
-    case 'funnel': return asFunnel({ data, options });
+    case 'scatter':
+    case 'bubble': return asPoints(type, { data, options }, drawn.points, settings.trendLine === true, numbersOf(settings));
+    case 'boxplot': return asBoxPlot({ data, options });
+    case 'waterfall': return asWaterfall({ data, options }, settings.total === false ? false : typeof settings.total === 'string' ? settings.total : 'Total', color);
+    case 'funnel': return asFunnel({ data, options }, color);
     default: return { type, data, options };
   }
 }
@@ -177,85 +203,16 @@ function asCombo(datasets: any[]): any[] {
   });
 }
 
-/** Each point with its size: the number of the size column in its row. */
-function asBubbles(data: Dict, settings: ChartSettings, rows: Record<string, unknown>[] = []): any[] {
-  const sizeField = settings.bubbleSizeField;
-  const same = Number(settings.options?.bubbleSizeMin) || 6;
-  return data.datasets.map((ds: any) => ({
-    ...ds,
-    data: (ds.data ?? []).map((v: any, i: number) => {
-      const y = typeof v === 'number' ? v : (v?.y != null ? Number(v.y) : Number(v));
-      const r = Number(v?.r ?? (sizeField ? rows[i]?.[sizeField] : undefined) ?? same);
-      return { x: data.labels[i] ?? i, y, r: Math.max(2, Number.isFinite(r) ? r : same) };
-    }),
-  }));
-}
-
-/** Every value of a name in one box, from the rows when there are any, else from what is drawn already. */
-function asBoxPlot({ data, options }: Built, settings: ChartSettings, rows?: Record<string, unknown>[]): Dict {
-  const x = settings.labelField ?? '';
-  const y = settings.datasets?.[0]?.field ?? '';
-  const boxes = rows?.length && x && y ? boxPlotFromRows(rows, x, y) : boxPlotFromDrawn(data);
+/** Every value of a name in one box. */
+function asBoxPlot({ data, options }: Built): Dict {
+  const boxes = boxPlotFromDrawn(data);
   // A box's tooltip, a line a figure (shared/box-plot), unless the configuration writes its own.
   const label = (item: any) => boxTooltipLines(String(item?.dataset?.label ?? ''), item?.parsed,
     item?.formattedValue?.hoveredOutlierIndex ?? -1, (n) => writeNumber(n, numberFormatOf(item?.dataset)));
   return {
     type: 'boxplot',
-    data: { labels: boxes.labels, datasets: boxes.datasets.map((ds, i) => ({ ...ds, field: y || data.datasets?.[i]?.field, borderWidth: 1 })) },
+    data: { labels: boxes.labels, datasets: boxes.datasets.map((ds, i) => ({ ...ds, field: data.datasets?.[i]?.field, borderWidth: 1 })) },
     options: merged({ plugins: { tooltip: { callbacks: { label } } } }, options),
-  };
-}
-
-const UP = '#88bf4d';
-const DOWN = '#ef8c8c';
-
-/** Steps up and down from where the last one ended: an unseen bar to stand on, and the step. */
-function asWaterfall({ data, options }: Built): Dict {
-  const first = data.datasets?.[0] ?? { data: [] };
-  const [floors, steps, colors]: [number[], number[], string[]] = [[], [], []];
-  let running = 0;
-  for (const value of (first.data ?? []).map((v: unknown) => Number(v))) {
-    const step = Number.isFinite(value) ? value : 0;
-    floors.push(step >= 0 ? running : running + step);
-    steps.push(Math.abs(step));
-    colors.push(!Number.isFinite(value) ? '#cccccc' : step >= 0 ? UP : DOWN);
-    running += step;
-  }
-  return {
-    type: 'bar',
-    data: {
-      labels: data.labels,
-      datasets: [
-        { label: 'floor', data: floors, backgroundColor: 'rgba(0,0,0,0)', borderColor: 'rgba(0,0,0,0)', stack: 'wf' },
-        { label: first.label || 'value', field: first.field, data: steps, backgroundColor: colors, borderColor: colors, stack: 'wf' },
-      ],
-    },
-    options: merged(options, { plugins: { legend: { display: false } }, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } } }),
-  };
-}
-
-const FUNNEL = ['#509ee3', '#5fa9e6', '#74b6ec', '#8cc4f1', '#a3d2f7', '#bcdffc'];
-
-/** Rows from the largest to the smallest, paler on the way down. The first one is 100%. */
-function asFunnel({ data, options }: Built): Dict {
-  const first = data.datasets?.[0] ?? { data: [], label: '' };
-  const values: (number | null)[] = (first.data ?? []).map((v: unknown) => (v == null ? null : Number(v)));
-  const order = values.map((_, i) => i).sort((a, b) => (values[b] ?? -Infinity) - (values[a] ?? -Infinity));
-  const sorted = order.map((i) => values[i]);
-  const top = (sorted.find((v) => v != null && Number.isFinite(v)) as number | undefined) ?? 0;
-  const colors = sorted.map((_, i) => FUNNEL[Math.min(i, FUNNEL.length - 1)]);
-  const label = (item: any) => {
-    const v = item.parsed?.x ?? item.raw;
-    if (v == null || !Number.isFinite(v)) return String(v ?? '');
-    return `${writeNumber(v, numberFormatOf(item.dataset))} (${writeNumber(top > 0 ? v / top : 0, { format: 'percent', decimals: 1 })} of top)`;
-  };
-  return {
-    type: 'bar',
-    data: {
-      labels: order.map((i) => String(data.labels[i] ?? '')),
-      datasets: [{ label: first.label || 'value', field: first.field, data: sorted, backgroundColor: colors, borderColor: colors, borderWidth: 0 }],
-    },
-    options: merged(options, { indexAxis: 'y', plugins: { legend: { display: false }, tooltip: { callbacks: { label } } }, scales: { x: { beginAtZero: true } } }),
   };
 }
 
@@ -268,18 +225,24 @@ function applyColors(config: Dict, type: string, { text, grid, colors }: ChartHo
   const labels: unknown[] = config.data.labels ?? [];
   datasets.forEach((ds, i) => {
     if (isGoal(ds)) return;
+    if (isTrendLine(ds)) { ds.borderColor = seenThrough(text, 0.6); return; }
     if (type === 'boxplot') {
       const color = colorAt(colors, i);
       // The median takes the color of the page's text, so it is seen on a light page and on a dark one.
       Object.assign(ds, { backgroundColor: seenThrough(color, 0.4), borderColor: color, outlierBackgroundColor: color, outlierBorderColor: color, medianColor: text }, { ...ds });
       return;
     }
-    if (PIES.has(config.type)) {
-      ds.backgroundColor ??= labels.map((_, at) => colorAt(colors, at));
+    if (isSlices(config.type)) {
+      ds.backgroundColor ??= labels.map((_, at) => (at === config.data.rbOtherIndex ? OTHER_COLOR : colorAt(colors, at)));
       return;
     }
     const color = colorAt(colors, i);
     ds.borderColor ??= color;
+    if (POINTS.has(type)) {
+      // Points stand on each other where many of them are: one sees through them.
+      ds.backgroundColor ??= seenThrough(ds.borderColor, 0.55);
+      return;
+    }
     if (config.type === 'line') {
       const isStacked = config.options.scales?.y?.stacked === true;
       ds.backgroundColor ??= seenThrough(ds.borderColor, ds.fill ? (isStacked ? 0.55 : 0.2) : 0.25);
@@ -309,10 +272,11 @@ function applyColors(config: Dict, type: string, { text, grid, colors }: ChartHo
   }
 }
 
-/** A line is named by its own color, not by the paler one under it, and a goal by a full box, not by a dashed one. */
+/** A line and a point are named by their own color, not by the paler one in them, and a goal by a full box, not by a dashed one. */
 function asNamed(chart: any, item: any): any {
   const ds = chart?.data?.datasets?.[item.datasetIndex];
-  if ((ds?.type ?? chart?.config?.type) !== 'line') return item;
+  const type = ds?.type ?? chart?.config?.type;
+  if (type !== 'line' && !POINTS.has(type)) return item;
   return { ...item, fillStyle: item.strokeStyle, ...(isGoal(ds) ? { lineDash: [] } : {}) };
 }
 /** In the order of the settings: Chart.js lists what is drawn on top first. */
@@ -320,10 +284,11 @@ const inOrder = (a: any, b: any): number => (a.datasetIndex ?? a.index) - (b.dat
 
 function applyLegend(config: Dict, host: ChartHost): void {
   const own = config.options.plugins?.legend ?? {};
-  const isPie = PIES.has(config.type);
-  const isShown = legendShown(config.type, config.data.datasets.length, own.display);
+  const isPie = isSlices(config.type);
+  const isShown = legendShown(config.type, config.data.datasets.filter((ds: any) => !isTrendLine(ds)).length, own.display);
   const make = host.legendItems?.(config.type);
-  const items = make && { generateLabels: readableLegend((chart) => make(chart).map((item) => asNamed(chart, item))) };
+  const isSeries = (chart: any) => (item: any) => !isTrendLine(chart?.data?.datasets?.[item.datasetIndex]);
+  const items = make && { generateLabels: readableLegend((chart) => make(chart).filter(isSeries(chart)).map((item) => asNamed(chart, item))) };
   config.options.plugins = { ...config.options.plugins, legend: {
     ...(isPie && host.isWide ? { position: 'right' } : {}), ...own, display: isShown,
     labels: { color: host.text, boxWidth: 12, boxHeight: 12, sort: inOrder, ...items, ...own.labels },

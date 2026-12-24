@@ -335,8 +335,18 @@ public abstract class ChartOptionsScript extends Script {
 		/** {@code stacked 'percent'}: on each other, each as its share of the whole. */
 		public void stacked(String how) { oneOf("stacked", how, "percent"); }
 
-		/** Writes the numbers on the chart itself. */
+		/** Writes the numbers on the chart itself, and the names on the points of a scatter or a bubble chart. */
 		public void valueLabels(boolean on) { settings.put("valueLabels", on); }
+		/** What is written on the slices of a pie and on the steps of a funnel. */
+		public void valueLabels(String what) { oneOf("valueLabels", what, "number", "percent", "both"); }
+
+		/** The bar at the end of a waterfall where all its steps end: it is there unless this is false. */
+		public void total(boolean on) { settings.put("total", on); }
+		/** What that bar is called. */
+		public void total(String name) { settings.put("total", name); }
+
+		/** A straight line through the points of a scatter or a bubble chart. */
+		public void trendLine(boolean on) { settings.put("trendLine", on); }
 
 		/** The number to reach, drawn as a line across the chart. */
 		public void goal(Number number) { settings.put("goal", number); }

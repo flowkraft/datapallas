@@ -31,6 +31,7 @@ import {
   numericBinExpr,
   percentOfTotalExpr,
   rankExpr,
+  rowLimitOf,
   runningTotalExpr,
   runsAsRunningTotal,
   sortableColumns,
@@ -1774,6 +1775,27 @@ describe("ANSI — sorting an aggregated query", () => {
     }
   });
 });
+// ─── Block 15b: where a question stops ──────────────────────────────────────
+describe("ANSI — how many rows a question asks for", () => {
+  const question = (more: Partial<VisualQuery>): VisualQuery => query({ table: "orders", limit: undefined, ...more });
+  const count: VisualQuery["summarize"] = [{ aggregation: "count", field: "*" }];
+
+  it("ANSI — a list stops early, what is drawn from it or grouped reads all it can, and one number is one row", () => {
+    const list = question({});
+    expect([rowLimitOf(list), rowLimitOf(list, true), rowLimitOf(question({ summarize: count, groupBy: ["customer"] })), rowLimitOf(question({ summarize: count }))])
+      .toEqual([500, 10_000, 10_000, 0]);
+  });
+  it("ANSI — a person's own limit is the limit, everywhere, and 0 is none", () => {
+    for (const drawsRows of [false, true]) expect([rowLimitOf(question({ limit: 20 }), drawsRows), rowLimitOf(question({ limit: 0 }), drawsRows)]).toEqual([20, 0]);
+  });
+  it("ANSI — the largest name is among the rows of a grouped question on every vendor", () => {
+    for (const connectionType of EVERY_VENDOR) {
+      const sql = buildSql(question({ summarize: count, groupBy: ["customer"] }), { connectionType });
+      expect(sql).withContext(connectionType).toContain("10000");
+    }
+  });
+});
+
 // ─── Block 16: the user's own SQL is sent verbatim (T10) ────────────────────
 //
 // In SQL and AI-SQL mode the text is the user's - typed by a person, or written
@@ -1784,7 +1806,7 @@ describe("ANSI — sorting an aggregated query", () => {
 describe("ANSI — the user's own SQL is sent verbatim", () => {
 
   const sent = (mode: "sql" | "ai-sql", sql: string, vendor: string): string | null =>
-    sqlForDataSource({ mode, sql } as never, vendor);
+    sqlForDataSource({ mode, sql } as never, { connectionType: vendor });
 
   const TEXTS: [string, string][] = [
     ["a dashboard parameter", "SELECT *\nFROM t\nWHERE d <= ${to}"],
@@ -1819,9 +1841,9 @@ describe("ANSI — the user's own SQL is sent verbatim", () => {
   it("ANSI — an empty SQL text falls through to the generated SQL, and nothing else does", () => {
     // The only case where the mode's own text is not what is sent: there is none.
     expect(sqlForDataSource(
-      { mode: "sql", sql: "", generatedSql: "SELECT 1" } as never, "duckdb")).toBe("SELECT 1");
+      { mode: "sql", sql: "", generatedSql: "SELECT 1" } as never, { connectionType: "duckdb" })).toBe("SELECT 1");
     expect(sqlForDataSource(
-      { mode: "ai-sql", sql: "SELECT 2", generatedSql: "SELECT 1" } as never, "duckdb")).toBe("SELECT 2");
+      { mode: "ai-sql", sql: "SELECT 2", generatedSql: "SELECT 1" } as never, { connectionType: "duckdb" })).toBe("SELECT 2");
   });
 });
 

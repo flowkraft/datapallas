@@ -14,7 +14,8 @@ chart('chart_dd05-chart-rating-vs-units') {
 
 chart('chart_dd05-chart-discount-vs-return-rate') {
   type 'bubble'
-  bubbleSizeField 'bubble_size'
+  currency 'EUR'
+  bubbleSizeField 'revenue'
   data {
     labelField 'discount_pct'
     datasets {

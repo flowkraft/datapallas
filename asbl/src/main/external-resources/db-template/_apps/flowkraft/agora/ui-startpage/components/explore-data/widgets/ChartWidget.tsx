@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import type { ChartDslOptions } from "@/lib/explore-data/dsl-sync/chart-mapping";
+import { ROWS_READ } from "@/lib/explore-data/sql-builder";
 import { useCrossFilterClicks, useRbElement } from "./useCrossFilter";
 import { DrillRowsPanel, useDrillRows } from "./useDrillRows";
 import { useRbElementReady } from "./useRbElementReady";
@@ -24,9 +25,6 @@ import { WidgetBody } from "./WidgetBody";
  * ============================================================================
  */
 
-/** Above this nobody reads a chart, and the browser gets slow. */
-const MAX_CHART_ROWS = 10000;
-
 /** The rows of the widget as a chart: `<rb-chart>` with the chart settings of the widget. */
 export function ChartWidget({ widgetId }: { widgetId: string }) {
   const answer = useWidgetData(widgetId);
@@ -44,7 +42,8 @@ export function ChartWidget({ widgetId }: { widgetId: string }) {
   const map = widget?.displayConfig.dslConfig as ChartDslOptions | undefined;
   // As a published page hands it over: the columns beside the other settings.
   const chartConfig = useMemo(() => ({ ...map, ...map?.data }), [map]);
-  const isTooMuch = (rows?.length ?? 0) > MAX_CHART_ROWS;
+  // A question in SQL may answer more than any other widget reads.
+  const isTooMuch = (rows?.length ?? 0) > ROWS_READ;
 
   useEffect(() => {
     if (!chartEl || !rows?.length || isTooMuch) return;

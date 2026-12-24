@@ -5,14 +5,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CubeParamBinding, CubeSelection, VisualQuery, DataSource } from "@/lib/stores/canvas-store";
 import { asDerivedWrite, useCanvasStore } from "@/lib/stores/canvas-store";
 import type { SchemaInfo } from "@/lib/explore-data/types";
-import { buildDistinctValuesSql, buildSql, columnClassOf, columnKindsOf, extractParamIds, extractParamTypes, paramRefOf, sortableColumns } from "@/lib/explore-data/sql-builder";
+import { buildDistinctValuesSql, buildSql, columnClassOf, columnKindsOf, extractParamIds, extractParamTypes, paramRefOf, rowLimitOf, ROWS_READ, sortableColumns } from "@/lib/explore-data/sql-builder";
 import { computedColumnSchemas } from "@/lib/explore-data/computed-columns";
 import { useDataToday } from "@/lib/explore-data/use-data-today";
+import { drawsRows } from "@/lib/explore-data/smart-defaults";
 import { findTable, refForQuery } from "@/lib/explore-data/table-ref";
 import { fetchCubes, fetchCube, parseCubeDsl, generateCubeSql, fetchCubeFilterOptions, fetchBuiltinParamNames, getConnectionType, executeQuery, type CubeInfo } from "@/lib/rb-api";
 import { dialectFor } from "@/lib/explore-data/sql-dialects";
 import { cubeBindableMembers, seedCubeColumnFormats, selectionOfEvent, selectionWithBindings } from "@/lib/explore-data/cube-selection";
 import type { ColumnSettingsMap } from "@/lib/explore-data/column-settings";
+import { NumberSetting, Setting } from "../config-panels/parts";
 import { useRbElementReady } from "../widgets/useRbElementReady";
 import { DataStep } from "./DataStep";
 import { ComputeStep } from "./ComputeStep";
@@ -27,7 +29,6 @@ const DEFAULT_QUERY: VisualQuery = {
   summarize: [],
   groupBy: [],
   sort: [],
-  limit: 500,
 };
 
 /**
@@ -139,7 +140,9 @@ export function VisualQueryBuilder({ widgetId, schema, dataSource, onChange, onR
   // The column types decide what a filter literal looks like: a number goes in
   // bare, a date as the vendor's date literal. Without them every value was a
   // string, which a numeric or date column rejects on the strict vendors.
-  const sql = isCube ? "" : buildSql(query, { connectionType, columnKinds: columnKindsOf(columns), paramTypes, today });
+  const readsRows = useCanvasStore((s) => { const w = s.widgets.find((one) => one.id === widgetId); return w !== undefined && drawsRows(w.type, w.displayConfig); });
+  const automaticLimit = rowLimitOf({ ...query, limit: undefined }, readsRows);
+  const sql = isCube ? "" : buildSql(query, { connectionType, columnKinds: columnKindsOf(columns), paramTypes, today, drawsRows: readsRows });
 
   // Load cube config (DSL → parsed object) whenever the picked cube changes
   useEffect(() => {
@@ -312,10 +315,11 @@ export function VisualQueryBuilder({ widgetId, schema, dataSource, onChange, onR
             columnKinds: columnKindsOf(findTable(schema, refForQuery(updated))?.columns),
             paramTypes,
             today,
+            drawsRows: readsRows,
           });
       onChange({ mode: "visual", visualQuery: updated, generatedSql: newSql });
     },
-    [widgetId, query, onChange, connectionId, schema, paramTypes, today]
+    [widgetId, query, onChange, connectionId, schema, paramTypes, today, readsRows]
   );
 
   /**
@@ -523,44 +527,44 @@ export function VisualQueryBuilder({ widgetId, schema, dataSource, onChange, onR
               the table (`sortableColumns`). */}
           <SortStep columns={sortableColumns(query, columnsWithComputed)} sort={query.sort} onChange={(sort) => updateQuery({ sort })} />
 
-          <div className="flex items-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4 text-base-content/60 shrink-0"><path strokeLinecap="round" strokeLinejoin="round" d="M5.25 8.25h15m-16.5 7.5h15m-1.8-13.5-3.9 19.5m-2.1-19.5-3.9 19.5" /></svg>
-            <span className="text-xs text-base-content/60">Limit</span>
-            {query.limitParam ? (
-              /* Bound to a dashboard filter (#12): the reader picks how many */
-              <div title={`The dashboard filter ${paramRefOf(query.limitParam)} says how many rows`}
-                   className="flex items-center gap-1 bg-primary/10 border border-primary/20 rounded px-1.5 py-0.5">
-                <span id="chipLimitParam" className="text-xs font-mono text-primary">{paramRefOf(query.limitParam)}</span>
-                <button id="btnUnbindLimit" type="button" onClick={() => updateQuery({ limitParam: undefined })}
-                        className="text-primary/50 hover:text-primary" title="Unbind — type a number instead">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-2.5 h-2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
-                </button>
-              </div>
-            ) : (
-              <>
-                <input
-                  id="inputLimit"
-                  type="number" min={1} max={10000} value={query.limit}
-                  onChange={(e) => updateQuery({ limit: parseInt(e.target.value) || 500 })}
-                  className="w-20 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1 text-base-content"
-                />
-                {limitParams.length > 0 && (
-                  <select
-                    id="selectBindLimit"
-                    value=""
-                    onChange={(e) => { if (e.target.value) updateQuery({ limitParam: e.target.value }); }}
-                    className="text-[11px] font-mono bg-base-100 border border-base-300 rounded px-1 py-0.5 text-base-content/60 hover:text-primary"
-                    title="Bind the limit to a dashboard filter that says how many"
-                  >
-                    <option value="">{'${}'}</option>
-                    {limitParams.map((id) => (
-                      <option key={id} value={id}>{id}</option>
-                    ))}
-                  </select>
+          {/* One number is one row: there is nothing to stop at. */}
+          {(automaticLimit > 0 || query.limit !== undefined || query.limitParam) && (
+            <div className="flex items-start gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="mt-1.5 w-4 h-4 text-base-content/60 shrink-0"><path strokeLinecap="round" strokeLinejoin="round" d="M5.25 8.25h15m-16.5 7.5h15m-1.8-13.5-3.9 19.5m-2.1-19.5-3.9 19.5" /></svg>
+              <div className="min-w-0 flex-1">
+                {query.limitParam ? (
+                  /* Bound to a dashboard filter (#12): the reader picks how many */
+                  <Setting id="btnUnbindLimit" label="Limit">
+                    <div title={`The dashboard filter ${paramRefOf(query.limitParam)} says how many rows`}
+                         className="flex items-center gap-1 bg-primary/10 border border-primary/20 rounded px-1.5 py-0.5">
+                      <span id="chipLimitParam" className="text-xs font-mono text-primary">{paramRefOf(query.limitParam)}</span>
+                      <button id="btnUnbindLimit" type="button" onClick={() => updateQuery({ limitParam: undefined })}
+                              className="text-primary/50 hover:text-primary" title="Unbind — type a number instead">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-2.5 h-2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                      </button>
+                    </div>
+                  </Setting>
+                ) : (
+                  <NumberSetting id="inputLimit" label="Limit" value={query.limit} placeholder={automaticLimit > 0 ? automaticLimit.toLocaleString("en-US") : "none"} unit="rows"
+                    rules={{ whole: true, atLeast: 1, atMost: ROWS_READ }} onChange={(limit) => updateQuery({ limit })} />
                 )}
-              </>
-            )}
-          </div>
+              </div>
+              {!query.limitParam && limitParams.length > 0 && (
+                <select
+                  id="selectBindLimit"
+                  value=""
+                  onChange={(e) => { if (e.target.value) updateQuery({ limitParam: e.target.value }); }}
+                  className="mt-1 text-[11px] font-mono bg-base-100 border border-base-300 rounded px-1 py-0.5 text-base-content/60 hover:text-primary"
+                  title="Bind the limit to a dashboard filter that says how many"
+                >
+                  <option value="">{'${}'}</option>
+                  {limitParams.map((id) => (
+                    <option key={id} value={id}>{id}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
 
           <button
             id="btnToggleVisualSql"

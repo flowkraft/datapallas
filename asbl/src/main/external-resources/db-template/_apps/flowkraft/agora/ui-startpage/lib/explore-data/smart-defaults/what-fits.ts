@@ -9,7 +9,7 @@
 
 import type { WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
 import type { ColumnSchema } from "../types";
-import { actualNumbers, onAnotherScale } from "../chart-settings";
+import { actualNumbers, addsUp, endsOfNumbers, isChange, isPie, onAnotherScale } from "../chart-settings";
 import { namesGoal, namesLimit } from "../number-format";
 import type { WidgetFacts } from "../widget-data";
 import { flowEnds, isCoordinate, isCountry, isIdColumn, isLatitude, isLongitude, isState } from "./classification";
@@ -35,6 +35,9 @@ export const SANKEY_MAX_TARGET_CARDINALITY = 100;
 
 /** More colors than this nobody tells apart, and the legend is longer than the chart. */
 export const MAX_COLORS = 50;
+
+/** A box of fewer numbers is made of single ones: its quarters say nothing. */
+const LEAST_IN_A_BOX = 5;
 
 // ── The data ────────────────────────────────────────────────────────────────
 
@@ -108,6 +111,24 @@ export function bestType(f: WidgetFacts): WidgetType {
   return orTable("chart");
 }
 
+/** The columns whose names have boxes: each of them many rows. */
+export const namesOfBoxes = (f: WidgetFacts): string[] =>
+  (isRaw(f) ? groupable(f) : f.dims).map((c) => c.columnName).filter((n) => count(f, n) > 0 && (f.rowCount ?? 0) >= count(f, n) * LEAST_IN_A_BOX);
+
+/** Why a kind of chart cannot show the numbers of a column truly, or null when it can. The slices of a pie and the steps of a waterfall
+ *  are the parts of one whole; a step of a funnel is what is left of the one before. */
+export function whatNumberLacks(kind: ChartKind, f: WidgetFacts, column: string): string | null {
+  const isWhole = isPie(kind);
+  if (!isWhole && kind !== "waterfall" && kind !== "funnel") return null;
+  // A name in several rows is one step with all of them.
+  const isAdded = kind !== "funnel" || (f.dims.length > 0 && f.dims.every((c) => repeats(f, c.columnName)));
+  if (isAdded && !addsUp(column) && !(kind === "waterfall" && isChange(column))) return "numbers that add up, as amounts and counts do";
+  return kind !== "waterfall" && (endsOfNumbers(f, [column])?.min ?? 0) < 0 ? "numbers of zero and more" : null;
+}
+/** The numbers this kind of chart can show. */
+export const numbersFor = (kind: ChartKind, f: WidgetFacts): string[] =>
+  f.numbers.map((c) => c.columnName).filter((n) => whatNumberLacks(kind, f, n) === null);
+
 /** The kind of chart that shows the data best: a line over time, bars by name, with a line over them for a number on another
  *  scale, points where there are only numbers. */
 export function bestChart(f: WidgetFacts): ChartKind {
@@ -126,7 +147,7 @@ export function whatChartLacks(kind: ChartKind, f: WidgetFacts): string | null {
     case "scatter": return numbers > 1 && !isOneRow ? null : "two numbers, and many rows";
     case "bubble": return numbers > 2 && !isOneRow ? null : "three numbers, and many rows";
     case "boxplot":
-      return numbers > 0 && f.dims.some((c) => f.rowCount === undefined || repeats(f, c.columnName)) ? null : "many rows per name, and a number";
+      return numbers > 0 && (f.rowCount === undefined || namesOfBoxes(f).length > 0) ? null : `a name with ${LEAST_IN_A_BOX} rows or more, and a number`;
     default:
   }
   // The first question about the rows of a table counts them; a second number is the sum of one of its columns.
@@ -135,7 +156,7 @@ export function whatChartLacks(kind: ChartKind, f: WidgetFacts): string | null {
   const isNamed = names(f).length > 0 || (numbers > 1 && !isOneRow);
   if (kind === "combo") return isNamed && numbers > 1 ? null : "a name or a date, and two numbers";
   if (!isNamed || numbers === 0) return "a name or a date, and a number";
-  return kind === "waterfall" && f.dims.length > 1 ? "one name, not two" : null;
+  return numbersFor(kind, f).length > 0 ? null : whatNumberLacks(kind, f, actualNumbers(f)[0]);
 }
 
 /** The setting of a person that names a column of the data. */
@@ -193,11 +214,18 @@ export function chartTypeOf(config: WidgetDisplayConfig): ChartKind | undefined 
 
 const chartOf = (f: WidgetFacts, config: WidgetDisplayConfig): ChartKind => chartTypeOf(config) ?? bestChart(f);
 
+/** The kinds of chart that are drawn from the rows of a table themselves: a point for each, or a box of many. */
+const FROM_ROWS = new Set<string | undefined>(["scatter", "bubble", "boxplot"]);
+/** True for a widget that is made of all the rows of a table, not only of the first ones: points, boxes, pins, and a pivot that adds
+ *  them up. */
+export const drawsRows = (type: WidgetType, config: WidgetDisplayConfig): boolean =>
+  type === "pivot" || type === "map" || (type === "chart" && FROM_ROWS.has(chartTypeOf(config)));
+
 /** True for a type that shows the answer to a question while the widget only lists the rows of a table: it offers to ask a
- *  first one (`firstQuestion`). Points, boxes and pins are drawn from the rows themselves. */
+ *  first one (`firstQuestion`). */
 export function needsQuestion(type: WidgetType, config: WidgetDisplayConfig, f: WidgetFacts): boolean {
   if (!isRaw(f)) return false;
-  if (type === "chart") return !["scatter", "bubble", "boxplot"].includes(chartOf(f, config));
+  if (type === "chart") return !FROM_ROWS.has(chartOf(f, config));
   if (type === "map") return isRegionMap(f, config);
   return ["value", "gauge", "progress", "trend", "sankey"].includes(type);
 }
@@ -222,11 +250,18 @@ function tooManyColors(config: WidgetDisplayConfig, f: WidgetFacts): Misfit | nu
     : { says, instead: { type: "tabulator", called: "table" } };
 }
 
+/** What the number a chart is set to lacks: another one of the data may fit. */
+function whatItsNumberLacks(chart: ChartKind, config: WidgetDisplayConfig, f: WidgetFacts): string | null {
+  const [first] = (config.dslConfig as { data?: { datasets?: { field?: string }[] } } | undefined)?.data?.datasets ?? [];
+  const field = own(f, first?.field);
+  return field === undefined || isRaw(f) ? null : whatNumberLacks(chart, f, field);
+}
+
 /** What to say on a widget whose data does not fit what it is shown as, or null when it does. */
 export function misfitOf(type: WidgetType, config: WidgetDisplayConfig, f: WidgetFacts): Misfit | null {
   const chart = chartOf(f, config);
   const lacksAll = whatItLacks(type, f, config);
-  const lacks = lacksAll ?? (type === "chart" && CHARTS_CALLED[chart] ? whatChartLacks(chart, f) : null);
+  const lacks = lacksAll ?? (type === "chart" && CHARTS_CALLED[chart] ? whatChartLacks(chart, f) ?? whatItsNumberLacks(chart, config, f) : null);
   if (lacks === null) return type === "chart" ? tooManyColors(config, f) : null;
   const what = lacksAll === null ? CHARTS_CALLED[chart] : called(type, chart);
   const best = lacksAll === null ? type : bestType(f);

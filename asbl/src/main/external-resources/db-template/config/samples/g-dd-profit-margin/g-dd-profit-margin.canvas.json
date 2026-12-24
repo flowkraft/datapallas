@@ -230,6 +230,7 @@
           "dslConfig": {
             "type": "waterfall",
             "currency": "EUR",
+            "total": "Gross profit",
             "data": {
               "labelField": "step",
               "datasets": [

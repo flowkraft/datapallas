@@ -21,6 +21,7 @@ chart('chart_dd16-chart-revenue-and-margin-per-month') {
 chart('chart_dd16-chart-waterfall-list-price-to-gross-profit') {
   type 'waterfall'
   currency 'EUR'
+  total 'Gross profit'
   data {
     labelField 'step'
     datasets {

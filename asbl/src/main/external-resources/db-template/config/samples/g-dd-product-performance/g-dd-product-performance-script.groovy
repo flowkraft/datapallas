@@ -28,8 +28,7 @@ SELECT p.name AS product,
        round(avg(l.discount_pct), 2) AS discount_pct,
        round(100.0 * count(DISTINCT CASE WHEN o.status = 'returned' THEN o.order_id END)
              / count(DISTINCT o.order_id), 2) AS return_rate_pct,
-       round(sum(l.line_amount), 2) AS revenue,
-       round(4 + 20.0 * sum(l.line_amount) / max(sum(l.line_amount)) OVER (), 1) AS bubble_size
+       round(sum(l.line_amount), 2) AS revenue
 FROM dash_demo.order_lines l
 JOIN dash_demo.orders o ON o.order_id = l.order_id
 JOIN dash_demo.products p ON p.product_id = l.product_id

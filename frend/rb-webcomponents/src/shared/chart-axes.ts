@@ -134,8 +134,10 @@ function tickTextWidth(scale: any, index: number): ((text: string) => number) | 
 }
 
 function writeCategoryAxis(config: any): void {
-  const dates = dateLabelWriter(config.data?.labels);
-  const write = dates ?? readableLabelWriter(config.data?.labels);
+  // The bar for the total stands behind the months and is none of them.
+  const names = (config.data?.labels as unknown[] | undefined)?.filter((_, i) => i !== config.data.rbTotalIndex);
+  const dates = dateLabelWriter(names);
+  const write = dates ?? readableLabelWriter(names);
   if (!write) return;
   const options = (config.options = { ...(config.options || {}) });
   const axis = options.indexAxis === 'y' ? 'y' : 'x';
@@ -194,12 +196,13 @@ export function applyShareStackMax(config: any): void {
 }
 
 /** The room a bubble chart leaves past its largest values, so its biggest bubbles stay whole. */
-const BUBBLE_GRACE = '12%';
+const BUBBLE_ROOM = 0.12;
 
 /**
  * Leave room for a bubble's radius at both ends of both axes, in place. Chart.js ends its axes at
  * the data and clips what lies beyond, so the bubble at the top was drawn cut off and over the
- * chart's title (DD05's AeroDesk Pro). A `grace` or a range the configuration names is left to it.
+ * chart's title (DD05's AeroDesk Pro). Where no number is below zero the axis is not either: there the
+ * bubbles stand over its line. A `grace` or a range the configuration names is left to it.
  */
 export function applyBubbleRoom(config: any): void {
   if (!config || config.type !== 'bubble') return;
@@ -208,6 +211,10 @@ export function applyBubbleRoom(config: any): void {
   for (const axis of ['x', 'y']) {
     const scale = scales[axis] || {};
     if (scale.grace !== undefined || scale.min !== undefined || scale.max !== undefined) continue;
-    scales[axis] = { ...scale, grace: BUBBLE_GRACE };
+    const values: number[] = (config.data?.datasets ?? []).flatMap((ds: any) => (ds.data ?? []).map((p: any) => numberOf(p?.[axis])));
+    const [least, most] = values.reduce(([a, b], v) => [Math.min(a, v), Math.max(b, v)], [Infinity, -Infinity]);
+    const isAtZero = least >= 0 && least < (most - least) * BUBBLE_ROOM;
+    if (isAtZero) config.data.datasets.forEach((ds: any) => { ds.clip ??= false; });
+    scales[axis] = { ...scale, grace: `${BUBBLE_ROOM * 100}%`, ...(isAtZero ? { min: 0 } : {}) };
   }
 }

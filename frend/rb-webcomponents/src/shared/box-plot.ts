@@ -1,16 +1,15 @@
 /**
  * Box plot data: one box per category, drawn from every value the category has. `<rb-chart>` is
- * handed its data in two shapes - the rows of the query (a published report's `/data`) or data a
- * caller has already drawn with one point per row (the Canvas) - and both keep every value, so
- * both give the same boxes.
+ * handed its data in two shapes - the rows of the query, or data a caller has already drawn with one
+ * point per row - and both keep every value, so both give the same boxes.
  */
 
-import { readerTitle } from './column-titles.ts';
+import { nameForReader, readerTitle } from './column-titles.ts';
 import { writeNumber } from './number-format.ts';
 
 export interface BoxPlotData {
   labels: string[];
-  datasets: { label: string; data: number[][] }[];
+  datasets: { field?: string; label: string; data: number[][] }[];
 }
 
 /** A value a box can hold: a finite number. An empty cell is no value, not a zero. */
@@ -29,12 +28,23 @@ function addTo(groups: Map<string, number[]>, label: string, v: unknown): void {
   }
 }
 
-/** From the query's rows: the category column and the metric column. */
-export function boxPlotFromRows(rows: any[], xField: string, yField: string): BoxPlotData {
-  const groups = new Map<string, number[]>();
-  for (const row of rows ?? []) addTo(groups, String(row?.[xField] ?? ''), row?.[yField]);
-  const labels = [...groups.keys()];
-  return { labels, datasets: [{ label: yField, data: labels.map((k) => groups.get(k)!) }] };
+/** From the query's rows: the category column, and a box for each of the metric columns. A category without a value has no box. */
+export function boxPlotFromRows(rows: any[], xField: string, metrics: { field?: string; label?: string }[]): BoxPlotData {
+  const all = metrics.filter((one) => one.field).map((one) => {
+    const groups = new Map<string, number[]>();
+    for (const row of rows ?? []) addTo(groups, String(row?.[xField] ?? ''), row?.[one.field!]);
+    return { one, groups };
+  });
+  const labels = [...new Set(all.flatMap(({ groups }) => [...groups.keys()]))].filter((k) => all.some(({ groups }) => groups.get(k)!.length > 0));
+  return { labels, datasets: all.map(({ one, groups }) => ({ ...one, label: one.label || nameForReader(one.field!), data: labels.map((k) => groups.get(k)!) })) };
+}
+
+/** The number in the middle, or null of none. */
+export function medianOf(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = sorted.length >> 1;
+  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
 /**

@@ -420,12 +420,18 @@ public class DslFullRoundTripTest {
             "  stacked 'percent'\n" +
             "  goalField 'budget'\n" +
             "  bubbleSizeField 'orders'\n" +
+            "  valueLabels 'percent'\n" +
+            "  total 'Net change'\n" +
+            "  trendLine true\n" +
             "  data { labelField 'month'; datasets { dataset { field 'actual' } } }\n" +
             "}";
         Map<String, Object> chart = parseChartRawNamed(dsl).get("budget");
         assertEquals("percent", chart.get("stacked"));
         assertEquals("budget", chart.get("goalField"));
         assertEquals("orders", chart.get("bubbleSizeField"));
+        assertEquals("percent", chart.get("valueLabels"));
+        assertEquals("Net change", chart.get("total"));
+        assertEquals(true, chart.get("trendLine"));
         String emitted = BlockFormEmitter.emitNamed("chart", "budget", chart, BlockFormRules.CHART);
         assertEquals(chart, parseChartRawNamed(emitted).get("budget"));
     }

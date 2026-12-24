@@ -357,7 +357,22 @@ function filterBoundsForColumn(
   return { min, max };
 }
 
+/** So many rows of a table are enough to look through. */
+const ROWS_LISTED = 500;
+/** What a widget reads at most. */
+export const ROWS_READ = 10_000;
+
+/** Where a question stops: where its author says (0: nowhere), else a list of rows after the first ones. A question that groups
+ *  them, or that is drawn from the rows themselves (`drawsRows`), reads all it can: the largest of 500 names is no largest one. */
+export function rowLimitOf(query: VisualQuery, drawsRows = false): number {
+  if (query.limit !== undefined) return query.limit;
+  if (query.groupBy.length > 0) return ROWS_READ;
+  return query.summarize.length > 0 ? 0 : drawsRows ? ROWS_READ : ROWS_LISTED;
+}
+
 export interface BuildSqlOptions {
+  /** The widget draws each row of a table (`smart-defaults/what-fits.ts`). */
+  drawsRows?: boolean;
   /** Optional connection type (from `dbserver.type`) to drive dialect choice.
    *  If omitted, defaults to SQLite — matches the bundled Northwind sample. */
   connectionType?: string | null;
@@ -870,8 +885,8 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
   const limitParam = String(query.limitParam ?? "").trim();
   if (/^\w+$/.test(limitParam)) {
     sql = limitClause(sql, paramRefOf(limitParam), dialect);
-  } else if (query.limit > 0) {
-    sql = limitClause(sql, query.limit, dialect);
+  } else {
+    sql = limitClause(sql, rowLimitOf(query, options.drawsRows), dialect);
   }
 
   // [SQL-TRACE] diagnostic — leave commented; uncomment to debug what
@@ -1383,16 +1398,9 @@ export function buildDistinctValuesSql(
  *
  *  The one way from a data source to its SQL: `useWidgetData` runs it and
  *  `ExportDialog` publishes it. */
-export function sqlForDataSource(
-  ds: DataSource,
-  connectionType: string | null,
-  columnKinds?: ReadonlyMap<string, SqlLiteralKind>,
-  paramTypes?: Record<string, string>,
-  slicerFilters?: readonly { column: string; operator: string; value: string }[],
-  today?: string,
-): string | null {
+export function sqlForDataSource(ds: DataSource, options: BuildSqlOptions): string | null {
   if (ds.mode === "visual" && ds.visualQuery) {
-    const built = buildSql(ds.visualQuery, { connectionType, columnKinds, paramTypes, slicerFilters, today });
+    const built = buildSql(ds.visualQuery, options);
     if (built) return built;
     // buildSql returns "" for cube queries — fall through.
   }

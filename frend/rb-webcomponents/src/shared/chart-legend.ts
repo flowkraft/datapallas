@@ -11,9 +11,7 @@
  */
 
 import { readableLabelWriter } from './chart-axes.ts';
-
-/** One series whose legend names its slices, not its series. */
-const SLICE_TYPES = new Set(['pie', 'doughnut', 'polarArea']);
+import { isSlices } from './chart-parts.ts';
 
 /**
  * @param declared the legend's `display` as the configuration wrote it (undefined when it says
@@ -21,7 +19,7 @@ const SLICE_TYPES = new Set(['pie', 'doughnut', 'polarArea']);
  */
 export function legendShown(type: string, seriesCount: number, declared: unknown): boolean {
   if (typeof declared === 'boolean') return declared;
-  if (SLICE_TYPES.has(type)) return true;
+  if (isSlices(type)) return true;
   return seriesCount > 1;
 }
 

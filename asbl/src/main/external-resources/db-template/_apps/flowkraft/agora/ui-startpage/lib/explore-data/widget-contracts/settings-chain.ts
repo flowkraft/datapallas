@@ -41,6 +41,10 @@ export const SETTINGS_CHAIN: SettingNames[] = [
   { label: "Add up the rest as Other", control: "chkChartOthers", option: "rb-chart others", dsl: "others", backend: "ChartOptions.settings.others" },
   { label: "Stacked", control: "btnChartStacked-*", option: "rb-chart stacked", dsl: "stacked", backend: "ChartOptions.settings.stacked" },
   { label: "Write the numbers on the chart", control: "chkChartLabels", option: "rb-chart valueLabels", dsl: "valueLabels", backend: "ChartOptions.settings.valueLabels" },
+  { label: "On the slices", control: "btnChartLabels-*", option: "rb-chart valueLabels", dsl: "valueLabels 'percent' | 'both'", backend: "ChartOptions.settings.valueLabels" },
+  { label: "Bubble size", control: "selectChartBubbleSize", option: "rb-chart bubbleSizeField", dsl: "bubbleSizeField", backend: "ChartOptions.settings.bubbleSizeField" },
+  { label: "A bar for the total at the end", control: "chkChartTotal", option: "rb-chart total", dsl: "total", backend: "ChartOptions.settings.total" },
+  { label: "A line for the trend", control: "chkChartTrend", option: "rb-chart trendLine", dsl: "trendLine", backend: "ChartOptions.settings.trendLine" },
   { label: "Goal", control: "inputChartGoal", option: "rb-chart goal", dsl: "goal", backend: "ChartOptions.settings.goal" },
   { label: "Goal from", control: "selectChartGoalField", option: "rb-chart goalField", dsl: "goalField", backend: "ChartOptions.settings.goalField" },
   // What Chart.js has a word for keeps it.

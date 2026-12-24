@@ -93,10 +93,13 @@ export const withSeriesKey = (map: ChartMap, i: number, key: "label" | "type" | 
 // ── Its kind and its axes ───────────────────────────────────────────────────
 
 const PIES = new Set<string | undefined>(["pie", "doughnut"]);
+/** The kinds that show one number, cut into parts or into steps. */
+const PARTS = new Set<string | undefined>(["pie", "doughnut", "waterfall", "funnel"]);
 const POINTS = new Set<string | undefined>(["scatter", "bubble"]);
 /** The kinds with a name along one axis and numbers along the other. */
 const NAMED = new Set<string | undefined>(["bar", "row", "line", "area", "combo"]);
 export const isPie = (type: string | undefined): boolean => PIES.has(type);
+export const hasParts = (type: string | undefined): boolean => PARTS.has(type);
 export const isPoints = (type: string | undefined): boolean => POINTS.has(type);
 export const isNamed = (type: string | undefined): boolean => NAMED.has(type);
 
@@ -119,6 +122,21 @@ export function axesOf(type: string | undefined): { names: "x" | "y"; values: "x
   return type === "row" ? { names: "y", values: "x" } : { names: "x", values: "y" };
 }
 
+/** The kinds that are read by their shares: of all the slices, or of the first step. */
+export const hasShares = (type: string | undefined): boolean => isPie(type) || type === "funnel";
+
+/** What is written on the drawing. `undefined` in the DSL: the shares on a pie, both on a funnel, the numbers on a waterfall, nothing
+ *  on any other chart. */
+export const WRITTEN = ["percent", "number", "both", "none"] as const;
+export type Written = (typeof WRITTEN)[number];
+const writtenAlone = (type: string | undefined): Written => (isPie(type) ? "percent" : type === "funnel" ? "both" : type === "waterfall" ? "number" : "none");
+export function writtenOf(map: ChartMap): Written {
+  const said = map.valueLabels;
+  return said === undefined ? writtenAlone(map.type) : said === true ? "number" : said === false ? "none" : said;
+}
+export const withWritten = (map: ChartMap, written: Written): ChartMap =>
+  withKey(map, "valueLabels", written === writtenAlone(map.type) ? undefined : written === "number" ? true : written === "none" ? false : written);
+
 /** The kinds whose bars or areas can stand on each other. */
 export const canStack = (type: string | undefined): boolean => type === "bar" || type === "row" || type === "area";
 
@@ -126,7 +144,13 @@ export const canStack = (type: string | undefined): boolean => type === "bar" ||
 export function withType(map: ChartMap, type: ChartKind): ChartMap {
   const [from, to] = [axesOf(map.type), axesOf(type)];
   let next = withKey(map, "type", type);
-  if (map.type !== undefined && !canStack(type)) next = withKey(next, "stacked", undefined);
+  const isChange = map.type !== undefined && map.type !== type;
+  if (isChange && !canStack(type)) next = withKey(next, "stacked", undefined);
+  // What only the last kind had: its total, its trend, the shares written on it, an order that this one is never in.
+  if (isChange && type !== "waterfall") next = withKey(next, "total", undefined);
+  if (isChange && !isPoints(type)) next = withKey(next, "trendLine", undefined);
+  if (isChange && !hasShares(type) && next.valueLabels !== true) next = withKey(next, "valueLabels", undefined);
+  if (isChange && hasShares(type) && next.sort === "smallest") next = withKey(next, "sort", undefined);
   const scales = optionAt(map, "scales");
   if (!isDict(scales) || from?.values === to?.values) return next;
   next = withOption(next, ["scales"], undefined);
@@ -227,6 +251,9 @@ export function addsUp(column: string): boolean {
   return kind === "share" ? isPartOfWhole(column) : kind !== "raw";
 }
 
+/** Is each number of a column a step from the one before, as `amount_sum_change` is? */
+export const isChange = (column: string): boolean => wordsOf(column).includes("change");
+
 /** The numbers beside a goal: `target` says how much `revenue` should be, and is no bar of its own. */
 export function actualNumbers(facts: WidgetFacts): string[] {
   const all = facts.numbers.map((c) => c.columnName);
@@ -298,6 +325,5 @@ export function titleOfChart(map: ChartMap, facts: WidgetFacts, nameOf: (column:
 // ── Its order ───────────────────────────────────────────────────────────────
 
 export type ChartSort = NonNullable<ChartMap["sort"]>;
-/** The kinds that put their names in an order. Points stand where their numbers say; the steps of a funnel, of a waterfall and
- *  the boxes of a box plot come as their rows do. */
-export const canSort = (type: string | undefined): boolean => isNamed(type) || isPie(type);
+/** The kinds that put their names in an order. Points stand where their numbers say. */
+export const canSort = (type: string | undefined): boolean => !isPoints(type);

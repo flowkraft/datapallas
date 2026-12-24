@@ -114,8 +114,18 @@ describe('the order of a chart', () => {
     assert.deepEqual(draw({ type: 'line' }).labels, ['web', 'store', '', 'phone'], 'names have no such order');
   });
 
-  test('a point, a step or a box stays where it is', () => {
-    for (const type of ['scatter', 'bubble', 'waterfall', 'funnel', 'boxplot']) assert.deepEqual(draw({ type, sort: 'largest', topN: 1 }).labels, ['web', 'store', '', 'phone'], type);
+  test('the steps of a funnel and of a waterfall, and the boxes of a box plot, have an order too', () => {
+    for (const type of ['waterfall', 'funnel', 'boxplot']) {
+      assert.deepEqual(draw({ type }).labels.slice(0, 2), ['web', 'store'], type);
+      assert.deepEqual(draw({ type, sort: 'largest' }).labels.slice(0, 2), ['store', 'phone'], type);
+    }
+  });
+
+  test('a box goes by its median, and a name without a number has none', () => {
+    const rows = [['a', 1], ['a', 2], ['a', 90], ['b', 5], ['b', 6], ['c', null]].map(([channel, revenue]) => ({ channel, revenue }));
+    const out = draw({ type: 'boxplot', sort: 'largest' }, rows as any[]);
+    assert.deepEqual([out.labels, out.datasets[0].data], [['b', 'a'], [[5, 6], [1, 2, 90]]]);
+    assert.equal(draw({ type: 'boxplot', sort: 'largest', topN: 1 }, rows as any[]).note, 'The 1 largest of 2');
   });
 });
 

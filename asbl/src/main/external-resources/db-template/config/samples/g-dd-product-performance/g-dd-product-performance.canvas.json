@@ -68,13 +68,14 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT p.name AS product,\n       round(avg(l.discount_pct), 2) AS discount_pct,\n       round(100.0 * count(DISTINCT CASE WHEN o.status = 'returned' THEN o.order_id END)\n             / count(DISTINCT o.order_id), 2) AS return_rate_pct,\n       round(sum(l.line_amount), 2) AS revenue,\n       round(4 + 20.0 * sum(l.line_amount) / max(sum(l.line_amount)) OVER (), 1) AS bubble_size\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.order_ts >= date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 5 MONTH\n  AND p.category = ${category}\nGROUP BY 1\nORDER BY return_rate_pct DESC"
+          "sql": "SELECT p.name AS product,\n       round(avg(l.discount_pct), 2) AS discount_pct,\n       round(100.0 * count(DISTINCT CASE WHEN o.status = 'returned' THEN o.order_id END)\n             / count(DISTINCT o.order_id), 2) AS return_rate_pct,\n       round(sum(l.line_amount), 2) AS revenue\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.order_ts >= date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 5 MONTH\n  AND p.category = ${category}\nGROUP BY 1\nORDER BY return_rate_pct DESC"
         },
         "displayConfig": {
           "widgetTitle": "Discount % against return rate, sized by revenue, last six months",
           "dslConfig": {
             "type": "bubble",
-            "bubbleSizeField": "bubble_size",
+            "currency": "EUR",
+            "bubbleSizeField": "revenue",
             "data": {
               "labelField": "discount_pct",
               "datasets": [

@@ -8,6 +8,7 @@ import { useCrossFilterClicks, useRbElement } from "./useCrossFilter";
 import { DrillRowsPanel, useDrillRows } from "./useDrillRows";
 import { ColumnSettingsDialog } from "../ColumnSettingsDialog";
 import { saidFormats, type ColumnSettingsMap } from "@/lib/explore-data/column-settings";
+import { rowLimitOf } from "@/lib/explore-data/sql-builder";
 import { useDslConfig } from "@/lib/hooks/use-dsl-config";
 import { WidgetBody } from "./WidgetBody";
 import { mapToTabulatorRenderConfig } from "@/lib/explore-data/render/tabulator-render-config";
@@ -123,8 +124,8 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
     el.theme = settings.theme ?? "";
   }, [tableEl, columnSettings, formats, dslMap, renderConfig, result]);
 
-  const limit = query?.limit ?? 500;
-  const atLimit = (result?.totalRows ?? 0) >= limit;
+  const limit = query ? rowLimitOf(query) : 0;
+  const atLimit = limit > 0 && (result?.totalRows ?? 0) >= limit;
   const tabulatorTheme = settings.theme ?? "";
   const tabulatorLayout = settings.layout ?? "fitDataStretch";
   const tabulatorPagination = settings.pagination !== false;
@@ -140,7 +141,7 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
       <rb-tabulator key={`${tabulatorTheme}|${tabulatorLayout}|${tabulatorPagination}|${tabulatorPageSize}|${tabulatorExtras}`} ref={attachTable} id={`widgetViz-${widgetId}`} component-id={widgetId} theme={tabulatorTheme} style={{ display: "block", width: "100%", flex: 1 }} />
       {atLimit && (
         <div className="shrink-0 px-2 py-0.5 text-[10px] text-base-content/60 bg-base-200/40 border-t border-base-300/50 text-right">
-          showing first {limit} rows — add a filter or raise the limit to see more
+          showing first {limit.toLocaleString("en-US")} rows — add a filter or raise the limit to see more
         </div>
       )}
       <DrillRowsPanel drill={drill} onClose={closeDrill} />

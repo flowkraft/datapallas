@@ -6,6 +6,7 @@ import { executeQuery, executeScript, getConnectionType, hasConnectionsCached, e
 import type { QueryResult } from "@/lib/explore-data/types";
 import { buildSql, columnKindsOf, extractParamTypes, sqlForDataSource } from "@/lib/explore-data/sql-builder";
 import { drillFieldsOf, drillFiltersOf, rowsQueryOf } from "@/lib/explore-data/drill-rows";
+import { drawsRows } from "@/lib/explore-data/smart-defaults";
 import { useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
 import { useDataToday } from "@/lib/explore-data/use-data-today";
 import { answers } from "@/lib/explore-data/widget-data";
@@ -142,19 +143,19 @@ export function useWidgetData(widgetId: string) {
     // The column kinds come from the table's schema, so the SQL that executes writes a number as a number and a date as the
     // vendor's date literal — the strict vendors reject the quoted form.
     const columnKinds = columnKindsOf(table?.columns);
-    const raw = sqlForDataSource(
-      dataSource,
-      getConnectionType(connectionId),
+    const written = {
+      connectionType: getConnectionType(connectionId),
       columnKinds,
       // The declared parameter types say which bound filter is bound to a Date,
       // and a Date parameter means the whole day it names (F8).
-      extractParamTypes(parametersConfig?.parameters),
-      // A Visual-tab widget takes the selections' conditions into its own WHERE, before the
-      // aggregation: that is the only place they can be right for a KPI, whose result has no
-      // column of the field left to filter on.
-      slicerPlan.filters,
+      paramTypes: extractParamTypes(parametersConfig?.parameters),
       today,
-    );
+      drawsRows: widget !== undefined && drawsRows(widget.type, widget.displayConfig),
+    };
+    // A Visual-tab widget takes the selections' conditions into its own WHERE, before the
+    // aggregation: that is the only place they can be right for a KPI, whose result has no
+    // column of the field left to filter on.
+    const raw = sqlForDataSource(dataSource, { ...written, slicerFilters: slicerPlan.filters });
     if (!raw) { nothingToAsk(); return; }
 
     // A widget whose data is pasted SQL cannot have a condition put inside it - the author's text
@@ -179,13 +180,7 @@ export function useWidgetData(widgetId: string) {
       ? drillFieldsOf(dataSource.visualQuery, columnKinds)
       : [];
     const rowsSql = drillFields.length > 0
-      ? buildSql(rowsQueryOf(dataSource.visualQuery!), {
-          connectionType: getConnectionType(connectionId),
-          columnKinds,
-          paramTypes: extractParamTypes(parametersConfig?.parameters),
-          slicerFilters: [...slicerPlan.filters, ...drillFiltersOf(drillFields)],
-          today,
-        }) || undefined
+      ? buildSql(rowsQueryOf(dataSource.visualQuery!), { ...written, slicerFilters: [...slicerPlan.filters, ...drillFiltersOf(drillFields)] }) || undefined
       : undefined;
     const rowsFields = rowsSql ? drillFields : undefined;
     // The question itself as SQL, without a selection: what a published widget nobody filters runs, and what the SQL editor
@@ -193,7 +188,7 @@ export function useWidgetData(widgetId: string) {
     const isTable = mode === "visual" && dataSource.visualQuery?.kind !== "cube";
     const generatedSql = !isTable ? dataSource.generatedSql
       : slicerPlan.filters.length === 0 ? raw
-        : sqlForDataSource(dataSource, getConnectionType(connectionId), columnKinds, extractParamTypes(parametersConfig?.parameters), undefined, today) ?? undefined;
+        : sqlForDataSource(dataSource, written) ?? undefined;
     if (dataSource.generatedSql !== generatedSql
         || (dataSource.slicerSql ?? undefined) !== slicerSql
         || (dataSource.rowsSql ?? undefined) !== rowsSql

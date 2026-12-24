@@ -80,8 +80,6 @@ export interface WidgetState {
 /** The connection every state asks: the DuckDB sample that ships with DataPallas. */
 export const SAMPLE_CONNECTION = "rbt-sample-northwind-duckdb-4f2";
 
-const LIMIT = 500; // what a table dropped on the Canvas starts with
-
 /** The question as the Canvas stores it on a widget. */
 export function dataSourceOf(question: Question | undefined): DataSource | null {
   if (!question) return null;
@@ -91,7 +89,7 @@ export function dataSourceOf(question: Question | undefined): DataSource | null 
     return {
       mode: "visual",
       visualQuery: {
-        kind: "cube", cubeId: cube, table: "", filters: [], summarize: [], groupBy: [], sort: [], limit: LIMIT,
+        kind: "cube", cubeId: cube, table: "", filters: [], summarize: [], groupBy: [], sort: [],
         cubeSelection: { dimensions, measures, segments: [], filters: [], granularities, order: [], limit: null },
       },
     };
@@ -99,7 +97,7 @@ export function dataSourceOf(question: Question | undefined): DataSource | null 
   const [schema, table] = question.table.split(".");
   const visualQuery: VisualQuery = {
     kind: "table", table, tableSchema: schema, filters: [],
-    summarize: question.summarize ?? [], groupBy: question.groupBy ?? [], sort: [], limit: LIMIT,
+    summarize: question.summarize ?? [], groupBy: question.groupBy ?? [], sort: [],
     ...(question.groupByBuckets ? { groupByBuckets: question.groupByBuckets } : {}),
   };
   return { mode: "visual", visualQuery };

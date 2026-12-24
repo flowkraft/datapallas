@@ -4,12 +4,14 @@
  *
  * Pure, so `npm test` asks it directly - see chart-rows.test.ts.
  */
+import { boxPlotFromRows, medianOf } from './box-plot.ts';
+import { pointsOf, type PointColumns } from './chart-points.ts';
 import { nameForReader } from './column-titles.ts';
 import { numberIn } from './number-format.ts';
 
 type Row = Record<string, unknown>;
 
-/** `largest` and `smallest` go by the size of the bars, `name` by what stands under them. */
+/** `largest` and `smallest` go by the size of the bars (of a box: by its median), `name` by what stands under them. */
 export type ChartSort = 'largest' | 'smallest' | 'name';
 
 /** The settings that decide what is drawn (the chart's DSL). */
@@ -22,10 +24,12 @@ export interface DataSettings {
   sort?: ChartSort;
   /** Only the first ones of this order. */
   topN?: number;
-  /** What `topN` leaves out, added up as one more bar. */
+  /** What `topN` leaves out, added up as one more bar. A whole has it unless this is false. */
   others?: boolean;
   /** The column with a goal for each bar or moment. */
   goalField?: string;
+  /** The column with the size of each bubble. */
+  bubbleSizeField?: string;
 }
 
 export interface DrawnRows {
@@ -37,7 +41,12 @@ export interface DrawnRows {
   otherIndex?: number;
   /** What a reader has to know of what is not drawn. */
   note?: string;
+  /** In a chart of points: which column each part of a point comes from. */
+  points?: PointColumns;
 }
+
+/** A question reads no more rows than this for a chart (the Canvas: `sql-builder.ts`), and nobody sees more points. */
+const MOST_ROWS = 10_000;
 
 const textOf = (value: unknown) => (value === null || value === undefined ? '' : String(value));
 const count = (n: number) => n.toLocaleString('en-US');
@@ -76,14 +85,17 @@ function calendarPlaces(labels: string[]): number[] | undefined {
 /** `2026-03`, `2026-03-01`, `2026-Q1` or `2026-W10`: a text that sorts as its date does. */
 const DATE_RX = /^\d{4}-(\d{2}(-\d{2}([T ].*)?)?|Q\d|W\d{2})$/;
 /** The charts that go from left to right through time. */
-const TIME_TYPES = new Set(['line', 'area']);
-/** Points stand where their two numbers say, and a box plot, a funnel and a waterfall have an order of their own. */
-const UNSORTED_TYPES = new Set(['scatter', 'bubble', 'boxplot', 'funnel', 'waterfall']);
+const TIME_TYPES = new Set(['line', 'area', 'waterfall']);
+/** The points of these stand where their two numbers say: they have no order. */
+const POINTS = new Set(['scatter', 'bubble']);
+/** A whole and its parts. The parts that are too many are drawn as one: a whole without them is none. */
+const WHOLES = new Set(['pie', 'doughnut', 'polarArea', 'waterfall']);
+/** The charts with one part or one step for each name, however many rows it has. */
+const ONE_PER_NAME = new Set([...WHOLES, 'funnel']);
 
 function orderOf(settings: DataSettings, labels: string[], sizes: () => (number | null)[]): number[] {
   const places = labels.map((_, i) => i);
   const type = settings.type ?? '';
-  if (UNSORTED_TYPES.has(type)) return places;
   if (settings.sort === 'largest' || settings.sort === 'smallest') {
     const size = sizes();
     const turn = settings.sort === 'largest' ? -1 : 1;
@@ -153,22 +165,49 @@ function split(rows: Row[], names: string, by: string, series: { field?: string;
 
 const sumOf = (values: (number | null)[]) => values.reduce<number>((sum, v) => sum + (v ?? 0), 0);
 
+/** Every name once, with the numbers of all its rows added up. */
+function addedUp({ labels, datasets }: DrawnRows): DrawnRows {
+  const places = new Map<string, number>();
+  for (const label of labels) if (!places.has(label)) places.set(label, places.size);
+  if (places.size === labels.length) return { labels, datasets };
+  return { labels: [...places.keys()], datasets: datasets.map((ds) => {
+    if (!Array.isArray(ds.data)) return ds;
+    const data = new Array(places.size).fill(null);
+    ds.data.forEach((value: number | null, i: number) => {
+      const at = places.get(labels[i]);
+      if (at !== undefined && value !== null) data[at] = (data[at] ?? 0) + value;
+    });
+    return { ...ds, data };
+  }) };
+}
+
 /** A color for each bar goes with its bar. */
 const LISTS = ['backgroundColor', 'borderColor'];
-const OTHER_COLOR = '#9ca3af';
+export const OTHER_COLOR = '#9ca3af';
 
 export function chartRows(settings: DataSettings, rows: Row[]): DrawnRows {
   if (!Array.isArray(rows) || rows.length === 0) return { labels: [], datasets: [] };
+  const drawn = rowsAsDrawn(settings, rows);
+  return rows.length < MOST_ROWS || drawn.note ? drawn : { ...drawn, note: `The first ${count(rows.length)} rows` };
+}
+
+function rowsAsDrawn(settings: DataSettings, rows: Row[]): DrawnRows {
+  const type = settings.type ?? '';
+  if (POINTS.has(type)) return { labels: [], ...pointsOf(settings, rows, (lines) => lines.map((_, i) => i).sort(byName(lines))) };
   const names = settings.labelField || namesColumn(rows[0]);
-  const series = settings.datasets?.length ? settings.datasets : numberColumns(rows, names).map((field) => ({ field }));
-  const isSplit = Boolean(settings.seriesField && series[0]?.field);
-  const read = isSplit ? split(rows, names, settings.seriesField!, series[0], settings.sort !== undefined) : {
+  const said = settings.datasets?.length ? settings.datasets : numberColumns(rows, names).map((field) => ({ field }));
+  const [isBox, hasParts] = [type === 'boxplot', ONE_PER_NAME.has(type) && said[0]?.field !== undefined];
+  // The parts are those of one number, and no color tells them apart but their own.
+  const series = hasParts ? said.slice(0, 1) : said;
+  const isSplit = !isBox && !hasParts && Boolean(settings.seriesField && series[0]?.field);
+  const each: DrawnRows = isBox ? boxPlotFromRows(rows, names, series) : isSplit ? split(rows, names, settings.seriesField!, series[0], settings.sort !== undefined) : {
     labels: rows.map((row) => textOf(row[names])),
     // A line written in code without a column has its numbers in it.
     datasets: series.map((one) => (one.field
       ? { ...one, label: one.label && one.label !== one.field ? one.label : nameForReader(one.field), data: rows.map((row) => numberIn(row[one.field!])) }
       : one)),
   };
+  const read = hasParts ? addedUp(each) : each;
   let goals: (number | null)[] | undefined;
   if (settings.goalField) {
     const goalOf = new Map<string, number>();
@@ -182,18 +221,20 @@ export function chartRows(settings: DataSettings, rows: Row[]): DrawnRows {
   const all = read.labels.length;
   // The numbers of a split chart are parts of one bar. Several columns are several bars, and the first one leads.
   const sizes = () => read.labels.map((_, i) => {
+    if (isBox) return medianOf(read.datasets[0]?.data[i] ?? []);
     const values = (isSplit ? read.datasets : read.datasets.slice(0, 1)).map((ds) => (typeof ds.data?.[i] === 'number' ? ds.data[i] : null));
     return values.every((v) => v === null) ? null : sumOf(values);
   });
   const order = orderOf(settings, read.labels, sizes);
   const n = settings.topN;
+  const isOther = settings.others ?? WHOLES.has(type);
   // One bar less is no gain when "Other" takes its place.
-  const isCut = n !== undefined && n >= 1 && all > (settings.others ? n + 1 : n) && !UNSORTED_TYPES.has(settings.type ?? '');
+  const isCut = n !== undefined && n >= 1 && all > (isOther ? n + 1 : n);
   if (!isCut && order.every((place, i) => place === i)) return { ...read, goals };
 
   const kept = isCut ? order.slice(0, n) : order;
   const rest = order.slice(kept.length);
-  const hasOther = isCut && settings.others === true;
+  const hasOther = isCut && isOther && !isBox;
   const pick = (values: any[] | undefined, other: () => unknown) => [...kept.map((i) => values?.[i]), ...(hasOther ? [other()] : [])];
   const added = (values: any[] | undefined) => sumOf(rest.map((i) => (typeof values?.[i] === 'number' ? values[i] : null)));
   const which = settings.sort === 'largest' || settings.sort === 'smallest' ? `The ${count(kept.length)} ${settings.sort}` : `The first ${count(kept.length)}`;

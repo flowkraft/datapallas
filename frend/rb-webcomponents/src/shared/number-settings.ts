@@ -25,6 +25,10 @@ export function numberSettings(said: SaidNumbers, own: NumberFormat = {}): Numbe
   };
 }
 
+/** Only what is said of them. */
+export const numbersSaid = (asked: NumberFormat): NumberFormat =>
+  Object.fromEntries(Object.entries(asked).filter(([, value]) => value !== undefined && value !== ''));
+
 /** What each series of a chart is written in, by its dataset: its tooltips and its labels ask for it when they write. */
 const SERIES = new WeakMap<object, NumberFormat>();
 

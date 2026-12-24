@@ -5,8 +5,8 @@
 import type { TableSchema } from "@/lib/explore-data/types";
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import {
-  addsUp, axisEndOf, axisTitleOf, type ChartMap, drawnAs, legendOf, numbersOf, rightOf, secondAxisOf, seriesOf, splitOf, stackingOf, titleOfChart, withAxisEnd,
-  withAxisTitle, withKey, withLegend, withNumberAt, withNumbers, withRight, withSeriesKey, withStacking, withType, withXColumn, xOf,
+  addsUp, axisEndOf, canSort, axisTitleOf, type ChartMap, drawnAs, legendOf, numbersOf, rightOf, secondAxisOf, seriesOf, splitOf, stackingOf, titleOfChart, withAxisEnd,
+  withAxisTitle, withKey, withLegend, withNumberAt, withNumbers, withRight, withSeriesKey, withStacking, withType, withWritten, withXColumn, writtenOf, xOf,
 } from "@/lib/explore-data/chart-settings";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 import { isPickedFromData, pickedAgain, settle, withNone, withPersonsChanges } from "@/lib/explore-data/widget-settings";
@@ -152,6 +152,67 @@ describe("CHART — how several numbers stand", () => {
     expect([numbersOf(settled(f)), settled(f).goalField]).toEqual([["revenue"], "target"]);
     const typed = change(settle("chart", {}, f), (map) => withKey(withKey(map, "goalField", undefined), "goal", 60), f);
     expect([chartOf(typed).goalField, chartOf(typed).goal]).toEqual([undefined, 60]);
+  });
+});
+
+describe("CHART — parts, steps, points and boxes", () => {
+  it("a pie shows the seven largest and the rest as one, however its question is sorted", () => {
+    const pie = settled(MANY, { type: "pie" });
+    expect([pie.sort, pie.topN, pie.others]).toEqual(["largest", 7, undefined]);
+    expect(settled(CHANNELS, { type: "doughnut" }).topN).toBeUndefined();
+    const sorted: WidgetFacts = { ...MANY, isSorted: true };
+    expect([settled(sorted, { type: "pie" }).sort, settled({ ...CHANNELS, isSorted: true }, { type: "pie" }).sort]).toEqual(["largest", undefined]);
+  });
+  it("the steps of a waterfall and of a funnel stand as the question has them", () => {
+    const steps: WidgetFacts = { ...CHANNELS, isSorted: true };
+    for (const type of ["waterfall", "funnel"] as const) expect([type, settled(steps, { type }).sort, settled(CHANNELS, { type }).sort]).toEqual([type, undefined, "largest"]);
+  });
+  it("takes the first number whose parts there can be, and leaves the others of a person behind it", () => {
+    const facts = rows({ product: "a", profit: 5, revenue: 9 }, { product: "b", profit: -2, revenue: 7 });
+    expect(numbersOf(settled(facts, { type: "pie" }))).toEqual(["revenue"]);
+    const bars: ChartMap = { type: "bar", data: { labelField: "product", datasets: [{ field: "profit" }, { field: "revenue" }] } };
+    const start = settle("chart", { dslConfig: bars } as never, facts);
+    const pie = change(start, (map) => withType(map, "pie"), facts);
+    expect(numbersOf(chartOf(pie))).toEqual(["revenue", "profit"]);
+  });
+  it("says what is written on it: the shares of a pie, both on a funnel, the numbers of a waterfall, unless a person says else", () => {
+    expect((["bar", "pie", "doughnut", "waterfall", "funnel"] as const).map((type) => writtenOf({ type }))).toEqual(["none", "percent", "percent", "number", "both"]);
+    for (const type of ["pie", "funnel", "waterfall", "bar"] as const) {
+      expect(writtenOf(withWritten({ type }, "none"))).withContext(type).toBe("none");
+      expect(withWritten(withWritten({ type }, "none"), writtenOf({ type }))).withContext("and nothing is left behind").toEqual({ type });
+    }
+    expect(withWritten({ type: "pie" }, "number")).toEqual({ type: "pie", valueLabels: true });
+  });
+  it("another kind of chart does not keep what only the last one had", () => {
+    expect(withType({ type: "waterfall", total: "Net", valueLabels: false }, "bar")).toEqual({ type: "bar" });
+    expect(withType({ type: "scatter", trendLine: true }, "bar")).toEqual({ type: "bar" });
+    expect(withType({ type: "scatter", trendLine: true }, "bubble")).toEqual({ type: "bubble", trendLine: true });
+    expect(withType({ type: "pie", valueLabels: "both" }, "funnel")).toEqual({ type: "funnel", valueLabels: "both" });
+    expect(withType({ type: "pie", valueLabels: "both" }, "bar")).toEqual({ type: "bar" });
+    expect(withType({ type: "bar", sort: "smallest" }, "pie")).toEqual({ type: "pie" });
+  });
+  it("points have no order, a handful of them have their names, and a person can take those away", () => {
+    const [few, many] = [8, 40].map((n) => rows(...Array.from({ length: n }, (_, i) => ({ product: `Product ${i}`, price: i, sold: 3 * i }))));
+    const points = { type: "scatter" } as const;
+    expect([canSort("scatter"), settled(few, points).valueLabels, settled(many, points).valueLabels]).toEqual([false, true, undefined]);
+    const start = settle("chart", { dslConfig: points } as never, few);
+    const none = settle("chart", withNone({ ...start, dslConfig: withWritten(chartOf(start), "none") } as never, "chartLabels"), few);
+    expect(writtenOf(chartOf(none))).toBe("none");
+    expect(chartOf(change(start, (map) => withType(map, "bar"), few)).valueLabels).withContext("bars say no names").toBeUndefined();
+  });
+  it("the size of a bubble is a number that is never below zero", () => {
+    const facts = rows({ product: "a", price: 3, rating: 4, growth: -2, sold: 9 }, { product: "b", price: 5, rating: 3, growth: 1, sold: 7 });
+    expect(settled(facts, { type: "bubble" }).bubbleSizeField).toBe("sold");
+  });
+  it("a chart of points has the currency of the canvas when any of its numbers is money", () => {
+    const facts = rows({ product: "a", rating: 4, returns: 3, revenue: 9 }, { product: "b", rating: 3, returns: 2, revenue: 7 });
+    const currency = (own: ChartMap) => chartOf(settle("chart", { dslConfig: own } as never, facts, null, "EUR")).currency;
+    const data = { labelField: "rating", datasets: [{ field: "returns" }] };
+    expect([currency({ type: "bubble", data }), currency({ type: "scatter", data }), currency({ type: "scatter", data: { ...data, labelField: "revenue" } })]).toEqual(["EUR", undefined, "EUR"]);
+  });
+  it("the boxes stand at a name with many rows, not at one for each", () => {
+    const people = rows(...["junior", "senior"].flatMap((level) => Array.from({ length: 6 }, (_, i) => ({ name: `${level} ${i}`, level, salary: 100 + i }))));
+    expect(xOf(settled(people, { type: "boxplot" }))).toBe("level");
   });
 });
 

@@ -71,11 +71,8 @@ export function useDrillRows(el: HTMLElement | null, widget: Widget | undefined)
 
     const onChartClick = (e: Event) => {
       if (fields.length !== 1) return;
-      const detail = (e as CustomEvent).detail as { index?: number } | undefined;
-      const chart = (el as HTMLElement & { getChartInstance?: () => { data?: { labels?: unknown[] } } | null })
-        .getChartInstance?.();
-      const label = detail?.index === undefined ? undefined : chart?.data?.labels?.[detail.index];
-      open({ [fields[0]]: label });
+      const detail = (e as CustomEvent).detail as { label?: unknown } | undefined;
+      open({ [fields[0]]: detail?.label });
     };
     const onCellClick = (e: Event) => {
       const detail = (e as CustomEvent).detail as { rowData?: Record<string, unknown> } | undefined;

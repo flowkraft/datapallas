@@ -160,6 +160,15 @@ describe('a bubble chart', () => {
     assert.equal(config.options.scales.y.ticks.color, '#ddd');
   });
 
+  test('an axis without a number below zero does not go there, and the bubbles at its line are whole', () => {
+    const config: any = { type: 'bubble', data: { datasets: [{ data: [{ x: 5, y: -2 }, { x: 1500, y: 3 }] }] } };
+    applyBubbleRoom(config);
+    assert.deepEqual([config.options.scales.x.min, config.options.scales.y.min, config.data.datasets[0].clip], [0, undefined, false]);
+    const far: any = { type: 'bubble', data: { datasets: [{ data: [{ x: 900, y: 2 }, { x: 1500, y: 3 }] }] } };
+    applyBubbleRoom(far);
+    assert.deepEqual([far.options.scales.x.min, far.data.datasets[0].clip], [undefined, undefined]);
+  });
+
   test('a range or a grace the configuration names is left to it; other charts are left alone', () => {
     const config: any = { type: 'bubble', options: { scales: { x: { min: 0 }, y: { grace: 5 } } } };
     applyBubbleRoom(config);

@@ -1,61 +1,9 @@
 // The states of a chart: names along one axis and numbers along the other. The first one is the example the others follow:
 // every control has its reason, and the order is the order on the screen, what is drawn first and how it looks after it.
-import type { ContractControl, LeftOut, WidgetState } from "./form";
-
-const TYPE: ContractControl = { id: "btnChartType-*", label: "Chart type", why: "The first thing people try: the same numbers as rows, a pie or a line." };
-const TITLE: ContractControl = { id: "inputWidgetTitle", label: "Title", why: "It says what the bars are by itself, and an owner has better words for it." };
-const ORDER: ContractControl = { id: "selectChartOrder", label: "Order", why: "The largest first is what most people want. By name, one finds a name." };
-const TOP: ContractControl = { id: "inputChartTopN", label: "Show the top", why: "Names without end leave no room for any: the 20 largest are what people look for, and it says of how many." };
-const OTHER: ContractControl = { id: "chkChartOthers", label: "Add up the rest as Other", why: "With it the bars add up to the whole again." };
-const STACKED: ContractControl = { id: "btnChartStacked-*", label: "Stacked", why: "The parts on each other show the whole, side by side they are easy to compare, and as 100 % one sees the shares." };
-const FORMAT: ContractControl = { id: "selectChartFormat", label: "Number format", why: "Money should read as money, on the axis and on the bars." };
-const CURRENCY: ContractControl = { id: "selectChartCurrency", label: "Currency", why: "The amounts are money, and nothing in the data says whose." };
-const DECIMALS: ContractControl = { id: "inputChartDecimals", label: "Decimals", why: "Cents or no cents, on the bars and in the tooltips." };
-const SHORT: ContractControl = { id: "chkChartCompact", label: "Short numbers (1.2K)", why: "Leaves room for the bars when the numbers are long." };
-const COLORS: ContractControl = { id: "btnChartPalette-*", label: "Colors", why: "To match the company's colors or the other widgets." };
-const NUMBERS: ContractControl = { id: "chkChartLabels", label: "Write the numbers on the chart", why: "For a reader who wants the exact number, and for a picture in a report." };
-const LOOK = [FORMAT, CURRENCY, DECIMALS, SHORT, COLORS, NUMBERS];
-
-const X_TITLE: ContractControl = { id: "inputChartXTitle", label: "X axis title", why: "Says what stands along it when the title does not." };
-const Y_TITLE: ContractControl = { id: "inputChartYTitle", label: "Y axis title", why: "Says what stands along it, and in which unit." };
-const ENDS: ContractControl[] = [
-  { id: "inputChartAxisMin", label: "Axis minimum", why: "Two charts side by side are compared on the same scale." },
-  { id: "inputChartAxisMax", label: "Axis maximum", why: "Two charts side by side are compared on the same scale." },
-];
-const GOAL: ContractControl = { id: "inputChartGoal", label: "Goal", why: "A line across the chart: one sees at a glance what reaches it." };
-const LEGEND: ContractControl = { id: "selectChartLegend", label: "Legend", why: "On the right it leaves more height, and a title may name the colors already." };
-const END: ContractControl[] = [
-  { id: "chkChartClicksFilter", label: "Clicks filter the dashboard", why: "Lets a reader pick a bar and see the other widgets for it alone." },
-  { id: "chkWidgetTitle", label: "Show the title", why: "A heading over the widget may say it already." },
-  { id: "inputWidgetSubtitle", label: "Subtitle", why: "Room for the period or the source, under the title." },
-  { id: "inputNoDataMessage", label: "When there is no data, say", why: "An empty chart can say why it is empty in the owner's own words." },
-];
-const MORE = [X_TITLE, Y_TITLE, ...ENDS, GOAL, ...END];
-const MORE_WITH_LEGEND = [X_TITLE, Y_TITLE, ...ENDS, GOAL, LEGEND, ...END];
-
-const x = (label = "X axis"): ContractControl => ({ id: "selectChartXAxis-0", label, why: "Which of the two names stands along the axis is a choice: the other one gives the colors." });
-const SPLIT: ContractControl = { id: "selectChartXAxis-1", label: "Colors by", why: "Two names, two ways to read the same numbers. Picked here, the two change places." };
-/** One of several numbers. */
-const number = (i: number, column: string, isCombo = false): ContractControl[] => [
-  { id: `selectChartYAxis-${i}`, label: i === 0 ? "Y axis" : "and", why: "The first one stands on the left. Picked in the other place, the two change places." },
-  ...(isCombo ? [{ id: `btnChartSeriesType-${i}-*`, label: "Drawn as", why: "What is bars and what is a line is the point of a combo chart." }] : []),
-  { id: `btnRemoveChartYAxis-${i}`, label: `Take ${column} out`, why: "The question may have more numbers than one chart should." },
-];
-const names = (...of: string[]): ContractControl[] => of.map((name, i) => (
-  { id: `inputChartSeriesLabel-${i}`, label: `Name of ${name}`, why: `The ${of.length > 1 ? "legend" : "title"} and the tooltips call it as the column is called, in plain words. An owner may have a better name.` }));
-
-const ONE_COLUMN: LeftOut = { what: "X axis, Y axis", why: "There is one name and one number, and nothing to choose. They come with the second name or number.", code: "data.labelField, datasets[].field" };
-const NO_TOP: LeftOut = { what: "Show the top", why: "The few names there are fit all.", code: "topN" };
-const NO_LEGEND: LeftOut = { what: "Legend", why: "There is one color, and nothing to explain.", code: "options.plugins.legend" };
-const LEFT_OUT: LeftOut[] = [
-  { what: "Grid lines", why: "The light ones it has are right for nearly everybody.", code: "options.scales.y.grid" },
-  { what: "Rotated names", why: "The chart turns them by itself when they do not fit.", code: "options.scales.x.ticks" },
-  { what: "The color of one bar or one line", why: "A set of colors fits together. One color by hand is a matter of taste, and rare.", code: "datasets[].backgroundColor" },
-];
-
-const ORDERS = "dash_demo.orders";
-const REVENUE = { aggregation: "sum", field: "total_amount" };
-const by = (labelField: string, ...fields: string[]) => ({ labelField, datasets: fields.map((field) => ({ field })) });
+import {
+  AXIS_ENDS, by, COLORS, DECIMALS, END, FORMAT, GOAL, LEFT_OUT, LEGEND, LOOK, MORE, MORE_WITH_LEGEND, names, NO_LEGEND, NO_TOP, number, NUMBERS, ONE_COLUMN, ORDER, ORDERS, OTHER, REVENUE, SHORT, SPLIT, STACKED, TITLE, TOP, TYPE, x, X_TITLE, Y_TITLE,
+} from "./chart-controls";
+import type { ContractControl, WidgetState } from "./form";
 
 export const CHART_STATES: WidgetState[] = [
   {
@@ -139,7 +87,7 @@ export const CHART_STATES: WidgetState[] = [
       TITLE, ORDER, ...LOOK],
     moreOptions: [...names("Revenue", "Orders"), X_TITLE, { ...Y_TITLE, why: "It says whose numbers they are by itself, with two axes." },
       { id: "inputChartRightTitle", label: "Right axis title", why: "It says whose numbers they are by itself, with two axes." },
-      { ...ENDS[0], why: "Of the left one: from where to where the money goes." }, { ...ENDS[1], why: "Of the left one: from where to where the money goes." }, GOAL, LEGEND, ...END],
+      { ...AXIS_ENDS[0], why: "Of the left one: from where to where the money goes." }, { ...AXIS_ENDS[1], why: "Of the left one: from where to where the money goes." }, GOAL, LEGEND, ...END],
     leftOut: [NO_TOP, { what: "The ends of the right axis", why: "Rare, and one more pair of boxes for everybody.", code: "options.scales.y1.min" }, ...LEFT_OUT],
     traps: [{ what: "Stacked", why: "Money and a number of orders on each other are a height that means nothing.", control: "btnChartStacked-*" }],
   },
@@ -165,7 +113,7 @@ export const CHART_STATES: WidgetState[] = [
     shows: "The names lie flat, so a long one can be read. The largest is on top.",
     widgetSays: ["Units sold by category"],
     visible: [TYPE, TITLE, ORDER, FORMAT, DECIMALS, SHORT, COLORS, NUMBERS],
-    moreOptions: [...names("Units sold"), { ...X_TITLE, why: "The numbers stand along X here, and may need their unit." }, { ...Y_TITLE, why: "The names stand along Y here, and seldom need a word." }, ...ENDS, GOAL, ...END],
+    moreOptions: [...names("Units sold"), { ...X_TITLE, why: "The numbers stand along X here, and may need their unit." }, { ...Y_TITLE, why: "The names stand along Y here, and seldom need a word." }, ...AXIS_ENDS, GOAL, ...END],
     leftOut: [ONE_COLUMN, NO_TOP, NO_LEGEND, { what: "Currency", why: "Units are no money. It comes with the money format." }, ...LEFT_OUT],
     traps: [{ what: "Currency", why: "Nobody pays in units.", control: "selectChartCurrency" }],
   },
@@ -192,7 +140,7 @@ export const CHART_STATES: WidgetState[] = [
     widgetSays: ["Revenue by seller"],
     visible: [TYPE, { id: "selectChartYAxis-0", label: "Y axis", why: "There are two numbers. The other one is the goal, and it may be the one to draw." },
       { id: "btnAddChartYAxis", label: "+ Another number", why: "Somebody may want the target as a bar beside the revenue." }, TITLE, ORDER, ...LOOK],
-    moreOptions: [...names("Revenue"), X_TITLE, Y_TITLE, ...ENDS, { id: "selectChartGoalField", label: "Goal from", why: "The column of the goal, or a number typed by hand, or none." }, LEGEND, ...END],
+    moreOptions: [...names("Revenue"), X_TITLE, Y_TITLE, ...AXIS_ENDS, { id: "selectChartGoalField", label: "Goal from", why: "The column of the goal, or a number typed by hand, or none." }, LEGEND, ...END],
     leftOut: [NO_TOP, { what: "Goal", why: "The column has it. The box comes with \"A number I type\".", code: "goal" }, ...LEFT_OUT],
     traps: [{ what: "Goal", why: "Two goals at once would be one too many.", control: "inputChartGoal" }],
   },

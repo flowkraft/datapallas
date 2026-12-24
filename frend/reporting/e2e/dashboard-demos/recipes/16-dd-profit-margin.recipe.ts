@@ -307,6 +307,7 @@ ORDER BY ord`,
         dslConfig: {
           type: 'waterfall',
           currency: 'EUR',
+          total: 'Gross profit',
           data: {
             labelField: 'step',
             datasets: [{ field: 'amount', label: 'From list price to gross profit' }],
@@ -316,6 +317,7 @@ ORDER BY ord`,
       dsl: `chart {
   type 'waterfall'
   currency 'EUR'
+  total 'Gross profit'
   data {
     labelField 'step'
     datasets {

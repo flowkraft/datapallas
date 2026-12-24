@@ -172,23 +172,6 @@ describe('a pie', () => {
 });
 
 describe('the kinds Chart.js has under another name, or not at all', () => {
-  test('a bubble is as large as its number', () => {
-    const { data } = config({ type: 'bubble', labelField: 'orders', bubbleSizeField: 'target' });
-    assert.deepEqual(data.datasets[0].data[0], { x: '5', y: 50, r: 60 });
-  });
-
-  test('a waterfall stands on where the last step ended', () => {
-    const { data, options } = config({ type: 'waterfall' }, [{ channel: 'a', revenue: 10 }, { channel: 'b', revenue: -4 }]);
-    assert.deepEqual(data.datasets.map((ds: any) => ds.data), [[0, 6], [10, 4]]);
-    assert.equal(options.plugins.legend.display, false);
-  });
-
-  test('a funnel goes from its largest step to its smallest', () => {
-    const { data, options } = config({ type: 'funnel' });
-    assert.deepEqual(data.labels, ['store', 'phone', 'web']);
-    assert.equal(options.indexAxis, 'y');
-  });
-
   test('a box holds every value of its name', () => {
     const { type, data } = config({ type: 'boxplot' }, [{ channel: 'a', revenue: 1 }, { channel: 'a', revenue: 3 }, { channel: 'b', revenue: 2 }]);
     assert.equal(type, 'boxplot');

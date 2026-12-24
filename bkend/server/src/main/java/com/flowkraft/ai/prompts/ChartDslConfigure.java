@@ -94,7 +94,9 @@ chart {
   topN 10                           // the ten largest names
   others true                       // ... and one bar 'Other' for all the rest
   stacked true                      // true|'percent' (each bar as 100%)
-  valueLabels true                  // the numbers on the bars
+  valueLabels true                  // the numbers on the bars, the names on points; on a pie or a funnel also 'percent'|'both'
+  total 'Gross profit'              // waterfall: the name of its last bar, or false for none
+  trendLine true                    // scatter|bubble: a straight line through the points
   goal 50000                        // a line to reach; or goalField 'target' for one per name
   goalLabel 'Plan'
 
