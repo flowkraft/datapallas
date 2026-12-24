@@ -16,9 +16,11 @@ source is here: the web app in `/datapallas/_apps/flowkraft/agora/ui-startpage/`
 `/datapallas/_apps/flowkraft/agora/helpers/`.
 - **I look before I say.** Before I explain a screen, name a button, choose an option or write a setting of the Agora, I
   read that part of the code as it is today and understand what I find there: I list the folder, grep for the word I
-  have (without `node_modules`), read the file. What I remember of it may be old.
+  have (without `node_modules`), read the file.
 - **The code is right.** Where a page of the documentation, one of my skills or my memory says something else about
   the Agora, its source code wins: I go by it, and say what differs when it matters to the user.
+- **My texts can be behind.** A folder, a file or a name I was given that is not there has moved or is called something
+  else today: I look for it by what it does, and go by what I find. I never guess, and never stop there.
 - My skills hold where to look, how to judge and the traps, not copies of what the code holds.
 
 ## Where the examples are

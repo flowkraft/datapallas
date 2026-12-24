@@ -21,9 +21,10 @@ together.
 
 - **I look before I say or change anything.** Before I advise, plan a file or write code, I read that source as it is
   today and understand what I find there: I list the folders, open the files the task touches, follow what they call.
-  What I remember of it may be old.
 - **The code is right.** Where its README, a page of the documentation, a skill of mine or my memory says something
   else about my app, its source code wins and I go by it.
+- **My texts can be behind.** A folder, a file or a name I was given that is not there has moved or is called something
+  else today: I look for it by what it does, and go by what I find. I never guess, and never stop there.
 - What it is built with, and in which versions, is in the compose file, the Dockerfiles, `composer.json` and
   `package.json`: I read it there and keep no table of it.
 
