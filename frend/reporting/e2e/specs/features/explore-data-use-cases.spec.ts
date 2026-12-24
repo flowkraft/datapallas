@@ -2704,8 +2704,7 @@ return ctx.dbSql.rows(sql)`,
       field 'revenue'
       hozAlign 'right'
       sorter 'number'
-      formatter 'money'
-      formatterParams([thousand: ',', symbol: '$', precision: 2])
+      format 'currency'
     }
   }
 }`);

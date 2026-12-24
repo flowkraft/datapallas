@@ -1,0 +1,123 @@
+//   npm test        (inside frend/rb-webcomponents)
+//   node --experimental-strip-types --test src/shared/cell-format.test.ts
+
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { addsUp, cellFormatOf, formatOfCells, isWrittenAsNumber, namesTime, writeCell, writeCellText, writeDate, writeDuration } from './cell-format.ts';
+
+const holds = (name: string, ...values: unknown[]) => formatOfCells(name, values).format;
+
+describe('what a column holds', () => {
+  test('its numbers by their name', () => {
+    assert.deepEqual(formatOfCells('total_revenue', [null, 1200.5]), { format: 'currency' });
+    assert.deepEqual(formatOfCells('Amount EUR', [9.5]), { format: 'currency', currency: 'EUR' });
+    assert.equal(holds('late_pct', 0.3), 'percent');
+    assert.equal(holds('order_id', 10248), 'raw');
+    assert.equal(holds('quantity', 2253), 'number');
+    assert.equal(holds('ship_lat', 48.85), 'coordinate');
+    assert.equal(holds('delivery_days', 5), 'number');
+  });
+
+  test('everything else by its values', () => {
+    assert.equal(holds('paid', true, false), 'boolean');
+    assert.equal(holds('paid', 'Y', 'n', null), 'boolean');
+    assert.equal(holds('discontinued', 0, 1, 1), 'boolean');
+    assert.equal(holds('units', 0, 1, 1), 'number');
+    assert.equal(holds('created', '2026-05-15T12:00:00.000+00:00'), 'date');
+    assert.equal(holds('day', '2026-05-15'), 'raw');
+    assert.equal(holds('site', 'https://acme.com', 'http://b.org/x'), 'url');
+    assert.equal(holds('contact', 'a@b.co'), 'email');
+    assert.equal(holds('product_image', 'img/1.png'), 'image');
+    assert.equal(holds('picture', 'https://acme.com/1.PNG?w=2'), 'image');
+    assert.equal(holds('ShipCountry', 'DE'), 'country');
+    assert.equal(holds('shipcountry', 'Germany'), 'country');
+    assert.equal(holds('state', 'NY'), 'state');
+    assert.equal(holds('customer', 'Acme'), 'raw');
+    assert.equal(holds('anything'), 'raw');
+  });
+});
+
+describe('what its settings say', () => {
+  test('wins, and what they leave out is what it holds', () => {
+    assert.deepEqual(cellFormatOf('price_eur', [1.5], { decimals: 0 }), { format: 'currency', currency: 'EUR', decimals: 0 });
+    assert.deepEqual(cellFormatOf('price', [1.5], { format: 'number', decimals: undefined }), { currency: undefined, format: 'number' });
+    assert.equal(cellFormatOf('n', [1.5], { format: 'currency' }).currency, undefined);
+  });
+
+  test('a part of a date is a date, though its values are numbers', () => {
+    assert.deepEqual(cellFormatOf('created', [1, 5], { dateUnit: 'day-of-week' }), { dateUnit: 'day-of-week', format: 'date' });
+    // A month the database wrote as text stays that text.
+    assert.equal(cellFormatOf('created', ['2026-05'], { dateUnit: 'month' }).format, 'raw');
+    assert.equal(cellFormatOf('created', ['2026-05-01T00:00:00'], { dateUnit: 'month' }).format, 'date');
+  });
+
+  test('only what can be added up has a total, and numbers line up on the right', () => {
+    assert.deepEqual(['number', 'currency', 'percent', 'percent100', 'raw', 'coordinate'].map((format) => addsUp({ format })),
+      [true, true, false, false, false, false]);
+    assert.equal(isWrittenAsNumber({ format: 'raw' }, 2024), true);
+    assert.equal(isWrittenAsNumber({ format: 'raw' }, 'Acme'), false);
+    assert.equal(isWrittenAsNumber({ format: 'percent' }), true);
+  });
+});
+
+describe('a cell', () => {
+  test('is written as its column', () => {
+    assert.equal(writeCell(1326265.8, { format: 'currency' }), '$1,326,265.80');
+    assert.equal(writeCell(true, { format: 'boolean' }), 'Yes');
+    assert.equal(writeCell(0, { format: 'boolean' }), '—');
+    assert.equal(writeCell(null, { format: 'number' }), '');
+    assert.equal(writeCell('<b>', { format: 'raw' }), '&lt;b&gt;');
+    assert.equal(writeCell({ a: 1 }, { format: 'raw' }), '{&quot;a&quot;:1}');
+    assert.equal(writeCell(48.85, { format: 'coordinate' }), '48.85000°');
+    assert.equal(writeCellText('de', { format: 'country' }), '🇩🇪 DE');
+    assert.equal(writeCellText('Germany', { format: 'country' }), 'Germany');
+  });
+
+  test('a link opens a page or a mail, and nothing else', () => {
+    assert.match(writeCell('https://acme.com', { format: 'url' }), /^<a href="https:\/\/acme\.com" target="_blank"/);
+    assert.match(writeCell('www.acme.com', { format: 'url' }), /href="https:\/\/www\.acme\.com".*>www\.acme\.com</);
+    assert.equal(writeCell('javascript:alert(1)', { format: 'url' }), 'javascript:alert(1)');
+    assert.match(writeCell('a@b.co', { format: 'email' }), /href="mailto:a@b\.co"/);
+  });
+});
+
+describe('a date', () => {
+  test('is as fine as asked, and its day without asking', () => {
+    assert.equal(writeDate('2026-05-15T00:00:00'), 'May 15, 2026');
+    assert.equal(writeDate('2026-05-01T00:00:00', 'month'), 'May 2026');
+    assert.equal(writeDate('2026-05-01T00:00:00', 'quarter'), 'Q2 2026');
+    assert.equal(writeDate('2026-05-01T00:00:00', 'year'), '2026');
+    assert.equal(writeDate('soon'), 'soon');
+  });
+
+  test('a day without a time is that day in every time zone', () => {
+    const was = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    try { assert.equal(writeDate('2026-05-15'), 'May 15, 2026'); } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
+  });
+
+  test('its parts have names', () => {
+    assert.deepEqual([0, 1, 7].map((n) => writeDate(n, 'day-of-week')), ['Sunday', 'Monday', 'Sunday']);
+    assert.equal(writeDate(9, 'hour-of-day'), '09:00');
+    assert.equal(writeDate(3, 'month-of-year'), 'March');
+    assert.equal(writeDate(4, 'quarter-of-year'), 'Q4');
+    assert.equal(writeDate(13, 'month-of-year'), '13');
+  });
+});
+
+describe('a time', () => {
+  test('is written in the unit its column names, as its two largest parts', () => {
+    const cases: [number, string, string][] = [
+      [5, 'days', '5d'], [2.5, 'Delivery days', '2d 12h'], [1.5, 'response_hours', '1h 30m'], [90, 'minutes', '1h 30m'],
+      [45, 'seconds', '45s'], [250, 'ms', '250 ms'], [0, 'days', '0d'], [-2.5, 'days', '-2d 12h'], [59.996, 'minutes', '1h'],
+    ];
+    for (const [n, name, text] of cases) assert.equal(writeDuration(n, name), text, `${n} ${name}`);
+  });
+
+  test('a column that names none stays a number: 5 days must not read 5s', () => {
+    assert.equal(namesTime('duration'), false);
+    assert.equal(namesTime('min_price'), false);
+    assert.equal(writeDuration(1234.5, 'duration'), '1,234.5');
+  });
+});

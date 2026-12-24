@@ -81,7 +81,7 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'overdue_90_plus', label: 'Overdue 90+ days', format: 'currency' },
+      config: { field: 'overdue_90_plus', label: 'Overdue 90+ days', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up overdue 90 plus',
         caption: 'On the **Display** tab, set the value\'s fields, label and format.',
@@ -128,7 +128,7 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
         min: 0,
         max: 1,
         label: 'Current, not overdue',
-        gaugeFormat: 'percent',
+        format: 'percent',
         gaugeBands: [{ to: 0.8, color: '#ef8c8c' }, { to: 0.9, color: '#f9d45c' }, { to: 1, color: '#88bf4d' }],
       },
       shot: {
@@ -283,6 +283,7 @@ ORDER BY ord`,
       config: {
         dslConfig: {
           type: 'bar',
+          currency: 'EUR',
           data: { labelField: 'bucket', datasets: [{ field: 'owed', label: 'Owed' }] },
           options: {
             plugins: {
@@ -294,6 +295,7 @@ ORDER BY ord`,
       },
       dsl: `chart {
   type 'bar'
+  currency 'EUR'
   data {
     labelField 'bucket'
     datasets {
@@ -373,6 +375,7 @@ ORDER BY ord, segment`,
       config: {
         dslConfig: {
           type: 'bar',
+          currency: 'EUR',
           data: {
             labelField: 'bucket',
             seriesField: 'segment',
@@ -386,6 +389,7 @@ ORDER BY ord, segment`,
       },
       dsl: `chart {
   type 'bar'
+  currency 'EUR'
   data {
     labelField 'bucket'
     seriesField 'segment'
@@ -461,6 +465,7 @@ LIMIT 10`,
       config: {
         dslConfig: {
           type: 'row',
+          currency: 'EUR',
           data: { labelField: 'customer', datasets: [{ field: 'owed', label: 'Owed' }] },
           options: {
             plugins: {
@@ -472,6 +477,7 @@ LIMIT 10`,
       },
       dsl: `chart {
   type 'row'
+  currency 'EUR'
   data {
     labelField 'customer'
     datasets {
@@ -544,6 +550,7 @@ ORDER BY days_overdue DESC`,
       config: {
         widgetTitle: 'Overdue invoices',
         dslConfig: {
+          currency: 'EUR',
           options: {
             layout: 'fitColumns',
             autoColumns: true,

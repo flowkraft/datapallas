@@ -7,6 +7,7 @@ import type { FilterMatch } from "@/lib/explore-data/filter-operators";
 import type { DataShape } from "@/lib/explore-data/widget-data";
 import { visualQueryOf } from "@/lib/explore-data/widget-data";
 import { asked, forgetFormer, pickedType, setByPerson, settled, WIDGET_SIZES } from "@/lib/explore-data/widget-record";
+import { currencyInUse } from "@/lib/explore-data/widget-settings";
 import { clearWidgetExecCache, forgetWidgetExec } from "@/lib/explore-data/widget-exec-cache";
 import { queryTookMs } from "@/lib/explore-data/canvas-door";
 
@@ -574,7 +575,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
   },
 
   pickWidgetType: (id, type) => {
-    set({ widgets: withWidget(get(), id, (w) => pickedType(w, type, resultOf(get(), id), tableOf(get(), w.dataSource))) });
+    set({ widgets: withWidget(get(), id, (w) => pickedType(w, type, resultOf(get(), id), tableOf(get(), w.dataSource), currencyInUse(get().widgets))) });
   },
 
   removeWidget: (id) => {
@@ -621,7 +622,17 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
   },
 
   updateWidgetDisplayConfig: (id, config) => {
-    set({ widgets: withWidget(get(), id, (w) => setByPerson(w, config, resultOf(get(), id))) });
+    const state = get();
+    const before = currencyInUse(state.widgets);
+    const widgets = withWidget(state, id, (w) => setByPerson(w, config, resultOf(state, id), before));
+    // Another currency is the one of all money on the canvas that names none.
+    const currency = currencyInUse(widgets);
+    set({
+      widgets: currency === before ? widgets : widgets.map((w) => {
+        const result = resultOf(state, w.id);
+        return result ? settled(w, result, tableOf(state, w.dataSource), currency) : w;
+      }),
+    });
   },
 
   setWidgetQueryLoading: (widgetId) => {
@@ -641,7 +652,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     // One write, so nobody ever sees the new rows with the old settings. It follows from the edit that asked for the rows and
     // is not an edit of its own (see isDerivedWrite).
     asDerivedWrite(() => set({
-      widgets: withWidget(get(), widgetId, (w) => settled(w, result, tableOf(get(), w.dataSource))),
+      widgets: withWidget(get(), widgetId, (w) => settled(w, result, tableOf(get(), w.dataSource), currencyInUse(get().widgets))),
       queryResults: {
         ...queryResults,
         [widgetId]: { result, error: null, loading: false, ms: queryTookMs(queryResults[widgetId]) },

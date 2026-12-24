@@ -1,0 +1,224 @@
+/**
+ * How one value of a row is written: in a table, in a detail, on the Canvas and on the published page. Numbers are written
+ * by `number-format.ts`; here is everything else a column can hold, and what a column is when nobody said.
+ *
+ * This file stands in two places, as `number-format.ts` does, and for the same reason: change both.
+ */
+import { currencyOfName, formatOfColumn, namesCount, wordsOf, writeNumber, type NumberFormat } from './number-format';
+
+/**
+ * The settings of a column. `format` is one of the numbers' own (`number`, `currency`, `percent`, `percent100`, `raw`) or
+ * `date`, `duration`, `coordinate`, `boolean`, `url`, `email`, `image`, `country`, `state`.
+ */
+export interface CellFormat extends NumberFormat {
+  /** How fine a date is written, or which part of it its number stands for. */
+  dateUnit?: DateUnit;
+}
+
+/** The dates of a time line, and the parts of a date that come round again. */
+export type DateUnit =
+  | 'year' | 'quarter' | 'month' | 'week' | 'day' | 'hour' | 'minute'
+  | 'day-of-week' | 'hour-of-day' | 'month-of-year' | 'quarter-of-year';
+
+// ── What a column holds ─────────────────────────────────────────────────────
+
+/** What the server writes for a date-time: `2026-05-15T12:00:00.000+00:00`, or with a space. */
+const DATE_TIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/;
+const WEB_ADDRESS = /^https?:\/\/\S+$/i;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const IMAGE_NAME = /(image|photo|picture|avatar|logo|thumbnail)(_?url)?$/i;
+const IMAGE_FILE = /\.(png|jpe?g|gif|svg|webp)(\?\S*)?$/i;
+const YES = new Set(['true', 'yes', 'y']);
+const NO = new Set(['false', 'no', 'n']);
+
+/** A name begins or ends with the place it holds: `ship_country`, `ShipCountry`, and `shipcountry` as some databases write it. */
+function namesPlace(name: string, places: string[]): boolean {
+  const all = wordsOf(name);
+  return places.some((place) => place === all[0] || place === all[all.length - 1] || (place.length > 4 && name.toLowerCase().endsWith(place)));
+}
+
+/** What a column holds, read off its name and its values. A column of plain text is written as the data has it. */
+export function formatOfCells(name: string, values: unknown[], label?: unknown): CellFormat {
+  const held = values.filter((v) => v !== null && v !== undefined && v !== '');
+  if (held.length === 0) return { format: 'raw' };
+  if (held.every((v) => typeof v === 'number' || typeof v === 'bigint')) {
+    if (namesPlace(name, ['lat', 'latitude', 'lon', 'lng', 'longitude'])) return { format: 'coordinate' };
+    const how = formatOfColumn(name, held, label);
+    // Some databases keep yes and no as 1 and 0.
+    const isFlag = how.format === 'number' && !namesCount(name) && held.every((v) => v === 0 || v === 1) && new Set(held).size === 2;
+    return isFlag ? { format: 'boolean' } : how;
+  }
+  if (held.every((v) => typeof v === 'boolean' || YES.has(String(v).toLowerCase()) || NO.has(String(v).toLowerCase()))) return { format: 'boolean' };
+  if (held.every((v) => v instanceof Date || DATE_TIME.test(String(v)))) return { format: 'date' };
+  if (!held.every((v) => typeof v === 'string')) return { format: 'raw' };
+  if (IMAGE_NAME.test(name) || held.every((v) => WEB_ADDRESS.test(v as string) && IMAGE_FILE.test(v as string))) return { format: 'image' };
+  if (held.every((v) => WEB_ADDRESS.test(v as string))) return { format: 'url' };
+  if (held.every((v) => EMAIL.test(v as string))) return { format: 'email' };
+  if (namesPlace(name, ['country', 'nation', 'iso2', 'iso3'])) return { format: 'country' };
+  if (namesPlace(name, ['state', 'province'])) return { format: 'state' };
+  return { format: 'raw' };
+}
+
+/** The units a query counts a part of a date in: such a column is a number that stands for a day, an hour or a month. */
+const PARTS = new Set<string>(['day-of-week', 'hour-of-day', 'month-of-year', 'quarter-of-year']);
+
+/** How a column is written: what its settings say, and for all they leave out what it holds. */
+export function cellFormatOf(name: string, values: unknown[], said: CellFormat = {}, label?: unknown): CellFormat {
+  const guess = formatOfCells(name, values, label);
+  const own = Object.fromEntries(Object.entries(said).filter(([, v]) => v !== undefined && v !== '' && v !== null)) as CellFormat;
+  if (!own.format && own.dateUnit && PARTS.has(own.dateUnit)) return { ...own, format: 'date' };
+  if (!own.format || own.format === guess.format) return { ...guess, ...own };
+  return { currency: currencyOfName(name), ...own };
+}
+
+/** Money that names no currency is in the one of its table or record. */
+export const inCurrency = (how: CellFormat, currency: string | undefined): CellFormat =>
+  (how.format === 'currency' && !how.currency && currency ? { ...how, currency } : how);
+
+const NUMBERS = new Set(['number', 'currency', 'percent', 'percent100', 'coordinate', 'duration']);
+
+/** A number lines up on the right, whatever it is written as; `raw` is one when its values are. */
+export function isWrittenAsNumber(how: CellFormat, value?: unknown): boolean {
+  return NUMBERS.has(how.format ?? '') || (how.format === 'raw' && typeof value === 'number');
+}
+
+/** Can the values of a column be added up? A share, a year, an order number and a place on the map cannot. */
+export const addsUp = (how: CellFormat): boolean => ['number', 'currency', 'duration'].includes(how.format ?? '');
+
+// ── Dates and durations ─────────────────────────────────────────────────────
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** The number of a part of a date, in words, or undefined when it is none. Some databases count the days from 1 to 7. */
+const PART_NAMES: Record<string, (n: number) => string | undefined> = {
+  'day-of-week': (n) => (n >= 0 && n <= 7 ? DAYS[n % 7] : undefined),
+  'hour-of-day': (n) => (n >= 0 && n <= 23 ? `${String(n).padStart(2, '0')}:00` : undefined),
+  'month-of-year': (n) => MONTHS[n - 1],
+  'quarter-of-year': (n) => (n >= 1 && n <= 4 ? `Q${n}` : undefined),
+};
+
+/** A day without a time is that day everywhere: read as a moment in Greenwich it is the day before in New York. */
+function dateIn(value: unknown): Date {
+  if (value instanceof Date) return value;
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value).trim());
+  return day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(String(value));
+}
+
+/** A date as fine as `unit` says; without one, its day. */
+export function writeDate(value: unknown, unit?: DateUnit): string {
+  if (value === null || value === undefined || value === '') return '';
+  if (unit && PART_NAMES[unit]) {
+    const n = Number(value);
+    return (Number.isInteger(n) ? PART_NAMES[unit](n) : undefined) ?? String(value);
+  }
+  const date = dateIn(value);
+  if (!Number.isFinite(date.getTime())) return String(value);
+  if (unit === 'year') return date.toLocaleDateString(undefined, { year: 'numeric' });
+  if (unit === 'quarter') return `Q${Math.floor(date.getMonth() / 3) + 1} ${date.getFullYear()}`;
+  if (unit === 'month') return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short' });
+  const day = { year: 'numeric', month: 'short', day: 'numeric' } as const;
+  if (unit === 'hour' || unit === 'minute') return date.toLocaleString(undefined, { ...day, hour: '2-digit', minute: '2-digit', hour12: false });
+  return date.toLocaleDateString(undefined, day);
+}
+
+/** The words that say what a number of time counts, with its seconds and how it is written. */
+const TIMES: Array<[string[], number, string]> = [
+  [['ms', 'millis', 'milliseconds'], 0.001, ' ms'],
+  [['s', 'sec', 'secs', 'seconds'], 1, 's'],
+  [['mins', 'minutes'], 60, 'm'],
+  [['h', 'hrs', 'hours'], 3600, 'h'],
+  [['days'], 86400, 'd'],
+];
+const timeIn = (name: string) => TIMES.find(([names]) => wordsOf(name).some((word) => names.includes(word)));
+
+/** Does the name of a column say what its numbers count: seconds, hours, days? Only then can they be written as a time. */
+export const namesTime = (name: string): boolean => timeIn(name) !== undefined;
+
+/**
+ * A number of the days, hours, minutes or seconds its column names, as its two largest parts: `2d 12h`, `1h 30m`, `45s`,
+ * `250 ms`. One whose column names no unit stays a number: 5 days must not read `5s`.
+ */
+export function writeDuration(value: unknown, name: string): string {
+  const n = Number(value);
+  const unit = timeIn(name);
+  if (value === '' || !Number.isFinite(n) || !unit) return writeNumber(value);
+  const sign = n < 0 ? '-' : '';
+  const total = Math.abs(n) * unit[1];
+  // Nothing at all reads in the column's own unit: no time is "0d" in a column of days.
+  if (total === 0) return `0${unit[2]}`;
+  // Each step compares what it would write: 999.6 ms is 1s, and 59.97s is 1m.
+  const millis = Math.round(total * 1000);
+  if (millis < 1000) return `${sign}${millis} ms`;
+  const tenths = Math.round(total * 10) / 10;
+  if (tenths < 60) return `${sign}${tenths}s`;
+  const steps: Array<[number, string]> = [[86400, 'd'], [3600, 'h'], [60, 'm'], [1, 's']];
+  const largest = (seconds: number) => steps.findIndex(([size]) => seconds >= size);
+  // Rounded to the smaller of its two parts, then its parts picked again: 59m 59.8s is 1h.
+  const smaller = steps[largest(tenths) + 1][0];
+  const rounded = Math.round(tenths / smaller) * smaller;
+  const big = largest(rounded);
+  const [bigSize, bigName] = steps[big];
+  const [smallSize, smallName] = steps[big + 1];
+  const smalls = Math.round(rounded / smallSize);
+  const perBig = bigSize / smallSize;
+  const rest = smalls % perBig;
+  return `${sign}${Math.floor(smalls / perBig)}${bigName}${rest ? ` ${rest}${smallName}` : ''}`;
+}
+
+// ── Written ─────────────────────────────────────────────────────────────────
+
+function writeBoolean(value: unknown): string {
+  const said = String(value).toLowerCase();
+  if (YES.has(said) || said === '1') return 'Yes';
+  return NO.has(said) || said === '0' ? '—' : String(value);
+}
+
+/** 🇩🇪 for `DE`, or nothing for what is no two-letter code. */
+function flagOf(code: string): string {
+  if (!/^[a-z]{2}$/i.test(code)) return '';
+  return String.fromCodePoint(...Array.from(code.toUpperCase()).map((letter) => 0x1f1e6 + letter.charCodeAt(0) - 65));
+}
+
+/** One value of the column `name`, as text. */
+export function writeCellText(value: unknown, how: CellFormat, name = ''): string {
+  if (value === null || value === undefined || value === '') return '';
+  const text = String(value);
+  switch (how.format) {
+    case 'date': return writeDate(value, how.dateUnit);
+    case 'duration': return writeDuration(value, name);
+    case 'coordinate': return Number.isFinite(Number(value)) ? `${Number(value).toFixed(5)}°` : text;
+    case 'boolean': return writeBoolean(value);
+    case 'country': return flagOf(text) ? `${flagOf(text)} ${text.toUpperCase()}` : text;
+    case 'state': return /^[a-z]{2}$/i.test(text) ? text.toUpperCase() : text;
+    case 'url': case 'email': case 'image': return text;
+    default: return typeof value === 'object' ? JSON.stringify(value) : writeNumber(value, how);
+  }
+}
+
+const escaped = (text: string): string =>
+  text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+const LINK = 'style="color:var(--rb-accent, var(--color-primary, #2171b5));text-decoration:underline"';
+
+/** One value of the column `name`, as the HTML of its cell: a link can be clicked and an image is seen. */
+export function writeCell(value: unknown, how: CellFormat, name = ''): string {
+  if (value === null || value === undefined || value === '') return '';
+  const text = String(value);
+  switch (how.format) {
+    case 'url': {
+      const address = /^www\./i.test(text) ? `https://${text}` : text;
+      if (!/^(https?:\/\/|\/)/i.test(address)) return escaped(text); // nothing a click can open
+      const shown = text.length > 50 ? `${text.slice(0, 47)}…` : text;
+      return `<a href="${escaped(address)}" target="_blank" rel="noopener noreferrer" ${LINK}>${escaped(shown)}</a>`;
+    }
+    case 'email': return EMAIL.test(text) ? `<a href="mailto:${escaped(text)}" ${LINK}>${escaped(text)}</a>` : escaped(text);
+    case 'image':
+      return `<img src="${escaped(text)}" alt="" style="max-height:40px;max-width:100%;vertical-align:middle;object-fit:contain" loading="lazy" />`;
+    case 'state':
+      return /^[a-z]{2}$/i.test(text)
+        ? `<span class="rb-fmt-state" style="padding:1px 6px;border:1px solid var(--rb-border, color-mix(in oklab, currentColor 18%, transparent));border-radius:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;">${escaped(text.toUpperCase())}</span>`
+        : escaped(text);
+    default: return escaped(writeCellText(value, how, name));
+  }
+}

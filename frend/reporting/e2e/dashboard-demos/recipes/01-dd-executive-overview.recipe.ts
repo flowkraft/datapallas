@@ -75,6 +75,8 @@ ORDER BY 1`,
         dateField: 'year_start',
         field: 'revenue',
         format: 'currency',
+        currency: 'EUR',
+        decimals: 0,
         label: 'Revenue YTD vs last year',
       },
       shot: {
@@ -150,7 +152,7 @@ WHERE s.start_date <= least(make_date(year(CAST(\${year} AS DATE)), 12, 31), (SE
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'mrr', label: 'MRR', format: 'currency' },
+      config: { field: 'mrr', label: 'MRR', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up mrr',
         caption: 'On the **Display** tab, set the value\'s fields, label and format.',
@@ -228,7 +230,7 @@ WHERE o.delivered_ts IS NOT NULL
         min: 0,
         max: 1,
         label: 'On-time delivery %',
-        gaugeFormat: 'percent',
+        format: 'percent',
         gaugeBands: [{ to: 0.925, color: '#c62828' }, { to: 1, color: '#2e7d32' }],
       },
       shot: {
@@ -343,7 +345,7 @@ WHERE year(t.opened_ts) = year(CAST(\${year} AS DATE))`,
         min: 0,
         max: 1,
         label: 'SLA met %',
-        gaugeFormat: 'percent',
+        format: 'percent',
         gaugeBands: [{ to: 0.9, color: '#c62828' }, { to: 1, color: '#2e7d32' }],
       },
       shot: {
@@ -395,6 +397,7 @@ ORDER BY a.month`,
       config: {
         dslConfig: {
           type: 'bar',
+          currency: 'EUR',
           data: {
             labelField: 'month',
             datasets: [
@@ -407,6 +410,7 @@ ORDER BY a.month`,
       },
       dsl: `chart {
   type 'bar'
+  currency 'EUR'
   data {
     labelField 'month'
     datasets {

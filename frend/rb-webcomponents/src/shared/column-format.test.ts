@@ -4,78 +4,76 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { columnNumberFormat, formatBooleanValue, formatColumnValue, withColumnNumberFormats } from './column-format.ts';
+import { writtenColumns, writtenDefinitions } from './column-format.ts';
+import { withTotal } from './table-extras.ts';
 
-const usd = (n: number) => n.toLocaleString(undefined, { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const num = (n: number, max: number) => n.toLocaleString(undefined, { maximumFractionDigits: max });
+const rows = [{ product: 'AeroDesk Pro', quantity: 2253, revenue: 1326265.8, late_pct: 0.314, discontinued: false, year: 2024 }];
+const shown = (column: any, value: unknown): string => column.formatter({ getValue: () => value });
 
-describe('a published table writes its numbers as the Canvas did', () => {
-  test('money, shares and numbers with a fraction, as the Canvas picks them', () => {
-    assert.deepEqual(columnNumberFormat('revenue', [null, 1326265.8]), { kind: 'currency', currency: 'USD' });
-    assert.deepEqual(columnNumberFormat('revenue', [1200]), { kind: 'currency', currency: 'USD' });
-    assert.deepEqual(columnNumberFormat('Amount EUR', [9.5]), { kind: 'currency', currency: 'EUR' });
-    assert.deepEqual(columnNumberFormat('margin_pct', [0.31]), { kind: 'percentage' });
-    // `\b` does not part `total_revenue`: the Canvas writes it as a plain number, so does this.
-    assert.deepEqual(columnNumberFormat('total_revenue', [10, 10.5]), { kind: 'number' });
+describe('the columns of a table', () => {
+  test('are written as their settings say, which Tabulator never sees', () => {
+    const [revenue] = writtenColumns([{ field: 'revenue', title: 'Revenue', format: 'currency', currency: 'EUR', decimals: 0 }], () => rows);
+    assert.equal(shown(revenue, 1326265.8), '€1,326,266');
+    assert.deepEqual(Object.keys(revenue).sort(), ['field', 'formatter', 'headerHozAlign', 'hozAlign', 'title']);
   });
 
-  test('whole numbers, text, coordinates and durations are left as they came', () => {
-    // An id or a year is not to read 123,349 or 2,024.
-    assert.equal(columnNumberFormat('order_id', [123349, 123368]), null);
-    assert.equal(columnNumberFormat('year', [2024]), null);
-    assert.equal(columnNumberFormat('quantity', [2253, 471]), null);
-    assert.equal(columnNumberFormat('revenue', ['1326265.8']), null);
-    assert.equal(columnNumberFormat('country', ['Spain']), null);
-    assert.equal(columnNumberFormat('lat', [48.85]), null);
-    assert.equal(columnNumberFormat('ship_lng', [2.35]), null);
-    assert.equal(columnNumberFormat('duration', [1200.5]), null);
+  test('and for all they leave out as what the column holds', () => {
+    const [product, quantity, revenue, late, discontinued, year] = writtenColumns(Object.keys(rows[0]).map((field) => ({ field })), () => rows) as any[];
+    assert.equal(shown(product, 'A & B'), 'A &amp; B');
+    assert.equal(product.hozAlign, undefined);
+    assert.equal(shown(quantity, 2253), '2,253');
+    assert.equal(shown(revenue, 1326265.8), '$1,326,265.80');
+    assert.equal(shown(late, 0.314), '31.4%');
+    assert.equal(shown(discontinued, false), '—');
+    assert.equal(shown(year, 2024), '2024');
+    assert.equal(year.hozAlign, 'right');
   });
 
-  test('each kind written as the Canvas writes it', () => {
-    assert.equal(formatColumnValue(1326265.8, { kind: 'currency', currency: 'USD' }), usd(1326265.8));
-    assert.equal(formatColumnValue(0.314, { kind: 'percentage' }), num(31.4, 1) + '%');
-    assert.equal(formatColumnValue(42, { kind: 'percentage' }), '42%');
-    assert.equal(formatColumnValue(2253, { kind: 'number' }), num(2253, 0));
-    assert.equal(formatColumnValue(3.14159, { kind: 'number' }), num(3.14159, 2));
-    assert.equal(formatColumnValue(null, { kind: 'number' }), '');
+  test('money that names no currency is in the one of the table', () => {
+    const [revenue, price, plain] = writtenColumns([{ field: 'revenue' }, { field: 'price_gbp' }, { field: 'quantity' }], () => [{ revenue: 5, price_gbp: 2, quantity: 3 }], 'EUR');
+    assert.equal(shown(revenue, 5), '€5.00');
+    assert.equal(shown(price, 2), '£2.00');
+    assert.equal(shown(plain, 3), '3');
+    const [listed] = writtenDefinitions([], () => rows, 'EUR') as any[];
+    assert.equal(listed.field, 'product');
   });
 
-  test('only the columns nobody formatted get a format, listed or keyed as they came', () => {
-    const rows = [{ product: 'AeroDesk Pro', quantity: 2253, revenue: 1326265.8, weight: 1.25 }];
-    const listed = withColumnNumberFormats([{ field: 'revenue', formatter: 'money' }, { field: 'product', title: 'Product' }], rows) as any[];
-    assert.equal(listed.find((d) => d.field === 'revenue').formatter, 'money');
-    assert.equal(listed.find((d) => d.field === 'product').formatter, undefined);
-    const quantity = listed.find((d) => d.field === 'quantity');
-    assert.equal(quantity.formatter, undefined, 'a whole number is written as it came');
-    assert.equal(quantity.hozAlign, 'right', 'and lines up on the right, as in the Canvas');
-    const weight = listed.find((d) => d.field === 'weight');
-    assert.equal(weight.formatter({ getValue: () => 1234.5 }), num(1234.5, 2));
-    assert.equal(weight.hozAlign, 'right');
+  test('a formatter of its own stays, and a group writes its own columns', () => {
+    const [group] = writtenColumns([{ title: 'Sales', columns: [{ field: 'revenue', formatter: 'star' }, { field: 'quantity' }] }], () => rows);
+    assert.equal(group.columns[0].formatter, 'star');
+    assert.equal(shown(group.columns[1], 2253), '2,253');
+  });
 
-    const keyed = withColumnNumberFormats({ product: { title: 'Product' } }, rows) as Record<string, any>;
+  test('read the rows of now, not the ones they were made with', () => {
+    let now: any[] = [];
+    const [share] = writtenColumns([{ field: 'share' }], () => now);
+    assert.equal(shown(share, 0.5), '50%');
+    now = [{ share: 0.5 }, { share: 40 }];
+    assert.equal(shown(share, 0.5), '0.5%');
+  });
+
+  test('a total stands under what can be added up, not under a share or a year', () => {
+    const [quantity, late, year] = writtenColumns([{ field: 'quantity' }, { field: 'late_pct' }, { field: 'year' }], () => rows).map(withTotal);
+    assert.equal(typeof quantity.bottomCalc, 'function');
+    assert.equal(late.bottomCalc, false);
+    assert.equal(year.bottomCalc, false);
+  });
+});
+
+describe('the definitions of a table made from its data', () => {
+  test('one for each column, listed or keyed as they came', () => {
+    const listed = writtenDefinitions([{ field: 'revenue', format: 'number' }], () => rows) as any[];
+    assert.equal(shown(listed.find((d) => d.field === 'revenue'), 1326265.8), '1,326,265.8');
+    assert.equal(shown(listed.find((d) => d.field === 'quantity'), 2253), '2,253');
+    const keyed = writtenDefinitions({ product: { title: 'Product' } }, () => rows) as Record<string, any>;
     assert.equal(keyed.product.title, 'Product');
-    assert.equal(keyed.revenue.formatter({ getValue: () => 1326265.8 }), usd(1326265.8));
+    assert.equal(shown(keyed.revenue, 1), '$1.00');
   });
 
-  test('a column of true / false reads Yes / a dash, as the Canvas writes a boolean', () => {
-    assert.equal(formatBooleanValue(true), 'Yes');
-    assert.equal(formatBooleanValue(false), '—');
-    assert.equal(formatBooleanValue(null), '');
-    const listed = withColumnNumberFormats([{ field: 'discontinued', title: 'Discontinued' }],
-      [{ product: 'AeroDesk Pro', discontinued: false }, { product: 'Orbiton', discontinued: true }]) as any[];
-    const flag = listed.find((d) => d.field === 'discontinued');
-    assert.equal(flag.title, 'Discontinued');
-    assert.equal(flag.formatter({ getValue: () => false }), '—');
-    assert.equal(flag.formatter({ getValue: () => true }), 'Yes');
-    assert.equal(flag.hozAlign, undefined);
-  });
-
-  test('a table with no rows, or no number in them, is left as it is', () => {
-    const defs = [{ field: 'country' }];
-    assert.equal(withColumnNumberFormats(defs, []), defs);
-    assert.equal(withColumnNumberFormats(defs, [{ country: 'Spain' }]), defs);
-    assert.equal(withColumnNumberFormats(undefined, [{ country: 'Spain' }]), undefined);
+  test('without rows only what was said; a function makes its own', () => {
+    assert.equal(writtenDefinitions(undefined, () => []), undefined);
+    assert.equal((writtenDefinitions([{ field: 'revenue', format: 'number' }], () => []) as any[])[0].format, undefined);
     const own = (defs: unknown) => defs;
-    assert.equal(withColumnNumberFormats(own, [{ revenue: 1 }]), own);
+    assert.equal(writtenDefinitions(own, () => rows), own);
   });
 });

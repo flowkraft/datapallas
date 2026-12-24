@@ -65,6 +65,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "row",
+            "currency": "EUR",
             "data": {
               "labelField": "country",
               "datasets": [
@@ -127,6 +128,7 @@
         "displayConfig": {
           "widgetTitle": "Growth by country",
           "dslConfig": {
+            "currency": "EUR",
             "options": {
               "layout": "fitColumns",
               "autoColumns": true,

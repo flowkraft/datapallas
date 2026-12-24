@@ -519,20 +519,20 @@ async function dSchemaOf(connectionCode: string): Promise<{ tables: Array<{ tabl
   return response.json();
 }
 
-/** Open a Detail column's gear and fill the dialog: title, "Display as", decimals; then Done. */
+/** Open a Detail column's gear and fill the dialog: title, "Shown as", decimals; then Done. */
 async function dSetDetailColumn(
   page: Page,
   widgetId: string,
   field: string,
-  settings: { title: string; viewAs: string; decimals: number },
+  settings: { title: string; format: string; decimals: number },
 ): Promise<void> {
   const gear = page.locator(`[id="${widgetId}_btnColumnSettings-${field}"]`);
   await gear.waitFor({ state: 'visible', timeout: 15_000 });
   await gear.click();
   await page.locator('#txtColumnTitle').waitFor({ state: 'visible', timeout: 5_000 });
   await page.locator('#txtColumnTitle').fill(settings.title);
-  await page.locator('#selectColumnViewAs').selectOption(settings.viewAs);
-  const decimals = page.locator('#numColumnDecimals');
+  await page.locator('#selectColumnFormat').selectOption(settings.format);
+  const decimals = page.locator('#inputColumnDecimals');
   await decimals.waitFor({ state: 'visible', timeout: 5_000 });
   await decimals.fill(String(settings.decimals));
   await page.waitForTimeout(300);
@@ -710,11 +710,11 @@ async function fTabulatorText(page: Page, elementId: string): Promise<string> {
   return tile.evaluate((el) => `${el.textContent ?? ''} ${el.shadowRoot?.textContent ?? ''}`);
 }
 
-/** Open a Tabulator column's gear and choose "Display as", then close the panel. */
-async function fSetColumnViewAs(page: Page, gearId: string, viewAs: string): Promise<void> {
+/** Open a Tabulator column's gear and choose "Shown as", then close the panel. */
+async function fSetColumnFormat(page: Page, gearId: string, format: string): Promise<void> {
   await page.locator(`[id="${gearId}"]`).click();
-  await page.locator('#selectColumnViewAs').waitFor({ state: 'visible', timeout: 5_000 });
-  await page.locator('#selectColumnViewAs').selectOption(viewAs);
+  await page.locator('#selectColumnFormat').waitFor({ state: 'visible', timeout: 5_000 });
+  await page.locator('#selectColumnFormat').selectOption(format);
   await page.waitForTimeout(300);
   await page.locator('#btnDoneColumnSettings').click();
   await page.locator('#panelColumnSettings').waitFor({ state: 'hidden', timeout: 5_000 });
@@ -2148,8 +2148,8 @@ test('(canvas mechanics) M10 Detail column settings', async () => {
     const detail = page.locator(`[id="widgetViz-${detailId}"]`);
     await expect(detail).toContainText('Acme', { timeout: 30_000 });
 
-    // + gear on one field: a new title, "Display as: Currency", 0 decimals.
-    await dSetDetailColumn(page, detailId, 'score', { title: 'Final score', viewAs: 'currency', decimals: 0 });
+    // + gear on one field: a new title, "Shown as: Currency", 0 decimals.
+    await dSetDetailColumn(page, detailId, 'score', { title: 'Final score', format: 'currency', decimals: 0 });
     await expect(detail, 'the new title shows').toContainText('Final score');
     await expect(detail, 'the value is currency with no decimals').toContainText(/\$\s?12,346(?![.\d])/);
 
@@ -2885,13 +2885,13 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       await fSelectWidget(page, bId);
       const gear = `btnColumnSettings-${bId}-total_amount`;
       await setColumnTitle(page, gear, 'Order total');
-      await fSetColumnViewAs(page, gear, 'currency');
+      await fSetColumnFormat(page, gear, 'currency');
       await page.waitForTimeout(2_500); // autosave
       await fReopenCanvas(page, canvasId, bId);
       const saved = await fSavedState(page, canvasId);
       const byId = (id: string) => saved.widgets.find((w) => w.id === id)!;
       expect(byId(bId).displayConfig.columnSettings?.total_amount, 'the gear settings are stored and survive a reload')
-        .toMatchObject({ columnTitle: 'Order total', viewAs: 'currency' });
+        .toMatchObject({ columnTitle: 'Order total', format: 'currency' });
       expect(await fTabulatorText(page, `widgetViz-${bId}`), 'the reloaded canvas shows the new title').toContain('Order total');
       const again = await publishDashboard(page);
       expect(again.reportId, 'publishing again keeps the report').toBe(reportId);
@@ -3186,105 +3186,74 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       await g2TableShows(page, widgetId, /12,345\.68/, 'the plain number');
       expect(await g2Stored(page, canvasId, 'score'), 'no column settings yet').toBeUndefined();
 
-      // + Style "Currency": the value gets a $ and the currency pickers appear.
+      // + "Currency": the value gets a $ and the currency list appears.
       await g2Edit(page, gear, async () => {
-        await expect(page.locator('#selectColumnCurrency'), '− a plain number has no currency picker').toHaveCount(0);
-        await expect(page.locator('#selectColumnDateUnit'), '− a number has no date granularity').toHaveCount(0);
-        await page.locator('#selectColumnNumberStyle').selectOption('currency');
+        await expect(page.locator('#selectColumnCurrency'), '− a plain number has no currency').toHaveCount(0);
+        await page.locator('#selectColumnFormat').selectOption('currency');
         await expect(page.locator('#selectColumnCurrency')).toBeVisible();
-        await expect(page.locator('#selectColumnCurrencyStyle')).toBeVisible();
       });
       await g2TableShows(page, widgetId, /\$12,345\.68/, 'the value is currency');
 
-      // + Unit of currency: EUR.
+      // + Which currency: EUR.
       await g2Edit(page, gear, async () => {
         await page.locator('#selectColumnCurrency').selectOption('EUR');
       });
       await g2TableShows(page, widgetId, /€12,345\.68/, 'euro sign');
 
-      // + Currency label style: code, then name, then symbol again.
+      // + Decimals 0.
       await g2Edit(page, gear, async () => {
-        await page.locator('#selectColumnCurrencyStyle').selectOption('code');
-      });
-      await g2TableShows(page, widgetId, /EUR\s*12,345\.68/, 'the code');
-      await g2Edit(page, gear, async () => {
-        await page.locator('#selectColumnCurrencyStyle').selectOption('name');
-      });
-      await g2TableShows(page, widgetId, /12,345\.68\s*euros/i, 'the name');
-
-      // + Decimals 0 (with the symbol back).
-      await g2Edit(page, gear, async () => {
-        await page.locator('#selectColumnCurrencyStyle').selectOption('symbol');
-        await page.locator('#numColumnDecimals').fill('0');
+        await page.locator('#inputColumnDecimals').fill('0');
       });
       await g2TableShows(page, widgetId, /€12,346(?![.\d])/, 'no decimals');
-
-      // + Scale × 2.
-      await g2Edit(page, gear, async () => {
-        await page.locator('#numColumnScale').fill('2');
-      });
-      await g2TableShows(page, widgetId, /€24,691(?![.\d])/, 'the value is doubled');
 
       // + Prefix and suffix.
       await g2Edit(page, gear, async () => {
         await page.locator('#txtColumnPrefix').fill('net ');
         await page.locator('#txtColumnSuffix').fill(' /yr');
       });
-      await g2TableShows(page, widgetId, /net .*24,691.*\/yr/, 'prefix and suffix');
+      await g2TableShows(page, widgetId, /net €12,346 \/yr/, 'prefix and suffix');
 
-      // + Compact notation shortens the number; − unticking it brings the full number back.
+      // + Short numbers; − switched off, the full number is back.
       await g2Edit(page, gear, async () => {
         await page.locator('#chkColumnCompact').check();
       });
-      await g2TableShows(page, widgetId, /\dK/, 'compact notation');
-      await g2TableLacks(page, widgetId, /24,691/, 'the long number is gone');
+      await g2TableShows(page, widgetId, /€12K/, 'the short number');
+      await g2TableLacks(page, widgetId, /12,346/, 'the long number is gone');
       await g2Edit(page, gear, async () => {
         await page.locator('#chkColumnCompact').uncheck();
       });
-      await g2TableShows(page, widgetId, /24,691/, 'the long number is back');
+      await g2TableShows(page, widgetId, /12,346/, 'the long number is back');
 
-      // + Style "Percent": a %, and the currency pickers go again.
+      // + "Percent": a %, and neither a currency nor short numbers to choose.
       await g2Edit(page, gear, async () => {
-        await page.locator('#selectColumnNumberStyle').selectOption('percent');
-        await expect(page.locator('#selectColumnCurrency'), '− percent has no currency picker').toHaveCount(0);
+        await page.locator('#selectColumnFormat').selectOption('percent100');
+        await expect(page.locator('#selectColumnCurrency'), '− percent has no currency').toHaveCount(0);
+        await expect(page.locator('#chkColumnCompact'), '− and no short form').toHaveCount(0);
       });
-      await g2TableShows(page, widgetId, /24,691%/, 'percent');
+      await g2TableShows(page, widgetId, /12,346%/, 'percent');
 
-      // + Style "Scientific" is stored and the % is gone.
+      // + "As in the data": the number as the query gave it, with nothing left to say about its decimals.
       await g2Edit(page, gear, async () => {
-        await page.locator('#selectColumnNumberStyle').selectOption('scientific');
+        await page.locator('#selectColumnFormat').selectOption('raw');
+        await expect(page.locator('#inputColumnDecimals')).toHaveCount(0);
       });
-      await g2TableLacks(page, widgetId, /%/, 'no percent any more');
+      await g2TableShows(page, widgetId, /net 12345\.678 \/yr/, 'as in the data');
 
       // + every setting was stored.
       await expect
         .poll(async () => g2Stored(page, canvasId, 'score'), { message: 'the settings are stored', timeout: 20_000 })
-        .toMatchObject({
-          numberStyle: 'scientific',
-          currency: 'EUR',
-          currencyStyle: 'symbol',
-          decimals: 0,
-          scale: 2,
-          prefix: 'net ',
-          suffix: ' /yr',
-        });
-      expect((await g2Stored(page, canvasId, 'score'))?.compact, 'the unticked compact is not stored').toBeUndefined();
+        .toMatchObject({ format: 'raw', currency: 'EUR', decimals: 0, prefix: 'net ', suffix: ' /yr' });
+      expect((await g2Stored(page, canvasId, 'score'))?.compact, 'the switched off short form is not stored').toBeUndefined();
 
       // + the X closes the panel and keeps what was set; so does a click on the dark area.
       await g2OpenAndClose(page, gear, 'x');
-      expect((await g2Stored(page, canvasId, 'score'))?.scale, 'X keeps the settings').toBe(2);
+      expect((await g2Stored(page, canvasId, 'score'))?.decimals, 'X keeps the settings').toBe(0);
       await g2OpenAndClose(page, gear, 'overlay');
       expect((await g2Stored(page, canvasId, 'score'))?.prefix, 'the overlay click keeps the settings').toBe('net ');
-      await g2TableShows(page, widgetId, /net .*24,691/, 'the table still shows them');
+      await g2TableShows(page, widgetId, /net 12345\.678/, 'the table still shows them');
 
-      // − "Display as: Plain text" takes the number controls away.
+      // − Reset takes them all away.
       await g2Edit(page, gear, async () => {
-        await page.locator('#selectColumnViewAs').selectOption('text');
-        await expect(page.locator('#numColumnScale')).toHaveCount(0);
-        await expect(page.locator('#txtColumnPrefix')).toHaveCount(0);
-        await expect(page.locator('#txtColumnSuffix')).toHaveCount(0);
-        await expect(page.locator('#chkColumnCompact')).toHaveCount(0);
-        await expect(page.locator('#selectColumnNumberStyle')).toHaveCount(0);
         await page.locator('#btnResetColumnSettings').click();
       });
       await g2TableShows(page, widgetId, /12,345\.68/, 'reset brings the plain number back');
@@ -3295,7 +3264,7 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
   });
 
   // ────────────────────────────────────────────────────────────────────────────
-  // M38 — Column settings: date granularity of a Tabulator column
+  // M38 — Column settings: how fine a date column of a Tabulator is written
   // ────────────────────────────────────────────────────────────────────────────
   test('(canvas mechanics) M38 Column settings date granularity', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
@@ -3303,28 +3272,27 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       const widgetId = await fAddTabulator(
         page,
         'dash_demo.orders',
-        "SELECT TIMESTAMP '2026-05-15 12:00:00' AS shipped_on, 3 AS q_no",
+        "SELECT TIMESTAMP '2026-05-15 12:00:00' AS shipped_on",
       );
       const dateGear = `btnColumnSettings-${widgetId}-shipped_on`;
-      const quarterGear = `btnColumnSettings-${widgetId}-q_no`;
 
-      // − nothing touched: the date is drawn in full; the number column has no date granularity.
+      // − nothing touched: the day is drawn.
       await g2TableShows(page, widgetId, /May 15, 2026/, 'the full date');
       expect(await g2Stored(page, canvasId, 'shipped_on'), 'no column settings yet').toBeUndefined();
 
       // + Year, then Quarter, then Month.
       await g2Edit(page, dateGear, async () => {
-        await expect(page.locator('#numColumnScale'), '− a date has no number section').toHaveCount(0);
-        await page.locator('#selectColumnDateUnit').selectOption('year');
+        await expect(page.locator('#inputColumnDecimals'), '− a date has no decimals').toHaveCount(0);
+        await page.locator('#selectColumnFormat').selectOption('year');
       });
       await g2TableShows(page, widgetId, /2026/, 'year');
       await g2TableLacks(page, widgetId, /May/, 'year only');
       await g2Edit(page, dateGear, async () => {
-        await page.locator('#selectColumnDateUnit').selectOption('quarter');
+        await page.locator('#selectColumnFormat').selectOption('quarter');
       });
       await g2TableShows(page, widgetId, /Q2 2026/, 'quarter');
       await g2Edit(page, dateGear, async () => {
-        await page.locator('#selectColumnDateUnit').selectOption('month');
+        await page.locator('#selectColumnFormat').selectOption('month');
       });
       await g2TableShows(page, widgetId, /May 2026/, 'month');
       await g2TableLacks(page, widgetId, /May 15/, 'no day any more');
@@ -3332,31 +3300,20 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
         .poll(async () => (await g2Stored(page, canvasId, 'shipped_on'))?.dateUnit, { message: 'the unit is stored', timeout: 20_000 })
         .toBe('month');
 
-      // + an extraction unit on a plain number shown as a date: 3 becomes Q3.
-      await g2TableLacks(page, widgetId, /Q3/, 'no Q3 before');
-      await g2Edit(page, quarterGear, async () => {
-        await page.locator('#selectColumnViewAs').selectOption('date');
-        await page.locator('#selectColumnDateUnit').selectOption('quarter-of-year');
-      });
-      await g2TableShows(page, widgetId, /Q3/, 'quarter of year');
-      await expect
-        .poll(async () => g2Stored(page, canvasId, 'q_no'), { timeout: 20_000 })
-        .toMatchObject({ viewAs: 'date', dateUnit: 'quarter-of-year' });
-
-      // + "Auto" takes the unit away again.
+      // + "Automatic" takes the unit away again.
       await g2Edit(page, dateGear, async () => {
-        await page.locator('#selectColumnDateUnit').selectOption('auto');
+        await page.locator('#selectColumnFormat').selectOption('');
       });
       await g2TableShows(page, widgetId, /May 15, 2026/, 'the full date is back');
       await expect
         .poll(async () => (await g2Stored(page, canvasId, 'shipped_on'))?.dateUnit, { timeout: 20_000 })
         .toBeUndefined();
 
-      // − "Display as: Plain text" takes the granularity away.
+      // + "As in the data": the text the query gave.
       await g2Edit(page, dateGear, async () => {
-        await page.locator('#selectColumnViewAs').selectOption('text');
-        await expect(page.locator('#selectColumnDateUnit')).toHaveCount(0);
+        await page.locator('#selectColumnFormat').selectOption('raw');
       });
+      await g2TableShows(page, widgetId, /2026-05-15/, 'as in the data');
     });
   });
 
@@ -3402,16 +3359,15 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       await expect(detail).toContainText('Acme');
       await expect.poll(hidden, { timeout: 20_000 }).toEqual([]);
 
-      // + a Detail column's gear takes the same settings: a suffix on the score.
+      // + a Detail column's gear takes the same settings: a suffix on the score, and no decimals.
       await g2Edit(page, `${detailId}_btnColumnSettings-score`, async () => {
         await page.locator('#txtColumnSuffix').fill(' pts');
-        await page.locator('#numColumnScale').fill('2');
+        await page.locator('#inputColumnDecimals').fill('0');
       });
-      await expect(detail).toContainText('pts');
-      await expect(detail).toContainText(/24,691/);
+      await expect(detail).toContainText('12,346 pts');
       await expect
         .poll(async () => g2Stored(page, canvasId, 'score'), { timeout: 20_000 })
-        .toMatchObject({ suffix: ' pts', scale: 2 });
+        .toMatchObject({ suffix: ' pts', decimals: 0 });
 
       // + the X and the dark area close the panel without a change.
       await g2OpenAndClose(page, `${detailId}_btnColumnSettings-score`, 'x');
@@ -4750,7 +4706,7 @@ test('(canvas mechanics) M61 What the author puts before and after a number, in 
       .toHaveText(`€ ${orders}`, { timeout: 15_000 });
     // + Compact (#27): the sign stays where it is, the number reads short.
     const short = pOrders.length.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 });
-    await page.locator('#selectValueFormat').selectOption('compact');
+    await page.locator('#chkValueCompact').check();
     await expect(page.locator(`#widgetViz-${money}`), 'the Canvas writes it short')
       .toHaveText(`€ ${short}`, { timeout: 15_000 });
 
@@ -6532,10 +6488,10 @@ test('(canvas mechanics) M87 A chart written in a number format, in the Canvas a
       await expect.poll(async () => shortTicks(await cValueTicks(cViz(page, chart))),
         { message: 'full numbers on the axis', timeout: 30_000 }).toBe(false);
 
-      // + Compact: the axis and the labels read 13.2K, the way a table column and a KPI write it.
+      // + Short numbers: the axis and the labels read 13.2K, the way a table column and a KPI write it.
       await page.locator('#btnDisplayTab').click();
       await page.locator('#btnChartLabels-on').click();
-      await page.locator('#selectChartNumberFormat').selectOption('compact');
+      await page.locator('#chkChartCompact').check();
       await expect.poll(async () => shortTicks(await cValueTicks(cViz(page, chart))),
         { message: 'the axis is written short', timeout: 30_000, intervals: [1_000] }).toBe(true);
       await expect.poll(async () => (await cValueLabels(cViz(page, chart)))?.slice().sort(),
@@ -6545,7 +6501,7 @@ test('(canvas mechanics) M87 A chart written in a number format, in the Canvas a
       let charts: string[] = [];
       await expect.poll(async () => (charts = (await getCanvasComponentIds(page, canvasId)).chart ?? []).length,
         { message: 'the saved canvas names the chart', timeout: 30_000, intervals: [1_000] }).toBe(1);
-      await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.options?.rbNumberFormat === 'compact');
+      await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.compact === true);
       const published = await publishDashboard(page);
       reportId = published.reportId;
       await openPublished(page, reportId);

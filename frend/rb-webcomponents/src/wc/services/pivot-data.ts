@@ -14,7 +14,7 @@ import type {
   Locale,
   SortOrder,
 } from './pivot-types';
-import { namedKindOf } from '../../shared/chart-name-format.ts';
+import { formatOfColumn, writeNumber } from '../../shared/number-format.ts';
 
 // ============================================================================
 // Number formatting utilities
@@ -170,18 +170,14 @@ export const usFmt = (x: number): string => (Number.isInteger(x) ? usFmtInt(x) :
  * (a sum of tickets); else two decimals in every cell, or an average of 100 sat as "100" beside
  * "99.10" in the same column (DD15, DD10, DD08). A formatter other than `usFmt` is left as it is.
  *
- * A value field named as a share (`retained_pct`, `MarginPct`: shared/chart-name-format) is written
- * as one, as the charts write it: DD16's margin read 0.49 beside the KPI's 32.91%. A share is a
- * fraction when every cell is between -1 and 1 (0.49 is 49%), else it is in points (34.2 is 34.2%).
+ * A value field named as a share (`retained_pct`, `MarginPct`: shared/number-format) is written as
+ * one, as every widget writes it: DD16's margin read 0.49 beside the KPI's 32.91%.
  */
 export function pivotCellFormat(format: (x: any) => string, cells: unknown[], field?: string): (x: any) => string {
   if (format !== usFmt) return format;
-  if (field && namedKindOf(field) === 'share') {
-    const nums = cells.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
-    const fraction = nums.length > 0 && nums.every((v) => Math.abs(v) <= 1);
-    return (x: any) => (typeof x === 'number' && Number.isFinite(x)
-      ? (fraction ? x * 100 : x).toLocaleString('en-US', { maximumFractionDigits: 2 }) + '%'
-      : format(x));
+  const how = field ? formatOfColumn(field, cells) : {};
+  if (how.format === 'percent' || how.format === 'percent100') {
+    return (x: any) => (typeof x === 'number' && Number.isFinite(x) ? writeNumber(x, how) : format(x));
   }
   const whole = cells.every((v) => typeof v !== 'number' || !Number.isFinite(v) || Number.isInteger(v));
   return whole ? usFmt : (x: any) => (typeof x === 'number' ? usFmt2(x) : format(x));

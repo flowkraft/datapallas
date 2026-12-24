@@ -43,6 +43,7 @@
           "dateField": "month",
           "field": "value",
           "format": "number",
+          "decimals": 0,
           "label": "Per month"
         },
         "columns": null,
@@ -64,7 +65,8 @@
         "displayConfig": {
           "field": "metric_ytd",
           "label": "Year to date",
-          "format": "number"
+          "format": "number",
+          "decimals": 0
         },
         "columns": null,
         "shape": null

@@ -3,31 +3,15 @@
 <!-- @component A report's rows as a table (Tabulator), with paging, sorting and filtering. -->
 
 <script context="module" lang="ts">
-  import { TabulatorFull } from 'tabulator-tables';
-  import { formatMeasure } from '../shared/cube-format';
   import { reportQuery } from '../shared/report-query';
   import { tabulatorSettingsOf, type TabulatorConfig } from '../shared/tabulator-config';
   import { CROSS_FILTER_EVENT } from '../shared/slicer-selections';
-
-  // One formatter of our own, beside Tabulator's own.
-  //
-  // A published table can only carry its formatter's NAME -- the canvas formats with a function,
-  // and a function is not something a file can hold -- so a column can be published only with a
-  // format Tabulator can be asked for by name. It has `money`, which writes money and plain
-  // numbers, and it has nothing for a share of them. `percent` is that missing one, and it is no
-  // rule of its own: it is the rule the whole page reads a cube's percents by, the one in
-  // shared/cube-format, where a percent is a fraction -- 0.0811 is 8.11%, the same figure
-  // rb-value and the cube's own table show beside this one.
-  (TabulatorFull as any).extendModule('format', 'formatters', {
-    percent: (cell: { getValue: () => unknown }) => formatMeasure(cell.getValue(), 'percent'),
-  });
-
 </script>
 
 <script lang="ts">
   import { applyTableExtras, withColumnFloor, type TableExtras } from '../shared/table-extras';
   import { fitColumnsToContent } from '../shared/column-widths';
-  import { withColumnNumberFormats } from '../shared/column-format';
+  import { writtenColumns, writtenDefinitions } from '../shared/column-format';
   import { withReaderTitles } from '../shared/column-titles';
   import { rbClient } from '../shared/rb-client';
   import {
@@ -122,12 +106,16 @@
   // file; the canvas sets the prop.
   export let clicksFilter: boolean = false;
 
+  // The currency of the table's money that names none (`currency` in the table's DSL).
+  export let currency: string = '';
+
   /** This table's config from /config (its own when named), as Tabulator's settings. */
   function applyConfig(config: { tabulatorOptions?: TabulatorConfig; namedTabulatorOptions?: Record<string, TabulatorConfig> }): void {
     const tableConfig = (componentId && config.namedTabulatorOptions?.[componentId]) || config.tabulatorOptions;
     if (!tableConfig) return;
     options = tabulatorSettingsOf(tableConfig);
     if (tableConfig.clicksFilter === true) clicksFilter = true;
+    if (tableConfig.currency) currency = tableConfig.currency;
   }
 
   // ============================================================================
@@ -419,14 +407,19 @@
 
   // The table's own keys beyond Tabulator (#28: totals, highlights), turned into Tabulator once.
   let tableExtras: TableExtras | null = null;
-  const withExtras = <T,>(cols: T): T => (tableExtras ? tableExtras.columns(cols) : cols);
+
+  /** The columns as Tabulator takes them: their cells written (shared/column-format), their totals under them. */
+  function drawn(cols: ColumnDefinition[]): ColumnDefinition[] {
+    const written = (options as any)?.spreadsheet ? cols : writtenColumns(cols, () => data ?? [], currency) as ColumnDefinition[];
+    return tableExtras ? tableExtras.columns(written) : written;
+  }
 
   function updateTable() {
     if (!isReady || !table) return;
 
     try {
       if (resolvedColumns && resolvedColumns.length) {
-        table.setColumns(withExtras(resolvedColumns));
+        table.setColumns(drawn(resolvedColumns));
       }
 
       // Skip replaceData when data is empty and Tabulator's AJAX module owns the data.
@@ -618,7 +611,7 @@
       }
     }
     if (resolvedColumns) {
-      opts.columns = resolvedColumns;
+      opts.columns = drawn(resolvedColumns);
     }
 
     // Auto-generate columns from data when no explicit column definitions exist.
@@ -628,12 +621,11 @@
       (opts as any).autoColumns = true;
     }
 
-    // A table made from its data writes its numbers the way the Canvas wrote them: money, a share,
-    // a plain number (shared/column-format). A column whose definition says how is left to it.
+    // Its cells are written as its definitions say, and as its columns hold (shared/column-format).
     // A column named the way a query names one (`growth_pct`) is headed the way a reader writes it
     // ("Growth %", shared/column-titles); a title its definition gives is left to it.
     if ((opts as any).autoColumns === true && !opts.columns && Array.isArray(opts.data)) {
-      const definitions = withReaderTitles(withColumnNumberFormats((opts as any).autoColumnsDefinitions, opts.data), opts.data);
+      const definitions = withReaderTitles(writtenDefinitions((opts as any).autoColumnsDefinitions, () => data ?? [], currency), opts.data);
       if (definitions !== undefined) (opts as any).autoColumnsDefinitions = definitions;
     }
 
@@ -827,7 +819,7 @@
 
       if (isReady && table) {
         if (resolvedColumns && resolvedColumns.length) {
-          table.setColumns(withExtras(resolvedColumns));
+          table.setColumns(drawn(resolvedColumns));
         }
         table.replaceData(data);
       }

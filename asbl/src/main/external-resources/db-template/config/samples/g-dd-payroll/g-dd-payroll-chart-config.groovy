@@ -1,5 +1,6 @@
 chart('chart_dd17-chart-cost-per-month-by-department') {
   type 'bar'
+  currency 'EUR'
   data {
     labelField 'month'
     seriesField 'department'
@@ -31,6 +32,7 @@ chart('chart_dd17-chart-cost-per-month-by-department') {
 
 chart('chart_dd17-chart-cost-components') {
   type 'doughnut'
+  currency 'EUR'
   data {
     labelField 'component'
     datasets {

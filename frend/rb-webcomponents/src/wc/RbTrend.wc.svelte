@@ -15,7 +15,8 @@
 <script lang="ts">
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from "svelte";
   import { reportQuery } from '../shared/report-query';
-  import { kpiNumber, trendDelta } from '../shared/kpi-format';
+  import { trendDelta } from '../shared/kpi-format';
+  import { writeNumber } from '../shared/number-format';
   import { rbClient } from '../shared/rb-client';
 
   export let reportId: string = "";
@@ -32,8 +33,11 @@
   export let options: {
     dateField?: string;
     field?: string;
-    format?: "number" | "currency" | "percent" | "raw";
     label?: string;
+    format?: string;
+    currency?: string;
+    decimals?: number;
+    compact?: boolean;
   } = {};
 
   export let width: string | number | undefined = undefined;
@@ -61,16 +65,6 @@
     return { dateField, valueField };
   }
 
-  function formatVal(n: number, fmt: string): string {
-    if (!Number.isFinite(n)) return "—";
-    switch (fmt) {
-      case "currency": return n.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-      case "percent":  return (n * 100).toLocaleString(undefined, { maximumFractionDigits: 1 }) + "%";
-      case "raw":      return String(n);
-      default:         return kpiNumber(n);
-    }
-  }
-
   function render() {
     if (!container) return;
     try {
@@ -88,7 +82,6 @@
       const series: number[] = raw.length > MAX_POINTS ? raw.slice(-MAX_POINTS) : raw;
       if (series.length === 0) { container.innerHTML = '<div class="rb-trend-error">No numeric values.</div>'; return; }
 
-      const fmt = options.format ?? "number";
       const label = options.label ?? valueField;
       const current = series[series.length - 1];
       const prior = series.length >= 2 ? series[series.length - 2] : NaN;
@@ -106,7 +99,7 @@
       const valueEl = document.createElement("div");
       if (componentId) valueEl.id = `trendValue-${componentId}`;
       valueEl.style.cssText = "font-size:22px;font-weight:600;color:inherit;line-height:1.1;";
-      valueEl.textContent = formatVal(current, fmt);
+      valueEl.textContent = writeNumber(current, options);
       root.appendChild(valueEl);
 
       if (Number.isFinite(delta)) {

@@ -142,7 +142,7 @@
           "userPicked": true,
           "label": "Conversion rate",
           "max": 0.08,
-          "gaugeFormat": "percent",
+          "format": "percent",
           "gaugeBands": [
             {
               "to": 0.03,

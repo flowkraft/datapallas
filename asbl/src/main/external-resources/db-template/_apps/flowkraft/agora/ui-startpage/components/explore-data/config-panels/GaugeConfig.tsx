@@ -3,14 +3,8 @@
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 import { isPickedFromData, pickedAgain } from "@/lib/explore-data/widget-settings";
-import { ColumnSetting, ListSetting, NumberSetting, SwitchSetting, TextSetting } from "./parts";
-
-const FORMATS = [
-  { value: "number", label: "Number (1,234.5)" },
-  { value: "currency", label: "Currency ($1,234)" },
-  { value: "percent", label: "Percent (73%)" },
-  { value: "raw", label: "Raw (no formatting)" },
-];
+import { NumberFormatSetting } from "./NumberFormatSetting";
+import { ColumnSetting, NumberSetting, SwitchSetting, TextSetting } from "./parts";
 
 interface GaugeConfigProps {
   config: WidgetDisplayConfig;
@@ -30,7 +24,7 @@ export function GaugeConfig({ config, facts, onChange }: GaugeConfigProps) {
       <NumberSetting id="inputGaugeMin" label="Minimum" value={min} rules={{ below: { value: max, name: "the maximum" } }} onChange={(v) => set({ min: v })} />
       <NumberSetting id="inputGaugeMax" label="Maximum" value={max} rules={{ above: { value: min, name: "the minimum" } }} onChange={(v) => set({ max: v })} />
       <TextSetting id="inputGaugeLabel" label="Label" value={(config.label as string) ?? ""} placeholder={field} onChange={(v) => set({ label: v })} />
-      <ListSetting id="selectGaugeFormat" label="Number format" value={(config.gaugeFormat as string) ?? "number"} options={FORMATS} onChange={(v) => set({ gaugeFormat: v })} />
+      <NumberFormatSetting name="Gauge" how={config} numbers={facts.rows.map((r) => r[field ?? ""])} onChange={set} />
       {bands.map((band, i) => (
         <NumberSetting
           key={i} id={`inputGaugeBand-${i}`} value={band.to}

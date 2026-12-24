@@ -12,6 +12,7 @@ import java.util.*;
  * tabulator('orders') {
  *   height '400px'
  *   clicksFilter true
+ *   currency 'EUR'
  *   options {
  *     layout 'fitColumns'
  *     pagination true
@@ -19,15 +20,18 @@ import java.util.*;
  *   }
  *   columns {
  *     column { field 'name'; label 'Name' }
- *     column { field 'revenue'; label 'Revenue'; formatter 'money'; hozAlign 'right' }
+ *     column { field 'revenue'; label 'Revenue'; format 'currency'; decimals 0 }
  *   }
  * }
  * </pre>
  *
  * <p>{@code options} holds Tabulator's own table settings (tabulator.info), verbatim, plus
- * {@code theme}, the table's look. A column is headed by its {@code label}; every other column
- * setting is Tabulator's own (sorter, formatter, hozAlign, ...), taken as it is written. The
- * output of {@link #getOptions()} is {@code { height, clicksFilter, options, columns }}.
+ * {@code theme}, the table's look. A column is headed by its {@code label}, and its cells are
+ * written as its {@code format}, {@code currency}, {@code decimals}, {@code compact}, {@code prefix},
+ * {@code suffix} and {@code dateUnit} say; every other column setting is Tabulator's own (sorter,
+ * hozAlign, a formatter of its own, ...). All of them are taken as they are written. The
+ * output of {@link #getOptions()} is {@code { height, clicksFilter, currency, options, columns }}, where
+ * {@code currency} is the one of the table's money that names none.
  *
  * <p>See {@link com.flowkraft.reporting.dsl.common.DSLPrinciplesReadme#iAmImportantReadme()}
  * for the DSL principles and tabulator GOOD/BAD examples. The static init below compile-pins
@@ -136,11 +140,13 @@ public abstract class TabulatorOptionsScript extends Script {
 	private static class NamedTabulatorDelegate {
 		private Object height = null;
 		private Boolean clicksFilter = null;
+		private String currency = null;
 		private final Map<String, Object> options = new LinkedHashMap<>();
 		private final List<Map<String, Object>> columns = new ArrayList<>();
 
 		public void height(Object height) { this.height = height; }
 		public void clicksFilter(boolean on) { this.clicksFilter = on; }
+		public void currency(String code) { this.currency = code; }
 		public void options(Closure<?> body) { runWith(body, new NestedMapDelegate(options)); }
 		public void columns(Closure<?> body) { runWith(body, new ColumnsDelegate(columns)); }
 
@@ -148,6 +154,7 @@ public abstract class TabulatorOptionsScript extends Script {
 			Map<String, Object> out = new LinkedHashMap<>();
 			if (height != null) out.put("height", height);
 			if (clicksFilter != null) out.put("clicksFilter", clicksFilter);
+			if (currency != null) out.put("currency", currency);
 			if (!options.isEmpty()) out.put("options", new LinkedHashMap<>(options));
 			if (!columns.isEmpty()) out.put("columns", new ArrayList<>(columns));
 			return out;

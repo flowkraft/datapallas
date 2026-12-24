@@ -1,5 +1,6 @@
 chart('chart_dd14-chart-aging-buckets') {
   type 'bar'
+  currency 'EUR'
   data {
     labelField 'bucket'
     datasets {
@@ -25,6 +26,7 @@ chart('chart_dd14-chart-aging-buckets') {
 
 chart('chart_dd14-chart-aging-by-segment') {
   type 'bar'
+  currency 'EUR'
   data {
     labelField 'bucket'
     seriesField 'segment'
@@ -56,6 +58,7 @@ chart('chart_dd14-chart-aging-by-segment') {
 
 chart('chart_dd14-chart-top-10-overdue-customers') {
   type 'row'
+  currency 'EUR'
   data {
     labelField 'customer'
     datasets {

@@ -85,7 +85,7 @@ WHERE c.stage NOT IN ('won', 'lost')
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'open_pipeline', label: 'Open pipeline', format: 'currency' },
+      config: { field: 'open_pipeline', label: 'Open pipeline', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up open pipeline',
         caption: 'On the **Display** tab, set the value\'s fields, label and format.',
@@ -129,6 +129,8 @@ WHERE c.stage NOT IN ('won', 'lost')
         field: 'weighted_pipeline',
         label: 'Weighted pipeline',
         format: 'currency',
+        currency: 'EUR',
+        decimals: 0,
       },
       shot: {
         title: 'Set up weighted pipeline',
@@ -179,7 +181,7 @@ WHERE c.stage NOT IN ('won', 'lost')
         min: 0,
         max: 1.5,
         label: 'Quota attainment this quarter',
-        gaugeFormat: 'percent',
+        format: 'percent',
         gaugeBands: [{ to: 1, color: '#c62828' }, { to: 1.5, color: '#2e7d32' }],
       },
       shot: {
@@ -423,7 +425,7 @@ ORDER BY win_rate_pct DESC`,
     {
       kind: 'displayConfig',
       widget: 'tabulator',
-      config: { widgetTitle: 'Open deals closing in the window', dslConfig: { options: { layout: 'fitColumns', autoColumns: true, theme: 'modern' } } },
+      config: { widgetTitle: 'Open deals closing in the window', dslConfig: { currency: 'EUR', options: { layout: 'fitColumns', autoColumns: true, theme: 'modern' } } },
       shot: {
         title: 'Set up open deals',
         caption: 'On the **Display** tab, set the table\'s layout, page size and columns.',

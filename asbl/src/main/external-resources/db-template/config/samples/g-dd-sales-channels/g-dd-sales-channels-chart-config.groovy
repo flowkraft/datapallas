@@ -1,5 +1,6 @@
 chart('chart_dd04-chart-revenue-mix-by-channel') {
   type 'pie'
+  currency 'EUR'
   data {
     labelField 'channel'
     datasets {
@@ -22,6 +23,7 @@ chart('chart_dd04-chart-revenue-mix-by-channel') {
 
 chart('chart_dd04-chart-average-order-value-per-channel') {
   type 'bar'
+  currency 'EUR'
   data {
     labelField 'channel'
     datasets {

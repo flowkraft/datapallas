@@ -485,7 +485,7 @@ export function reading(widget: DemoWidget, rows: Array<Record<string, unknown>>
   // A visual-mode tile names the source column and the builder aliased it (total_amount_sum), so
   // the first column is the reading wherever the named one is not in the answer.
   const value = has(row, field) ? valueOf(row, field) : first(row);
-  const format = String(display.gaugeFormat ?? display.format ?? '');
+  const format = String(display.format ?? '');
   if (format === 'percent' && typeof value === 'number') return value * 100;
   return value;
 }

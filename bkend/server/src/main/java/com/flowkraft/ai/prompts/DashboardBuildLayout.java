@@ -42,7 +42,7 @@ The following web components are **self-initializing** — they automatically fe
 
 **Place components exactly as shown** — use the exact tag names and attributes from the "Available Web Components" section above. Do not modify attribute names or invent new ones.
 
-**Atomic Values:** If the data fetching script contains `component('atomicValues')`, use `<rb-value>` elements with `component-id="atomicValues"` to display those values. Each `<rb-value>` picks one column via `field`. Multiple elements with the same componentId share one cached fetch. Supported `format`: `currency`, `number`, `percent`, `date`.
+**Atomic Values:** If the data fetching script contains `component('atomicValues')`, use `<rb-value>` elements with `component-id="atomicValues"` to display those values. Each `<rb-value>` picks one column via `field`. Multiple elements with the same componentId share one cached fetch. Supported `format`: `currency` ($58,153.27; `decimals="0"` writes $58,153 and `currency="EUR"` another currency), `number` (1,234), `percent` (0.73 is 73%), `percent100` (73 is 73%), `date` (Mar 15, 2024), `raw` (as in the data); without one the field's name says it. `compact` writes 1.2K.
 
 Example — 4 KPI cards, 1 shared fetch:
 ```html
@@ -51,7 +51,7 @@ Example — 4 KPI cards, 1 shared fetch:
   <div class="kpi-card">
     <p class="kpi-label">Revenue</p>
     <p class="kpi-value">
-      <rb-value report-id="[REPORT_CODE]" api-base-url="[API_BASE_URL]" component-id="atomicValues" field="revenue" format="currency"></rb-value>
+      <rb-value report-id="[REPORT_CODE]" api-base-url="[API_BASE_URL]" component-id="atomicValues" field="revenue" format="currency" decimals="0"></rb-value>
     </p>
   </div>
   <div class="kpi-card">

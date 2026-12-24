@@ -15,6 +15,7 @@
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from "svelte";
   import { reportQuery } from '../shared/report-query';
   import { rbClient } from '../shared/rb-client';
+  import { writeNumber } from '../shared/number-format';
 
   export let reportId: string = "";
   export let apiBaseUrl: string = "";
@@ -31,7 +32,10 @@
     field?: string;
     goal?: number;
     label?: string;
-    format?: "number" | "currency" | "percent";
+    format?: string;
+    currency?: string;
+    decimals?: number;
+    compact?: boolean;
     color?: string;
   } = {};
 
@@ -53,15 +57,6 @@
     return Object.keys(rows[0])[0] ?? "";
   }
 
-  function formatVal(n: number, fmt: string): string {
-    if (!Number.isFinite(n)) return "—";
-    switch (fmt) {
-      case "currency": return n.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-      case "percent":  return (n * 100).toLocaleString(undefined, { maximumFractionDigits: 1 }) + "%";
-      default:         return n.toLocaleString(undefined, { maximumFractionDigits: 1 });
-    }
-  }
-
   function render() {
     if (!container) return;
     try {
@@ -76,7 +71,6 @@
 
       // How much is all of it is for the author to say: 100 made up here showed "1,354,458.6 / 100".
       const goal = Number(options.goal) > 0 ? Number(options.goal) : null;
-      const fmt = options.format ?? "number";
       const label = options.label ?? field;
       const baseColor = options.color ?? "var(--rb-accent, var(--color-primary, #509ee3))";
 
@@ -97,7 +91,7 @@
       labelEl.textContent = label;
       const valueEl = document.createElement("div");
       valueEl.style.cssText = "font-size:14px;font-weight:600;color:inherit;";
-      valueEl.textContent = goal ? `${formatVal(value, fmt)} / ${formatVal(goal, fmt)}` : formatVal(value, fmt);
+      valueEl.textContent = goal ? `${writeNumber(value, options)} / ${writeNumber(goal, options)}` : writeNumber(value, options);
       header.appendChild(labelEl);
       header.appendChild(valueEl);
       root.appendChild(header);
@@ -121,7 +115,7 @@
 
       const pctEl = document.createElement("div");
       pctEl.style.cssText = `font-size:11px;margin-top:4px;color:${overflow ? "#2e7d32" : "color-mix(in oklab, currentColor 60%, transparent)"};`;
-      pctEl.textContent = `${(pct * 100).toFixed(1)}%${overflow ? " — exceeded" : ""}`;
+      pctEl.textContent = `${writeNumber(pct, { format: "percent", decimals: 1 })}${overflow ? " — exceeded" : ""}`;
       root.appendChild(pctEl);
 
       container.appendChild(root);

@@ -79,7 +79,7 @@
         "displayConfig": {
           "columnSettings": {
             "OnTimePct": {
-              "numberStyle": "percent"
+              "format": "percent"
             }
           },
           "userPicked": true,
@@ -87,7 +87,7 @@
           "label": "On-time delivery",
           "min": 0.8,
           "max": 1,
-          "gaugeFormat": "percent",
+          "format": "percent",
           "gaugeBands": [
             {
               "to": 0.9,
@@ -307,7 +307,7 @@
         "displayConfig": {
           "columnSettings": {
             "OnTimePct": {
-              "numberStyle": "percent"
+              "format": "percent"
             }
           },
           "dslConfig": {

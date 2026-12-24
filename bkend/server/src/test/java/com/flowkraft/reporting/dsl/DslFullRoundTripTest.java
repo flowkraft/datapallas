@@ -331,6 +331,38 @@ public class DslFullRoundTripTest {
             "and the chart the page is given carries it");
     }
 
+    /** How a chart writes its numbers, and the currency of a table's money, travel in their own DSL. */
+    @Test
+    public void roundTrip_numberFormat() throws Exception {
+        String written = "chart('revenueByMonth') {\n" +
+            "  type 'bar'\n" +
+            "  format 'currency'\n" +
+            "  currency 'EUR'\n" +
+            "  decimals 0\n" +
+            "  compact true\n" +
+            "  data { labelField 'month'; datasets { dataset { field 'revenue' } } }\n" +
+            "}";
+        Map<String, Object> chart = parseChartRawNamed(written).get("revenueByMonth");
+        assertEquals(chart, parseChartRawNamed(BlockFormEmitter.emitNamed("chart", "revenueByMonth", chart,
+                BlockFormRules.CHART)).get("revenueByMonth"), "a chart's number format survives the round trip");
+
+        ChartOptions read = ChartOptionsParser.parseGroovyChartDslCode(written).getNamedOptions().get("revenueByMonth");
+        assertEquals("currency", read.getFormat());
+        assertEquals("EUR", read.getCurrency());
+        assertEquals(0, read.getDecimals());
+        assertEquals(Boolean.TRUE, read.getCompact());
+
+        Map<String, Object> table = TabulatorOptionsParser.parseGroovyTabulatorDslCode(
+            "tabulator('orders') {\n" +
+            "  currency 'EUR'\n" +
+            "  columns { column { field 'total'; format 'currency'; decimals 0 } }\n" +
+            "}").getNamedOptions().get("orders");
+        assertEquals("EUR", table.get("currency"), "the table's currency is parsed");
+        assertEquals(table, TabulatorOptionsParser.parseGroovyTabulatorDslCode(
+                BlockFormEmitter.emitNamed("tabulator", "orders", table, BlockFormRules.TABULATOR))
+                .getNamedOptions().get("orders"), "a table's currency survives the round trip");
+    }
+
     /** #28: a table's totals, search, dragged columns and highlight rules survive the trip. */
     @Test
     public void roundTrip_tableTotalsSearchAndHighlights() throws Exception {

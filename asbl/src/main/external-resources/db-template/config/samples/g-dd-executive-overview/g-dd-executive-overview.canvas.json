@@ -43,6 +43,8 @@
           "dateField": "year_start",
           "field": "revenue",
           "format": "currency",
+          "currency": "EUR",
+          "decimals": 0,
           "label": "Revenue YTD vs last year"
         },
         "columns": null,
@@ -86,7 +88,9 @@
         "displayConfig": {
           "field": "mrr",
           "label": "MRR",
-          "format": "currency"
+          "format": "currency",
+          "currency": "EUR",
+          "decimals": 0
         },
         "columns": null,
         "shape": null
@@ -130,7 +134,7 @@
           "min": 0,
           "max": 1,
           "label": "On-time delivery %",
-          "gaugeFormat": "percent",
+          "format": "percent",
           "gaugeBands": [
             {
               "to": 0.925,
@@ -205,7 +209,7 @@
           "min": 0,
           "max": 1,
           "label": "SLA met %",
-          "gaugeFormat": "percent",
+          "format": "percent",
           "gaugeBands": [
             {
               "to": 0.9,
@@ -236,6 +240,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "bar",
+            "currency": "EUR",
             "data": {
               "labelField": "month",
               "datasets": [

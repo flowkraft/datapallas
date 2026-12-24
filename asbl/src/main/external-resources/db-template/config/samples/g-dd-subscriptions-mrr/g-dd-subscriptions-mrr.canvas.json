@@ -43,6 +43,8 @@
           "dateField": "month",
           "field": "mrr",
           "format": "currency",
+          "currency": "EUR",
+          "decimals": 0,
           "label": "MRR per month"
         },
         "columns": null,
@@ -87,7 +89,7 @@
           "min": 0,
           "max": 0.05,
           "label": "Churn last month",
-          "gaugeFormat": "percent",
+          "format": "percent",
           "gaugeBands": [
             {
               "to": 0.01,
@@ -123,6 +125,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "waterfall",
+            "currency": "EUR",
             "data": {
               "labelField": "movement",
               "datasets": [
@@ -234,6 +237,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "area",
+            "currency": "EUR",
             "data": {
               "labelField": "month",
               "seriesField": "plan",

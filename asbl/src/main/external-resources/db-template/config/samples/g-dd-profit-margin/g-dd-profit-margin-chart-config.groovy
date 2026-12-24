@@ -1,5 +1,6 @@
 chart('chart_dd16-chart-revenue-and-margin-per-month') {
   type 'combo'
+  currency 'EUR'
   data {
     labelField 'month'
     datasets {
@@ -46,6 +47,7 @@ chart('chart_dd16-chart-revenue-and-margin-per-month') {
 
 chart('chart_dd16-chart-waterfall-list-price-to-gross-profit') {
   type 'waterfall'
+  currency 'EUR'
   data {
     labelField 'step'
     datasets {

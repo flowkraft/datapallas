@@ -39,6 +39,7 @@ import com.flowkraft.queries.SqlOptionRows;
 import com.flowkraft.queries.WidgetLimits;
 import com.flowkraft.queries.services.QueriesService;
 import com.flowkraft.reporting.dtos.ReportFullConfigDto;
+import com.flowkraft.reporting.dsl.chart.ChartOptions;
 import com.flowkraft.reporting.dsl.chart.ChartOptionsParser;
 import com.sourcekraft.documentburster.common.db.DatabaseConnectionManager;
 import com.sourcekraft.documentburster.common.db.ReportDataResult;
@@ -408,45 +409,11 @@ public class ReportingService {
 			var opts = ChartOptionsParser.parseGroovyChartDslCode(dslContent);
 			log.debug("Chart DSL parsed successfully, opts=" + (opts != null ? "not null" : "null"));
 			if (opts != null) {
-				config.chartOptions = new HashMap<>();
-				if (opts.getType() != null) {
-					config.chartOptions.put("type", opts.getType());
-				}
-				if (opts.getLabelField() != null) {
-					config.chartOptions.put("labelField", opts.getLabelField());
-				}
-				if (opts.getSeriesField() != null) {
-					config.chartOptions.put("seriesField", opts.getSeriesField());
-				}
-				if (opts.getOptions() != null && !opts.getOptions().isEmpty()) {
-					config.chartOptions.put("options", opts.getOptions());
-				}
-				if (opts.getDatasets() != null && !opts.getDatasets().isEmpty()) {
-					config.chartOptions.put("datasets", opts.getDatasets());
-				}
-				// Whether a click on a bar selects its label's value, the way a slicer pick does.
-				if (opts.getClicksFilter() != null) {
-					config.chartOptions.put("clicksFilter", opts.getClicksFilter());
-				}
-				// The named colour set the author picked for this chart.
-				if (opts.getPalette() != null && !opts.getPalette().isEmpty()) {
-					config.chartOptions.put("palette", opts.getPalette());
-				}
+				config.chartOptions = chartSettings(opts);
 				// Extract named blocks for aggregator reports
 				if (opts.getNamedOptions() != null && !opts.getNamedOptions().isEmpty()) {
 					config.namedChartOptions = new HashMap<>();
-					for (Map.Entry<String, com.flowkraft.reporting.dsl.chart.ChartOptions> entry : opts.getNamedOptions().entrySet()) {
-						Map<String, Object> m = new HashMap<>();
-						com.flowkraft.reporting.dsl.chart.ChartOptions co = entry.getValue();
-						if (co.getType() != null) m.put("type", co.getType());
-						if (co.getLabelField() != null) m.put("labelField", co.getLabelField());
-						if (co.getSeriesField() != null) m.put("seriesField", co.getSeriesField());
-						if (co.getOptions() != null && !co.getOptions().isEmpty()) m.put("options", co.getOptions());
-						if (co.getDatasets() != null && !co.getDatasets().isEmpty()) m.put("datasets", co.getDatasets());
-						if (co.getClicksFilter() != null) m.put("clicksFilter", co.getClicksFilter());
-						if (co.getPalette() != null && !co.getPalette().isEmpty()) m.put("palette", co.getPalette());
-						config.namedChartOptions.put(entry.getKey(), m);
-					}
+					opts.getNamedOptions().forEach((id, chart) -> config.namedChartOptions.put(id, chartSettings(chart)));
 				}
 				// hasChart is true when unnamed options or named blocks exist
 				config.hasChart = !config.chartOptions.isEmpty()
@@ -908,6 +875,24 @@ public class ReportingService {
 
 		result.data = new ArrayList<>(rows);
 		return result;
+	}
+
+	/** The settings of one chart, as {@code <rb-chart>} reads them: what its DSL says, and nothing for what it leaves out. */
+	private static Map<String, Object> chartSettings(ChartOptions chart) {
+		Map<String, Object> out = new HashMap<>();
+		out.put("type", chart.getType());
+		out.put("labelField", chart.getLabelField());
+		out.put("seriesField", chart.getSeriesField());
+		out.put("options", chart.getOptions());
+		out.put("datasets", chart.getDatasets());
+		out.put("clicksFilter", chart.getClicksFilter());
+		out.put("palette", chart.getPalette());
+		out.put("format", chart.getFormat());
+		out.put("currency", chart.getCurrency());
+		out.put("decimals", chart.getDecimals());
+		out.put("compact", chart.getCompact());
+		out.values().removeIf(said -> said == null || said.equals("") || said.equals(Map.of()) || said.equals(List.of()));
+		return out;
 	}
 
 	/** Compare two values — tries numeric first, falls back to string */

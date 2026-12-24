@@ -180,8 +180,8 @@ export interface WidgetFacts {
   cardinality: CardinalityMap;
   /** The columns that are a part of a date (day of the week, month of the year): names, not a time line. */
   extractions: Set<string>;
-  /** The first row: all there is of a single number. */
-  firstRow: Record<string, unknown> | undefined;
+  /** The rows of the answer, none before it is there. */
+  rows: Record<string, unknown>[];
   /** How many rows the question has; undefined before it ran. */
   rowCount: number | undefined;
   isAggregated: boolean | undefined;
@@ -225,7 +225,7 @@ export function factsOf(
     shape,
     cardinality: countValues(rows, counted),
     extractions: new Set(shape.dims.filter((d) => d.isExtraction).map((d) => d.name)),
-    firstRow: rows?.data[0],
+    rows: rows?.data ?? [],
     rowCount: result?.data?.length === 0 ? 0 : rows?.totalRows,
     isAggregated: aggregated,
   };

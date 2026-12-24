@@ -1,4 +1,5 @@
 tabulator('tabulator_dd11-table-last-20-orders') {
+  currency 'EUR'
   options {
     layout 'fitColumns'
     autoColumns true

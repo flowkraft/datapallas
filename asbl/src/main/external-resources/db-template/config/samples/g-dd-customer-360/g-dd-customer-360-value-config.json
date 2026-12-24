@@ -1,14 +1,21 @@
 {
   "value_lifetime_revenue_revenue" : {
-    "format" : "currency"
+    "field" : "lifetime_revenue",
+    "format" : "currency",
+    "currency" : "EUR",
+    "decimals" : 0
   },
   "value_open_invoices_invoices" : {
+    "field" : "open_invoices",
     "format" : "number"
   },
   "value_tickets_not_closed_closed" : {
+    "field" : "tickets_not_closed",
     "format" : "number"
   },
   "value_care_plan_mrr_mrr" : {
-    "format" : "currency"
+    "field" : "care_plan_mrr",
+    "format" : "currency",
+    "currency" : "EUR"
   }
 }

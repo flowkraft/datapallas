@@ -1,11 +1,14 @@
 {
   "value_headcount_headcount" : {
+    "field" : "headcount",
     "format" : "number"
   },
   "value_hires_ytd_ytd" : {
+    "field" : "hires_ytd",
     "format" : "number"
   },
   "value_leavers_ytd_ytd" : {
+    "field" : "leavers_ytd",
     "format" : "number"
   }
 }

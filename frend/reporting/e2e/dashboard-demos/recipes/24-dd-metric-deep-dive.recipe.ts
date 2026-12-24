@@ -124,7 +124,7 @@ ORDER BY month`,
     {
       kind: 'displayConfig',
       widget: 'trend',
-      config: { dateField: 'month', field: 'value', format: 'number', label: 'Per month' },
+      config: { dateField: 'month', field: 'value', format: 'number', decimals: 0, label: 'Per month' },
       shot: {
         title: 'Set up metric per month',
         caption: 'On the **Display** tab, set the trend\'s fields, label and format.',
@@ -204,7 +204,7 @@ WHERE f.metric = \${metric}
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'metric_ytd', label: 'Year to date', format: 'number' },
+      config: { field: 'metric_ytd', label: 'Year to date', format: 'number', decimals: 0 },
       shot: {
         title: 'Set up metric ytd',
         caption: 'On the **Display** tab, set the value\'s fields, label and format.',

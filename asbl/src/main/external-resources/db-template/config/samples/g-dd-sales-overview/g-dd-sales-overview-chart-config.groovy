@@ -1,5 +1,6 @@
 chart('chart_dd02-chart-revenue-per-month') {
   type 'line'
+  currency 'EUR'
   data {
     labelField 'order_ts'
     datasets {
@@ -22,6 +23,7 @@ chart('chart_dd02-chart-revenue-per-month') {
 
 chart('chart_dd02-chart-revenue-by-category') {
   type 'row'
+  currency 'EUR'
   data {
     labelField 'category'
     datasets {
@@ -44,6 +46,7 @@ chart('chart_dd02-chart-revenue-by-category') {
 
 chart('chart_dd02-chart-revenue-by-channel') {
   type 'row'
+  currency 'EUR'
   data {
     labelField 'channel'
     datasets {

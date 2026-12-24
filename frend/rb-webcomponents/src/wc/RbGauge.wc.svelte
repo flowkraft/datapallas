@@ -17,6 +17,7 @@
   import { redrawOnResize } from '../shared/redraw-on-resize';
   import { gaugeScale } from '../shared/gauge-scale';
   import { rbClient } from '../shared/rb-client';
+  import { writeNumber } from '../shared/number-format';
 
   export let reportId: string = "";
   export let apiBaseUrl: string = "";
@@ -35,7 +36,10 @@
     max?: number;
     bands?: { to: number; color: string }[];
     label?: string;
-    format?: "number" | "currency" | "percent" | "raw";
+    format?: string;
+    currency?: string;
+    decimals?: number;
+    compact?: boolean;
   } = {};
 
   export let width: string | number | undefined = undefined;
@@ -58,16 +62,6 @@
     return Object.keys(rows[0])[0] ?? "";
   }
 
-  function formatVal(n: number, fmt: string): string {
-    if (!Number.isFinite(n)) return "—";
-    switch (fmt) {
-      case "currency": return n.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-      case "percent":  return (n * 100).toLocaleString(undefined, { maximumFractionDigits: 1 }) + "%";
-      case "raw":      return String(n);
-      default:         return n.toLocaleString(undefined, { maximumFractionDigits: 1 });
-    }
-  }
-
   function render() {
     if (!container) return;
     try {
@@ -83,7 +77,6 @@
       const scale = gaugeScale(value, options);
       if (typeof scale === "string") throw new Error(scale);
       const { min, max, bands } = scale;
-      const fmt = options.format ?? "number";
       const label = options.label ?? field;
 
       const w = container.clientWidth || 240;
@@ -162,7 +155,7 @@
       valueText.style.strokeWidth = "4px";
       valueText.style.strokeLinejoin = "round";
       valueText.style.paintOrder = "stroke";
-      valueText.textContent = formatVal(value, fmt);
+      valueText.textContent = writeNumber(value, options);
       svg.appendChild(valueText);
 
       // Label.

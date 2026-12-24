@@ -28,6 +28,7 @@
   import { readableLabelWriter } from '../shared/chart-axes';
   import { sankey as d3Sankey, sankeyLinkHorizontal, sankeyJustify } from "d3-sankey";
   import { rbClient } from '../shared/rb-client';
+  import { writeNumber } from '../shared/number-format';
 
   export let reportId: string = "";
   export let apiBaseUrl: string = "";
@@ -209,10 +210,7 @@
   }
 
   function formatNumber(n: number): string {
-    if (!Number.isFinite(n)) return "—";
-    if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(1) + "M";
-    if (Math.abs(n) >= 1e3) return (n / 1e3).toFixed(1) + "K";
-    return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    return Number.isFinite(n) ? writeNumber(n, { compact: true }) : "—";
   }
 
   onMount(async () => {

@@ -1,14 +1,20 @@
 {
   "value_mrr_mrr" : {
-    "format" : "currency"
+    "field" : "mrr",
+    "format" : "currency",
+    "currency" : "EUR",
+    "decimals" : 0
   },
   "value_dso_days_dso" : {
+    "field" : "dso_days",
     "format" : "number"
   },
   "value_headcount_headcount" : {
+    "field" : "headcount",
     "format" : "number"
   },
   "value_gross_margin_pct_margin" : {
+    "field" : "gross_margin_pct",
     "format" : "percent"
   }
 }

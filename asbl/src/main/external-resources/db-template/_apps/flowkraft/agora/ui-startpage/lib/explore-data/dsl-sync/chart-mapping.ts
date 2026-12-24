@@ -29,6 +29,11 @@ export type ChartDslOptions = {
   data?: ChartDataBlock;
   options?: Record<string, unknown>;
   palette?: string;
+  /** How its numbers are written (`number-format.ts`); without a `format`, each line as its column's name says. */
+  format?: string;
+  currency?: string;
+  decimals?: number;
+  compact?: boolean;
   bubbleSizeField?: string;
   [k: string]: unknown;
 };

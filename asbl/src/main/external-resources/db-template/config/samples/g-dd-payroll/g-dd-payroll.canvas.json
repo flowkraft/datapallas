@@ -42,7 +42,9 @@
         "displayConfig": {
           "field": "payroll_cost",
           "label": "Payroll cost in the period",
-          "format": "currency"
+          "format": "currency",
+          "currency": "EUR",
+          "decimals": 0
         },
         "columns": null,
         "shape": null
@@ -63,7 +65,9 @@
         "displayConfig": {
           "field": "average_gross_pay",
           "label": "Average gross pay",
-          "format": "currency"
+          "format": "currency",
+          "currency": "EUR",
+          "decimals": 0
         },
         "columns": null,
         "shape": null
@@ -105,6 +109,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "bar",
+            "currency": "EUR",
             "data": {
               "labelField": "month",
               "seriesField": "department",
@@ -152,6 +157,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "doughnut",
+            "currency": "EUR",
             "data": {
               "labelField": "component",
               "datasets": [
@@ -231,6 +237,7 @@
         "displayConfig": {
           "widgetTitle": "Cost change by department",
           "dslConfig": {
+            "currency": "EUR",
             "options": {
               "layout": "fitColumns",
               "autoColumns": true,
@@ -249,10 +256,12 @@
               "columnTitle": "Cost change"
             },
             "from_more_people": {
-              "columnTitle": "From more people"
+              "columnTitle": "From more people",
+              "format": "currency"
             },
             "from_higher_pay": {
-              "columnTitle": "From higher pay"
+              "columnTitle": "From higher pay",
+              "format": "currency"
             }
           }
         },

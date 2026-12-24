@@ -36,6 +36,8 @@ export type TabulatorDslOptions = {
   height?: string | number;
   /** A click on a cell selects that column's value, like a slicer pick (`slicer-filters.ts`). */
   clicksFilter?: boolean;
+  /** The currency of its money that names none. */
+  currency?: string;
   options?: TabulatorSettings;
   columns?: DslColumn[];
 };

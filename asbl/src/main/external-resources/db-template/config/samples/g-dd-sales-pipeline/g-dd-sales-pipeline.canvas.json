@@ -42,7 +42,9 @@
         "displayConfig": {
           "field": "open_pipeline",
           "label": "Open pipeline",
-          "format": "currency"
+          "format": "currency",
+          "currency": "EUR",
+          "decimals": 0
         },
         "columns": null,
         "shape": null
@@ -63,7 +65,9 @@
         "displayConfig": {
           "field": "weighted_pipeline",
           "label": "Weighted pipeline",
-          "format": "currency"
+          "format": "currency",
+          "currency": "EUR",
+          "decimals": 0
         },
         "columns": null,
         "shape": null
@@ -86,7 +90,7 @@
           "min": 0,
           "max": 1.5,
           "label": "Quota attainment this quarter",
-          "gaugeFormat": "percent",
+          "format": "percent",
           "gaugeBands": [
             {
               "to": 1,
@@ -248,6 +252,7 @@
         "displayConfig": {
           "widgetTitle": "Open deals closing in the window",
           "dslConfig": {
+            "currency": "EUR",
             "options": {
               "layout": "fitColumns",
               "autoColumns": true,

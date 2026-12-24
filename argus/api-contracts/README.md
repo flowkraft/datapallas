@@ -1438,7 +1438,9 @@ The conventions, few on purpose:
    `dslKeywords`): `field` (the column a thing reads; a second column with a role of its own is `<role>Field`, as
    `labelField`, `seriesField`), `label` (the name a person sees), `description`, `type` (what kind of thing: a
    chart's, a pivot's display, a parameter's value, a dimension's), `control` (the input a person uses),
-   `defaultValue`, `required`, `min`, `max`, `format`, `height` (a size), `values` (a pivot's cell fields),
+   `defaultValue`, `required`, `min`, `max`, `format` (how a value is written: `number`, `currency`, `percent`,
+   `percent100`, `raw`), `currency` (an ISO code), `decimals`, `compact` (1.2K), `height` (a size), `values` (a
+   pivot's cell fields),
    `aggregation`, `table`.
 4. **Values as words**: `type 'date'`, `aggregation 'sum'`, dates as `'2024-01-01'`; never a Java class, a
    constructor or a library's display name.

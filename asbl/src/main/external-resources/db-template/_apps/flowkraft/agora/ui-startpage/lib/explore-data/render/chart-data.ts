@@ -69,6 +69,8 @@ export function chartDataFor(rows: Row[], map: ChartDslOptions, paletteName: str
       labels,
       datasets: names.map((name, i) => ({
         label: name,
+        // The column its numbers are from: its name says how they are written (`<rb-chart>`).
+        field: split, splitBy: seriesField,
         data: labels.map((label) => values.get(`${name}\u0000${label}`) ?? null),
         backgroundColor: colorOf(name, i), borderColor: colorOf(name, i),
         ...tensionFor(labels.length),
@@ -87,8 +89,8 @@ export function chartDataFor(rows: Row[], map: ChartDslOptions, paletteName: str
       ? numbers.map((y, at) => { const r = numberOf(rows[at][radius]); return r === null ? y : { y, r }; })
       : numbers;
     // Each slice of a pie is a category and has its own color; a line or a set of bars has one.
-    if (isPie) return { label: field, data, backgroundColor: labels.map((_, at) => colorOf("", at)) };
-    return { label: field, data, backgroundColor: colorOf(field, i), borderColor: colorOf(field, i), ...tensionFor(labels.length) };
+    if (isPie) return { label: field, field, data, backgroundColor: labels.map((_, at) => colorOf("", at)) };
+    return { label: field, field, data, backgroundColor: colorOf(field, i), borderColor: colorOf(field, i), ...tensionFor(labels.length) };
   });
   return { labels, datasets: applyDatasetDslKeys(datasets, map, false) };
 }

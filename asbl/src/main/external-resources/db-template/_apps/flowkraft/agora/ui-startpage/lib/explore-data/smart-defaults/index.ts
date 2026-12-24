@@ -48,7 +48,6 @@ export {
   // Classification
   classifyColumn,
   classifyTable,
-  looksLikeBoolean,
 } from "./classification";
 
 export {

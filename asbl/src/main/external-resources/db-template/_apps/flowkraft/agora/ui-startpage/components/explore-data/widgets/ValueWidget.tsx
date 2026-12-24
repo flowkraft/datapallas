@@ -13,13 +13,15 @@ export function ValueWidget({ widgetId }: { widgetId: string }) {
   const ref = useRef<HTMLElement>(null);
   const ready = useRbElementReady("rb-value");
   const { result } = answer;
-  const { field, format, prefix, suffix, label } = (widget?.displayConfig ?? {}) as Record<string, string | undefined>;
+  const settings = widget?.displayConfig;
+  const { field, label } = (settings ?? {}) as Record<string, string | undefined>;
 
   useEffect(() => {
     const el = ref.current as (HTMLElement & Record<string, unknown>) | null;
     if (!el || !result) return;
-    Object.assign(el, { field, format, prefix: prefix ?? "", suffix: suffix ?? "", data: result.data });
-  }, [ready, result, field, format, prefix, suffix]);
+    const { format, currency, decimals, compact, prefix, suffix } = settings ?? {};
+    Object.assign(el, { field, format, currency, decimals, compact, prefix, suffix, data: result.data });
+  }, [ready, result, field, settings]);
 
   return (
     <WidgetBody widgetId={widgetId} answer={answer} ready={ready}>

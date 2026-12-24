@@ -4,9 +4,11 @@
     "format" : "number"
   },
   "value_new_customers_days" : {
+    "field" : "new_customers",
     "format" : "number"
   },
   "value_repeat_buyer_pct_buyers" : {
+    "field" : "repeat_buyer_pct",
     "format" : "percent"
   }
 }

@@ -91,9 +91,18 @@ tabulator {
       headerFilterParams([values: ["A", "B", "C"]])  // filter-specific params
       headerFilterPlaceholder "Search..."
 
-      // Formatting: formatter (plaintext|textarea|html|money|image|link|datetime|tickCross|star|progress|etc)
-      formatter "plaintext"
-      formatterParams([:])     // formatter-specific params
+      // How its cells are written; what is left out, the column's name and values say
+      format "currency"        // number|currency|percent (0.73 is 73%)|percent100 (73 is 73%)|date|boolean|url|email|image|raw
+      currency "EUR"           // ISO code, for the currency format
+      decimals 0
+      compact false            // true: 1.2K for 1,234
+      prefix ""                // before the text
+      suffix ""                // after the text
+      dateUnit "month"         // for the date format: year|quarter|month|week|day|hour
+
+      // Or one of tabulator.info's formatters, which then draws the cell: textarea|html|tickCross|star|progress|etc
+      // formatter "progress"
+      // formatterParams([min: 0, max: 100])
       cssClass "my-class"      // custom CSS class
       tooltip true             // show cell tooltip
 
@@ -109,9 +118,9 @@ tabulator {
     }
 
     // Compact shorthand examples
-    column { field "age"; label "Age"; hozAlign "right"; sorter "number"; formatter "number" }
+    column { field "age"; label "Age"; hozAlign "right"; sorter "number" }
     column { field "status"; label "Status"; headerFilter "list"; headerFilterParams([values: ["Active", "Pending"]]) }
-    column { field "amount"; label "Amount"; formatter "money"; width 120 }
+    column { field "amount"; label "Amount"; format "currency"; width 120 }
   }
 }
 </EXAMPLE_DSL>

@@ -4,6 +4,9 @@
  * published page reads. Chart.js has no such mode; `rb-chart` hands the config here once it is built.
  */
 
+import { numberFormatOf } from './number-settings.ts';
+import { writeNumber, writeTick } from './number-format.ts';
+
 export const STACK_PERCENT_KEY = 'rbStack100';
 
 /** Whether a chart's options ask for its stacks drawn as shares. */
@@ -30,7 +33,7 @@ export function toPercentOfStack<T extends { data?: unknown[] }>(datasets: T[]):
 
 /** A share as a tooltip and a label say it. */
 export function formatPercent(value: number): string {
-  return `${value.toLocaleString('en-US', { maximumFractionDigits: 1 })}%`;
+  return writeTick(Math.round(value * 10) / 10, { format: 'percent100' });
 }
 
 /**
@@ -52,7 +55,7 @@ export function applyStackPercent(config: any): void {
     stacked: true,
     min: 0,
     max: 100,
-    ticks: { ...(scales[valueAxis]?.ticks || {}), callback: (v: number | string) => `${v}%` },
+    ticks: { ...(scales[valueAxis]?.ticks || {}), callback: (v: unknown) => writeTick(v, { format: 'percent100' }) },
   };
   const plugins = (options.plugins = { ...(options.plugins || {}) });
   const tooltip = (plugins.tooltip = { ...(plugins.tooltip || {}) });
@@ -61,7 +64,7 @@ export function applyStackPercent(config: any): void {
     label: (item: any) => {
       const raw = item.dataset?.rbRaw?.[item.dataIndex];
       const share = formatPercent(numberOf(item.raw));
-      return `${item.dataset?.label ?? ''}: ${share}${raw === undefined ? '' : ` (${raw})`}`;
+      return `${item.dataset?.label ?? ''}: ${share}${raw === undefined || raw === null ? '' : ` (${writeNumber(raw, numberFormatOf(item.dataset))})`}`;
     },
   };
 }

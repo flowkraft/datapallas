@@ -1,7 +1,9 @@
 {
   "value_netsales_net" : {
     "field" : "NetSales",
-    "format" : "currency"
+    "format" : "currency",
+    "currency" : "EUR",
+    "decimals" : 0
   },
   "value_units_units" : {
     "field" : "Units",

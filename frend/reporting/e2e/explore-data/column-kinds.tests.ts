@@ -3,9 +3,9 @@
 
 import {
   classifyColumn, hasLatLonColumns, hintOf, isCountry, isDatePart, isFK, isIdColumn, isLatitude, isLongitude, isPK, isState,
-  isTemporalLike, looksLikeBoolean, splitDimsAndMeasures,
+  isTemporalLike, splitDimsAndMeasures,
 } from "@/lib/explore-data/smart-defaults";
-import { pickColumnFormat } from "@/lib/explore-data/type-formatters";
+import { formatOfCells } from "@/lib/explore-data/cell-format";
 import type { ColumnSchema } from "@/lib/explore-data/types";
 import { categoriesSchema, customersSchema, ordersSchema, productsSchema, warehouseLocationsColumns } from "./fixtures/northwind.fixture";
 
@@ -24,20 +24,6 @@ describe("Column classification", () => {
     const categoryNameCol = categoriesSchema.columns.find((c) => c.columnName === "CategoryName")!;
     const kind = classifyColumn(categoryNameCol, categoriesSchema, { CategoryName: 8 });
     expect(kind).toBe("category-low");
-  });
-});
-
-describe("looksLikeBoolean — Y/N detection", () => {
-  it("['Y','N','Y','Y','N'] is recognized as boolean", () => {
-    expect(looksLikeBoolean([{ v: "Y" }, { v: "N" }, { v: "Y" }, { v: "Y" }, { v: "N" }], "v")).toBe(true);
-  });
-
-  it("3 distinct strings are NOT boolean", () => {
-    expect(looksLikeBoolean([{ v: "A" }, { v: "B" }, { v: "C" }, { v: "A" }, { v: "B" }], "v")).toBe(false);
-  });
-
-  it("'true'/'false' values are boolean", () => {
-    expect(looksLikeBoolean([{ v: "true" }, { v: "false" }, { v: "true" }, { v: "true" }], "v")).toBe(true);
   });
 });
 
@@ -175,7 +161,7 @@ describe("What the values say", () => {
   it("a sales region is a name like any other", () => {
     const region = told("region", "EMEA", "APAC", "LATAM");
     expect([isState(region), isCountry(region)]).toEqual([false, false]);
-    expect(pickColumnFormat(region).kind).not.toBe("state");
+    expect(formatOfCells("region", ["EMEA", "APAC", "LATAM"])).toEqual({ format: "raw" });
   });
   it("a date in a text column has a number in it", () => {
     expect(isTemporalLike(told("order_month", "2026-01", "2026-02"))).toBe(true);

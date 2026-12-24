@@ -3,6 +3,8 @@
     "dateField" : "month",
     "field" : "mrr",
     "format" : "currency",
+    "currency" : "EUR",
+    "decimals" : 0,
     "label" : "MRR per month"
   }
 }

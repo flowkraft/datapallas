@@ -29,6 +29,10 @@
               "fieldName": "clicksFilter"
             },
             {
+              "name": "compact",
+              "fieldName": "compact"
+            },
+            {
               "name": "component-id",
               "fieldName": "componentId"
             },
@@ -45,8 +49,16 @@
               "fieldName": "crossFilterField"
             },
             {
+              "name": "currency",
+              "fieldName": "currency"
+            },
+            {
               "name": "data",
               "fieldName": "data"
+            },
+            {
+              "name": "decimals",
+              "fieldName": "decimals"
             },
             {
               "name": "embed-token",
@@ -63,6 +75,10 @@
             {
               "name": "fillheight",
               "fieldName": "fillHeight"
+            },
+            {
+              "name": "format",
+              "fieldName": "format"
             },
             {
               "name": "height",
@@ -140,6 +156,14 @@
             },
             {
               "kind": "field",
+              "name": "compact",
+              "type": {
+                "text": "boolean | string | undefined"
+              },
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
               "name": "componentId",
               "type": {
                 "text": "string"
@@ -156,11 +180,27 @@
             },
             {
               "kind": "field",
+              "name": "currency",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
               "name": "data",
               "type": {
                 "text": "any"
               },
               "default": "{ labels: [], datasets: [] }"
+            },
+            {
+              "kind": "field",
+              "name": "decimals",
+              "type": {
+                "text": "number | string | undefined"
+              },
+              "default": "undefined"
             },
             {
               "kind": "field",
@@ -177,6 +217,14 @@
                 "text": "boolean"
               },
               "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "format",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
             },
             {
               "kind": "method",
@@ -881,7 +929,7 @@
               "kind": "field",
               "name": "options",
               "type": {
-                "text": "{ hiddenColumns?: string[]; rowIndex?: number; /** Per-column format specs (from type-formatters.ts). Keys are column * names; values `{ kind, currency?, currencyStyle?, decimals?, scale?, * prefix?, suffix?, compact?, dateUnit?, locale? }`. * When a column has a format, the value is rendered via the matching * HTML formatter (link/image/etc.) instead of escaped text. */ columnFormats?: Record<string, { kind: string; currency?: string; currencyStyle?: \"symbol\" | \"code\" | \"name\"; decimals?: number; scale?: number; prefix?: string; suffix?: string; compact?: boolean; dateUnit?: string; locale?: string; }>; /** Per-column header label overrides. */ columnTitles?: Record<string, string>; /** When true, renders a small gear button next to each key; clicking it * bubbles a `.rb-col-settings` click that the React wrapper catches. */ interactive?: boolean; }"
+                "text": "{ hiddenColumns?: string[]; rowIndex?: number; /** How each field is written, by its name (shared/cell-format); what is left out is read off its value. */ columnFormats?: Record<string, CellFormat>; /** The currency of its money that names none. */ currency?: string; /** Per-column header label overrides. */ columnTitles?: Record<string, string>; /** When true, renders a small gear button next to each key; clicking it * bubbles a `.rb-col-settings` click that the React wrapper catches. */ interactive?: boolean; }"
               },
               "default": "{}"
             },
@@ -1222,7 +1270,7 @@
               "kind": "field",
               "name": "options",
               "type": {
-                "text": "{ field?: string; min?: number; max?: number; bands?: { to: number; color: string }[]; label?: string; format?: \"number\" | \"currency\" | \"percent\" | \"raw\"; }"
+                "text": "{ field?: string; min?: number; max?: number; bands?: { to: number; color: string }[]; label?: string; format?: string; currency?: string; decimals?: number; compact?: boolean; }"
               },
               "default": "{}"
             },
@@ -2480,7 +2528,7 @@
               "kind": "field",
               "name": "options",
               "type": {
-                "text": "{ field?: string; goal?: number; label?: string; format?: \"number\" | \"currency\" | \"percent\"; color?: string; }"
+                "text": "{ field?: string; goal?: number; label?: string; format?: string; currency?: string; decimals?: number; compact?: boolean; color?: string; }"
               },
               "default": "{}"
             },
@@ -3390,6 +3438,10 @@
               "fieldName": "componentId"
             },
             {
+              "name": "currency",
+              "fieldName": "currency"
+            },
+            {
               "name": "data",
               "fieldName": "data"
             },
@@ -3465,6 +3517,14 @@
             {
               "kind": "field",
               "name": "componentId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "currency",
               "type": {
                 "text": "string"
               },
@@ -3848,7 +3908,7 @@
               "kind": "field",
               "name": "options",
               "type": {
-                "text": "{ dateField?: string; field?: string; format?: \"number\" | \"currency\" | \"percent\" | \"raw\"; label?: string; }"
+                "text": "{ dateField?: string; field?: string; label?: string; format?: string; currency?: string; decimals?: number; compact?: boolean; }"
               },
               "default": "{}"
             },
@@ -3957,6 +4017,10 @@
               "fieldName": "apiBaseUrl"
             },
             {
+              "name": "compact",
+              "fieldName": "compact"
+            },
+            {
               "name": "component-id",
               "fieldName": "componentId"
             },
@@ -3971,6 +4035,10 @@
             {
               "name": "data",
               "fieldName": "data"
+            },
+            {
+              "name": "decimals",
+              "fieldName": "decimals"
             },
             {
               "name": "embed-token",
@@ -4032,6 +4100,14 @@
             },
             {
               "kind": "field",
+              "name": "compact",
+              "type": {
+                "text": "boolean | string | undefined"
+              },
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
               "name": "componentId",
               "type": {
                 "text": "string"
@@ -4044,7 +4120,7 @@
               "type": {
                 "text": "string"
               },
-              "default": "'USD'"
+              "default": "''"
             },
             {
               "kind": "field",
@@ -4053,6 +4129,14 @@
                 "text": "Record<string, any>[]"
               },
               "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "decimals",
+              "type": {
+                "text": "number | string | undefined"
+              },
+              "default": "undefined"
             },
             {
               "kind": "field",

@@ -1,14 +1,18 @@
 {
   "value_row_count_rows" : {
+    "field" : "row_count",
     "format" : "number"
   },
   "value_column_count_columns" : {
+    "field" : "column_count",
     "format" : "number"
   },
   "value_rows_added_days" : {
+    "field" : "rows_added",
     "format" : "number"
   },
   "value_columns_with_nulls_nulls" : {
+    "field" : "columns_with_nulls",
     "format" : "number"
   }
 }

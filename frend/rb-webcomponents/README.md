@@ -278,7 +278,7 @@ tabulator {
     }
     columns {
         column { field 'region'; label 'Region' }
-        column { field 'sales'; label 'Sales'; formatter 'money' }
+        column { field 'sales'; label 'Sales'; format 'currency' }
     }
 }
 ```

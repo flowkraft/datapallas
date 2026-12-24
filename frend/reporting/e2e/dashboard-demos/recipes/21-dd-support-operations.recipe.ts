@@ -222,7 +222,7 @@ WHERE true
         min: 0.75,
         max: 1,
         label: 'SLA met',
-        gaugeFormat: 'percent',
+        format: 'percent',
         gaugeBands: [{ to: 0.85, color: '#ef8c8c' }, { to: 0.9, color: '#f9d45c' }, { to: 1, color: '#88bf4d' }],
       },
       shot: {

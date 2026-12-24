@@ -1,4 +1,5 @@
 tabulator('tabulator_invoices_invoices') {
+  currency 'EUR'
   options {
     layout 'fitColumns'
     autoColumns true

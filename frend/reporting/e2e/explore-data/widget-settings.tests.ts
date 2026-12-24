@@ -365,6 +365,6 @@ describe("WIDGET SETTINGS — another table", () => {
     } as unknown as WidgetDisplayConfig;
     expect(withoutColumns(own) as unknown).toEqual({ widgetTitle: "Sales", dslConfig: { type: "line", options: { palette: "warm" } } });
     expect(withoutColumns({ dslConfig: { field: "region", label: "Where" } } as never) as unknown).withContext("a slicer").toEqual({ dslConfig: { label: "Where" } });
-    expect(withoutColumns({ field: "amount_sum", max: 10, _auto_format: true, format: "currency" })).toEqual({ max: 10, _auto_format: true, format: "currency" });
+    expect(withoutColumns({ field: "amount_sum", max: 10, format: "currency", decimals: 2, currency: "EUR" })).toEqual({ max: 10, currency: "EUR" });
   });
 });

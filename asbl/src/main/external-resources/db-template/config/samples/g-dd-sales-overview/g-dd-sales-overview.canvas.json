@@ -78,6 +78,8 @@
         "displayConfig": {
           "field": "total_amount_sum",
           "format": "currency",
+          "currency": "EUR",
+          "decimals": 0,
           "label": "Revenue"
         },
         "columns": null,
@@ -192,6 +194,8 @@
         "displayConfig": {
           "field": "total_amount_avg",
           "format": "currency",
+          "currency": "EUR",
+          "decimals": 0,
           "label": "Average order value"
         },
         "columns": null,
@@ -316,6 +320,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "line",
+            "currency": "EUR",
             "data": {
               "labelField": "order_ts",
               "datasets": [
@@ -354,6 +359,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "row",
+            "currency": "EUR",
             "data": {
               "labelField": "category",
               "datasets": [
@@ -435,6 +441,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "row",
+            "currency": "EUR",
             "data": {
               "labelField": "channel",
               "datasets": [
@@ -539,6 +546,7 @@
         "displayConfig": {
           "widgetTitle": "Top products",
           "dslConfig": {
+            "currency": "EUR",
             "options": {
               "layout": "fitColumns",
               "autoColumns": true,

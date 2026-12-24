@@ -1,3 +1,15 @@
 {
-  "detail_dd11-detail-customer-profile" : { }
+  "detail_dd11-detail-customer-profile" : {
+    "columnFormats" : {
+      "credit_limit" : {
+        "format" : "currency",
+        "currency" : "EUR",
+        "decimals" : 0
+      }
+    },
+    "columnTitles" : {
+      "credit_limit" : "Credit limit",
+      "payment_terms_days" : "Payment terms (days)"
+    }
+  }
 }

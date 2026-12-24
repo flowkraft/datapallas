@@ -1212,16 +1212,29 @@ export async function setValueLabel(
   await page.waitForTimeout(500);
 }
 
-/** Open Display tab, set the value widget's format, return to Data tab. */
+/** How a widget or a column writes its numbers, as `displayConfig`, `dslConfig` and `columnSettings` all store it. */
+export interface NumberFormat { format?: string; currency?: string; decimals?: number; compact?: boolean }
+
+/**
+ * On the open Display tab or column panel: how the numbers are written. `name` is the one in the ids of its controls
+ * (`Value`, `Gauge`, `Progress`, `Trend`, `Chart`, `Column`). What is not named stays as it is.
+ */
+export async function setNumberFormat(page: Page, name: string, how: NumberFormat): Promise<void> {
+  if (how.format !== undefined) await pickOption(page.locator(`#select${name}Format`), how.format);
+  if (how.currency !== undefined) await pickOption(page.locator(`#select${name}Currency`), how.currency);
+  if (how.decimals !== undefined) await page.locator(`#input${name}Decimals`).fill(String(how.decimals));
+  if (how.compact !== undefined) await page.locator(`#chk${name}Compact`).setChecked(how.compact);
+}
+
+/** Open Display tab, say how the value widget writes its number, return to Data tab. */
 export async function setValueFormat(
   page: Page,
-  format: string,
+  format: string | NumberFormat,
   captureBeforeReturn?: () => Promise<void>,
 ): Promise<void> {
   await page.locator('#btnDisplayTab').click();
-  const select = page.locator('#selectValueFormat');
-  await select.waitFor({ state: 'visible', timeout: 10_000 });
-  await select.selectOption(format);
+  await page.locator('#selectValueFormat').waitFor({ state: 'visible', timeout: 10_000 });
+  await setNumberFormat(page, 'Value', typeof format === 'string' ? { format } : format);
   await page.waitForTimeout(500);
   if (captureBeforeReturn) await captureBeforeReturn();
   await page.locator('#btnDataTab').click();
@@ -1237,12 +1250,11 @@ export async function setGaugeConfig(
     label?: string;
     min?: number;
     max?: number;
-    format?: string;
     higherIsWorse?: boolean;
     /** Three thresholds for the gauge bands (low→mid→high). Array length must
      *  be 3 — matches the fixed 3-band UI in GaugeConfig.tsx. */
     bands?: [number, number, number];
-  },
+  } & NumberFormat,
   captureBeforeReturn?: () => Promise<void>,
 ): Promise<void> {
   await page.locator('#btnDisplayTab').click();
@@ -1267,12 +1279,7 @@ export async function setGaugeConfig(
     await input.fill(String(opts.max));
     await page.waitForTimeout(300);
   }
-  if (opts.format !== undefined) {
-    const select = page.locator('#selectGaugeFormat');
-    await select.waitFor({ state: 'visible', timeout: 10_000 });
-    await select.selectOption(opts.format);
-    await page.waitForTimeout(300);
-  }
+  await setNumberFormat(page, 'Gauge', opts);
   if (opts.bands !== undefined) {
     for (let i = 0; i < opts.bands.length; i++) {
       const input = page.locator(`#inputGaugeBand-${i}`);
@@ -1485,14 +1492,14 @@ export async function setValueField(
 /** Open Display tab, set the Trend widget's date, value, format and label, return to Data tab. */
 export async function setTrendConfig(
   page: Page,
-  opts: { date?: string; value?: string; format?: string; label?: string },
+  opts: { date?: string; value?: string; label?: string } & NumberFormat,
   captureBeforeReturn?: () => Promise<void>,
 ): Promise<void> {
   await page.locator('#btnDisplayTab').click();
   await page.locator('#configPanel-trend').waitFor({ state: 'visible', timeout: 10_000 });
   if (opts.date !== undefined) await pickOption(page.locator('#selectTrendDate'), opts.date);
   if (opts.value !== undefined) await pickOption(page.locator('#selectTrendValue'), opts.value);
-  if (opts.format !== undefined) await pickOption(page.locator('#selectTrendFormat'), opts.format);
+  await setNumberFormat(page, 'Trend', opts);
   if (opts.label !== undefined) await page.locator('#inputTrendLabel').fill(opts.label);
   await page.waitForTimeout(400);
   if (captureBeforeReturn) await captureBeforeReturn();
@@ -1503,14 +1510,14 @@ export async function setTrendConfig(
 /** Open Display tab, set the Progress widget's goal (`setProgressGoal` is `{ goal }`) and the rest. */
 export async function setProgressConfig(
   page: Page,
-  opts: { field?: string; goal?: number; format?: string; label?: string },
+  opts: { field?: string; goal?: number; label?: string } & NumberFormat,
   captureBeforeReturn?: () => Promise<void>,
 ): Promise<void> {
   await page.locator('#btnDisplayTab').click();
   await page.locator('#configPanel-progress').waitFor({ state: 'visible', timeout: 10_000 });
   if (opts.field !== undefined) await pickOption(page.locator('#selectProgressField'), opts.field);
   if (opts.goal !== undefined) await page.locator('#inputProgressGoal').fill(String(opts.goal));
-  if (opts.format !== undefined) await pickOption(page.locator('#selectProgressFormat'), opts.format);
+  await setNumberFormat(page, 'Progress', opts);
   if (opts.label !== undefined) await page.locator('#inputProgressLabel').fill(opts.label);
   await page.waitForTimeout(400);
   if (captureBeforeReturn) await captureBeforeReturn();
@@ -1600,11 +1607,12 @@ export async function setTabulatorTheme(page: Page, theme: string): Promise<void
  */
 export async function setTabulatorOptions(
   page: Page,
-  opts: { layout?: string; pagination?: boolean; pageSize?: number; theme?: string },
+  opts: { layout?: string; pagination?: boolean; pageSize?: number; theme?: string; currency?: string },
   captureBeforeReturn?: () => Promise<void>,
 ): Promise<void> {
   await page.locator('#btnDisplayTab').click();
   await page.locator('#configPanel-tabulator').waitFor({ state: 'visible', timeout: 10_000 });
+  if (opts.currency !== undefined) await pickOption(page.locator('#selectTableCurrency'), opts.currency);
   if (opts.layout !== undefined) await page.locator('#selectTabulatorLayout').selectOption(opts.layout);
   if (opts.pagination !== undefined) {
     await page.locator(`#btnTabulatorPagination-${opts.pagination ? 'on' : 'off'}`).click();
@@ -1641,7 +1649,7 @@ export async function setWidgetDsl(page: Page, dsl: string): Promise<void> {
 
 /**
  * Open the column settings of one field of a Tabulator or Detail widget (the gear drawn in its
- * header / next to its key), give the column a title, close the panel.
+ * header / next to its key), give the column a title and say how its numbers are written, close the panel.
  *
  * The gear is drawn by the widget, not by React, so it carries its id from the code that draws it:
  * `btnColumnSettings-<widgetId>-<field>` in a Tabulator header, `<widgetId>_btnColumnSettings-<field>` in a Detail.
@@ -1650,6 +1658,7 @@ export async function setColumnTitle(
   page: Page,
   gearId: string,
   title: string,
+  how: NumberFormat = {},
 ): Promise<void> {
   const gear = page.locator(`[id="${gearId}"]`);
   await gear.waitFor({ state: 'visible', timeout: 15_000 });
@@ -1657,6 +1666,7 @@ export async function setColumnTitle(
   const input = page.locator('#txtColumnTitle');
   await input.waitFor({ state: 'visible', timeout: 5_000 });
   await input.fill(title);
+  await setNumberFormat(page, 'Column', how);
   await page.waitForTimeout(300);
   await page.locator('#btnDoneColumnSettings').click();
   await page.locator('#panelColumnSettings').waitFor({ state: 'hidden', timeout: 5_000 });

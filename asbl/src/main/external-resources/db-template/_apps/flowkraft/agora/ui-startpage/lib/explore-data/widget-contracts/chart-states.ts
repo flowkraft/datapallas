@@ -22,7 +22,10 @@ export const CHART_STATES: WidgetState[] = [
     visible: [
       { id: "btnChartType-*", label: "Chart type", why: "The first thing people try: the same numbers as rows, a pie or a line." },
       { id: "inputWidgetTitle", label: "Title", why: "A reader of the dashboard needs to know what the bars are." },
-      { id: "selectChartNumberFormat", label: "Number format", why: "Money should read as money, on the axis and on the bars." },
+      { id: "selectChartFormat", label: "Number format", why: "Money should read as money, on the axis and on the bars." },
+      { id: "selectChartCurrency", label: "Currency", why: "The amounts are money, and nothing in the data says whose." },
+      { id: "inputChartDecimals", label: "Decimals", why: "Cents or no cents, on the bars and in the tooltips." },
+      { id: "chkChartCompact", label: "Short numbers (1.2K)", why: "Leaves room for the bars when the numbers are long." },
       { id: "btnChartPalette-*", label: "Colors", why: "To match the company's colors or the other widgets." },
     ],
     moreOptions: [

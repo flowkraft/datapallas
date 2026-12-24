@@ -4,40 +4,14 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { dimensionText, formatCell, formatMeasure, formatTime, measureFormatOf, totalColumnWidth } from './cube-format.ts';
+import { dimensionText, formatCell, formatTime, measureFormatOf, totalColumnWidth } from './cube-format.ts';
+import { writeNumber } from './number-format.ts';
 
 describe('a measure is written the way its cube declares it', () => {
-  test('a currency is the cube currency, with cents', () => {
-    assert.equal(formatMeasure(1234.5, 'currency'), '$1,234.50');
-    assert.equal(formatMeasure(1234.5, 'currency', 'EUR'), '€1,234.50');
-    // The sign stays outside the symbol, as it already does elsewhere.
-    assert.ok(formatMeasure(-1234.5, 'currency').startsWith('-$'));
-  });
-
-  test('a percent is a fraction, and keeps what rounding to whole numbers would lose', () => {
-    assert.equal(formatMeasure(0.34, 'percent'), '34.0%');
-    assert.equal(formatMeasure(0.0811, 'percent'), '8.11%');
-  });
-
-  test('a number is grouped, and anything undeclared is left as it came', () => {
-    assert.equal(formatMeasure(1234567, 'number'), '1,234,567');
-    assert.equal(formatMeasure(1234567, ''), '1234567');
-    assert.equal(formatMeasure('N/A', 'currency'), 'N/A');
-  });
-
-  test('a number keeps two decimals at most, and a measure that declares nothing is a number', () => {
-    assert.equal(formatMeasure(70.55555555555556, 'number'), '70.56');
-    assert.equal(formatMeasure(958147.19, 'number'), '958,147.19');
+  test('one that declares nothing is a number', () => {
     assert.equal(measureFormatOf(undefined), 'number');
     assert.equal(measureFormatOf(''), 'number');
     assert.equal(measureFormatOf('currency'), 'currency');
-  });
-
-  test('nothing is not zero: an empty cell stays empty', () => {
-    assert.equal(formatMeasure(null, 'currency'), '');
-    assert.equal(formatMeasure(undefined, 'percent'), '');
-    // Which is not the same answer as a real zero.
-    assert.equal(formatMeasure(0, 'currency'), '$0.00');
   });
 });
 
@@ -65,7 +39,7 @@ describe('a date column reads at the grain it was asked for', () => {
 describe('a cell is written by what its column is', () => {
   test('a grain wins over a format, and a plain column is left alone', () => {
     assert.equal(formatCell('2024-03-11', { granularity: 'month' }), 'Mar 2024');
-    assert.equal(formatCell(0.5, { format: 'percent' }), '50.0%');
+    assert.equal(formatCell(0.5, { format: 'percent' }), '50%');
     assert.equal(formatCell(12, { format: 'currency', currency: 'GBP' }), '£12.00');
     assert.equal(formatCell('Germany', { }), 'Germany');
     assert.equal(formatCell('Germany', undefined), 'Germany');
@@ -74,7 +48,7 @@ describe('a cell is written by what its column is', () => {
 
 describe('a total under its column', () => {
   test('its column is wide enough for it, longer totals wider', () => {
-    const total = formatMeasure(16314812.37, 'currency', 'EUR');
+    const total = writeNumber(16314812.37, { format: 'currency', currency: 'EUR' });
     assert.equal(total, '€16,314,812.37');
     assert.ok(totalColumnWidth(total) >= 14 * 8 + 16);
     assert.ok(totalColumnWidth('1,700') < totalColumnWidth(total));

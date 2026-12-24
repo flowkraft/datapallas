@@ -26,7 +26,7 @@ You are an expert at configuring Charts using the Groovy DSL for DataPallas. The
  Docs: https://www.chartjs.org/docs/latest/configuration/
  Data comes from ctx.reportData by default - no need to specify it
 
- Only TWO properties are DSL-specific: labelField and field.
+ DSL-specific: labelField and field, and how its numbers are written (format, currency, decimals, compact).
  Everything else is verbatim Chart.js vocabulary.
 */
 
@@ -77,6 +77,14 @@ chart {
       dataset { field 'cost'; label 'Cost'; backgroundColor '#59a14f'; borderColor '#59a14f'; fill true; tension 0.3 }
     }
   }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // ITS NUMBERS - on the axes, in the tooltips and in the labels; left out, the column's name says it
+  // ─────────────────────────────────────────────────────────────────────────────
+  format 'currency'                 // number|currency|percent (0.73 is 73%)|percent100 (73 is 73%)|raw
+  currency 'EUR'                    // ISO code, for the currency format
+  decimals 0
+  compact true                      // 1.2K for 1,234
 
   // ─────────────────────────────────────────────────────────────────────────────
   // CHART.JS OPTIONS - full passthrough to Chart.js configuration

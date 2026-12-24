@@ -84,7 +84,7 @@ ORDER BY m.month`,
     {
       kind: 'displayConfig',
       widget: 'trend',
-      config: { dateField: 'month', field: 'mrr', format: 'currency', label: 'MRR per month' },
+      config: { dateField: 'month', field: 'mrr', format: 'currency', currency: 'EUR', decimals: 0, label: 'MRR per month' },
       shot: {
         title: 'Set up mrr',
         caption: 'On the **Display** tab, set the trend\'s fields, label and format.',
@@ -171,7 +171,7 @@ WHERE true
         min: 0,
         max: 0.05,
         label: 'Churn last month',
-        gaugeFormat: 'percent',
+        format: 'percent',
         gaugeBands: [
           { to: 0.01, color: '#ef8c8c' },
           { to: 0.02, color: '#f9d45c' },
@@ -236,6 +236,7 @@ ORDER BY CASE movement
       config: {
         dslConfig: {
           type: 'waterfall',
+          currency: 'EUR',
           data: { labelField: 'movement', datasets: [{ field: 'mrr_delta', label: 'MRR movement' }] },
           options: { plugins: { title: { display: true, text: 'MRR movement over the last 12 months' } } },
         },
@@ -344,6 +345,7 @@ ORDER BY m.month, s.plan`,
       config: {
         dslConfig: {
           type: 'area',
+          currency: 'EUR',
           data: { labelField: 'month', seriesField: 'plan', datasets: [{ field: 'mrr', label: 'MRR' }] },
           options: { plugins: { title: { display: true, text: 'MRR by plan' } } },
         },

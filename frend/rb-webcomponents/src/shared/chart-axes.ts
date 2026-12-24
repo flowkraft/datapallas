@@ -74,15 +74,12 @@ export function readableLabelWriter(labels: unknown[] | undefined): ((label: unk
   };
 }
 
-/** One series whose slices are named by the labels: its tooltip names the slice, not the series. */
-const SLICE_TYPES = new Set(['pie', 'doughnut', 'polarArea']);
-
 /**
  * Write a built chart's labels for a reader, in place: date buckets as their buckets, values kept
- * the database's way in words (`paid_social` reads `Paid social`). The category axis's ticks and
- * the tooltip's title; the names of the series of a chart split by a column, and of a pie's slices,
- * in the tooltip. A tick, title or label callback the configuration already has is left to it. The
- * labels themselves are not touched: a click filters by the value as the database has it.
+ * the database's way in words (`paid_social` reads `Paid social`): the category axis's ticks and the
+ * tooltip's title. The names beside a tooltip's numbers are written with them (chart-number-format.ts).
+ * A tick or title callback the configuration already has is left to it. The labels themselves are not
+ * touched: a click filters by the value as the database has it.
  */
 export function applyDateLabels(config: any): void {
   if (!config) return;
@@ -90,31 +87,6 @@ export function applyDateLabels(config: any): void {
     writeCategoryAxis(config);
     shortenRowNames(config);
   }
-  writeScatterPoints(config);
-  writeSeriesNames(config);
-}
-
-/**
- * A scatter point's tooltip: its series and its value up the chart ("Units sold: 330"), under its
- * value across as the title. Chart.js wrote the two as one tuple, "Units sold: (2.8, 330)" (DD05).
- * A label callback the configuration has is left to it.
- */
-function writeScatterPoints(config: any): void {
-  if (config.type !== 'scatter') return;
-  const write = readableLabelWriter((config.data?.datasets ?? []).map((ds: any) => ds?.label)) ?? ((v: unknown) => String(v ?? ''));
-  const options = (config.options = { ...(config.options || {}) });
-  const plugins = (options.plugins = { ...(options.plugins || {}) });
-  const tooltip = (plugins.tooltip = { ...(plugins.tooltip || {}) });
-  const callbacks = (tooltip.callbacks = { ...(tooltip.callbacks || {}) });
-  if (callbacks.label !== undefined) return;
-  callbacks.label = (item: any) => {
-    const y = item?.parsed?.y;
-    const scale = item?.chart?.scales?.[item?.dataset?.yAxisID ?? 'y'];
-    const value = typeof y !== 'number' ? String(item?.formattedValue ?? '')
-      : typeof scale?.getLabelForValue === 'function' ? String(scale.getLabelForValue(y)) : y.toLocaleString();
-    const name = item?.dataset?.label;
-    return name == null || name === '' ? value : `${write(name)}: ${value}`;
-  };
 }
 
 /** About the width of one character of a tick label, in pixels (Chart.js's 12 px sans-serif): the
@@ -174,24 +146,6 @@ function tickTextWidth(scale: any, index: number): ((text: string) => number) | 
     const width = ctx.measureText(text).width;
     ctx.restore();
     return width;
-  };
-}
-
-/** The tooltip's name of a series or of a slice, written as the axis writes its labels. */
-function writeSeriesNames(config: any): void {
-  const slices = SLICE_TYPES.has(config.type);
-  const names = slices ? config.data?.labels : (config.data?.datasets ?? []).map((ds: any) => ds?.label);
-  const write = readableLabelWriter(names);
-  if (!write) return;
-  const options = (config.options = { ...(config.options || {}) });
-  const plugins = (options.plugins = { ...(options.plugins || {}) });
-  const tooltip = (plugins.tooltip = { ...(plugins.tooltip || {}) });
-  const callbacks = (tooltip.callbacks = { ...(tooltip.callbacks || {}) });
-  if (callbacks.label !== undefined) return;
-  callbacks.label = (item: any) => {
-    const name = slices ? item?.label : item?.dataset?.label;
-    const value = String(item?.formattedValue ?? '');
-    return name == null || name === '' ? value : `${write(name)}: ${value}`;
   };
 }
 

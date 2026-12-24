@@ -70,7 +70,7 @@ WHERE o.status <> 'cancelled'
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'aov_here', label: 'Average order here', format: 'currency' },
+      config: { field: 'aov_here', label: 'Average order here', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up aov here',
         caption: 'On the **Display** tab, set the value\'s fields, label and format.',
@@ -112,6 +112,8 @@ WHERE o.status <> 'cancelled'
         field: 'total_amount_avg',
         label: 'Average order everywhere',
         format: 'currency',
+        currency: 'EUR',
+        decimals: 0,
       },
       shot: {
         title: 'Set up aov everywhere',

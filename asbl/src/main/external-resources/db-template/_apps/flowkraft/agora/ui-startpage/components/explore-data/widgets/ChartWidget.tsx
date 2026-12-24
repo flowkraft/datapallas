@@ -61,9 +61,11 @@ export function ChartWidget({ widgetId }: { widgetId: string }) {
   useEffect(() => {
     if (!chartEl || rows.length === 0 || isTooMuch) return;
     const title = (map.options as { plugins?: { title?: { text?: unknown } } } | undefined)?.plugins?.title?.text;
-    const el = chartEl as HTMLElement & { data?: unknown; type?: string; options?: unknown };
+    const el = chartEl as HTMLElement & Record<string, unknown>;
     el.data = chartDataFor(rows, map, paletteName);
     el.type = type;
+    const { format, currency, decimals, compact } = map;
+    Object.assign(el, { format, currency, decimals, compact });
     // The Canvas' own defaults stand only where the Map is silent, so a `scales.y.stacked`, a second axis, a tick format or a
     // tooltip option written in the DSL draws here exactly as it draws once the dashboard is published.
     el.options = buildCanvasChartOptions(map, canvasChartDefaults({ chartTitle: typeof title === "string" ? title : "", isPieType: type === "doughnut" || type === "pie" }));

@@ -1,14 +1,22 @@
 {
   "value_aov_here_here" : {
-    "format" : "currency"
+    "field" : "aov_here",
+    "format" : "currency",
+    "currency" : "EUR",
+    "decimals" : 0
   },
   "value_aov_everywhere_everywhere" : {
-    "format" : "currency"
+    "field" : "aov_everywhere",
+    "format" : "currency",
+    "currency" : "EUR",
+    "decimals" : 0
   },
   "value_return_rate_here_here" : {
+    "field" : "return_rate_here",
     "format" : "percent"
   },
   "value_return_rate_everywhere_everywhere" : {
+    "field" : "return_rate_everywhere",
     "format" : "percent"
   }
 }

@@ -3,14 +3,8 @@
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import { datesOf } from "@/lib/explore-data/smart-defaults";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
-import { ColumnSetting, ListSetting, TextSetting } from "./parts";
-
-const FORMATS = [
-  { value: "number", label: "Number (1,234)" },
-  { value: "currency", label: "Currency ($1,234)" },
-  { value: "percent", label: "Percent (73%)" },
-  { value: "raw", label: "Raw value" },
-];
+import { NumberFormatSetting } from "./NumberFormatSetting";
+import { ColumnSetting, TextSetting } from "./parts";
 
 interface TrendConfigProps {
   config: WidgetDisplayConfig;
@@ -28,7 +22,7 @@ export function TrendConfig({ config, facts, onChange }: TrendConfigProps) {
       <ColumnSetting id="selectTrendDate" label="Date" value={config.dateField as string | undefined}
         columns={facts.columns.filter((c) => dates.includes(c.columnName))} onChange={(v) => set({ dateField: v })} />
       <TextSetting id="inputTrendLabel" label="Label" value={(config.label as string) ?? ""} placeholder={field} onChange={(v) => set({ label: v })} />
-      <ListSetting id="selectTrendFormat" label="Number format" value={(config.format as string) ?? "number"} options={FORMATS} onChange={(v) => set({ format: v })} />
+      <NumberFormatSetting name="Trend" how={config} numbers={facts.rows.map((r) => r[field ?? ""])} onChange={set} />
     </div>
   );
 }

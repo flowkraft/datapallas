@@ -57,7 +57,10 @@
           "userPicked": true,
           "columnSettings": {
             "credit_limit": {
-              "columnTitle": "Credit limit"
+              "columnTitle": "Credit limit",
+              "format": "currency",
+              "currency": "EUR",
+              "decimals": 0
             },
             "payment_terms_days": {
               "columnTitle": "Payment terms (days)"
@@ -261,6 +264,8 @@
           "field": "total_amount_sum",
           "_auto_field": true,
           "format": "currency",
+          "currency": "EUR",
+          "decimals": 0,
           "_auto_format": true,
           "userPicked": true,
           "label": "Lifetime revenue"
@@ -464,6 +469,7 @@
           "field": "care_plan_mrr",
           "_auto_field": true,
           "format": "currency",
+          "currency": "EUR",
           "_auto_format": true,
           "userPicked": true,
           "label": "Care plan MRR"
@@ -512,6 +518,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "combo",
+            "currency": "EUR",
             "data": {
               "labelField": "month",
               "datasets": [
@@ -611,6 +618,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "doughnut",
+            "currency": "EUR",
             "data": {
               "labelField": "category",
               "datasets": [
@@ -688,6 +696,7 @@
         "displayConfig": {
           "widgetTitle": "Last 20 orders",
           "dslConfig": {
+            "currency": "EUR",
             "options": {
               "layout": "fitColumns",
               "autoColumns": true

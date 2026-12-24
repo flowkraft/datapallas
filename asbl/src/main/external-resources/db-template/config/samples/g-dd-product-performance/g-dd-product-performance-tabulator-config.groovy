@@ -1,4 +1,5 @@
 tabulator('tabulator_products_products') {
+  currency 'EUR'
   options {
     layout 'fitColumns'
     autoColumns true

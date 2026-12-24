@@ -2,6 +2,7 @@ import type { CubeParamBinding, CubeSelection, WidgetType } from "@/lib/stores/c
 import { bindingTakesTwoEnds, cubeQueryOperator } from "./filter-operators";
 import { paramRefOf } from "./sql-builder";
 import type { ColumnSettings, ColumnSettingsMap } from "./column-settings";
+import { DEFAULT_CURRENCY } from "./number-format";
 
 /**
  * What a cube's field tree says, in the canvas's own words.
@@ -147,9 +148,6 @@ export function selectionWithBindings(
   return { ...selection, filters: [...(selection.filters ?? []), ...asFilters] };
 }
 
-/** The currency a cube that names none is read in (W4.2). */
-export const DEFAULT_CUBE_CURRENCY = "USD";
-
 /** The cube of a parsed file: the unnamed one is the file itself, a named one sits under
  *  `namedOptions`. The same rule `<rb-cube-renderer>` reads a file by, so a widget and the tree
  *  beside it never disagree about which cube they are looking at. */
@@ -161,15 +159,10 @@ export function cubeInFile(config: unknown, cubeName: string): Record<string, un
   return named?.[cubeName] ?? file;
 }
 
-/** What a measure's declared `format` means to the widget that shows it. `percent` expects a
- *  fraction (0.34 → 34%), which is the rule `formatPercentageValue` already follows. */
+/** What a measure's declared `format` means to the widget that shows it: the same word, and for money the cube's currency. */
 function settingsOfFormat(format: string, currency: string): ColumnSettings | null {
-  switch (format) {
-    case "currency": return { numberStyle: "currency", currency };
-    case "percent":  return { numberStyle: "percent" };
-    case "number":   return { numberStyle: "decimal" };
-    default:         return null;
-  }
+  if (format === "currency") return { format, currency };
+  return format === "percent" || format === "number" ? { format } : null;
 }
 
 /**
@@ -189,7 +182,7 @@ export function seedCubeColumnFormats(
   const cube = cubeInFile(config, cubeName);
   if (!cube) return null;
   const declared = (cube.measures as { name?: string; format?: string }[] | undefined) ?? [];
-  const currency = String((cube.currency as string | undefined) || DEFAULT_CUBE_CURRENCY);
+  const currency = String((cube.currency as string | undefined) || DEFAULT_CURRENCY);
   const out: ColumnSettingsMap = { ...(existing ?? {}) };
   let added = false;
   for (const name of measures) {

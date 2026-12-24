@@ -5,15 +5,8 @@ tabulator('tabulator_net-category') {
     autoColumnsDefinitions([
       [
         field: 'NetSales',
-        formatter: 'money',
-        formatterParams: [
-          symbol: '€',
-          thousand: ',',
-          decimal: '.',
-          precision: 2
-        ],
-        hozAlign: 'right',
-        headerHozAlign: 'right'
+        format: 'currency',
+        currency: 'EUR'
       ]
     ])
   }
@@ -27,15 +20,8 @@ tabulator('tabulator_live-shop') {
     autoColumnsDefinitions([
       [
         field: 'NetSales',
-        formatter: 'money',
-        formatterParams: [
-          symbol: '€',
-          thousand: ',',
-          decimal: '.',
-          precision: 2
-        ],
-        hozAlign: 'right',
-        headerHozAlign: 'right'
+        format: 'currency',
+        currency: 'EUR'
       ]
     ])
   }

@@ -143,7 +143,7 @@ class CubeCountrySalesDashboardTest {
 		return List.of(
 				widget("w-kpi-net", "value", selection(List.of(), List.of("NetSales"), bound),
 						ordered("field", "NetSales", "label", "Net Sales",
-								"format", "currency"),
+								"format", "currency", "currency", "EUR", "decimals", 0),
 						0, 1, 3, 2),
 				widget("w-kpi-units", "value", selection(List.of(), List.of("Units"), bound),
 						ordered("field", "Units", "label", "Units", "format", "number"),
@@ -176,7 +176,7 @@ class CubeCountrySalesDashboardTest {
 	 * <p>The canvas seeds this on every widget built on a cube. Only the tables read it back.
 	 */
 	private static Map<String, Object> settledAsMoney() {
-		return ordered("NetSales", ordered("numberStyle", "currency", "currency", "EUR"));
+		return ordered("NetSales", ordered("format", "currency", "currency", "EUR"));
 	}
 
 	/**

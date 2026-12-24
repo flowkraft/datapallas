@@ -96,7 +96,7 @@ Are we on time and which way it is going, then whether it is one carrier and how
         min: 0.8,
         max: 1,
         label: 'On-time delivery',
-        gaugeFormat: 'percent',
+        format: 'percent',
         gaugeBands: [
           { to: 0.9, color: '#ef8c8c' },
           { to: 0.95, color: '#f9d45c' },

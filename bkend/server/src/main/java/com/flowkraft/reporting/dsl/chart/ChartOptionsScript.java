@@ -37,6 +37,7 @@ import java.util.*;
  *       }
  *     }
  *     options { responsive true; plugins { title { display true; text 'Report' } } }
+ *     format 'currency'; currency 'EUR'; decimals 0   // on the axes, in the tooltips and in the labels
  *   }
  */
 /**
@@ -138,7 +139,7 @@ public abstract class ChartOptionsScript extends Script {
 	private static Map<String, Object> buildOptionsMap(
 			String type, String labelField, String seriesField,
 			Map<String, Object> options, List<Map<String, Object>> datasets,
-			Boolean clicksFilter, String palette) {
+			Boolean clicksFilter, String palette, Map<String, Object> numberFormat) {
 		Map<String, Object> out = new LinkedHashMap<>();
 		if (type != null) out.put("type", type);
 		// A setting of the chart, not of Chart.js: whether a click on a bar selects the value its
@@ -148,6 +149,8 @@ public abstract class ChartOptionsScript extends Script {
 		// Which of the named colour sets the chart is drawn in - a setting of the chart, like
 		// clicksFilter, and not one of Chart.js's own.
 		if (palette != null && !palette.isEmpty()) out.put("palette", palette);
+		// How its numbers are written: a format, not one of Chart.js's own, which takes functions.
+		out.putAll(numberFormat);
 		if (!options.isEmpty()) out.put("options", new LinkedHashMap<>(options));
 		if (labelField != null || seriesField != null || !datasets.isEmpty()) {
 			Map<String, Object> data = new LinkedHashMap<>();
@@ -309,6 +312,8 @@ public abstract class ChartOptionsScript extends Script {
 		private String seriesField = null;
 		private Boolean clicksFilter = null;
 		private String palette = null;
+		/** {@code format}, {@code currency}, {@code decimals} and {@code compact}, as far as they are written. */
+		private final Map<String, Object> numberFormat = new LinkedHashMap<>();
 		private Map<String, Object> options = new LinkedHashMap<>();
 		private final List<Map<String, Object>> datasets = new ArrayList<>();
 
@@ -316,6 +321,11 @@ public abstract class ChartOptionsScript extends Script {
 
 		public void clicksFilter(boolean on) { this.clicksFilter = on; }
 		public void palette(String id) { this.palette = id; }
+
+		public void format(String name) { numberFormat.put("format", name); }
+		public void currency(String code) { numberFormat.put("currency", code); }
+		public void decimals(int count) { numberFormat.put("decimals", count); }
+		public void compact(boolean on) { numberFormat.put("compact", on); }
 
 		public void options(Closure<?> body) {
 			NestedMapDelegate d = new NestedMapDelegate(options);
@@ -366,7 +376,7 @@ public abstract class ChartOptionsScript extends Script {
 		public Map<String, Object> getOptions() {
 			// Routes through the same canonical-shape builder as the top-level
 			// `chart { ... }` form — see ChartOptionsScript.buildOptionsMap.
-			return buildOptionsMap(type, labelField, seriesField, options, datasets, clicksFilter, palette);
+			return buildOptionsMap(type, labelField, seriesField, options, datasets, clicksFilter, palette, numberFormat);
 		}
 	}
 }

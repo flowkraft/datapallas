@@ -238,9 +238,9 @@ Each web component needs these attributes:
 - `component-id="uniqueName"` — must match the name used in `component('uniqueName')`
 
 Example: `<rb-tabulator report-id="[REPORT_CODE]" api-base-url="[API_BASE_URL]" component-id="salesGrid"></rb-tabulator>`
-Example: `<rb-value report-id="[REPORT_CODE]" api-base-url="[API_BASE_URL]" component-id="atomicValues" field="revenue" format="currency"></rb-value>`
+Example: `<rb-value report-id="[REPORT_CODE]" api-base-url="[API_BASE_URL]" component-id="atomicValues" field="revenue" format="currency" decimals="0"></rb-value>`
 
-**Atomic Values with `<rb-value>`:** For single-value displays (revenue totals, order counts, averages), use `<rb-value>` instead of `<rb-tabulator>`. Multiple `<rb-value>` elements sharing `component-id="atomicValues"` make only one HTTP request — each picks its column via `field`. Supported `format`: `currency`, `number`, `percent`, `date`, or omit for raw value.
+**Atomic Values with `<rb-value>`:** For single-value displays (revenue totals, order counts, averages), use `<rb-value>` instead of `<rb-tabulator>`. Multiple `<rb-value>` elements sharing `component-id="atomicValues"` make only one HTTP request — each picks its column via `field`. Supported `format`: `currency` ($58,153.27; `decimals="0"` writes $58,153 and `currency="EUR"` another currency), `number` (1,234), `percent` (0.73 is 73%), `percent100` (73 is 73%), `date` (Mar 15, 2024), `raw` (as in the data); without one the field's name says it. `compact` writes 1.2K.
 
 ---
 
@@ -252,6 +252,7 @@ If your dashboard includes `<rb-tabulator>` components, provide the Groovy DSL c
 /*
  Tabulator Groovy DSL
  options { } and column { } take tabulator.info's settings, as tabulator.info names them.
+ How a column's cells are written: format, currency, decimals, compact, prefix, suffix.
  Docs: https://tabulator.info/docs/6.3
 */
 
@@ -266,7 +267,7 @@ tabulator {
   columns {
     column { field "name"; label "Name"; sorter "string"; headerFilter "input" }
     column { field "age"; label "Age"; hozAlign "right"; sorter "number" }
-    column { field "amount"; label "Amount"; formatter "money"; width 120 }
+    column { field "amount"; label "Amount"; format "currency"; width 120 }
   }
 }
 ```
@@ -285,6 +286,7 @@ If your dashboard includes `<rb-chart>` components, provide the Groovy DSL confi
 /*
  Chart Groovy DSL - aligned 1:1 with Chart.js
  Docs: https://www.chartjs.org/docs/latest/configuration/
+ How its numbers are written: format 'currency'; currency 'EUR'; decimals 0; compact true (next to type)
 */
 
 chart {

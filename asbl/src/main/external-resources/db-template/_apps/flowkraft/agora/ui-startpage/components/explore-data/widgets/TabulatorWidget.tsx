@@ -1,17 +1,13 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useWidgetData } from "./useWidgetData";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import { useRbElementReady } from "./useRbElementReady";
 import { useCrossFilterClicks, useRbElement } from "./useCrossFilter";
 import { DrillRowsPanel, useDrillRows } from "./useDrillRows";
-import { looksLikeBoolean, isTemporalExtraction } from "@/lib/explore-data/smart-defaults";
-import type { ColumnSchema } from "@/lib/explore-data/types";
-import { pickColumnFormat, formatCellHtml, type FormatSpec } from "@/lib/explore-data/type-formatters";
-import { pseudoColumnSchema } from "@/lib/explore-data/pseudo-column";
 import { ColumnSettingsDialog } from "../ColumnSettingsDialog";
-import { mergeColumnFormat, type ColumnSettingsMap } from "@/lib/explore-data/column-settings";
+import { saidFormats, type ColumnSettingsMap } from "@/lib/explore-data/column-settings";
 import { useDslConfig } from "@/lib/hooks/use-dsl-config";
 import { WidgetBody } from "./WidgetBody";
 import { mapToTabulatorRenderConfig } from "@/lib/explore-data/render/tabulator-render-config";
@@ -34,11 +30,7 @@ interface TabulatorWidgetProps {
   widgetId: string;
 }
 
-type TabCell = { getValue: () => unknown };
-
-function formatterFor(col: ColumnSchema, spec: FormatSpec): (cell: TabCell) => string {
-  return (cell) => formatCellHtml(cell.getValue(), col, spec);
-}
+const NO_COLUMN_SETTINGS: ColumnSettingsMap = {};
 
 function headerFormatterFor(widgetId: string, title: string, field: string, onSettings: (f: string) => void): () => HTMLElement {
   return () => {
@@ -88,41 +80,10 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
   const { config: dslMap } = useDslConfig(widgetId, "tabulator");
   // The table's Tabulator settings: the DSL's `options { }` block.
   const settings = tabulatorSettings(dslMap);
-  // What the columns of this widget were settled to be — today the cube's declared formats seed
-  // them (W4.2), and the auto-picker decides every column nothing was said about.
-  const columnSettings = (widget?.displayConfig.columnSettings as ColumnSettingsMap | undefined) ?? {};
-  const groupByBuckets = widget?.dataSource?.visualQuery?.groupByBuckets ?? {};
-  const groupByCols = new Set(widget?.dataSource?.visualQuery?.groupBy ?? []);
-
-  // ── Per-column metadata (canvas-only: format detection, gear button)
-  //    layered ON TOP of the canonical Map. The Map's settings control visibility +
-  //    titles via autoColumnsDefinitions; canvas adds formatters and the
-  //    settings-dialog gear button.
-  const columnMeta = useMemo(() => {
-    if (!result || result.data.length === 0) return [] as { field: string; col: ColumnSchema; effective: FormatSpec; sample: unknown }[];
-    const keys = Object.keys(result.data[0]);
-    return keys.map((field) => {
-      let sample: unknown = null;
-      for (let i = 0; i < Math.min(5, result.data.length); i++) {
-        if (result.data[i][field] !== null && result.data[i][field] !== undefined) {
-          sample = result.data[i][field];
-          break;
-        }
-      }
-      const col = pseudoColumnSchema(field, sample);
-      let base = pickColumnFormat(col);
-      if (base.kind === "text" && looksLikeBoolean(result.data, field, 50)) {
-        base = { kind: "boolean" };
-      }
-      const bucket = groupByBuckets[field];
-      if (bucket && groupByCols.has(field)) {
-        if (isTemporalExtraction(bucket) || base.kind === "date") {
-          base = { ...base, kind: "date", dateUnit: bucket };
-        }
-      }
-      return { field, col, effective: mergeColumnFormat(base, columnSettings[field]), sample };
-    });
-  }, [result, JSON.stringify(groupByBuckets), JSON.stringify(columnSettings)]);
+  // What a person or the cube says of the columns. What nobody said <rb-tabulator> reads off the data, here as on the page.
+  const columnSettings = (widget?.displayConfig.columnSettings as ColumnSettingsMap | undefined) ?? NO_COLUMN_SETTINGS;
+  const query = widget?.dataSource?.visualQuery;
+  const formats = useMemo(() => saidFormats(columnSettings, query), [columnSettings, query]);
 
   // ── Build the <rb-tabulator> config from the canonical Map.
   const renderConfig = useMemo(
@@ -133,37 +94,14 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
   useEffect(() => {
     if (!tableEl || !result || result.data.length === 0) return;
 
-    // Visibility per field comes from the settings' autoColumnsDefinitions (which
-    // mapToTabulatorRenderConfig has already placed in renderConfig.options).
-    // Canvas-only: derive title (Map override or field name), formatter,
-    // gear-button header, alignment.
-    const acDefs = (settings.autoColumnsDefinitions as Array<Record<string, unknown>> | undefined) ?? [];
-    const acDefByField = new Map<string, Record<string, unknown>>();
-    for (const def of acDefs) {
-      if (typeof def?.field === "string") acDefByField.set(def.field, def);
-    }
-
-    const visible = columnMeta.filter(({ field }) => {
-      const def = acDefByField.get(field);
-      return def?.visible !== false;
-    });
-
-    const columns = visible.map(({ field, col, effective }) => {
-      const def = acDefByField.get(field);
-      const rightAlign = effective.kind === "currency" || effective.kind === "number" || effective.kind === "percentage" || effective.kind === "coordinate";
-      // The gear dialog's own label wins, the way it does in the Detail widget; with
-      // none set this falls back to the Display tab's title and then the field name,
-      // so a column no one has opened the gear on renders exactly as before.
-      const settingsTitle = columnSettings[field]?.columnTitle;
-      const title = settingsTitle || (typeof def?.title === "string" ? def.title : field);
-      return {
-        title,
-        field,
-        formatter: formatterFor(col, effective),
-        titleFormatter: headerFormatterFor(widgetId, title, field, setActiveField),
-        hozAlign: rightAlign ? "right" : undefined,
-        headerHozAlign: rightAlign ? "right" : undefined,
-      };
+    // The columns the table shows are its definitions' to say (`visible`, in the settings above). The Canvas adds the gear.
+    const definitions = (settings.autoColumnsDefinitions as Array<Record<string, unknown>> | undefined) ?? [];
+    const columns = Object.keys(result.data[0]).flatMap((field) => {
+      const { visible, title: named, ...definition } = definitions.find((d) => d?.field === field) ?? {};
+      if (visible === false) return [];
+      // The title typed in the gear wins, as it does in the Detail widget and on the published page.
+      const title = columnSettings[field]?.columnTitle || (typeof named === "string" ? named : field);
+      return [{ ...definition, field, title, ...formats[field], titleFormatter: headerFormatterFor(widgetId, title, field, setActiveField) }];
     });
 
     const el = tableEl as HTMLElement & {
@@ -171,7 +109,9 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
       columns?: unknown;
       options?: unknown;
       theme?: string;
+      currency?: string;
     };
+    el.currency = dslMap.currency ?? "";
     el.columns = columns;
     el.data = result.data;
     // Tabulator writes a Column object into each initialSort entry it is handed. Handing it
@@ -181,12 +121,9 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
       ? { ...options, initialSort: (options.initialSort as Record<string, unknown>[]).map((s) => ({ ...s })) }
       : renderConfig.options;
     el.theme = settings.theme ?? "";
-  }, [tableEl, columnMeta, dslMap, renderConfig, result]);
+  }, [tableEl, columnSettings, formats, dslMap, renderConfig, result]);
 
-  const activeMeta = columnMeta.find((m) => m.field === activeField) ?? null;
-
-  const vq = widget?.dataSource?.visualQuery;
-  const limit = vq?.limit ?? 500;
+  const limit = query?.limit ?? 500;
   const atLimit = (result?.totalRows ?? 0) >= limit;
   const tabulatorTheme = settings.theme ?? "";
   const tabulatorLayout = settings.layout ?? "fitDataStretch";
@@ -208,11 +145,12 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
       )}
       <DrillRowsPanel drill={drill} onClose={closeDrill} />
       <ColumnSettingsDialog
-        open={activeField !== null && activeMeta !== null}
-        onClose={() => setActiveField(null)}
-        column={activeMeta?.col ?? null}
+        field={activeField}
+        rows={result?.data ?? []}
         settings={activeField ? columnSettings[activeField] : undefined}
-        sampleValue={activeMeta?.sample}
+        asked={activeField ? saidFormats(undefined, query)[activeField] : undefined}
+        currency={dslMap.currency}
+        onClose={() => setActiveField(null)}
         onChange={(next) => {
           // The same store write the Detail widget's gear dialog makes: the settings
           // live in `displayConfig.columnSettings`, keyed by field, and an empty one

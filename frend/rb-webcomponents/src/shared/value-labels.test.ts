@@ -4,7 +4,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { formatValueLabel, labelPlacement, valueLabelsOn, valueLabelsPlugin, valueOf } from './value-labels.ts';
+import { labelPlacement, valueLabelsOn, valueLabelsPlugin, valueOf } from './value-labels.ts';
 
 describe('data labels on a chart', () => {
   test('only a chart that asks for them gets them', () => {
@@ -20,11 +20,6 @@ describe('data labels on a chart', () => {
     assert.equal(valueOf({ x: 3, y: 7 }, true), 3);
     assert.equal(valueOf(null), null);
     assert.equal(valueOf(Number.NaN), null);
-  });
-
-  test('a label reads grouped, with at most two decimals', () => {
-    assert.equal(formatValueLabel(13169), '13,169');
-    assert.equal(formatValueLabel(2.456), '2.46');
   });
 
   test('a bar is labelled past its end, a stacked one in its middle, a slice at its centre', () => {

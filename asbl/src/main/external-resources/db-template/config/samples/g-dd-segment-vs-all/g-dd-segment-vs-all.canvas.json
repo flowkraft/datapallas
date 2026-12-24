@@ -42,7 +42,9 @@
         "displayConfig": {
           "field": "aov_here",
           "label": "Average order here",
-          "format": "currency"
+          "format": "currency",
+          "currency": "EUR",
+          "decimals": 0
         },
         "columns": null,
         "shape": null
@@ -63,7 +65,9 @@
         "displayConfig": {
           "field": "aov_everywhere",
           "label": "Average order everywhere",
-          "format": "currency"
+          "format": "currency",
+          "currency": "EUR",
+          "decimals": 0
         },
         "columns": null,
         "shape": null

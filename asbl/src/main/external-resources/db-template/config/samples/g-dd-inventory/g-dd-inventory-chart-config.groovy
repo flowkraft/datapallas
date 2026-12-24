@@ -30,6 +30,7 @@ chart('chart_dd19-chart-space-used-by-warehouse') {
 
 chart('chart_dd19-chart-slow-movers-by-value') {
   type 'row'
+  currency 'EUR'
   data {
     labelField 'product'
     datasets {

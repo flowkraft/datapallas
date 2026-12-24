@@ -22,7 +22,8 @@
   import { onMount, onDestroy, tick, createEventDispatcher } from 'svelte';
   // One formatter for every host: the table, the single value, the chart and the time labels all
   // show a number the way the cube declares it (W4.2), so two hosts cannot disagree about it.
-  import { formatCell, formatMeasure, measureFormatOf, dimensionText, totalColumnWidth, DEFAULT_CURRENCY } from '../shared/cube-format';
+  import { formatCell, measureFormatOf, dimensionText, totalColumnWidth } from '../shared/cube-format';
+  import { DEFAULT_CURRENCY, writeNumber, writeTick } from '../shared/number-format';
   import { COLUMN_FLOOR_PX } from '../shared/table-extras';
   import { cubeShowMeSteps, fieldOf } from '../shared/cube-tour';
   import { showMeWindowTop, panelScroll } from '../shared/show-me-view';
@@ -2430,7 +2431,7 @@
         formatter: (cell: any) => formatCell(cell.getValue(), shape),
       };
       if (totals) {
-        const total = formatMeasure(totals[name], String(shape.format ?? ''), cubeCurrency);
+        const total = writeNumber(totals[name], shape);
         column.bottomCalc = () => total;
         // A column as wide as its values cut its total: it is at least as wide as the total.
         column.minWidth = Math.max(COLUMN_FLOOR_PX, totalColumnWidth(total));
@@ -2451,8 +2452,7 @@
     scales: {
       y: {
         ticks: {
-          callback: (value: any) => formatMeasure(value,
-            measureFormatOf(measureByName(askedMeasures[0])?.format), cubeCurrency),
+          callback: (value: any) => writeTick(value, columnFormat(askedMeasures[0] ?? '')),
         },
       },
     },
@@ -2461,8 +2461,7 @@
         callbacks: {
           label: (item: any) => {
             const name = askedMeasures[Number(item?.datasetIndex ?? 0)] ?? '';
-            return measureTitle(name) + ': ' + formatMeasure(item?.parsed?.y ?? item?.raw,
-              measureFormatOf(measureByName(name)?.format), cubeCurrency);
+            return measureTitle(name) + ': ' + writeNumber(item?.parsed?.y ?? item?.raw, columnFormat(name));
           },
         },
       },

@@ -1,5 +1,6 @@
 chart('chart_dd13-chart-billed-per-month-by-status') {
   type 'bar'
+  currency 'EUR'
   data {
     labelField 'IssuedAt'
     seriesField 'Status'
@@ -53,6 +54,7 @@ chart('chart_dd13-chart-billed-by-source') {
 
 chart('chart_dd13-chart-top-10-customers-by-billed') {
   type 'row'
+  currency 'EUR'
   data {
     labelField 'Customer'
     datasets {

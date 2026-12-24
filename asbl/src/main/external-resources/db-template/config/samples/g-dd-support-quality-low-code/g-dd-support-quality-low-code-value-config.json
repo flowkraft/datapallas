@@ -1,5 +1,6 @@
 {
   "value_reopened_rate_reopened" : {
+    "field" : "reopened_rate",
     "format" : "percent"
   }
 }

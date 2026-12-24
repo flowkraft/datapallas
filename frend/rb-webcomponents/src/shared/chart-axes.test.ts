@@ -167,34 +167,6 @@ describe('a bubble chart', () => {
   });
 });
 
-describe('the names of a chart\'s series and slices, beside stored values', () => {
-  test('a pie\'s tooltip names its slice as the axis would', () => {
-    const pie: any = { type: 'pie', data: { labels: ['web', 'sales_rep', 'Smart Home'], datasets: [{ data: [1, 2, 3] }] }, options: {} };
-    applyDateLabels(pie);
-    assert.equal(pie.options.scales, undefined);
-    const label = pie.options.plugins.tooltip.callbacks.label;
-    assert.equal(label({ label: 'sales_rep', formattedValue: '2' }), 'Sales rep: 2');
-    assert.equal(label({ label: 'web', formattedValue: '1' }), 'Web: 1');
-    assert.equal(label({ label: 'Smart Home', formattedValue: '3' }), 'Smart Home: 3');
-  });
-
-  test('a chart split by a column names each series so; a label callback of its own stays', () => {
-    const split: any = { type: 'line', data: { labels: ['a'], datasets: [{ label: 'paid_search', data: [1] }, { label: 'organic', data: [2] }] }, options: {} };
-    applyDateLabels(split);
-    assert.equal(split.options.plugins.tooltip.callbacks.label({ dataset: { label: 'organic' }, formattedValue: '2' }), 'Organic: 2');
-    const own = () => 'own';
-    const mine: any = { ...split, options: { plugins: { tooltip: { callbacks: { label: own } } } } };
-    applyDateLabels(mine);
-    assert.equal(mine.options.plugins.tooltip.callbacks.label, own);
-  });
-
-  test('series named for a reader already are left alone', () => {
-    const plain: any = { type: 'bar', data: { labels: ['a'], datasets: [{ label: 'Revenue', data: [1] }, { label: 'Target', data: [2] }] }, options: {} };
-    applyDateLabels(plain);
-    assert.equal(plain.options.plugins, undefined);
-  });
-});
-
 describe('the names down a row chart', () => {
   const rows = () => ({
     type: 'bar',
@@ -239,40 +211,5 @@ describe('the names down a row chart', () => {
     const columns: any = { type: 'bar', data: { labels: ['A long name of a product'], datasets: [{ data: [1] }] }, options: {} };
     applyDateLabels(columns);
     assert.equal(columns.options.scales?.y?.ticks?.callback, undefined);
-  });
-});
-
-describe('a scatter point in its tooltip', () => {
-  const scatter = (label?: string) => ({
-    type: 'scatter',
-    data: { datasets: [{ label, data: [{ x: 2.8, y: 330 }] }] },
-    options: {} as any,
-  });
-  const item = (config: any) => ({
-    parsed: { x: 2.8, y: 330 }, formattedValue: '(2.8, 330)', dataset: config.data.datasets[0],
-    chart: { scales: { y: { getLabelForValue: (v: number) => v.toLocaleString('en-US') } } },
-  });
-
-  test('its series and its value up the chart, not the pair', () => {
-    const config = scatter('Units sold');
-    applyDateLabels(config);
-    assert.equal(config.options.plugins.tooltip.callbacks.label(item(config)), 'Units sold: 330');
-  });
-
-  test('a series kept the database\'s way reads as words; no name, the value alone', () => {
-    const named = scatter('units_sold');
-    applyDateLabels(named);
-    assert.equal(named.options.plugins.tooltip.callbacks.label(item(named)), 'Units sold: 330');
-    const bare = scatter();
-    applyDateLabels(bare);
-    assert.equal(bare.options.plugins.tooltip.callbacks.label(item(bare)), '330');
-  });
-
-  test('a label of the author\'s is kept', () => {
-    const config = scatter('Units sold');
-    const own = () => 'own';
-    config.options = { plugins: { tooltip: { callbacks: { label: own } } } };
-    applyDateLabels(config);
-    assert.equal(config.options.plugins.tooltip.callbacks.label, own);
   });
 });

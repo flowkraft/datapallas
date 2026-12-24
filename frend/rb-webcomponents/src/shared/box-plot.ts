@@ -6,6 +6,7 @@
  */
 
 import { readerTitle } from './column-titles.ts';
+import { writeNumber } from './number-format.ts';
 
 export interface BoxPlotData {
   labels: string[];
@@ -58,15 +59,13 @@ const BOX_FIGURES: [string, string][] = [
   ['max', 'Max'], ['q3', '75%'], ['median', 'Median'], ['mean', 'Mean'], ['q1', '25%'], ['min', 'Min'],
 ];
 
-const plainNumber = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
-
 /**
  * A box's tooltip, a line a figure, under its series headed the way a reader writes it. The plugin
  * wrote it on one line - "delivery_days: (min: 1, 25% quantile: 3, median: 5, mean: 5.2, 75%
  * quantile: 7, max: 12)" - that ran off the tile (DD20, DD22). A hovered outlier says its value.
  */
 export function boxTooltipLines(series: string, stats: any, outlierIndex = -1,
-  write: (n: number) => string = plainNumber): string[] {
+  write: (n: number) => string = (n) => writeNumber(n)): string[] {
   const name = readerTitle(series) ?? series;
   if (!stats || typeof stats !== 'object') return name ? [name] : [];
   const outlier = Array.isArray(stats.outliers) ? stats.outliers[outlierIndex] : undefined;

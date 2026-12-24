@@ -4,6 +4,7 @@
     "format" : "number"
   },
   "value_opened_last_7_days_days" : {
+    "field" : "opened_last_7_days",
     "format" : "number"
   },
   "value_avgfirstresponseminutes_response" : {

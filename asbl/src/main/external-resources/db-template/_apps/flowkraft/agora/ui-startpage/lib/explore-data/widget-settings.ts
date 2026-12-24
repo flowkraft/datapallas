@@ -15,7 +15,9 @@ import {
   autoPivotLayout, bestChart, datesOf, endsOf, isCountry, isIdColumn, isLatitude, isLongitude, isState, misfitOf, needsQuestion,
   pickDefaultAxes, SANKEY_MAX_TARGET_CARDINALITY, whatItLacks, type Misfit,
 } from "./smart-defaults";
-import { pickColumnFormat } from "./type-formatters";
+import { cellFormatOf, formatOfCells, type CellFormat } from "./cell-format";
+import type { ColumnSettingsMap } from "./column-settings";
+import { currencyOfName, DEFAULT_CURRENCY, formatOfColumn, kindOfName, numberIn } from "./number-format";
 
 type Settings = WidgetDisplayConfig;
 type Dsl = Record<string, unknown>;
@@ -46,12 +48,14 @@ const seriesOf = (dsl: Dsl): ChartSeries[] =>
   (chartDataOf(dsl).datasets ?? []).filter((d) => typeof d?.field === "string" && d.field !== "");
 const bubbleSizeOf = (dsl: Dsl) => dsl.bubbleSizeField ?? (dsl.options as Dsl | undefined)?.bubbleSizeField;
 
-/** The settings of a chart and a pivot that are picked from the data live inside their `dslConfig`, under these names. */
+/** The settings of a chart, a table and a pivot that are picked from the data live inside their `dslConfig`, under these names. */
 const DSL_PARTS: Record<string, (dsl: Dsl) => unknown> = {
   chartType: (dsl) => dsl.type,
   chartX: (dsl) => chartDataOf(dsl).labelField,
   chartSeries: (dsl) => chartDataOf(dsl).seriesField,
   chartY: (dsl) => (seriesOf(dsl).length > 0 ? seriesOf(dsl).map((d) => d.field) : undefined),
+  dslFormat: (dsl) => dsl.format,
+  dslCurrency: (dsl) => dsl.currency,
   bubbleSize: bubbleSizeOf,
   pivotLayout: (dsl) => (isPivotDsl(dsl) ? [dsl.rows ?? [], dsl.cols ?? [], dsl.values ?? []] : undefined),
   pivotAggregation: (dsl) => dsl.aggregation,
@@ -131,25 +135,55 @@ const namesOf = (columns: ColumnSchema[]) => columns.map((c) => c.columnName);
 
 // ── The settings of each type ───────────────────────────────────────────────
 
-type Settle = (config: Settings, facts: WidgetFacts, picker: ColumnPicker) => void;
+/** `currency`: the one the canvas is in (`currencyInUse`), for money that names none. */
+type Settle = (config: Settings, facts: WidgetFacts, picker: ColumnPicker, currency?: string) => void;
 
 function settleNumber(config: Settings, facts: WidgetFacts, picker: ColumnPicker, how: { suggested?: string } = {}): void {
   const { value, fromData } = picker.pick(personsOwn(config, "field"), namesOf(facts.numbers), how);
   write(config, "field", value, fromData);
 }
 
-/** Money reads as money, a rate as a percent, by the name of the column. */
-function settleFormat(config: Settings, percents: boolean): void {
-  if (personsOwn(config, "format") !== undefined) return;
-  const field = config.field as string | undefined;
-  const kind = field ? pickColumnFormat({ columnName: field, typeName: "DOUBLE", isNullable: true }).kind : undefined;
-  write(config, "format", kind === "currency" ? "currency" : kind === "percentage" && percents ? "percent" : "number", true);
+const NUMBER_FORMATS = ["number", "currency", "percent", "percent100", "raw"];
+
+/** What is said of the numbers of a column elsewhere: the format a cube gives its measure, the one set in a table. */
+function saidOf(config: Settings, field: string | undefined): CellFormat {
+  const { format, currency, decimals, compact } = (config.columnSettings as ColumnSettingsMap | undefined)?.[field ?? ""] ?? {};
+  return { currency, decimals, compact, ...(format && NUMBER_FORMATS.includes(format) ? { format } : {}) };
 }
 
-const settleValue: Settle = (config, facts, picker) => {
-  // The answer of a query can be one text or one date: it is shown as it is.
+/**
+ * How the one number of a widget is written: what the person set, else what is said of its column, else what the column's name
+ * and values say. Nobody needs the cents of a large number that stands alone: from 1,000 on it is written without decimals.
+ */
+function settleFormat(config: Settings, facts: WidgetFacts, currency: string | undefined): void {
+  const field = config.field as string | undefined;
+  if (field === undefined) return;
+  const values = facts.rows.map((r) => r[field]);
+  const isNumber = facts.numbers.some((c) => c.columnName === field);
+  const said = saidOf(config, field);
+  // The answer of a query can be one text or one date.
+  const named: CellFormat = isNumber ? formatOfColumn(field, values) : { format: formatOfCells(field, values).format === "date" ? "date" : "raw" };
+
+  const settleOne = (part: string, suggested: unknown) => {
+    const own = personsOwn(config, part);
+    write(config, part, own ?? suggested, own === undefined);
+  };
+  settleOne("format", said.format ?? named.format);
+  const isMoney = config.format === "currency";
+  settleOne("currency", isMoney
+    ? said.currency ?? named.currency ?? currencyOfName(field) ?? currency ?? config.currency ?? DEFAULT_CURRENCY : undefined);
+  settleOne("compact", said.compact);
+
+  const numbers = values.map(numberIn).filter((n): n is number => n !== null);
+  const isLong = !config.compact && (isMoney || (config.format === "number" && numbers.some((n) => !Number.isInteger(n))));
+  // Once without decimals it stays so for the smaller numbers a filter leaves.
+  const isLarge = config.decimals === 0 || numbers.some((n) => Math.abs(n) >= 1000);
+  settleOne("decimals", said.decimals ?? (isLong && isLarge ? 0 : undefined));
+}
+
+const settleValue: Settle = (config, facts, picker, currency) => {
   settleNumber(config, facts, picker, { suggested: facts.numbers[0]?.columnName ?? facts.columns[0].columnName });
-  settleFormat(config, false);
+  settleFormat(config, facts, currency);
 };
 
 /** The next round number, not far above the value: 18,000 gives 20,000 and 21.2 million gives 25 million. */
@@ -160,27 +194,27 @@ function roundUp(value: number): number {
 
 /** The ends of a gauge for a number that says nothing about them: room to grow, with the number half way. A share ends at all
  *  of it, and a number below zero has zero in the middle. */
-export function gaugeRangeFor(value: number, isPercentage: boolean): { min: number; max: number } {
-  if (value > 0 && value < 1) return { min: 0, max: 1 };
-  if (value === 0 || (isPercentage && value > 0 && value <= 100)) return { min: 0, max: 100 };
+export function gaugeRangeFor(value: number, format: unknown): { min: number; max: number } {
+  if ((value > 0 && value < 1) || (format === "percent" && value >= 0 && value <= 1)) return { min: 0, max: 1 };
+  if (value === 0 || (format === "percent100" && value > 0 && value <= 100)) return { min: 0, max: 100 };
   const end = roundUp(Math.abs(value) * 2);
   return value < 0 ? { min: -end, max: end } : { min: 0, max: end };
 }
 
 const GAUGE_COLORS = ["#ef8c8c", "#f9d45c", "#88bf4d"];
 
-const settleGauge: Settle = (config, facts, picker) => {
+const settleGauge: Settle = (config, facts, picker, currency) => {
   const before = config.field;
   settleNumber(config, facts, picker);
+  settleFormat(config, facts, currency);
   const field = config.field as string | undefined;
-  const value = Number(field === undefined ? NaN : facts.firstRow?.[field] ?? NaN);
+  const value = Number(field === undefined ? NaN : facts.rows[0]?.[field] ?? NaN);
   const [ownMin, ownMax] = [personsOwn(config, "min"), personsOwn(config, "max")] as (number | undefined)[];
   const [min, max] = [config.min, config.max] as (number | undefined)[];
   // The same number seen through another filter moves the needle and not the scale.
   const isFine = before === field && min !== undefined && max !== undefined && value >= min && value <= max;
   if (Number.isFinite(value) && !isFine) {
-    const isPercentage = pickColumnFormat({ columnName: field!, typeName: "DOUBLE", isNullable: true }).kind === "percentage";
-    const range = gaugeRangeFor(value, isPercentage);
+    const range = gaugeRangeFor(value, config.format);
     write(config, "min", ownMin ?? (ownMax !== undefined && ownMax <= range.min ? undefined : range.min), ownMin === undefined);
     write(config, "max", ownMax ?? (ownMin !== undefined && ownMin >= range.max ? undefined : range.max), ownMax === undefined);
   }
@@ -190,16 +224,16 @@ const settleGauge: Settle = (config, facts, picker) => {
   }
 };
 
-const settleProgress: Settle = (config, facts, picker) => {
+const settleProgress: Settle = (config, facts, picker, currency) => {
   settleNumber(config, facts, picker);
-  settleFormat(config, true);
+  settleFormat(config, facts, currency);
 };
 
-const settleTrend: Settle = (config, facts, picker) => {
+const settleTrend: Settle = (config, facts, picker, currency) => {
   const date = picker.pick(personsOwn(config, "dateField"), datesOf(facts));
   write(config, "dateField", date.value, date.fromData);
   settleNumber(config, facts, picker);
-  settleFormat(config, true);
+  settleFormat(config, facts, currency);
 };
 
 const settleSankey: Settle = (config, facts, picker) => {
@@ -245,17 +279,40 @@ const settleMap: Settle = (config, facts, picker) => {
   settleNumber(config, facts, picker);
 };
 
-const settleDetail: Settle = (config, facts) => {
-  if (Array.isArray(personsOwn(config, "hiddenColumns"))) return;
-  const ids = namesOf(facts.columns).filter((n) => isIdColumn(n));
-  write(config, "hiddenColumns", ids.length > 0 ? ids : undefined, true);
+/** The columns of money that names no currency: what a table or a record is asked its currency for. */
+export function openMoney(config: Settings, facts: WidgetFacts): string[] {
+  const said = (config.columnSettings as ColumnSettingsMap | undefined) ?? {};
+  return namesOf(facts.columns).filter((name) => {
+    const how = cellFormatOf(name, facts.rows.map((r) => r[name]), said[name]);
+    return how.format === "currency" && !how.currency;
+  });
+}
+
+const settleDetail: Settle = (config, facts, _picker, currency) => {
+  if (!Array.isArray(personsOwn(config, "hiddenColumns"))) {
+    const ids = namesOf(facts.columns).filter((n) => isIdColumn(n));
+    write(config, "hiddenColumns", ids.length > 0 ? ids : undefined, true);
+  }
+  if (personsOwn(config, "currency") === undefined) {
+    write(config, "currency", openMoney(config, facts).length > 0 ? currency ?? config.currency : undefined, true);
+  }
 };
 
-const settleTable: Settle = (config) => {
-  if (!isTableDsl(dslOf(config))) config.dslConfig = { options: { layout: "fitColumns", autoColumns: true } };
+/** Writes a setting of the DSL the data suggests, unless a person set it. */
+function suggest(config: Settings, dsl: Dsl, part: "dslFormat" | "dslCurrency", key: "format" | "currency", suggested: unknown): void {
+  if (personsOwn(config, part) !== undefined) return;
+  if (suggested === undefined) delete dsl[key];
+  else dsl[key] = suggested;
+  mark(config, part, suggested !== undefined);
+}
+
+const settleTable: Settle = (config, facts, _picker, currency) => {
+  const dsl: Dsl = isTableDsl(dslOf(config)) ? { ...dslOf(config) } : { options: { layout: "fitColumns", autoColumns: true } };
+  suggest(config, dsl, "dslCurrency", "currency", openMoney(config, facts).length > 0 ? currency ?? dsl.currency : undefined);
+  config.dslConfig = dsl;
 };
 
-const settleChart: Settle = (config, facts, picker) => {
+const settleChart: Settle = (config, facts, picker, currency) => {
   // What another type left in `dslConfig` says nothing about a chart.
   if (!isChartDsl(dslOf(config))) delete config.dslConfig;
   const dsl: Dsl = { ...dslOf(config) };
@@ -329,6 +386,14 @@ const settleChart: Settle = (config, facts, picker) => {
     else dsl.bubbleSizeField = size;
     mark(config, "bubbleSize", size !== undefined);
   }
+
+  // Without a format every line is written as its own column says. What is said of the columns elsewhere holds where all agree.
+  const said = y.map((d) => saidOf(config, d.field));
+  const agreed = <K extends keyof CellFormat>(key: K) => (said.every((s) => s[key] === said[0][key]) ? said[0]?.[key] : undefined);
+  suggest(config, dsl, "dslFormat", "format", agreed("format"));
+  const isMoney = dsl.format ? dsl.format === "currency" : y.some((d) => kindOfName(d.field) === "currency");
+  const isNamed = y.some((d) => currencyOfName(d.field) !== undefined);
+  suggest(config, dsl, "dslCurrency", "currency", isMoney && !isNamed ? agreed("currency") ?? currency ?? dsl.currency : undefined);
   config.dslConfig = dsl;
 };
 
@@ -371,26 +436,50 @@ const SETTLE: Partial<Record<WidgetType, Settle>> = {
 
 /**
  * The settings in force of a widget of this type, for this data. `before`: the columns the widget had until now, to tell a
- * new column from one that was there. Without data nothing can be said, and the settings stay as they are.
+ * new column from one that was there; `currency`: the one the canvas is in (`currencyInUse`). Without data nothing can be said,
+ * and the settings stay as they are.
  */
-export function settle(type: WidgetType, config: Settings, facts: WidgetFacts | null, before: ColumnSchema[] | null = null): Settings {
+export function settle(
+  type: WidgetType, config: Settings, facts: WidgetFacts | null, before: ColumnSchema[] | null = null, currency?: string,
+): Settings {
   const run = SETTLE[type];
   if (!run || !facts) return config;
   const next: Settings = { ...config };
-  run(next, facts, new ColumnPicker(facts, before));
+  run(next, facts, new ColumnPicker(facts, before), currency);
   return same(sorted(next), sorted(config)) ? config : next;
 }
 const sorted = (config: Settings) => Object.entries(config).sort(([a], [b]) => (a < b ? -1 : 1));
+
+/**
+ * The currency a canvas is in: the one a person chose, or a cube says, wherever one is named. The money of every other widget
+ * is in it too, so nobody has to choose it twice. With two currencies on a canvas there is no such one.
+ */
+export function currencyInUse(widgets: { displayConfig: Settings }[]): string | undefined {
+  const named = new Set<unknown>();
+  for (const { displayConfig } of widgets) {
+    named.add(personsOwn(displayConfig, "currency")).add(personsOwn(displayConfig, "dslCurrency"));
+    for (const { currency } of Object.values((displayConfig.columnSettings as ColumnSettingsMap | undefined) ?? {})) named.add(currency);
+  }
+  named.delete(undefined);
+  return named.size === 1 ? (Array.from(named)[0] as string) : undefined;
+}
 
 // ── What a person changes ───────────────────────────────────────────────────
 
 /** Takes the mark off every setting whose value a person just changed: from now on it is theirs. */
 export function withPersonsChanges(before: Settings, after: Settings): Settings {
   const next: Settings = { ...after };
-  // The ends picked for one number say nothing about another one.
+  const forget = (parts: string[]) => {
+    for (const part of parts) if (same(before[part], after[part])) write(next, part, undefined, false);
+  };
+  const picked = (parts: string[]) => parts.filter((part) => isPickedFromData(after, part));
+  // The ends and the decimals picked for one number say nothing about another one, and a format a person set for a price is
+  // none for a quantity.
   if (before.field !== after.field) {
-    for (const part of ["min", "max"]) if (isPickedFromData(after, part) && same(before[part], after[part])) delete next[part];
+    forget(picked(["min", "max", "currency", "decimals"]));
+    if (kindOfName(String(before.field ?? "")) !== kindOfName(String(after.field ?? ""))) forget(["format", "decimals", "compact"]);
   }
+  if (before.format !== after.format || before.compact !== after.compact) forget(picked(["decimals"]));
   for (const key of Object.keys(after)) {
     if (!key.startsWith(MARK)) continue;
     const part = key.slice(MARK.length);
@@ -405,23 +494,24 @@ export function pickedAgain(config: Settings, part: string): Settings {
 }
 
 /** The settings each type has for itself. */
-const CHART_PARTS = ["chartType", "chartX", "chartSeries", "chartY", "bubbleSize"];
+const CHART_PARTS = ["chartType", "chartX", "chartSeries", "chartY", "bubbleSize", "dslFormat", "dslCurrency"];
+const NUMBER = ["format", "currency", "decimals", "compact"];
 const OWN: Partial<Record<WidgetType, string[]>> = {
-  value: ["field", "format", "label", "prefix", "suffix"],
-  gauge: ["field", "min", "max", "label", "gaugeFormat", "gaugeBands", "gaugeBandsReverse"],
-  progress: ["field", "goal", "format", "label", "color"],
-  trend: ["dateField", "field", "format", "label"],
+  value: ["field", ...NUMBER, "label", "prefix", "suffix"],
+  gauge: ["field", ...NUMBER, "min", "max", "label", "gaugeBands", "gaugeBandsReverse"],
+  progress: ["field", ...NUMBER, "goal", "label", "color"],
+  trend: ["dateField", "field", ...NUMBER, "label"],
   sankey: ["sourceField", "targetField", "field", "sankeyPalette"],
   map: ["mapType", "region", "regionField", "latitudeField", "longitudeField", "field", "clicksFilter"],
-  detail: ["hiddenColumns", "columnTitles", "columnFormats", "interactive", "rowIndex", "columnSettings"],
-  tabulator: ["dslConfig", "columnSettings"],
+  detail: ["hiddenColumns", "columnTitles", "columnFormats", "interactive", "rowIndex", "columnSettings", "currency"],
+  tabulator: ["dslConfig", "columnSettings", "dslCurrency"],
   chart: ["dslConfig", "chartShowAll", ...CHART_PARTS],
   pivot: ["dslConfig", "pivotLayout", "pivotAggregation"],
   slicer: ["dslConfig"],
 };
 const SOMEBODYS = new Set(Object.values(OWN).flat());
 /** The settings that mean the same in every type that has them: a choice made in one is kept in the next. */
-const SHARED = ["field", "format", "label", "columnSettings"];
+const SHARED = ["field", ...NUMBER, "label", "columnSettings"];
 
 const partOf = (key: string) => (key.startsWith(MARK) ? key.slice(MARK.length) : key);
 
@@ -466,8 +556,8 @@ export function settingsForType(to: WidgetType, config: Settings, remembered: Se
 export function withoutColumns(config: Settings): Settings {
   const next: Settings = { ...config };
   for (const part of ["field", "dateField", "sourceField", "targetField", "regionField", "latitudeField", "longitudeField",
-    "hiddenColumns", "columnTitles", "columnFormats", "columnSettings"]) write(next, part, undefined, false);
-  for (const part of ["min", "max", "gaugeBands"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
+    "hiddenColumns", "columnTitles", "columnFormats", "columnSettings", "format", "decimals", "compact"]) write(next, part, undefined, false);
+  for (const part of ["min", "max", "gaugeBands", "currency"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
   for (const part of ["region", "mapType"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
   for (const part of Object.keys(DSL_PARTS)) if (part !== "chartType") mark(next, part, false);
   const dsl = dslOf(config);
@@ -475,8 +565,8 @@ export function withoutColumns(config: Settings): Settings {
     const { rows: _r, cols: _c, values: _v, exclude: _e, ...rest } = dsl;
     next.dslConfig = isPickedFromData(config, "pivotAggregation") ? without(rest, "aggregation") : rest;
   } else if (isChartDsl(dsl)) {
-    const { data: _d, bubbleSizeField: _b, ...rest } = dsl;
-    next.dslConfig = rest;
+    const { data: _d, bubbleSizeField: _b, format: _f, decimals: _n, compact: _s, ...rest } = dsl;
+    next.dslConfig = isPickedFromData(config, "dslCurrency") ? without(rest, "currency") : rest;
   } else if (isTableDsl(dsl)) {
     delete next.dslConfig;
   } else if (typeof dsl.field === "string") {

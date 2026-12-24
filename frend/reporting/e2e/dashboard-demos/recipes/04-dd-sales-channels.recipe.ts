@@ -76,12 +76,14 @@ ORDER BY revenue DESC`,
       config: {
         dslConfig: {
           type: 'pie',
+          currency: 'EUR',
           data: { labelField: 'channel', datasets: [{ field: 'revenue', label: 'Revenue' }] },
           options: { plugins: { title: { display: true, text: 'Revenue mix by channel' } } },
         },
       },
       dsl: `chart {
   type 'pie'
+  currency 'EUR'
   data {
     labelField 'channel'
     datasets {
@@ -145,6 +147,7 @@ ORDER BY avg_order_value DESC`,
       config: {
         dslConfig: {
           type: 'bar',
+          currency: 'EUR',
           data: {
             labelField: 'channel',
             datasets: [{ field: 'avg_order_value', label: 'Average order' }],
@@ -154,6 +157,7 @@ ORDER BY avg_order_value DESC`,
       },
       dsl: `chart {
   type 'bar'
+  currency 'EUR'
   data {
     labelField 'channel'
     datasets {

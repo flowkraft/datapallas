@@ -17,7 +17,7 @@
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from "svelte";
   import { reportQuery } from '../shared/report-query';
   import { readerTitle } from '../shared/column-titles';
-  import { columnNumberFormat, formatColumnValue } from '../shared/column-format';
+  import { cellFormatOf, inCurrency, writeCell, type CellFormat } from '../shared/cell-format';
   import { rbClient } from '../shared/rb-client';
 
   export let reportId: string = "";
@@ -34,23 +34,10 @@
   export let options: {
     hiddenColumns?: string[];
     rowIndex?: number;
-    /** Per-column format specs (from type-formatters.ts). Keys are column
-     *  names; values `{ kind, currency?, currencyStyle?, decimals?, scale?,
-     *  prefix?, suffix?, compact?, dateUnit?, locale? }`.
-     *  When a column has a format, the value is rendered via the matching
-     *  HTML formatter (link/image/etc.) instead of escaped text. */
-    columnFormats?: Record<string, {
-      kind: string;
-      currency?: string;
-      currencyStyle?: "symbol" | "code" | "name";
-      decimals?: number;
-      scale?: number;
-      prefix?: string;
-      suffix?: string;
-      compact?: boolean;
-      dateUnit?: string;
-      locale?: string;
-    }>;
+    /** How each field is written, by its name (shared/cell-format); what is left out is read off its value. */
+    columnFormats?: Record<string, CellFormat>;
+    /** The currency of its money that names none. */
+    currency?: string;
     /** Per-column header label overrides. */
     columnTitles?: Record<string, string>;
     /** When true, renders a small gear button next to each key; clicking it
@@ -65,211 +52,6 @@
   let selfFetchLoading = false;
   let error: string | null = null;
   const dispatch = createEventDispatcher();
-
-  function formatVal(v: unknown): string {
-    if (v == null) return "—";
-    if (v instanceof Date) return v.toLocaleString();
-    if (typeof v === "object") return JSON.stringify(v);
-    return String(v);
-  }
-
-  function escapeHtml(s: string): string {
-    return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-  }
-
-  // Type-aware cell formatters — kept in sync with `type-formatters.ts`.
-  // Accepts a FormatSpec-shape (currency, style, decimals, scale, prefix,
-  // suffix, compact, dateUnit, locale) so options authored React-side roundtrip
-  // through to the standalone HTML export without behavior drift.
-
-  const DOW_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const MONTH_NAMES = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
-  ];
-
-  const CURRENCIES_WITH_NATIVE_SYMBOLS = new Set([
-    "USD", "CAD", "EUR", "AUD", "BRL", "BTC", "CNY", "GBP", "HKD",
-    "ILS", "INR", "JPY", "KRW", "MXN", "NZD", "TWD", "VND",
-  ]);
-  function defaultCurrencyStyle(code: string): "symbol" | "code" {
-    return CURRENCIES_WITH_NATIVE_SYMBOLS.has(code) ? "symbol" : "code";
-  }
-
-  type Spec = {
-    kind: string;
-    currency?: string;
-    currencyStyle?: "symbol" | "code" | "name";
-    decimals?: number;
-    scale?: number;
-    prefix?: string;
-    suffix?: string;
-    compact?: boolean;
-    dateUnit?: string;
-    locale?: string;
-  };
-  function wrap(core: string, s: Spec): string {
-    return (s.prefix || "") + core + (s.suffix || "");
-  }
-
-  function formatNumberSpec(v: unknown, s: Spec): string {
-    let n = typeof v === "number" ? v : Number(v);
-    if (!Number.isFinite(n)) return String(v);
-    if (typeof s.scale === "number" && Number.isFinite(s.scale)) n *= s.scale;
-    if (s.compact) {
-      return wrap(n.toLocaleString(s.locale, { notation: "compact" as any, maximumFractionDigits: s.decimals ?? 1 }), s);
-    }
-    const isInt = Number.isInteger(n);
-    return wrap(n.toLocaleString(s.locale, {
-      minimumFractionDigits: s.decimals ?? 0,
-      maximumFractionDigits: s.decimals ?? (isInt ? 0 : 2),
-    }), s);
-  }
-
-  function formatCurrencySpec(v: unknown, s: Spec): string {
-    let n = typeof v === "number" ? v : Number(v);
-    if (!Number.isFinite(n)) return String(v);
-    if (typeof s.scale === "number" && Number.isFinite(s.scale)) n *= s.scale;
-    const currency = s.currency || "USD";
-    const style = s.currencyStyle || defaultCurrencyStyle(currency);
-    try {
-      return wrap(n.toLocaleString(s.locale, {
-        style: "currency",
-        currency,
-        currencyDisplay: style,
-        minimumFractionDigits: s.decimals ?? 2,
-        maximumFractionDigits: s.decimals ?? 2,
-      }), s);
-    } catch {
-      return wrap(`${currency} ${n.toLocaleString(s.locale, { maximumFractionDigits: 2 })}`, s);
-    }
-  }
-
-  function formatPercentSpec(v: unknown, s: Spec): string {
-    let n = typeof v === "number" ? v : Number(v);
-    if (!Number.isFinite(n)) return String(v);
-    if (typeof s.scale === "number" && Number.isFinite(s.scale)) n *= s.scale;
-    const pct = Math.abs(n) <= 1 ? n * 100 : n;
-    return wrap(pct.toLocaleString(s.locale, {
-      minimumFractionDigits: s.decimals ?? 0,
-      maximumFractionDigits: s.decimals ?? 1,
-    }) + "%", s);
-  }
-
-  function formatDateSpec(v: unknown, s: Spec): string {
-    const unit = s.dateUnit;
-    if (unit === "day-of-week") {
-      const n = typeof v === "number" ? v : Number(v);
-      if (Number.isInteger(n) && n >= 0 && n <= 6) return DOW_NAMES[n];
-      if (Number.isInteger(n) && n >= 1 && n <= 7) return DOW_NAMES[n % 7];
-      return String(v);
-    }
-    if (unit === "hour-of-day") {
-      const n = typeof v === "number" ? v : Number(v);
-      if (Number.isInteger(n) && n >= 0 && n <= 23) return String(n).padStart(2, "0") + ":00";
-      return String(v);
-    }
-    if (unit === "month-of-year") {
-      const n = typeof v === "number" ? v : Number(v);
-      if (Number.isInteger(n) && n >= 1 && n <= 12) return MONTH_NAMES[n - 1];
-      return String(v);
-    }
-    if (unit === "quarter-of-year") {
-      const n = typeof v === "number" ? v : Number(v);
-      if (Number.isInteger(n) && n >= 1 && n <= 4) return "Q" + n;
-      return String(v);
-    }
-    const d = v instanceof Date ? v : new Date(String(v));
-    if (!Number.isFinite(d.getTime())) return String(v);
-    switch (unit) {
-      case "year":    return d.toLocaleDateString(s.locale, { year: "numeric" });
-      case "quarter": return "Q" + (Math.floor(d.getMonth() / 3) + 1) + " " + d.getFullYear();
-      case "month":   return d.toLocaleDateString(s.locale, { year: "numeric", month: "short" });
-      case "week":
-      case "day":     return d.toLocaleDateString(s.locale, { year: "numeric", month: "short", day: "numeric" });
-      case "hour":
-      case "minute":  return d.toLocaleString(s.locale, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
-      default:        return d.toLocaleDateString(s.locale, { year: "numeric", month: "short", day: "numeric" });
-    }
-  }
-
-  // Deliberately parallel to `formatCellHtml()` in
-  // `lib/data-canvas/type-formatters.ts` (React side). This Svelte copy makes
-  // the standalone HTML export self-contained — no TS runtime needed at render
-  // time. Keep currency style, decimals, date-unit handling, and null/HTML
-  // escaping in sync when editing either side.
-  function formatByKind(v: unknown, s: Spec): string {
-    if (v == null) return "—";
-    switch (s.kind) {
-      case "url": {
-        const url = String(v);
-        const safe = escapeHtml(url);
-        return `<a href="${safe}" target="_blank" rel="noopener noreferrer" style="color:var(--rb-accent, var(--color-primary, #2171b5));text-decoration:underline">${safe}</a>`;
-      }
-      case "email": {
-        const addr = String(v);
-        const safe = escapeHtml(addr);
-        return `<a href="mailto:${safe}" style="color:var(--rb-accent, var(--color-primary, #2171b5));text-decoration:underline">${safe}</a>`;
-      }
-      case "image": {
-        const url = String(v);
-        const safe = escapeHtml(url);
-        return `<img src="${safe}" alt="" style="max-height:40px;max-width:100%;vertical-align:middle;object-fit:contain" loading="lazy" />`;
-      }
-      case "country": {
-        // ISO-2 → emoji flag + code; full names → plain text.
-        const raw = String(v);
-        const upper = raw.toUpperCase();
-        if (/^[A-Z]{2}$/.test(upper)) {
-          const A = 0x41, REGIONAL_A = 0x1F1E6;
-          const flag = String.fromCodePoint(
-            REGIONAL_A + (upper.charCodeAt(0) - A),
-            REGIONAL_A + (upper.charCodeAt(1) - A),
-          );
-          return `<span class="rb-fmt-country" title="${escapeHtml(raw)}"><span style="margin-right:4px">${flag}</span>${escapeHtml(upper)}</span>`;
-        }
-        return escapeHtml(raw);
-      }
-      case "state": {
-        // 2-letter codes → monospace tag; full names → plain text.
-        const raw = String(v);
-        if (/^[A-Za-z]{2}$/.test(raw)) {
-          return `<span class="rb-fmt-state" style="padding:1px 6px;border:1px solid var(--rb-border, color-mix(in oklab, currentColor 18%, transparent));border-radius:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;">${escapeHtml(raw.toUpperCase())}</span>`;
-        }
-        return escapeHtml(raw);
-      }
-      case "currency":   return escapeHtml(formatCurrencySpec(v, s));
-      case "percentage": return escapeHtml(formatPercentSpec(v, s));
-      case "coordinate": {
-        const n = typeof v === "number" ? v : Number(v);
-        return escapeHtml(Number.isFinite(n) ? n.toFixed(5) + "°" : String(v));
-      }
-      case "duration": {
-        const n = typeof v === "number" ? v : Number(v);
-        if (!Number.isFinite(n)) return escapeHtml(String(v));
-        const secs = Math.abs(n) >= 1000 ? Math.floor(n / 1000) : Math.floor(n);
-        const days = Math.floor(secs / 86400);
-        const hours = Math.floor((secs % 86400) / 3600);
-        const mins = Math.floor((secs % 3600) / 60);
-        const rem = secs % 60;
-        if (days > 0)  return escapeHtml(`${days}d ${hours}h`);
-        if (hours > 0) return escapeHtml(`${hours}h ${mins}m`);
-        if (mins > 0)  return escapeHtml(`${mins}m ${rem}s`);
-        return escapeHtml(`${rem}s`);
-      }
-      case "date":       return escapeHtml(formatDateSpec(v, s));
-      case "boolean": {
-        if (v === true || v === 1 || v === "1") return "Yes";
-        if (v === false || v === 0 || v === "0") return "—";
-        const t = String(v).toLowerCase();
-        if (t === "true" || t === "y" || t === "yes") return "Yes";
-        if (t === "false" || t === "n" || t === "no") return "—";
-        return escapeHtml(String(v));
-      }
-      case "number":     return escapeHtml(formatNumberSpec(v, s));
-      default:           return escapeHtml(formatVal(v));
-    }
-  }
 
   function render() {
     if (!container) return;
@@ -330,15 +112,8 @@
 
         const dd = document.createElement("dd");
         dd.style.cssText = "margin:0;color:inherit;word-break:break-word;";
-        const spec = formats[key];
-        if (spec && spec.kind) {
-          dd.innerHTML = formatByKind(val, spec);
-        } else {
-          // Nothing set in its gear: money and shares as their names say, as a table made from its
-          // data writes them (shared/column-format).
-          const named = columnNumberFormat(key, [val]);
-          dd.innerHTML = escapeHtml(named ? formatColumnValue(val, named) : formatVal(val));
-        }
+        const how = inCurrency(cellFormatOf(key, data.map((r) => r?.[key]), formats[key], titles[key]), options.currency);
+        dd.innerHTML = writeCell(val, how, key) || "—";
         dl.appendChild(dt);
         dl.appendChild(dd);
       }

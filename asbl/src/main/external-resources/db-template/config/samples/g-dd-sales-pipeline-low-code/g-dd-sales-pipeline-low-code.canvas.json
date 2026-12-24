@@ -85,6 +85,8 @@
           "field": "amount_sum",
           "_auto_field": true,
           "format": "currency",
+          "currency": "EUR",
+          "decimals": 0,
           "_auto_format": true,
           "userPicked": true,
           "label": "Open pipeline"
@@ -178,6 +180,8 @@
           "field": "weighted_sum",
           "_auto_field": true,
           "format": "currency",
+          "currency": "EUR",
+          "decimals": 0,
           "_auto_format": true,
           "userPicked": true,
           "label": "Weighted pipeline"
@@ -235,15 +239,11 @@
           "userPicked": true,
           "label": "Quota attainment this quarter",
           "max": 1.5,
-          "gaugeFormat": "percent",
+          "format": "percent",
           "gaugeBands": [
             {
               "to": 1,
               "color": "#ef8c8c"
-            },
-            {
-              "to": 1,
-              "color": "#f9d45c"
             },
             {
               "to": 1.5,
@@ -548,6 +548,7 @@
         "displayConfig": {
           "widgetTitle": "Open deals closing in the window",
           "dslConfig": {
+            "currency": "EUR",
             "options": {
               "layout": "fitColumns",
               "autoColumns": true,

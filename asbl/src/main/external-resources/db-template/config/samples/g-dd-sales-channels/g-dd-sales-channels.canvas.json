@@ -42,6 +42,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "pie",
+            "currency": "EUR",
             "data": {
               "labelField": "channel",
               "datasets": [
@@ -80,6 +81,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "bar",
+            "currency": "EUR",
             "data": {
               "labelField": "channel",
               "datasets": [

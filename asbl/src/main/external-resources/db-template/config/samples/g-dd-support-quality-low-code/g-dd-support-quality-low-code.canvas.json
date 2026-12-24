@@ -88,7 +88,7 @@
         "displayConfig": {
           "columnSettings": {
             "AvgCsat": {
-              "numberStyle": "decimal"
+              "format": "number"
             }
           },
           "dslConfig": {
@@ -391,7 +391,7 @@
         "displayConfig": {
           "columnSettings": {
             "AvgCsat": {
-              "numberStyle": "decimal"
+              "format": "number"
             }
           },
           "dslConfig": {

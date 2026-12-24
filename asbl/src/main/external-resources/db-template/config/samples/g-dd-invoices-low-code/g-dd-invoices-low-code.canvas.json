@@ -56,6 +56,8 @@
           "userPicked": true,
           "field": "billed_this_month",
           "format": "currency",
+          "currency": "EUR",
+          "decimals": 0,
           "label": "Billed this month"
         },
         "columns": [
@@ -109,6 +111,8 @@
           "userPicked": true,
           "field": "collected_this_month",
           "format": "currency",
+          "currency": "EUR",
+          "decimals": 0,
           "label": "Collected this month"
         },
         "columns": [
@@ -165,13 +169,15 @@
         "displayConfig": {
           "columnSettings": {
             "OpenAmount": {
-              "numberStyle": "currency",
+              "format": "currency",
               "currency": "EUR"
             }
           },
           "field": "OpenAmount",
           "_auto_field": true,
           "format": "currency",
+          "currency": "EUR",
+          "decimals": 0,
           "_auto_format": true,
           "userPicked": true,
           "label": "Open amount"
@@ -219,13 +225,15 @@
         "displayConfig": {
           "columnSettings": {
             "OverdueAmount": {
-              "numberStyle": "currency",
+              "format": "currency",
               "currency": "EUR"
             }
           },
           "field": "OverdueAmount",
           "_auto_field": true,
           "format": "currency",
+          "currency": "EUR",
+          "decimals": 0,
           "_auto_format": true,
           "userPicked": true,
           "label": "Overdue amount"
@@ -300,12 +308,13 @@
         "displayConfig": {
           "columnSettings": {
             "Billed": {
-              "numberStyle": "currency",
+              "format": "currency",
               "currency": "EUR"
             }
           },
           "dslConfig": {
             "type": "bar",
+            "currency": "EUR",
             "data": {
               "labelField": "IssuedAt",
               "datasets": [
@@ -545,12 +554,13 @@
         "displayConfig": {
           "columnSettings": {
             "Billed": {
-              "numberStyle": "currency",
+              "format": "currency",
               "currency": "EUR"
             }
           },
           "dslConfig": {
             "type": "row",
+            "currency": "EUR",
             "data": {
               "labelField": "Customer",
               "datasets": [
@@ -654,6 +664,7 @@
         "displayConfig": {
           "widgetTitle": "Invoices",
           "dslConfig": {
+            "currency": "EUR",
             "options": {
               "layout": "fitColumns",
               "autoColumns": true,

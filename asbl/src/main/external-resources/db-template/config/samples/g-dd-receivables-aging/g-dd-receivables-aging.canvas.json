@@ -42,7 +42,9 @@
         "displayConfig": {
           "field": "overdue_90_plus",
           "label": "Overdue 90+ days",
-          "format": "currency"
+          "format": "currency",
+          "currency": "EUR",
+          "decimals": 0
         },
         "columns": null,
         "shape": null
@@ -65,7 +67,7 @@
           "min": 0,
           "max": 1,
           "label": "Current, not overdue",
-          "gaugeFormat": "percent",
+          "format": "percent",
           "gaugeBands": [
             {
               "to": 0.8,
@@ -143,6 +145,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "bar",
+            "currency": "EUR",
             "data": {
               "labelField": "bucket",
               "datasets": [
@@ -184,6 +187,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "bar",
+            "currency": "EUR",
             "data": {
               "labelField": "bucket",
               "seriesField": "segment",
@@ -231,6 +235,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "row",
+            "currency": "EUR",
             "data": {
               "labelField": "customer",
               "datasets": [
@@ -272,6 +277,7 @@
         "displayConfig": {
           "widgetTitle": "Overdue invoices",
           "dslConfig": {
+            "currency": "EUR",
             "options": {
               "layout": "fitColumns",
               "autoColumns": true,

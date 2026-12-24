@@ -50,6 +50,7 @@ import {
   setGaugeConfig,
   setGaugeField,
   setMapConfig,
+  setNumberFormat,
   setValueField,
   setValueFormat,
   setValueLabel,
@@ -61,6 +62,7 @@ import {
   setVisualLimit,
   setWidgetDsl,
   switchToWidget,
+  type NumberFormat,
   type WidgetType,
 } from '../explore-data-test-helper';
 import { assertUniqueIds } from './published-dashboard-checks';
@@ -325,7 +327,7 @@ async function doDisplayConfig(
   switch (widget) {
     case 'value':
       if (config.field) await setValueField(page, String(config.field));
-      if (config.format) await setValueFormat(page, String(config.format));
+      if (config.format) await setValueFormat(page, numberFormatOf(config));
       if (config.label) await setValueLabel(page, String(config.label));
       return;
 
@@ -333,7 +335,7 @@ async function doDisplayConfig(
       await setTrendConfig(page, {
         date: config.dateField as string | undefined,
         value: config.field as string | undefined,
-        format: config.format as string | undefined,
+        ...numberFormatOf(config),
         label: config.label as string | undefined,
       });
       return;
@@ -342,7 +344,7 @@ async function doDisplayConfig(
       await setProgressConfig(page, {
         field: config.field as string | undefined,
         goal: config.goal as number | undefined,
-        format: config.format as string | undefined,
+        ...numberFormatOf(config),
         label: config.label as string | undefined,
       });
       return;
@@ -353,7 +355,7 @@ async function doDisplayConfig(
         label: config.label as string | undefined,
         min: config.min as number | undefined,
         max: config.max as number | undefined,
-        format: config.gaugeFormat as string | undefined,
+        ...numberFormatOf(config),
         bands: gaugeThresholds(config.gaugeBands),
         higherIsWorse: config.gaugeBandsReverse === true ? true : undefined,
       });
@@ -412,6 +414,12 @@ async function doDisplayConfig(
   }
 }
 
+/** How the numbers of a widget, a chart or a column are written, out of its settings. */
+function numberFormatOf(settings: object): NumberFormat {
+  const { format, currency, decimals, compact } = settings as NumberFormat;
+  return { format, currency, decimals, compact };
+}
+
 /** The three thresholds the Gauge panel edits: a band count other than three repeats the last. */
 function gaugeThresholds(bands: unknown): [number, number, number] | undefined {
   if (!Array.isArray(bands) || bands.length === 0) return undefined;
@@ -457,9 +465,8 @@ async function doChartByPickers(page: Page, config: DisplayConfig): Promise<void
       scales?: Record<string, { stacked?: boolean; min?: number; max?: number }>;
       rbStack100?: boolean;
       rbTopN?: number;
-      rbNumberFormat?: string;
     };
-  };
+  } & NumberFormat;
   await doChart(page, config);
   await page.locator('#btnDisplayTab').click();
 
@@ -498,7 +505,7 @@ async function doChartByPickers(page: Page, config: DisplayConfig): Promise<void
     await page.locator('#inputChartTopN').fill(String(dsl.options.rbTopN));
     await page.locator('#inputChartTopN').press('Enter');
   }
-  if (dsl.options?.rbNumberFormat) await page.locator('#selectChartNumberFormat').selectOption(dsl.options.rbNumberFormat);
+  await setNumberFormat(page, 'Chart', numberFormatOf(dsl));
   if (dsl.palette) await page.locator(`#btnChartPalette-${dsl.palette}`).click();
   if (dsl.clicksFilter === true) await page.locator('#chkChartClicksFilter').check();
   await page.waitForTimeout(500);
@@ -612,6 +619,7 @@ async function doPivotByPickers(page: Page, config: DisplayConfig): Promise<void
 /** A Tabulator: layout, pagination, rows per page, theme, hidden columns, column titles. */
 async function doTabulator(page: Page, config: DisplayConfig, current: Current): Promise<void> {
   const dsl = (config.dslConfig ?? {}) as {
+    currency?: string;
     options?: {
       layout?: string; pagination?: boolean; paginationSize?: number; theme?: string;
       autoColumnsDefinitions?: Array<{ field: string; visible?: boolean }>;
@@ -623,20 +631,21 @@ async function doTabulator(page: Page, config: DisplayConfig, current: Current):
     pagination: options.pagination,
     pageSize: options.pagination === false ? undefined : options.paginationSize,
     theme: options.theme,
+    currency: dsl.currency,
   });
   const hidden = (options.autoColumnsDefinitions ?? []).filter((d) => d.visible === false).map((d) => d.field);
   if (hidden.length > 0) await hideTabulatorColumns(page, hidden);
   await doColumnTitles(page, config, (field) => `btnColumnSettings-${current.widgetId}-${field}`);
 }
 
-/** Every `columnTitle` of a Tabulator or Detail, through the gear next to its column. */
+/** Every `columnTitle` of a Tabulator or Detail, and how its numbers are written, through the gear next to its column. */
 async function doColumnTitles(
   page: Page,
   config: DisplayConfig,
   gearIdOf: (field: string) => string | Promise<string>,
 ): Promise<void> {
-  const settings = (config.columnSettings ?? {}) as Record<string, { columnTitle?: string }>;
+  const settings = (config.columnSettings ?? {}) as Record<string, { columnTitle?: string } & NumberFormat>;
   for (const [field, s] of Object.entries(settings)) {
-    if (s.columnTitle) await setColumnTitle(page, await gearIdOf(field), s.columnTitle);
+    if (s.columnTitle) await setColumnTitle(page, await gearIdOf(field), s.columnTitle, numberFormatOf(s));
   }
 }

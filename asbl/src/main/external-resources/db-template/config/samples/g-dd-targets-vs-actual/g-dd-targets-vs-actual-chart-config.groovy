@@ -1,5 +1,6 @@
 chart('chart_dd08-chart-monthly-revenue-vs-target') {
   type 'combo'
+  currency 'EUR'
   data {
     labelField 'month'
     datasets {

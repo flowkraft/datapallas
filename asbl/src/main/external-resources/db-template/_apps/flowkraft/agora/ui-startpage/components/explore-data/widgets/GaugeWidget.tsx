@@ -24,7 +24,6 @@ export function GaugeWidget({ widgetId }: { widgetId: string }) {
       bands: drawn.gaugeBandsReverse && bands
         ? bands.map((band, i) => ({ to: band.to, color: bands[bands.length - 1 - i].color }))
         : bands,
-      format: drawn.gaugeFormat,
     };
   }, [settings]);
 

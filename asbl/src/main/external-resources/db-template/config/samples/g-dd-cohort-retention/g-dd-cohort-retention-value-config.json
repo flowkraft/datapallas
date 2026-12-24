@@ -1,5 +1,6 @@
 {
   "value_retention_pct_retention" : {
+    "field" : "retention_pct",
     "format" : "percent"
   }
 }

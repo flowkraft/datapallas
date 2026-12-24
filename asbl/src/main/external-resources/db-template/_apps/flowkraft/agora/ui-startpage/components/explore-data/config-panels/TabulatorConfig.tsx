@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
+import { DEFAULT_CURRENCY } from "@/lib/explore-data/number-format";
+import { openMoney } from "@/lib/explore-data/widget-settings";
+import { CurrencySetting } from "./NumberFormatSetting";
 import { tabulatorSettings, withTabulatorSettings, type TabulatorDslOptions, type TabulatorSettings } from "@/lib/explore-data/dsl-sync/tabulator-mapping";
 
 /**
@@ -311,6 +314,10 @@ export function TabulatorConfig({ config, facts, onChange }: TabulatorConfigProp
             })}
           </div>
         </div>
+
+      {openMoney(config, facts).length > 0 && (
+        <CurrencySetting name="Table" value={map.currency ?? DEFAULT_CURRENCY} onChange={(currency) => setDslMap(config, { ...map, currency }, onChange)} />
+      )}
 
       {/* Totals, search, dragging columns (#28) */}
       <div className="space-y-1.5">

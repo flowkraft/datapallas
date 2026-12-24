@@ -3,6 +3,8 @@
     "dateField" : "year_start",
     "field" : "revenue",
     "format" : "currency",
+    "currency" : "EUR",
+    "decimals" : 0,
     "label" : "Revenue YTD vs last year"
   }
 }

@@ -10,11 +10,12 @@
   import { applyStackPercent } from '../shared/stack-percent';
   import { applyTopN, isOtherIndex } from '../shared/top-n';
   import { boxPlotFromDrawn, boxPlotFromRows, boxTooltipLines } from '../shared/box-plot';
-  import { applyChartNumberFormat, drawModeOf } from '../shared/chart-number-format';
+  import { applyNumberFormat, drawModeOf } from '../shared/chart-number-format';
+  import { numberFormatOf, numberSettings } from '../shared/number-settings';
+  import { writeNumber } from '../shared/number-format';
   import { scalesToTheme } from '../shared/chart-scales';
   import { readableLegend, splitSeriesName, withLegendRule } from '../shared/chart-legend';
   import { applyBubbleRoom, applyDateLabels, applyShareStackMax } from '../shared/chart-axes';
-  import { applyNamedFormat } from '../shared/chart-name-format';
   import { rbClient } from '../shared/rb-client';
 
   // DEBUG: counters for lifecycle events
@@ -63,6 +64,14 @@
   // colours, which is every chart whose author never picked another set.
   export let palette: string = '';
 
+  // How its numbers are written, on its axes, in its tooltips and in its labels (shared/number-format):
+  // `number`, `currency`, `percent` (0.34 is 34%), `percent100` (34 is 34%) or `raw`. A chart without a
+  // format writes each series as its column's name says.
+  export let format: string = '';
+  export let currency: string = '';
+  export let decimals: number | string | undefined = undefined;
+  export let compact: boolean | string | undefined = undefined;
+
   // Fill the box it sits in (`fill-height`), as the Canvas draws a chart in its tile: a published
   // dashboard's tile has the height its author gave it, and a chart that kept a shape of its own
   // stood in the top of it. Without it a chart keeps Chart.js's own shape, for hosts with no box.
@@ -78,6 +87,7 @@
   // like every other display setting, so nothing else has to carry it.
   $: if (chartConfig?.clicksFilter === true) clicksFilter = true;
   $: if (!palette && chartConfig?.palette) palette = String(chartConfig.palette);
+  $: numbers = numberSettings({ format, currency, decimals, compact }, chartConfig ?? {});
   $: if (!crossFilterField && chartConfig?.labelField) crossFilterField = chartConfig.labelField;
 
   /**
@@ -97,13 +107,6 @@
   let lastChartType: string | undefined = undefined;
   let lastDrawMode = '';
   const dispatch = createEventDispatcher();
-
-  /** The query columns the chart's series draw: what their names say about their numbers. */
-  function seriesFieldsOf(cfg: any): string[] {
-    const fields = (cfg?.datasets || []).map((ds: any) => ds?.field).filter((f: unknown) => typeof f === 'string' && f);
-    // Split by a column, every series is the first dataset's field.
-    return cfg?.seriesField ? fields.slice(0, 1) : fields;
-  }
 
   /**
    * The legend writes its names as the axis writes its labels (shared/chart-legend `readableLegend`),
@@ -164,6 +167,7 @@
         }
         const datasets = seriesOrder.map((sv) => ({
           label: splitSeriesName(sv),
+          field: valueField, splitBy: seriesField,
           data: labelOrder.map((lab) => lookup[sv][lab] ?? null),
         }));
         return { labels: labelOrder, datasets };
@@ -178,9 +182,8 @@
 
       const dataValues = reportData.map((row: any) => toNum(row[field]));
 
-      // Build dataset with transformed data
+      // Its field stays with it: the name says how its numbers are written.
       const result = { ...ds };
-      delete result.field; // Remove field property
       result.data = dataValues;
       if (!result.label) result.label = field;
 
@@ -505,7 +508,7 @@
           callbacks: {
             ...(tooltip.callbacks || {}),
             label: (item: any) => boxTooltipLines(String(item?.dataset?.label ?? ''), item?.parsed,
-              item?.formattedValue?.hoveredOutlierIndex ?? -1),
+              item?.formattedValue?.hoveredOutlierIndex ?? -1, (n) => writeNumber(n, numberFormatOf(item?.dataset))),
           },
         },
       };
@@ -520,8 +523,9 @@
         // The house blue for the box, its whiskers and its outliers: the darker #2171b5 and the
         // plugin's black outliers all but vanished on the dark theme. The median takes the page's
         // text colour (rbApplyThemeColors), so it reads on both.
-        datasets: boxes.datasets.map((ds) => ({
+        datasets: boxes.datasets.map((ds, i) => ({
           ...ds,
+          field: yField || normalizedData?.datasets?.[i]?.field,
           backgroundColor: 'rgba(80,158,227,0.4)',
           borderColor: '#509ee3',
           outlierBackgroundColor: '#509ee3',
@@ -573,7 +577,7 @@
         labels,
         datasets: [
           { label: 'floor', data: floors, backgroundColor: 'rgba(0,0,0,0)', borderColor: 'rgba(0,0,0,0)', stack: 'wf' },
-          { label: ds0.label || 'value', data: deltas, backgroundColor: colors, borderColor: colors, stack: 'wf' },
+          { label: ds0.label || 'value', field: ds0.field, data: deltas, backgroundColor: colors, borderColor: colors, stack: 'wf' },
         ],
       },
       options: opts,
@@ -610,8 +614,8 @@
             label: (item: any) => {
               const v = item.parsed?.x ?? item.raw;
               if (v == null || !Number.isFinite(v)) return String(v ?? '');
-              const pct = top > 0 ? (v / top) * 100 : 0;
-              return `${v.toLocaleString()} (${pct.toFixed(1)}% of top)`;
+              const share = writeNumber(top > 0 ? v / top : 0, { format: 'percent', decimals: 1 });
+              return `${writeNumber(v, numberFormatOf(item.dataset))} (${share} of top)`;
             },
           },
         },
@@ -627,6 +631,7 @@
         labels: sortedLabels,
         datasets: [{
           label: ds.label || 'value',
+          field: ds.field,
           data: sortedValues,
           backgroundColor: bgColors,
           borderColor: bgColors,
@@ -661,7 +666,7 @@
       // fallback: use second column as series
       if (seriesCols.length === 0 && cols.length > 1) seriesCols.push(cols[1]);
       const labels = rows.map((r) => (r[labelCol] == null ? '' : String(r[labelCol])));
-      const datasets = seriesCols.map((col) => ({ label: col, data: rows.map((r) => { const v = r[col]; return v == null ? null : (typeof v === 'number' ? v : Number(v)); }) }));
+      const datasets = seriesCols.map((col) => ({ label: col, field: col, data: rows.map((r) => { const v = r[col]; return v == null ? null : (typeof v === 'number' ? v : Number(v)); }) }));
       return { labels, datasets };
     }
     // If d is an object with data: rows or dataSpec, try to use its data property
@@ -695,18 +700,16 @@
       if (!ChartCtor.registry?.plugins?.get?.(VALUE_LABELS_PLUGIN_ID)) ChartCtor.register(valueLabelsPlugin);
 
       const config = buildConfig();
+      lastDrawMode = drawModeOf(config, numbers);
       // Top N plus Other (#29), then 100% stacked (#25): both rework the built config's data.
       applyTopN(config);
       applyStackPercent(config);
-      // Its numbers in the format its DSL names (#26): the value axis, the tooltips, the labels.
-      applyChartNumberFormat(config);
-      // Named none: money and shares written as their names say (shared/chart-name-format).
-      applyNamedFormat(config, seriesFieldsOf(chartConfig));
+      // Its numbers, on the value axes, in the tooltips and in the labels (shared/chart-number-format).
+      applyNumberFormat(config, numbers);
       // Date buckets written as months or quarters, a stack of shares up to 100 (shared/chart-axes).
       applyDateLabels(config);
       applyShareStackMax(config);
       applyBubbleRoom(config);
-      lastDrawMode = drawModeOf(config.options);
       rbApplyThemeColors(config);
       rbReadableLegend(config, ChartCtor);
       const ctx2d = canvas?.getContext('2d');
@@ -806,6 +809,10 @@
       if (!apiBaseUrl) apiBaseUrl = hostEl.getAttribute('api-base-url') || '';
       if (!embedToken) embedToken = hostEl.getAttribute('embed-token') || '';
       if (!componentId) componentId = hostEl.getAttribute('component-id') || '';
+      if (!format) format = hostEl.getAttribute('format') || '';
+      if (!currency) currency = hostEl.getAttribute('currency') || '';
+      decimals ??= hostEl.getAttribute('decimals') ?? undefined;
+      compact ??= hostEl.getAttribute('compact') ?? undefined;
       if (hostEl.getAttribute('clicks-filter') === 'true') clicksFilter = true;
       if (hostEl.hasAttribute('fill-height') && hostEl.getAttribute('fill-height') !== 'false') fillHeight = true;
       if (!palette) palette = hostEl.getAttribute('palette') || '';
@@ -907,9 +914,10 @@
     // naive update logic: if chart type changed, rebuild chart; otherwise update data/options
     try {
       const newType = type || chartConfig?.type || (data?.datasets?.[0]?.type);
-      // Shares or values (#25), a number format (#26): the scales and the tooltip change with them,
-      // and an in-place merge would keep the old ones - a change of them draws the chart anew.
-      if (chart && (lastChartType !== newType || lastDrawMode !== drawModeOf(chartConfig?.options ?? options))) {
+      const built = chart ? buildConfig() : undefined;
+      // Shares or values (#25), another way to write the numbers: the scales and the tooltip change with
+      // them, and an in-place merge would keep the old ones - a change of them draws the chart anew.
+      if (chart && (lastChartType !== newType || lastDrawMode !== drawModeOf(built, numbers))) {
         // rebuild chart
         destroyChart();
         await createChart();
@@ -919,7 +927,7 @@
       if (chart) {
         // update datasets and labels in-place to preserve animation and scales; shaped as
         // createChart shapes them, or a box plot, bubble or waterfall would turn into plain bars
-        chart.config.data = buildConfig().data || chart.config.data;
+        chart.config.data = built.data || chart.config.data;
         
         // Merge Chart.js options - preserve existing, apply chartConfig (DSL) or options (Angular)
         let mergedOptions: any = Object.assign({}, chart.config.options || {});
@@ -933,8 +941,7 @@
         chart.config.options = mergedOptions;
         applyTopN(chart.config);
         applyStackPercent(chart.config);
-        applyChartNumberFormat(chart.config);
-        applyNamedFormat(chart.config, seriesFieldsOf(chartConfig));
+        applyNumberFormat(chart.config, numbers);
         applyDateLabels(chart.config);
         applyShareStackMax(chart.config);
         applyBubbleRoom(chart.config);

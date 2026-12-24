@@ -13,12 +13,12 @@ describe('a table beyond Tabulator', () => {
     assert.equal(sumIfNumbers([]), '');
   });
 
-  test('the total is written the way the column writes its values; a percent has none', () => {
+  test('the total is written the way the column writes its values; a column that says no has none', () => {
     const money = withTotal({ field: 'total', formatter: 'money', formatterParams: { symbol: '$' } });
     assert.equal(money.bottomCalcFormatter, 'money');
     assert.deepEqual(money.bottomCalcFormatterParams, { symbol: '$' });
     assert.equal(typeof money.bottomCalc, 'function');
-    assert.equal(withTotal({ field: 'share', formatter: 'percent' }).bottomCalc, undefined);
+    assert.equal(withTotal({ field: 'share', bottomCalc: false }).bottomCalc, false);
     assert.equal(withTotal({ field: 'n', bottomCalc: 'avg' }).bottomCalc, 'avg');
   });
 

@@ -11,10 +11,12 @@ export interface ConfigColumn {
   [setting: string]: unknown;
 }
 
-/** A table's config: `{ height, clicksFilter, options, columns }`. */
+/** A table's config: `{ height, clicksFilter, currency, options, columns }`. */
 export interface TabulatorConfig {
   height?: string | number;
   clicksFilter?: boolean;
+  /** The currency of its money that names none. */
+  currency?: string;
   options?: Record<string, unknown>;
   columns?: ConfigColumn[];
 }

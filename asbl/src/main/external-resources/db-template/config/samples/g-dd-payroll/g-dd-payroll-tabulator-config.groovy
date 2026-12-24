@@ -1,4 +1,5 @@
 tabulator('tabulator_dd17-table-cost-change-by-department') {
+  currency 'EUR'
   options {
     layout 'fitColumns'
     autoColumns true
@@ -19,11 +20,13 @@ tabulator('tabulator_dd17-table-cost-change-by-department') {
       ],
       [
         field: 'from_more_people',
-        title: 'From more people'
+        title: 'From more people',
+        format: 'currency'
       ],
       [
         field: 'from_higher_pay',
-        title: 'From higher pay'
+        title: 'From higher pay',
+        format: 'currency'
       ]
     ])
   }

@@ -51,6 +51,7 @@ chart('chart_dd18-chart-attrition-by-department') {
 
 chart('chart_dd18-chart-boxplot-salary-by-level') {
   type 'boxplot'
+  currency 'EUR'
   data {
     labelField 'level_and_side'
     datasets {

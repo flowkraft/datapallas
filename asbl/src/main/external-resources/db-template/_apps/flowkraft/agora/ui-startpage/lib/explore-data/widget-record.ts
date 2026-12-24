@@ -55,8 +55,8 @@ function ofType(widget: Widget, type: WidgetType): Widget {
 const unlessSame = <T,>(before: T, now: T): T => (JSON.stringify(before) === JSON.stringify(now) ? before : now);
 
 /** The widget as its data makes it: its columns, the type that suits them best until a person picked one, and the settings
- *  in force (`widget-settings.ts`). */
-export function settled(widget: Widget, result: QueryResult | null, table: TableSchema | null): Widget {
+ *  in force (`widget-settings.ts`). `currency`: the one the canvas is in, for money that names none. */
+export function settled(widget: Widget, result: QueryResult | null, table: TableSchema | null, currency?: string): Widget {
   // A slicer offers the columns of its table; the other types draw the answer to a question.
   const data = widget.type === "slicer"
     ? table && readTable(table)
@@ -69,7 +69,7 @@ export function settled(widget: Widget, result: QueryResult | null, table: Table
   if (result?.data?.length && !next.displayConfig.userPicked && drawsData(next.type)) {
     next = ofType(next, bestType(facts));
   }
-  return { ...next, displayConfig: settle(next.type, next.displayConfig, facts, widget.columns) };
+  return { ...next, displayConfig: settle(next.type, next.displayConfig, facts, widget.columns, currency) };
 }
 
 /** True when a widget asks another table or cube than before, or its first one. The same rows asked in SQL are not another table. */
@@ -80,9 +80,9 @@ function asksAnother(before: DataSource | null, after: DataSource): boolean {
 }
 
 /** A person picks how the widget shows its data: it is that type from now on, whatever the data does. */
-export function pickedType(widget: Widget, type: WidgetType, result: QueryResult | null, table: TableSchema | null): Widget {
+export function pickedType(widget: Widget, type: WidgetType, result: QueryResult | null, table: TableSchema | null, currency?: string): Widget {
   const picked = ofType(widget, type);
-  return settled({ ...picked, displayConfig: { ...picked.displayConfig, userPicked: true } }, result, table);
+  return settled({ ...picked, displayConfig: { ...picked.displayConfig, userPicked: true } }, result, table, currency);
 }
 
 /** The widget with another question. One that asks another table takes the column picks away with it, and nothing is known of
@@ -95,14 +95,14 @@ export function asked(widget: Widget, dataSource: DataSource, tableOf: (ds: Data
 }
 
 /** The widget with the settings as a person changed them: what changed is theirs from now on, the rest follows the data. */
-export function setByPerson(widget: Widget, config: WidgetDisplayConfig, result: QueryResult | null): Widget {
+export function setByPerson(widget: Widget, config: WidgetDisplayConfig, result: QueryResult | null, currency?: string): Widget {
   const displayConfig = withPersonsChanges(widget.displayConfig, config);
   // Who sets up how something is drawn has chosen what it is drawn as. The rows of a table, before any question is
   // asked of them, are only being looked at.
   if (changesOwnSettings(widget.type, widget.displayConfig, config) && isAggregated(widget.dataSource) !== false) {
     displayConfig.userPicked = true;
   }
-  return { ...widget, displayConfig: settle(widget.type, displayConfig, factsOf(widget, result)) };
+  return { ...widget, displayConfig: settle(widget.type, displayConfig, factsOf(widget, result), null, currency) };
 }
 
 /** What a widget had as another type is not kept: of this widget, or of all. */

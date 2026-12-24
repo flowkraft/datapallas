@@ -18,11 +18,12 @@ public class DetailOptions {
     // Which row of the result set to display (default: 0)
     private Integer rowIndex;
 
-    // Per-column format specs (from frontend type-formatters.ts). Keys are
-    // column names; values are ColumnFormat objects. When a column has a
-    // format, the value is rendered via the matching HTML formatter
-    // (link/image/etc.) instead of escaped text.
+    // How the cells of a column are written, by column name, where its name
+    // and its values do not say it. The columns of a table take the same words.
     private Map<String, ColumnFormat> columnFormats = new LinkedHashMap<>();
+
+    // The currency of its money that names none, as an ISO code
+    private String currency;
 
     // Per-column header label overrides
     private Map<String, String> columnTitles = new LinkedHashMap<>();
@@ -43,6 +44,9 @@ public class DetailOptions {
     public Map<String, ColumnFormat> getColumnFormats() { return columnFormats; }
     public void setColumnFormats(Map<String, ColumnFormat> columnFormats) { this.columnFormats = columnFormats; }
 
+    public String getCurrency() { return currency; }
+    public void setCurrency(String currency) { this.currency = currency; }
+
     public Map<String, String> getColumnTitles() { return columnTitles; }
     public void setColumnTitles(Map<String, String> columnTitles) { this.columnTitles = columnTitles; }
 
@@ -52,33 +56,39 @@ public class DetailOptions {
     public Map<String, DetailOptions> getNamedOptions() { return namedOptions; }
     public void setNamedOptions(Map<String, DetailOptions> namedOptions) { this.namedOptions = namedOptions; }
 
-    /** Per-column format spec — mirrors type-formatters.ts shape. */
+    /** How the cells of one column are written. */
     public static class ColumnFormat {
-        private String kind;
+        // 'number', 'currency', 'percent' (0.34 is 34%), 'percent100' (34 is 34%), 'date', 'duration', 'coordinate',
+        // 'boolean', 'url', 'email', 'image', 'country', 'state' or 'raw' (as in the data)
+        private String format;
+
+        // The currency of the 'currency' format, as an ISO code
         private String currency;
-        private String currencyStyle; // 'symbol' | 'code' | 'name'
+
+        // How many decimals
         private Integer decimals;
-        private Double scale;
+
+        // 1.2K for 1,234
+        private Boolean compact;
+
+        // What stands before and after the text
         private String prefix;
         private String suffix;
-        private Boolean compact;
-        private String dateUnit;
-        private String locale;
 
-        public String getKind() { return kind; }
-        public void setKind(String kind) { this.kind = kind; }
+        // How fine a date is written: 'year', 'quarter', 'month', 'week', 'day', 'hour', 'minute', 'day-of-week', ...
+        private String dateUnit;
+
+        public String getFormat() { return format; }
+        public void setFormat(String format) { this.format = format; }
 
         public String getCurrency() { return currency; }
         public void setCurrency(String currency) { this.currency = currency; }
 
-        public String getCurrencyStyle() { return currencyStyle; }
-        public void setCurrencyStyle(String currencyStyle) { this.currencyStyle = currencyStyle; }
-
         public Integer getDecimals() { return decimals; }
         public void setDecimals(Integer decimals) { this.decimals = decimals; }
 
-        public Double getScale() { return scale; }
-        public void setScale(Double scale) { this.scale = scale; }
+        public Boolean getCompact() { return compact; }
+        public void setCompact(Boolean compact) { this.compact = compact; }
 
         public String getPrefix() { return prefix; }
         public void setPrefix(String prefix) { this.prefix = prefix; }
@@ -86,13 +96,7 @@ public class DetailOptions {
         public String getSuffix() { return suffix; }
         public void setSuffix(String suffix) { this.suffix = suffix; }
 
-        public Boolean getCompact() { return compact; }
-        public void setCompact(Boolean compact) { this.compact = compact; }
-
         public String getDateUnit() { return dateUnit; }
         public void setDateUnit(String dateUnit) { this.dateUnit = dateUnit; }
-
-        public String getLocale() { return locale; }
-        public void setLocale(String locale) { this.locale = locale; }
     }
 }

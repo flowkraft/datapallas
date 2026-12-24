@@ -1,10 +1,15 @@
 {
   "value_aov_here_here" : {
-    "format" : "currency"
+    "field" : "aov_here",
+    "format" : "currency",
+    "currency" : "EUR",
+    "decimals" : 0
   },
   "value_total_amount_avg_everywhere" : {
     "field" : "total_amount_avg",
-    "format" : "currency"
+    "format" : "currency",
+    "currency" : "EUR",
+    "decimals" : 0
   },
   "value_returnratepct_here" : {
     "field" : "ReturnRatePct",

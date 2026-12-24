@@ -3,8 +3,8 @@
  * Canvas writes and the published page reads - and turned into Tabulator here, once, for both:
  *
  * - `rbTotals true`: a totals row; every column whose values are numbers is summed (Tabulator's
- *   `bottomCalc`), written in the column's own format. A percent column has no meaningful sum and
- *   gets none.
+ *   `bottomCalc`), written in the column's own format. A share, a year or an order number adds up
+ *   to nothing and gets none (column-format.ts).
  * - `rbHighlights [[field: 'total', kind: 'scale'|'bars'|'above'|'below', value: 100, color: 'red']]`:
  *   a colour scale, a bar in each cell, or one "above / below X" colour, on a column of numbers.
  *
@@ -56,7 +56,7 @@ export function sumIfNumbers(values: unknown[]): number | '' {
 
 /** One column definition with its total: the sum, written the way the column writes its values. */
 export function withTotal(def: Record<string, any>): Record<string, any> {
-  if (def.formatter === 'percent' || def.bottomCalc !== undefined) return def;
+  if (def.bottomCalc !== undefined) return def;
   const out: Record<string, any> = { ...def, bottomCalc: sumIfNumbers };
   if (typeof def.formatter === 'string' || typeof def.formatter === 'function') {
     out.bottomCalcFormatter = def.formatter;

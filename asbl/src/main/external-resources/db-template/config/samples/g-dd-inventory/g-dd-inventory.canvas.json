@@ -42,7 +42,9 @@
         "displayConfig": {
           "field": "stock_value",
           "label": "Stock value",
-          "format": "currency"
+          "format": "currency",
+          "currency": "EUR",
+          "decimals": 0
         },
         "columns": null,
         "shape": null
@@ -84,7 +86,9 @@
         "displayConfig": {
           "field": "slow_mover_value",
           "label": "Slow-mover value, no sale in 90 days",
-          "format": "currency"
+          "format": "currency",
+          "currency": "EUR",
+          "decimals": 0
         },
         "columns": null,
         "shape": null
@@ -151,6 +155,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "row",
+            "currency": "EUR",
             "data": {
               "labelField": "product",
               "datasets": [

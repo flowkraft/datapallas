@@ -1,11 +1,18 @@
 {
   "value_open_pipeline_pipeline" : {
-    "format" : "currency"
+    "field" : "open_pipeline",
+    "format" : "currency",
+    "currency" : "EUR",
+    "decimals" : 0
   },
   "value_weighted_pipeline_pipeline" : {
-    "format" : "currency"
+    "field" : "weighted_pipeline",
+    "format" : "currency",
+    "currency" : "EUR",
+    "decimals" : 0
   },
   "value_next_quarter_cover_cover" : {
+    "field" : "next_quarter_cover",
     "format" : "number"
   }
 }

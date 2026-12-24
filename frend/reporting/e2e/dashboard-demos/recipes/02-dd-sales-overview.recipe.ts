@@ -90,7 +90,7 @@ Every month this year except August runs above the same month a year earlier, mo
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'total_amount_sum', format: 'currency', label: 'Revenue' },
+      config: { field: 'total_amount_sum', format: 'currency', currency: 'EUR', decimals: 0, label: 'Revenue' },
       shot: {
         title: 'Set up revenue',
         caption: 'On the **Display** tab, set the value\'s fields, label and format.',
@@ -172,6 +172,8 @@ Every month this year except August runs above the same month a year earlier, mo
       config: {
         field: 'total_amount_avg',
         format: 'currency',
+        currency: 'EUR',
+        decimals: 0,
         label: 'Average order value',
       },
       shot: {
@@ -260,12 +262,14 @@ Every month this year except August runs above the same month a year earlier, mo
       config: {
         dslConfig: {
           type: 'line',
+          currency: 'EUR',
           data: { labelField: 'order_ts', datasets: [{ field: 'total_amount_sum', label: 'Revenue' }] },
           options: { plugins: { title: { display: true, text: 'Revenue per month' } } },
         },
       },
       dsl: `chart {
   type 'line'
+  currency 'EUR'
   data {
     labelField 'order_ts'
     datasets {
@@ -333,12 +337,14 @@ ORDER BY revenue DESC`,
       config: {
         dslConfig: {
           type: 'row',
+          currency: 'EUR',
           data: { labelField: 'category', datasets: [{ field: 'revenue', label: 'Revenue' }] },
           options: { plugins: { title: { display: true, text: 'Revenue by category' } } },
         },
       },
       dsl: `chart {
   type 'row'
+  currency 'EUR'
   data {
     labelField 'category'
     datasets {
@@ -403,12 +409,14 @@ ORDER BY revenue DESC`,
       config: {
         dslConfig: {
           type: 'row',
+          currency: 'EUR',
           data: { labelField: 'channel', datasets: [{ field: 'total_amount_sum', label: 'Revenue' }] },
           options: { plugins: { title: { display: true, text: 'Revenue by channel' } } },
         },
       },
       dsl: `chart {
   type 'row'
+  currency 'EUR'
   data {
     labelField 'channel'
     datasets {
@@ -527,6 +535,7 @@ LIMIT 20`,
       config: {
         widgetTitle: 'Top products',
         dslConfig: {
+          currency: 'EUR',
           options: {
             layout: 'fitColumns',
             autoColumns: true,

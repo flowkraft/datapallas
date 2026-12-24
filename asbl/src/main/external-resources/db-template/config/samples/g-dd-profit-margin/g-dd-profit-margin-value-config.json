@@ -5,9 +5,14 @@
   },
   "value_grossprofit_profit" : {
     "field" : "GrossProfit",
-    "format" : "currency"
+    "format" : "currency",
+    "currency" : "EUR",
+    "decimals" : 0
   },
   "value_discounts_given_given" : {
-    "format" : "currency"
+    "field" : "discounts_given",
+    "format" : "currency",
+    "currency" : "EUR",
+    "decimals" : 0
   }
 }

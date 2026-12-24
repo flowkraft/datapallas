@@ -1,8 +1,11 @@
 {
   "value_metric_ytd_ytd" : {
-    "format" : "number"
+    "field" : "metric_ytd",
+    "format" : "number",
+    "decimals" : 0
   },
   "value_vs_last_year_year" : {
+    "field" : "vs_last_year",
     "format" : "percent"
   }
 }

@@ -127,7 +127,7 @@ The board pack, in reading order: what the margin is, what it left and how much 
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'GrossProfit', label: 'Gross profit', format: 'currency' },
+      config: { field: 'GrossProfit', label: 'Gross profit', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up gross profit',
         caption: 'On the **Display** tab, set the value\'s fields, label and format.',
@@ -169,7 +169,7 @@ WHERE o.status <> 'cancelled'
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'discounts_given', label: 'Discounts given', format: 'currency' },
+      config: { field: 'discounts_given', label: 'Discounts given', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up discounts given',
         caption: 'On the **Display** tab, set the value\'s fields, label and format.',
@@ -218,6 +218,7 @@ ORDER BY month`,
       config: {
         dslConfig: {
           type: 'combo',
+          currency: 'EUR',
           data: {
             labelField: 'month',
             datasets: [
@@ -240,6 +241,7 @@ ORDER BY month`,
       },
       dsl: `chart {
   type 'combo'
+  currency 'EUR'
   data {
     labelField 'month'
     datasets {
@@ -340,6 +342,7 @@ ORDER BY ord`,
       config: {
         dslConfig: {
           type: 'waterfall',
+          currency: 'EUR',
           data: {
             labelField: 'step',
             datasets: [{ field: 'amount', label: 'From list price to gross profit' }],
@@ -356,6 +359,7 @@ ORDER BY ord`,
       },
       dsl: `chart {
   type 'waterfall'
+  currency 'EUR'
   data {
     labelField 'step'
     datasets {

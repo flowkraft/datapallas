@@ -12,10 +12,14 @@
 # shipped files in the same commit; if it was not, undo the change.
 detail | columnFormats | Map<String,DetailOptions.ColumnFormat>
 detail | columnTitles | Map<String,String>
+detail | currency | String
 detail | hiddenColumns | List<String>
 detail | interactive | boolean
 detail | rowIndex | Integer
 gauge | bands | List<GaugeOptions.Band>
+gauge | compact | Boolean
+gauge | currency | String
+gauge | decimals | Integer
 gauge | field | String
 gauge | format | String
 gauge | label | String
@@ -37,6 +41,9 @@ map | regionField | String
 map | tileUrl | String
 map | zoom | Integer
 progress | color | String
+progress | compact | Boolean
+progress | currency | String
+progress | decimals | Integer
 progress | field | String
 progress | format | String
 progress | goal | Double
@@ -47,9 +54,17 @@ sankey | nodeWidth | Double
 sankey | palette | List<String>
 sankey | sourceField | String
 sankey | targetField | String
+trend | compact | Boolean
+trend | currency | String
 trend | dateField | String
+trend | decimals | Integer
 trend | field | String
 trend | format | String
 trend | label | String
+value | compact | Boolean
+value | currency | String
+value | decimals | Integer
 value | field | String
 value | format | String
+value | prefix | String
+value | suffix | String

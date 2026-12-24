@@ -2937,7 +2937,7 @@ tabulator {
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // COLUMNS — label is the heading; every other setting is tabulator.info's column setting
+  // COLUMNS — label is the heading, format says how its cells are written; the rest is tabulator.info's
   // ─────────────────────────────────────────────────────────────────────────────
   columns {
     // Full-featured column example
@@ -2974,9 +2974,15 @@ tabulator {
       headerFilterParams([values: ["A", "B", "C"]])  // filter-specific params
       headerFilterPlaceholder "Search..."
 
-      // Formatting: formatter (plaintext|textarea|html|money|image|link|datetime|tickCross|star|progress|etc)
-      formatter "plaintext"
-      formatterParams([:])     // formatter-specific params
+      // How the cells are written: format (number|currency|percent|percent100|raw|date|url|email|image|country|...).
+      // Without it, what the name and the values of the column say.
+      // format "currency"
+      // currency "EUR"
+      // decimals 0
+      // compact true          // 1.2K
+      // Or a formatter of tabulator.info, which then draws the cell: textarea|html|tickCross|star|progress|etc
+      // formatter "progress"
+      // formatterParams([min: 0, max: 100])
       cssClass "my-class"      // custom CSS class
       tooltip true             // show cell tooltip
 
@@ -2994,7 +3000,7 @@ tabulator {
     // Compact shorthand examples
     column { label "Age"; field "age"; hozAlign "right"; sorter "number"; formatter "number" }
     column { label "Status"; field "status"; headerFilter "list"; headerFilterParams([values: ["Active", "Pending"]]) }
-    column { label "Amount"; field "amount"; formatter "money"; width 120 }
+    column { label "Amount"; field "amount"; format "currency"; width 120 }
   }
 }
 `;
@@ -3004,7 +3010,7 @@ tabulator {
  Docs: https://www.chartjs.org/docs/latest/configuration/
  Data comes from ctx.reportData by default - no need to specify it
 
- Only TWO properties are DSL-specific: labelField and field.
+ DSL-only: labelField and field, and how the numbers are written (format, currency, decimals, compact).
  Everything else is verbatim Chart.js vocabulary.
 */
 
@@ -3014,6 +3020,13 @@ chart {
   // ─────────────────────────────────────────────────────────────────────────────
   // Types: line, bar, pie, doughnut, radar, polarArea, scatter, bubble
   type 'bar'
+
+  // How the numbers on the axis, in the tooltips and in the labels are written.
+  // Without them, what the names of the columns say.
+  format 'currency'                   // number | currency | percent (0.34 is 34%) | percent100 (34 is 34%) | raw
+  currency 'EUR'
+  decimals 0
+  compact true                        // 1.2K, 3.4M
 
   // ─────────────────────────────────────────────────────────────────────────────
   // DATA - mirrors Chart.js data { labels, datasets } structure

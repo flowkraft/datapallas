@@ -22,9 +22,10 @@
 //     picker has touched them.
 //   `columnSettings`: only `columnTitle` is compared (a cube seeds number formats of its own).
 //   The widget's own bookkeeping, which no person chooses: `_auto_*` (what the auto-pick filled in),
-//     `userPicked`, `grouped`, `series`; and a Visual query's `kind: 'table'`, empty bucket maps,
+//     `userPicked`, `grouped`, `series`; a number format it marks as filled in where the shipped canvas says none
+//     (a cube's own, the canvas's currency); and a Visual query's `kind: 'table'`, empty bucket maps,
 //     `executeVersion` and the `sql` it echoes next to `generatedSql`.
-//   What an earlier widget type left behind: a value's `field` / `format` on a chart, table, pivot or
+//   What an earlier widget type left behind: a value's `field` and number format on a chart, table, pivot or
 //     detail, a table's `{options: {layout, autoColumns}}` or a chart's DSL on a value, gauge, progress,
 //     trend or sankey.
 //   A gauge `min` of 0: the box shows 0, and typing 0 over 0 writes nothing.
@@ -172,9 +173,28 @@ function normalizeDataSource(ds: Json | null | undefined): Json | null {
 /** The DSL of another widget type: a table's default layout, or a chart's `data` block. */
 function isLeftoverDsl(dsl: Json | undefined): boolean {
   if (!dsl || typeof dsl !== 'object') return false;
-  const keys = Object.keys(dsl).sort().join(',');
+  const keys = Object.keys(dsl).filter((k) => k !== 'currency').sort().join(',');
   const optionKeys = Object.keys(dsl.options ?? {}).sort().join(',');
   return (keys === 'options' && optionKeys === 'autoColumns,layout') || dsl.data !== undefined;
+}
+
+/** The settings of how numbers are written that the Canvas can fill in by itself, by their mark: where they are kept. */
+const FILLED_IN: Record<string, (display: Json) => [Json | undefined, string]> = {
+  _auto_format: (d) => [d, 'format'],
+  _auto_currency: (d) => [d, 'currency'],
+  _auto_decimals: (d) => [d, 'decimals'],
+  _auto_dslFormat: (d) => [d.dslConfig, 'format'],
+  _auto_dslCurrency: (d) => [d.dslConfig, 'currency'],
+};
+
+/** Take out of a rebuilt display what the Canvas filled in and the shipped one does not say. */
+function dropFilledIn(marks: string[], rebuilt: Json, shipped: Json): void {
+  for (const mark of marks) {
+    const [at, key] = FILLED_IN[mark](rebuilt);
+    const [there] = FILLED_IN[mark](shipped);
+    if (at && there?.[key] === undefined) delete at[key];
+  }
+  if (rebuilt.dslConfig && Object.keys(rebuilt.dslConfig).length === 0) delete rebuilt.dslConfig;
 }
 
 const upperDirection = (s: unknown) => (typeof s === 'string' ? s.replace(/\b(asc|desc)\b/gi, (m) => m.toUpperCase()) : s);
@@ -192,8 +212,7 @@ function normalizeDisplay(type: string, cfg: Json | null | undefined): Json {
   delete out.series;
   if (type === 'gauge' && out.min === 0) delete out.min;
   if (['chart', 'tabulator', 'pivot', 'detail'].includes(type)) {
-    delete out.field;
-    delete out.format;
+    for (const k of ['field', 'format', 'decimals', ...(type === 'detail' ? [] : ['currency'])]) delete out[k];
   }
   if (!['chart', 'tabulator', 'pivot', 'detail'].includes(type) && isLeftoverDsl(out.dslConfig)) delete out.dslConfig;
   if (out.columnSettings) {
@@ -227,6 +246,8 @@ export interface NormalWidget {
   grid: { x: number; y: number; w: number; h: number };
   dataSource: Json | null;
   display: Json;
+  /** The marks of the number format the Canvas filled in by itself (`FILLED_IN`). */
+  filledIn: string[];
 }
 
 export interface NormalCanvas {
@@ -245,6 +266,7 @@ export function normalizeCanvas(canvas: Json): NormalCanvas {
       grid: { x: w.gridPosition.x, y: w.gridPosition.y, w: w.gridPosition.w, h: w.gridPosition.h },
       dataSource: normalizeDataSource(w.dataSource),
       display: normalizeDisplay(w.type, w.displayConfig),
+      filledIn: Object.keys(FILLED_IN).filter((mark) => w.displayConfig?.[mark] === true),
     })),
   };
 }
@@ -330,6 +352,7 @@ export function canvasDifferences(rebuilt: Json, shipped: Json, options: ParityO
     }
     diffs(s.widgets[i].grid, r.widgets[i].grid, `${at}.grid`, out);
     if (!options.withoutDataSource) diffs(s.widgets[i].dataSource, r.widgets[i].dataSource, `${at}.dataSource`, out);
+    dropFilledIn(r.widgets[i].filledIn, r.widgets[i].display, s.widgets[i].display);
     const names = options.columnNames?.[i];
     diffs(s.widgets[i].display, names ? renamedDisplay(r.widgets[i].display, names) : r.widgets[i].display, `${at}.display`, out);
   }

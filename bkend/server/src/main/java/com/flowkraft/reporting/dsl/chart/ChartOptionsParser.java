@@ -79,6 +79,10 @@ public class ChartOptionsParser {
 		if (map.containsKey("options")) out.setOptions((java.util.Map<String,Object>) map.get("options"));
 		if (map.containsKey("clicksFilter")) out.setClicksFilter(Boolean.valueOf(String.valueOf(map.get("clicksFilter"))));
 		if (map.containsKey("palette")) out.setPalette(String.valueOf(map.get("palette")));
+		out.setFormat((String) map.get("format"));
+		out.setCurrency((String) map.get("currency"));
+		out.setDecimals((Integer) map.get("decimals"));
+		out.setCompact((Boolean) map.get("compact"));
 
 		Object dataValue = map.get("data");
 		if (dataValue instanceof Map) {

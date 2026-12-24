@@ -17,9 +17,8 @@ tabulator('topCustomers') {
     column {
       label "Revenue"
       field "revenue"
-      formatter "money"
-      formatterParams([thousand: ",", symbol: '$', precision: 0])
-      hozAlign "right"
+      format "currency"
+      decimals 0
       widthGrow 2
     }
     column {

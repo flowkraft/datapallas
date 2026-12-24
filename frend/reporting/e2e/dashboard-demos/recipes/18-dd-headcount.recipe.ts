@@ -414,6 +414,7 @@ ORDER BY level_and_side, base_salary_annual`,
       config: {
         dslConfig: {
           type: 'boxplot',
+          currency: 'EUR',
           data: {
             labelField: 'level_and_side',
             datasets: [{ field: 'base_salary_annual', label: 'Base salary' }],
@@ -427,6 +428,7 @@ ORDER BY level_and_side, base_salary_annual`,
       },
       dsl: `chart {
   type 'boxplot'
+  currency 'EUR'
   data {
     labelField 'level_and_side'
     datasets {

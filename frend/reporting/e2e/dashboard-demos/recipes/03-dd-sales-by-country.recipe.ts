@@ -128,6 +128,7 @@ LIMIT 10`,
       config: {
         dslConfig: {
           type: 'row',
+          currency: 'EUR',
           data: {
             labelField: 'country',
             datasets: [{ field: 'average_order_value', label: 'Average order' }],
@@ -137,6 +138,7 @@ LIMIT 10`,
       },
       dsl: `chart {
   type 'row'
+  currency 'EUR'
   data {
     labelField 'country'
     datasets {
@@ -261,6 +263,7 @@ ORDER BY CASE WHEN bucket = 'Other countries' THEN 1 ELSE 0 END, growth_pct DESC
       config: {
         widgetTitle: 'Growth by country',
         dslConfig: {
+          currency: 'EUR',
           options: {
             layout: 'fitColumns',
             autoColumns: true,

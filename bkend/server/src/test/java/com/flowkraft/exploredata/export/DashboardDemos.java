@@ -441,7 +441,7 @@ final class DashboardDemos {
 		// the answer.
 		Object value = has(row, field) ? valueOf(row, field) : first(row);
 
-		String format = firstText(display, "gaugeFormat", "format");
+		String format = firstText(display, "format");
 		if ("percent".equals(format) && value instanceof Number number)
 			return number.doubleValue() * 100;
 		return value;

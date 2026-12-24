@@ -27,8 +27,18 @@ public class GaugeOptions {
     // Display label under the gauge (default: field name)
     private String label;
 
-    // Format: 'number', 'currency', 'percent', 'raw'
+    // How the number is written: 'number', 'currency', 'percent' (0.34 is 34%), 'percent100' (34 is 34%) or 'raw'
+    // (as in the data); without one, what the field's name says
     private String format;
+
+    // The currency of the 'currency' format, as an ISO code
+    private String currency;
+
+    // How many decimals (default: a currency's cents, any other number at most two)
+    private Integer decimals;
+
+    // 1.2K for 1,234
+    private Boolean compact;
 
     // Named blocks for multi-component reports
     private Map<String, GaugeOptions> namedOptions = new LinkedHashMap<>();
@@ -50,6 +60,15 @@ public class GaugeOptions {
 
     public String getFormat() { return format; }
     public void setFormat(String format) { this.format = format; }
+
+    public String getCurrency() { return currency; }
+    public void setCurrency(String currency) { this.currency = currency; }
+
+    public Integer getDecimals() { return decimals; }
+    public void setDecimals(Integer decimals) { this.decimals = decimals; }
+
+    public Boolean getCompact() { return compact; }
+    public void setCompact(Boolean compact) { this.compact = compact; }
 
     public Map<String, GaugeOptions> getNamedOptions() { return namedOptions; }
     public void setNamedOptions(Map<String, GaugeOptions> namedOptions) { this.namedOptions = namedOptions; }

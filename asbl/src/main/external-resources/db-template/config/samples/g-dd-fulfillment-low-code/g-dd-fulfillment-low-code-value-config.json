@@ -1,5 +1,6 @@
 {
   "value_average_days_to_deliver_deliver" : {
+    "field" : "average_days_to_deliver",
     "format" : "number"
   },
   "value_late_orders" : {

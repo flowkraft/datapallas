@@ -38,10 +38,12 @@ const _BarChart2 = ({ className }: { className?: string }) => (
   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M3 4.125C3 3.504 3.504 3 4.125 3h2.25c.621 0 1.125.504 1.125 1.125v17.25c0 .621-.504 1.125-1.125 1.125h-2.25A1.125 1.125 0 0 1 3 21.375V4.125ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v12.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 13.125c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v8.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125v-8.25Z" /></svg>
 );
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
-import { hasSettings } from "@/lib/explore-data/widget-settings";
+import { hasSettings, isPickedFromData } from "@/lib/explore-data/widget-settings";
 import { bestChart, whatChartLacks, type ChartKind } from "@/lib/explore-data/smart-defaults";
+import { formatOfColumn, type NumberFormat } from "@/lib/explore-data/number-format";
+import { NumberFormatSetting } from "./NumberFormatSetting";
 import {
-  ButtonsSetting, ChoiceGrid, ColumnSetting, ListSetting, MoreOptions, NumberSetting, SwatchesSetting, SwitchSetting, TextSetting,
+  ButtonsSetting, ChoiceGrid, ColumnSetting, MoreOptions, NumberSetting, SwatchesSetting, SwitchSetting, TextSetting,
 } from "./parts";
 import type { ChartDslOptions, ChartDataBlock } from "@/lib/explore-data/dsl-sync/chart-mapping";
 
@@ -152,32 +154,6 @@ export function readValueLabels(map: ChartDslOptions): boolean {
   const opts = map.options as Record<string, unknown> | undefined;
   const plugins = opts?.plugins as Record<string, unknown> | undefined;
   return (plugins?.rbValueLabels as Record<string, unknown> | undefined)?.display === true;
-}
-
-/** The number formats a chart can be written in (#26), the ones a table column and a KPI know. */
-export const CHART_NUMBER_FORMATS = [
-  { value: "", label: "Auto" },
-  { value: "number", label: "Number (1,234)" },
-  { value: "currency", label: "Currency ($1,234.00)" },
-  { value: "percent", label: "Percent (0.34 is 34%)" },
-  { value: "compact", label: "Compact (1.2K)" },
-] as const;
-
-/** Read the chart's number format (`options.rbNumberFormat`); "" when Chart.js writes the numbers. */
-export function readNumberFormat(map: ChartDslOptions): string {
-  const fmt = (map.options as Record<string, unknown> | undefined)?.rbNumberFormat;
-  return typeof fmt === "string" && CHART_NUMBER_FORMATS.some((f) => f.value === fmt) ? fmt : "";
-}
-
-/** Set or clear the chart's number format, pruning what it empties. */
-export function setNumberFormat(map: ChartDslOptions, fmt: string): ChartDslOptions {
-  const opts = { ...((map.options as Record<string, unknown> | undefined) ?? {}) };
-  if (fmt) opts.rbNumberFormat = fmt;
-  else delete opts.rbNumberFormat;
-  const next: ChartDslOptions = { ...map };
-  if (Object.keys(opts).length > 0) next.options = opts;
-  else delete next.options;
-  return next;
 }
 
 /** Read the chart's top N (`options.rbTopN`, #29); undefined when every row is drawn. */
@@ -453,6 +429,16 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
     const { clicksFilter: _was, ...rest } = map as Record<string, unknown>;
     write((on ? { ...rest, clicksFilter: true } : rest) as ChartDslOptions);
   };
+  // Without a format every line is written as its own column says (`<rb-chart>`): the money among them is what a currency is for.
+  const valuesOf = (field: string) => facts.rows.map((r) => r[field]);
+  const kinds = yFields.map((field) => formatOfColumn(field, valuesOf(field)));
+  const picked: NumberFormat = isPickedFromData(config, "dslFormat") ? { format: map.format } : {};
+  const automatic: NumberFormat = { ...(kinds.find((k) => k.format === "currency") ?? kinds[0]), ...picked };
+  const setNumbers = (change: NumberFormat) => {
+    const next: ChartDslOptions = { ...map, ...change };
+    for (const key of ["format", "currency", "decimals", "compact"] as const) if (next[key] === undefined || next[key] === false) delete next[key];
+    write(next);
+  };
   const setPalette = (id: string) => {
     const { palette: _was, ...rest } = map as Record<string, unknown>;
     write((id !== "default" ? { ...rest, palette: id } : rest) as ChartDslOptions);
@@ -496,8 +482,8 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
 
       <TextSetting id="inputChartTitle" label="Chart title" value={readTitle(map)}
         onChange={(v) => write(setPluginOption(map, "title", v ? { display: true, text: v } : undefined))} />
-      {/* The number format is read by rb-chart for the value axis, the tooltips and the labels (#26). */}
-      <ListSetting id="selectChartNumberFormat" label="Number format" value={readNumberFormat(map)} options={CHART_NUMBER_FORMATS} onChange={(v) => write(setNumberFormat(map, v))} />
+      <NumberFormatSetting name="Chart" how={{ ...map, format: isPickedFromData(config, "dslFormat") ? undefined : map.format }}
+        numbers={yFields.flatMap(valuesOf)} automatic={automatic} isMixed={kinds.some((k) => k.format !== automatic.format)} onChange={setNumbers} />
       <SwatchesSetting id="btnChartPalette" label="Colors" value={(map.palette as string | undefined) ?? "default"} sets={PALETTES} onChange={setPalette} />
       <ButtonsSetting id="btnChartLegend" label="Legend" value={readLegend(map)} options={LEGEND_OPTIONS}
         onChange={(v) => write(setPluginOption(map, "legend", v === "auto" ? undefined : { display: v === "show" }))} />

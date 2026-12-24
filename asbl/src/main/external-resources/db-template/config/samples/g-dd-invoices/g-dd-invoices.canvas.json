@@ -42,7 +42,9 @@
         "displayConfig": {
           "field": "billed_this_month",
           "label": "Billed this month",
-          "format": "currency"
+          "format": "currency",
+          "currency": "EUR",
+          "decimals": 0
         },
         "columns": null,
         "shape": null
@@ -63,7 +65,9 @@
         "displayConfig": {
           "field": "collected_this_month",
           "label": "Collected this month",
-          "format": "currency"
+          "format": "currency",
+          "currency": "EUR",
+          "decimals": 0
         },
         "columns": null,
         "shape": null
@@ -106,7 +110,9 @@
         "displayConfig": {
           "field": "OpenAmount",
           "label": "Open amount",
-          "format": "currency"
+          "format": "currency",
+          "currency": "EUR",
+          "decimals": 0
         },
         "columns": null,
         "shape": null
@@ -127,7 +133,9 @@
         "displayConfig": {
           "field": "overdue_amount",
           "label": "Overdue amount",
-          "format": "currency"
+          "format": "currency",
+          "currency": "EUR",
+          "decimals": 0
         },
         "columns": null,
         "shape": null
@@ -196,6 +204,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "bar",
+            "currency": "EUR",
             "data": {
               "labelField": "IssuedAt",
               "seriesField": "Status",
@@ -369,6 +378,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "row",
+            "currency": "EUR",
             "data": {
               "labelField": "Customer",
               "datasets": [
@@ -441,6 +451,7 @@
         "displayConfig": {
           "widgetTitle": "Invoices",
           "dslConfig": {
+            "currency": "EUR",
             "options": {
               "layout": "fitColumns",
               "autoColumns": true,

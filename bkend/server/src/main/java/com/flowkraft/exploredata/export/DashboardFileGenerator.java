@@ -110,8 +110,8 @@ public class DashboardFileGenerator {
             generateMapConfig(byType(widgets, "map")),
             generateJsonSidecar(byType(widgets, "sankey"),   "sourceField", "targetField", "field", "nodePadding", "nodeWidth", "palette"),
             generateGaugeConfig(byType(widgets, "gauge")),
-            generateJsonSidecar(byType(widgets, "trend"),    "dateField", "field", "format", "label"),
-            generateJsonSidecar(byType(widgets, "progress"), "field", "goal", "label", "format", "color"),
+            generateJsonSidecar(byType(widgets, "trend"),    "dateField", "field", "format", "currency", "decimals", "compact", "label"),
+            generateJsonSidecar(byType(widgets, "progress"), "field", "goal", "label", "format", "currency", "decimals", "compact", "color"),
             generateDetailConfig(byType(widgets, "detail")),
             // The live cubes this dashboard declares - the file the runtime reads its cube, its
             // cube name and its connection from, and never from a request.
@@ -347,11 +347,11 @@ public class DashboardFileGenerator {
         if (!title.isEmpty())
             heading.append(String.format(
                 "      <div class=\"rb-tile-title\" id=\"tileTitle-%s\" style=\"font-size: 14px; font-weight: 600; margin: 0 0 2px 0;\">%s</div>\n",
-                id, escapeHtmlAttr(title)));
+                id, escapeHtml(title)));
         if (!subtitle.isEmpty())
             heading.append(String.format(
                 "      <div class=\"rb-tile-subtitle\" id=\"tileSubtitle-%s\" style=\"font-size: 12px; opacity: 0.7; margin: 0 0 8px 0;\">%s</div>\n",
-                id, escapeHtmlAttr(subtitle)));
+                id, escapeHtml(subtitle)));
         int open = html.indexOf(">\n");
         return open < 0 ? html : html.substring(0, open + 2) + heading + html.substring(open + 2);
     }
@@ -367,7 +367,7 @@ public class DashboardFileGenerator {
         if (message.isEmpty()) return html;
         return html.replaceFirst("<div class=\"(grid-item[^\"]*)\"",
             java.util.regex.Matcher.quoteReplacement("<div class=\"") + "$1"
-                + java.util.regex.Matcher.quoteReplacement("\" data-no-data=\"" + escapeHtmlAttr(message) + "\""));
+                + java.util.regex.Matcher.quoteReplacement("\" data-no-data=\"" + escapeHtml(message) + "\""));
     }
 
     private static String widgetHtml(Map<String, Object> w, String reportId, String apiBaseUrl) {
@@ -417,23 +417,12 @@ public class DashboardFileGenerator {
                 String.format("    <div class=\"grid-item\" style=\"%s\">\n      <rb-pivot-table %s></rb-pivot-table>\n    </div>", style, attrs);
             case "value" -> {
                 Map<String, Object> dc = displayConfig(w);
-                String field  = resolveValueField(w, dc);
-                String format = strOr(dc, "format", "");
-                if (format.isEmpty())
-                    format = isCurrencyFieldName(field) ? "currency" : "number";
-                String label  = strOr(dc, "label",  field);
-                // What the author typed around the value, kept out of the markup when empty so
-                // the component's own default stands.
-                String prefix = strOr(dc, "prefix", "");
-                String suffix = strOr(dc, "suffix", "");
                 yield String.format(
                     "    <div class=\"grid-item value-card\" style=\"%s\">\n" +
                     "      <p class=\"value-label\">%s</p>\n" +
-                    "      <p class=\"value-figure\"><rb-value %s field=\"%s\" format=\"%s\"%s%s></rb-value></p>\n" +
+                    "      <p class=\"value-figure\"><rb-value %s></rb-value></p>\n" +
                     "    </div>", style,
-                    label, attrs, field, format,
-                    prefix.isEmpty() ? "" : " prefix=\"" + escapeHtmlAttr(prefix) + "\"",
-                    suffix.isEmpty() ? "" : " suffix=\"" + escapeHtmlAttr(suffix) + "\"");
+                    escapeHtml(strOr(dc, "label", strOr(dc, "field", ""))), attrs);
             }
             case "map" ->
                 String.format("    <div class=\"grid-item\" style=\"%s\">\n      <rb-map %s></rb-map>\n    </div>", style, attrs);
@@ -459,7 +448,7 @@ public class DashboardFileGenerator {
             case "slicer" -> {
                 yield String.format(
                     "    <div class=\"grid-item\" style=\"%s\">\n      <rb-slicer %s field=\"%s\"></rb-slicer>\n    </div>",
-                    style, attrs, escapeHtmlAttr(slicerField(w)));
+                    style, attrs, escapeHtml(slicerField(w)));
             }
             // A divider is a line between tiles, not a tile: no card behind it (background, border,
             // padding), so it does not read as an empty one; the line runs across the middle of its row.
@@ -469,14 +458,14 @@ public class DashboardFileGenerator {
                     style);
             case "iframe" -> {
                 Map<String, Object> dc = displayConfig(w);
-                String url = escapeHtmlAttr(strOr(dc, "iframeUrl", ""));
+                String url = escapeHtml(strOr(dc, "iframeUrl", ""));
                 if (url.isBlank()) yield "";
                 yield String.format(
                     "    <div class=\"grid-item\" style=\"%s; padding: 0;\">\n" +
                     "      <iframe src=\"%s\" title=\"%s\" sandbox=\"%s\" referrerpolicy=\"no-referrer\" loading=\"lazy\" style=\"width:100%%; height:100%%; border:0; display:block;\"></iframe>\n" +
                     "    </div>", style, url,
-                    escapeHtmlAttr(strOr(dc, "iframeTitle", "Embedded content")),
-                    escapeHtmlAttr(strOr(dc, "iframeSandbox", "allow-scripts allow-same-origin allow-popups allow-forms")));
+                    escapeHtml(strOr(dc, "iframeTitle", "Embedded content")),
+                    escapeHtml(strOr(dc, "iframeSandbox", "allow-scripts allow-same-origin allow-popups allow-forms")));
             }
             default -> "";
         };
@@ -510,214 +499,95 @@ public class DashboardFileGenerator {
         if (tabulators.isEmpty()) return "";
         return tabulators.stream().map(w -> {
             String id = componentId(w);
-            Map<String, Object> cfg = displayConfig(w);
-            // Single source of truth: displayConfig.dslConfig (Map). See
-            // Principle 4 in DSLPrinciplesReadme.java. The canvas's lazy
-            // migration ensures dslConfig is populated for every widget the
-            // first time it's rendered — by the time the publisher runs,
-            // every widget has a Map here.
-            Object dslConfig = cfg.get("dslConfig");
-            if (dslConfig instanceof Map<?, ?> map) {
-                @SuppressWarnings("unchecked")
-                Map<String, Object> opts = (Map<String, Object>) map;
-                return BlockFormEmitter.emitNamed("tabulator", id, withColumnFormats(opts, cfg),
-                    BlockFormRules.TABULATOR);
+            // Single source of truth: displayConfig.dslConfig (Map), see Principle 4 in DSLPrinciplesReadme.java.
+            Map<String, Object> opts = new LinkedHashMap<>(asMap(displayConfig(w).get("dslConfig")));
+            // A table that says nothing of its columns shows every column the data has.
+            if (!opts.containsKey("options") && !opts.containsKey("columns")) {
+                Map<String, Object> tabulatorSettings = new LinkedHashMap<>();
+                tabulatorSettings.put("layout", "fitColumns");
+                tabulatorSettings.put("autoColumns", true);
+                opts.put("options", tabulatorSettings);
             }
-            // Empty fallback — widget never opened in canvas, so no Map yet.
-            // Render an empty auto-columns table so it at least shows data.
-            Map<String, Object> tabulatorSettings = new LinkedHashMap<>();
-            tabulatorSettings.put("layout", "fitColumns");
-            tabulatorSettings.put("autoColumns", true);
-            Map<String, Object> opts = new LinkedHashMap<>();
-            opts.put("options", tabulatorSettings);
-            return BlockFormEmitter.emitNamed("tabulator", id, withColumnFormats(opts, cfg),
+            return BlockFormEmitter.emitNamed("tabulator", id, withColumnSettings(opts, w),
                 BlockFormRules.TABULATOR);
         }).collect(Collectors.joining("\n\n"));
     }
 
-    // ── What a column was settled to be (W4.2) ──────────────────────────────
+    // ── What is said of a column ─────────────────────────────────────────────
+
+    /** The title of a column in {@link #saidOfColumns}, beside the settings of its cells. */
+    private static final String COLUMN_TITLE = "columnTitle";
 
     /**
-     * The table's own DSL, with the formats its columns were settled to (W4.2).
-     *
-     * <p>The canvas formats a table from what the cube declares - a measure the model says is
-     * money is money in the table under it - and keeps that in
-     * {@code displayConfig.columnSettings}. It formats with a JavaScript function, and a function
-     * is not something a published file can carry: so the published table showed the number as the
-     * database wrote it, 261897.2895 - four decimals and no currency - beside a KPI of the same
-     * measure reading EUR 261,897.29.
-     *
-     * <p>What each column was settled to is therefore written into the table's own DSL, as the
-     * formatter Tabulator itself takes. The published page needs nothing else to read it, and the
-     * author can read it and change it in the file afterwards. A column that already says how it
-     * is formatted is left exactly as it is: this fills in what nobody has said, nothing else.
+     * What the author, or the cube, says of the columns of a table or a record, by column: its title and how its cells
+     * are written ({@code format}, {@code currency}, {@code decimals}, ...), over how fine the question groups its dates.
+     * What nobody said is not here: {@code <rb-tabulator>} and {@code <rb-detail>} read it off the column, on the Canvas
+     * as on the published page. The Canvas hands them the same ({@code saidFormats} in {@code column-settings.ts}).
      */
-    private static Map<String, Object> withColumnFormats(Map<String, Object> dslConfig,
-            Map<String, Object> displayConfig) {
+    private static Map<String, Map<String, Object>> saidOfColumns(Map<String, Object> widget) {
+        Map<String, Map<String, Object>> out = new LinkedHashMap<>();
+        Map<String, Object> question = asMap(asMap(widget.get("dataSource")).get("visualQuery"));
+        List<String> groups = listOfStr(question, "groupBy");
+        asMap(question.get("groupByBuckets")).forEach((field, unit) -> {
+            if (unit != null && groups.contains(field)) saidOf(out, field).put("dateUnit", unit);
+        });
+        asMap(displayConfig(widget).get("columnSettings")).forEach((field, settings) ->
+            asMap(settings).forEach((key, value) -> {
+                if (value != null && !value.toString().isEmpty()) saidOf(out, field).put(key, value);
+            }));
+        return out;
+    }
 
-        Map<String, Map<String, Object>> settled = settledColumns(displayConfig);
-        if (settled.isEmpty()) return dslConfig;
+    private static Map<String, Object> saidOf(Map<String, Map<String, Object>> columns, String field) {
+        return columns.computeIfAbsent(field, f -> new LinkedHashMap<>());
+    }
+
+    /**
+     * The table's own DSL with what is said of its columns ({@link #saidOfColumns}) written into it, so the published
+     * page needs nothing else to read it, and the author can read it and change it in the file afterwards.
+     */
+    private static Map<String, Object> withColumnSettings(Map<String, Object> dslConfig, Map<String, Object> widget) {
+
+        Map<String, Map<String, Object>> columns = saidOfColumns(widget);
+        if (columns.isEmpty()) return dslConfig;
 
         Map<String, Object> out = new LinkedHashMap<>(dslConfig);
 
-        // A column list the author wrote is their own choice of what the table shows, so the
-        // formats go onto the columns they listed (headed by their `label`) and no column is added.
-        if (out.get("columns") instanceof List<?> columns && !columns.isEmpty()) {
-            out.put("columns", formatted(columns, settled, false));
+        // A column list the author wrote is their own choice of what the table shows: the columns they listed (headed by
+        // their `label`) get their settings and no column is added.
+        if (out.get("columns") instanceof List<?> listed && !listed.isEmpty()) {
+            out.put("columns", listed.stream()
+                .map(column -> withSaid(asMap(column), columns.get(str(asMap(column), "field")), "label")).toList());
             return out;
         }
 
-        // With no list, Tabulator makes the columns from the data and reads the per-field
-        // definitions in its options - which it takes keyed by field as well as listed, each in
-        // Tabulator's own words (headed by `title`).
-        Map<String, Object> tabulatorSettings = new LinkedHashMap<>(asMap(out.get("options")));
-        out.put("options", tabulatorSettings);
-        Object definitions = tabulatorSettings.get("autoColumnsDefinitions");
-        if (definitions instanceof Map<?, ?> byField) {
-            Map<String, Object> merged = new LinkedHashMap<>();
-            asMap(byField).forEach((field, definition) ->
-                merged.put(field, withFormat(asMap(definition), settled.get(field), "title")));
-            settled.forEach((field, settings) -> {
-                if (merged.containsKey(field)) return;
-                Map<String, Object> settledDefinition = settledDefinition(settings);
-                if (settledDefinition != null) merged.put(field, settledDefinition);
-            });
-            tabulatorSettings.put("autoColumnsDefinitions", merged);
-            return out;
+        // With no list, Tabulator makes the columns from the data and reads what is known of each in its options, listed or
+        // keyed by field, each in Tabulator's own words (headed by `title`).
+        Map<String, Object> settings = new LinkedHashMap<>(asMap(out.get("options")));
+        if (settings.get("autoColumnsDefinitions") instanceof Map<?, ?> given) {
+            Map<String, Object> byField = new LinkedHashMap<>();
+            asMap(given).forEach((field, definition) ->
+                byField.put(field, withSaid(asMap(definition), columns.get(field), "title")));
+            columns.forEach((field, said) -> byField.computeIfAbsent(field, f -> withSaid(Map.of(), said, "title")));
+            settings.put("autoColumnsDefinitions", byField);
+        } else {
+            List<Object> listed = new ArrayList<>();
+            Map<String, Map<String, Object>> unlisted = new LinkedHashMap<>(columns);
+            if (settings.get("autoColumnsDefinitions") instanceof List<?> given)
+                for (Object definition : given)
+                    listed.add(withSaid(asMap(definition), unlisted.remove(str(asMap(definition), "field")), "title"));
+            unlisted.forEach((field, said) -> listed.add(withSaid(Map.of("field", field), said, "title")));
+            settings.put("autoColumnsDefinitions", listed);
         }
-        List<?> listed = definitions instanceof List<?> l ? l : List.of();
-        List<Object> withFormats = formatted(listed, settled, true);
-        if (!withFormats.isEmpty()) tabulatorSettings.put("autoColumnsDefinitions", withFormats);
-        if (tabulatorSettings.isEmpty()) out.remove("options");
+        out.put("options", settings);
         return out;
     }
 
-    /**
-     * The definitions, each with the format of the column it is for - and, when {@code addMissing}
-     * is set, one more for every settled column none of them names yet. The DSL's own columns are
-     * headed by {@code label}; Tabulator's auto-column definitions ({@code addMissing}) by its
-     * {@code title}.
-     */
-    private static List<Object> formatted(List<?> definitions,
-            Map<String, Map<String, Object>> settled, boolean addMissing) {
-
-        List<Object> out = new ArrayList<>();
-        Set<String> named = new LinkedHashSet<>();
-        for (Object definition : definitions) {
-            Map<String, Object> entry = asMap(definition);
-            String field = Objects.toString(entry.get("field"), "");
-            named.add(field);
-            out.add(withFormat(entry, settled.get(field), addMissing ? "title" : "label"));
-        }
-        if (!addMissing) return out;
-        for (Map.Entry<String, Map<String, Object>> column : settled.entrySet()) {
-            if (named.contains(column.getKey())) continue;
-            Map<String, Object> settledDefinition = settledDefinition(column.getValue());
-            if (settledDefinition == null) continue;
-            Map<String, Object> entry = new LinkedHashMap<>();
-            entry.put("field", column.getKey());
-            entry.putAll(settledDefinition);
-            out.add(entry);
-        }
-        return out;
-    }
-
-    /**
-     * One definition, with its column's format - unless it already carries one of its own - and
-     * its column's title: the label the author typed in the column's gear is the one the canvas
-     * shows over the title of the Display tab, so it is the one the published table shows.
-     */
-    private static Map<String, Object> withFormat(Map<String, Object> definition,
-            Map<String, Object> settings, String titleKey) {
-
-        if (settings == null) return definition;
-        Map<String, Object> format = definition.containsKey("formatter") ? null : tabulatorFormat(settings);
-        String title = columnTitle(settings);
-        if (format == null && title == null) return definition;
+    /** One column of a table with what is said of it, which wins over what the DSL says, as it does on the Canvas. */
+    private static Map<String, Object> withSaid(Map<String, Object> definition, Map<String, Object> said, String titleKey) {
+        if (said == null) return definition;
         Map<String, Object> out = new LinkedHashMap<>(definition);
-        if (format != null) format.forEach(out::putIfAbsent);
-        if (title != null) out.put(titleKey, title);
-        return out;
-    }
-
-    /** What the canvas settled for a column that has no definition yet: its title and its format. */
-    private static Map<String, Object> settledDefinition(Map<String, Object> settings) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        Map<String, Object> format = tabulatorFormat(settings);
-        if (format != null) out.putAll(format);
-        String title = columnTitle(settings);
-        if (title != null) out.put("title", title);
-        return out.isEmpty() ? null : out;
-    }
-
-    /** The label typed in the column's gear, or {@code null} when there is none. */
-    private static String columnTitle(Map<String, Object> settings) {
-        String title = Objects.toString(settings.get("columnTitle"), "").trim();
-        return title.isEmpty() ? null : title;
-    }
-
-    /**
-     * One column's format as Tabulator says it: {@code money} for money and for a plain number,
-     * and {@code percent} for a share - which Tabulator has no formatter of its own for and
-     * {@code <rb-tabulator>} adds, so that a published table says a percent the one way the whole
-     * page says it. A column the cube declares nothing about is left to the table.
-     */
-    private static Map<String, Object> tabulatorFormat(Map<String, Object> settings) {
-
-        String style = Objects.toString(settings.get("numberStyle"), "");
-        Integer decimals = settings.get("decimals") instanceof Number n ? n.intValue() : null;
-        Map<String, Object> params = new LinkedHashMap<>();
-        Map<String, Object> format = new LinkedHashMap<>();
-
-        switch (style) {
-            case "currency" -> {
-                params.put("symbol", currencySymbol(Objects.toString(settings.get("currency"), "")));
-                params.put("thousand", ",");
-                params.put("decimal", ".");
-                params.put("precision", decimals != null ? (Object) decimals : (Object) 2);
-                format.put("formatter", "money");
-                format.put("formatterParams", params);
-            }
-            case "decimal" -> {
-                params.put("symbol", "");
-                params.put("thousand", ",");
-                params.put("decimal", ".");
-                // `false` is Tabulator's "do not round": the thousands are marked and the number
-                // is otherwise left as it came back, so a count reads 14,438 and a rate keeps the
-                // decimals it was computed to. A column given a number of decimals gets that.
-                params.put("precision", decimals != null ? (Object) decimals : (Object) Boolean.FALSE);
-                format.put("formatter", "money");
-                format.put("formatterParams", params);
-            }
-            case "percent" -> format.put("formatter", "percent");
-            default -> {
-                return null;
-            }
-        }
-        // A number lines up on the right, as it does in the canvas the author built this in.
-        format.put("hozAlign", "right");
-        format.put("headerHozAlign", "right");
-        return format;
-    }
-
-    /**
-     * The sign a currency is written with, or its code when it has none of its own. A column
-     * settled as money that names no currency is read in the one the canvas falls back to.
-     */
-    private static String currencySymbol(String code) {
-        String iso = code.isBlank() ? "USD" : code;
-        try {
-            return Currency.getInstance(iso).getSymbol(Locale.US);
-        } catch (IllegalArgumentException notACurrency) {
-            return iso;
-        }
-    }
-
-    /** What the canvas settled this widget's columns to be, by column name. */
-    private static Map<String, Map<String, Object>> settledColumns(Map<String, Object> displayConfig) {
-        Map<String, Map<String, Object>> out = new LinkedHashMap<>();
-        asMap(displayConfig.get("columnSettings")).forEach((field, settings) ->
-            out.put(field, asMap(settings)));
+        said.forEach((key, value) -> out.put(COLUMN_TITLE.equals(key) ? titleKey : key, value));
         return out;
     }
 
@@ -797,107 +667,19 @@ public class DashboardFileGenerator {
     // ── Value Config (JSON) ──────────────────────────────────────────────────
 
     /**
-     * What rb-value reads of its own ({@code ValueOptions}): the field and the format. The label,
-     * prefix and suffix are the published card's, around the component ({@link #widgetHtml}).
+     * What rb-value reads ({@code ValueOptions}): the field, how its number is written and what stands
+     * around it. The label is the published card's, above the component ({@link #widgetHtml}).
      */
     private static String generateValueConfig(List<Map<String, Object>> values) throws Exception {
-        if (values.isEmpty()) return "";
-        Map<String, Object> out = new LinkedHashMap<>();
-        for (Map<String, Object> w : values) {
-            Map<String, Object> cfg = displayConfig(w);
-            Map<String, Object> entry = new LinkedHashMap<>();
-            // The field is resolved (visual-mode SQL alias derivation): copied raw it would name
-            // the source column (`net_pnl`) instead of the alias the script returns (`net_pnl_max`).
-            String resolvedField = resolveValueField(w, cfg);
-            if (!resolvedField.isEmpty()) entry.put("field", resolvedField);
-            String format = strOr(cfg, "format", "");
-            if (!format.isEmpty()) entry.put("format", format);
-            out.put(componentId(w), entry);
-        }
-        return PRETTY_JSON.writeValueAsString(out) + "\n";
-    }
-
-    /**
-     * Resolve the SQL alias for a value widget's chosen field. The displayConfig's
-     * `field` is the source-table column name (e.g. `net_pnl`); the actual
-     * SQL the script generates aliases the aggregate (e.g. `MAX(net_pnl) AS net_pnl_max`).
-     * The published `<rb-value field="...">` must reference the alias, not the source.
-     *
-     * Visual mode: derive from the visualQuery's summarize. Formula matches
-     * sql-builder.ts:154 — `{field}_{aggregation}` (lowercase), or `count` for COUNT(*).
-     * The field may name the source column or the alias itself (the Canvas's value picker stores
-     * the alias, `qty_sum`). If it matches no summarize entry, fall back to first summarize alias.
-     *
-     * SQL mode: returns empty — rb-value falls back to the first result column,
-     * which is the right thing for the typical value widget (one summary column).
-     */
-    @SuppressWarnings("unchecked")
-    private static String resolveValueField(Map<String, Object> widget, Map<String, Object> dc) {
-        String chosen = strOr(dc, "field", "");
-        Object dsObj = widget.get("dataSource");
-        if (!(dsObj instanceof Map<?, ?> ds)) return chosen;
-        String mode = strOr((Map<String, Object>) ds, "mode", "");
-        if (!"visual".equals(mode) && !mode.isEmpty()) return ""; // SQL/AI-SQL — let rb-value pick first column
-
-        Object vqObj = ((Map<String, Object>) ds).get("visualQuery");
-        if (!(vqObj instanceof Map<?, ?> vq)) return chosen;
-        Object summObj = ((Map<String, Object>) vq).get("summarize");
-        if (!(summObj instanceof List<?> summList) || summList.isEmpty()) return chosen;
-
-        // Build alias from first matching summarize entry (or first entry if no match).
-        String firstAlias = null;
-        for (Object e : summList) {
-            if (!(e instanceof Map<?, ?> agg)) continue;
-            String field = strOr((Map<String, Object>) agg, "field", "");
-            String aggregation = strOr((Map<String, Object>) agg, "aggregation", "").toLowerCase();
-            if (field.isEmpty() || aggregation.isEmpty()) continue;
-            String alias = ("*".equals(field) && "count".equals(aggregation))
-                ? "count"
-                : field + "_" + aggregation;
-            if (firstAlias == null) firstAlias = alias;
-            if (field.equals(chosen) || alias.equals(chosen)) return alias;
-        }
-        return firstAlias != null ? firstAlias : chosen;
-    }
-
-    /**
-     * Resolve a chart's series-breakout column. The Display tab's `xFields[1]` is
-     * the explicit pick; when missing, fall back to the first non-X column in
-     * `visualQuery.groupBy`. Mirrors ChartWidget.tsx:404 (`userSeriesField ?? groupByCols[1]`)
-     * so the published chart renders the same N-line breakout the live editor shows.
-     */
-    @SuppressWarnings("unchecked")
-    private static String resolveChartSeriesField(Map<String, Object> widget, String xField) {
-        Object dsObj = widget.get("dataSource");
-        if (!(dsObj instanceof Map<?, ?> ds)) return "";
-        Object vqObj = ((Map<String, Object>) ds).get("visualQuery");
-        if (!(vqObj instanceof Map<?, ?> vq)) return "";
-        Object gbObj = ((Map<String, Object>) vq).get("groupBy");
-        if (!(gbObj instanceof List<?> gb)) return "";
-        for (Object col : gb) {
-            if (col instanceof String s && !s.isEmpty() && !s.equals(xField)) return s;
-        }
-        return "";
+        return generateJsonSidecar(values, "field", "format", "currency", "decimals", "compact", "prefix", "suffix");
     }
 
     // ── Gauge Config (JSON) ───────────────────────────────────────────────────
 
     /**
-     * Translate the canvas-side gauge displayConfig (prefixed keys: gaugeFormat,
-     * gaugeBands, gaugeBandsReverse) into the wire shape the rb-gauge web component
-     * consumes (unprefixed: format, bands). Reading gauge config via the generic
-     * sidecar would silently drop these fields because of the prefix mismatch —
-     * see Plan: "Fix canvas-vs-published drift on Gauge + Value + Chart widgets".
-     *
-     * <p>Mirrors the canvas-side resolution in
-     * {@code asbl/.../components/explore-data/widgets/GaugeWidget.tsx}:
-     * <ul>
-     *   <li>{@code gaugeBandsReverse: true} → swap colors (keep thresholds), so
-     *       "Higher = worse" risk metrics render green-on-left / red-on-right.</li>
-     *   <li>{@code gaugeFormat} unset → default to {@code "currency"} when the
-     *       picked field name matches the currency heuristic, else {@code "number"}.
-     *       Mirrors the value widget's auto-detect at {@link #widgetHtml}.</li>
-     * </ul>
+     * The gauge's sidecar ({@code GaugeOptions}): its settings by the names {@code <rb-gauge>} knows, its bands with
+     * the colors turned around and the limits left where they are when higher is worse, as
+     * {@code components/explore-data/widgets/GaugeWidget.tsx} hands them over.
      */
     private static String generateGaugeConfig(List<Map<String, Object>> widgets) throws Exception {
         if (widgets.isEmpty()) return "";
@@ -913,12 +695,7 @@ public class DashboardFileGenerator {
             String label = strOr(cfg, "label", "");
             if (!label.isEmpty()) entry.put("label", label);
 
-            // Format: explicit gaugeFormat wins; else auto-detect currency from field name.
-            String format = strOr(cfg, "gaugeFormat", "");
-            if (format.isEmpty() && !field.isEmpty()) {
-                format = isCurrencyFieldName(field) ? "currency" : "number";
-            }
-            if (!format.isEmpty()) entry.put("format", format);
+            forward(cfg, entry, "format", "currency", "decimals", "compact");
 
             // Bands: pass-through, with optional color swap when "Higher = worse" is on.
             Object bandsObj = cfg.get("gaugeBands");
@@ -951,10 +728,8 @@ public class DashboardFileGenerator {
     // ── Generic JSON Sidecar ──────────────────────────────────────────────────
 
     /**
-     * The detail tile's sidecar: beside the columns it hides and the row it opens on, what its
-     * columns were settled to be (W4.2), in the shape {@code <rb-detail>} reads formats in. Same
-     * reason as the table's: the canvas formats with a function, and a function cannot be
-     * published.
+     * The detail tile's sidecar: the columns it hides, the row it opens on, and what is said of its columns
+     * ({@link #saidOfColumns}): their titles and how their cells are written.
      */
     private static String generateDetailConfig(List<Map<String, Object>> details) throws Exception {
         if (details.isEmpty()) return "";
@@ -962,51 +737,35 @@ public class DashboardFileGenerator {
         for (Map<String, Object> w : details) {
             Map<String, Object> cfg = displayConfig(w);
             Map<String, Object> entry = new LinkedHashMap<>();
-            for (String key : List.of("hiddenColumns", "rowIndex")) {
-                Object v = cfg.get(key);
-                if (v != null && !v.toString().isEmpty()) entry.put(key, v);
-            }
+            forward(cfg, entry, "hiddenColumns", "rowIndex", "currency");
             Map<String, Object> formats = new LinkedHashMap<>();
-            settledColumns(cfg).forEach((field, settings) -> {
-                Map<String, Object> spec = detailFormat(settings);
-                if (spec != null) formats.put(field, spec);
+            Map<String, Object> titles = new LinkedHashMap<>();
+            saidOfColumns(w).forEach((field, said) -> {
+                Object title = said.remove(COLUMN_TITLE);
+                if (title != null) titles.put(field, title);
+                if (!said.isEmpty()) formats.put(field, said);
             });
             if (!formats.isEmpty()) entry.put("columnFormats", formats);
+            if (!titles.isEmpty()) entry.put("columnTitles", titles);
             out.put(componentId(w), entry);
         }
         return PRETTY_JSON.writeValueAsString(out) + "\n";
     }
 
-    /** One column's format in the shape {@code <rb-detail>} takes: its kind, and what that kind
-     *  needs to be written. */
-    private static Map<String, Object> detailFormat(Map<String, Object> settings) {
-        Map<String, Object> spec = new LinkedHashMap<>();
-        switch (Objects.toString(settings.get("numberStyle"), "")) {
-            case "currency" -> {
-                spec.put("kind", "currency");
-                String code = Objects.toString(settings.get("currency"), "");
-                spec.put("currency", code.isBlank() ? "USD" : code);
-            }
-            case "percent" -> spec.put("kind", "percentage");
-            case "decimal" -> spec.put("kind", "number");
-            default -> {
-                return null;
-            }
+    /** The settings of these names that say something, as they are. */
+    private static void forward(Map<String, Object> settings, Map<String, Object> entry, String... keys) {
+        for (String key : keys) {
+            Object value = settings.get(key);
+            if (value != null && !value.toString().isEmpty()) entry.put(key, value);
         }
-        if (settings.get("decimals") instanceof Number n) spec.put("decimals", n.intValue());
-        return spec;
     }
 
     private static String generateJsonSidecar(List<Map<String, Object>> widgets, String... forwardKeys) throws Exception {
         if (widgets.isEmpty()) return "";
         Map<String, Object> out = new LinkedHashMap<>();
         for (Map<String, Object> w : widgets) {
-            Map<String, Object> cfg = displayConfig(w);
             Map<String, Object> entry = new LinkedHashMap<>();
-            for (String k : forwardKeys) {
-                Object v = cfg.get(k);
-                if (v != null && !v.toString().isEmpty()) entry.put(k, v);
-            }
+            forward(displayConfig(w), entry, forwardKeys);
             out.put(componentId(w), entry);
         }
         return PRETTY_JSON.writeValueAsString(out) + "\n";
@@ -1104,12 +863,6 @@ public class DashboardFileGenerator {
         return def;
     }
 
-    private static boolean isCurrencyFieldName(String f) {
-        String lower = f.toLowerCase();
-        return lower.matches(".*(revenue|price|amount|freight|total|cost|salary|" +
-                             "fee|balance|earnings|income|budget|expense|payment|value).*");
-    }
-
     private static Map<String, Object> displayConfig(Map<String, Object> widget) {
         Object dc = widget.get("displayConfig");
         return dc instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
@@ -1158,10 +911,10 @@ public class DashboardFileGenerator {
         if (!(source.get("rowsFields") instanceof List<?> fields) || fields.isEmpty())
             return "";
         String names = fields.stream().map(String::valueOf).collect(Collectors.joining(","));
-        return " drill-fields=\"" + escapeHtmlAttr(names) + "\"";
+        return " drill-fields=\"" + escapeHtml(names) + "\"";
     }
 
-    private static String escapeHtmlAttr(String s) {
+    private static String escapeHtml(String s) {
         return s.replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")

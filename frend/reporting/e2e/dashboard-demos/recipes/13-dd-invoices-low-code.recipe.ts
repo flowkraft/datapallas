@@ -99,6 +99,8 @@ WHERE date_trunc('month', i.issue_date) = date_trunc('month', (SELECT a.as_of FR
         field: 'billed_this_month',
         label: 'Billed this month',
         format: 'currency',
+        currency: 'EUR',
+        decimals: 0,
       },
       shot: {
         title: 'Set up billed this month',
@@ -140,6 +142,8 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
         field: 'collected_this_month',
         label: 'Collected this month',
         format: 'currency',
+        currency: 'EUR',
+        decimals: 0,
       },
       shot: {
         title: 'Set up collected this month',
@@ -169,7 +173,7 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'OpenAmount', label: 'Open amount', format: 'currency' },
+      config: { field: 'OpenAmount', label: 'Open amount', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up open amount',
         caption: 'On the **Display** tab, set the value\'s fields, label and format.',
@@ -201,7 +205,7 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'OverdueAmount', label: 'Overdue amount', format: 'currency' },
+      config: { field: 'OverdueAmount', label: 'Overdue amount', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up overdue amount',
         caption: 'On the **Display** tab, set the value\'s fields, label and format.',
@@ -249,6 +253,7 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
       config: {
         dslConfig: {
           type: 'bar',
+          currency: 'EUR',
           data: {
             labelField: 'IssuedAt',
             seriesField: 'Status',
@@ -364,6 +369,7 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
       config: {
         dslConfig: {
           type: 'row',
+          currency: 'EUR',
           data: { labelField: 'Customer', datasets: [{ field: 'Billed', label: 'Billed' }] },
           options: {
             plugins: {
@@ -420,6 +426,7 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
       config: {
         widgetTitle: 'Invoices',
         dslConfig: {
+          currency: 'EUR',
           options: {
             layout: 'fitColumns',
             autoColumns: true,

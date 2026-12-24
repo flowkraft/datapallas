@@ -103,6 +103,7 @@
   import { normalizeStateToUsps } from "./map/state-lookup";
   import { findLatitudeColumn, findLongitudeColumn } from "../shared/map-column-names";
   import { rbClient } from '../shared/rb-client';
+  import { writeNumber } from '../shared/number-format';
 
   // ============================================================================
   // Hybrid Mode Props — when reportId is provided, component self-fetches.
@@ -663,10 +664,7 @@
   }
 
   function formatNumber(n: number): string {
-    if (!Number.isFinite(n)) return "—";
-    if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(1) + "M";
-    if (Math.abs(n) >= 1e3) return (n / 1e3).toFixed(1) + "K";
-    return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    return Number.isFinite(n) ? writeNumber(n, { compact: true }) : "—";
   }
 
   function escapeHtml(s: string): string {

@@ -249,12 +249,14 @@ LIMIT \${topN}`,
       config: {
         dslConfig: {
           type: 'row',
+          currency: 'EUR',
           data: { labelField: 'product', datasets: [{ field: 'gross_margin', label: 'Gross margin' }] },
           options: { plugins: { title: { display: true, text: 'Top by gross margin' } } },
         },
       },
       dsl: `chart {
   type 'row'
+  currency 'EUR'
   data {
     labelField 'product'
     datasets {
@@ -320,12 +322,14 @@ LIMIT \${topN}`,
       config: {
         dslConfig: {
           type: 'row',
+          currency: 'EUR',
           data: { labelField: 'product', datasets: [{ field: 'gross_margin', label: 'Gross margin' }] },
           options: { plugins: { title: { display: true, text: 'Bottom by gross margin' } } },
         },
       },
       dsl: `chart {
   type 'row'
+  currency 'EUR'
   data {
     labelField 'product'
     datasets {
@@ -382,6 +386,7 @@ LIMIT \${topN}`,
       config: {
         widgetTitle: 'All products',
         dslConfig: {
+          currency: 'EUR',
           options: {
             layout: 'fitColumns',
             autoColumns: true,

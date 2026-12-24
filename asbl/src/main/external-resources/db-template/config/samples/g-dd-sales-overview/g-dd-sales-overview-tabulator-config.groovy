@@ -1,4 +1,5 @@
 tabulator('tabulator_dd02-table-top-products') {
+  currency 'EUR'
   options {
     layout 'fitColumns'
     autoColumns true

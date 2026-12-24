@@ -6,8 +6,8 @@
  */
 
 import { formatPercent, stackPercentOn } from './stack-percent.ts';
-import { chartNumberFormatOf } from './chart-number-format.ts';
-import { formatMeasure } from './cube-format.ts';
+import { numberFormatOf } from './number-settings.ts';
+import { writeNumber } from './number-format.ts';
 
 export const VALUE_LABELS_PLUGIN_ID = 'rbValueLabels';
 
@@ -22,15 +22,13 @@ export function valueOf(raw: unknown, horizontal = false): number | null {
   return null;
 }
 
-/** How a label reads: grouped, at most two decimals. */
-export function formatValueLabel(value: number): string {
-  return value.toLocaleString('en-US', { maximumFractionDigits: 2 });
-}
-
 /** Whether a chart's options ask for labels. */
 export function valueLabelsOn(options: unknown): boolean {
   return (options as { display?: unknown } | undefined)?.display === true;
 }
+
+/** A dataset drawn invisible (what the bars of a waterfall stand on) has nothing to say. */
+export const isUnseen = (dataset: any): boolean => dataset?.backgroundColor === 'rgba(0,0,0,0)';
 
 const PIE_TYPES = new Set(['pie', 'doughnut', 'polarArea']);
 
@@ -75,23 +73,20 @@ export const valueLabelsPlugin = {
     const stacked = !!(scales.x?.stacked || scales.y?.stacked);
     // A 100% stacked chart (#25) holds shares: its labels say so.
     const percent = stackPercentOn(chart.config?.options);
-    // A chart written in a number format (#26) writes its labels in it too.
-    const format = chartNumberFormatOf(chart.config?.options);
     const written: string[] = [];
     ctx.save();
     ctx.font = '11px system-ui, sans-serif';
     ctx.fillStyle = (chart.options?.color as string) || '#666';
     (chart.data?.datasets || []).forEach((dataset: any, i: number) => {
       if (!chart.isDatasetVisible(i)) return;
-      // A dataset drawn invisible (a waterfall's floor) has nothing to say.
-      if (dataset.backgroundColor === 'rgba(0,0,0,0)') return;
+      if (isUnseen(dataset)) return;
       const meta = chart.getDatasetMeta(i);
       const elementType = PIE_TYPES.has(meta.type) ? meta.type : meta.type === 'bar' ? 'bar' : 'point';
       (meta.data || []).forEach((el: any, j: number) => {
         const value = valueOf(dataset.data?.[j], horizontal);
         if (value === null || !el || el.skip) return;
         const at = labelPlacement(elementType, el, horizontal, stacked);
-        const text = percent ? formatPercent(value) : format ? formatMeasure(value, format) : formatValueLabel(value);
+        const text = percent ? formatPercent(value) : writeNumber(value, numberFormatOf(dataset));
         ctx.textAlign = at.align;
         ctx.textBaseline = at.baseline;
         ctx.fillText(text, at.x, at.y);

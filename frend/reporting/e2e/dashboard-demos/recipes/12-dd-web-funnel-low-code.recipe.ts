@@ -147,7 +147,7 @@ WHERE true
         min: 0,
         max: 0.08,
         label: 'Conversion rate',
-        gaugeFormat: 'percent',
+        format: 'percent',
         gaugeBands: [
           { to: 0.03, color: '#ef8c8c' },
           { to: 0.05, color: '#f9d45c' },

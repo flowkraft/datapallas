@@ -27,8 +27,10 @@
 <script lang="ts">
   import { onMount, onDestroy, tick, createEventDispatcher } from 'svelte';
   import { reportQuery } from '../shared/report-query';
-  import { formatMeasure } from '../shared/cube-format';
-  import { kpiNumber, NO_VALUE } from '../shared/kpi-format';
+  import { NO_VALUE } from '../shared/kpi-format';
+  import { writeDate } from '../shared/cell-format';
+  import { formatOfColumn, writeNumber, type NumberFormat } from '../shared/number-format';
+  import { numberSettings } from '../shared/number-settings';
   import { rbClient } from '../shared/rb-client';
 
   const dispatch = createEventDispatcher();
@@ -49,7 +51,7 @@
   //   Used in: dashboards / saved report viewers where the value is bound to a
   //   stored report id.
   //
-  // Both modes converge at displayValue = formatValue(rawValue, format).
+  // Both modes converge at one line: written(rawValue, how).
   // ============================================================================
 
   // ============================================================================
@@ -63,19 +65,20 @@
   const client = () => rbClient(apiBaseUrl, embedToken);
   export let componentId: string = '';
   export let field: string = '';
-  export let format: string = '';         // 'currency', 'number', 'percent', 'date', or ''
+  /** `number`, `currency`, `percent` (0.34 is 34%), `percent100` (34 is 34%), `raw` or `date`; without one, what the field's name says. */
+  export let format: string = '';
+  /** Which currency the `currency` format is in, as an ISO code. */
+  export let currency: string = '';
+  /** How many decimals; without it a currency has its cents and any other number at most two. */
+  export let decimals: number | string | undefined = undefined;
+  /** 1.2K for 1,234. */
+  export let compact: boolean | string | undefined = undefined;
   /**
-   * What goes immediately before and after the formatted value, as the author typed it -
-   * a currency sign the format does not cover, a unit, a percent sign. Both are shown
-   * verbatim, spaces included, so `prefix="EUR "` keeps its space.
+   * What goes immediately before and after the formatted value, as the author typed it, spaces
+   * included, so `prefix="EUR "` keeps its space.
    */
   export let prefix: string = '';
   export let suffix: string = '';
-  /**
-   * Which currency the `currency` format is in, as an ISO code. A cube declares it once
-   * (`currency 'EUR'`) and passes it here; every other host keeps the dollars it had.
-   */
-  export let currency: string = 'USD';
   export let reportParams: Record<string, string> = {};
   export let testMode: boolean = false;
 
@@ -86,54 +89,30 @@
 
   // Internal state
   let container: HTMLSpanElement;
-  let displayValue: string = '';
+  let rawValue: unknown = undefined;
   let loading = true;
   let error: string | null = null;
 
-  function formatValue(raw: any, fmt: string, currencyCode: string = 'USD'): string {
-    if (raw === null || raw === undefined) return '';
-    const str = String(raw);
+  /** What the value's own configuration says; an attribute or a prop of the element wins over it. */
+  let own: NumberFormat & { field?: string } = {};
+  /** The column the value is read from. */
+  let resolvedField = '';
 
-    switch (fmt) {
-      case 'currency': {
-        const num = parseFloat(str.replace(/[^0-9.\-]/g, ''));
-        if (isNaN(num)) return str;
-        // Use Intl currency style so negative values render as "-$5,234,567"
-        // (sign outside the symbol — trader convention) instead of "$-5,234,567".
-        return num.toLocaleString('en-US', {
-          style: 'currency',
-          currency: currencyCode || 'USD',
-          minimumFractionDigits: 0,
-          maximumFractionDigits: 0,
-        });
-      }
-      case 'number': {
-        const num = parseFloat(str.replace(/[^0-9.\-]/g, ''));
-        if (isNaN(num)) return str;
-        return kpiNumber(num, 'en-US');
-      }
-      case 'percent': {
-        const num = parseFloat(str.replace(/[^0-9.\-]/g, ''));
-        if (isNaN(num)) return str;
-        // Use 1-2 decimals (not Math.round) so small values like 0.0811 show
-        // as -8.11% instead of -8%. Drawdowns / returns / rates routinely live
-        // in the sub-1% range where rounding to integer destroys signal.
-        return (num * 100).toLocaleString('en-US', {
-          minimumFractionDigits: 1,
-          maximumFractionDigits: 2,
-        }) + '%';
-      }
-      case 'compact':
-        // 1.2K (#27), the page's one compact rule (`formatMeasure`).
-        return formatMeasure(raw, 'compact');
-      case 'date': {
-        const d = new Date(str);
-        if (isNaN(d.getTime())) return str;
-        return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-      }
-      default:
-        return str;
-    }
+  $: how = numberSettings({ format, currency, decimals, compact, prefix, suffix }, own);
+  $: displayValue = written(rawValue, how, resolvedField);
+
+  function written(value: unknown, as: NumberFormat, name: string): string {
+    if (value === null || value === undefined || value === '') return '';
+    if (as.format === 'date') return (as.prefix ?? '') + writeDate(value) + (as.suffix ?? '');
+    if (as.format) return writeNumber(value, as);
+    // Text without a format stays text: "007" is no 7.
+    return writeNumber(value, { ...as, ...(typeof value === 'number' ? formatOfColumn(name, [value]) : { format: 'raw' }) });
+  }
+
+  /** The value to show: the field's, or the first column's, in the first row. */
+  function takeValue(rows: Record<string, any>[]) {
+    resolvedField = field || own.field || Object.keys(rows[0] ?? {})[0] || '';
+    rawValue = rows[0]?.[resolvedField];
   }
 
   async function fetchAndDisplay() {
@@ -143,11 +122,8 @@
     error = null;
 
     try {
-      // The value's field and format, as its author wrote them (a host's attribute wins).
       const config: any = await client().config(reportId);
-      const own = (componentId && config?.namedValueOptions?.[componentId]) || config?.valueOptions || {};
-      if (!field && typeof own.field === 'string') field = own.field;
-      if (!format && typeof own.format === 'string') format = own.format;
+      own = (componentId && config?.namedValueOptions?.[componentId]) || config?.valueOptions || {};
       const dataQueryParams = reportQuery(reportParams);
       if (testMode) dataQueryParams.set('testMode', 'true');
       if (componentId) dataQueryParams.set('componentId', componentId);
@@ -155,30 +131,13 @@
       const rows = Array.isArray(dataResult) ? dataResult : (dataResult?.data || []);
       // Said the way every other data widget says it: a dashboard shows its words for no rows (#30).
       dispatch('dataFetched', { data: rows });
-
-      const resolvedField = field || (rows.length > 0 ? Object.keys(rows[0])[0] : '');
-      if (resolvedField && rows.length > 0 && resolvedField in rows[0]) {
-        displayValue = formatValue(rows[0][resolvedField], format, currency);
-      } else {
-        displayValue = '';
-      }
+      takeValue(rows);
     } catch (err: any) {
       error = err.message || 'Failed to load value';
       console.error('[rb-value] fetch error:', err);
       dispatch('fetchError', { message: error });
     } finally {
       loading = false;
-    }
-  }
-
-  /** Extract the value from a data array (Mode 1 — Data Push) */
-  function extractValueFromData(rows: Record<string, any>[]) {
-    const resolvedField = field || (rows.length > 0 ? Object.keys(rows[0])[0] : '');
-    if (!resolvedField) { displayValue = ''; return; }
-    if (rows.length > 0 && resolvedField in rows[0]) {
-      displayValue = formatValue(rows[0][resolvedField], format, currency);
-    } else {
-      displayValue = '';
     }
   }
 
@@ -196,7 +155,9 @@
       if (!format) format = hostEl.getAttribute('format') || '';
       if (!prefix) prefix = hostEl.getAttribute('prefix') || '';
       if (!suffix) suffix = hostEl.getAttribute('suffix') || '';
-      if (currency === 'USD') currency = hostEl.getAttribute('currency') || 'USD';
+      if (!currency) currency = hostEl.getAttribute('currency') || '';
+      decimals ??= hostEl.getAttribute('decimals') ?? undefined;
+      compact ??= hostEl.getAttribute('compact') ?? undefined;
       if (!Object.keys(reportParams).length) {
         const rp = hostEl.getAttribute('report-params');
         if (rp) try { reportParams = JSON.parse(rp); } catch(e) {}
@@ -209,7 +170,7 @@
     // MODE 1: Data Push — if data prop is provided, skip all fetching
     // ====================================================================
     if (data && data.length > 0) {
-      extractValueFromData(data);
+      takeValue(data);
       loading = false;
       return;
     }
@@ -246,9 +207,9 @@
     if (_reportRoot) _reportRoot.removeEventListener('submit', _onReportSubmit as EventListener);
   });
 
-  // Reactive: if data prop changes after mount (Mode 1), re-extract the value
+  // Rows pushed after the mount (Mode 1), or another field of them.
   $: if (data && data.length > 0 && field) {
-    extractValueFromData(data);
+    takeValue(data);
     loading = false;
   }
 </script>
@@ -262,7 +223,7 @@
     <!-- No row, or no value in it: a dash says so, where an empty tile read as one still asking. -->
     {NO_VALUE}
   {:else}
-    {prefix}{displayValue}{suffix}
+    {displayValue}
   {/if}
 </span>
 

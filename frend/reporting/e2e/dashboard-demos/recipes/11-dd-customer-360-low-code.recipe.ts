@@ -90,7 +90,7 @@ WHERE c.customer_id = \${customerId}`,
       config: {
         widgetTitle: 'Customer profile',
         columnSettings: {
-          credit_limit: { columnTitle: 'Credit limit' },
+          credit_limit: { columnTitle: 'Credit limit', format: 'currency', currency: 'EUR', decimals: 0 },
           payment_terms_days: { columnTitle: 'Payment terms (days)' },
         },
       },
@@ -138,6 +138,8 @@ WHERE c.customer_id = \${customerId}`,
         field: 'total_amount_sum',
         label: 'Lifetime revenue',
         format: 'currency',
+        currency: 'EUR',
+        decimals: 0,
       },
       shot: {
         title: 'Set up lifetime revenue',
@@ -259,7 +261,7 @@ WHERE cancel_date IS NULL
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'care_plan_mrr', label: 'Care plan MRR', format: 'currency' },
+      config: { field: 'care_plan_mrr', label: 'Care plan MRR', format: 'currency', currency: 'EUR' },
       shot: {
         title: 'Set up care plan mrr',
         caption: 'On the **Display** tab, set the value\'s fields, label and format.',
@@ -304,6 +306,7 @@ ORDER BY 1`,
       config: {
         dslConfig: {
           type: 'combo',
+          currency: 'EUR',
           data: {
             labelField: 'month',
             datasets: [{ field: 'orders', label: 'Orders' }, { field: 'revenue', label: 'Revenue', yAxisID: 'y1' }],
@@ -360,6 +363,7 @@ ORDER BY spend DESC`,
       config: {
         dslConfig: {
           type: 'doughnut',
+          currency: 'EUR',
           data: { labelField: 'category', datasets: [{ field: 'spend', label: 'Spend' }] },
           options: { plugins: { title: { display: true, text: 'Spend by category' } } },
         },
@@ -409,7 +413,7 @@ LIMIT 20`,
     {
       kind: 'displayConfig',
       widget: 'tabulator',
-      config: { widgetTitle: 'Last 20 orders', columnSettings: { total_amount: { columnTitle: 'Total' } } },
+      config: { widgetTitle: 'Last 20 orders', columnSettings: { total_amount: { columnTitle: 'Total' } }, dslConfig: { currency: 'EUR', options: { layout: 'fitColumns', autoColumns: true } } },
       shot: {
         title: 'Set up last 20 orders',
         caption: 'On the **Display** tab, set the table\'s layout, page size and columns.',

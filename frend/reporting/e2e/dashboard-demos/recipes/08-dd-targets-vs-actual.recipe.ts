@@ -264,6 +264,7 @@ ORDER BY 1`,
       config: {
         dslConfig: {
           type: 'combo',
+          currency: 'EUR',
           data: {
             labelField: 'month',
             datasets: [{ field: 'actual', label: 'Actual' }, { field: 'revenue_target', label: 'Target' }],
@@ -273,6 +274,7 @@ ORDER BY 1`,
       },
       dsl: `chart {
   type 'combo'
+  currency 'EUR'
   data {
     labelField 'month'
     datasets {
@@ -346,7 +348,7 @@ WHERE year(t.month) = year(CAST(\${year} AS DATE))
         min: 0,
         max: 1.5,
         label: 'YTD attainment',
-        gaugeFormat: 'percent',
+        format: 'percent',
         gaugeBands: [{ to: 1, color: '#c62828' }, { to: 1.5, color: '#2e7d32' }],
       },
       shot: {

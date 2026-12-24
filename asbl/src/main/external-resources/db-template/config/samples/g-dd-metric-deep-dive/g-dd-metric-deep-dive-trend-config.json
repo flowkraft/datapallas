@@ -3,6 +3,7 @@
     "dateField" : "month",
     "field" : "value",
     "format" : "number",
+    "decimals" : 0,
     "label" : "Per month"
   }
 }

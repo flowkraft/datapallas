@@ -71,13 +71,15 @@
         "displayConfig": {
           "columnSettings": {
             "StockValue": {
-              "numberStyle": "currency",
+              "format": "currency",
               "currency": "EUR"
             }
           },
           "field": "StockValue",
           "_auto_field": true,
           "format": "currency",
+          "currency": "EUR",
+          "decimals": 0,
           "_auto_format": true,
           "userPicked": true,
           "label": "Stock value"
@@ -193,6 +195,8 @@
           "field": "slow_mover_value",
           "_auto_field": true,
           "format": "currency",
+          "currency": "EUR",
+          "decimals": 0,
           "_auto_format": true,
           "userPicked": true,
           "label": "Slow-mover value, no sale in 90 days"
@@ -326,6 +330,7 @@
         "displayConfig": {
           "dslConfig": {
             "type": "row",
+            "currency": "EUR",
             "data": {
               "labelField": "product",
               "datasets": [

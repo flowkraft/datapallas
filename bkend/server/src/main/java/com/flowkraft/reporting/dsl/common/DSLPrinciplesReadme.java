@@ -48,7 +48,8 @@ package com.flowkraft.reporting.dsl.common;
  *       column a thing reads; a second column with a role of its own is {@code <role>Field}, as {@code labelField}),
  *       {@code label} (the name a person sees), {@code description}, {@code type}, {@code control} (the input a
  *       person uses), {@code defaultValue}, {@code required}, {@code min}, {@code max}, {@code format},
- *       {@code height}, {@code values}, {@code aggregation}, {@code table}.</li>
+ *       {@code currency}, {@code decimals}, {@code compact}, {@code height}, {@code values}, {@code aggregation},
+ *       {@code table}.</li>
  *   <li><b>Values as words</b>: {@code type 'date'}, {@code aggregation 'sum'}, dates as {@code '2024-01-01'};
  *       never a Java class, a constructor or a library's display name.</li>
  *   <li><b>A library keeps its own words, in one place.</b> A widget that feeds a library says what it shows in
@@ -341,8 +342,9 @@ public final class DSLPrinciplesReadme {
         //
         // 3. ONE KEYWORD PER SHARED CONCEPT, in every DSL and the JSON options:
         //    field (<role>Field for a second column), label, description, type,
-        //    control, defaultValue, required, min, max, format, height, values,
-        //    aggregation, table (contracts/common/glossary.json, dslKeywords).
+        //    control, defaultValue, required, min, max, format, currency, decimals,
+        //    compact, height, values, aggregation, table
+        //    (contracts/common/glossary.json, dslKeywords).
         //
         // 4. VALUES AS WORDS: type 'date', aggregation 'sum', '2024-01-01';
         //    never a Java class, a constructor or a library's display name.

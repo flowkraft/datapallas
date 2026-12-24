@@ -49,7 +49,7 @@ function check(recipe: Recipe, canvas: Json): void {
   if (wanted.length > 0) {
     if (filters.length !== 1) fail(id, `${wanted.length} filters need exactly one filters step, it has ${filters.length}`);
     else {
-      const said = [...(filters[0].dsl ?? '').matchAll(/parameter\(\s*id:\s*'([^']+)'/g)].map((m) => m[1]);
+      const said = [...(filters[0].dsl ?? '').matchAll(/parameter\('([^']+)'\)/g)].map((m) => m[1]);
       if (!same(said, wanted)) fail(id, `filters say ${JSON.stringify(said)}, the canvas has ${JSON.stringify(wanted)}`);
     }
   }

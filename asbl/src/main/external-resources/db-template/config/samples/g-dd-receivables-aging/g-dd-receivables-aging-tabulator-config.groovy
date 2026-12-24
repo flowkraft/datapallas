@@ -1,4 +1,5 @@
 tabulator('tabulator_dd14-table-overdue-invoices') {
+  currency 'EUR'
   options {
     layout 'fitColumns'
     autoColumns true

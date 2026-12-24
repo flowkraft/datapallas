@@ -65,7 +65,7 @@
           "min": 0,
           "max": 0.08,
           "label": "Conversion rate",
-          "gaugeFormat": "percent",
+          "format": "percent",
           "gaugeBands": [
             {
               "to": 0.03,

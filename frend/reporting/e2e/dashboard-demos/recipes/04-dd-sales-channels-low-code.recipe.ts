@@ -87,6 +87,7 @@ The mobile app has grown from about 14% to about 28% of orders since 2024 while 
       config: {
         dslConfig: {
           type: 'pie',
+          currency: 'EUR',
           data: {
             labelField: 'channel',
             datasets: [{ field: 'total_amount_sum', label: 'Revenue' }],
@@ -148,6 +149,7 @@ The mobile app has grown from about 14% to about 28% of orders since 2024 while 
       config: {
         dslConfig: {
           type: 'bar',
+          currency: 'EUR',
           data: {
             labelField: 'channel',
             datasets: [{ field: 'total_amount_avg', label: 'Average order' }],

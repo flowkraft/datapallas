@@ -41,6 +41,19 @@ public class ChartOptions {
 	 */
 	private String palette;
 
+	/**
+	 * How the chart's numbers are written, on its axes, in its tooltips and in its labels: {@code number},
+	 * {@code currency}, {@code percent} (0.34 is 34%), {@code percent100} (34 is 34%) or {@code raw}. Null is what the
+	 * column of each series says by its name.
+	 */
+	private String format;
+	/** The currency of the {@code currency} format, as an ISO code. */
+	private String currency;
+	/** How many decimals; null is as many as the format needs. */
+	private Integer decimals;
+	/** 1.2K for 1,234. */
+	private Boolean compact;
+
 	private Map<String, ChartOptions> namedOptions = new LinkedHashMap<>(); // Named blocks for aggregator reports
 	/**
 	 * What the parser did not recognise at chart level, each {@code {chart, block, key, level,
@@ -69,6 +82,18 @@ public class ChartOptions {
 
 	public String getPalette() { return palette; }
 	public void setPalette(String palette) { this.palette = palette; }
+
+	public String getFormat() { return format; }
+	public void setFormat(String format) { this.format = format; }
+
+	public String getCurrency() { return currency; }
+	public void setCurrency(String currency) { this.currency = currency; }
+
+	public Integer getDecimals() { return decimals; }
+	public void setDecimals(Integer decimals) { this.decimals = decimals; }
+
+	public Boolean getCompact() { return compact; }
+	public void setCompact(Boolean compact) { this.compact = compact; }
 
 	public Map<String, ChartOptions> getNamedOptions() { return namedOptions; }
 	public void setNamedOptions(Map<String, ChartOptions> namedOptions) { this.namedOptions = namedOptions; }

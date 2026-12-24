@@ -85,7 +85,7 @@ WHERE true
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'stock_value', label: 'Stock value', format: 'currency' },
+      config: { field: 'stock_value', label: 'Stock value', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up stock value',
         caption: 'On the **Display** tab, set the value\'s fields, label and format.',
@@ -177,6 +177,8 @@ WHERE true
         field: 'slow_mover_value',
         label: 'Slow-mover value, no sale in 90 days',
         format: 'currency',
+        currency: 'EUR',
+        decimals: 0,
       },
       shot: {
         title: 'Set up slow mover value',
@@ -309,6 +311,7 @@ LIMIT 10`,
       config: {
         dslConfig: {
           type: 'row',
+          currency: 'EUR',
           data: { labelField: 'product', datasets: [{ field: 'stuck_value', label: 'Value stuck' }] },
           options: {
             plugins: {
@@ -320,6 +323,7 @@ LIMIT 10`,
       },
       dsl: `chart {
   type 'row'
+  currency 'EUR'
   data {
     labelField 'product'
     datasets {

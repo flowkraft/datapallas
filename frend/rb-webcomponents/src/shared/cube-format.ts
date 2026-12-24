@@ -1,17 +1,13 @@
 /**
  * How a cube's numbers and dates are written, in one place (design W4.2).
  *
- * A cube declares what a measure is - `format 'currency'`, `'percent'`, `'number'` - and the cube
- * declares which currency once. Every host that shows a cube's answer reads those declarations
+ * A cube declares what a measure is - a `format` of number-format.ts - and the cube declares which
+ * currency once. Every host that shows a cube's answer reads those declarations
  * through this file: the table's columns, the single value, the chart's ticks and tooltips, the
  * drill modal. That is what makes the same measure read the same everywhere, instead of each
  * component guessing from the column's name.
- *
- * A percent is a fraction, as `rb-value` has always taken it: 0.34 is 34%.
  */
-
-/** What a measure's `format` may say. Anything else is shown as it came back. */
-export type CubeFormat = 'currency' | 'percent' | 'number' | 'compact' | '';
+import { writeNumber } from './number-format.ts';
 
 /**
  * The format a measure is written in: the one its cube declares, and `number` for a measure that
@@ -23,63 +19,11 @@ export function measureFormatOf(declared: unknown): string {
   return format || 'number';
 }
 
-/** The currency a cube uses when it names none. */
-export const DEFAULT_CURRENCY = 'USD';
-
 /** The grains a time dimension can be asked for; `''` is "as is". */
 export type CubeGranularity = 'day' | 'week' | 'month' | 'quarter' | 'year' | '';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** The number in a cell, whatever box the driver put it in, or `null` when there is none. */
-function numberOf(value: unknown): number | null {
-  if (value === null || value === undefined || value === '') return null;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-  // Text a database wrote a number as, with whatever it wrapped it in taken off. Text that holds
-  // no digit at all is not a number: stripping it would leave "" and read as zero, so `N/A` would
-  // come back as $0.00 - a number nobody computed.
-  const text = String(value);
-  if (!/[0-9]/.test(text)) return null;
-  const num = Number(text.replace(/[^0-9.eE+\-]/g, ''));
-  return Number.isFinite(num) ? num : null;
-}
-
-/**
- * One measure's value, as its cube declares it.
- *
- * An empty cell stays empty - a missing prior period is not zero - and a value that is not a
- * number at all is shown as it came, because hiding it would be worse than showing it.
- */
-export function formatMeasure(value: unknown, format: string,
-    currency: string = DEFAULT_CURRENCY): string {
-  if (value === null || value === undefined) return '';
-  const num = numberOf(value);
-  if (num === null) return String(value);
-
-  switch (format) {
-    case 'currency':
-      return num.toLocaleString('en-US', {
-        style: 'currency',
-        currency: currency || DEFAULT_CURRENCY,
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      });
-    case 'percent':
-      // A fraction, not a number of percent: 0.34 is 34%, and 0.0811 is 8.11% rather than 8%.
-      return (num * 100).toLocaleString('en-US', {
-        minimumFractionDigits: 1,
-        maximumFractionDigits: 2,
-      }) + '%';
-    case 'number':
-      return num.toLocaleString('en-US', { maximumFractionDigits: 2 });
-    case 'compact':
-      // 1.2K, 3.5M: a big number read at a glance (#26, #27), one decimal at most.
-      return num.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 });
-    default:
-      return String(value);
-  }
-}
 
 /** The first ten characters of a date, however the driver spelt the rest of it. */
 function dayOf(value: unknown): string {
@@ -131,7 +75,7 @@ export interface CubeColumnFormat {
 export function formatCell(value: unknown, column: CubeColumnFormat | undefined): string {
   if (!column) return value === null || value === undefined ? '' : String(value);
   if (column.granularity !== undefined) return formatTime(value, column.granularity);
-  if (column.format) return formatMeasure(value, column.format, column.currency);
+  if (column.format) return writeNumber(value, column);
   return value === null || value === undefined ? '' : String(value);
 }
 

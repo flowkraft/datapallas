@@ -1,8 +1,12 @@
 {
   "value_overdue_90_plus_plus" : {
-    "format" : "currency"
+    "field" : "overdue_90_plus",
+    "format" : "currency",
+    "currency" : "EUR",
+    "decimals" : 0
   },
   "value_customers_overdue_overdue" : {
+    "field" : "customers_overdue",
     "format" : "number"
   }
 }

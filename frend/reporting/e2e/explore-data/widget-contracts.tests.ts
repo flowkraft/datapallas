@@ -33,6 +33,10 @@ function idsInTheSources(): string[] {
         for (const m of Array.from(src.matchAll(/<(?:ButtonsSetting|SwatchesSetting|ChoiceGrid)\s+id=(?:"([^"]+)"|\{`([^`]+)`\})/g))) {
           out.add(`${(m[1] ?? m[2]).replace(/\$\{[^}]*\}/g, "*")}-*`);
         }
+        // One setting for how numbers are written, with its controls named after the widget (`NumberFormatSetting.tsx`).
+        for (const [, name] of Array.from(src.matchAll(/<NumberFormatSetting name="(\w+)"/g))) {
+          [`select${name}Format`, `select${name}Currency`, `input${name}Decimals`, `chk${name}Compact`].forEach((id) => out.add(id));
+        }
       }
     }
   };

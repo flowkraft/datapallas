@@ -2,13 +2,8 @@
 
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
-import { ColumnSetting, ListSetting, NumberSetting, TextSetting } from "./parts";
-
-const FORMATS = [
-  { value: "number", label: "Number (1,234)" },
-  { value: "currency", label: "Currency ($1,234)" },
-  { value: "percent", label: "Percent (73%)" },
-];
+import { NumberFormatSetting } from "./NumberFormatSetting";
+import { ColumnSetting, NumberSetting, TextSetting } from "./parts";
 
 interface ProgressConfigProps {
   config: WidgetDisplayConfig;
@@ -25,7 +20,7 @@ export function ProgressConfig({ config, facts, onChange }: ProgressConfigProps)
       <NumberSetting id="inputProgressGoal" label="Goal" value={config.goal as number | undefined} placeholder="How much is 100 %?"
         rules={{ above: { value: 0 } }} onChange={(v) => set({ goal: v })} />
       <TextSetting id="inputProgressLabel" label="Label" value={(config.label as string) ?? ""} placeholder={field} onChange={(v) => set({ label: v })} />
-      <ListSetting id="selectProgressFormat" label="Number format" value={(config.format as string) ?? "number"} options={FORMATS} onChange={(v) => set({ format: v })} />
+      <NumberFormatSetting name="Progress" how={config} numbers={facts.rows.map((r) => r[field ?? ""])} onChange={set} />
     </div>
   );
 }

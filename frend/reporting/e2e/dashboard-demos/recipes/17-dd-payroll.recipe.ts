@@ -86,6 +86,8 @@ WHERE true
         field: 'payroll_cost',
         label: 'Payroll cost in the period',
         format: 'currency',
+        currency: 'EUR',
+        decimals: 0,
       },
       shot: {
         title: 'Set up payroll cost',
@@ -131,6 +133,8 @@ WHERE true
         field: 'average_gross_pay',
         label: 'Average gross pay',
         format: 'currency',
+        currency: 'EUR',
+        decimals: 0,
       },
       shot: {
         title: 'Set up average gross pay',
@@ -219,6 +223,7 @@ ORDER BY month, department`,
       config: {
         dslConfig: {
           type: 'bar',
+          currency: 'EUR',
           data: {
             labelField: 'month',
             seriesField: 'department',
@@ -232,6 +237,7 @@ ORDER BY month, department`,
       },
       dsl: `chart {
   type 'bar'
+  currency 'EUR'
   data {
     labelField 'month'
     seriesField 'department'
@@ -324,12 +330,14 @@ ORDER BY ord`,
       config: {
         dslConfig: {
           type: 'doughnut',
+          currency: 'EUR',
           data: { labelField: 'component', datasets: [{ field: 'amount', label: 'Amount' }] },
           options: { plugins: { title: { display: true, text: 'What the cost is made of' } } },
         },
       },
       dsl: `chart {
   type 'doughnut'
+  currency 'EUR'
   data {
     labelField 'component'
     datasets {
@@ -495,13 +503,13 @@ ORDER BY cost_change DESC`,
       widget: 'tabulator',
       config: {
         widgetTitle: 'Cost change by department',
-        dslConfig: { options: { layout: 'fitColumns', autoColumns: true, pagination: false, theme: 'midnight' } },
+        dslConfig: { currency: 'EUR', options: { layout: 'fitColumns', autoColumns: true, pagination: false, theme: 'midnight' } },
         columnSettings: {
           department: { columnTitle: 'Department' },
           people_change: { columnTitle: 'People' },
           cost_change: { columnTitle: 'Cost change' },
-          from_more_people: { columnTitle: 'From more people' },
-          from_higher_pay: { columnTitle: 'From higher pay' },
+          from_more_people: { columnTitle: 'From more people', format: 'currency' },
+          from_higher_pay: { columnTitle: 'From higher pay', format: 'currency' },
         },
       },
       shot: {

@@ -56,6 +56,8 @@
           "field": "aov_here",
           "_auto_field": true,
           "format": "currency",
+          "currency": "EUR",
+          "decimals": 0,
           "_auto_format": true,
           "userPicked": true,
           "label": "Average order here"
@@ -125,6 +127,8 @@
           "field": "total_amount_avg",
           "_auto_field": true,
           "format": "currency",
+          "currency": "EUR",
+          "decimals": 0,
           "_auto_format": true,
           "userPicked": true,
           "label": "Average order everywhere"
@@ -190,7 +194,7 @@
         "displayConfig": {
           "columnSettings": {
             "ReturnRatePct": {
-              "numberStyle": "percent"
+              "format": "percent"
             }
           },
           "field": "ReturnRatePct",
@@ -243,7 +247,7 @@
         "displayConfig": {
           "columnSettings": {
             "ReturnRatePct": {
-              "numberStyle": "percent"
+              "format": "percent"
             }
           },
           "field": "ReturnRatePct",

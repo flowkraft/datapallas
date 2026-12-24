@@ -15,6 +15,8 @@
 // the use (can it be a time line?).
 
 import type { ColumnSchema, TableSchema } from "../types";
+import { namesTime } from "../cell-format";
+import { kindOfName } from "../number-format";
 
 export type ColumnKind =
   | "id"
@@ -193,12 +195,7 @@ const COMMENT_RX     = /^(comment|comments|remarks|feedback)$/i;
 // ── Numeric roles ───────────────────────────────────────────────────────────
 const QUANTITY_RX = /\b(quantity|qty|count|num_|number_of|units)\b|_count$/i;
 const SCORE_RX    = /\b(score|rating|rank|grade)\b/i;
-const DURATION_RX = /\b(duration|elapsed|time_taken|seconds|minutes|hours|days|ms|millis)\b/i;
-
-// ── Percentage / Currency ───────────────────────────────────────────────────
-const CURRENCY_NAME_RX    = /\b(price|amount|cost|revenue|total|salary|fee|charge|payable|payment|income|expense|balance|sales|profit|earnings|discount|tax)\b/i;
-const PERCENTAGE_NAME_RX  = /\b(percent|pct|rate|ratio|share)\b/i;
-const PERCENTAGE_SUFFIX_RX = /_(pct|percent|rate|ratio)$/i;
+const DURATION_RX = /(^|_)(duration|elapsed|time_taken)(_|$)/i;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Predicate bodies. Pattern is the same for every one: check the
@@ -315,21 +312,20 @@ export function isComment(col: ColumnSchema): boolean {
   return COMMENT_RX.test(col.columnName) && !NUMERIC_TYPES.has(normalizeType(col.typeName));
 }
 
-// Currency — the CURRENCY_NAME_RX below already matches price/cost/discount/
-// revenue/income/etc., so one predicate covers all the money-like roles.
+// Money and shares: by the same words that decide how the column is written (`number-format.ts`).
 export function isCurrency(col: ColumnSchema): boolean {
   if (col.semanticHint === "currency") return true;
   const type = normalizeType(col.typeName);
   if (type === "MONEY") return true;
   if (!NUMERIC_TYPES.has(type)) return false;
-  return CURRENCY_NAME_RX.test(col.columnName);
+  return kindOfName(col.columnName) === "currency";
 }
 
 export function isPercentage(col: ColumnSchema): boolean {
   if (col.semanticHint === "percentage") return true;
   const type = normalizeType(col.typeName);
   if (!NUMERIC_TYPES.has(type)) return false;
-  return PERCENTAGE_NAME_RX.test(col.columnName) || PERCENTAGE_SUFFIX_RX.test(col.columnName);
+  return kindOfName(col.columnName) === "share";
 }
 
 // Numeric roles
@@ -346,7 +342,7 @@ export function isScore(col: ColumnSchema): boolean {
 export function isDuration(col: ColumnSchema): boolean {
   const type = normalizeType(col.typeName);
   if (!NUMERIC_TYPES.has(type)) return false;
-  return DURATION_RX.test(col.columnName);
+  return namesTime(col.columnName) || DURATION_RX.test(col.columnName);
 }
 
 // Generic shape checks — useful for formatter/icon dispatch.
@@ -406,36 +402,4 @@ export function classifyTable(
   const out: Record<string, ColumnKind> = {};
   for (const col of table.columns) out[col.columnName] = classifyColumn(col, table, cardinality);
   return out;
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Boolean-by-value detection (no schema probe)
-// ─────────────────────────────────────────────────────────────────────────────
-
-const BOOL_LIKE_VALUES = new Set([
-  "y", "n", "yes", "no", "true", "false", "0", "1",
-  "on", "off", "active", "inactive", "enabled", "disabled",
-]);
-
-/**
- * Scans up to `sampleSize` rows for the two most common non-null distinct
- * values of `column`. Returns true when exactly 2 distinct values appear AND
- * they look like a boolean pair ("Y"/"N", "true"/"false", "yes"/"no", 0/1, etc.).
- */
-export function looksLikeBoolean(
-  rows: Record<string, unknown>[],
-  column: string,
-  sampleSize = 50,
-): boolean {
-  const seen = new Set<string>();
-  const limit = Math.min(rows.length, sampleSize);
-  for (let i = 0; i < limit; i++) {
-    const v = rows[i][column];
-    if (v === null || v === undefined || v === "") continue;
-    const s = String(v).toLowerCase().trim();
-    seen.add(s);
-    if (seen.size > 2) return false;
-  }
-  if (seen.size !== 2) return false;
-  return [...seen].every((v) => BOOL_LIKE_VALUES.has(v));
 }

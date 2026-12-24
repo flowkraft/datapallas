@@ -2,6 +2,9 @@
 
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
+import { DEFAULT_CURRENCY } from "@/lib/explore-data/number-format";
+import { openMoney } from "@/lib/explore-data/widget-settings";
+import { CurrencySetting } from "./NumberFormatSetting";
 
 interface DetailConfigProps {
   config: WidgetDisplayConfig;
@@ -16,6 +19,9 @@ export function DetailConfig({ config, facts, onChange }: DetailConfigProps) {
     onChange({ ...config, hiddenColumns: hidden.includes(name) ? hidden.filter((n) => n !== name) : [...hidden, name] });
   return (
     <div id="configPanel-detail">
+      {openMoney(config, facts).length > 0 && (
+        <CurrencySetting name="Detail" value={(config.currency as string | undefined) ?? DEFAULT_CURRENCY} onChange={(currency) => onChange({ ...config, currency })} />
+      )}
       <span className="text-xs text-base-content/70">Columns to show</span>
       <div className="mt-1 max-h-64 overflow-y-auto rounded-md border border-base-300 bg-base-100 p-1">
         {facts.columns.map((c) => (

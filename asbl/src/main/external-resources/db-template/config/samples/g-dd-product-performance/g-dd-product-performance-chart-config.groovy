@@ -45,6 +45,7 @@ chart('chart_dd05-chart-discount-vs-return-rate') {
 
 chart('chart_dd05-chart-top-n-by-margin') {
   type 'row'
+  currency 'EUR'
   data {
     labelField 'product'
     datasets {
@@ -67,6 +68,7 @@ chart('chart_dd05-chart-top-n-by-margin') {
 
 chart('chart_dd05-chart-bottom-n-by-margin') {
   type 'row'
+  currency 'EUR'
   data {
     labelField 'product'
     datasets {
