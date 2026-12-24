@@ -132,6 +132,8 @@ each point below I read in its example's `overrides/`, as it is today.
   and for each action, never only a hidden menu. In Next.js a middleware is a convenience, not the boundary.
 - **A session nobody can forge.** A signed cookie or a session kept on the server: pasting `{"role":"ADMIN"}` into a
   cookie must do nothing.
+- **Each user their own password.** The example's `changeme` password is for the demo only. In a real app each user gets
+  their own password and can change it.
 - **A change checks ownership or a capability token, never a bare id.** Paying without signing in works through a
   per-document token, like a checkout link; an anonymous request with someone else's id changes nothing, and the
   public token page shows no session.
