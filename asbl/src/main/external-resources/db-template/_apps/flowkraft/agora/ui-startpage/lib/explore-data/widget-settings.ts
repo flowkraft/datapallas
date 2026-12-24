@@ -12,18 +12,20 @@ import type { WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store"
 import type { ColumnSchema } from "./types";
 import type { WidgetFacts } from "./widget-data";
 import {
-  autoPivotLayout, bestChart, type ChartKind, colorColumns, datesOf, endsOf, isCountry, isIdColumn, isLatitude, isLongitude, isState, misfitOf,
+  bestChart, type ChartKind, colorColumns, datesOf, endsOf, isCountry, isIdColumn, isLatitude, isLongitude, isState, misfitOf,
   namesOfBoxes, needsQuestion, SANKEY_MAX_TARGET_CARDINALITY, whatItLacks, whatNumberLacks, type Misfit,
 } from "./smart-defaults";
 import {
-  actualNumbers, axisEndOf, canSort, canStack, type ChartMap, type ChartSeries, endsOfNumbers, hasParts, innerTitleOf, isInOrder, isNamed, isPie, isPoints,
-  numbersOf, onAnotherScale, optionAt, rightOf, saidAbout, seriesOf, stackingOf, titleOfChart, withColumns, withKey, withoutSaid, withRight, withSeries,
+  actualNumbers, axisEndOf, axisTitleOf, canSort, canStack, type ChartMap, type ChartSeries, endsOfNumbers, hasParts, innerTitleOf, isInOrder, isNamed, isPie, isPoints,
+  numbersOf, onAnotherScale, optionAt, rightOf, saidAbout, seriesOf, stackingOf, titleOfChart, withAxisTitle, withColumns, withKey, withoutSaid, withRight, withSeries,
   withSeriesKey, withType, xOf,
 } from "./chart-settings";
 import { cellFormatOf, formatOfCells, hasTotal, type CellFormat } from "./cell-format";
 import { titleOfColumn, type ColumnSettingsMap } from "./column-settings";
+import { listsOf, pivotOf, withPivotKey, type PivotDslOptions } from "./dsl-sync/pivot-mapping";
 import { gaugeEnds, type GaugeBand } from "./gauge-scale";
 import { addsUp, currencyOfName, DEFAULT_CURRENCY, formatOfColumn, kindOfName, namesBadNews, namesGoal, namesLimit, numberIn } from "./number-format";
+import { keptLayout, pivotProblem, repairedLayout, suggestedOrder, type PivotProblem } from "./pivot-layout";
 
 type Settings = WidgetDisplayConfig;
 type Dsl = Record<string, unknown>;
@@ -60,6 +62,8 @@ const CHART_PARTS: Record<string, (map: ChartMap) => unknown> = {
   chartSeries: (map) => map.data?.seriesField,
   chartY: (map) => orNone(numbersOf(map)),
   chartNames: (map) => orNone(seriesOf(map).flatMap((d) => d.label ?? [])),
+  chartXName: (map) => axisTitleOf(map, "x"),
+  chartGoalName: (map) => map.goalLabel,
   chartRight: (map) => orNone(rightOf(map)),
   chartSort: (map) => map.sort,
   chartTopN: (map) => map.topN,
@@ -74,7 +78,8 @@ const DSL_PARTS: Record<string, (dsl: Dsl) => unknown> = {
   dslFormat: (dsl) => dsl.format,
   dslCurrency: (dsl) => dsl.currency,
   pivotLayout: (dsl) => (isPivotDsl(dsl) ? [dsl.rows ?? [], dsl.cols ?? [], dsl.values ?? []] : undefined),
-  pivotAggregation: (dsl) => dsl.aggregation,
+  pivotRowOrder: (dsl) => dsl.rowOrder,
+  pivotColOrder: (dsl) => dsl.colOrder,
   slicerField: (dsl) => dsl.field,
 };
 
@@ -112,10 +117,15 @@ class ColumnPicker {
     return typeof name === "string" && this.names.has(name);
   }
 
+  /** Was this column not there until now? */
+  isNew(name: string): boolean {
+    return this.before !== null && !this.before.has(name);
+  }
+
   /** The column that takes the place of one that is gone: the one that is new, or, where nothing else is left to show, the
    *  only one there is. */
   successor(free: string[], nothingElse = true): string | undefined {
-    const fresh = this.before ? free.filter((n) => !this.before!.has(n)) : [];
+    const fresh = free.filter((n) => this.isNew(n));
     return fresh.length === 1 ? fresh[0] : nothingElse && free.length === 1 ? free[0] : undefined;
   }
 
@@ -333,11 +343,13 @@ const settleMap: Settle = (config, facts, picker) => {
   settleNumber(config, facts, picker);
 };
 
-/** The columns of money that names no currency: what a table or a record is asked its currency for. */
+/** The columns of money that names no currency: what a table, a record or a pivot is asked its currency for. */
 export function openMoney(config: Settings, facts: WidgetFacts): string[] {
   const said = (config.columnSettings as ColumnSettingsMap | undefined) ?? {};
+  // Without a row a number is told by its type, so the question is still there when a filter lets nothing through.
+  const valuesOf = (name: string) => (facts.rows.length > 0 ? facts.rows.map((r) => r[name]) : namesOf(facts.numbers).includes(name) ? [1] : []);
   return namesOf(facts.columns).filter((name) => {
-    const how = cellFormatOf(name, facts.rows.map((r) => r[name]), said[name]);
+    const how = cellFormatOf(name, valuesOf(name), said[name]);
     return how.format === "currency" && !how.currency;
   });
 }
@@ -463,12 +475,20 @@ const settleChart: Settle = (config, facts, picker, currency) => {
   mark(config, "chartY", !isCoded && (ownNumbers.length === 0 || (next !== undefined && ownNumbers.length === 1)) && y.length > 0);
   map = withoutTheGone(config, had, map);
 
-  // What a table calls a column, the chart calls it too.
+  // What a table, or the cube, calls a column, the chart calls it too.
   const titles = config.columnSettings as ColumnSettingsMap | undefined;
+  const calledIn = (column: string | undefined) => (column === undefined ? undefined : titles?.[column]?.columnTitle || undefined);
   if (personsOwn(config, "chartNames") === undefined) {
-    y.forEach((d, i) => { map = withSeriesKey(map, i, "label", titles?.[d.field]?.columnTitle || undefined); });
+    y.forEach((d, i) => { map = withSeriesKey(map, i, "label", calledIn(d.field)); });
     mark(config, "chartNames", seriesOf(map).some((d) => d.label !== undefined));
   }
+  const name = (part: string, title: string | undefined, write: (title: string | undefined) => ChartMap) => {
+    if (personsOwn(config, part) !== undefined || (title === undefined && !isPickedFromData(config, part))) return;
+    map = write(title);
+    mark(config, part, title !== undefined);
+  };
+  name("chartXName", hasPoints ? calledIn(x.value) : undefined, (title) => withAxisTitle(map, "x", title ?? ""));
+  name("chartGoalName", calledIn(map.goalField), (title) => withKey(map, "goalLabel", title));
 
   settleLook(config, facts, map);
   map = chartOf(config);
@@ -498,7 +518,9 @@ const settleChart: Settle = (config, facts, picker, currency) => {
   // A chart without a title says nothing about what its bars are. One that is written into the drawing, in code, is enough.
   if (personsOwn(config, "widgetTitle") === undefined && !isRefused(config, "widgetTitle")) {
     const isDrawn = !innerTitleOf(map) && !needsQuestion("chart", config, facts);
-    write(config, "widgetTitle", isDrawn ? titleOfChart(map, facts, (column) => titleOfColumn(column, titles)) : undefined, true);
+    // A name the data gave stands in the middle of the title in small letters, one a person gave as they wrote it.
+    const named = isPickedFromData(config, "chartNames") ? withSeries(map, seriesOf(map).map(({ label: _label, ...d }) => d)) : map;
+    write(config, "widgetTitle", isDrawn ? titleOfChart(named, facts, (column) => titleOfColumn(column, titles)) : undefined, true);
   }
 };
 
@@ -538,35 +560,26 @@ function settleLook(config: Settings, facts: WidgetFacts, chart: ChartMap): void
   config.dslConfig = map;
 }
 
-const settlePivot: Settle = (config, facts, picker) => {
+const settlePivot: Settle = (config, facts, picker, currency) => {
   if (!isPivotDsl(dslOf(config))) delete config.dslConfig;
-  const dsl: Dsl = { ...dslOf(config) };
-  const own = personsOwn(config, "pivotLayout") as string[][] | undefined;
-  const lists = own ?? [];
-  const lost = lists.flat().filter((n) => !picker.has(n));
-  let [rows, cols, values] = lists.map((list) => list.filter((n) => picker.has(n)));
-
-  if (own && lost.length === 1) {
-    // A sum that became an average keeps its place in the pivot.
-    const isValue = lists[2].includes(lost[0]);
-    const fits = namesOf(isValue ? facts.numbers : facts.dims).filter((n) => !lists.flat().includes(n));
-    const next = picker.successor(fits, isValue && values.length === 0);
-    if (next !== undefined) [rows, cols, values] = lists.map((list) => list.map((n) => (n === lost[0] ? next : n)));
-  }
+  let dsl: PivotDslOptions = { ...listsOf(pivotOf(config)), ...pivotOf(config) };
+  const isOwn = personsOwn(config, "pivotLayout") !== undefined;
+  // The rows of a table are not summarized yet: a pivot is laid out once a question is asked of them.
+  const isListed = facts.isAggregated === false;
+  if (isListed && !isOwn && config.dslConfig === undefined) return;
+  const isNew = (column: string) => picker.isNew(column);
   // Emptied by hand it stays empty, and the widget offers to lay it out. Emptied by the data it is laid out again.
-  const fromData = !own || (lost.length > 0 && rows.length + cols.length + values.length === 0);
-  if (fromData) {
-    const columns = facts.columns.filter((c) => facts.dims.includes(c) || facts.numbers.includes(c));
-    ({ rows, cols, values } = autoPivotLayout({ tableName: "", tableType: "TABLE", columns, primaryKeyColumns: [] }, facts.cardinality));
+  const repaired = !isOwn ? null : isListed ? listsOf(dsl) : repairedLayout(listsOf(dsl), facts, isNew);
+  dsl = { ...dsl, ...(repaired ?? (isListed ? listsOf({}) : keptLayout(isOwn ? listsOf({}) : listsOf(dsl), facts, isNew))) };
+  mark(config, "pivotLayout", repaired === null);
+
+  for (const [part, key, side] of [["pivotRowOrder", "rowOrder", "rows"], ["pivotColOrder", "colOrder", "cols"]] as const) {
+    if (personsOwn({ ...config, dslConfig: dsl }, part) !== undefined) continue;
+    dsl = withPivotKey(dsl, key, suggestedOrder(facts, dsl[side] ?? []));
+    mark(config, part, dsl[key] !== undefined);
   }
-  Object.assign(dsl, { rows, cols, values });
-  mark(config, "pivotLayout", fromData);
-  // Without a column of numbers there is nothing to add up: the rows are counted.
-  if (values.length === 0 || personsOwn(config, "pivotAggregation") === undefined) {
-    dsl.aggregation = values.length > 0 ? "sum" : "count";
-    mark(config, "pivotAggregation", true);
-  }
-  if (isEmpty(dsl.type)) dsl.type = "table";
+  const isMoney = openMoney(config, facts).some((name) => dsl.values?.includes(name));
+  suggest(config, dsl, "dslCurrency", "currency", isMoney ? currency ?? dsl.currency : undefined);
   config.dslConfig = dsl;
 };
 
@@ -678,7 +691,7 @@ const OWN: Partial<Record<WidgetType, string[]>> = {
   detail: ["hiddenColumns", "columnOrder", "columnTitles", "columnFormats", "rowIndex", "columnSettings", "currency"],
   tabulator: ["dslConfig", "columnSettings", "dslCurrency"],
   chart: ["dslConfig", ...Object.keys(CHART_PARTS), "dslFormat", "dslCurrency"],
-  pivot: ["dslConfig", "pivotLayout", "pivotAggregation"],
+  pivot: ["dslConfig", "columnSettings", "pivotLayout", "pivotRowOrder", "pivotColOrder", "dslCurrency"],
   slicer: ["dslConfig"],
 };
 const SOMEBODYS = new Set(Object.values(OWN).flat());
@@ -756,8 +769,8 @@ export function withoutColumns(config: Settings): Settings {
   for (const part of Object.keys(DSL_PARTS)) if (part !== "chartType") mark(next, part, false);
   const dsl = dslOf(config);
   if (isPivotDsl(dsl)) {
-    const { rows: _r, cols: _c, values: _v, exclude: _e, ...rest } = dsl;
-    next.dslConfig = isPickedFromData(config, "pivotAggregation") ? without(rest, "aggregation") : rest;
+    const { rows: _r, cols: _c, values: _v, exclude: _e, aggregation: _a, rowOrder: _o, colOrder: _p, columnTitles: _t, columnFormats: _f, ...rest } = dsl;
+    next.dslConfig = isPickedFromData(config, "dslCurrency") ? without(rest, "currency") : rest;
   } else if (isChartDsl(dsl)) {
     const { data: _d, bubbleSizeField: _b, goalField: _g, stacked: _t, format: _f, decimals: _n, compact: _s, ...rest } = withoutSaid(withoutSaid(dsl as ChartMap, "names"), "values");
     next.dslConfig = isPickedFromData(config, "dslCurrency") ? without(rest, "currency") : rest;
@@ -802,6 +815,8 @@ export interface Problem {
   instead?: Misfit["instead"];
   /** True while the widget lists the rows of a table and is to show an answer: it offers to ask a first question. */
   asks?: true;
+  /** The settings that would draw it, and what to call the step to them: "Put “Status” in the rows". */
+  fix?: { called: string; settings: Settings };
 }
 
 /** What keeps the widget from being drawn as it is set, or null when nothing does. */
@@ -821,7 +836,19 @@ export function problemOf(type: WidgetType, config: Settings, facts: WidgetFacts
   if (missing.length > 0) return { says: `Pick ${missing.join(" and ")} in the panel on the right.` };
   if (type === "gauge") return gaugeProblem(config, facts);
   if (type === "chart") return axisProblem(chartOf(config), facts);
+  if (type === "pivot") return withTheWayOut(config, pivotProblem(config, facts));
   return type === "progress" ? goalProblem(config, facts) : null;
+}
+
+/** What is wrong with a pivot, and the settings that would put it right. */
+function withTheWayOut(config: Settings, problem: PivotProblem | null): Problem | null {
+  if (!problem) return null;
+  const { says, fix, asTable } = problem;
+  return {
+    says,
+    ...(asTable ? { instead: { type: "tabulator", called: "table" } } : {}),
+    ...(fix ? { fix: { called: fix.called, settings: fix.pivot === "suggested" ? pickedAgain(config, "pivotLayout") : { ...config, dslConfig: fix.pivot } } } : {}),
+  };
 }
 
 /** An axis that starts above every number, or ends below it, has nothing on it. */

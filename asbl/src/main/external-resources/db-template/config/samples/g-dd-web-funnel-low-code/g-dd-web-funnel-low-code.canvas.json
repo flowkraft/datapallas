@@ -527,7 +527,6 @@
         "displayConfig": {
           "widgetTitle": "Sessions by weekday and hour",
           "dslConfig": {
-            "aggregation": "sum",
             "type": "heatmap",
             "rows": [
               "weekday"
@@ -538,7 +537,6 @@
             "values": [
               "sessions"
             ],
-            "rowTotals": true,
             "colTotals": false,
             "rowOrder": "key_a_to_z",
             "colOrder": "key_a_to_z"

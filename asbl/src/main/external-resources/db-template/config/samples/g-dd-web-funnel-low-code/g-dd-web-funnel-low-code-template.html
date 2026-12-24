@@ -36,7 +36,8 @@
       display: flex;
       flex-direction: column;
     }
-    .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator {
+    .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator,
+    .rb-dashboard-root .rb-table-tile > rb-pivot-table {
       flex: 1 1 auto;
       min-height: 0;
       position: relative;
@@ -182,9 +183,9 @@
       <div class="rb-tile-title" id="tileTitle-chart_dd12-chart-mobile-checkout-per-month" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Checkout to purchase % per month - filter to mobile for the June story</div>
       <rb-chart fill-height report-id="g-dd-web-funnel-low-code" api-base-url="http://localhost:9090/api" component-id="chart_dd12-chart-mobile-checkout-per-month"></rb-chart>
     </div>
-    <div class="grid-item" style="grid-column: 7 / span 6; grid-row: 10 / span 4;">
+    <div class="grid-item rb-table-tile" style="grid-column: 7 / span 6; grid-row: 10 / span 4; min-height: 320px;">
       <div class="rb-tile-title" id="tileTitle-pivot_dd12-pivot-sessions-weekday-hour" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Sessions by weekday and hour</div>
-      <rb-pivot-table report-id="g-dd-web-funnel-low-code" api-base-url="http://localhost:9090/api" component-id="pivot_dd12-pivot-sessions-weekday-hour"></rb-pivot-table>
+      <rb-pivot-table engine="browser" report-id="g-dd-web-funnel-low-code" api-base-url="http://localhost:9090/api" component-id="pivot_dd12-pivot-sessions-weekday-hour"></rb-pivot-table>
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 1 / span 12; grid-row: 14 / span 4; min-height: 320px;">
       <div class="rb-tile-title" id="tileTitle-chart_dd12-chart-conversion-by-traffic-source" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Conversion rate by traffic source</div>

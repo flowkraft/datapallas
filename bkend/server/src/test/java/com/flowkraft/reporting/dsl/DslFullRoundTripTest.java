@@ -494,6 +494,17 @@ public class DslFullRoundTripTest {
             "Jackson serialization failed for pivot example '" + name + "'");
     }
 
+    /** A column of the data may be called anything: a phrase, a word of Groovy, a name with a quote in it. */
+    @Test
+    public void roundTrip_columnsOfAnyName() throws Exception {
+        Map<String, Object> opts = Map.of(
+            "columnTitles", Map.of("Total amount", "Revenue", "class", "Class", "amount", "It's the amount"),
+            "columnFormats", Map.of("owner", Map.of("format", "currency", "decimals", 0)),
+            "exclude", Map.of("Order's status", List.of("Cancelled", "Returned")));
+        String emitted = BlockFormEmitter.emitNamed("pivotTable", "p1", opts, BlockFormRules.PIVOT);
+        assertEquals(opts, parsePivotRawNamed(emitted).get("p1"), emitted);
+    }
+
     static Stream<Arguments> allPivotExamples() {
         Path file = sampleFile("_frend/piv-examples/piv-examples-pivot-config.groovy");
         try {

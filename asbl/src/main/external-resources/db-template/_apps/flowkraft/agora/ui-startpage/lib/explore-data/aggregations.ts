@@ -23,19 +23,17 @@ export interface AggregationDef {
  *
  * `COUNT DISTINCT` is the everyday question after COUNT and SUM ("how many
  * customers ordered"), and the generator has always written `COUNT(DISTINCT c)`
- * for it - only the dropdown was missing it. Its label is a word rather than
- * SQL, because the user who needs it is the one who does not write SQL.
- *
- * The five SQL words keep their own names as labels: that is how every chart
- * legend, axis title and column header in the product already spells them.
+ * for it - only the dropdown was missing it. The labels are words rather than
+ * SQL, because the user who needs them is the one who does not write SQL, and
+ * they are the words the column is headed with: "Average total amount".
  */
 export const AGGREGATIONS: AggregationDef[] = [
-  { value: "COUNT",          label: "COUNT" },
+  { value: "COUNT",          label: "Count" },
   { value: "COUNT DISTINCT", label: "Count distinct" },
-  { value: "SUM",            label: "SUM" },
-  { value: "AVG",            label: "AVG" },
-  { value: "MIN",            label: "MIN" },
-  { value: "MAX",            label: "MAX" },
+  { value: "SUM",            label: "Sum" },
+  { value: "AVG",            label: "Average" },
+  { value: "MIN",            label: "Minimum" },
+  { value: "MAX",            label: "Maximum" },
   // The middle value (#33), written by the vendor layer (`medianExpr`) and offered only on a
   // connection whose database has one (`hasMedian`).
   { value: "MEDIAN",         label: "Median" },

@@ -10,9 +10,11 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import com.flowkraft.reporting.dsl.pivottable.PivotTableOptions;
+import com.flowkraft.reporting.dsl.pivottable.PivotTableOptionsParser;
 import com.flowkraft.reporting.dsl.tabulator.TabulatorOptionsParser;
 
-/** A table and a record on the published page have what the Canvas gives them (tabulator-mapping.ts, column-settings.ts). */
+/** A table, a record and a pivot on the published page have what the Canvas gives them (tabulator-mapping.ts, column-settings.ts). */
 class TableExportTest {
 
 	private static Map<String, Object> widget(String type, String sql, Map<String, Object> question, Map<String, Object> displayConfig) {
@@ -68,10 +70,40 @@ class TableExportTest {
 	}
 
 	@Test
+	void a_pivot_is_the_table_alone_with_the_titles_and_formats_of_its_fields() throws Exception {
+		Map<String, Object> question = Map.of("table", "orders", "groupBy", List.of("created_at", "Order class"),
+				"groupByBuckets", Map.of("created_at", "month"));
+		Map<String, Object> said = Map.of("Order class", Map.of("columnTitle", "Class"), "amount", Map.of("decimals", 0));
+		Map<String, Object> dsl = Map.of("rows", List.of("created_at"), "cols", List.of("Order class"), "values", List.of("amount"), "currency", "EUR");
+		var files = filesOf(widget("pivot", "", question, Map.of("columnSettings", said, "dslConfig", dsl)));
+		assertTrue(files.templateHtml().contains("<rb-pivot-table engine=\"browser\" "), files.templateHtml());
+
+		PivotTableOptions pivot = PivotTableOptionsParser.parseGroovyPivotTableDslCode(files.pivotConfigGroovy()).getNamedOptions().values().iterator().next();
+		assertEquals(List.of("Order class"), pivot.getCols());
+		assertEquals(false, pivot.getFieldList());
+		assertEquals("EUR", pivot.getCurrency());
+		assertEquals(Map.of("Order class", "Class"), pivot.getColumnTitles());
+		assertEquals(Map.of("created_at", Map.of("dateUnit", "month"), "amount", Map.of("decimals", 0)), pivot.getColumnFormats());
+		assertEquals(null, pivot.getAggregation(), "nobody chose one: the pivot sums up each value in its own way");
+
+		var open = filesOf(widget("pivot", "", question, Map.of("dslConfig", Map.of("fieldList", true))));
+		assertTrue(open.pivotConfigGroovy().contains("fieldList true"), open.pivotConfigGroovy());
+	}
+
+	@Test
+	void a_table_of_a_cube_has_the_cubes_labels_and_its_dates_as_fine_as_they_are_asked_for() throws Exception {
+		Map<String, Object> question = Map.of("kind", "cube", "cubeId", "sales", "cubeSelection",
+				Map.of("dimensions", List.of("OrderedAt.month", "City"), "measures", List.of("MarginPct"), "granularities", Map.of("OrderedAt", "month")));
+		Map<String, Object> said = Map.of("MarginPct", Map.of("columnTitle", "Margin %", "format", "percent"));
+		String table = filesOf(widget("tabulator", "", question, Map.of("columnSettings", said))).tabulatorConfigGroovy();
+		assertTrue(table.contains("Margin %") && table.contains("dateUnit: 'month'"), table);
+	}
+
+	@Test
 	void it_knows_how_many_rows_its_question_reads_at_most() throws Exception {
 		Map<String, Object> question = Map.of("table", "orders");
 		for (String sql : List.of("SELECT *\nFROM orders\nLIMIT 500", "SELECT *\nFROM orders\nFETCH FIRST 500 ROWS ONLY", "SELECT DISTINCT TOP 500 *\nFROM orders"))
-			for (String type : List.of("tabulator", "detail"))
+			for (String type : List.of("tabulator", "detail", "pivot"))
 				assertTrue(filesOf(widget(type, sql, question, Map.of())).templateHtml().contains(" row-limit=\"500\""), type + ": " + sql);
 		for (String sql : List.of("SELECT * FROM orders", "SELECT *\nFROM orders\nLIMIT :limit"))
 			assertFalse(filesOf(widget("tabulator", sql, question, Map.of())).templateHtml().contains("row-limit"), sql);

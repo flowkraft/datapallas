@@ -36,7 +36,8 @@
       display: flex;
       flex-direction: column;
     }
-    .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator {
+    .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator,
+    .rb-dashboard-root .rb-table-tile > rb-pivot-table {
       flex: 1 1 auto;
       min-height: 0;
       position: relative;
@@ -180,9 +181,9 @@
       <div class="rb-tile-title" id="tileTitle-chart_dd16-chart-waterfall-list-price-to-gross-profit" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">From list price to gross profit: discounts and cost of goods</div>
       <rb-chart fill-height report-id="g-dd-profit-margin" api-base-url="http://localhost:9090/api" component-id="chart_dd16-chart-waterfall-list-price-to-gross-profit"></rb-chart>
     </div>
-    <div class="grid-item" style="grid-column: 7 / span 6; grid-row: 8 / span 5;">
+    <div class="grid-item rb-table-tile" style="grid-column: 7 / span 6; grid-row: 8 / span 5; min-height: 400px;">
       <div class="rb-tile-title" id="tileTitle-pivot_dd16-pivot-margin-by-category-quarter" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Margin by category and quarter</div>
-      <rb-pivot-table report-id="g-dd-profit-margin" api-base-url="http://localhost:9090/api" component-id="pivot_dd16-pivot-margin-by-category-quarter"></rb-pivot-table>
+      <rb-pivot-table engine="browser" report-id="g-dd-profit-margin" api-base-url="http://localhost:9090/api" component-id="pivot_dd16-pivot-margin-by-category-quarter" row-limit="500"></rb-pivot-table>
     </div>
   </div>
 </div>

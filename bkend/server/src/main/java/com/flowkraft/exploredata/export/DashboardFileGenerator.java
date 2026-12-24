@@ -223,7 +223,8 @@ public class DashboardFileGenerator {
                "      display: flex;\n" +
                "      flex-direction: column;\n" +
                "    }\n" +
-               "    .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator {\n" +
+               "    .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator,\n" +
+               "    .rb-dashboard-root .rb-table-tile > rb-pivot-table {\n" +
                "      flex: 1 1 auto;\n" +
                "      min-height: 0;\n" +
                "      position: relative;\n" +
@@ -426,7 +427,7 @@ public class DashboardFileGenerator {
         // chart fills its allotted vertical real estate. The chart itself is told to fill the tile
         // (`fill-height`, under its title and subtitle), as it does in the canvas: keeping its own
         // shape, it stood in the top of a tile its neighbours made taller. A table fills its tile the
-        // same way and scrolls in it, however many rows it has.
+        // same way and scrolls in it, however many rows it has, and so does a pivot.
         String chartStyle = style + String.format(" min-height: %dpx;", row * 80);
 
         // Show In Dashboard: this widget is the cube, whatever type the widget picker says. The
@@ -444,7 +445,8 @@ public class DashboardFileGenerator {
             case "tabulator" ->
                 String.format("    <div class=\"grid-item rb-table-tile\" style=\"%s\">\n      <rb-tabulator fill-height %s%s%s></rb-tabulator>\n    </div>", chartStyle, attrs, rowLimitAttr(w), drillFieldsAttr(w));
             case "pivot" ->
-                String.format("    <div class=\"grid-item\" style=\"%s\">\n      <rb-pivot-table %s></rb-pivot-table>\n    </div>", style, attrs);
+                // The widget's question has summed up the rows already: the browser arranges them, as it does on the Canvas.
+                String.format("    <div class=\"grid-item rb-table-tile\" style=\"%s\">\n      <rb-pivot-table engine=\"browser\" %s%s></rb-pivot-table>\n    </div>", chartStyle, attrs, rowLimitAttr(w));
             case "value" -> {
                 String title = tileTitle(w);
                 yield String.format(
@@ -542,7 +544,7 @@ public class DashboardFileGenerator {
     private static final Set<String> CELL_SETTINGS = Set.of("format", "currency", "decimals", "compact", "prefix", "suffix", "dateUnit");
 
     /**
-     * What the author, or the cube, says of the columns of a table or a record, by column: its title and how its cells
+     * What the author, or the cube, says of the columns of a widget, by column: its title and how its cells
      * are written ({@code format}, {@code currency}, {@code decimals}, ...), over how fine the question groups its dates.
      * What nobody said is not here: {@code <rb-tabulator>} and {@code <rb-detail>} read it off the column, on the Canvas
      * as on the published page. The Canvas hands them the same ({@code saidOfColumns} in {@code column-settings.ts}).
@@ -550,8 +552,11 @@ public class DashboardFileGenerator {
     private static Map<String, Map<String, Object>> saidOfColumns(Map<String, Object> widget) {
         Map<String, Map<String, Object>> out = new LinkedHashMap<>();
         Map<String, Object> question = visualQuery(widget);
-        List<String> groups = listOfStr(question, "groupBy");
-        asMap(question.get("groupByBuckets")).forEach((field, unit) -> {
+        boolean isCube = "cube".equals(question.get("kind"));
+        Map<String, Object> picked = asMap(question.get("cubeSelection"));
+        List<String> groups = !isCube ? listOfStr(question, "groupBy")
+            : listOfStr(picked, "dimensions").stream().map(dimension -> dimension.split("\\.")[0]).toList();
+        asMap(isCube ? picked.get("granularities") : question.get("groupByBuckets")).forEach((field, unit) -> {
             if (unit != null && groups.contains(field)) saidOf(out, field).put("dateUnit", unit);
         });
         asMap(displayConfig(widget).get("columnSettings")).forEach((field, settings) ->
@@ -644,7 +649,7 @@ public class DashboardFileGenerator {
     /** Where the SQL of a question stops, as {@code limitClause} in {@code sql-dialects.ts} writes it. */
     private static final Pattern ROW_LIMIT = Pattern.compile("^\\s*SELECT (?:DISTINCT )?TOP (\\d+) |\\n(?:LIMIT|FETCH FIRST) (\\d+)(?: ROWS ONLY)?\\s*$");
 
-    /** How many rows its question reads at most: a table that got as many says that they are the first ones. */
+    /** How many rows its question reads at most: one that got as many says that they are the first ones. */
     private static String rowLimitAttr(Map<String, Object> widget) {
         if (visualQuery(widget).isEmpty()) return "";
         Matcher limit = ROW_LIMIT.matcher(str(asMap(widget.get("dataSource")), "generatedSql"));
@@ -667,22 +672,39 @@ public class DashboardFileGenerator {
 
     private static String generatePivotConfig(List<Map<String, Object>> pivots) {
         if (pivots.isEmpty()) return "";
-        return pivots.stream().map(w -> {
-            String id = componentId(w);
-            Map<String, Object> cfg = displayConfig(w);
-            // Single source of truth: displayConfig.dslConfig (Map). See
-            // Principle 4 in DSLPrinciplesReadme.java.
-            Object dslConfig = cfg.get("dslConfig");
-            if (dslConfig instanceof Map<?, ?> map) {
-                @SuppressWarnings("unchecked")
-                Map<String, Object> opts = (Map<String, Object>) map;
-                return BlockFormEmitter.emitNamed("pivotTable", id, opts, BlockFormRules.PIVOT);
-            }
-            Map<String, Object> opts = new LinkedHashMap<>();
-            opts.put("aggregation", "count");
-            opts.put("type", "table");
-            return BlockFormEmitter.emitNamed("pivotTable", id, opts, BlockFormRules.PIVOT);
-        }).collect(Collectors.joining("\n\n"));
+        return pivots.stream().map(w ->
+            BlockFormEmitter.emitNamed("pivotTable", componentId(w), pivotAsDrawn(w), BlockFormRules.PIVOT)
+        ).collect(Collectors.joining("\n\n"));
+    }
+
+    /**
+     * The pivot's own DSL (Principle 4 in DSLPrinciplesReadme.java) with what is said of its fields written into it, as in
+     * {@link #tableAsDrawn}. A dashboard shows the table alone; {@code fieldList true} lets its readers rearrange it. The
+     * Canvas draws the same ({@code pivotDrawnWith} in {@code pivot-mapping.ts}).
+     */
+    private static Map<String, Object> pivotAsDrawn(Map<String, Object> widget) {
+        Map<String, Object> out = new LinkedHashMap<>(asMap(displayConfig(widget).get("dslConfig")));
+        out.putIfAbsent("fieldList", false);
+        putTitlesAndFormats(widget, out);
+        return out;
+    }
+
+    /**
+     * What is said of the columns of a widget ({@link #saidOfColumns}) in the two words {@code <rb-detail>} and
+     * {@code <rb-pivot-table>} take it in: {@code columnTitles} and {@code columnFormats}. What the widget says itself in
+     * these words stays, field by field, where the panel says nothing.
+     */
+    private static void putTitlesAndFormats(Map<String, Object> widget, Map<String, Object> out) {
+        Map<String, Object> formats = new LinkedHashMap<>(asMap(out.get("columnFormats")));
+        Map<String, Object> titles = new LinkedHashMap<>(asMap(out.get("columnTitles")));
+        saidOfColumns(widget).forEach((field, said) -> {
+            Object title = said.get(COLUMN_TITLE);
+            if (title != null) titles.put(field, title);
+            said.keySet().retainAll(CELL_SETTINGS);
+            if (!said.isEmpty()) formats.put(field, said);
+        });
+        if (!formats.isEmpty()) out.put("columnFormats", formats);
+        if (!titles.isEmpty()) out.put("columnTitles", titles);
     }
 
     // ── Slicer Config (Groovy DSL) ───────────────────────────────────────
@@ -782,16 +804,7 @@ public class DashboardFileGenerator {
             Map<String, Object> cfg = displayConfig(w);
             Map<String, Object> entry = new LinkedHashMap<>();
             forward(cfg, entry, "hiddenColumns", "columnOrder", "rowIndex", "currency");
-            Map<String, Object> formats = new LinkedHashMap<>();
-            Map<String, Object> titles = new LinkedHashMap<>();
-            saidOfColumns(w).forEach((field, said) -> {
-                Object title = said.get(COLUMN_TITLE);
-                if (title != null) titles.put(field, title);
-                said.keySet().retainAll(CELL_SETTINGS);
-                if (!said.isEmpty()) formats.put(field, said);
-            });
-            if (!formats.isEmpty()) entry.put("columnFormats", formats);
-            if (!titles.isEmpty()) entry.put("columnTitles", titles);
+            putTitlesAndFormats(w, entry);
             out.put(componentId(w), entry);
         }
         return PRETTY_JSON.writeValueAsString(out) + "\n";
@@ -872,7 +885,6 @@ public class DashboardFileGenerator {
         String raw = switch (type) {
             case "value"       -> strOr(dc, "field",        "");
             case "tabulator"   -> visualQueryTable(widget);
-            case "pivot"       -> { List<String> r = listOfStr(dc, "pivotRows"); yield r.isEmpty() ? "" : r.get(0); }
             case "slicer" -> slicerField(widget);
             case "gauge"       -> strOr(dc, "field",        "");
             case "trend"       -> strOr(dc, "dateField",    "");

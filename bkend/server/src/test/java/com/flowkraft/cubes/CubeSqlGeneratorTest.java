@@ -1923,8 +1923,9 @@ class CubeSqlGeneratorTest {
 					"What the request asks for wins over what the cube says, on " + vendor + ":\n" + asked);
 
 			String time = CubeSqlGenerator.generateSql(cube, List.of("Plain", "When"), List.of("Freight"), vendor);
-			assertTrue(time.endsWith("ORDER BY\n  " + CubeSqlDialect.quoteAlias("When", vendor) + " ASC"),
-					"Nothing declared: time runs forwards, on " + vendor + ":\n" + time);
+			assertTrue(time.endsWith("ORDER BY\n  " + CubeSqlDialect.quoteAlias("When", vendor) + " ASC,\n  "
+							+ CubeSqlDialect.quoteAlias("Plain", vendor) + " ASC"),
+					"Nothing declared: time runs forwards, and what falls on one date is in order too, on " + vendor + ":\n" + time);
 
 			String biggest = CubeSqlGenerator.generateSql(cube, List.of("Plain"), List.of("Freight"), vendor);
 			assertTrue(biggest.endsWith("ORDER BY\n  " + CubeSqlDialect.quoteAlias("Freight", vendor) + " DESC"),

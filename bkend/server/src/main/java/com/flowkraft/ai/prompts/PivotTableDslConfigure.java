@@ -46,6 +46,8 @@ pivotTable {
   // ─────────────────────────────────────────────────────────────────────────────
   // AGGREGATION - how to combine the values
   // ─────────────────────────────────────────────────────────────────────────────
+  // Without it, each value is combined the way that tells the truth about it: amounts are added up,
+  // an average is averaged, and without a value the rows are counted. Set it only for another way.
   // One of: count, countUnique, listUnique, sum, integerSum, average, median,
   // sampleVariance, sampleStandardDeviation, minimum, maximum, first, last,
   // sumOverSum, sumAsFractionOfTotal, sumAsFractionOfRows, sumAsFractionOfColumns,
@@ -66,6 +68,29 @@ pivotTable {
   // Options: key_a_to_z (alphabetical), value_a_to_z (by value ascending), value_z_to_a (by value descending)
   rowOrder 'key_a_to_z'
   colOrder 'key_a_to_z'
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // TOTALS - shown at the end of each row and under each column, unless switched off
+  // ─────────────────────────────────────────────────────────────────────────────
+  // rowTotals false
+  // colTotals false
+  // subtotals true               // a total under each group, with two or more row fields
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // FIELD LIST - on a dashboard, false shows the table alone; true (the default) lets the reader
+  // drag the fields, pick another way to combine them and leave values out
+  // ─────────────────────────────────────────────────────────────────────────────
+  // fieldList false
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // TITLES AND FORMATS - per field, what it is called and how it is written
+  // ─────────────────────────────────────────────────────────────────────────────
+  // columnTitles {
+  //   revenue 'Revenue, all channels'
+  // }
+  // columnFormats {
+  //   revenue { format 'currency'; currency 'EUR'; decimals 0 }
+  // }
 
   // ─────────────────────────────────────────────────────────────────────────────
   // EXCLUDE - values left out of the pivot: the field, then its values

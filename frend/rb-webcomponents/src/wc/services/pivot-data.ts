@@ -14,7 +14,7 @@ import type {
   Locale,
   SortOrder,
 } from './pivot-types';
-import { formatOfColumn, writeNumber } from '../../shared/number-format.ts';
+import { calendarPlaces } from '../../shared/chart-rows.ts';
 
 // ============================================================================
 // Number formatting utilities
@@ -154,6 +154,21 @@ export const getSort = (sorters: any, attr: string): Sorter => {
   return naturalSort;
 };
 
+/** By name; days and months have an order of their own. */
+const byName = (names: unknown[]): Sorter => {
+  const labels = Array.from(new Set(names.filter((name) => !isNothing(name)).map(String)));
+  const places = labels.length > 1 ? calendarPlaces(labels) : undefined;
+  return places ? sortAs(labels.map((label, i) => ({ label, place: places[i] })).sort((a, b) => a.place - b.place).map(({ label }) => label)) : naturalSort;
+};
+
+const isNothing = (value: unknown): boolean => value === null || value === undefined || value === '';
+
+/** Two keys or numbers in their order; the one that is missing comes last, whichever way the others go. */
+function lastOfAll(a: unknown, b: unknown, compare: Sorter, direction: 1 | -1): number {
+  if (isNothing(a) || isNothing(b)) return Number(isNothing(a)) - Number(isNothing(b));
+  return direction * compare(a, b);
+}
+
 // ============================================================================
 // Number formatters
 // ============================================================================
@@ -165,24 +180,6 @@ export const usFmtInt = numberFormat({ digitsAfterDecimal: 0 });
  * of tickets read "417.00" in every cell of DD21's heatmap, which also made it wider than its tile.
  */
 export const usFmt = (x: number): string => (Number.isInteger(x) ? usFmtInt(x) : usFmt2(x));
-/**
- * How a pivot writes its cells: whole numbers without decimals only when every cell of it is whole
- * (a sum of tickets); else two decimals in every cell, or an average of 100 sat as "100" beside
- * "99.10" in the same column (DD15, DD10, DD08). A formatter other than `usFmt` is left as it is.
- *
- * A value field named as a share (`retained_pct`, `MarginPct`: shared/number-format) is written as
- * one, as every widget writes it: DD16's margin read 0.49 beside the KPI's 32.91%.
- */
-export function pivotCellFormat(format: (x: any) => string, cells: unknown[], field?: string): (x: any) => string {
-  if (format !== usFmt) return format;
-  const how = field ? formatOfColumn(field, cells) : {};
-  if (how.format === 'percent' || how.format === 'percent100') {
-    return (x: any) => (typeof x === 'number' && Number.isFinite(x) ? writeNumber(x, how) : format(x));
-  }
-  const whole = cells.every((v) => typeof v !== 'number' || !Number.isFinite(v) || Number.isInteger(v));
-  return whole ? usFmt : (x: any) => (typeof x === 'number' ? usFmt2(x) : format(x));
-}
-
 export const usFmtPct = numberFormat({
   digitsAfterDecimal: 1,
   scaler: 100,
@@ -222,10 +219,11 @@ export const aggregatorTemplates = {
   sum(formatter = usFmt): AggregatorFactory {
     return ([attr]: string[]) =>
       (): AggregatorInstance => ({
-        sum: 0,
+        // Nothing until a number came: a cell without one is empty, and not 0.
+        sum: null,
         push(record: Record<string, any>) {
           if (!isNaN(parseFloat(record[attr]))) {
-            (this as any).sum += parseFloat(record[attr]);
+            (this as any).sum = ((this as any).sum ?? 0) + parseFloat(record[attr]);
           }
         },
         value() { return (this as any).sum; },
@@ -348,7 +346,8 @@ export const aggregatorTemplates = {
         format: formatter,
         value() {
           const self = this as any;
-          return self.inner.value() / data.getAggregator(...self.selector).inner.value();
+          const part = self.inner.value();
+          return part === null ? null : part / data.getAggregator(...self.selector).inner.value();
         },
         numInputs: wrapped(x)().numInputs,
       });
@@ -423,9 +422,9 @@ export const aggregationLabels: Record<string, string> = {
   countAsFractionOfColumns: 'Count as Fraction of Columns',
 };
 
-/** The label of an aggregation word; a word of the page's own aggregators is its own label. */
+/** The label of an aggregation word; without a word each value is summarized as its name asks, and a word of the page's own aggregators is its own label. */
 export function aggregationLabel(word: string): string {
-  return aggregationLabels[word] ?? word;
+  return word ? aggregationLabels[word] ?? word : 'Automatic';
 }
 
 // ============================================================================
@@ -573,54 +572,60 @@ export class PivotData {
     );
   }
 
-  arrSort(attrs: string[]): Sorter {
-    const sortersArr = attrs.map((a) => getSort(this.props.sorters, a));
-    return (a: any[], b: any[]): number => {
-      for (let i = 0; i < sortersArr.length; i++) {
-        const comparison = sortersArr[i](a[i], b[i]);
-        if (comparison !== 0) return comparison;
+  /** The same pivot with its first `levels` row fields only: what each group of rows comes to, per column. */
+  within(levels: number): PivotData {
+    return new PivotData({ ...this.props, rows: (this.props.rows || []).slice(0, levels) });
+  }
+
+  /**
+   * The order of the keys of one side: by name, or by the number they come to. Fields stand inside each other, so the
+   * groups are put in order first and then what is in them: a channel stays in one piece, with its largest device on top.
+   */
+  private order(side: 'rows' | 'cols', order: SortOrder | undefined): (a: string[], b: string[]) => number {
+    const attrs = this.props[side] || [];
+    const keys = side === 'rows' ? this.rowKeys : this.colKeys;
+    if (order === 'as_in_data') return PivotData.asTheyCame(keys);
+    const direction = order === 'key_z_to_a' || order === 'value_z_to_a' ? -1 : 1;
+    const byValue = order === 'value_a_to_z' || order === 'value_z_to_a';
+    const sorters = attrs.map((a, i) => {
+      const own = getSort(this.props.sorters, a);
+      return own === naturalSort ? byName(keys.map((key) => key[i])) : own;
+    });
+    // What a group comes to is asked of a pivot of its own fields only.
+    const groups = byValue ? attrs.map((_, i) => (i === attrs.length - 1 ? this : side === 'rows'
+      ? this.within(i + 1)
+      : new PivotData({ ...this.props, rows: [], cols: attrs.slice(0, i + 1) }))) : [];
+    const worth = (level: number, key: string[]) => {
+      const group = key.slice(0, level + 1);
+      return groups[level].getAggregator(side === 'rows' ? group : [], side === 'rows' ? [] : group).value();
+    };
+    return (a, b) => {
+      for (let i = 0; i < attrs.length; i++) {
+        if (a[i] === b[i]) continue;
+        const values = byValue ? lastOfAll(worth(i, a), worth(i, b), naturalSort, direction) : 0;
+        const compared = values || lastOfAll(a[i], b[i], sorters[i], byValue ? 1 : direction);
+        if (compared !== 0) return compared;
       }
       return 0;
+    };
+  }
+
+  /** Each name where the first row with it stands, and what is in a group within the group. */
+  private static asTheyCame(keys: string[][]): (a: string[], b: string[]) => number {
+    const places = new Map<string, number>();
+    const idOf = (key: string[], level: number) => JSON.stringify(key.slice(0, level + 1));
+    for (const key of keys) key.forEach((_, level) => { const id = idOf(key, level); if (!places.has(id)) places.set(id, places.size); });
+    return (a, b) => {
+      const level = a.findIndex((name, i) => name !== b[i]);
+      return level < 0 ? 0 : places.get(idOf(a, level))! - places.get(idOf(b, level))!;
     };
   }
 
   sortKeys(): void {
     if (this.sorted) return;
     this.sorted = true;
-
-    const v = (r: string[], c: string[]) => this.getAggregator(r, c).value();
-
-    switch (this.props.rowOrder) {
-      case 'value_a_to_z':
-        this.rowKeys.sort((a, b) => naturalSort(v(a, []), v(b, [])));
-        break;
-      case 'value_z_to_a':
-        this.rowKeys.sort((a, b) => -naturalSort(v(a, []), v(b, [])));
-        break;
-      case 'key_z_to_a': {
-        const byKey = this.arrSort(this.props.rows || []);
-        this.rowKeys.sort((a, b) => -byKey(a, b));
-        break;
-      }
-      default:
-        this.rowKeys.sort(this.arrSort(this.props.rows || []));
-    }
-
-    switch (this.props.colOrder) {
-      case 'value_a_to_z':
-        this.colKeys.sort((a, b) => naturalSort(v([], a), v([], b)));
-        break;
-      case 'value_z_to_a':
-        this.colKeys.sort((a, b) => -naturalSort(v([], a), v([], b)));
-        break;
-      case 'key_z_to_a': {
-        const byKey = this.arrSort(this.props.cols || []);
-        this.colKeys.sort((a, b) => -byKey(a, b));
-        break;
-      }
-      default:
-        this.colKeys.sort(this.arrSort(this.props.cols || []));
-    }
+    this.rowKeys.sort(this.order('rows', this.props.rowOrder));
+    this.colKeys.sort(this.order('cols', this.props.colOrder));
   }
 
   getColKeys(): string[][] {
@@ -637,12 +642,9 @@ export class PivotData {
     const colKey: string[] = [];
     const rowKey: string[] = [];
     
-    for (const x of (this.props.cols || [])) {
-      colKey.push(x in record ? record[x] : 'null');
-    }
-    for (const x of (this.props.rows || [])) {
-      rowKey.push(x in record ? record[x] : 'null');
-    }
+    // No name is one name, whether the database said NULL or an empty text.
+    for (const x of (this.props.cols || [])) colKey.push(isNothing(record[x]) ? null as any : record[x]);
+    for (const x of (this.props.rows || [])) rowKey.push(isNothing(record[x]) ? null as any : record[x]);
     
     const flatRowKey = rowKey.join(String.fromCharCode(0));
     const flatColKey = colKey.join(String.fromCharCode(0));

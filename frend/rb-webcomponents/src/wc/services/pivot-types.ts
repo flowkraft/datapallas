@@ -34,7 +34,7 @@ export type DerivedAttributeFn = (record: Record<string, any>) => any;
 export type ExcludedValues = Record<string, string[]>;
 
 // Sort order options
-export type SortOrder = 'key_a_to_z' | 'key_z_to_a' | 'value_a_to_z' | 'value_z_to_a';
+export type SortOrder = 'key_a_to_z' | 'key_z_to_a' | 'value_a_to_z' | 'value_z_to_a' | 'as_in_data';
 
 // Renderer names
 /** How a pivot is shown: its `type`. */

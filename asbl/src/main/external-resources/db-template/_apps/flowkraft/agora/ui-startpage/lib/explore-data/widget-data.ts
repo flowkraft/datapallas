@@ -7,6 +7,7 @@
 import type { DataSource, TimeBucket, VisualQuery } from "@/lib/stores/canvas-store";
 import type { ColumnSchema, QueryResult, TableSchema } from "./types";
 import { computedColumnSchemas } from "./computed-columns";
+import { kindOfName } from "./number-format";
 import { aggregateColumnName, columnKindsOf } from "./sql-builder";
 import {
   classifyColumn, hasLatLonColumns, hintOf, isCoordinate, isDatePart, isIdColumn, isTemporalExtraction, splitDimsAndMeasures,
@@ -56,6 +57,14 @@ export function isSorted(dataSource: DataSource | null | undefined): boolean {
   let sql = dataSource?.sql ?? "";
   for (let outer = ""; outer !== sql; ) { outer = sql; sql = sql.replace(/\([^()]*\)/g, ""); }
   return /\border\s+by\b/i.test(sql);
+}
+
+/** What a question of the Visual tab sorts its rows by, the first one first. */
+export function sortOf(dataSource: DataSource | null | undefined): { column: string; isDown: boolean }[] {
+  const query = visualQueryOf(dataSource);
+  const isDown = (word: string) => word.toLowerCase() === "desc";
+  return query?.kind === "cube" ? (query.cubeSelection?.order ?? []).map(({ member, dir }) => ({ column: member, isDown: isDown(dir) }))
+    : (query?.sort ?? []).map(({ column, direction }) => ({ column, isDown: isDown(direction) }));
 }
 
 /** The columns a question can use: the table's own and the ones the question works out for itself. */
@@ -123,7 +132,7 @@ function numbersThatName(numbers: string[], first: string | undefined, rows: Rec
     const values = rows.map((r) => r[name]).filter((v) => v !== null && v !== undefined && v !== "");
     if (values.length < 2 || !values.every(Number.isInteger)) return false;
     const different = new Set(values);
-    return isDatePart(name, values as number[]) || (different.size === 2 && different.has(0) && different.has(1))
+    return isDatePart(name, values as number[]) || (different.size === 2 && different.has(0) && different.has(1) && kindOfName(name) !== "share")
       || (name === first && different.size === values.length);
   });
   return naming.length < numbers.length ? naming : [];
@@ -204,6 +213,8 @@ export interface WidgetFacts {
   isAggregated: boolean | undefined;
   /** True when the question puts its rows in an order. */
   isSorted: boolean;
+  /** Which one, where a person can tell: empty for a query in SQL. */
+  sort: { column: string; isDown: boolean }[];
 }
 
 /** False when these rows answer another question than the one the widget has these columns from. */
@@ -249,5 +260,6 @@ export function factsOf(
     rowCount: result?.data?.length === 0 ? 0 : rows?.totalRows,
     isAggregated: aggregated,
     isSorted: isSorted(dataSource),
+    sort: sortOf(dataSource),
   };
 }

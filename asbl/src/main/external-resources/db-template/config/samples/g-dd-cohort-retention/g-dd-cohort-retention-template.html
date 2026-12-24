@@ -36,7 +36,8 @@
       display: flex;
       flex-direction: column;
     }
-    .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator {
+    .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator,
+    .rb-dashboard-root .rb-table-tile > rb-pivot-table {
       flex: 1 1 auto;
       min-height: 0;
       position: relative;
@@ -160,9 +161,9 @@
 <p>A cohort counts as retained at a period when it ordered in the window around it: the month either side for the monthly cohorts, the quarter either side for the quarterly business ones. Business accounts are read by quarter because they are fewer and larger - a monthly business cohort is small enough for one account to move a cell by three points.</p>
 </div>
     </div>
-    <div class="grid-item" style="grid-column: 1 / span 12; grid-row: 2 / span 6;">
+    <div class="grid-item rb-table-tile" style="grid-column: 1 / span 12; grid-row: 2 / span 6; min-height: 480px;">
       <div class="rb-tile-title" id="tileTitle-pivot_dd10-pivot-cohorts" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Retention by cohort</div>
-      <rb-pivot-table report-id="g-dd-cohort-retention" api-base-url="http://localhost:9090/api" component-id="pivot_dd10-pivot-cohorts"></rb-pivot-table>
+      <rb-pivot-table engine="browser" report-id="g-dd-cohort-retention" api-base-url="http://localhost:9090/api" component-id="pivot_dd10-pivot-cohorts"></rb-pivot-table>
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 1 / span 8; grid-row: 8 / span 4; min-height: 320px;">
       <div class="rb-tile-title" id="tileTitle-chart_dd10-chart-retention-curve" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Retention curve: the ten months either side of March 2025</div>

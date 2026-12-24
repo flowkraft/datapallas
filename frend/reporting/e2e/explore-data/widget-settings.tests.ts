@@ -46,7 +46,7 @@ const total = facts(ask({ summarize: [sum("amount")] }), answer({ amount_sum: 30
 interface ChartDsl { type?: string; bubbleSizeField?: string; options?: unknown; data?: { labelField?: string; seriesField?: string; datasets?: { field: string; label?: string; borderColor?: string }[] } }
 const chart = (config: WidgetDisplayConfig) => (config.dslConfig ?? {}) as ChartDsl;
 const lines = (config: WidgetDisplayConfig) => (chart(config).data?.datasets ?? []).map((d) => d.field);
-interface PivotDsl { rows: string[]; cols: string[]; values: string[]; aggregation: string }
+interface PivotDsl { rows: string[]; cols: string[]; values: string[]; aggregation?: string; rowOrder?: string; colOrder?: string }
 const pivot = (config: WidgetDisplayConfig) => config.dslConfig as unknown as PivotDsl;
 /** A person changes settings in the panel, then the data is read again. */
 function person(type: WidgetType, config: WidgetDisplayConfig, change: WidgetDisplayConfig, data: WidgetFacts): WidgetDisplayConfig {
@@ -269,12 +269,37 @@ describe("WIDGET SETTINGS — pivot", () => {
     expect(pivot(settle("pivot", own, average, byRegionAndCategory.columns)).values).toEqual(["amount_avg"]);
     expect(pivot(settle("pivot", own, byRegion, byRegionAndCategory.columns)).cols).toEqual([]);
   });
-  it("without a column of numbers the rows are counted, whatever was added up before", () => {
-    const own = { dslConfig: { type: "table", rows: ["region"], cols: [], values: [], aggregation: "sum" } } as unknown as WidgetDisplayConfig;
-    const counted = settle("pivot", own, byRegion);
-    expect(pivot(counted).aggregation).toBe("count");
-    const summed = person("pivot", counted, { dslConfig: { ...pivot(counted), values: ["amount_sum"] } as never }, byRegion);
-    expect(pivot(summed).aggregation).toBe("sum");
+  it("how its cells are summed up is only said where a person says it", () => {
+    const start = settle("pivot", {}, byRegionAndCategory);
+    expect(pivot(start).aggregation).toBeUndefined();
+    const own = person("pivot", start, { dslConfig: { ...pivot(start), aggregation: "maximum" } as never }, byRegionAndCategory);
+    expect(pivot(settle("pivot", own, byRegion, byRegionAndCategory.columns)).aggregation).toBe("maximum");
+  });
+  it("its orders follow the data until a person picks one", () => {
+    const f = facts(ask({ groupBy: ["order_date", "region"], groupByBuckets: { order_date: "month" }, summarize: [sum("amount")] } as Partial<VisualQuery>),
+      answer(...["2026-01-01", "2026-02-01", "2026-03-01"].flatMap((order_date) => ["North", "South"].map((region, i) => ({ order_date, region, amount_sum: i + 1 })))));
+    const start = settle("pivot", {}, f);
+    expect([pivot(start).rows, pivot(start).cols, pivot(start).rowOrder, pivot(start).colOrder]).toEqual([["order_date"], ["region"], "key_a_to_z", "value_z_to_a"]);
+    const turned = person("pivot", start, { dslConfig: { ...pivot(start), rows: ["region"], cols: ["order_date"] } as never }, f);
+    expect([pivot(turned).rowOrder, pivot(turned).colOrder]).toEqual(["value_z_to_a", "key_a_to_z"]);
+    const own = person("pivot", start, { dslConfig: { ...pivot(start), rowOrder: "key_z_to_a" } as never }, f);
+    expect(pivot(person("pivot", own, { dslConfig: { ...pivot(own), cols: [] } as never }, f)).rowOrder).toBe("key_z_to_a");
+  });
+  it("the rows of a table are not laid out: there is a first question to ask, and the panel waits for it", () => {
+    const raw = facts(ask({}), answer({ order_id: 1, region: "North", amount: 3 }, { order_id: 2, region: "South", amount: 4 }));
+    const start = settle("pivot", {}, raw);
+    expect(start).toEqual({});
+    expect(problemOf("pivot", start, raw)?.asks).toBe(true);
+    expect(pivot(settle("pivot", start, byRegionAndCategory, raw.columns)).values).toEqual(["amount_sum"]);
+  });
+  it("what is wrong with it can be put right with one click, and the setting is the person's then", () => {
+    const start = settle("pivot", {}, byRegion);
+    const emptied = person("pivot", start, { dslConfig: { ...pivot(start), rows: [], cols: [], values: [] } as never }, byRegion);
+    const again = person("pivot", emptied, problemOf("pivot", emptied, byRegion)!.fix!.settings, byRegion);
+    expect(again).withContext("laid out by the data").toEqual(start);
+    const bare = person("pivot", start, { dslConfig: { ...pivot(start), values: [] } as never }, byRegion);
+    const added = person("pivot", bare, problemOf("pivot", bare, byRegion)!.fix!.settings, byRegion);
+    expect([pivot(added).values, isPickedFromData(added, "pivotLayout")]).toEqual([["amount_sum"], false]);
   });
   it("a pivot whose columns are all gone is laid out again", () => {
     const own = { dslConfig: { type: "table", rows: ["old"], cols: ["older"], values: ["oldest"] } } as unknown as WidgetDisplayConfig;

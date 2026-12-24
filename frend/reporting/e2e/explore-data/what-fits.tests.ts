@@ -196,6 +196,9 @@ describe("WHAT FITS — the best one", () => {
     expect(best({ is_active: 0, revenue: 5.5 }, { is_active: 1, revenue: 7.5 })).toEqual(["chart", "bar"]);
     expect(best({ rating: 1, answers: 5 }, { rating: 2, answers: 7 }, { rating: 3, answers: 7 })).toEqual(["chart", "bar"]);
     expect(best({ price: 1.5, stock: 3 }, { price: 1.7, stock: 5 })).toEqual(["chart", "scatter"]);
+    // None and all of them are shares, not a yes and a no.
+    const rates = sql({ status: "open", return_rate: 0 }, { status: "returned", return_rate: 1 });
+    expect(rates.numbers.map((c) => c.columnName)).toEqual(["return_rate"]);
   });
   it("two numbers of another kind or size are bars and a line, each on its own axis", () => {
     expect(bestChart(sql({ channel: "web", revenue: 910000, orders: 212 }, { channel: "store", revenue: 640000, orders: 180 }))).toBe("combo");
@@ -215,6 +218,9 @@ describe("WHAT FITS — the best one", () => {
   it("a flow is one when its columns say so, two other names are bars in colors", () => {
     expect(bestType(DATA["a flow"])).toBe("sankey");
     expect(bestType(byRegionAndCategory)).toBe("chart");
+    // A chart has room for one number there, a pivot for all of them.
+    const [one, two] = [{ region: "N", category: "a", revenue: 5, orders: 2 }, { region: "S", category: "b", revenue: 7, orders: 3 }];
+    expect(bestType(sql(one, two, { ...one, category: "b" }))).toBe("pivot");
   });
   it("a latitude and a longitude are one place: pins, and nothing to group by or to add up", () => {
     const { places } = DATA;
@@ -264,7 +270,7 @@ describe("WHAT FITS — the rows of a table have no answer yet", () => {
   const chart = (type: string) => ({ dslConfig: { type } }) as unknown as WidgetDisplayConfig;
   it("a type that shows an answer offers a first question, one that shows rows draws them", () => {
     const offers = DATA_TYPES.filter((type) => needsQuestion(type, settle(type, {}, raw), raw));
-    expect(offers).toEqual(["chart", "value", "trend", "gauge", "progress", "map", "sankey"]);
+    expect(offers).toEqual(["chart", "value", "pivot", "trend", "gauge", "progress", "map", "sankey"]);
     expect(CHART_KINDS.filter((kind) => !needsQuestion("chart", chart(kind), raw))).toEqual(["scatter", "bubble", "boxplot"]);
   });
   it("an answer needs none", () => {
@@ -277,6 +283,6 @@ describe("WHAT FITS — the rows of a table have no answer yet", () => {
   });
   it("only what draws the rows themselves needs all of them", () => {
     expect(CHART_KINDS.filter((kind) => drawsRows("chart", chart(kind)))).toEqual(["scatter", "bubble", "boxplot"]);
-    expect(DATA_TYPES.filter((type) => drawsRows(type, {}))).toEqual(["pivot", "map"]);
+    expect(DATA_TYPES.filter((type) => drawsRows(type, {}))).toEqual(["map"]);
   });
 });

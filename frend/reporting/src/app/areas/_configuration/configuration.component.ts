@@ -3122,6 +3122,7 @@ pivotTable {
   // ─────────────────────────────────────────────────────────────────────────────
   // AGGREGATION - how to combine values
   // ─────────────────────────────────────────────────────────────────────────────
+  // Leave it out, and each value is combined as its name asks: amounts add up, prices and rates are averaged.
   // Available aggregations:
   // count, countUnique, listUnique, sum, integerSum, average, median,
   // sampleVariance, sampleStandardDeviation, minimum, maximum, first, last,
@@ -3141,9 +3142,34 @@ pivotTable {
   // ─────────────────────────────────────────────────────────────────────────────
   // SORTING - row and column sort order
   // ─────────────────────────────────────────────────────────────────────────────
-  // Options: key_a_to_z (alphabetical), value_a_to_z (by value ascending), value_z_to_a (by value descending)
+  // Options: key_a_to_z (by name or by date), key_z_to_a, value_a_to_z (by value ascending),
+  // value_z_to_a (by value descending), as_in_data (as the rows of the report come)
   rowOrder 'key_a_to_z'
   colOrder 'key_a_to_z'
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // TOTALS - a total that means nothing, like one of averages, is left empty
+  // ─────────────────────────────────────────────────────────────────────────────
+  // rowTotals false              // no totals at the end of the rows
+  // colTotals false              // no totals under the columns
+  // subtotals true               // with two or more row fields, the sum of each group
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // TITLES AND FORMATS - what a field is called and how it is written
+  // ─────────────────────────────────────────────────────────────────────────────
+  // columnTitles {
+  //   revenue 'Net revenue'
+  // }
+  // columnFormats {
+  //   revenue { format 'currency'; currency 'EUR'; decimals 0 }
+  //   margin { format 'percent' }
+  // }
+  // currency 'EUR'               // of every amount of money that names none
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // FIELD LIST - the fields around the pivot, for readers to rearrange
+  // ─────────────────────────────────────────────────────────────────────────────
+  // fieldList false              // only the table
   
   // ─────────────────────────────────────────────────────────────────────────────
   // EXCLUDE - the values left out of the pivot, per field
@@ -3430,20 +3456,20 @@ pivotTable {
         html += `
 
   <!-- Pivot Table: ${cid} -->
-  <rb-pivottable
+  <rb-pivot-table
     report-id="${reportId}"
     component-id="${cid}"
     api-base-url="${apiBaseUrl}">
-  </rb-pivottable>`;
+  </rb-pivot-table>`;
       }
     } else if (this.activePivotTableConfigScriptGroovy?.trim()) {
       html += `
 
   <!-- Pivot Table -->
-  <rb-pivottable
+  <rb-pivot-table
     report-id="${reportId}"
     api-base-url="${apiBaseUrl}">
-  </rb-pivottable>`;
+  </rb-pivot-table>`;
     }
 
     html += `
@@ -3494,8 +3520,8 @@ pivotTable {
   }
 
   copyUsageRbPivotTable() {
-    const html = `<rb-pivottable\n  report-id="${this.getCurrentReportCode()}"\n  api-base-url="${this.getApiBaseUrl()}">\n</rb-pivottable>`;
-    this._copyToClipboard(html, 'rb-pivottable snippet');
+    const html = `<rb-pivot-table\n  report-id="${this.getCurrentReportCode()}"\n  api-base-url="${this.getApiBaseUrl()}">\n</rb-pivot-table>`;
+    this._copyToClipboard(html, 'rb-pivot-table snippet');
   }
 
   copyUsageRbTabulatorNamed(componentId: string) {
@@ -3509,8 +3535,8 @@ pivotTable {
   }
 
   copyUsageRbPivotTableNamed(componentId: string) {
-    const html = `<rb-pivottable\n  report-id="${this.getCurrentReportCode()}"\n  component-id="${componentId}"\n  api-base-url="${this.getApiBaseUrl()}">\n</rb-pivottable>`;
-    this._copyToClipboard(html, `rb-pivottable (${componentId})`);
+    const html = `<rb-pivot-table\n  report-id="${this.getCurrentReportCode()}"\n  component-id="${componentId}"\n  api-base-url="${this.getApiBaseUrl()}">\n</rb-pivot-table>`;
+    this._copyToClipboard(html, `rb-pivot-table (${componentId})`);
   }
 
   copyUsageCompleteExample() {

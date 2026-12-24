@@ -1,7 +1,16 @@
 package com.flowkraft.reporting.dsl.common;
 
+import java.beans.Introspector;
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import org.codehaus.groovy.runtime.DefaultGroovyMethods;
+
+import groovy.lang.Closure;
 
 /**
  * <h2>BlockFormEmitter — the single canonical DSL emitter.</h2>
@@ -26,7 +35,8 @@ import java.util.Map;
  *       The singular item name comes from the rule (e.g. {@code datasets → dataset}).</li>
  *   <li><b>List of maps WITHOUT a rule</b>: falls back to {@code key([[a:b], ...])}
  *       literal — preserves backward compat for ad-hoc list shapes.</li>
- *   <li><b>Nested map</b>: {@code key { ... }} block.</li>
+ *   <li><b>Nested map</b>: {@code key { ... }} block; {@code key(['Total amount': 'Revenue'])} where a name in it cannot
+ *       start a line of a block.</li>
  * </ul>
  *
  * <p>Round-trip contract: the emitted text re-parses to a Map equivalent to the
@@ -40,6 +50,22 @@ public final class BlockFormEmitter {
     static { DSLPrinciplesReadme.iAmImportantReadme(); }
 
     private BlockFormEmitter() {}
+
+    /** The words of the Groovy language: none can name a method without quotes. */
+    private static final Set<String> KEYWORDS = Set.of(
+        "abstract", "as", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const", "continue", "def",
+        "default", "do", "double", "else", "enum", "extends", "false", "final", "finally", "float", "for", "goto", "if",
+        "implements", "import", "in", "instanceof", "int", "interface", "long", "native", "new", "null", "package", "private",
+        "protected", "public", "return", "short", "static", "strictfp", "super", "switch", "synchronized", "this", "throw",
+        "throws", "trait", "transient", "true", "try", "var", "void", "volatile", "while");
+
+    /** What a closure answers to itself ({@code owner}, {@code print}, {@code find}, ...): in a block it never gets to the DSL. */
+    private static final Set<String> CLOSURE_NAMES = Stream.concat(
+            Stream.of(Closure.class.getMethods()),
+            Stream.of(DefaultGroovyMethods.class.getMethods()).filter(m -> m.getParameterCount() > 0 && m.getParameterTypes()[0] == Object.class))
+        .map(Method::getName)
+        .flatMap(name -> name.matches("get[A-Z].*") ? Stream.of(name, Introspector.decapitalize(name.substring(3))) : Stream.of(name))
+        .collect(Collectors.toUnmodifiableSet());
 
     /** Sealed taxonomy of plural-key emission rules. Each variant tells the
      *  emitter how to render a list-of-maps under a given key. */
@@ -116,7 +142,7 @@ public final class BlockFormEmitter {
         if (value instanceof Map<?, ?> map) {
             Map<String, Object> m = (Map<String, Object>) map;
             if (m.isEmpty()) return; // Skip empty blocks.
-            if (inlineMaps) {
+            if (inlineMaps || !m.keySet().stream().allMatch(BlockFormEmitter::canStartALine)) {
                 sb.append(pad).append(key).append("(").append(emitMapInline(m)).append(")\n");
                 return;
             }
@@ -171,6 +197,11 @@ public final class BlockFormEmitter {
 
         // Scalar → command-chain (no parens) for Groovy-idiomatic flow.
         sb.append(pad).append(key).append(" ").append(emitScalar(value)).append("\n");
+    }
+
+    /** Whether a line of a block can start with it. A block keyed by the columns of the data has names of any kind. */
+    private static boolean canStartALine(String key) {
+        return key.matches("[a-zA-Z_][a-zA-Z0-9_]*") && !KEYWORDS.contains(key) && !CLOSURE_NAMES.contains(key);
     }
 
     private static void emitBuilderBlock(StringBuilder sb, String key, List<?> list, int indent,

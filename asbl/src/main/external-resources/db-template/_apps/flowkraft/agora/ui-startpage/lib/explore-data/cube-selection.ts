@@ -2,6 +2,7 @@ import type { CubeParamBinding, CubeSelection, WidgetType } from "@/lib/stores/c
 import { bindingTakesTwoEnds, cubeQueryOperator } from "./filter-operators";
 import { paramRefOf } from "./sql-builder";
 import type { ColumnSettings, ColumnSettingsMap } from "./column-settings";
+import { nameForReader } from "./column-titles";
 import { DEFAULT_CURRENCY } from "./number-format";
 
 /**
@@ -165,33 +166,43 @@ function settingsOfFormat(format: string, currency: string): ColumnSettings | nu
   return format === "percent" || format === "number" ? { format } : null;
 }
 
+/** The name of the column a dimension is answered in: `OrderDate.month` is asked for and `OrderDate` comes back. */
+const columnOf = (dimension: string) => dimension.split(".")[0];
+
 /**
- * The cube's declared formats as the widget's own column formats (W4.2): a measure the model says
- * is money is money in the table under it, without the author setting anything.
+ * What the cube says of the fields that are picked, as the widget's own column settings (W4.2): the label a person
+ * ticked in the tree is what the column is called, and a measure the model says is money is written as money,
+ * without the author setting anything.
  *
- * It only ever seeds — a column the author has already settled keeps their setting, and a measure
+ * It only ever seeds — a column the author has already settled keeps their setting, and one
  * the cube says nothing about is left to the auto-picker. Returns the new map, or `null` when
  * there is nothing to add, so a caller writes to the store only when something changed.
  */
-export function seedCubeColumnFormats(
+export function seedCubeColumnSettings(
   config: unknown,
   cubeName: string,
-  measures: string[],
+  selection: Pick<CubeSelection, "dimensions" | "measures">,
   existing: ColumnSettingsMap | undefined,
 ): ColumnSettingsMap | null {
   const cube = cubeInFile(config, cubeName);
   if (!cube) return null;
-  const declared = (cube.measures as { name?: string; format?: string }[] | undefined) ?? [];
+  type Member = { name?: string; label?: string; format?: string };
+  const said = (members: unknown, name: string) => ((members as Member[] | undefined) ?? []).find((m) => m?.name === name);
   const currency = String((cube.currency as string | undefined) || DEFAULT_CURRENCY);
   const out: ColumnSettingsMap = { ...(existing ?? {}) };
   let added = false;
-  for (const name of measures) {
-    if (out[name]) continue;
-    const format = String(declared.find((m) => m?.name === name)?.format ?? "");
-    const settings = settingsOfFormat(format, currency);
-    if (!settings) continue;
+  const seed = (name: string, member: Member | undefined, how: ColumnSettings | null) => {
+    if (out[name]) return;
+    const label = String(member?.label ?? "").trim();
+    const settings: ColumnSettings = { ...(label && label !== nameForReader(name) ? { columnTitle: label } : {}), ...how };
+    if (Object.keys(settings).length === 0) return;
     out[name] = settings;
     added = true;
+  };
+  for (const name of selection.dimensions.map(columnOf)) seed(name, said(cube.dimensions, name), null);
+  for (const name of selection.measures) {
+    const measure = said(cube.measures, name);
+    seed(name, measure, settingsOfFormat(String(measure?.format ?? ""), currency));
   }
   return added ? out : null;
 }

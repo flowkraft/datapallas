@@ -2,10 +2,20 @@ pivotTable('pivot_dd16-pivot-margin-by-category-quarter') {
   rows 'Category'
   cols 'OrderedAt'
   values 'MarginPct'
-  aggregation 'average'
   type 'heatmap'
   rowOrder 'key_a_to_z'
   colOrder 'key_a_to_z'
-  rowTotals false
-  colTotals false
+  fieldList false
+  columnFormats {
+    OrderedAt {
+      dateUnit 'quarter'
+    }
+    MarginPct {
+      format 'percent'
+    }
+  }
+  columnTitles {
+    OrderedAt 'Ordered'
+    MarginPct 'Margin %'
+  }
 }

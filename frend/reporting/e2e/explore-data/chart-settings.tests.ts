@@ -230,6 +230,16 @@ describe("CHART — its title says what it shows", () => {
     const map = settled(TWO_SIZES);
     expect(titleOfChart(withSeriesKey(map, 1, "label", "Orders EU"), TWO_SIZES, (c) => c)).toBe("revenue and Orders EU by channel");
   });
+  it("and so do the chart itself and its title, where a label is written in capitals", () => {
+    const said = { columnSettings: { orders: { columnTitle: "Gross Orders" }, channel: { columnTitle: "Sales Channel" } } };
+    const config = settle("chart", said, TWO_SIZES);
+    expect(config.widgetTitle).toBe("Revenue and gross orders by sales channel");
+    expect(seriesOf(chartOf(config)).map((d) => d.label)).toEqual([undefined, "Gross Orders"]);
+    const points = settle("chart", { columnSettings: { price: { columnTitle: "List Price" } } }, rows({ price: 1.5, sold: 5 }, { price: 1.7, sold: 9 }));
+    expect([chartOf(points).type, axisTitleOf(chartOf(points), "x")]).toEqual(["scatter", "List Price"]);
+    const goal = settle("chart", { columnSettings: { target: { columnTitle: "To Reach" } } }, rows({ channel: "web", revenue: 5, target: 6 }, { channel: "store", revenue: 7, target: 8 }));
+    expect([chartOf(goal).goalField, chartOf(goal).goalLabel]).toEqual(["target", "To Reach"]);
+  });
   it("follows the chart until a person writes their own, and can be left out", () => {
     const start = settle("chart", {}, TWO_SIZES);
     const one = change(start, (map) => withNumbers(map, ["orders"]), TWO_SIZES);

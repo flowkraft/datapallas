@@ -318,7 +318,7 @@ export function SummarizeStep({
             {/* COUNT can count the rows themselves, with no column: the SQL's COUNT(*), whose
                 column is named `count`. Counting a column would skip its NULLs. */}
             {a.aggregation.toUpperCase() === "COUNT" && (
-              <option value="*">Count of rows</option>
+              <option value="*">all rows</option>
             )}
             {aggFields.map((c) => (
               <option key={c.columnName} value={c.columnName}>{c.columnName}</option>

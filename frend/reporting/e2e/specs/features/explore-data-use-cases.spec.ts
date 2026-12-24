@@ -4295,7 +4295,7 @@ return ctx.dbSql.rows(sql)`,
         await addAggregation(page, 1, 'COUNT DISTINCT', 'customer_id');
       });
       expect(offered).toContain('Count distinct');
-      expect(offered).toContain('COUNT');
+      expect(offered).toContain('Count');
 
       const distinctSql = await visualSql();
       expect(distinctSql).toContain('COUNT(DISTINCT "customer_id") AS "customer_id_count distinct"');

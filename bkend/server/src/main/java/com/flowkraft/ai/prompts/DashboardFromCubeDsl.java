@@ -327,6 +327,7 @@ pivotTable {
   values 'revenue'
   aggregation 'sum'
   type 'table'
+  fieldList false   // the table alone; true lets the reader rearrange it
 }
 ```
 

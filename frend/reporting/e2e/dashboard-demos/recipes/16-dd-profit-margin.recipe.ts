@@ -379,12 +379,9 @@ ORDER BY ord`,
   rows 'Category'
   cols 'OrderedAt'
   values 'MarginPct'
-  aggregation 'average'
   type 'heatmap'
   rowOrder 'key_a_to_z'
   colOrder 'key_a_to_z'
-  rowTotals false
-  colTotals false
 }
 `,
       shot: {

@@ -59,6 +59,11 @@ public class PivotTableOptionsParser {
 		if (map.containsKey("colOrder")) opts.setColOrder(String.valueOf(map.get("colOrder")));
 		if (map.containsKey("rowTotals")) opts.setRowTotals((Boolean) map.get("rowTotals"));
 		if (map.containsKey("colTotals")) opts.setColTotals((Boolean) map.get("colTotals"));
+		if (map.containsKey("subtotals")) opts.setSubtotals((Boolean) map.get("subtotals"));
+		if (map.containsKey("fieldList")) opts.setFieldList((Boolean) map.get("fieldList"));
+		if (map.containsKey("columnTitles")) opts.setColumnTitles((Map<String, Object>) map.get("columnTitles"));
+		if (map.containsKey("columnFormats")) opts.setColumnFormats((Map<String, Object>) map.get("columnFormats"));
+		if (map.containsKey("currency")) opts.setCurrency(String.valueOf(map.get("currency")));
 		if (map.containsKey("exclude")) opts.setExclude((Map<String, List<String>>) map.get("exclude"));
 		if (map.containsKey("table")) opts.setTable(String.valueOf(map.get("table")));
 		if (map.containsKey("options")) opts.setOptions((Map<String, Object>) map.get("options"));

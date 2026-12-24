@@ -574,13 +574,13 @@ public class PivotTableOptionsParserTest {
 		assertTrue(resultEmpty.getRows().isEmpty());
 		assertTrue(resultEmpty.getCols().isEmpty());
 		assertTrue(resultEmpty.getValues().isEmpty());
-		assertEquals("count", resultEmpty.getAggregation());
+		assertEquals(null, resultEmpty.getAggregation());
 		assertEquals("table", resultEmpty.getType());
 
 		PivotTableOptions resultNull = PivotTableOptionsParser.parseGroovyPivotTableDslCode(null);
 		assertNotNull(resultNull);
 		assertTrue(resultNull.getRows().isEmpty());
-		assertEquals("count", resultNull.getAggregation());
+		assertEquals(null, resultNull.getAggregation());
 		assertEquals("table", resultNull.getType());
 	}
 
@@ -600,6 +600,36 @@ public class PivotTableOptionsParserTest {
 		assertEquals(Boolean.FALSE, result.getRowTotals());
 		assertEquals(Boolean.FALSE, result.getColTotals());
 		assertEquals("value_z_to_a", result.getRowOrder());
+	}
+
+	// What a dashboard's pivot says of its fields and shows of itself, in the words of a table's column
+	@Test
+	public void testTitlesFormatsSubtotalsAndFieldList() throws Exception {
+		String dsl = "pivotTable {\n" +
+			"  rows 'region', 'Sales rep'\n" +
+			"  values 'revenue'\n" +
+			"  subtotals true\n" +
+			"  fieldList false\n" +
+			"  columnTitles {\n" +
+			"    revenue 'Revenue, all channels'\n" +
+			"  }\n" +
+			"  columnFormats {\n" +
+			"    revenue { format 'currency'; decimals 0 }\n" +
+			"  }\n" +
+			"  columnTitles(['Sales rep': 'Who sold it'])\n" +
+			"  currency 'EUR'\n" +
+			"}";
+
+		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
+
+		Map<String, Object> config = result.toConfigMap();
+		assertEquals(true, config.get("subtotals"));
+		assertEquals(false, config.get("fieldList"));
+		assertEquals(Map.of("revenue", "Revenue, all channels", "Sales rep", "Who sold it"), config.get("columnTitles"));
+		assertEquals(Map.of("revenue", Map.of("format", "currency", "decimals", 0)), config.get("columnFormats"));
+		assertEquals("EUR", config.get("currency"));
+		// Unsaid, the pivot sums up each value in its own way, and nobody is told it counts.
+		assertEquals(null, config.get("aggregation"));
 	}
 
 	@Test

@@ -36,7 +36,8 @@
       display: flex;
       flex-direction: column;
     }
-    .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator {
+    .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator,
+    .rb-dashboard-root .rb-table-tile > rb-pivot-table {
       flex: 1 1 auto;
       min-height: 0;
       position: relative;
@@ -159,9 +160,9 @@
 <p>Orders peak on Monday evenings, 19:00-21:00, with Monday 20:00 the busiest hour of the week, while sales-rep orders peak on Monday at 13:00. November is about 2.3 times an average month and the Black Friday days run about 4 times an average day; the 25th to the 27th of any month bring about 25% more orders than an average day, and August runs a third below an average month.</p>
 </div>
     </div>
-    <div class="grid-item" style="grid-column: 1 / span 12; grid-row: 2 / span 5;">
+    <div class="grid-item rb-table-tile" style="grid-column: 1 / span 12; grid-row: 2 / span 5; min-height: 400px;">
       <div class="rb-tile-title" id="tileTitle-pivot_dd06-pivot-weekday-hour" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Orders by weekday and hour</div>
-      <rb-pivot-table report-id="g-dd-seasonality" api-base-url="http://localhost:9090/api" component-id="pivot_dd06-pivot-weekday-hour"></rb-pivot-table>
+      <rb-pivot-table engine="browser" report-id="g-dd-seasonality" api-base-url="http://localhost:9090/api" component-id="pivot_dd06-pivot-weekday-hour"></rb-pivot-table>
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 1 / span 6; grid-row: 7 / span 4; min-height: 320px;">
       <div class="rb-tile-title" id="tileTitle-chart_dd06-chart-orders-by-month-of-year" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Orders by month of year</div>

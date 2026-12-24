@@ -1,4 +1,4 @@
-// What a person, or the cube, says of one column of a table or a record: its title, how its cells are written (`cell-format.ts`)
+// What a person, or the cube, says of one column of a table, a record or a pivot: its title, how its cells are written (`cell-format.ts`)
 // and, in a table, its highlight, its total and its width. Kept on the widget as `displayConfig.columnSettings`, by the name of
 // the column. What nobody said is not in here: `<rb-tabulator>` and `<rb-detail>` read it off the column.
 import type { VisualQuery, WidgetDisplayConfig } from "@/lib/stores/canvas-store";
@@ -29,8 +29,11 @@ export function titleOfColumn(field: string, settings: ColumnSettingsMap | undef
 
 /** How fine a question groups each of its dates: a column of these is written so, whatever else is said of it. */
 export function askedFormats(query: VisualQuery | undefined): Record<string, CellFormat> {
-  return Object.fromEntries(Object.entries(query?.groupByBuckets ?? {})
-    .filter(([field, unit]) => unit && query?.groupBy.includes(field))
+  const [units, groups] = query?.kind === "cube"
+    ? [query.cubeSelection?.granularities, query.cubeSelection?.dimensions.map((d) => d.split(".")[0])]
+    : [query?.groupByBuckets, query?.groupBy];
+  return Object.fromEntries(Object.entries(units ?? {})
+    .filter(([field, unit]) => unit && groups?.includes(field))
     .map(([field, unit]) => [field, { dateUnit: unit as DateUnit }]));
 }
 
@@ -50,13 +53,20 @@ export function withColumnSettings(config: WidgetDisplayConfig, field: string, c
   return { ...config, columnSettings: isSaid ? { ...others, [field]: next } : others };
 }
 
-/** A record as `<rb-detail>` draws it, here and on the published page (`generateDetailConfig` in `DashboardFileGenerator.java`): the
- *  title of a column apart from how its value is written. */
-export function recordDrawnWith(config: WidgetDisplayConfig | undefined, query: VisualQuery | undefined): Record<string, unknown> {
+/** What is said of the columns in the two words a record and a pivot take it in: the title of each apart from how its values are
+ *  written. The published page gets the same (`putTitlesAndFormats` in `DashboardFileGenerator.java`). */
+export function titlesAndFormats(
+  config: WidgetDisplayConfig | undefined, query: VisualQuery | undefined,
+): { columnTitles: Record<string, string>; columnFormats: Record<string, CellFormat> } {
   const [columnTitles, columnFormats]: [Record<string, string>, Record<string, CellFormat>] = [{}, {}];
   for (const [field, { columnTitle, highlight: _h, total: _t, width: _w, ...how }] of Object.entries(saidOfColumns(config?.columnSettings as ColumnSettingsMap | undefined, query))) {
     if (columnTitle) columnTitles[field] = columnTitle;
     if (Object.keys(how).length > 0) columnFormats[field] = how;
   }
-  return { ...drawnWith(config), columnTitles, columnFormats };
+  return { columnTitles, columnFormats };
+}
+
+/** A record as `<rb-detail>` draws it, here and on the published page. */
+export function recordDrawnWith(config: WidgetDisplayConfig | undefined, query: VisualQuery | undefined): Record<string, unknown> {
+  return { ...drawnWith(config), ...titlesAndFormats(config, query) };
 }

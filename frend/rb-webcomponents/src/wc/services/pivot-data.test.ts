@@ -1,4 +1,4 @@
-// How a pivot writes the numbers in its cells.
+// How a pivot adds up what is in a cell and writes it.
 //
 //   npm test        (inside frend/rb-webcomponents)
 //   node --experimental-strip-types --test src/wc/services/pivot-data.test.ts
@@ -6,7 +6,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { pivotCellFormat, usFmt, usFmtInt, usFmtPct } from './pivot-data.ts';
+import { PivotData, usFmt, usFmtInt, usFmtPct } from './pivot-data.ts';
 
 describe('a pivot cell', () => {
   test('a whole sum has no decimals', () => {
@@ -27,39 +27,25 @@ describe('a pivot cell', () => {
   });
 });
 
-describe('a pivot', () => {
-  test('of whole cells writes them whole', () => {
-    const write = pivotCellFormat(usFmt, [417, 2563, null]);
-    assert.equal(write(417), '417');
-    assert.equal(write(12.5), '12.50');
-  });
-
-  test('with one fraction writes every cell with two decimals', () => {
-    const write = pivotCellFormat(usFmt, [100, 99.1, 98]);
-    assert.equal(write(100), '100.00');
-    assert.equal(write(99.1), '99.10');
-  });
-
-  test('a formatter of its own is kept', () => {
-    assert.equal(pivotCellFormat(usFmtInt, [1.5]), usFmtInt);
-  });
+test('a sum over nothing is nothing, and not 0', () => {
+  const pivot = new PivotData({ data: [{ city: 'Oslo', n: null }, { city: 'Rome', n: 0 }], rows: ['city'], values: ['n'], aggregation: 'sum' });
+  assert.deepEqual([pivot.getAggregator(['Oslo'], []).value(), pivot.getAggregator(['Rome'], []).value()], [null, 0]);
 });
 
-describe('a pivot of a share', () => {
-  test('of fractions writes them as percents', () => {
-    const write = pivotCellFormat(usFmt, [0.4912, 0.1262, null], 'MarginPct');
-    assert.equal(write(0.4912), '49.12%');
-    assert.equal(write(0.1262), '12.62%');
+describe('the order of the names', () => {
+  const rowsOf = (data: Record<string, unknown>[], rows: string[], rowOrder?: 'as_in_data' | 'key_z_to_a') =>
+    new PivotData({ data, rows, aggregation: 'count', rowOrder }).getRowKeys().map((key) => key.join(' '));
+
+  test('days and months go by the calendar', () => {
+    const days = ['Fri', 'Mon', 'Sun', 'Wed'].map((day) => ({ day, month: 'x' }));
+    assert.deepEqual(rowsOf(days, ['day']), ['Mon', 'Wed', 'Fri', 'Sun']);
+    assert.deepEqual(rowsOf(days, ['day'], 'key_z_to_a'), ['Sun', 'Fri', 'Wed', 'Mon']);
+    const months = ['April', 'December', 'January'].map((month) => ({ month }));
+    assert.deepEqual(rowsOf(months, ['month']), ['January', 'April', 'December']);
   });
 
-  test('of points writes them with a percent sign', () => {
-    const write = pivotCellFormat(usFmt, [-15, 3.5, 100], 'variance_pct');
-    assert.equal(write(-15), '-15%');
-    assert.equal(write(3.5), '3.5%');
-  });
-
-  test('a field named otherwise, or a count of it, is written as before', () => {
-    assert.equal(pivotCellFormat(usFmt, [417], 'orders')(417), '417');
-    assert.equal(pivotCellFormat(usFmtInt, [3], 'retained_pct'), usFmtInt);
+  test('as in the data, each group in one piece', () => {
+    const data = [['High', 'web'], ['Low', 'web'], ['High', 'app'], ['Medium', 'web']].map(([priority, channel]) => ({ priority, channel }));
+    assert.deepEqual(rowsOf(data, ['priority', 'channel'], 'as_in_data'), ['High web', 'High app', 'Low web', 'Medium web']);
   });
 });

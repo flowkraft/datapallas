@@ -259,7 +259,6 @@ function inferSemanticSlug(type: string, w: WidgetState): string {
   switch (type) {
     case 'value':       raw = (dc.field as string) ?? ''; break;
     case 'tabulator':   raw = w.dataSource?.visualQuery?.table ?? ''; break;
-    case 'pivot':       raw = ((dc.pivotRows as string[]) ?? [])[0] ?? ''; break;
     case 'slicer': raw = slicerDsl(dc, 'field', 'filterField'); break;
     case 'gauge':       raw = (dc.field as string) ?? ''; break;
     case 'trend':       raw = (dc.dateField as string) ?? ''; break;
@@ -269,10 +268,10 @@ function inferSemanticSlug(type: string, w: WidgetState): string {
   // Fallback: user-provided title/label — semantic because the user chose it
   let label = '';
   switch (type) {
-    case 'value':       label = (dc.label           as string) ?? ''; break;
+    case 'value':       label = (dc.widgetTitle     as string) ?? ''; break;
     case 'slicer': label = slicerDsl(dc, 'label', 'slicerLabel'); break;
-    case 'gauge':       label = (dc.label           as string) ?? ''; break;
-    case 'trend':       label = (dc.label           as string) ?? ''; break;
+    case 'gauge':       label = (dc.widgetTitle     as string) ?? ''; break;
+    case 'trend':       label = (dc.widgetTitle     as string) ?? ''; break;
   }
   return label ? slugify(label) : '';
 }

@@ -12,7 +12,7 @@ import { drawsRows } from "@/lib/explore-data/smart-defaults";
 import { findTable, refForQuery } from "@/lib/explore-data/table-ref";
 import { fetchCubes, fetchCube, parseCubeDsl, generateCubeSql, fetchCubeFilterOptions, fetchBuiltinParamNames, getConnectionType, executeQuery, type CubeInfo } from "@/lib/rb-api";
 import { dialectFor } from "@/lib/explore-data/sql-dialects";
-import { cubeBindableMembers, seedCubeColumnFormats, selectionOfEvent, selectionWithBindings } from "@/lib/explore-data/cube-selection";
+import { cubeBindableMembers, seedCubeColumnSettings, selectionOfEvent, selectionWithBindings } from "@/lib/explore-data/cube-selection";
 import type { ColumnSettingsMap } from "@/lib/explore-data/column-settings";
 import { NumberSetting, Setting } from "../config-panels/parts";
 import { useRbElementReady } from "../widgets/useRbElementReady";
@@ -232,12 +232,12 @@ export function VisualQueryBuilder({ widgetId, schema, dataSource, onChange, onR
       // The cube the renderer is showing travels with the selection, so a file of several
       // cubes generates SQL for the one on screen — and a saved canvas keeps it.
       const cubeName = reported.cubeName || cubeFileName.current || "";
-      // What the cube says its measures are, as the widget's own column formats (W4.2): money is
-      // money in the table under it without the author setting anything, and a column they have
-      // settled themselves is never overwritten.
+      // What the cube says of its fields, as the widget's own column settings (W4.2): a column is called what
+      // the tree calls it and money is written as money, without the author setting anything, and a column
+      // they have settled themselves is never overwritten.
       const store = useCanvasStore.getState();
       const displayConfig = store.widgets.find((w) => w.id === widgetId)?.displayConfig ?? {};
-      const seeded = seedCubeColumnFormats(cubeConfig, cubeName, selection.measures,
+      const seeded = seedCubeColumnSettings(cubeConfig, cubeName, selection,
         displayConfig.columnSettings as ColumnSettingsMap | undefined);
       if (seeded) store.updateWidgetDisplayConfig(widgetId, { ...displayConfig, columnSettings: seeded });
       // The bindings are the author's, not the tree's: `selectionChanged` says nothing about

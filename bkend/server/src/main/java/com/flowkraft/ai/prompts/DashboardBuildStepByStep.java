@@ -288,10 +288,7 @@ pivotTable {
   type 'table'
   rowOrder 'key_a_to_z'
   colOrder 'key_a_to_z'
-
-  options {
-    menuLimit 500
-  }
+  fieldList false   // the table alone; true lets the reader rearrange it
 }
 ```
 

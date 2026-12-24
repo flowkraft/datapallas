@@ -27,10 +27,12 @@ function idsInTheSources(): string[] {
       if (e.isDirectory()) read(file);
       else if (e.name.endsWith(".tsx")) {
         const src = fs.readFileSync(file, "utf8");
-        const found = src.match(/\b(?:id|[a-z]+Id)=(?:"[^"]+"|\{`[^`]+`\}|\{"[^"]+"\})/g) ?? [];
+        const found: string[] = src.match(/\b(?:id|[a-z]+Id)=(?:"[^"]+"|\{`[^`]+`\}|\{"[^"]+"\})/g) ?? [];
+        // One of two ids, by what the thing is: `id={isUsed ? `btnRemove-${f}` : `btnAdd-${f}`}`.
+        for (const [, a, b] of Array.from(src.matchAll(/\bid=\{\w+ \? `([^`]+)` : `([^`]+)`\}/g))) found.push(`id={\`${a}\`}`, `id={\`${b}\`}`);
         for (const f of found) out.add(f.replace(/^\w+=\{?["`]/, "").replace(/["`]\}?$/, "").replace(/\$\{[^}]*\}/g, "*"));
         // These controls are several buttons, and `id` is how the id of each one starts (`config-panels/parts.tsx`).
-        for (const m of Array.from(src.matchAll(/<(?:ButtonsSetting|SwatchesSetting|ChoiceGrid)\s+id=(?:"([^"]+)"|\{`([^`]+)`\})/g))) {
+        for (const m of Array.from(src.matchAll(/<(?:ButtonsSetting(?:<\w+>)?|SwatchesSetting|ChoiceGrid)\s+id=(?:"([^"]+)"|\{`([^`]+)`\})/g))) {
           out.add(`${(m[1] ?? m[2]).replace(/\$\{[^}]*\}/g, "*")}-*`);
         }
         // One setting for how numbers are written, with its controls named after the widget (`NumberFormatSetting.tsx`).

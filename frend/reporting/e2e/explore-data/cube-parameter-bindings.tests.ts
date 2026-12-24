@@ -13,8 +13,10 @@ import {
   bindingsAsFilters,
   cubeBindableMembers,
   cubeDimensionNames,
+  seedCubeColumnSettings,
   selectionWithBindings,
 } from '@/lib/explore-data/cube-selection';
+import { askedFormats, titleOfColumn } from '@/lib/explore-data/column-settings';
 import {
   CUBE_BINDABLE_OPS,
   CUBE_QUERY_OPERATORS,
@@ -51,6 +53,29 @@ const CUBE_FILE = {
     'shop-for-a-period': { dimensions: [{ name: 'OrderDate' }, { name: 'Status' }] },
   },
 };
+
+describe('CUBE - what it says of a field is what the widget starts with', () => {
+  const file = {
+    currency: 'EUR',
+    dimensions: [{ name: 'OrderedAt', label: 'Ordered', type: 'time' }, { name: 'Channel', label: 'Channel' }],
+    measures: [{ name: 'MarginPct', label: 'Margin %', format: 'percent' }, { name: 'Revenue', label: 'Revenue', format: 'currency' }, { name: 'Qty' }],
+  };
+  const picked = selection({ dimensions: ['OrderedAt.month', 'Channel'], measures: ['MarginPct', 'Revenue', 'Qty'], granularities: { OrderedAt: 'month' } });
+  it('a column is called what the tree calls it, and money is money', () => {
+    const said = seedCubeColumnSettings(file, '', picked, undefined)!;
+    expect(said).toEqual({
+      OrderedAt: { columnTitle: 'Ordered' }, MarginPct: { columnTitle: 'Margin %', format: 'percent' }, Revenue: { format: 'currency', currency: 'EUR' },
+    });
+    expect(titleOfColumn('MarginPct', said)).toBe('Margin %');
+  });
+  it('what a person has settled stays, and with nothing to add nothing is written', () => {
+    const own = { OrderedAt: { columnTitle: 'When' }, MarginPct: { decimals: 1 }, Revenue: { format: 'number' } };
+    expect(seedCubeColumnSettings(file, '', picked, own)).toBeNull();
+  });
+  it('its dates are written as fine as they are asked for', () => {
+    expect(askedFormats({ kind: 'cube', cubeSelection: picked } as never)).toEqual({ OrderedAt: { dateUnit: 'month' } });
+  });
+});
 
 describe('Cube parameter bindings', () => {
 

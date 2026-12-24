@@ -392,7 +392,7 @@ async function doDisplayConfig(
       return;
 
     case 'pivot':
-      // A pivot's fields are dragged into its zones (`btnDragPivotSource-<field>` into `pivotZone-<zone>`),
+      // A pivot's fields are added to its lists (`btnAddPivotField-<list>`, then `btnPickPivotField-<field>`),
       // or the shipped DSL is pasted where a recipe carries one.
       if (dsl) await setWidgetDsl(page, dsl);
       else await doPivotByPickers(page, config);
@@ -485,76 +485,55 @@ async function doChartByPickers(page: Page, config: DisplayConfig): Promise<void
   await page.waitForTimeout(500);
 }
 
-/**
- * A choice made so the widget writes it down: a select already showing the wanted value writes
- * nothing when it is picked again, so another value is picked first.
- */
-async function chooseWritten(page: Page, selector: string, value: string): Promise<void> {
-  const select = page.locator(selector);
-  if ((await select.inputValue()) === value) {
-    const other = await select.locator('option').evaluateAll(
-      (options, wanted) => options.map((o) => (o as HTMLOptionElement).value).find((v) => v !== wanted),
-      value,
-    );
-    if (other !== undefined) await select.selectOption(other);
-  }
-  await select.selectOption(value);
-}
-
-/** Drag a field chip into a pivot zone (`rows`, `cols`, `vals` = Values) with the mouse, as a person does. */
-async function dragPivotField(page: Page, field: string, zone: 'rows' | 'cols' | 'vals'): Promise<void> {
-  await dragPivotChip(page, field, zone);
-  await page.locator(`[id="btnDragPivotField-${field}"]`).waitFor({ state: 'visible', timeout: 10_000 });
+/** Put a field that is not in the pivot into one of its lists (`rows`, `cols`, `vals` = Values), from its "+ Add a field". */
+export async function addPivotField(page: Page, field: string, zone: 'rows' | 'cols' | 'vals'): Promise<void> {
+  await page.locator(`#btnAddPivotField-${zone}`).click();
+  await page.locator(`[id="btnPickPivotField-${field}"]`).click();
+  await page.locator(`[id="pivotZone-${zone}"] [id="btnDragPivotField-${field}"]`).waitFor({ state: 'visible', timeout: 10_000 });
 }
 
 /**
- * The drag itself, from a field chip (available or placed) to a pivot zone, `available` included:
- * what the drop does is the caller's to check (canvas mechanics also drops where a field is refused).
+ * Drag a field of the pivot into one of its lists with the mouse, as a person does. It becomes the last one of the list it is
+ * let go in: what the drop does is the caller's to check.
  */
-export async function dragPivotChip(page: Page, field: string, zone: 'rows' | 'cols' | 'vals' | 'available'): Promise<void> {
-  const chip = page.locator(`[id="btnDragPivotSource-${field}"], [id="btnDragPivotField-${field}"]`).first();
+export async function dragPivotChip(page: Page, field: string, zone: 'rows' | 'cols' | 'vals'): Promise<void> {
+  const chip = page.locator(`[id="btnDragPivotField-${field}"]`);
   const target = page.locator(`[id="pivotZone-${zone}"]`);
   await chip.waitFor({ state: 'visible', timeout: 10_000 });
-  await target.waitFor({ state: 'visible', timeout: 10_000 });
-  // A mouse cannot press below the window: with many fields the chip sits under the fold, so it is
-  // scrolled up first, and the zone it goes to must still be on screen with it.
   await target.scrollIntoViewIfNeeded();
   await chip.scrollIntoViewIfNeeded();
   const from = await chip.boundingBox();
-  const to = await target.boundingBox();
-  if (!from || !to) throw new Error(`cannot drag ${field} to ${zone}: a box is missing`);
+  if (!from) throw new Error(`cannot drag ${field} to ${zone}: the field has no box`);
   const height = page.viewportSize()?.height ?? Infinity;
-  for (const [what, box] of [[field, from], [zone, to]] as const) {
-    if (box.y < 0 || box.y + box.height > height)
-      throw new Error(`cannot drag ${field} to ${zone}: ${what} is off screen (y ${box.y}, window ${height})`);
-  }
+  if (from.y < 0 || from.y + from.height > height) throw new Error(`cannot drag ${field} to ${zone}: the field is off screen (y ${from.y}, window ${height})`);
   // dnd-kit's pointer sensor needs a real press, a few moves and a release.
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(from.x + from.width / 2 + 8, from.y + from.height / 2 + 8, { steps: 4 });
-  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
-  // dnd-kit scrolls the panel while the pointer is near one of its edges, so the zone may have moved
-  // under the pointer on the way (a field let go over the next zone, which refuses it): the release
-  // follows the zone to where it stands still.
-  let at = to;
-  for (let i = 0; i < 5; i++) {
-    await page.waitForTimeout(100);
+  // dnd-kit scrolls the panel while the pointer is near one of its edges, so the list may have moved under the pointer on the
+  // way: the release follows the list to where it stands still.
+  let at: { x: number; y: number; width: number; height: number } | null = null;
+  for (let i = 0; i < 6; i++) {
     const now = await target.boundingBox();
-    if (!now || (Math.abs(now.x - at.x) < 1 && Math.abs(now.y - at.y) < 1)) break;
+    if (!now || now.y < 0 || now.y + now.height > height) {
+      await page.mouse.up();
+      throw new Error(`cannot drag ${field} to ${zone}: the list is off screen (y ${now?.y}, window ${height})`);
+    }
+    if (at && Math.abs(now.x - at.x) < 1 && Math.abs(now.y - at.y) < 1 && Math.abs(now.height - at.height) < 1) break;
     at = now;
-    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 3 });
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height - 5, { steps: i === 0 ? 12 : 3 });
+    await page.waitForTimeout(100);
   }
   await page.mouse.up();
 }
 
 /**
- * A pivot said by its panel, with no DSL pasted: every field back to the available list, then
- * dragged into its zone in order, then the aggregation, the type, both totals and both axis
- * orders, each written down as the shipped one says it.
+ * A pivot said by its panel, with no DSL pasted: every field taken out, then added to its list in order, then the
+ * summary, the heat map, the totals and both orders. A setting the pivot does not have is left as the panel picks it.
  */
 async function doPivotByPickers(page: Page, config: DisplayConfig): Promise<void> {
   const dsl = (config.dslConfig ?? {}) as {
-    rows?: string[]; cols?: string[]; values?: string[]; aggregation?: string; type?: string;
+    rows?: string[]; cols?: string[]; values?: string[]; aggregation?: string; type?: 'table' | 'heatmap' | 'rowHeatmap' | 'columnHeatmap';
     rowOrder?: string; colOrder?: string; rowTotals?: boolean; colTotals?: boolean;
   };
   await page.locator('#btnDisplayTab').click();
@@ -565,24 +544,19 @@ async function doPivotByPickers(page: Page, config: DisplayConfig): Promise<void
     await assigned.first().click();
     await page.waitForTimeout(300);
   }
-  // The Values zone is `pivotZone-vals`.
+  // The list of the values is `pivotZone-vals`.
   for (const [key, zone] of [['rows', 'rows'], ['cols', 'cols'], ['values', 'vals']] as const) {
-    for (const field of dsl[key] ?? []) await dragPivotField(page, field, zone);
+    for (const field of dsl[key] ?? []) await addPivotField(page, field, zone);
   }
-  if (dsl.aggregation) await chooseWritten(page, '#selectPivotAggregation', dsl.aggregation);
-  if (dsl.type) await chooseWritten(page, '#selectPivotRenderer', dsl.type);
+  if (dsl.aggregation) await page.locator('#selectPivotAggregation').selectOption(dsl.aggregation);
+  if (dsl.type && dsl.type !== 'table') await page.locator('#chkPivotHeatmap').check();
   for (const [key, id] of [['rowTotals', '#chkPivotRowTotals'], ['colTotals', '#chkPivotColTotals']] as const) {
-    const want = dsl[key];
-    if (want === undefined) continue;
-    // Unticked and ticked again, so the panel writes the setting even where it is the default.
-    await page.locator(id).setChecked(!want);
-    await page.locator(id).setChecked(want);
+    if (dsl[key] !== undefined) await page.locator(id).setChecked(dsl[key]!);
   }
-  // The axis order cycles: none, A to Z, Z to A.
-  for (const [key, zone] of [['rowOrder', 'rows'], ['colOrder', 'cols']] as const) {
-    const clicks = dsl[key] === 'key_a_to_z' ? 1 : dsl[key] === 'key_z_to_a' ? 2 : 0;
-    for (let i = 0; i < clicks; i++) await page.locator(`#btnPivotSortAxis-${zone}`).click();
-  }
+  await openMoreOptions(page);
+  if (dsl.rowOrder) await page.locator('#selectPivotRowOrder').selectOption(dsl.rowOrder);
+  if (dsl.colOrder) await page.locator('#selectPivotColOrder').selectOption(dsl.colOrder);
+  if (dsl.type === 'rowHeatmap' || dsl.type === 'columnHeatmap') await page.locator(`#btnPivotHeat-${dsl.type}`).click();
   await page.waitForTimeout(500);
   await page.locator('#btnDataTab').click();
   await page.waitForTimeout(500);

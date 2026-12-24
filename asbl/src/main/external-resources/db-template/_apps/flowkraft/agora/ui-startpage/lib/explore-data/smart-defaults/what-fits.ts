@@ -105,6 +105,8 @@ export function bestType(f: WidgetFacts): WidgetType {
   if (f.numbers.length === 0) return "tabulator";
   // No flat drawing tells three names apart.
   if (f.dims.length > 2 || (f.dims.length === 2 && colorColumns(f).length === 0)) return "tabulator";
+  // The colors of a chart are taken by the second name: it would leave out every number but one.
+  if (f.dims.length === 2 && f.numbers.length > 1) return "pivot";
   if (datesOf(f).length > 0) return "chart";
   if (flowEnds(f.dims)) return orTable("sankey");
   if (f.dims.length === 1 && isPlace(f.dims[0]) && whatItLacks("map", f) === null) return "map";
@@ -187,7 +189,10 @@ export function whatItLacks(type: WidgetType, f: WidgetFacts, config: WidgetDisp
     case "chart":
       if (CHART_KINDS.some((kind) => whatChartLacks(kind, f) === null)) return null;
       return isAsked ? "a name or a date, and a number" : "a name or a date to group by";
-    case "pivot": return (isAsked ? f.dims : groupable(f)).length > 0 ? null : "a name or a date to group by";
+    case "pivot":
+      if ((isAsked ? f.dims : groupable(f)).length === 0) return "a name or a date to group by";
+      // The names of a query in SQL can be counted. What a question grouped stands there once.
+      return f.isAggregated === true && f.numbers.length === 0 ? "a number" : null;
     case "sankey": {
       const ends = endsOf(f);
       if (ends.length < 2 || (isAsked && f.numbers.length === 0)) return isAsked ? "two names, from and to, and a number" : "two names, from and to";
@@ -216,10 +221,9 @@ const chartOf = (f: WidgetFacts, config: WidgetDisplayConfig): ChartKind => char
 
 /** The kinds of chart that are drawn from the rows of a table themselves: a point for each, or a box of many. */
 const FROM_ROWS = new Set<string | undefined>(["scatter", "bubble", "boxplot"]);
-/** True for a widget that is made of all the rows of a table, not only of the first ones: points, boxes, pins, and a pivot that adds
- *  them up. */
+/** True for a widget that is made of all the rows of a table, not only of the first ones: points, boxes and pins. */
 export const drawsRows = (type: WidgetType, config: WidgetDisplayConfig): boolean =>
-  type === "pivot" || type === "map" || (type === "chart" && FROM_ROWS.has(chartTypeOf(config)));
+  type === "map" || (type === "chart" && FROM_ROWS.has(chartTypeOf(config)));
 
 /** True for a type that shows the answer to a question while the widget only lists the rows of a table: it offers to ask a
  *  first one (`firstQuestion`). */
@@ -227,7 +231,7 @@ export function needsQuestion(type: WidgetType, config: WidgetDisplayConfig, f: 
   if (!isRaw(f)) return false;
   if (type === "chart") return !FROM_ROWS.has(chartOf(f, config));
   if (type === "map") return isRegionMap(f, config);
-  return ["value", "gauge", "progress", "trend", "sankey"].includes(type);
+  return ["value", "gauge", "progress", "trend", "sankey", "pivot"].includes(type);
 }
 
 /** Why a widget cannot be drawn from its data, and what can be. */

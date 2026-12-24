@@ -26,7 +26,9 @@ describe('what a column holds', () => {
     assert.equal(holds('units', 0, 1, 1), 'number');
     assert.equal(holds('created', '2026-05-15T12:00:00.000+00:00'), 'date');
     assert.equal(holds('launch_date', '2026-05-15'), 'date');
-    assert.equal(holds('month', '2026-05'), 'raw');
+    assert.deepEqual(['2026-05', '2026-Q2', '2026-W19'].map((text) => cellFormatOf('order_ts', [text])),
+      [{ format: 'date', dateUnit: 'month' }, { format: 'date', dateUnit: 'quarter' }, { format: 'date', dateUnit: 'week' }]);
+    assert.equal(holds('batch', '2026-13'), 'raw', 'no month');
     assert.equal(holds('site', 'https://acme.com', 'http://b.org/x'), 'url');
     assert.equal(holds('contact', 'a@b.co'), 'email');
     assert.equal(holds('product_image', 'img/1.png'), 'image');
@@ -47,8 +49,7 @@ describe('what its settings say', () => {
 
   test('a part of a date is a date, though its values are numbers', () => {
     assert.deepEqual(cellFormatOf('created', [1, 5], { dateUnit: 'day-of-week' }), { dateUnit: 'day-of-week', format: 'date' });
-    // A month the database wrote as text stays that text.
-    assert.equal(cellFormatOf('created', ['2026-05'], { dateUnit: 'month' }).format, 'raw');
+    assert.equal(writeCell('2026-05', cellFormatOf('created', ['2026-05'])), 'May 2026', 'as a chart writes it');
     assert.equal(cellFormatOf('created', ['2026-05-01T00:00:00'], { dateUnit: 'month' }).format, 'date');
   });
 

@@ -50,6 +50,8 @@ export function formatOfCells(name: string, values: unknown[], label?: unknown):
   }
   if (held.every((v) => typeof v === 'boolean' || YES.has(String(v).toLowerCase()) || NO.has(String(v).toLowerCase()))) return { format: 'boolean' };
   if (held.every((v) => v instanceof Date || A_DATE.test(String(v)))) return { format: 'date' };
+  const bucket = BUCKETS.find(([written]) => held.every((v) => written.test(String(v))));
+  if (bucket) return { format: 'date', dateUnit: bucket[1] };
   if (!held.every((v) => typeof v === 'string')) return { format: 'raw' };
   if (IMAGE_NAME.test(name) || held.every((v) => WEB_ADDRESS.test(v as string) && IMAGE_FILE.test(v as string))) return { format: 'image' };
   if (held.every((v) => WEB_ADDRESS.test(v as string))) return { format: 'url' };
@@ -114,6 +116,8 @@ const PART_NAMES: Record<string, (n: number) => string | undefined> = {
 const DAY = /^(\d{4})(?:-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01])(?:[T ]00:00(?::00(?:\.0+)?)?(?:Z|[+-]00:?00)?)?)?)?$/;
 const QUARTER = /^(\d{4})-Q([1-4])$/;
 const WEEK = /^(\d{4})-W(\d{2})$/;
+/** What a question grouped by a date answers, and a chart writes the same way: `2026-05` is May 2026. */
+const BUCKETS: Array<[RegExp, DateUnit]> = [[/^\d{4}-(0[1-9]|1[0-2])$/, 'month'], [QUARTER, 'quarter'], [WEEK, 'week']];
 
 /** The moment a date begins. A day without a time is that day everywhere: read as a moment in Greenwich it is the day before
  *  in New York. */

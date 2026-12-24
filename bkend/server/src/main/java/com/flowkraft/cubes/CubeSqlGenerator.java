@@ -1079,7 +1079,9 @@ public class CubeSqlGenerator {
 	/**
 	 * What the answer is ordered by: what the request asks for; else what the selected dimensions
 	 * declare; else the rule that makes the first screen useful — the first time dimension
-	 * ascending, else the first measure descending, else the first dimension, ascending.
+	 * ascending, else the first measure descending, else the first dimension, ascending. Below one
+	 * date the other dimensions come in their own order: a database that is told no order for them
+	 * may answer them in another one each time.
 	 *
 	 * <p>A geo dimension is never ordered by: a pair of coordinates has no order.
 	 */
@@ -1150,6 +1152,8 @@ public class CubeSqlGenerator {
 		for (int i = 0; i < columns.size(); i++) {
 			if (columns.get(i).time && !columns.get(i).geo) {
 				order.add(new OrderBy(false, i, "ASC"));
+				for (int j = 0; j < columns.size(); j++)
+					if (j != i && !columns.get(j).geo) order.add(new OrderBy(false, j, "ASC"));
 				return order;
 			}
 		}

@@ -47,5 +47,13 @@ export function readerTitle(field: string): string | null {
   return title.charAt(0).toUpperCase() + title.slice(1);
 }
 
+/** What to call a column that is summarized on the spot, by its own name: "Total amount" is "Average total amount" then. */
+export function titleOfSummary(title: string, summary: string): string {
+  const counted = summary.startsWith('count') ? title.replace(/ ID$/, '') : title;
+  const inside = /^[A-Z][a-z]/.test(counted) ? counted.charAt(0).toLowerCase() + counted.slice(1) : counted;
+  const said = SUMMARIES[summary]?.(inside) ?? title;
+  return said.charAt(0).toUpperCase() + said.slice(1);
+}
+
 /** What to call a column in front of a reader. */
 export const nameForReader = (field: string): string => readerTitle(field) ?? field;

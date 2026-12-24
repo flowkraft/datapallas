@@ -39,7 +39,7 @@ const TYPE_CONFIG: Partial<Record<WidgetType, ComponentType<{
 };
 
 /** The types whose own settings do not hold the title and the other words around them yet. */
-const HAS_HEADING: WidgetType[] = ["pivot", "map", "sankey"];
+const HAS_HEADING: WidgetType[] = ["map", "sankey"];
 
 /** On the edge of the panel, where the button stands that brings it back: a line of its own would take the room of a setting. */
 function CollapseButton({ onClick }: { onClick?: () => void }) {
@@ -71,7 +71,8 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
   const result = answer?.result ?? null;
   const facts = useMemo(() => (selectedWidget ? factsOf(selectedWidget, result) : null), [selectedWidget, result]);
   const sampleData = useMemo(() => result?.data?.slice(0, 5) ?? [], [result]);
-  const listsColumns = selectedWidget?.type === "tabulator" || selectedWidget?.type === "detail" ? selectedWidget.type : null;
+  const type = selectedWidget?.type;
+  const listsColumns = type === "tabulator" || type === "detail" || type === "pivot" ? type : null;
   const openColumn = listsColumns && facts?.columns.find((c) => c.columnName === asksForColumn?.field)?.columnName;
 
   const widgetQueryLoading = answer?.loading ?? false;
@@ -79,6 +80,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
   const isWritten = (mode === "script" && !!selectedWidget?.dataSource?.script)
     || ((mode === "sql" || mode === "ai-sql") && !!selectedWidget?.dataSource?.sql);
   const isReading = !isWritten && !!selectedWidget?.dataSource?.visualQuery?.table && (!isSchemaRead || widgetQueryLoading);
+  const isCube = visualQueryOf(selectedWidget?.dataSource)?.kind === "cube";
   /** A written query names its columns with its rows only. */
   const hasNoRows = !widgetQueryLoading && !!result && result.data.length === 0;
   const runTheQuery = () => {
@@ -199,7 +201,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
                 <p className="text-base-content/60">
                   {isReading ? "Reading the columns…"
                     : isWritten ? (hasNoRows ? "The query answered no rows, so its columns are not known." : "The columns are known once the query has run.")
-                      : "Pick a table in the Data tab first."}
+                      : isCube ? "Pick fields of the cube in the Data tab first." : "Pick a table in the Data tab first."}
                 </p>
                 {isWritten && !hasNoRows && <button
                   type="button"

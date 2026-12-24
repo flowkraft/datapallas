@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { Canvas } from "@/components/explore-data/Canvas";
 import { ConfigPanel } from "@/components/explore-data/ConfigPanel";
+import { generateCubeSql } from "@/lib/rb-api";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import { useCanvasHistory } from "@/lib/stores/use-canvas-history";
 import { useCanvasShortcuts } from "@/lib/stores/use-canvas-shortcuts";
@@ -13,7 +14,7 @@ import {
 import { tellThePage } from "./frame-report";
 
 /** The state as the only widget of a canvas nobody saves, wide enough to read, selected. */
-function putOnCanvas(state: WidgetState) {
+async function putOnCanvas(state: WidgetState) {
   const s = useCanvasStore.getState();
   s.loadCanvas({
     id: "", name: state.name, description: "", connectionId: SAMPLE_CONNECTION, widgets: [], parametersConfig: { parameters: [] },
@@ -26,6 +27,11 @@ function putOnCanvas(state: WidgetState) {
   const question = dataSourceOf(state.question);
   if (question) s.updateWidgetDataSource(id, question);
   s.updateWidgetDisplayConfig(id, structuredClone(state.settings));
+  // The SQL of a cube is written by the server when its fields are picked in the Data tab.
+  const { cubeId, cubeSelection } = question?.visualQuery ?? {};
+  if (question && cubeId && cubeSelection && cubeSelection.dimensions.length + cubeSelection.measures.length > 0) {
+    s.updateWidgetDataSource(id, { ...question, generatedSql: await generateCubeSql(cubeId, SAMPLE_CONNECTION, cubeSelection) });
+  }
 }
 
 /** The answers the sample data cannot give. Only the widget's own question is answered here, everything else goes to the server. */
@@ -66,9 +72,9 @@ export function StateFrame({ stateId }: { stateId: string }) {
     const state = stateById(stateId);
     const stopListening = listenToTheBrowser(messages);
     const stopFaking = state.answer ? fakeAnswer(state.answer) : undefined;
-    putOnCanvas(state);
-    setReady(true);
-    return () => { stopFaking?.(); stopListening(); setReady(false); };
+    let isGone = false;
+    putOnCanvas(state).catch((e) => messages.push(String(e))).finally(() => { if (!isGone) setReady(true); });
+    return () => { isGone = true; stopFaking?.(); stopListening(); setReady(false); };
   }, [stateId, messages]);
 
   // The theme picked on the page around it.
@@ -81,7 +87,7 @@ export function StateFrame({ stateId }: { stateId: string }) {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[1000] flex bg-base-100">
+    <div className="fixed inset-0 z-40 flex bg-base-100">
       {ready && <LiveState stateId={stateId} messages={messages} />}
     </div>
   );

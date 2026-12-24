@@ -495,7 +495,6 @@ public class ScriptAssembler {
         String raw = switch (type) {
             case "value"       -> strOr(dc, "field",        "");
             case "tabulator"   -> visualQueryTable(widget);
-            case "pivot"       -> { List<String> r = listOfStr(dc, "pivotRows"); yield r.isEmpty() ? "" : r.get(0); }
             case "slicer" -> slicerField(widget);
             case "gauge"       -> strOr(dc, "field",        "");
             case "trend"       -> strOr(dc, "dateField",    "");

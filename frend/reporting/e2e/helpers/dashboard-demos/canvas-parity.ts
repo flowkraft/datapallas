@@ -20,7 +20,8 @@
 //   `required: false`, a `[]` default and a default compared as text: the same value written two ways.
 //   Tabulator `options.autoColumns: true` / `options.pagination: false`: the widget's defaults. `paginationCounter`: the panel
 //     writes it with the rows per page.
-//   `columnSettings`: only `columnTitle` is compared (a cube seeds number formats of its own).
+//   `columnSettings`: only `columnTitle` is compared (a cube seeds number formats of its own), and of a cube's columns only the
+//     titles the shipped canvas says: the others are the cube's labels, which it gives by itself.
 //   The widget's own bookkeeping, which no person chooses: `_auto_*` (what the auto-pick filled in),
 //     and what it marks as filled in where the shipped canvas says nothing (a cube's
 //     number format, the canvas's currency, a chart's title, order, top, stacking and goal); and a Visual query's `kind: 'table'`, empty bucket maps,
@@ -182,6 +183,8 @@ const FILLED_IN: Record<string, (display: Json) => [Json | undefined, string]> =
   _auto_chartTopN: (d) => [d.dslConfig, 'topN'],
   _auto_chartStacked: (d) => [d.dslConfig, 'stacked'],
   _auto_chartGoal: (d) => [d.dslConfig, 'goalField'],
+  _auto_pivotRowOrder: (d) => [d.dslConfig, 'rowOrder'],
+  _auto_pivotColOrder: (d) => [d.dslConfig, 'colOrder'],
 };
 
 /** Take out of a rebuilt display what the Canvas filled in and the shipped one does not say. */
@@ -192,6 +195,14 @@ function dropFilledIn(marks: string[], rebuilt: Json, shipped: Json): void {
     if (at && there?.[key] === undefined) delete at[key];
   }
   if (rebuilt.dslConfig && Object.keys(rebuilt.dslConfig).length === 0) delete rebuilt.dslConfig;
+}
+
+/** Take out of a rebuilt display the labels its cube gave the columns, where the shipped one says no title for them. */
+function dropCubeLabels(rebuilt: Json, shipped: Json): void {
+  if (!rebuilt.columnSettings) return;
+  const said = Object.entries(rebuilt.columnSettings).filter(([field]) => shipped.columnSettings?.[field] !== undefined);
+  if (said.length > 0) rebuilt.columnSettings = Object.fromEntries(said);
+  else delete rebuilt.columnSettings;
 }
 
 const upperDirection = (s: unknown) => (typeof s === 'string' ? s.replace(/\b(asc|desc)\b/gi, (m) => m.toUpperCase()) : s);
@@ -343,6 +354,7 @@ export function canvasDifferences(rebuilt: Json, shipped: Json, options: ParityO
     diffs(s.widgets[i].grid, r.widgets[i].grid, `${at}.grid`, out);
     if (!options.withoutDataSource) diffs(s.widgets[i].dataSource, r.widgets[i].dataSource, `${at}.dataSource`, out);
     dropFilledIn(r.widgets[i].filledIn, r.widgets[i].display, s.widgets[i].display);
+    if (r.widgets[i].dataSource?.visualQuery?.cubeId) dropCubeLabels(r.widgets[i].display, s.widgets[i].display);
     const names = options.columnNames?.[i];
     diffs(s.widgets[i].display, names ? renamedDisplay(r.widgets[i].display, names) : r.widgets[i].display, `${at}.display`, out);
   }

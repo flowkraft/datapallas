@@ -118,7 +118,7 @@ import {
 import {
   stateOf,
 } from '../../helpers/dashboard-demos/canvas-parity';
-import { dragPivotChip } from '../../helpers/dashboard-demos/recipe-runner';
+import { addPivotField, dragPivotChip } from '../../helpers/dashboard-demos/recipe-runner';
 import { electronBeforeAfterAllTest } from '../../utils/common-setup';
 import { FluentTester } from '../../helpers/fluent-tester';
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
@@ -437,11 +437,11 @@ async function cWaitPivot(
 const cSumCells = (p: CPivotState) => Object.values(p.cells).reduce((a, b) => a + b, 0);
 
 /**
- * Drag a field chip into a pivot zone with the mouse, as a person does (dnd-kit's pointer sensor
- * needs a real press, a few moves and a release). `zone` is `rows`, `cols`, `vals` (Values) or `available`.
- * The chip is found where it is: in "Available fields", or already in a zone.
+ * Drag a field of the pivot into another list with the mouse, as a person does (dnd-kit's pointer sensor
+ * needs a real press, a few moves and a release). `zone` is `rows`, `cols` or `vals` (Values). A field that is not
+ * in the pivot is put in with `addPivotField`.
  */
-async function cDragPivotField(page: Page, field: string, zone: 'rows' | 'cols' | 'vals' | 'available'): Promise<void> {
+async function cDragPivotField(page: Page, field: string, zone: 'rows' | 'cols' | 'vals'): Promise<void> {
   await dragPivotChip(page, field, zone);
   await page.waitForTimeout(600);
 }
@@ -960,7 +960,7 @@ const g5CellsMatch = (p: CPivotState, truth: Record<string, number>): boolean =>
   Object.entries(p.cells).every(([cell, value]) => Math.abs(value - (truth[cell] ?? 0)) < 0.005);
 
 /**
- * Build the pivot the reader tests need (rows = status, columns = channel, Count, no value field),
+ * Build the pivot the reader tests need (rows = status, columns = channel, Count, no value field, open to rearranging),
  * publish the dashboard and open it. Hands back the pivot element and the prefix of its control ids.
  */
 async function g5PublishPivot(
@@ -976,6 +976,9 @@ async function g5PublishPivot(
     "  cols 'channel'",
     "  aggregation 'count'",
     "  type 'table'",
+    "  rowOrder 'key_a_to_z'",
+    "  colOrder 'key_a_to_z'",
+    '  fieldList true',
     '}',
     '',
   ].join('\n'));
@@ -1796,26 +1799,39 @@ test.describe('Canvas mechanics', () => {
       await page.locator('#btnDisplayTab').click();
       await page.locator('#configPanel-pivot').waitFor({ state: 'visible', timeout: 10_000 });
 
-      // Switching to a pivot lays the fields out by itself; take every one of them back to the available list first.
+      // Switching to a pivot lays the fields out by itself; take every one of them out first.
       const assigned = page.locator('[id^="btnRemovePivotField-"]');
       for (let left = await assigned.count(); left > 0; left = await assigned.count()) {
         await assigned.first().click();
         await expect(assigned).toHaveCount(left - 1);
       }
-      await expect(page.locator('[id="btnDragPivotSource-total_amount"]')).toBeVisible();
 
-      // − a measure cannot be dropped into Rows, a dimension cannot be dropped into Values.
-      await cDragPivotField(page, 'total_amount', 'rows');
-      await expect(page.locator('[id="btnDragPivotField-total_amount"]'), 'a measure stays out of Rows').toHaveCount(0);
+      // + each list offers what makes sense in it: the names for the rows, the amounts for the values.
+      await page.locator('#btnAddPivotField-rows').click();
+      await expect(page.locator('[id="btnPickPivotField-channel"]')).toBeVisible();
+      await expect(page.locator('[id="btnPickPivotField-total_amount"]')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await page.locator('#btnAddPivotField-vals').click();
+      await expect(page.locator('[id="btnPickPivotField-total_amount"]')).toBeVisible();
+      await page.keyboard.press('Escape');
+
+      // − an empty pivot says so, and offers a way out.
+      await expect(page.locator(`[id="btnFix-${id}"]`)).toHaveText('Lay it out for me');
+
+      // + a name dropped into Values is counted: a name cannot be added up.
+      await addPivotField(page, 'channel', 'rows');
+      await addPivotField(page, 'status', 'rows');
       await cDragPivotField(page, 'status', 'vals');
-      await expect(page.locator('[id="btnDragPivotField-status"]'), 'a dimension stays out of Values').toHaveCount(0);
-      await expect(page.locator('[id="btnDragPivotSource-status"]')).toBeVisible();
+      let p = await cWaitPivot(pivot, (x) => x.state.values.join() === 'status' && x.rowKeys.length === C_TRUTHS.CHANNELS.length, 'the statuses counted, per channel');
+      expect(cSumCells(p), 'every order has a status').toBe(C_TRUTHS.ORDERS);
+      for (const field of ['channel', 'status']) await page.locator(`[id="btnRemovePivotField-${field}"]`).click();
+      await expect(assigned).toHaveCount(0);
 
       // + Rows = status, Values = total_amount, counted: the cells are the orders per status.
-      await cDragPivotField(page, 'status', 'rows');
-      await cDragPivotField(page, 'total_amount', 'vals');
+      await addPivotField(page, 'status', 'rows');
+      await addPivotField(page, 'total_amount', 'vals');
       await page.locator('#selectPivotAggregation').selectOption('count');
-      let p = await cWaitPivot(pivot,
+      p = await cWaitPivot(pivot,
         (x) => x.state.aggregation === 'count' && x.rowKeys.length === Object.keys(C_TRUTHS.ORDERS_BY_STATUS).length,
         'one row per status, counted');
       for (const [status, n] of Object.entries(C_TRUTHS.ORDERS_BY_STATUS)) {
@@ -1824,7 +1840,7 @@ test.describe('Canvas mechanics', () => {
       expect(cSumCells(p), 'the cells add up to every order').toBe(C_TRUTHS.ORDERS);
 
       // + Columns = channel: still every order, now in four columns.
-      await cDragPivotField(page, 'channel', 'cols');
+      await addPivotField(page, 'channel', 'cols');
       p = await cWaitPivot(pivot, (x) => cSame(x.colKeys, C_TRUTHS.CHANNELS), 'a column per channel');
       expect(cSumCells(p), 'the cells still add up to every order').toBe(C_TRUTHS.ORDERS);
 
@@ -1839,17 +1855,21 @@ test.describe('Canvas mechanics', () => {
         expect(averages[cell] * counts[cell], `${cell}: average x count`).toBeCloseTo(sums[cell], 0);
       }
 
-      // + the axis sort cycles: A→Z, Z→A, back to the default.
-      await page.locator('#btnPivotSortAxis-rows').click();
+      // + the rows start by the largest, and under More options they are sorted by name, from either end.
+      await openMoreOptions(page);
+      await expect(page.locator('#selectPivotRowOrder')).toHaveValue('value_z_to_a');
+      await page.locator('#selectPivotRowOrder').selectOption('key_a_to_z');
       p = await cWaitPivot(pivot, (x) => x.state.rowOrder === 'key_a_to_z', 'rows sorted A→Z');
       expect(p.rowKeys).toEqual(Object.keys(C_TRUTHS.ORDERS_BY_STATUS).sort());
-      await page.locator('#btnPivotSortAxis-rows').click();
+      await page.locator('#selectPivotRowOrder').selectOption('key_z_to_a');
       p = await cWaitPivot(pivot, (x) => x.state.rowOrder === 'key_z_to_a', 'rows sorted Z→A');
       expect(p.rowKeys).toEqual(Object.keys(C_TRUTHS.ORDERS_BY_STATUS).sort().reverse());
 
-      // + a field taken out of a zone goes back to Available fields.
+      // + a field taken out can be added again.
       await page.locator('[id="btnRemovePivotField-channel"]').click();
-      await expect(page.locator('[id="btnDragPivotSource-channel"]')).toBeVisible();
+      await page.locator('#btnAddPivotField-cols').click();
+      await expect(page.locator('[id="btnPickPivotField-channel"]')).toBeVisible();
+      await page.keyboard.press('Escape');
 
       // + shown as a chart instead, the same rows are a chart.
       await switchToWidget(page, 'chart');
@@ -1857,11 +1877,11 @@ test.describe('Canvas mechanics', () => {
       expect(await page.locator(`[id="widgetViz-${id}"]`).evaluate((el) => el.tagName), 'and no pivot is left: it draws a chart')
         .toBe('RB-CHART');
 
-      // + "Auto-pick rows, columns, values": a fresh pivot on a table lays itself out (the button is
-      //   pressed by the widget on mount; it is on screen only while that runs).
+      // + a fresh pivot on a table asks a question of it with one click, and lays the answer out.
       await addTableToCanvas(page, 'dash_demo.products');
       await switchToWidget(page, 'pivot');
       const autoId = await getLastWidgetId(page);
+      await page.locator(`[id="btnAutoSummarize-${autoId}"]`).click();
       const auto = await cWaitPivot(cViz(page, autoId),
         (x) => (x.state.rows.length + x.state.cols.length) >= 1 && x.state.values.length >= 1,
         'auto-pick fills rows/columns and values');
@@ -3941,24 +3961,25 @@ test('(canvas mechanics) M53 Auto pivot layout', async () => {
       return (d.rows ?? []).length + (d.cols ?? []).length + (d.values ?? []).length;
     };
 
-    // − a new pivot lays itself out, so no prompt is shown.
+    // − once a question is asked a new pivot lays itself out, so nothing is left to put right.
     const id = await eNewVisualWidget(page, 'orders');
     await switchToWidget(page, 'pivot');
+    await page.locator(`[id="btnAutoSummarize-${id}"]`).click();
     await eStoredWidgets(page, canvasId, (w) => placed(w) > 0);
-    await expect(page.locator(`[id="btnAutoPivotLayout-${id}"]`), 'a laid out pivot has no prompt').toHaveCount(0);
+    await expect(page.locator(`[id="btnFix-${id}"]`), 'a laid out pivot has nothing to put right').toHaveCount(0);
 
-    // Empty every zone, as a person drags each field back to "Available fields".
+    // Empty every list, field by field.
     await page.locator('#btnDisplayTab').click();
     for (let i = 0; i < 12; i++) {
-      const chip = page.locator('[id^="btnDragPivotField-"]').first();
-      if ((await chip.count()) === 0) break;
-      const field = ((await chip.getAttribute('id')) ?? '').replace('btnDragPivotField-', '');
-      await cDragPivotField(page, field, 'available');
+      const out = page.locator('[id^="btnRemovePivotField-"]').first();
+      if ((await out.count()) === 0) break;
+      await out.click();
+      await page.waitForTimeout(300);
     }
     await eStoredWidgets(page, canvasId, (w) => placed(w) === 0);
 
-    // + with nothing placed the pivot asks again, and one click lays it out.
-    const button = page.locator(`[id="btnAutoPivotLayout-${id}"]`);
+    // + with nothing placed the pivot says so, and one click lays it out.
+    const button = page.locator(`[id="btnFix-${id}"]`);
     await expect(button, 'an empty pivot asks for a layout').toBeVisible();
     await button.click();
     await expect(button, 'the prompt is gone').toHaveCount(0);
@@ -3977,7 +3998,7 @@ test('(canvas mechanics) M54 Published pivot: renderer, aggregator, value field 
       const counts = g5Counts();
       let p = await cReadPivot(pivot) as CPivotState;
       g5ExpectCells(p, counts, 'as published, orders per status and channel');
-      expect(p.state.rowOrder ?? 'key_a_to_z', 'the default order is by key').toBe('key_a_to_z');
+      expect(p.state.rowOrder, 'the order it was given').toBe('key_a_to_z');
 
       // + the type: Table → Table Row Heatmap (the label in the id is the label with its spaces made "_").
       await page.locator('[id$="btnPivotRenderer"]').click();
@@ -3992,9 +4013,9 @@ test('(canvas mechanics) M54 Published pivot: renderer, aggregator, value field 
       await page.locator('[id$="btnPivotAggregator"]').click();
       await page.locator(`[id$="btnPivotAggregator-${g5Token('Sum')}"]`).click();
       p = await cWaitPivot(pivot, (x) => x.state.aggregation === 'sum', 'the reader changed the aggregation to sum');
-      // − …so it sums nothing: no cell carries the order totals.
+      // − …so the orders go on being counted: no cell is empty, and none says a sum it does not have.
+      p = await cWaitPivot(pivot, (x) => x.state.aggregation === 'sum' && g5CellsMatch(x, counts), 'without a number to sum the orders are counted');
       expect(p.state.values, 'Sum has no value field until one is picked').toEqual([]);
-      expect(Object.values(p.cells).some((v) => v > 0), 'and so nothing is summed').toBe(false);
       await expect(page.locator('[id$="btnPivotVal-0"]'), 'the picker shows it is empty').toContainText('(select)');
 
       // + picking total_amount sums it per cell: the seeded rows' sums.
@@ -4002,7 +4023,7 @@ test('(canvas mechanics) M54 Published pivot: renderer, aggregator, value field 
       await page.locator(`[id$="btnPivotVal-0-${g5Token('total_amount')}"]`).click();
       p = await cWaitPivot(pivot, (x) => x.state.values.join() === 'total_amount' && g5CellsMatch(x, g5Sums()), 'the reader picked total_amount and the server summed it');
       g5ExpectCells(p, g5Sums(), 'total_amount summed per status and channel');
-      await expect(page.locator('[id$="btnPivotVal-0"]')).toContainText('total_amount');
+      await expect(page.locator('[id$="btnPivotVal-0"]')).toContainText('Total amount');
 
       // + back to Count: the picker goes away (Count takes no field) and the counts are back.
       await page.locator('[id$="btnPivotAggregator"]').click();
@@ -5355,19 +5376,20 @@ test('(canvas mechanics) M71 A pivot drawn as a heatmap, its totals switched off
         await assigned.first().click();
         await expect(assigned).toHaveCount(left - 1);
       }
-      await cDragPivotField(page, 'status', 'rows');
-      await cDragPivotField(page, 'channel', 'cols');
-      await page.locator('#selectPivotAggregation').selectOption('count');
+      await addPivotField(page, 'status', 'rows');
+      await addPivotField(page, 'channel', 'cols');
+      // − without a number in Values the orders are counted, and there is nothing to choose about that.
+      await expect(page.locator('#selectPivotAggregation')).toHaveCount(0);
       await cWaitPivot(pivot, (x) => cSame(x.rowKeys, g5Statuses) && cSame(x.colKeys, g5Channels), 'orders per status and channel');
 
       // − nothing picked: a plain table with both totals, as `<rb-pivot-table>` draws it published.
-      await expect(page.locator('#selectPivotRenderer')).toHaveValue('table');
+      await expect(page.locator('#chkPivotHeatmap')).not.toBeChecked();
       await expect(page.locator('#chkPivotRowTotals')).toBeChecked();
       await expect(page.locator('#chkPivotColTotals')).toBeChecked();
       await m71WaitDrawn(pivot, { heat: false, totals: rowsN + colsN, grand: 1 }, 'a plain table with a totals column, a totals row and the grand total');
 
-      // + Show as: Heatmap colours the cells; the numbers do not change.
-      await page.locator('#selectPivotRenderer').selectOption('heatmap');
+      // + Heat map colours the cells; the numbers do not change.
+      await page.locator('#chkPivotHeatmap').check();
       const p = await cWaitPivot(pivot, (x) => x.state.type === 'heatmap', 'the pivot is a heatmap');
       g5ExpectCells(p, g5Counts(), 'a heatmap counts what the table counted');
       await m71WaitDrawn(pivot, { heat: true, totals: rowsN + colsN, grand: 1 }, 'the cells are coloured');

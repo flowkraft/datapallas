@@ -51,14 +51,21 @@ export function WidgetBody({ widgetId, answer, ready, problem, children }: Widge
   );
 }
 
-/** Why the widget draws nothing, and the type that would show its data, one click away. The type a person picked is never
- *  changed behind their back. */
-function Needs({ widget, why: { says, instead } }: { widget: Widget; why: Problem }) {
+const WAY_OUT = "rounded-md border border-base-300 bg-base-100 px-2.5 py-1 text-xs font-medium text-base-content hover:bg-base-200";
+
+/** Why the widget draws nothing, and the way out of it one click away: the setting that is missing, or the type that would show
+ *  its data. What a person picked is never changed behind their back. */
+function Needs({ widget, why: { says, instead, fix } }: { widget: Widget; why: Problem }) {
   const { pickWidgetType, updateWidgetDisplayConfig } = useCanvasStore.getState();
   return (
     <Note id={`widgetNeeds-${widget.id}`}>
       <div className="space-y-2">
         <p>{says}</p>
+        {fix && (
+          <button id={`btnFix-${widget.id}`} type="button" onClick={() => updateWidgetDisplayConfig(widget.id, fix.settings)} className={WAY_OUT}>
+            {fix.called}
+          </button>
+        )}
         {instead && (
           <button
             id={`btnShowAs-${widget.id}`} type="button"
@@ -66,7 +73,7 @@ function Needs({ widget, why: { says, instead } }: { widget: Widget; why: Proble
               // The type is right, its kind is not: the data picks the kind again.
               ? updateWidgetDisplayConfig(widget.id, pickedAgain(widget.displayConfig, "chartType"))
               : pickWidgetType(widget.id, instead.type))}
-            className="rounded-md border border-base-300 bg-base-100 px-2.5 py-1 text-xs font-medium text-base-content hover:bg-base-200"
+            className={WAY_OUT}
           >
             Show it as a {instead.called}
           </button>

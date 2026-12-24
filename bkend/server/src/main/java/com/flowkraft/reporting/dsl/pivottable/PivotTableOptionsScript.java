@@ -19,6 +19,15 @@ import java.util.*;
  *   colOrder 'key_a_to_z'
  *   rowTotals false
  *   colTotals false
+ *   subtotals true
+ *   fieldList false
+ *   columnTitles {
+ *     revenue 'Revenue, all channels'
+ *   }
+ *   columnFormats {
+ *     revenue { format 'currency'; decimals 0 }
+ *   }
+ *   currency 'EUR'
  *   exclude {
  *     status 'Inactive', 'Pending'
  *   }
@@ -32,8 +41,12 @@ import java.util.*;
  * </pre>
  *
  * <p>{@code aggregation} and {@code type} take words ({@code 'sum'}, {@code 'countUnique'};
- * {@code 'table'}, {@code 'heatmap'}, {@code 'groupedColumnChart'}). {@code exclude} names, per
- * field, the values left out. {@code options} holds the pivot's own tuning (hidden fields, menu limit,
+ * {@code 'table'}, {@code 'heatmap'}, {@code 'groupedColumnChart'}). Without an {@code aggregation} each value is
+ * summed up the way that tells the truth about it. {@code fieldList false} shows the table alone, without the lists of
+ * fields a reader rearranges it with. {@code columnTitles} and {@code columnFormats} say, per field, what it is called
+ * and how it is written, in the words of a table's column. {@code exclude} names, per
+ * field, the values left out. Fields whose names are more than one word are written as a map:
+ * {@code columnTitles(['Total amount': 'Revenue'])}. {@code options} holds the pivot's own tuning (hidden fields, menu limit,
  * sort orders, derived fields).
  *
  * <p>See {@link com.flowkraft.reporting.dsl.common.DSLPrinciplesReadme#iAmImportantReadme()}
@@ -147,6 +160,11 @@ public abstract class PivotTableOptionsScript extends Script {
 		private String colOrder = null;
 		private Boolean rowTotals = null;
 		private Boolean colTotals = null;
+		private Boolean subtotals = null;
+		private Boolean fieldList = null;
+		private final Map<String, Object> columnTitles = new LinkedHashMap<>();
+		private final Map<String, Object> columnFormats = new LinkedHashMap<>();
+		private String currency = null;
 		private final Map<String, List<String>> exclude = new LinkedHashMap<>();
 		private String table = null;
 		private final Map<String, Object> options = new LinkedHashMap<>();
@@ -160,7 +178,15 @@ public abstract class PivotTableOptionsScript extends Script {
 		public void colOrder(String order) { this.colOrder = order; }
 		public void rowTotals(boolean show) { this.rowTotals = show; }
 		public void colTotals(boolean show) { this.colTotals = show; }
+		public void subtotals(boolean show) { this.subtotals = show; }
+		public void fieldList(boolean show) { this.fieldList = show; }
+		public void columnTitles(Closure<?> body) { runWith(body, new NestedMapDelegate(columnTitles)); }
+		public void columnTitles(Map<String, Object> titles) { columnTitles.putAll(titles); }
+		public void columnFormats(Closure<?> body) { runWith(body, new NestedMapDelegate(columnFormats)); }
+		public void columnFormats(Map<String, Object> formats) { columnFormats.putAll(formats); }
+		public void currency(String code) { this.currency = code; }
 		public void exclude(Closure<?> body) { runWith(body, new ExcludeDelegate(exclude)); }
+		public void exclude(Map<String, List<String>> values) { exclude.putAll(values); }
 		public void table(String name) { this.table = name; }
 		public void options(Closure<?> body) { runWith(body, new NestedMapDelegate(options)); }
 
@@ -175,6 +201,11 @@ public abstract class PivotTableOptionsScript extends Script {
 			if (colOrder != null) out.put("colOrder", colOrder);
 			if (rowTotals != null) out.put("rowTotals", rowTotals);
 			if (colTotals != null) out.put("colTotals", colTotals);
+			if (subtotals != null) out.put("subtotals", subtotals);
+			if (fieldList != null) out.put("fieldList", fieldList);
+			if (!columnTitles.isEmpty()) out.put("columnTitles", new LinkedHashMap<>(columnTitles));
+			if (!columnFormats.isEmpty()) out.put("columnFormats", new LinkedHashMap<>(columnFormats));
+			if (currency != null) out.put("currency", currency);
 			if (!exclude.isEmpty()) out.put("exclude", new LinkedHashMap<>(exclude));
 			if (table != null) out.put("table", table);
 			if (!options.isEmpty()) out.put("options", new LinkedHashMap<>(options));

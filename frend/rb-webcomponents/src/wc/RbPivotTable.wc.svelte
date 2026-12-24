@@ -1,20 +1,17 @@
 <svelte:options customElement="rb-pivot-table" accessors={true} />
 
-<!-- @component A report's rows as a pivot table or pivot chart, aggregated in the browser or on the server. -->
+<!-- @component A report's rows as a pivot table or pivot chart, aggregated in the browser or on the server, with the fields around it for a reader who arranges them. -->
 
 <script lang="ts">
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from 'svelte';
   import { reportQuery } from '../shared/report-query';
   import { rbClient } from '../shared/rb-client';
-  import { PivotData, aggregators as defaultAggregators, aggregationLabel, getSort, sortAs, naturalSort } from './services/pivot-data';
-  import { 
-    renderPivotTableHTML, 
-    renderPivotTableTSV,
-    getChartConfigForRenderer,
-    renderers,
-    pivotTypes,
-    type RendererInfo
-  } from './services/pivot-renderers';
+  import { NO_NAME, summaryOf } from '../shared/pivot-fields';
+  import { nameForReader } from '../shared/column-titles';
+  import type { CellFormat } from '../shared/cell-format';
+  import { PivotData, aggregators as defaultAggregators, aggregationLabel, getSort, sortAs } from './services/pivot-data';
+  import { pivotTableHTML, pivotTableOf, pivotTableTSV } from './services/pivot-table';
+  import { getChartConfigForRenderer, renderers, pivotTypes } from './services/pivot-renderers';
   import type {
     PivotTableProps,
     PivotTableState,
@@ -104,14 +101,24 @@
   export let cols: string[] = [];
   /** The fields in the cells. */
   export let values: string[] = [];
-  /** How the cells are computed, as a word: `count`, `sum`, `average`, ... */
-  export let aggregation: string = 'count';
+  /** How the cells are computed, as a word: `count`, `sum`, `average`, ... Without one each value is summarized as its name asks: amounts add up, prices and rates are averaged. */
+  export let aggregation: string = '';
   /** How the pivot is shown, as a word: `table`, `heatmap`, `groupedColumnChart`, ... */
   export let type: string = 'table';
-  /** Show the rightmost per-row "Totals" column (default on). */
+  /** Show the total of each row, on the right (default on). A value that does not add up has none. */
   export let rowTotals: boolean = true;
-  /** Show the grand-totals row at the bottom (default on). */
+  /** Show the total of each column, at the bottom (default on). A value that does not add up has none. */
   export let colTotals: boolean = true;
+  /** Show what each group of rows comes to, when `rows` has more than one field. */
+  export let subtotals: boolean = false;
+  /** The fields stand around the table, for a reader to drag, filter and summarize otherwise (default on). */
+  export let fieldList: boolean = true;
+  /** What a field is called, by its name; a name nobody titled is written the way a reader writes it. */
+  export let columnTitles: Record<string, string> = {};
+  /** How the numbers or the names of a field are written, by its name, with the words of a table's columns. */
+  export let columnFormats: Record<string, CellFormat> = {};
+  /** The currency of money that names none. */
+  export let currency: string = '';
   /** The values left out, per field: `{ status: ['Inactive', 'Pending'] }`. */
   export let exclude: ExcludedValues = {};
   export let rowOrder: SortOrder = 'key_a_to_z';
@@ -121,10 +128,17 @@
   // New props for extensibility
   export let aggregators: Record<string, AggregatorFactory> = {};
 
-  // Server-side processing - engine mode is auto-detected by backend from datasource config
   // "browser" = download all data, aggregate client-side
   // "duckdb" or "clickhouse" = aggregate server-side, only send results
-  export let engine: PivotEngine = 'browser';
+  /** Where the cells are worked out: `browser`, `duckdb` or `clickhouse`. Without it, where the report's connection does it best. */
+  export let engine: PivotEngine | '' = '';
+  /** How many rows its query reads at most (`row-limit`): a pivot of as many says that its numbers are of these. */
+  export let rowLimit: number = 0;
+  /** Being arranged on a canvas: what is said of the rows also says what to do about it. */
+  export let interactive: boolean = false;
+  // What the server found the report's connection to be.
+  let detectedEngine: PivotEngine = 'browser';
+  $: usedEngine = engine || detectedEngine;
 
   // On a published dashboard the reader is shown the answer, not how the server worked it out: the
   // "Server-side processing" line is for the pages that explain the engines (the docs' warehouse
@@ -178,6 +192,7 @@
     'key_z_to_a': { rowSymbol: '↕', colSymbol: '↔', next: 'value_a_to_z' },
     'value_a_to_z': { rowSymbol: '↓', colSymbol: '→', next: 'value_z_to_a' },
     'value_z_to_a': { rowSymbol: '↑', colSymbol: '←', next: 'key_a_to_z' },
+    'as_in_data': { rowSymbol: '↕', colSymbol: '↔', next: 'key_a_to_z' },
   };
 
   // ============================================================================
@@ -212,7 +227,11 @@
   
   $: aggregatorOptions = Object.keys(mergedAggregators);
   
-  $: numValsAllowed = mergedAggregators[aggregation]?.([])?.()?.numInputs || 0;
+  /** How many fields the aggregation works on; with one, each value stands in the pivot by itself. */
+  $: numValsAllowed = aggregation ? mergedAggregators[aggregation]?.([])?.()?.numInputs || 0 : 1;
+  $: valuePickers = numValsAllowed === 1 ? [...values, ''] : Array.from({ length: numValsAllowed }, (_, i) => values[i] ?? '');
+
+  $: titleOf = (field: string) => columnTitles[field] || nameForReader(field);
   
   $: valOptions = allAttrs.filter(e => !hiddenAttributes.includes(e) && !hiddenFromAggregators.includes(e));
   
@@ -232,44 +251,36 @@
     materializeInput(data);
   }
 
-  // Server-side processing hands over rows that are already aggregated: one row per cell, the
-  // count in `aggregated_value` (or in the value column when there is one). Counting those rows
-  // again would make every cell 1, so a count is the sum of the numbers the server counted.
-  $: serverCounted = engine !== 'browser' && !!reportId && serverMetadata !== null
-    && (aggregation === 'count' || aggregation === 'countUnique');
-  $: pivotAggregation = serverCounted ? 'integerSum' : aggregation;
-  $: pivotValues = serverCounted ? [values[0] ?? 'aggregated_value'] : values;
-
-  $: pivotData = new PivotData({
+  $: table = pivotTableOf({
     data: materializedInput,
     aggregators: mergedAggregators,
-    aggregation: pivotAggregation,
+    aggregation,
     cols,
     rows,
-    values: pivotValues,
+    values,
     exclude,
     sorters,
     derivedAttributes,
     rowOrder,
     colOrder,
+    columnTitles,
+    columnFormats,
+    currency,
+    isWorkedOut: usedEngine !== 'browser' && !!reportId && serverMetadata !== null,
   });
 
   // ============================================================================
   // Server-side Processing (Auto-Detect or Explicit Engine)
   // ============================================================================
 
-  // Helper to determine if server-side processing should be used
-  // Server-side is used when reportId is available AND engine is duckdb/clickhouse
-  function shouldUseServerProcessing(): boolean {
-    return engine !== 'browser' && !!reportId;
-  }
-
   // Reactive statement to trigger server-side pivot when conditions are met.
   // Dependencies must be inlined — Svelte can't see inside function calls.
   // Re-fires on any pivot parameter change so server re-aggregates.
   // Debounced to avoid rapid cancellations during config loading.
   let _serverPivotTimer: any = null;
-  $: if (engine !== 'browser' && reportId && rows && cols && values && aggregation && exclude && rowOrder && colOrder) {
+  // The server makes one number of each cell and has to be told how; it makes them all the same way.
+  $: serverAggregation = aggregation || (values.length > 0 ? summaryOf(values[0], [], false) : 'count');
+  $: if (usedEngine !== 'browser' && reportId && rows && cols && values && serverAggregation && exclude && rowOrder && colOrder) {
     clearTimeout(_serverPivotTimer);
     _serverPivotTimer = setTimeout(() => executePivotOnServer(), 150);
   }
@@ -290,13 +301,13 @@
 
     try {
       // Server resolves connectionId + tableName from reportId internally
-      const engineToUse = engine as 'duckdb' | 'clickhouse' | undefined;
+      const engineToUse = usedEngine as 'duckdb' | 'clickhouse' | undefined;
 
       const request = buildServerPivotRequest({
         rows,
         cols,
         values,
-        aggregation,
+        aggregation: serverAggregation,
         exclude,
         rowOrder,
         colOrder,
@@ -310,17 +321,10 @@
 
       // Check if backend returned 'browser' engine (non-OLAP connection)
       if ((response as any).engine === 'browser') {
-        // console.log('[rb-pivot-table] Backend detected non-OLAP connection, switching to browser processing');
         dispatch('pivotEngineDetected', { detectedEngine: 'browser' });
         loading = false;
         return;
       }
-
-      // console.log('[rb-pivot-table] Server response received:', {
-      //   totalRows: response.metadata.totalRows,
-      //   executionTimeMs: response.metadata.executionTimeMs,
-      //   aggregator: response.metadata.aggregatorUsed,
-      // });
 
       // Inject missing columns so PivotData discovers all draggable fields.
       // Server returns only GROUP BY dimensions + aggregated value, but the source
@@ -384,6 +388,8 @@
         if (tm === 'true' || tm === '') testMode = true;
       }
       if (!componentId) componentId = hostEl.getAttribute('component-id') || '';
+      if (!engine) engine = (hostEl.getAttribute('engine') || '') as PivotEngine | '';
+      if (!rowLimit) rowLimit = Number(hostEl.getAttribute('row-limit')) || 0;
     }
     
     // ========================================================================
@@ -395,53 +401,13 @@
 
       try {
         // Fetch config (deduplicated across all rb-pivot-table instances with same report-id)
-        // console.log('[rb-pivot-table] Fetching config from:', `${apiBaseUrl}/reports/${reportId}/config`);
         const config = await client().config(reportId);
-        // console.log('[rb-pivot-table] Config received:', {
-        //   hasPivotTable: config.hasPivotTable,
-        //   pivotTableDsl: config.pivotTableDsl ? `${config.pivotTableDsl.length} chars` : 'MISSING',
-        //   pivotTableOptions: config.pivotTableOptions
-        // });
+        applyConfig(config);
+        if (config.pivotEngineMode) detectedEngine = config.pivotEngineMode as PivotEngine;
 
-        // Apply pivot table options from config (named or default)
-        const pivotOpts = (componentId && config.namedPivotTableOptions?.[componentId])
-          ? config.namedPivotTableOptions[componentId]
-          : config.pivotTableOptions;
-        if (pivotOpts) {
-          const opts = pivotOpts;
-          if (opts.rows) rows = opts.rows;
-          if (opts.cols) cols = opts.cols;
-          if (opts.values) values = opts.values;
-          if (opts.aggregation) aggregation = opts.aggregation;
-          if (opts.type) type = opts.type;
-          if (opts.exclude) exclude = opts.exclude;
-          if (opts.rowOrder) rowOrder = opts.rowOrder;
-          if (opts.colOrder) colOrder = opts.colOrder;
-          if (opts.rowTotals != null) rowTotals = opts.rowTotals;
-          if (opts.colTotals != null) colTotals = opts.colTotals;
-          if (opts.options) options = opts.options;
-        }
-
-        // Apply engine mode from backend auto-detection
-        if (config.pivotEngineMode) {
-          engine = config.pivotEngineMode as PivotEngine;
-          // console.log('[rb-pivot-table] Backend detected engine mode:', engine);
-        }
-
-        // Store raw DSL for Configuration tab display
-        if (config.pivotTableDsl) {
-          configDsl = config.pivotTableDsl;
-          // console.log('[rb-pivot-table] configDsl set, length:', configDsl.length);
-        } else {
-          console.warn('[rb-pivot-table] No pivotTableDsl in config response!');
-        }
-
-        // Decide whether to fetch full data from /data endpoint:
-        // - Browser mode: always fetch all rows (client-side aggregation)
-        // - DuckDB/ClickHouse: skip fetch, server-side aggregation via /api/reports/{reportId}/pivot
-        const needsDataFetch = engine === 'browser' || !shouldUseServerProcessing();
-        if (needsDataFetch) {
-          // console.log('[rb-pivot-table]', engine, 'mode: fetching dataset from /data endpoint...');
+        // The browser works the cells out from all the rows; a server engine is asked for the cells alone
+        // (executePivotOnServer, as soon as the engine is known).
+        if ((engine || detectedEngine) === 'browser') {
           // Build data URL with user params + testMode + componentId
           const dataQueryParams = reportQuery(reportParams);
           if (testMode) dataQueryParams.set('testMode', 'true');
@@ -465,9 +431,6 @@
             truncated: dataResult?.truncated || false,
             reportColumnNames: dataResult?.reportColumnNames || [],
           });
-        } else {
-          // console.log('[rb-pivot-table] Server-side aggregation mode (', engine, '): skipping data download, will aggregate on server');
-          // Server-side aggregation will happen via reactive statement when user interacts
         }
 
         // Dispatch event so host page knows config is ready
@@ -493,6 +456,31 @@
   onDestroy(() => {
     destroyChart();
   });
+
+  /** The pivot a report's config describes: the one of this component, or the report's only one. */
+  function applyConfig(config: any) {
+    const said = (componentId && config.namedPivotTableOptions?.[componentId]) || config.pivotTableOptions;
+    if (said) {
+      if (said.rows) rows = said.rows;
+      if (said.cols) cols = said.cols;
+      if (said.values) values = said.values;
+      if (said.aggregation) aggregation = said.aggregation;
+      if (said.type) type = said.type;
+      if (said.exclude) exclude = said.exclude;
+      if (said.rowOrder) rowOrder = said.rowOrder;
+      if (said.colOrder) colOrder = said.colOrder;
+      if (said.rowTotals != null) rowTotals = said.rowTotals;
+      if (said.colTotals != null) colTotals = said.colTotals;
+      if (said.subtotals != null) subtotals = said.subtotals;
+      if (said.fieldList != null) fieldList = said.fieldList;
+      if (said.columnTitles) columnTitles = said.columnTitles;
+      if (said.columnFormats) columnFormats = said.columnFormats;
+      if (said.currency) currency = said.currency;
+      if (said.options) options = said.options;
+    }
+    // The DSL itself, for a page that shows it.
+    if (config.pivotTableDsl) configDsl = config.pivotTableDsl;
+  }
 
   // ============================================================================
   // Data Materialization
@@ -536,16 +524,19 @@
   
   function renderOutput() {
     if (!outputContainer) return;
-    
+    // The table can stand in another box than before: the fields were put around it, or taken away.
+    if (chartCanvas && !outputContainer.contains(chartCanvas)) destroyChart();
+
     try {
       if (isTableRenderer) {
         destroyChart();
-        const html = renderPivotTableHTML(pivotData, {
+        outputContainer.innerHTML = pivotTableHTML(table, {
           heatmapMode: rendererInfo.heatmapMode,
           showRowTotals: rowTotals,
           showColTotals: colTotals,
+          showSubtotals: subtotals,
         });
-        outputContainer.innerHTML = html;
+        container.style.setProperty('--pvt-surface', colourBehind(container));
       } else if (isChartRenderer) {
         renderChart();
       }
@@ -556,6 +547,15 @@
     }
   }
   
+  /** The colour the table lies on: the names that stay in sight cover the numbers that pass under them. */
+  function colourBehind(element: Element): string {
+    for (let at: Element | null = element; at; at = at.parentElement ?? at.assignedSlot ?? (at.getRootNode() as ShadowRoot).host ?? null) {
+      const colour = getComputedStyle(at).backgroundColor;
+      if (colour && colour !== 'transparent' && !/^rgba\(.*, 0(\.\d+)?\)$|\/ 0(\.\d+)?\)$/.test(colour)) return colour;
+    }
+    return 'Canvas';
+  }
+
   async function renderChart() {
     if (!outputContainer) return;
     
@@ -566,7 +566,7 @@
       if (!chartCanvas) return;
     }
 
-    const config = getChartConfigForRenderer(type, pivotData);
+    const config = getChartConfigForRenderer(type, table.values[0].pivot, table.values[0].title);
     
     try {
       const mod = await import('chart.js/auto');
@@ -629,8 +629,9 @@
     emitChange();
   }
 
-  function setVal(index: number, value: string) {
-    values = [...values.slice(0, index), value, ...values.slice(index + 1)];
+  /** The value at this place; without a field it is taken out. */
+  function setVal(index: number, field: string) {
+    values = [...values.slice(0, index), ...(field ? [field] : []), ...values.slice(index + 1)];
     openDropdown = false;
     emitChange();
   }
@@ -806,12 +807,7 @@
    * @param valueName - Name of the value field to select (e.g., 'Revenue', 'Profit')
    */
   export function changeValueField(valueName: string): void {
-    // Find the index of the first value slot (usually 0 for single-value pivots)
-    const index = 0;
-    // Call the internal setVal function
-    values = [...values.slice(0, index), valueName, ...values.slice(index + 1)];
-    openDropdown = false;
-    emitChange();
+    setVal(0, valueName);
   }
 
   /**
@@ -862,11 +858,12 @@
   // ============================================================================
   
   export function exportTSV(): string {
-    return renderPivotTableTSV(pivotData);
+    return pivotTableTSV(table);
   }
 
+  /** The rows, columns and cells of its first value. */
   export function getPivotData(): PivotData {
-    return pivotData;
+    return table.values[0].pivot;
   }
 
   export function getState(): PivotTableState {
@@ -885,31 +882,7 @@
     
     try {
       // Re-fetch config (uses module-level dedup cache)
-      const config: any = await client().config(reportId);
-
-      // Update pivot table options from fresh config (named or default)
-      const pivotOpts = (componentId && config.namedPivotTableOptions?.[componentId])
-        ? config.namedPivotTableOptions[componentId]
-        : config.pivotTableOptions;
-      if (pivotOpts) {
-        const opts = pivotOpts;
-        if (opts.rows) rows = opts.rows;
-        if (opts.cols) cols = opts.cols;
-        if (opts.values) values = opts.values;
-        if (opts.aggregation) aggregation = opts.aggregation;
-        if (opts.type) type = opts.type;
-        if (opts.exclude) exclude = opts.exclude;
-        if (opts.rowOrder) rowOrder = opts.rowOrder;
-        if (opts.colOrder) colOrder = opts.colOrder;
-        if (opts.rowTotals != null) rowTotals = opts.rowTotals;
-        if (opts.colTotals != null) colTotals = opts.colTotals;
-        if (opts.options) options = opts.options;
-      }
-
-      // Update raw DSL for Configuration tab
-      if (config.pivotTableDsl) {
-        configDsl = config.pivotTableDsl;
-      }
+      applyConfig(await client().config(reportId));
 
       // Build query string from params (merge reportParams + caller params + componentId)
       const mergedParams = reportQuery({ ...reportParams, ...params });
@@ -952,8 +925,8 @@
 <!-- ============================================================================ -->
 {#if loading}
   <div class="rb-loading" id={componentId ? `widgetLoading-${componentId}` : undefined}>
-    {#if engine === 'duckdb' || engine === 'clickhouse'}
-      Loading pivot data from server ({engine})...
+    {#if usedEngine !== 'browser'}
+      Loading pivot data from server ({usedEngine})...
     {:else}
       Loading...
     {/if}
@@ -962,11 +935,126 @@
 {#if error}
   <div class="rb-error" id={componentId ? `widgetError-${componentId}` : undefined}>{error}</div>
 {/if}
-{#if serverMetadata && (engine === 'duckdb' || engine === 'clickhouse') && !onPublishedDashboard}
+{#if serverMetadata && usedEngine !== 'browser' && !onPublishedDashboard}
   <div class="rb-server-info">
-    ⚡ Server-side processing ({engine}): {serverMetadata.totalRows} rows in {serverMetadata.executionTimeMs}ms
+    ⚡ Server-side processing ({usedEngine}): {serverMetadata.totalRows} rows in {serverMetadata.executionTimeMs}ms
   </div>
 {/if}
+<!-- What to choose from, behind one button: `base` is its id, and each choice's id is that and the choice. -->
+{#snippet menu(base: string, shown: string, chosen: string, choices: { value: string; name: string; id: string }[], choose: (value: string) => void)}
+  <div class="pvtDropdown" style="z-index: {openDropdown === base ? maxZIndex + 1 : 1}">
+    <button
+      type="button"
+      class="pvtDropdownValue pvtDropdownCurrent {openDropdown === base ? 'pvtDropdownCurrentOpen' : ''}"
+      id={pvtId(base)}
+      aria-expanded={openDropdown === base}
+      on:click|stopPropagation={() => openDropdown = openDropdown === base ? false : base}
+    >
+      <span class="pvtDropdownIcon">{openDropdown === base ? '×' : '▾'}</span>
+      {shown}
+    </button>
+    {#if openDropdown === base}
+      <div class="pvtDropdownMenu">
+        {#each choices as choice}
+          <button
+            type="button"
+            class="pvtDropdownValue {choice.value === chosen ? 'pvtDropdownActiveValue' : ''}"
+            id={pvtId(`${base}-${pvtIdToken(choice.id)}`)}
+            on:click|stopPropagation={() => choose(choice.value)}
+          >
+            {choice.name}
+          </button>
+        {/each}
+      </div>
+    {/if}
+  </div>
+{/snippet}
+
+<!-- The values of one field, to be left out one by one. -->
+{#snippet filterBox(attr: string)}
+  <div
+    class="pvtFilterBox"
+    id={pvtId(`dlgPivotFilter-${pvtIdToken(attr)}`)}
+    style="z-index: {zIndices[attr] || maxZIndex}"
+    on:click|stopPropagation={() => moveToTop(attr)}
+    on:keydown|stopPropagation={(e) => { if (e.key === 'Escape') openFilterBox = null; }}
+    role="dialog" tabindex="-1"
+    aria-label="Filter {titleOf(attr)}"
+  >
+    <button type="button" id={pvtId(`btnClosePivotFilter-${pvtIdToken(attr)}`)} class="pvtCloseX" aria-label="Close" on:click|stopPropagation={() => openFilterBox = null}>×</button>
+    <h4>{titleOf(attr)}</h4>
+
+    {#if Object.keys(attrValues[attr] || {}).length < menuLimit}
+      <p>
+        <input
+          type="text"
+          class="pvtSearch"
+          id={pvtId(`txtPivotFilterSearch-${pvtIdToken(attr)}`)}
+          placeholder="Filter values"
+          bind:value={filterText}
+        />
+        <br />
+        <button type="button" id={pvtId(`btnPivotFilterSelectAll-${pvtIdToken(attr)}`)} class="pvtButton" on:click={() => selectAllFiltered(attr)}>Select All</button>
+        <button type="button" id={pvtId(`btnPivotFilterDeselectAll-${pvtIdToken(attr)}`)} class="pvtButton" on:click={() => deselectAllFiltered(attr)}>Deselect All</button>
+      </p>
+
+      <div class="pvtCheckContainer">
+        {#each Object.keys(attrValues[attr] || {}).filter(matchesFilter).sort(getSort(sorters, attr)) as value}
+          <button
+            type="button"
+            class="pvtCheckItem {isValueFiltered(attr, value) ? '' : 'selected'}"
+            id={pvtId(`btnPivotFilterValue-${pvtIdToken(attr)}-${pvtIdToken(value)}`)}
+            on:click={() => toggleValue(attr, value)}
+          >
+            <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions --><span id={pvtId(`btnPivotFilterOnly-${pvtIdToken(attr)}-${pvtIdToken(value)}`)} class="pvtOnly" on:click|stopPropagation={() => selectOnly(attr, value)}>only</span>
+            <span class="pvtOnlySpacer">&nbsp;</span>
+            {value === '' || value === 'null' ? NO_NAME : value}
+          </button>
+        {/each}
+      </div>
+    {:else}
+      <p>(too many values to show)</p>
+    {/if}
+  </div>
+{/snippet}
+
+<!-- One of the places a field can be dragged to: the rows, the columns, or the fields that are not used. -->
+{#snippet zone(className: string, attrs: string[], drop: (e: DragEvent) => void)}
+  <td class="pvtAxisContainer {className}" on:dragover={onDragOver} on:drop={drop}>
+    {#each attrs as attr}
+      <li draggable="true" on:dragstart={(e) => onDragStart(e, attr)}>
+        <span class="pvtAttr {hasActiveFilter(attr) ? 'pvtFilteredAttribute' : ''}">
+          {titleOf(attr)}
+          <button type="button" id={pvtId(`btnPivotFilter-${pvtIdToken(attr)}`)} class="pvtTriangle" aria-label="Filter {titleOf(attr)}" on:click|stopPropagation={() => toggleFilterBox(attr)}>▾</button>
+        </span>
+        {#if openFilterBox === attr}{@render filterBox(attr)}{/if}
+      </li>
+    {/each}
+  </td>
+{/snippet}
+
+{#snippet typeCell()}
+  <td class="pvtRenderers">
+    {@render menu('btnPivotRenderer', rendererInfo.name, type, pivotTypes.map((word) => ({ value: word, name: renderers[word].name, id: renderers[word].name })), setType)}
+  </td>
+{/snippet}
+
+<!-- How the cells are computed, in which order the rows and columns stand, and a list for each value. -->
+{#snippet valuesCell()}
+  <td class="pvtVals">
+    {@render menu('btnPivotAggregator', aggregationLabel(aggregation), aggregation, ['', ...aggregatorOptions].map((word) => ({ value: word, name: aggregationLabel(word), id: aggregationLabel(word) })), setAggregation)}
+    <button type="button" id={pvtId('btnPivotRowOrder')} class="pvtRowOrder" aria-label="Order of the rows" on:click={toggleRowOrder}>{sortIcons[rowOrder].rowSymbol}</button>
+    <button type="button" id={pvtId('btnPivotColOrder')} class="pvtColOrder" aria-label="Order of the columns" on:click={toggleColOrder}>{sortIcons[colOrder].colSymbol}</button>
+    {#each valuePickers as field, i}
+      <br />
+      {@render menu(`btnPivotVal-${i}`, field ? titleOf(field) : i > 0 && numValsAllowed === 1 ? '+ another value' : '(select)', field, [
+        ...(field && numValsAllowed === 1 ? [{ value: '', name: '(take it out)', id: '' }] : []),
+        ...valOptions.map((option) => ({ value: option, name: titleOf(option), id: option })),
+      ], (value) => setVal(i, value))}
+    {/each}
+  </td>
+{/snippet}
+
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
   bind:this={container}
@@ -980,449 +1068,30 @@
   aria-label="Pivot Table"
   tabindex="-1"
 >
-  <table class="pvtUi">
-    <tbody>
-      {#if horizUnused}
-        <!-- Horizontal layout for unused attrs -->
-        <tr>
-          <!-- Renderer dropdown -->
-          <td class="pvtRenderers">
-            <div class="pvtDropdown" style="z-index: {openDropdown === 'renderer' ? maxZIndex + 1 : 1}">
-              <button 
-                type="button"
-                class="pvtDropdownValue pvtDropdownCurrent {openDropdown === 'renderer' ? 'pvtDropdownCurrentOpen' : ''}"
-                id={pvtId('btnPivotRenderer')}
-                on:click|stopPropagation={() => openDropdown = openDropdown === 'renderer' ? false : 'renderer'}
-              >
-                <span class="pvtDropdownIcon">{openDropdown === 'renderer' ? '×' : '▾'}</span>
-                {rendererInfo.name}
-              </button>
-              {#if openDropdown === 'renderer'}
-                <div class="pvtDropdownMenu">
-                  {#each pivotTypes as word}
-                    <button 
-                      type="button"
-                      class="pvtDropdownValue {word === type ? 'pvtDropdownActiveValue' : ''}"
-                      id={pvtId(`btnPivotRenderer-${pvtIdToken(renderers[word].name)}`)}
-                      on:click|stopPropagation={() => setType(word)}
-                    >
-                      {renderers[word].name}
-                    </button>
-                  {/each}
-                </div>
-              {/if}
-            </div>
-          </td>
-          
-          <!-- Unused attributes -->
-          <td 
-            class="pvtAxisContainer pvtUnused pvtHorizList"
-            on:dragover={onDragOver}
-            on:drop={onDropUnused}
-          >
-            {#each unusedAttrs as attr}
-              <li 
-                draggable="true"
-                on:dragstart={(e) => onDragStart(e, attr)}
-              >
-                <span class="pvtAttr {hasActiveFilter(attr) ? 'pvtFilteredAttribute' : ''}">
-                  {attr}
-                  <button type="button" id={pvtId(`btnPivotFilter-${pvtIdToken(attr)}`)} class="pvtTriangle" on:click|stopPropagation={() => toggleFilterBox(attr)}>▾</button>
-                </span>
-                
-                {#if openFilterBox === attr}
-                  <div 
-                    class="pvtFilterBox" 
-                    id={pvtId(`dlgPivotFilter-${pvtIdToken(attr)}`)}
-                    style="z-index: {zIndices[attr] || maxZIndex}"
-                    on:click|stopPropagation={() => moveToTop(attr)}
-                    on:keydown|stopPropagation={(e) => { if (e.key === 'Escape') openFilterBox = null; }}
-                    role="dialog" tabindex="-1"
-                    aria-label="Filter {attr}"
-                  >
-                    <button type="button" id={pvtId(`btnClosePivotFilter-${pvtIdToken(attr)}`)} class="pvtCloseX" on:click|stopPropagation={() => openFilterBox = null}>×</button>
-                    <h4>{attr}</h4>
-                    
-                    {#if Object.keys(attrValues[attr] || {}).length < menuLimit}
-                      <p>
-                        <input 
-                          type="text" 
-                          class="pvtSearch" 
-                          id={pvtId(`txtPivotFilterSearch-${pvtIdToken(attr)}`)}
-                          placeholder="Filter values"
-                          bind:value={filterText}
-                        />
-                        <br />
-                        <button type="button" id={pvtId(`btnPivotFilterSelectAll-${pvtIdToken(attr)}`)} class="pvtButton" on:click={() => selectAllFiltered(attr)}>Select All</button>
-                        <button type="button" id={pvtId(`btnPivotFilterDeselectAll-${pvtIdToken(attr)}`)} class="pvtButton" on:click={() => deselectAllFiltered(attr)}>Deselect All</button>
-                      </p>
-                      
-                      <div class="pvtCheckContainer">
-                        {#each Object.keys(attrValues[attr] || {}).filter(matchesFilter).sort(getSort(sorters, attr)) as value}
-                          <button 
-                            type="button"
-                            class="pvtCheckItem {isValueFiltered(attr, value) ? '' : 'selected'}"
-                            id={pvtId(`btnPivotFilterValue-${pvtIdToken(attr)}-${pvtIdToken(value)}`)}
-                            on:click={() => toggleValue(attr, value)}
-                          >
-                            <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions --><span id={pvtId(`btnPivotFilterOnly-${pvtIdToken(attr)}-${pvtIdToken(value)}`)} class="pvtOnly" on:click|stopPropagation={() => selectOnly(attr, value)}>only</span>
-                            <span class="pvtOnlySpacer">&nbsp;</span>
-                            {value === '' ? '(blank)' : value}
-                          </button>
-                        {/each}
-                      </div>
-                    {:else}
-                      <p>(too many values to show)</p>
-                    {/if}
-                  </div>
-                {/if}
-              </li>
-            {/each}
-          </td>
-        </tr>
-        
-        <tr>
-          <!-- Aggregator -->
-          <td class="pvtVals">
-            <div class="pvtDropdown" style="z-index: {openDropdown === 'aggregator' ? maxZIndex + 1 : 1}">
-              <button 
-                type="button"
-                class="pvtDropdownValue pvtDropdownCurrent {openDropdown === 'aggregator' ? 'pvtDropdownCurrentOpen' : ''}"
-                id={pvtId('btnPivotAggregator')}
-                on:click|stopPropagation={() => openDropdown = openDropdown === 'aggregator' ? false : 'aggregator'}
-              >
-                <span class="pvtDropdownIcon">{openDropdown === 'aggregator' ? '×' : '▾'}</span>
-                {aggregationLabel(aggregation)}
-              </button>
-              {#if openDropdown === 'aggregator'}
-                <div class="pvtDropdownMenu">
-                  {#each aggregatorOptions as word}
-                    <button 
-                      type="button"
-                      class="pvtDropdownValue {word === aggregation ? 'pvtDropdownActiveValue' : ''}"
-                      id={pvtId(`btnPivotAggregator-${pvtIdToken(aggregationLabel(word))}`)}
-                      on:click|stopPropagation={() => setAggregation(word)}
-                    >
-                      {aggregationLabel(word)}
-                    </button>
-                  {/each}
-                </div>
-              {/if}
-            </div>
-            
-            <!-- Sort buttons -->
-            <button type="button" id={pvtId('btnPivotRowOrder')} class="pvtRowOrder" on:click={toggleRowOrder}>{sortIcons[rowOrder].rowSymbol}</button>
-            <button type="button" id={pvtId('btnPivotColOrder')} class="pvtColOrder" on:click={toggleColOrder}>{sortIcons[colOrder].colSymbol}</button>
-            
-            <!-- Value selectors -->
-            {#if numValsAllowed > 0}
-              <br />
-              {#each Array(numValsAllowed) as _, i}
-                <div class="pvtDropdown" style="z-index: {openDropdown === `val${i}` ? maxZIndex + 1 : 1}">
-                  <button 
-                    type="button"
-                    class="pvtDropdownValue pvtDropdownCurrent {openDropdown === `val${i}` ? 'pvtDropdownCurrentOpen' : ''}"
-                    id={pvtId(`btnPivotVal-${i}`)}
-                    on:click|stopPropagation={() => openDropdown = openDropdown === `val${i}` ? false : `val${i}`}
-                  >
-                    <span class="pvtDropdownIcon">{openDropdown === `val${i}` ? '×' : '▾'}</span>
-                    {values[i] || '(select)'}
-                  </button>
-                  {#if openDropdown === `val${i}`}
-                    <div class="pvtDropdownMenu">
-                      {#each valOptions as opt}
-                        <button 
-                          type="button"
-                          class="pvtDropdownValue {opt === values[i] ? 'pvtDropdownActiveValue' : ''}"
-                          id={pvtId(`btnPivotVal-${i}-${pvtIdToken(opt)}`)}
-                          on:click|stopPropagation={() => setVal(i, opt)}
-                        >
-                          {opt}
-                        </button>
-                      {/each}
-                    </div>
-                  {/if}
-                </div>
-                {#if i < numValsAllowed - 1}<br />{/if}
-              {/each}
-            {/if}
-          </td>
-          
-          <!-- Column attributes -->
-          <td 
-            class="pvtAxisContainer pvtHorizList pvtCols"
-            on:dragover={onDragOver}
-            on:drop={onDropCols}
-          >
-            {#each visibleCols as attr}
-              <li draggable="true" on:dragstart={(e) => onDragStart(e, attr)}>
-                <span class="pvtAttr {hasActiveFilter(attr) ? 'pvtFilteredAttribute' : ''}">
-                  {attr}
-                  <button type="button" id={pvtId(`btnPivotFilter-${pvtIdToken(attr)}`)} class="pvtTriangle" on:click|stopPropagation={() => toggleFilterBox(attr)}>▾</button>
-                </span>
-                
-                {#if openFilterBox === attr}
-                  <div 
-                    class="pvtFilterBox" 
-                    id={pvtId(`dlgPivotFilter-${pvtIdToken(attr)}`)}
-                    style="z-index: {zIndices[attr] || maxZIndex}"
-                    on:click|stopPropagation={() => moveToTop(attr)}
-                    on:keydown|stopPropagation={(e) => { if (e.key === 'Escape') openFilterBox = null; }}
-                    role="dialog" tabindex="-1"
-                    aria-label="Filter {attr}"
-                  >
-                    <button type="button" id={pvtId(`btnClosePivotFilter-${pvtIdToken(attr)}`)} class="pvtCloseX" on:click|stopPropagation={() => openFilterBox = null}>×</button>
-                    <h4>{attr}</h4>
-                    
-                    {#if Object.keys(attrValues[attr] || {}).length < menuLimit}
-                      <p>
-                        <input 
-                          type="text" 
-                          class="pvtSearch" 
-                          id={pvtId(`txtPivotFilterSearch-${pvtIdToken(attr)}`)}
-                          placeholder="Filter values"
-                          bind:value={filterText}
-                        />
-                        <br />
-                        <button type="button" id={pvtId(`btnPivotFilterSelectAll-${pvtIdToken(attr)}`)} class="pvtButton" on:click={() => selectAllFiltered(attr)}>Select All</button>
-                        <button type="button" id={pvtId(`btnPivotFilterDeselectAll-${pvtIdToken(attr)}`)} class="pvtButton" on:click={() => deselectAllFiltered(attr)}>Deselect All</button>
-                      </p>
-                      
-                      <div class="pvtCheckContainer">
-                        {#each Object.keys(attrValues[attr] || {}).filter(matchesFilter).sort(getSort(sorters, attr)) as value}
-                          <button 
-                            type="button"
-                            class="pvtCheckItem {isValueFiltered(attr, value) ? '' : 'selected'}"
-                            id={pvtId(`btnPivotFilterValue-${pvtIdToken(attr)}-${pvtIdToken(value)}`)}
-                            on:click={() => toggleValue(attr, value)}
-                          >
-                            <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions --><span id={pvtId(`btnPivotFilterOnly-${pvtIdToken(attr)}-${pvtIdToken(value)}`)} class="pvtOnly" on:click|stopPropagation={() => selectOnly(attr, value)}>only</span>
-                            <span class="pvtOnlySpacer">&nbsp;</span>
-                            {value === '' ? '(blank)' : value}
-                          </button>
-                        {/each}
-                      </div>
-                    {:else}
-                      <p>(too many values to show)</p>
-                    {/if}
-                  </div>
-                {/if}
-              </li>
-            {/each}
-          </td>
-        </tr>
-        
-        <tr>
-          <!-- Row attributes -->
-          <td 
-            class="pvtAxisContainer pvtVertList pvtRows"
-            on:dragover={onDragOver}
-            on:drop={onDropRows}
-          >
-            {#each visibleRows as attr}
-              <li draggable="true" on:dragstart={(e) => onDragStart(e, attr)}>
-                <span class="pvtAttr {hasActiveFilter(attr) ? 'pvtFilteredAttribute' : ''}">
-                  {attr}
-                  <button type="button" id={pvtId(`btnPivotFilter-${pvtIdToken(attr)}`)} class="pvtTriangle" on:click|stopPropagation={() => toggleFilterBox(attr)}>▾</button>
-                </span>
-                
-                {#if openFilterBox === attr}
-                  <div 
-                    class="pvtFilterBox" 
-                    id={pvtId(`dlgPivotFilter-${pvtIdToken(attr)}`)}
-                    style="z-index: {zIndices[attr] || maxZIndex}"
-                    on:click|stopPropagation={() => moveToTop(attr)}
-                    on:keydown|stopPropagation={(e) => { if (e.key === 'Escape') openFilterBox = null; }}
-                    role="dialog" tabindex="-1"
-                    aria-label="Filter {attr}"
-                  >
-                    <button type="button" id={pvtId(`btnClosePivotFilter-${pvtIdToken(attr)}`)} class="pvtCloseX" on:click|stopPropagation={() => openFilterBox = null}>×</button>
-                    <h4>{attr}</h4>
-                    
-                    {#if Object.keys(attrValues[attr] || {}).length < menuLimit}
-                      <p>
-                        <input 
-                          type="text" 
-                          class="pvtSearch" 
-                          id={pvtId(`txtPivotFilterSearch-${pvtIdToken(attr)}`)}
-                          placeholder="Filter values"
-                          bind:value={filterText}
-                        />
-                        <br />
-                        <button type="button" id={pvtId(`btnPivotFilterSelectAll-${pvtIdToken(attr)}`)} class="pvtButton" on:click={() => selectAllFiltered(attr)}>Select All</button>
-                        <button type="button" id={pvtId(`btnPivotFilterDeselectAll-${pvtIdToken(attr)}`)} class="pvtButton" on:click={() => deselectAllFiltered(attr)}>Deselect All</button>
-                      </p>
-                      
-                      <div class="pvtCheckContainer">
-                        {#each Object.keys(attrValues[attr] || {}).filter(matchesFilter).sort(getSort(sorters, attr)) as value}
-                          <button 
-                            type="button"
-                            class="pvtCheckItem {isValueFiltered(attr, value) ? '' : 'selected'}"
-                            id={pvtId(`btnPivotFilterValue-${pvtIdToken(attr)}-${pvtIdToken(value)}`)}
-                            on:click={() => toggleValue(attr, value)}
-                          >
-                            <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions --><span id={pvtId(`btnPivotFilterOnly-${pvtIdToken(attr)}-${pvtIdToken(value)}`)} class="pvtOnly" on:click|stopPropagation={() => selectOnly(attr, value)}>only</span>
-                            <span class="pvtOnlySpacer">&nbsp;</span>
-                            {value === '' ? '(blank)' : value}
-                          </button>
-                        {/each}
-                      </div>
-                    {:else}
-                      <p>(too many values to show)</p>
-                    {/if}
-                  </div>
-                {/if}
-              </li>
-            {/each}
-          </td>
-          
-          <!-- Output -->
-          <td class="pvtOutput" bind:this={outputContainer}></td>
-        </tr>
-      {:else}
-        <!-- Vertical layout for unused attrs -->
-        <tr>
-          <td class="pvtRenderers">
-            <div class="pvtDropdown" style="z-index: {openDropdown === 'renderer' ? maxZIndex + 1 : 1}">
-              <button 
-                type="button"
-                class="pvtDropdownValue pvtDropdownCurrent {openDropdown === 'renderer' ? 'pvtDropdownCurrentOpen' : ''}"
-                id={pvtId('btnPivotRenderer')}
-                on:click|stopPropagation={() => openDropdown = openDropdown === 'renderer' ? false : 'renderer'}
-              >
-                <span class="pvtDropdownIcon">{openDropdown === 'renderer' ? '×' : '▾'}</span>
-                {rendererInfo.name}
-              </button>
-              {#if openDropdown === 'renderer'}
-                <div class="pvtDropdownMenu">
-                  {#each pivotTypes as word}
-                    <button 
-                      type="button"
-                      class="pvtDropdownValue {word === type ? 'pvtDropdownActiveValue' : ''}"
-                      id={pvtId(`btnPivotRenderer-${pvtIdToken(renderers[word].name)}`)}
-                      on:click|stopPropagation={() => setType(word)}
-                    >
-                      {renderers[word].name}
-                    </button>
-                  {/each}
-                </div>
-              {/if}
-            </div>
-          </td>
-          
-          <td class="pvtVals">
-            <div class="pvtDropdown" style="z-index: {openDropdown === 'aggregator' ? maxZIndex + 1 : 1}">
-              <button 
-                type="button"
-                class="pvtDropdownValue pvtDropdownCurrent {openDropdown === 'aggregator' ? 'pvtDropdownCurrentOpen' : ''}"
-                id={pvtId('btnPivotAggregator')}
-                on:click|stopPropagation={() => openDropdown = openDropdown === 'aggregator' ? false : 'aggregator'}
-              >
-                <span class="pvtDropdownIcon">{openDropdown === 'aggregator' ? '×' : '▾'}</span>
-                {aggregationLabel(aggregation)}
-              </button>
-              {#if openDropdown === 'aggregator'}
-                <div class="pvtDropdownMenu">
-                  {#each aggregatorOptions as word}
-                    <button 
-                      type="button"
-                      class="pvtDropdownValue {word === aggregation ? 'pvtDropdownActiveValue' : ''}"
-                      id={pvtId(`btnPivotAggregator-${pvtIdToken(aggregationLabel(word))}`)}
-                      on:click|stopPropagation={() => setAggregation(word)}
-                    >
-                      {aggregationLabel(word)}
-                    </button>
-                  {/each}
-                </div>
-              {/if}
-            </div>
-            <button type="button" id={pvtId('btnPivotRowOrder')} class="pvtRowOrder" on:click={toggleRowOrder}>{sortIcons[rowOrder].rowSymbol}</button>
-            <button type="button" id={pvtId('btnPivotColOrder')} class="pvtColOrder" on:click={toggleColOrder}>{sortIcons[colOrder].colSymbol}</button>
-            {#if numValsAllowed > 0}
-              <br />
-              {#each Array(numValsAllowed) as _, i}
-                <div class="pvtDropdown" style="z-index: {openDropdown === `val${i}` ? maxZIndex + 1 : 1}">
-                  <button
-                    type="button"
-                    class="pvtDropdownValue pvtDropdownCurrent {openDropdown === `val${i}` ? 'pvtDropdownCurrentOpen' : ''}"
-                    id={pvtId(`btnPivotVal-${i}`)}
-                    on:click|stopPropagation={() => openDropdown = openDropdown === `val${i}` ? false : `val${i}`}
-                  >
-                    <span class="pvtDropdownIcon">{openDropdown === `val${i}` ? '×' : '▾'}</span>
-                    {values[i] || '(select)'}
-                  </button>
-                  {#if openDropdown === `val${i}`}
-                    <div class="pvtDropdownMenu">
-                      {#each valOptions as opt}
-                        <button
-                          type="button"
-                          class="pvtDropdownValue {opt === values[i] ? 'pvtDropdownActiveValue' : ''}"
-                          id={pvtId(`btnPivotVal-${i}-${pvtIdToken(opt)}`)}
-                          on:click|stopPropagation={() => setVal(i, opt)}
-                        >
-                          {opt}
-                        </button>
-                      {/each}
-                    </div>
-                  {/if}
-                </div>
-                {#if i < numValsAllowed - 1}<br />{/if}
-              {/each}
-            {/if}
-          </td>
-
-          <td
-            class="pvtAxisContainer pvtHorizList pvtCols"
-            on:dragover={onDragOver}
-            on:drop={onDropCols}
-          >
-            {#each visibleCols as attr}
-              <li draggable="true" on:dragstart={(e) => onDragStart(e, attr)}>
-                <span class="pvtAttr {hasActiveFilter(attr) ? 'pvtFilteredAttribute' : ''}">
-                  {attr}
-                  <button type="button" id={pvtId(`btnPivotFilter-${pvtIdToken(attr)}`)} class="pvtTriangle" on:click|stopPropagation={() => toggleFilterBox(attr)}>▾</button>
-                </span>
-              </li>
-            {/each}
-          </td>
-        </tr>
-        
-        <tr>
-          <td 
-            class="pvtAxisContainer pvtVertList pvtUnused"
-            on:dragover={onDragOver}
-            on:drop={onDropUnused}
-          >
-            {#each unusedAttrs as attr}
-              <li draggable="true" on:dragstart={(e) => onDragStart(e, attr)}>
-                <span class="pvtAttr {hasActiveFilter(attr) ? 'pvtFilteredAttribute' : ''}">
-                  {attr}
-                  <button type="button" id={pvtId(`btnPivotFilter-${pvtIdToken(attr)}`)} class="pvtTriangle" on:click|stopPropagation={() => toggleFilterBox(attr)}>▾</button>
-                </span>
-              </li>
-            {/each}
-          </td>
-          
-          <td 
-            class="pvtAxisContainer pvtVertList pvtRows"
-            on:dragover={onDragOver}
-            on:drop={onDropRows}
-          >
-            {#each visibleRows as attr}
-              <li draggable="true" on:dragstart={(e) => onDragStart(e, attr)}>
-                <span class="pvtAttr {hasActiveFilter(attr) ? 'pvtFilteredAttribute' : ''}">
-                  {attr}
-                  <button type="button" id={pvtId(`btnPivotFilter-${pvtIdToken(attr)}`)} class="pvtTriangle" on:click|stopPropagation={() => toggleFilterBox(attr)}>▾</button>
-                </span>
-              </li>
-            {/each}
-          </td>
-          
-          <td class="pvtOutput" bind:this={outputContainer}></td>
-        </tr>
-      {/if}
-    </tbody>
-  </table>
+  {#if rowLimit > 0 && data.length >= rowLimit}
+    <div class="pvtCut" id={componentId ? `widgetPivotNote-${componentId}` : undefined}>First {data.length.toLocaleString()} rows. The numbers are of these.{interactive ? ' Raise the limit in the Data tab to count more.' : ''}</div>
+  {/if}
+  {#if !fieldList}
+    <div class="pvtOutput" bind:this={outputContainer}></div>
+  {:else}
+    <table class="pvtUi">
+      <tbody>
+        {#if horizUnused}
+          <tr>{@render typeCell()}{@render zone('pvtUnused pvtHorizList', unusedAttrs, onDropUnused)}</tr>
+          <tr>{@render valuesCell()}{@render zone('pvtHorizList pvtCols', visibleCols, onDropCols)}</tr>
+          <tr>{@render zone('pvtVertList pvtRows', visibleRows, onDropRows)}<td class="pvtOutput" bind:this={outputContainer}></td></tr>
+        {:else}
+          <!-- Many fields that are not used stand under each other, at the side. -->
+          <tr>{@render typeCell()}{@render valuesCell()}{@render zone('pvtHorizList pvtCols', visibleCols, onDropCols)}</tr>
+          <tr>
+            {@render zone('pvtVertList pvtUnused', unusedAttrs, onDropUnused)}
+            {@render zone('pvtVertList pvtRows', visibleRows, onDropRows)}
+            <td class="pvtOutput" bind:this={outputContainer}></td>
+          </tr>
+        {/if}
+      </tbody>
+    </table>
+  {/if}
 </div>
 
 <script context="module" lang="ts">
@@ -1434,13 +1103,6 @@
   //   rb-pivot-table { --rb-pivot-border/-header-bg/-surface/-accent }
   // No daisyUI / Tailwind hardcoded here.
   const PIVOT_CSS = `
-.pvtUi-container {
-  font-family: Verdana, sans-serif;
-  /* A pivot wider than its tile scrolls inside it rather than being cut at the tile's edge (DD12,
-     DD15, DD21; every pivot on a phone). */
-  max-width: 100%;
-  overflow-x: auto;
-}
 /* Reset button styles for all buttons in component */
 .pvtUi-container button {
   font-family: inherit;
@@ -1454,57 +1116,88 @@
 }
 .pvtUi {
   color: inherit;
-  font-family: Verdana;
+  font-size: 13px;
   border-collapse: collapse;
-}
-.pvtUi select {
-  user-select: none;
 }
 .pvtUi td.pvtOutput {
   vertical-align: top;
 }
+/* The names stay in sight while the numbers pass under them, so they lie on the colour behind the table; and lines that
+   move with a cell belong to it, which only separate borders do. */
 table.pvtTable {
-  font-size: 8pt;
+  --line: var(--rb-pivot-border, color-mix(in srgb, currentColor 16%, transparent));
+  --tint: var(--rb-pivot-header-bg, color-mix(in srgb, currentColor 7%, transparent));
+  min-width: 100%;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
   text-align: left;
-  border-collapse: collapse;
-  margin-top: 3px;
-  margin-left: 3px;
-  font-family: Verdana;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: solid var(--line);
+  border-width: 1px 0 0 1px;
 }
-table.pvtTable thead tr th,
-table.pvtTable tbody tr th {
-  background-color: var(--rb-pivot-header-bg, color-mix(in srgb, currentColor 8%, transparent));
+.pvtUi table.pvtTable {
+  margin: 3px 0 0 3px;
+}
+table.pvtTable th, table.pvtTable td {
+  padding: 5px 8px;
+  border: solid var(--line);
+  border-width: 0 1px 1px 0;
   color: inherit;
-  border: 1px solid var(--rb-pivot-border, color-mix(in srgb, currentColor 18%, transparent));
-  font-size: 8pt;
-  padding: 5px;
+  vertical-align: top;
+  white-space: nowrap;
 }
-table.pvtTable .pvtColLabel {
+table.pvtTable th {
+  font-weight: 600;
+  background: linear-gradient(var(--tint), var(--tint)), var(--rb-pivot-surface, var(--pvt-surface, Canvas));
+}
+table.pvtTable thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+table.pvtTable .pvtAxisLabel, table.pvtTable .pvtValueLabel {
+  font-weight: 500;
+}
+table.pvtTable thead .pvtColLabel, table.pvtTable thead tr:last-child .pvtValueLabel, table.pvtTable .pvtTotalLabel {
+  text-align: right;
+}
+table.pvtTable .pvtColLabel[colspan] {
   text-align: center;
 }
-table.pvtTable .pvtTotalLabel {
+table.pvtTable tbody .pvtTotalLabel {
+  text-align: left;
+}
+table.pvtTable .pvtRowLabel {
+  font-weight: 400;
+  text-align: left;
+}
+/* With one name in front of each row that stays in sight too, and what stands over it. */
+table.pvtOneName tbody th, table.pvtOneName thead .pvtAxisLabel:first-child, table.pvtOneName thead .pvtValueLabel:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+table.pvtTable td {
   text-align: right;
-}
-table.pvtTable tbody tr td {
-  color: inherit;
-  padding: 5px;
-  background-color: transparent;
-  border: 1px solid var(--rb-pivot-border, color-mix(in srgb, currentColor 12%, transparent));
-  vertical-align: top;
-  text-align: right;
-}
-/* On a published dashboard the cells are sized to a tile: a heatmap of 7 days by 24 hours was wider
-   than its tile at the Canvas's roomier padding. The editor stays: a reader may change the pivot. */
-.rb-pivot-published table.pvtTable {
-  margin: 0;
-}
-.rb-pivot-published table.pvtTable thead tr th,
-.rb-pivot-published table.pvtTable tbody tr th,
-.rb-pivot-published table.pvtTable tbody tr td {
-  padding: 3px 4px;
 }
 .pvtTotal, .pvtGrandTotal {
-  font-weight: bold;
+  font-weight: 600;
+}
+.pvtSubtotal td, .pvtSubtotal th, tr:last-child .pvtTotalLabel ~ td {
+  background-color: var(--tint);
+}
+.pvtNote {
+  padding: 12px;
+  font-size: 13px;
+  text-align: center;
+  color: color-mix(in srgb, currentColor 75%, transparent);
+}
+.pvtCut {
+  padding: 2px 4px;
+  font-size: 11px;
+  line-height: 16px;
+  opacity: 0.7;
 }
 button.pvtRowOrder, button.pvtColOrder {
   cursor: pointer;
@@ -1741,8 +1434,11 @@ button.pvtButton:hover {
 </script>
 
 <style>
+  /* A pivot larger than its tile is scrolled in it rather than cut at its edge, sideways too: every pivot is, on a phone. */
   :host {
     display: block;
+    max-width: 100%;
+    overflow: auto;
   }
   .rb-loading {
     padding: 1rem;

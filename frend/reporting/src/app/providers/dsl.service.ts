@@ -44,12 +44,17 @@ export interface PivotTableOptionsDto {
   rows?: string[]; // Fields to use as row headers
   cols?: string[]; // Fields to use as column headers
   values?: string[]; // Fields to aggregate on
-  aggregation?: string; // a word: 'count', 'sum', 'average', ...
+  aggregation?: string; // a word: 'count', 'sum', 'average', ...; without one each value is combined as its name asks
   type?: string; // a word: 'table', 'heatmap', 'rowHeatmap', 'columnHeatmap', or a chart
-  rowOrder?: string; // 'key_a_to_z', 'value_a_to_z', 'value_z_to_a'
-  colOrder?: string; // 'key_a_to_z', 'value_a_to_z', 'value_z_to_a'
+  rowOrder?: string; // 'key_a_to_z', 'key_z_to_a', 'value_a_to_z', 'value_z_to_a', 'as_in_data'
+  colOrder?: string; // the same words
   rowTotals?: boolean;
   colTotals?: boolean;
+  subtotals?: boolean;
+  fieldList?: boolean; // the fields around the pivot, for readers to rearrange
+  columnTitles?: Record<string, string>;
+  columnFormats?: Record<string, Record<string, unknown>>; // per field: format, currency, decimals, compact, prefix, suffix, dateUnit
+  currency?: string;
   exclude?: Record<string, string[]>; // per field, the values left out
   table?: string; // the table the server aggregates
   // The pivot library's own tuning: hiddenAttributes, hiddenFromAggregators, hiddenFromDragDrop,

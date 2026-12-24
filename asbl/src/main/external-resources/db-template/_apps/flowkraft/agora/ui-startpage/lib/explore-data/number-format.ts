@@ -46,8 +46,12 @@ export function numberIn(value: unknown): number | null {
 export function writeNumber(value: unknown, how: NumberFormat = {}): string {
   if (value === null || value === undefined || value === '') return '';
   const n = how.format === 'raw' ? null : numberIn(value);
-  return (how.prefix ?? '') + (n === null ? String(value) : written(n, how, false)) + (how.suffix ?? '');
+  return (how.prefix ?? '') + (n === null ? asItIs(value) : written(n, how, false)) + (how.suffix ?? '');
 }
+
+/** A number added up in binary has digits its parts did not have, as 0.1 + 0.2 = 0.30000000000000004: these are left out. */
+const asItIs = (value: unknown): string =>
+  typeof value === 'number' && Number.isFinite(value) && !Number.isInteger(value) ? String(Number(value.toPrecision(15))) : String(value);
 
 /** The same at the end of a scale or on an axis: with the decimals the number has and no more, €20,000 and not €20,000.00. */
 export function writeTick(value: unknown, how: NumberFormat = {}): string {

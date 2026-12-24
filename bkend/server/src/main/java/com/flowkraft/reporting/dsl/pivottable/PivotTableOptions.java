@@ -14,8 +14,11 @@ public class PivotTableOptions {
 	private List<String> cols = new ArrayList<>();
 	private List<String> values = new ArrayList<>();
 
-	/** How the cells are computed: {@code count}, {@code sum}, {@code average}, ... */
-	private String aggregation = "count";
+	/**
+	 * How the values of a cell are summed up: {@code sum}, {@code count}, {@code average}, ... Null leaves it to the
+	 * pivot, value by value: amounts are added up, an average is averaged, and without a value the rows are counted.
+	 */
+	private String aggregation = null;
 
 	/** How the pivot is shown: {@code table}, {@code heatmap}, {@code groupedColumnChart}, ... */
 	private String type = "table";
@@ -26,6 +29,21 @@ public class PivotTableOptions {
 	// Totals: null leaves the renderer's own default (shown)
 	private Boolean rowTotals = null;
 	private Boolean colTotals = null;
+
+	/** A total under each group of rows, where there are groups in groups: null leaves the renderer's own default (none). */
+	private Boolean subtotals = null;
+
+	/** Whether the reader gets the lists of fields and rearranges the pivot: null leaves the renderer's own default (they do). */
+	private Boolean fieldList = null;
+
+	/** What a field is called, by field: {@code { total_amount: 'Revenue' }}. */
+	private Map<String, Object> columnTitles = new LinkedHashMap<>();
+
+	/** How a field is written, by field: {@code { total_amount: { format: currency, decimals: 0 } }}. */
+	private Map<String, Object> columnFormats = new LinkedHashMap<>();
+
+	/** The currency of the amounts that name none. */
+	private String currency = null;
 
 	/** The values left out, per field: {@code { status: [Inactive, Pending] }}. */
 	private Map<String, List<String>> exclude = new LinkedHashMap<>();
@@ -66,6 +84,21 @@ public class PivotTableOptions {
 	public Boolean getColTotals() { return colTotals; }
 	public void setColTotals(Boolean colTotals) { this.colTotals = colTotals; }
 
+	public Boolean getSubtotals() { return subtotals; }
+	public void setSubtotals(Boolean subtotals) { this.subtotals = subtotals; }
+
+	public Boolean getFieldList() { return fieldList; }
+	public void setFieldList(Boolean fieldList) { this.fieldList = fieldList; }
+
+	public Map<String, Object> getColumnTitles() { return columnTitles; }
+	public void setColumnTitles(Map<String, Object> columnTitles) { this.columnTitles = columnTitles; }
+
+	public Map<String, Object> getColumnFormats() { return columnFormats; }
+	public void setColumnFormats(Map<String, Object> columnFormats) { this.columnFormats = columnFormats; }
+
+	public String getCurrency() { return currency; }
+	public void setCurrency(String currency) { this.currency = currency; }
+
 	public Map<String, List<String>> getExclude() { return exclude; }
 	public void setExclude(Map<String, List<String>> exclude) { this.exclude = exclude; }
 
@@ -87,6 +120,11 @@ public class PivotTableOptions {
 		if (colOrder != null) out.put("colOrder", colOrder);
 		if (rowTotals != null) out.put("rowTotals", rowTotals);
 		if (colTotals != null) out.put("colTotals", colTotals);
+		if (subtotals != null) out.put("subtotals", subtotals);
+		if (fieldList != null) out.put("fieldList", fieldList);
+		if (columnTitles != null && !columnTitles.isEmpty()) out.put("columnTitles", columnTitles);
+		if (columnFormats != null && !columnFormats.isEmpty()) out.put("columnFormats", columnFormats);
+		if (currency != null) out.put("currency", currency);
 		if (exclude != null && !exclude.isEmpty()) out.put("exclude", exclude);
 		if (table != null) out.put("table", table);
 		if (options != null && !options.isEmpty()) out.put("options", options);

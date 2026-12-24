@@ -67,9 +67,6 @@ export {
 export {
   firstQuestion,
   autoSlicerField,
-  autoPivotLayout,
-  MAX_PIVOT_CELLS,
-  type PivotLayout,
 } from "./auto-pick";
 
 export {
@@ -83,6 +80,7 @@ export {
   datesOf,
   drawsRows,
   endsOf,
+  groupable,
   MAX_COLORS,
   type Misfit,
   misfitOf,

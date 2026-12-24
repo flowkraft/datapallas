@@ -1975,7 +1975,7 @@
           "name": "RbPivotTable",
           "customElement": true,
           "tagName": "rb-pivot-table",
-          "description": "A report's rows as a pivot table or pivot chart, aggregated in the browser or on the server.",
+          "description": "A report's rows as a pivot table or pivot chart, aggregated in the browser or on the server, with the fields around it for a reader who arranges them.",
           "attributes": [
             {
               "name": "aggregation",
@@ -2006,12 +2006,24 @@
               "fieldName": "colTotals"
             },
             {
+              "name": "columnformats",
+              "fieldName": "columnFormats"
+            },
+            {
+              "name": "columntitles",
+              "fieldName": "columnTitles"
+            },
+            {
               "name": "component-id",
               "fieldName": "componentId"
             },
             {
               "name": "componentid",
               "fieldName": "componentId"
+            },
+            {
+              "name": "currency",
+              "fieldName": "currency"
             },
             {
               "name": "data",
@@ -2034,6 +2046,14 @@
               "fieldName": "exclude"
             },
             {
+              "name": "fieldlist",
+              "fieldName": "fieldList"
+            },
+            {
+              "name": "interactive",
+              "fieldName": "interactive"
+            },
+            {
               "name": "options",
               "fieldName": "options"
             },
@@ -2054,6 +2074,14 @@
               "fieldName": "reportParams"
             },
             {
+              "name": "row-limit",
+              "fieldName": "rowLimit"
+            },
+            {
+              "name": "rowlimit",
+              "fieldName": "rowLimit"
+            },
+            {
               "name": "roworder",
               "fieldName": "rowOrder"
             },
@@ -2064,6 +2092,10 @@
             {
               "name": "rowtotals",
               "fieldName": "rowTotals"
+            },
+            {
+              "name": "subtotals",
+              "fieldName": "subtotals"
             },
             {
               "name": "test-mode",
@@ -2089,7 +2121,7 @@
               "type": {
                 "text": "string"
               },
-              "default": "'count'"
+              "default": "''"
             },
             {
               "kind": "field",
@@ -2184,7 +2216,31 @@
             },
             {
               "kind": "field",
+              "name": "columnFormats",
+              "type": {
+                "text": "Record<string, CellFormat>"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "columnTitles",
+              "type": {
+                "text": "Record<string, string>"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "field",
               "name": "componentId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "currency",
               "type": {
                 "text": "string"
               },
@@ -2210,9 +2266,9 @@
               "kind": "field",
               "name": "engine",
               "type": {
-                "text": "PivotEngine"
+                "text": "PivotEngine | ''"
               },
-              "default": "'browser'"
+              "default": "''"
             },
             {
               "kind": "field",
@@ -2233,6 +2289,14 @@
               }
             },
             {
+              "kind": "field",
+              "name": "fieldList",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
               "kind": "method",
               "name": "getPivotData",
               "parameters": [],
@@ -2251,6 +2315,14 @@
                   "text": "PivotTableState"
                 }
               }
+            },
+            {
+              "kind": "field",
+              "name": "interactive",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
             },
             {
               "kind": "method",
@@ -2314,6 +2386,14 @@
             },
             {
               "kind": "field",
+              "name": "rowLimit",
+              "type": {
+                "text": "number"
+              },
+              "default": "0"
+            },
+            {
+              "kind": "field",
               "name": "rowOrder",
               "type": {
                 "text": "SortOrder"
@@ -2358,6 +2438,14 @@
                   "text": "void"
                 }
               }
+            },
+            {
+              "kind": "field",
+              "name": "subtotals",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
             },
             {
               "kind": "field",

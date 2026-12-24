@@ -74,7 +74,7 @@ const CALENDARS = [
 const inOrder = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
 /** Where each name stands in the week or in the year, when all of them are days or months. */
-function calendarPlaces(labels: string[]): number[] | undefined {
+export function calendarPlaces(labels: string[]): number[] | undefined {
   for (const names of CALENDARS) {
     const places = labels.map((label) => names.findIndex((name) => name === label.toLowerCase() || name.slice(0, 3) === label.toLowerCase()));
     if (places.every((place) => place >= 0)) return places;

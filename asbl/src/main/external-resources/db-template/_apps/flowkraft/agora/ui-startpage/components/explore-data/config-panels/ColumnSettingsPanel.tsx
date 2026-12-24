@@ -1,11 +1,12 @@
 "use client";
 
-// The settings of one column of a table or a record, in the panel, in the place of those of its widget.
+// The settings of one column of a table, a record or a pivot, in the panel, in the place of those of its widget.
 import {
   cellFormatOf, formatOfCells, hasTotal, inCurrency, namesTime, writeCellText, writeDate, writeDuration, type CellFormat, type DateUnit,
 } from "@/lib/explore-data/cell-format";
 import { askedFormats, withColumnSettings, type ColumnSettings, type ColumnSettingsMap, type HighlightKind } from "@/lib/explore-data/column-settings";
 import { nameForReader } from "@/lib/explore-data/column-titles";
+import { pivotOf } from "@/lib/explore-data/dsl-sync/pivot-mapping";
 import { tableOf } from "@/lib/explore-data/dsl-sync/tabulator-mapping";
 import { numberIn } from "@/lib/explore-data/number-format";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
@@ -40,7 +41,7 @@ const HIGHLIGHT_COLORS = [
 const TOTALS = [{ value: "sum", label: "Sum" }, { value: "avg", label: "Average" }, { value: "none", label: "None" }] as const;
 
 interface ColumnSettingsPanelProps {
-  type: "tabulator" | "detail";
+  type: "tabulator" | "detail" | "pivot";
   field: string;
   config: WidgetDisplayConfig;
   facts: WidgetFacts;
@@ -55,7 +56,7 @@ export function ColumnSettingsPanel({ type, field, config, facts, query, onChang
   const own = (config.columnSettings as ColumnSettingsMap | undefined)?.[field] ?? {};
   /** How the column is written without them: how fine the question groups its dates. */
   const asked: CellFormat = askedFormats(query)[field] ?? {};
-  const currency = isTable ? table.currency : (config.currency as string | undefined);
+  const currency = type === "detail" ? (config.currency as string | undefined) : pivotOf(config).currency;
   const values = facts.rows.map((r) => r[field]).filter((v) => v !== null && v !== undefined && v !== "");
   const sample = values[0];
   const automatic = inCurrency(cellFormatOf(field, values, asked), currency);
@@ -65,9 +66,11 @@ export function ColumnSettingsPanel({ type, field, config, facts, query, onChang
   const isNumber = values.length > 0 && values.every((v) => typeof v !== "boolean" && numberIn(v) !== null) && !asked.dateUnit;
   const isDate = values.length > 0 && values.every((v) => A_DATE.test(String(v)));
   const isYesNo = formatOfCells(field, values).format === "boolean";
-  const shownAs = `Automatic (${writeCellText(sample, automatic, field) || "—"})`;
-  // A day of the week or a month of the year is a number that has a name, and is nothing else.
-  const texts = asked.dateUnit ? [TEXTS[0]] : isYesNo ? [{ value: "boolean", label: "Yes / No" }, TEXTS[0]] : TEXTS;
+  // A day of the week or a month of the year is a number that has a name, and is nothing else. The names of a pivot are words for a
+  // reader, "Mobile app", and nothing to click on.
+  const isName = type === "pivot" && !isNumber && !isDate && !isYesNo;
+  const shownAs = isName ? "Automatic" : `Automatic (${writeCellText(sample, automatic, field) || "—"})`;
+  const texts = asked.dateUnit ? [TEXTS[0]] : isYesNo ? [{ value: "boolean", label: "Yes / No" }, TEXTS[0]] : isName ? [TEXTS[0], TEXTS[4]] : TEXTS;
   const others = [
     ...(namesTime(field) ? [{ value: "duration", label: `Time (${writeDuration(sample, field)})` }] : []),
     ...(isYesNo ? [{ value: "boolean", label: "Yes / No" }] : []),
@@ -77,11 +80,12 @@ export function ColumnSettingsPanel({ type, field, config, facts, query, onChang
   const isLimit = highlight?.kind === "above" || highlight?.kind === "below";
   const numbers = isTable && isNumber && isLimit ? (values.map(numberIn) as number[]) : [];
   const average = numbers.reduce((a, b) => a + b, 0) / (numbers.length || 1);
+  const back = type === "pivot" ? "Back to the pivot" : "Back to all columns";
   const around = isNumber ? ["prefix", "suffix"] as const : [];
   return (
     <div id="panelColumnSettings" className="space-y-1.5">
       <div className="flex items-center gap-1 border-b border-base-300/60 pb-1.5">
-        <button id="btnCloseColumnSettings" type="button" onClick={onBack} title="Back to all columns" aria-label="Back to all columns"
+        <button id="btnCloseColumnSettings" type="button" onClick={onBack} title={back} aria-label={back}
           className="shrink-0 rounded p-1 text-base-content/60 hover:bg-base-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary/60">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" aria-hidden="true" className="h-4 w-4"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg>
         </button>
@@ -106,7 +110,7 @@ export function ColumnSettingsPanel({ type, field, config, facts, query, onChang
           ]}
           onChange={(v) => set(v === "" || v === "raw" ? { format: v, dateUnit: undefined } : { format: "date", dateUnit: v as DateUnit })} />
       ) : (
-        <ListSetting id="selectColumnFormat" label="Shown as" value={own.format ?? ""} options={[{ value: "", label: shownAs }, ...texts]} onChange={(v) => set({ format: v })} />
+        <ListSetting id="selectColumnFormat" label={asked.dateUnit ? "Date format" : "Shown as"} value={own.format ?? ""} options={[{ value: "", label: shownAs }, ...texts]} onChange={(v) => set({ format: v })} />
       )}
 
       {isTable && isNumber && (

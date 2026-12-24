@@ -443,12 +443,9 @@ ORDER BY cohort, m.month`,
   rows 'cohort'
   cols 'month'
   values 'retained_pct'
-  aggregation 'average'
   type 'heatmap'
   rowOrder 'key_a_to_z'
   colOrder 'key_a_to_z'
-  rowTotals false
-  colTotals false
 }
 `,
       shot: {

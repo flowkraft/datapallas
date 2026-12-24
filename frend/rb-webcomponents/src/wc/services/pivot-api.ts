@@ -3,7 +3,7 @@
  * the widget asks it through the shared client (shared/rb-client.ts).
  */
 
-import type { PivotEngine } from './pivot-types';
+import type { PivotEngine, SortOrder } from './pivot-types';
 
 // Server-side request/response types matching Java DTOs
 // The report is in the URL (POST /api/reports/{reportId}/pivot): the server reads its connection and table there.
@@ -22,8 +22,8 @@ export interface ServerPivotRequest {
   aggregation?: string;
   /** The values left out, per field, as the browser engine leaves them out. */
   exclude?: Record<string, string[]>;
-  rowOrder?: 'key_a_to_z' | 'key_z_to_a' | 'value_a_to_z' | 'value_z_to_a';
-  colOrder?: 'key_a_to_z' | 'key_z_to_a' | 'value_a_to_z' | 'value_z_to_a';
+  rowOrder?: SortOrder;
+  colOrder?: SortOrder;
   includeSubtotals?: boolean;
   limit?: number;
 }
@@ -50,8 +50,8 @@ export function buildServerPivotRequest(
     values?: string[];
     aggregation?: string;
     exclude?: Record<string, string[]>;
-    rowOrder?: 'key_a_to_z' | 'key_z_to_a' | 'value_a_to_z' | 'value_z_to_a';
-    colOrder?: 'key_a_to_z' | 'key_z_to_a' | 'value_a_to_z' | 'value_z_to_a';
+    rowOrder?: SortOrder;
+    colOrder?: SortOrder;
   },
   engine?: 'duckdb' | 'clickhouse',
   componentId?: string,

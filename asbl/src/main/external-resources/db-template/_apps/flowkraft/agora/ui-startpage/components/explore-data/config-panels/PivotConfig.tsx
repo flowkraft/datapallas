@@ -1,24 +1,5 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import {
-  DndContext,
-  DragOverlay,
-  PointerSensor,
-  closestCenter,
-  useDraggable,
-  useDroppable,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-  type DragStartEvent,
-} from "@dnd-kit/core";
-import { IconGripVertical as GripVertical } from "@/components/shared/Icons";
-import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
-import type { ColumnSchema } from "@/lib/explore-data/types";
-import type { WidgetFacts } from "@/lib/explore-data/widget-data";
-import type { PivotDslOptions } from "@/lib/explore-data/dsl-sync/pivot-mapping";
-
 /**
  * ============================================================================
  * 📖 LLM / AI ASSISTANTS — READ FIRST
@@ -26,35 +7,45 @@ import type { PivotDslOptions } from "@/lib/explore-data/dsl-sync/pivot-mapping"
  *   bkend/server/src/main/java/com/flowkraft/reporting/dsl/common/
  *     DSLPrinciplesReadme.java
  *
- * Especially Principle 4: every UI gesture in this Display tab panel mutates
- * the canonical DSL Map at displayConfig.dslConfig — never the old structured
- * fields (pivotRows, pivotCols, etc., now removed).
+ * Especially Principle 4: every setting here is a word of the canonical DSL Map at displayConfig.dslConfig.
  * ============================================================================
  */
+import { useCanvasStore, type WidgetDisplayConfig } from "@/lib/stores/canvas-store";
+import type { WidgetFacts } from "@/lib/explore-data/widget-data";
+import { titleOfColumn, type ColumnSettingsMap } from "@/lib/explore-data/column-settings";
+import { listsOf, pivotOf, withPivotKey, type PivotDslOptions, type PivotOrder } from "@/lib/explore-data/dsl-sync/pivot-mapping";
+import { DEFAULT_CURRENCY } from "@/lib/explore-data/number-format";
+import { canSummarize, fieldsFor, hasTotals, offersFor, pivotProblem, wideColumns } from "@/lib/explore-data/pivot-layout";
+import { datesOf } from "@/lib/explore-data/smart-defaults";
+import { isPickedFromData, openMoney } from "@/lib/explore-data/widget-settings";
+import { CurrencySetting } from "./NumberFormatSetting";
+import { ButtonsSetting, ListSetting, SwitchSetting } from "./parts";
+import { PivotFields } from "./PivotFields";
+import { MoreSettings, TitleSetting } from "./WidgetHeadingConfig";
 
-/** How the values are summed up: the pivot DSL's `aggregation` words. */
-const AGGREGATIONS = [
+const SUMMARIES = [
+  { value: "", label: "Automatic" },
   { value: "sum", label: "Sum" },
-  { value: "count", label: "Count" },
   { value: "average", label: "Average" },
-  { value: "minimum", label: "Min" },
-  { value: "maximum", label: "Max" },
+  { value: "count", label: "Count" },
+  { value: "countUnique", label: "Count distinct" },
+  { value: "minimum", label: "Minimum" },
+  { value: "maximum", label: "Maximum" },
 ];
-
-/** How a pivot is drawn (#5): the table types of `<rb-pivot-table>`. Its chart types
- *  stay the Chart widget's job. */
-const PIVOT_TABLE_TYPES = [
-  { value: "table", label: "Table" },
-  { value: "heatmap", label: "Heatmap" },
-  { value: "rowHeatmap", label: "Heatmap per row" },
-  { value: "columnHeatmap", label: "Heatmap per column" },
-];
-
-type ZoneId = "rows" | "cols" | "vals" | "available";
-const DIM_ZONES: ZoneId[] = ["rows", "cols", "available"];
-const MEASURE_ZONES: ZoneId[] = ["vals", "available"];
-
-type AxisOrder = "ascending" | "descending";
+/** The orders of the rows, or of the columns, in the words of a chart. */
+function ordersOf(facts: WidgetFacts, fields: string[], order: PivotOrder): { value: PivotOrder; label: string }[] {
+  const isTime = fields.length > 0 && fields.every((name) => datesOf(facts).includes(name));
+  return [
+    { value: "value_z_to_a", label: "Largest first" },
+    { value: "value_a_to_z", label: "Smallest first" },
+    { value: "key_a_to_z", label: isTime ? "By date" : "By name" },
+    { value: "key_z_to_a", label: isTime ? "By date, newest first" : "By name, from the end" },
+    ...(facts.isSorted || order === "as_in_data" ? [{ value: "as_in_data" as const, label: "As in the data" }] : []),
+  ];
+}
+/** What a cell of a heat map is compared with. */
+const HEATS = [{ value: "heatmap", label: "All" }, { value: "rowHeatmap", label: "Its row" }, { value: "columnHeatmap", label: "Its column" }] as const;
+type Heat = (typeof HEATS)[number]["value"];
 
 interface PivotConfigProps {
   config: WidgetDisplayConfig;
@@ -62,390 +53,61 @@ interface PivotConfigProps {
   onChange: (config: WidgetDisplayConfig) => void;
 }
 
-function readDslMap(config: WidgetDisplayConfig): PivotDslOptions {
-  return (config.dslConfig as PivotDslOptions) ?? {};
-}
-
-function setDslMap(
-  config: WidgetDisplayConfig,
-  next: PivotDslOptions,
-  onChange: (c: WidgetDisplayConfig) => void,
-): void {
-  onChange({ ...config, dslConfig: next });
-}
-
-/** rowOrder/colOrder → "ascending" | "descending" | undefined */
-function axisDir(order: unknown): AxisOrder | undefined {
-  if (typeof order !== "string") return undefined;
-  if (order.includes("z_to_a")) return "descending";
-  if (order.includes("a_to_z")) return "ascending";
-  return undefined;
-}
+/** A word of the DSL the panel has no name for, as "median", is shown as it is, and not lost. */
+const withWord = <T extends string>(options: readonly { value: T; label: string }[], word: T) =>
+  (options.some((o) => o.value === word) ? options : [...options, { value: word, label: word }]);
 
 export function PivotConfig({ config, facts, onChange }: PivotConfigProps) {
-  const map = readDslMap(config);
+  const pivot = pivotOf(config);
+  const lists = listsOf(pivot);
+  const { rows, cols, values } = lists;
+  const set = (dslConfig: PivotDslOptions) => onChange({ ...config, dslConfig });
+  const setKey = <K extends keyof PivotDslOptions>(key: K, value: PivotDslOptions[K]) => set(withPivotKey(pivot, key, value));
 
-  const rows = (map.rows as string[] | undefined) ?? [];
-  const cols = (map.cols as string[] | undefined) ?? [];
-  const values = map.values ?? [];
-  const aggregation = map.aggregation ?? "sum";
-  const rowOrderDir = axisDir(map.rowOrder);
-  const colOrderDir = axisDir(map.colOrder);
-  // Unset, a pivot is a plain table with both totals: what `<rb-pivot-table>` draws, and so what
-  // the published dashboard shows. `PivotWidget` reads the same defaults.
-  const pivotType = map.type ?? "table";
-  const rowTotals = (map.rowTotals as boolean | undefined) ?? true;
-  const colTotals = (map.colTotals as boolean | undefined) ?? true;
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-  );
-  const [activeId, setActiveId] = useState<string | null>(null);
-
-  const numbers = useMemo(() => new Set(facts.numbers.map((c) => c.columnName)), [facts]);
-
-  const assigned = new Set([...rows, ...cols, ...values]);
-  const available = facts.columns.filter((c) => !assigned.has(c.columnName));
-
-  const zoneOf = (field: string): ZoneId => {
-    if (rows.includes(field)) return "rows";
-    if (cols.includes(field)) return "cols";
-    if (values.includes(field)) return "vals";
-    return "available";
-  };
-
-  const isDropAllowed = (field: string, target: ZoneId): boolean => {
-    if (target === "available") return true;
-    return (numbers.has(field) ? MEASURE_ZONES : DIM_ZONES).includes(target);
-  };
-
-  const moveTo = (field: string, target: ZoneId) => {
-    const nextRows = rows.filter((f) => f !== field);
-    const nextCols = cols.filter((f) => f !== field);
-    const nextValues = values.filter((f) => f !== field);
-    if (target === "rows") nextRows.push(field);
-    else if (target === "cols") nextCols.push(field);
-    else if (target === "vals") nextValues.push(field);
-
-    setDslMap(config, { ...map, rows: nextRows, cols: nextCols, values: nextValues }, onChange);
-  };
-
-  const cycleRowOrder = () => {
-    const next: PivotDslOptions = { ...map };
-    if (rowOrderDir === "ascending") next.rowOrder = "key_z_to_a";
-    else if (rowOrderDir === "descending") delete next.rowOrder;
-    else next.rowOrder = "key_a_to_z";
-    setDslMap(config, next, onChange);
-  };
-
-  const cycleColOrder = () => {
-    const next: PivotDslOptions = { ...map };
-    if (colOrderDir === "ascending") next.colOrder = "key_z_to_a";
-    else if (colOrderDir === "descending") delete next.colOrder;
-    else next.colOrder = "key_a_to_z";
-    setDslMap(config, next, onChange);
-  };
-
-  const setAggregation = (word: string) => {
-    setDslMap(config, { ...map, aggregation: word }, onChange);
-  };
-
-  const setPivotType = (word: string) => {
-    setDslMap(config, { ...map, type: word }, onChange);
-  };
-
-  const setTotals = (key: "rowTotals" | "colTotals", on: boolean) => {
-    setDslMap(config, { ...map, [key]: on }, onChange);
-  };
-
-  const handleDragEnd = (e: DragEndEvent) => {
-    setActiveId(null);
-    const field = String(e.active.id);
-    const overId = e.over?.id ? (String(e.over.id) as ZoneId) : null;
-    if (!overId) return;
-    if (!isDropAllowed(field, overId)) return;
-    if (zoneOf(field) === overId) return;
-    moveTo(field, overId);
-  };
-
-  const handleDragStart = (e: DragStartEvent) => setActiveId(String(e.active.id));
-
-  const activeField = activeId;
-  const activeKind = activeField ? (numbers.has(activeField) ? "measure" : "dimension") : null;
-
+  const money = openMoney(config, facts).filter((name) => values.includes(name));
+  const heat = HEATS.find((h) => h.value === pivot.type)?.value;
+  const [hasRowTotals, hasColTotals] = [pivot.rowTotals ?? true, pivot.colTotals ?? true];
+  // Without a value the rows are counted, where they can be: these are numbers too.
+  const isCounted = values.length === 0 && pivotProblem(config, facts) === null;
+  const hasNumbers = values.length > 0 || isCounted;
+  const wide = wideColumns(lists, facts);
+  const isSummed = hasNumbers && hasTotals(pivot, facts);
+  const isOrdered = (part: string) => !isPickedFromData(config, part);
+  const [hasRows, hasCols] = [rows.length > 0, cols.length > 0];
+  const [rowOrder, colOrder] = [pivot.rowOrder ?? "key_a_to_z", pivot.colOrder ?? "key_a_to_z"];
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-      <div id="configPanel-pivot" className="space-y-3">
-        <FieldZone
-          zoneId="rows"
-          label="Rows"
-          accept="dimension"
-          fields={rows}
-          numbers={numbers}
-          onRemove={(f) => moveTo(f, "available")}
-          axisDir={rowOrderDir}
-          onCycleAxis={cycleRowOrder}
-          isDropForbidden={activeKind === "measure"}
-        />
-        <FieldZone
-          zoneId="cols"
-          label="Columns"
-          accept="dimension"
-          fields={cols}
-          numbers={numbers}
-          onRemove={(f) => moveTo(f, "available")}
-          axisDir={colOrderDir}
-          onCycleAxis={cycleColOrder}
-          isDropForbidden={activeKind === "measure"}
-        />
-        <FieldZone
-          zoneId="vals"
-          label="Values"
-          accept="measure"
-          fields={values}
-          numbers={numbers}
-          onRemove={(f) => moveTo(f, "available")}
-          isDropForbidden={activeKind === "dimension"}
-        />
-
-        <div>
-          <span className="text-xs text-base-content/60">Aggregation</span>
-          <select
-            id="selectPivotAggregation"
-            value={aggregation}
-            onChange={(e) => setAggregation(e.target.value)}
-            className="w-full mt-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
-          >
-            {AGGREGATIONS.map((a) => (
-              <option key={a.value} value={a.value}>{a.label}</option>
-            ))}
-            {/* An aggregation written in the DSL (e.g. median) is shown as it is, not lost. */}
-            {!AGGREGATIONS.some((a) => a.value === aggregation) && (
-              <option value={aggregation}>{aggregation}</option>
-            )}
-          </select>
-        </div>
-
-        <div>
-          <span className="text-xs text-base-content/60">Show as</span>
-          <select
-            id="selectPivotRenderer"
-            value={pivotType}
-            onChange={(e) => setPivotType(e.target.value)}
-            className="w-full mt-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
-          >
-            {PIVOT_TABLE_TYPES.map((r) => (
-              <option key={r.value} value={r.value}>{r.label}</option>
-            ))}
-            {/* A type written in the DSL (a chart) is shown as it is, not lost. */}
-            {!PIVOT_TABLE_TYPES.some((r) => r.value === pivotType) && (
-              <option value={pivotType}>{pivotType}</option>
-            )}
-          </select>
-        </div>
-
-        <div className="flex items-center gap-4">
-          <label className="flex items-center gap-2 text-xs text-base-content cursor-pointer">
-            <input
-              id="chkPivotRowTotals"
-              type="checkbox"
-              checked={rowTotals}
-              onChange={(e) => setTotals("rowTotals", e.target.checked)}
-              className="rounded border-base-300"
-            />
-            <span>Row totals</span>
-          </label>
-          <label className="flex items-center gap-2 text-xs text-base-content cursor-pointer">
-            <input
-              id="chkPivotColTotals"
-              type="checkbox"
-              checked={colTotals}
-              onChange={(e) => setTotals("colTotals", e.target.checked)}
-              className="rounded border-base-300"
-            />
-            <span>Column totals</span>
-          </label>
-        </div>
-
-        <AvailableZone fields={available} numbers={numbers} />
-      </div>
-
-      <DragOverlay dropAnimation={null}>
-        {activeField ? (
-          <FieldChip field={activeField} isNumber={numbers.has(activeField)} />
-        ) : null}
-      </DragOverlay>
-    </DndContext>
-  );
-}
-
-function FieldZone({
-  zoneId,
-  label,
-  accept,
-  fields,
-  numbers,
-  onRemove,
-  axisDir,
-  onCycleAxis,
-  isDropForbidden,
-}: {
-  zoneId: "rows" | "cols" | "vals";
-  label: string;
-  accept: "dimension" | "measure";
-  fields: string[];
-  numbers: Set<string>;
-  onRemove: (f: string) => void;
-  axisDir?: AxisOrder;
-  onCycleAxis?: () => void;
-  isDropForbidden?: boolean;
-}) {
-  const { setNodeRef, isOver } = useDroppable({ id: zoneId });
-  const showSort = zoneId === "rows" || zoneId === "cols";
-  return (
-    <div>
-      <div className="flex items-center justify-between">
-        <span className="text-xs text-base-content/60 flex items-center gap-1">
-          {label}
-          <span className="text-[9px] text-base-content/40">({accept}s)</span>
-        </span>
-        {showSort && fields.length > 0 && onCycleAxis && (
-          <AxisSortToggle zoneId={zoneId} order={axisDir} onClick={onCycleAxis} />
+    <div id="configPanel-pivot" className="space-y-1.5">
+      <PivotFields
+        lists={lists} hasMore={(zone) => fieldsFor(zone, lists, facts).length > 0} offers={(zone) => offersFor(zone, lists, facts)}
+        notes={{ ...(isCounted ? { values: "The rows are counted" } : {}), ...(wide ? { cols: `${wide.toLocaleString("en-US")} columns side by side` } : {}) }}
+        title={(field) => titleOfColumn(field, config.columnSettings as ColumnSettingsMap | undefined)}
+        onChange={(next) => set({ ...pivot, ...next })}
+        onOpen={(field) => { const { selectedWidgetId, openColumnSettings } = useCanvasStore.getState(); if (selectedWidgetId) openColumnSettings(selectedWidgetId, field); }}
+      />
+      <TitleSetting config={config} onChange={onChange} />
+      {money.length > 0 && <CurrencySetting name="Pivot" value={pivot.currency ?? DEFAULT_CURRENCY} onChange={(currency) => setKey("currency", currency)} />}
+      {canSummarize(pivot, facts) && (
+        <ListSetting id="selectPivotAggregation" label="Summarize by" value={pivot.aggregation ?? ""} options={withWord(SUMMARIES, pivot.aggregation ?? "")}
+          onChange={(word) => setKey("aggregation", word || undefined)} />
+      )}
+      {hasNumbers && <SwitchSetting id="chkPivotHeatmap" label="Heat map" value={heat !== undefined} onChange={(on) => setKey("type", on ? "heatmap" : undefined)} />}
+      {hasCols && (isSummed || !hasRowTotals) && (
+        <SwitchSetting id="chkPivotRowTotals" label="Row totals" value={hasRowTotals} onChange={(on) => setKey("rowTotals", on ? undefined : false)} />
+      )}
+      {hasRows && (isSummed || !hasColTotals) && (
+        <SwitchSetting id="chkPivotColTotals" label="Column totals" value={hasColTotals} onChange={(on) => setKey("colTotals", on ? undefined : false)} />
+      )}
+      <MoreSettings config={config} onChange={onChange} changed={[
+        hasRows && isOrdered("pivotRowOrder"), hasCols && isOrdered("pivotColOrder"), heat !== undefined && heat !== "heatmap", pivot.subtotals, pivot.fieldList,
+      ].filter(Boolean).length}>
+        {hasRows && (pivot.subtotals || (rows.length > 1 && isSummed)) && (
+          <SwitchSetting id="chkPivotSubtotals" label="Subtotals" value={pivot.subtotals === true} onChange={(on) => setKey("subtotals", on || undefined)} />
         )}
-      </div>
-      <div
-        id={`pivotZone-${zoneId}`}
-        ref={setNodeRef}
-        className={[
-          "mt-1 min-h-[36px] border border-dashed rounded-md p-1.5 flex flex-wrap gap-1 transition-colors",
-          isOver && !isDropForbidden ? "border-primary bg-primary/5" : "border-base-300",
-          isOver && isDropForbidden ? "border-error/50 bg-error/5 cursor-not-allowed" : "",
-        ].join(" ")}
-      >
-        {fields.length === 0 && (
-          <span className="text-[10px] text-base-content/30 px-1 py-0.5 self-center">
-            Drag {accept}s here
-          </span>
-        )}
-        {fields.map((f) => (
-          <DraggableChip
-            key={f}
-            field={f}
-            isNumber={numbers.has(f)}
-            onRemove={() => onRemove(f)}
-          />
-        ))}
-      </div>
+        {hasRows && <ListSetting id="selectPivotRowOrder" label="Sort rows" value={rowOrder} options={ordersOf(facts, rows, rowOrder)} onChange={(v) => setKey("rowOrder", v as PivotOrder)} />}
+        {hasCols && <ListSetting id="selectPivotColOrder" label="Sort columns" value={colOrder} options={ordersOf(facts, cols, colOrder)} onChange={(v) => setKey("colOrder", v as PivotOrder)} />}
+        {heat && hasRows && hasCols && <ButtonsSetting<Heat> id="btnPivotHeat" label="Heat within" value={heat} options={HEATS} onChange={(v) => setKey("type", v)} />}
+        <SwitchSetting id="chkPivotFieldList" label="Readers can rearrange it" value={pivot.fieldList === true} onChange={(on) => setKey("fieldList", on || undefined)} />
+      </MoreSettings>
     </div>
   );
-}
-
-function AvailableZone({ fields, numbers }: { fields: ColumnSchema[]; numbers: Set<string> }) {
-  const { setNodeRef, isOver } = useDroppable({ id: "available" });
-  return (
-    <div>
-      <span className="text-xs text-base-content/60">Available fields</span>
-      <div
-        id="pivotZone-available"
-        ref={setNodeRef}
-        className={[
-          "mt-1 min-h-[36px] border border-dashed rounded-md p-1.5 flex flex-wrap gap-1 transition-colors",
-          isOver ? "border-primary bg-primary/5" : "border-base-300/60 bg-base-200/20",
-        ].join(" ")}
-      >
-        {fields.length === 0 && (
-          <span className="text-[10px] text-base-content/30 px-1 py-0.5 self-center">
-            All fields assigned — drag one back here to remove it.
-          </span>
-        )}
-        {fields.map((c) => (
-          <DraggableSourceChip key={c.columnName} col={c} isNumber={numbers.has(c.columnName)} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function DraggableChip({ field, isNumber, onRemove }: { field: string; isNumber: boolean; onRemove: () => void }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: field });
-  return (
-    <span
-      ref={setNodeRef}
-      style={{ opacity: isDragging ? 0.3 : 1 }}
-      className={chipClass(isNumber)}
-    >
-      <button
-        id={`btnDragPivotField-${field}`}
-        {...listeners}
-        {...attributes}
-        className="cursor-grab active:cursor-grabbing flex items-center text-base-content/60 hover:text-base-content"
-        aria-label={`Drag ${field}`}
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-2.5 h-2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" /></svg>
-      </button>
-      <span className="font-mono text-[10px]">{field}</span>
-      <button id={`btnRemovePivotField-${field}`} onClick={onRemove} className="hover:text-error text-base-content/60" aria-label={`Remove ${field}`}>
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-2.5 h-2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
-      </button>
-    </span>
-  );
-}
-
-function DraggableSourceChip({ col, isNumber }: { col: ColumnSchema; isNumber: boolean }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: col.columnName });
-  return (
-    <button
-      id={`btnDragPivotSource-${col.columnName}`}
-      ref={setNodeRef}
-      {...listeners}
-      {...attributes}
-      style={{ opacity: isDragging ? 0.3 : 1 }}
-      className={`cursor-grab active:cursor-grabbing ${chipClass(isNumber)}`}
-      title={`Drag to assign`}
-    >
-      <GripVertical className="w-2.5 h-2.5" />
-      <span className="font-mono text-[10px]">{col.columnName}</span>
-    </button>
-  );
-}
-
-function FieldChip({ field, isNumber }: { field: string; isNumber: boolean }) {
-  return (
-    <span className={`${chipClass(isNumber)} shadow-lg ring-1 ring-primary/40`}>
-      <GripVertical className="w-2.5 h-2.5" />
-      <span className="font-mono text-[10px]">{field}</span>
-    </span>
-  );
-}
-
-function AxisSortToggle({ zoneId, order, onClick }: { zoneId: string; order?: AxisOrder; onClick: () => void }) {
-  const label = order === "ascending" ? "Sort A→Z"
-              : order === "descending" ? "Sort Z→A"
-              : "Default order (click to sort A→Z)";
-  return (
-    <button
-      id={`btnPivotSortAxis-${zoneId}`}
-      onClick={onClick}
-      className={`flex items-center gap-0.5 text-[10px] px-1 py-0.5 transition-colors ${
-        order ? "text-primary" : "text-base-content/30 hover:text-base-content/60"
-      }`}
-      title={label}
-      aria-label={label}
-    >
-      {order === "ascending"
-        ? <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-2.5 h-2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 10.5 12 3m0 0 7.5 7.5M12 3v18" /></svg>
-        : order === "descending"
-        ? <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-2.5 h-2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M19.5 13.5 12 21m0 0-7.5-7.5M12 21V3" /></svg>
-        : <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-2.5 h-2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14" /></svg>
-      }
-      <span>{order === "ascending" ? "A→Z" : order === "descending" ? "Z→A" : "—"}</span>
-    </button>
-  );
-}
-
-function chipClass(isNumber: boolean): string {
-  const base = "inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border select-none";
-  return isNumber
-    ? `${base} bg-emerald-500/10 border-emerald-500/20 text-emerald-700`
-    : `${base} bg-blue-500/10 border-blue-500/20 text-blue-700`;
 }

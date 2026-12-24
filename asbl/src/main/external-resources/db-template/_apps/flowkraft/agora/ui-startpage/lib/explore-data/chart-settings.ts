@@ -289,8 +289,8 @@ const PER: Partial<Record<TimeBucket, string>> = {
   day: "per day", week: "per week", month: "per month", quarter: "per quarter", year: "per year",
   "day-of-week": "by day of the week", "hour-of-day": "by hour of the day", "month-of-year": "by month of the year", "quarter-of-year": "by quarter of the year",
 };
-/** In the middle of a sentence: "Total amount" is "total amount", and "ShipCountry" or "SKU" stays. */
-const inText = (name: string) => (/^[A-Z][a-z]*(\s|$)/.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name);
+/** In the middle of a sentence: "Total amount" is "total amount", "Order Status" is "order status", and "ShipCountry" or "SKU" stays. */
+const inText = (name: string) => name.replace(/(^|\s)([A-Z])(?=[a-z]+(\s|$))/g, (_, gap: string, letter: string) => gap + letter.toLowerCase());
 
 /** What a chart shows, as a person would say it: "Revenue per month", "Orders by channel and status", "Profit against discount". */
 export function titleOfChart(map: ChartMap, facts: WidgetFacts, nameOf: (column: string) => string): string {
