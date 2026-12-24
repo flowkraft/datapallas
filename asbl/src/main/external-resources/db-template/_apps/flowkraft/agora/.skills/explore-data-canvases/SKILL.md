@@ -41,17 +41,20 @@ python3 <skill directory>/scripts/canvases.py cube-sql <cubeId> --connection <co
   one, nor an address I found by looking around.
 - This script is my only way to the backend. I never call it myself (curl, a script of mine) and never run a query for
   its rows: what each widget shows reaches me with each line (its rows counted, its error), never the rows themselves.
-- A `state` that the page could not read is refused before it is sent (exit code 2), with the reason.
+- A `state` that the page could not read is refused before it is sent (exit code 2), with the reason. That check is of
+  its shape (ids, types, lists): whether a setting exists and takes that value I look up myself.
 
 ## What a canvas holds: I read it in the code, every time
 
 The widget types, the fields of a widget and the settings of each kind change with the Agora, so I keep no list of them.
 Before I write a widget or a setting I read, as they are today, in `/datapallas/_apps/flowkraft/agora/ui-startpage/`:
 - `lib/stores/canvas-store.ts`: the types. Which widget types exist, what a widget, a data source, a visual query, a
-  parameter and the dashboard settings hold, and which values are allowed.
-- `lib/explore-data/widget-defaults.ts` and `components/explore-data/config-panels/`: what each kind of widget starts
-  with, and the settings it offers.
-- `lib/explore-data/smart-defaults/`: how the page itself reads a result's columns and picks a widget and a chart.
+  parameter and the dashboard settings hold, and which values are allowed. They leave one thing open: `displayConfig`,
+  the settings of a widget.
+- `components/explore-data/`: those settings, their names and their values. The panel writes them (`ConfigPanel.tsx`,
+  `config-panels/`), the widget reads them (`widgets/`).
+- `lib/explore-data/`: the rules behind them: what each kind of widget starts with, how the page reads a result's columns
+  and picks a widget and a chart (`smart-defaults/`), a column's own title and format.
 
 And I look at a real widget of the kind I need, in the user's own canvas (`get`) or in a demo's `*.canvas.json`: I copy
 the nearest one and change what differs, instead of writing one from memory.
@@ -60,6 +63,11 @@ the nearest one and change what differs, instead of writing one from memory.
 - **The type I choose holds only with `displayConfig.userPicked: true`** (the palette's click sets it). Without it the
   page picks the type itself from the widget's first result and saves that (`setWidgetQueryResult` in
   `canvas-store.ts`), so what I made one kind can come back as another.
+- **Some settings are read by the component that draws, whose code is not here** (most of a chart's `dslConfig.options`).
+  The names and values the panel writes are the real ones, also where no file in `widgets/` speaks of them.
+- **A percent is a fraction:** 0.73 reads 73%. A gauge's `min`, `max` and bands are then fractions too, as in the demos.
+- **A setting that names a column names one of the result,** and a summarized column has a name of its own there
+  (`aggregateAlias` in `lib/explore-data/sql-builder.ts`; any visual query of a demo shows one).
 - **A cube widget runs the SQL it holds** (`dataSource.generatedSql`), not its `cubeSelection`: after I set or change
   the selection, `cube-sql` gets that SQL from the backend (the page's own call). The members are the cube's own names
   (its definition on disk: my `datapallas-semantic-layer-cubes` skill); one the cube does not have is left out without
