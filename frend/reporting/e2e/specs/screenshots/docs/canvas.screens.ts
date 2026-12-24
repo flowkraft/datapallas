@@ -229,13 +229,6 @@ electronBeforeAfterAllTest(
       await page.waitForLoadState('networkidle').catch(() => {});
       await page.waitForTimeout(1500);
       const chartBtn = page.locator('#btnVisualizeAs-chart');
-      if (!(await chartBtn.isVisible({ timeout: 1_000 }).catch(() => false))) {
-        const moreBtn = page.locator('#btnMoreWidgets');
-        if (await moreBtn.isVisible({ timeout: 1_000 }).catch(() => false)) {
-          await moreBtn.click();
-          await page.waitForTimeout(300);
-        }
-      }
       await chartBtn.waitFor({ state: 'visible', timeout: 10_000 });
       await chartBtn.click();
       await page.waitForLoadState('networkidle').catch(() => {});

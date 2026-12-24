@@ -1,0 +1,246 @@
+// "Visualize as" (`lib/explore-data/smart-defaults/what-fits.ts`): which type shows the data best, which others can show it, and
+// what the rest needs. A type that is enabled draws a true result; one that is not says why; and a widget whose data changed
+// under it always has a way out.
+
+import type { TimeBucket, VisualQuery, WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
+import type { ColumnSchema, TableSchema } from "@/lib/explore-data/types";
+import type { WidgetFacts } from "@/lib/explore-data/widget-data";
+import {
+  bestChart, bestType, CHART_KINDS, DATA_TYPES, misfitOf, needsQuestion, whatChartLacks, whatItLacks,
+} from "@/lib/explore-data/smart-defaults";
+import { hasSettings, pickedAgain, problemOf, settingsForType, settle } from "@/lib/explore-data/widget-settings";
+import { answer, asked, bySql, fitting, fittingCharts, opened, rowsFor } from "./helpers/data-of";
+import * as northwind from "./fixtures/northwind.fixture";
+import type { VisualizeAs } from "./fixtures/northwind.fixture";
+
+const column = (columnName: string, typeName: string): ColumnSchema => ({ columnName, typeName, isNullable: true });
+const SALES: TableSchema = {
+  tableName: "sales", tableType: "TABLE", primaryKeyColumns: ["order_id"],
+  columns: [
+    column("order_id", "INTEGER"), column("order_date", "DATE"), column("region", "VARCHAR"), column("category", "VARCHAR"),
+    column("channel", "VARCHAR"), column("country", "VARCHAR"), column("quantity", "INTEGER"), column("amount", "DECIMAL(12,2)"),
+    column("cost", "DECIMAL(12,2)"),
+  ],
+};
+type Row = Record<string, unknown>;
+const sums = (...fields: string[]): VisualQuery["summarize"] => fields.map((field) => ({ aggregation: "sum", field }));
+/** The sum of the amounts, by these columns. */
+const amountBy = (groupBy: string[], rows: Row[], bucket?: TimeBucket): WidgetFacts =>
+  asked(SALES, { groupBy, summarize: sums("amount"), ...(bucket ? { groupByBuckets: { order_date: bucket } } : {}) }, answer(rows));
+const sql = (...rows: Row[]) => bySql(answer(rows));
+
+const total = asked(SALES, { summarize: sums("amount") }, answer([{ amount_sum: 5 }]));
+const byRegion = amountBy(["region"], [{ region: "N", amount_sum: 5 }, { region: "S", amount_sum: 7 }, { region: "W", amount_sum: 6 }]);
+const byMonth = amountBy(["order_date"], [{ order_date: "2026-01-01", amount_sum: 5 }, { order_date: "2026-02-01", amount_sum: 7 }], "month");
+const byCountry = amountBy(["country"], [{ country: "Germany", amount_sum: 5 }, { country: "France", amount_sum: 7 }]);
+const byRegionAndCategory = amountBy(["region", "category"],
+  [{ region: "N", category: "a", amount_sum: 5 }, { region: "N", category: "b", amount_sum: 7 }, { region: "S", category: "b", amount_sum: 6 }]);
+
+/** Every kind of data a widget can have. */
+const DATA: Record<string, WidgetFacts> = {
+  "the rows of a table": opened(SALES, rowsFor(SALES, 60, { region: 3, category: 4, channel: 2, country: 6 })),
+  "the rows of a table, not read yet": opened(SALES, null),
+  "the rows of a table of numbers": opened(northwind.orderDetailsSchema, rowsFor(northwind.orderDetailsSchema, 60, { Discount: 5 })),
+  "the rows of a list of names": opened(northwind.categoriesSchema, rowsFor(northwind.categoriesSchema, 8)),
+  "one number": total,
+  "two numbers in one row": asked(SALES, { summarize: sums("amount", "quantity") }, answer([{ amount_sum: 5, quantity_sum: 2 }])),
+  "one text": sql({ best_city: "Bern" }),
+  "one record": sql({ customer: "Ann", city: "Bern", orders: 5, revenue: 9.5 }),
+  "a number per name": byRegion,
+  "a number per name, one row left by a filter": amountBy(["region"], [{ region: "N", amount_sum: 5 }]),
+  "a number per name, no row left by a filter": amountBy(["region"], []),
+  "three numbers per name": asked(SALES, { groupBy: ["region"], summarize: sums("amount", "cost", "quantity") },
+    answer([{ region: "N", amount_sum: 5, cost_sum: 3, quantity_sum: 1 }, { region: "S", amount_sum: 8, cost_sum: 2, quantity_sum: 4 }])),
+  "names without a number": asked(SALES, { groupBy: ["region"] }, answer([{ region: "N" }, { region: "S" }])),
+  "a number per month": byMonth,
+  "a number per day of the week": amountBy(["order_date"], [{ order_date: 1, amount_sum: 5 }, { order_date: 2, amount_sum: 7 }], "day-of-week"),
+  "a number per month and name": amountBy(["order_date", "region"],
+    [{ order_date: "2026-01-01", region: "N", amount_sum: 5 }, { order_date: "2026-01-01", region: "S", amount_sum: 7 }], "month"),
+  "a number per country": byCountry,
+  "a number per country and month": amountBy(["country", "order_date"],
+    [{ country: "Germany", order_date: "2026-01-01", amount_sum: 5 }, { country: "Germany", order_date: "2026-02-01", amount_sum: 7 }], "month"),
+  "a number per two names": byRegionAndCategory,
+  "a number per three names": amountBy(["region", "category", "channel"],
+    [{ region: "N", category: "a", channel: "web", amount_sum: 5 }, { region: "S", category: "b", channel: "shop", amount_sum: 7 }]),
+  "a flow": sql({ source: "Web", target: "Paid", orders: 5 }, { source: "Web", target: "Open", orders: 2 }),
+  "places": sql({ city: "Bern", latitude: 46.9, longitude: 7.4, people: 5 }, { city: "Rome", latitude: 41.9, longitude: 12.4, people: 9 }),
+  "two numbers per row": sql({ price: 1.5, stock: 3 }, { price: 1.7, stock: 5 }, { price: 1.5, stock: 6 }),
+  "one column of numbers": sql({ price: 1.5 }, { price: 1.7 }),
+};
+
+describe("WHAT FITS — every type in every state", () => {
+  for (const [name, facts] of Object.entries(DATA)) {
+    it(`${name}: what is enabled can be drawn, what is not says why and has a way out`, () => {
+      for (const type of DATA_TYPES) {
+        const lacks = whatItLacks(type, facts);
+        const config = settle(type, {}, facts);
+        const problem = problemOf(type, config, facts);
+        if (lacks === null) {
+          const asks = needsQuestion(type, config, facts);
+          expect(problem?.asks ?? false).withContext(type).toBe(asks);
+          expect(hasSettings(type, config, facts)).withContext(type).toBe(!asks);
+          // The goal of a progress bar is the person's to say.
+          if (!asks && type !== "progress") expect(problem).withContext(type).toBeNull();
+          continue;
+        }
+        expect(problem?.says).withContext(type).toMatch(/^An? [a-z ]+ needs .+\.$/);
+        expect(problem?.says).withContext(type).toContain(lacks);
+        expect(hasSettings(type, config, facts)).withContext(type).toBe(false);
+        const out = problem!.instead!.type;
+        expect(whatItLacks(out, facts)).withContext(`${out} instead of ${type}`).toBeNull();
+        const next = problemOf(out, settle(out, settingsForType(out, config), facts), facts);
+        expect(next === null || next.asks).withContext(`${out} instead of ${type}`).toBeTrue();
+      }
+    });
+    it(`${name}: the same for every kind of chart`, () => {
+      if (whatItLacks("chart", facts) !== null) return;
+      expect(whatChartLacks(bestChart(facts), facts)).toBeNull();
+      for (const kind of CHART_KINDS) {
+        const config = settle("chart", { dslConfig: { type: kind } } as unknown as WidgetDisplayConfig, facts);
+        const problem = problemOf("chart", config, facts);
+        const lacks = whatChartLacks(kind, facts);
+        if (lacks === null) {
+          expect(problem === null || problem.asks).withContext(kind).toBeTrue();
+          continue;
+        }
+        expect(problem?.says).withContext(kind).toContain(lacks);
+        expect(problem?.instead?.type).withContext(kind).toBe("chart");
+        const next = problemOf("chart", settle("chart", pickedAgain(config, "chartType"), facts), facts);
+        expect(next === null || next.asks).withContext(`instead of ${kind}`).toBeTrue();
+      }
+    });
+    it(`${name}: the best type is one that fits`, () => expect(fitting(facts)).toContain(bestType(facts)));
+  }
+
+  it("needs are said as a person would say them", () => {
+    const needs = (facts: WidgetFacts, ...types: WidgetType[]) => types.map((type) => whatItLacks(type, facts));
+    expect(needs(byRegion, "value", "gauge", "progress")).toEqual(Array(3).fill("one number, not 3 rows"));
+    expect(needs(byRegion, "trend", "sankey", "map"))
+      .toEqual(["a date and a number", "two names, from and to, and a number", "a country, a state, or a latitude and longitude"]);
+    expect(needs(total, "chart", "pivot")).toEqual(["a name or a date, and a number", "a name or a date to group by"]);
+    expect(needs(DATA["one text"], "value", "gauge")).toEqual([null, "a number"]);
+    expect(needs(DATA["a number per month and name"], "trend")).toEqual(["one row per date"]);
+    expect(needs(DATA["a number per country and month"], "map")).toEqual(["one row per place"]);
+    expect(needs(DATA["the rows of a list of names"], "trend", "sankey")).toEqual(["a date", "two names, from and to"]);
+    expect(CHART_KINDS.map((kind) => whatChartLacks(kind, byRegionAndCategory)).filter(Boolean)).toEqual([
+      "a name or a date, and two numbers", "two numbers, and many rows", "three numbers, and many rows", "one name, not two",
+    ]);
+    expect(whatChartLacks("boxplot", byRegion)).toBe("many rows per name, and a number");
+  });
+});
+
+describe("WHAT FITS — what people ask", () => {
+  const { ordersSchema, customersSchema, productsSchema, employeesSchema, categoriesSchema, suppliersSchema, shippersSchema, orderDetailsSchema } = northwind;
+  const rows = (table: TableSchema, count: number, different?: Record<string, number>) => opened(table, rowsFor(table, count, different));
+  const ASKED: [string, WidgetFacts, VisualizeAs, string?][] = [
+    ["Nancy opens the customers to phone her German accounts", rows(customersSchema, 25, northwind.customersCardinality), northwind.ROWS_WITH_PLACES],
+    ["a new hire puts the orders on the canvas", rows(ordersSchema, 79, northwind.ordersCardinality), northwind.ROWS_WITH_PLACES_AND_DATES],
+    ["the warehouse opens the products", rows(productsSchema, 20, northwind.productsCardinality), northwind.ROWS_WITH_NAMES],
+    ["HR opens the employees", rows(employeesSchema, 3, northwind.employeesCardinality), northwind.ROWS_WITH_PLACES_AND_DATES],
+    ["an analyst opens the categories, a name and a description", rows(categoriesSchema, 8), northwind.ROWS_WITH_ONE_NAME],
+    ["procurement opens the suppliers", rows(suppliersSchema, 6, { Region: 3 }), northwind.ROWS_WITH_PLACES],
+    ["a developer opens the order details: keys and numbers", rows(orderDetailsSchema, 60, { Discount: 5 }), northwind.ROWS_OF_NUMBERS],
+    ["Andrew: what did we spend on freight?", bySql(northwind.totalFreightKpiResult), northwind.ONE_NUMBER],
+    ["Andrew: how many orders did we process?", bySql(northwind.orderCountKpiResult), northwind.ONE_NUMBER],
+    ["the CFO: freight and orders, two numbers", sql({ total_freight: 4237.82, order_count: 79 }), northwind.TWO_NUMBERS_IN_ONE_ROW],
+    ["Janet: freight per month", bySql(northwind.salesByMonthResult), northwind.NUMBER_PER_DATE, "line"],
+    ["marketing: which countries bring in the most freight?", bySql(northwind.salesByCountryResult), northwind.NUMBER_PER_PLACE, "bar"],
+    ["the sales director: the top 10 products", bySql(northwind.top10ProductsByRevenueResult), northwind.NUMBER_PER_NAME, "bar"],
+    ["Janet: the top 15 customers", bySql(northwind.topCustomersByOrderCountResult), northwind.NUMBER_PER_NAME, "bar"],
+    ["marketing: how many products per category?", bySql(northwind.productsPerCategoryResult), northwind.NUMBER_PER_NAME, "bar"],
+    ["operations: which shipper handles most orders?", bySql(northwind.ordersByShipperResult), northwind.NUMBER_PER_NAME, "bar"],
+    ["marketing: which day of the week has most orders?", bySql(northwind.ordersByDayOfWeekResult), northwind.NUMBER_PER_NAME, "bar"],
+    ["the regional manager: freight per country and month", bySql(northwind.salesByCountryAndMonthResult), northwind.NUMBER_PER_DATE_AND_NAME, "line"],
+    ["the sales director: freight per employee and month", bySql(northwind.employeePerformanceByMonthResult), northwind.NUMBER_PER_DATE_AND_NAME, "line"],
+    ["an analyst: which customer buys which product?", bySql(northwind.customerProductFlowResult), northwind.NUMBER_PER_TWO_NAMES, "bar"],
+    ["an analyst: which customer ships to which country?", bySql(northwind.customerCountryFlowResult), northwind.NUMBER_PER_TWO_NAMES, "bar"],
+    ["three names and a number", DATA["a number per three names"], northwind.NUMBER_PER_THREE_NAMES],
+  ];
+  for (const [question, facts, { best, fits }, chart] of ASKED) {
+    it(question, () => {
+      expect(fitting(facts)).toEqual(fits);
+      expect(bestType(facts)).toBe(best);
+      if (chart) expect(bestChart(facts)).toBe(chart as never);
+    });
+  }
+  it("the 3 shippers: a name and a phone number", () => expect(bestType(rows(shippersSchema, 3))).toBe("tabulator"));
+});
+
+describe("WHAT FITS — the best one", () => {
+  it("a filter that leaves one row, or none, changes nothing", () => {
+    for (const name of ["a number per name, one row left by a filter", "a number per name, no row left by a filter"]) {
+      expect([bestType(DATA[name]), bestChart(DATA[name])]).withContext(name).toEqual(["chart", "bar"]);
+    }
+  });
+  it("SQL that names its rows by a number: a year, a yes or no, a rating", () => {
+    const best = (...data: Row[]) => [bestType(sql(...data)), bestChart(sql(...data))];
+    expect(best({ year: 2024, revenue: 5.5 }, { year: 2025, revenue: 7.5 })).toEqual(["chart", "line"]);
+    expect(best({ is_active: 0, revenue: 5.5 }, { is_active: 1, revenue: 7.5 })).toEqual(["chart", "bar"]);
+    expect(best({ rating: 1, answers: 5 }, { rating: 2, answers: 7 }, { rating: 3, answers: 7 })).toEqual(["chart", "bar"]);
+    expect(best({ price: 1.5, stock: 3 }, { price: 1.7, stock: 5 })).toEqual(["chart", "scatter"]);
+  });
+  it("the values of a column count, not its name alone", () => {
+    const status = sql({ state: "open", orders: 5 }, { state: "paid", orders: 7 });
+    expect([bestType(status), whatItLacks("map", status)]).toEqual(["chart", "a country, a state, or a latitude and longitude"]);
+    expect(bestType(sql({ state: "Texas", orders: 5 }, { state: "Ohio", orders: 7 }))).toBe("map");
+    expect(bestType(sql({ region: "EMEA", orders: 5 }, { region: "APAC", orders: 7 }))).toBe("chart");
+    expect(bestChart(sql({ date: "soon", orders: 5 }, { date: "later", orders: 7 }))).toBe("bar");
+  });
+  it("a flow is one when its columns say so, two other names are bars in colors", () => {
+    expect(bestType(DATA["a flow"])).toBe("sankey");
+    expect(bestType(byRegionAndCategory)).toBe("chart");
+  });
+  it("a latitude and a longitude are one place: pins, and nothing to group by or to add up", () => {
+    const { places } = DATA;
+    expect(bestType(places)).toBe("map");
+    expect(whatItLacks("sankey", places)).toBe("two names, from and to, and a number");
+    const pivot = settle("pivot", {}, places).dslConfig as { rows: string[]; cols: string[]; values: string[] };
+    expect([...pivot.rows, ...pivot.cols, ...pivot.values]).toEqual(["city", "people"]);
+    expect(bestType(sql({ latitude: 46.9, longitude: 7.4 }, { latitude: 41.9, longitude: 12.4 }))).toBe("map");
+  });
+});
+
+describe("WHAT FITS — the data changes under a type a person picked", () => {
+  const says = (type: WidgetType, facts: WidgetFacts, config: WidgetDisplayConfig = {}) => misfitOf(type, config, facts);
+  it("it says what it needs and offers the type that shows this data", () => {
+    expect(says("value", byRegion)).toEqual({ says: "A value needs one number, not 3 rows.", instead: { type: "chart", called: "bar chart" } });
+    expect(says("trend", byRegion)).toEqual({ says: "A trend needs a date and a number.", instead: { type: "chart", called: "bar chart" } });
+    expect(says("chart", total)).toEqual({ says: "A bar chart needs a name or a date, and a number.", instead: { type: "value", called: "value" } });
+    expect(says("map", byMonth)?.instead).toEqual({ type: "chart", called: "line chart" });
+    expect(says("sankey", byCountry)?.instead).toEqual({ type: "map", called: "map" });
+    expect(says("pivot", DATA["two numbers in one row"])?.instead).toEqual({ type: "tabulator", called: "table" });
+  });
+  it("a chart that is right but of the wrong kind stays a chart", () => {
+    const scatter = { dslConfig: { type: "scatter" } } as unknown as WidgetDisplayConfig;
+    expect(says("chart", byMonth, scatter)).toEqual({ says: "A scatter chart needs two numbers, and many rows.", instead: { type: "chart", called: "line chart" } });
+    const area = { dslConfig: { type: "area" } } as unknown as WidgetDisplayConfig;
+    expect(says("chart", total, area)).toEqual({ says: "An area chart needs a name or a date, and a number.", instead: { type: "value", called: "value" } });
+  });
+  it("where a setting of the type is the way out, it stays in reach", () => {
+    const regions: WidgetDisplayConfig = { mapType: "region" };
+    expect(says("map", DATA.places, regions)).toEqual({ says: "A map needs a country or a state." });
+    expect(hasSettings("map", regions, DATA.places)).toBe(true);
+  });
+  it("a chart written in code is its author's business", () => {
+    const coded = { dslConfig: { type: "bar", data: { labels: ["a"], datasets: [{ label: "x", data: [1] }] } } } as unknown as WidgetDisplayConfig;
+    expect(problemOf("chart", coded, total)).toBeNull();
+  });
+});
+
+describe("WHAT FITS — the rows of a table have no answer yet", () => {
+  const raw = DATA["the rows of a table"];
+  const chart = (type: string) => ({ dslConfig: { type } }) as unknown as WidgetDisplayConfig;
+  it("a type that shows an answer offers a first question, one that shows rows draws them", () => {
+    const offers = DATA_TYPES.filter((type) => needsQuestion(type, settle(type, {}, raw), raw));
+    expect(offers).toEqual(["chart", "value", "trend", "gauge", "progress", "map", "sankey"]);
+    expect(CHART_KINDS.filter((kind) => !needsQuestion("chart", chart(kind), raw))).toEqual(["scatter", "bubble", "boxplot"]);
+  });
+  it("an answer needs none", () => {
+    for (const type of DATA_TYPES) expect(needsQuestion(type, {}, byRegion)).withContext(type).toBe(false);
+    for (const type of DATA_TYPES) expect(needsQuestion(type, {}, DATA["a flow"])).withContext(type).toBe(false);
+  });
+  it("bars count the rows by a name; a second number is there for a combo chart when the table has one", () => {
+    expect(fittingCharts(raw)).toEqual([...CHART_KINDS]);
+    expect(whatChartLacks("combo", DATA["the rows of a list of names"])).toBe("a name or a date, and two numbers");
+  });
+});

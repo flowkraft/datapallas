@@ -82,21 +82,30 @@ describe("WHAT ATHENA IS TOLD — the canvas on the screen", () => {
   });
 
   it('a widget that cannot be drawn says why, in the words the person reads on it', () => {
-    const columns = (...names: string[]) => names.map((columnName) => ({ columnName, typeName: 'VARCHAR', isNullable: true }));
+    /** The columns of a widget: `month` names its rows, the others are numbers. */
+    const data = (...names: string[]) => ({
+      columns: names.map((columnName) => ({ columnName, typeName: columnName === 'month' ? 'VARCHAR' : 'DOUBLE', isNullable: true })),
+      shape: {
+        dims: names.filter((name) => name === 'month').map((name) => ({ name, kind: 'category-low' as const })),
+        measures: names.filter((name) => name !== 'month').map((name) => ({ name })),
+      },
+    });
     const text = canvasAbout(canvas({
       widgets: [
-        { id: 'k1', type: 'value', displayConfig: { field: 'total_amount_sum' }, columns: columns('revenue'), dataSource: sql },
-        { id: 'k2', type: 'value', displayConfig: { field: 'revenue' }, columns: columns('revenue'), dataSource: sql },
-        { id: 'c1', type: 'chart', columns: columns('month', 'orders'), dataSource: sql,
+        { id: 'k1', type: 'value', displayConfig: { field: 'total_amount_sum' }, ...data('revenue'), dataSource: sql },
+        { id: 'k2', type: 'value', displayConfig: { field: 'revenue' }, ...data('revenue'), dataSource: sql },
+        { id: 'c1', type: 'chart', ...data('month', 'orders'), dataSource: sql,
           displayConfig: { dslConfig: { data: { labelField: 'month', datasets: [{ field: 'orders' }, { field: 'revenue' }] } } } },
-        { id: 'g1', type: 'progress', displayConfig: { field: 'revenue' }, columns: columns('revenue'), dataSource: sql },
-        { id: 'e1', type: 'value', displayConfig: { field: 'total' }, columns: columns('revenue'), dataSource: sql },
+        { id: 'g1', type: 'progress', displayConfig: { field: 'revenue' }, ...data('revenue'), dataSource: sql },
+        { id: 'v1', type: 'value', ...data('month', 'orders'), dataSource: sql },
+        { id: 'e1', type: 'value', displayConfig: { field: 'total' }, ...data('revenue'), dataSource: sql },
       ],
       results: {
         k1: answered([{ revenue: 1599136.32 }]),
         k2: answered([{ revenue: 1599136.32 }]),
         c1: answered([{ month: '2024-01', orders: 3 }]),
         g1: answered([{ revenue: 1599136.32 }]),
+        v1: answered([{ month: '2024-01', orders: 3 }, { month: '2024-02', orders: 4 }]),
         e1: answered([]), // the widget says that there are no rows
       },
     }));
@@ -104,6 +113,7 @@ describe("WHAT ATHENA IS TOLD — the canvas on the screen", () => {
     expect(line(text, 'k2')).toBe('- k2 (value, sql data source): 1 row');
     expect(line(text, 'c1')).toContain('"revenue" is not in the data any more.');
     expect(line(text, 'g1')).toContain('it draws nothing and says: How much is 100 %?');
+    expect(line(text, 'v1')).toContain('it draws nothing and says: A value needs one number, not 2 rows.');
     expect(line(text, 'e1')).toBe('- e1 (value, sql data source): 0 rows');
     for (const value of ['1599136', '2024-01']) expect(text).not.toContain(value);
   });

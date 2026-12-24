@@ -5,7 +5,6 @@ import { useCanvasStore } from "@/lib/stores/canvas-store";
 import { MAX_PIVOT_CELLS } from "@/lib/explore-data/smart-defaults";
 import { isPickedFromData, pickedAgain } from "@/lib/explore-data/widget-settings";
 import type { PivotDslOptions } from "@/lib/explore-data/dsl-sync/pivot-mapping";
-import { IconBarChart3 as BarChart3 } from "@/components/shared/Icons";
 import { useRbElementReady } from "./useRbElementReady";
 import { useWidgetData } from "./useWidgetData";
 import { WidgetBody } from "./WidgetBody";
@@ -32,7 +31,6 @@ const listOf = (value: unknown) => (Array.isArray(value) ? (value as string[]) :
 export function PivotWidget({ widgetId }: { widgetId: string }) {
   const answer = useWidgetData(widgetId);
   const widget = useCanvasStore((s) => s.widgets.find((w) => w.id === widgetId));
-  const pickWidgetType = useCanvasStore((s) => s.pickWidgetType);
   const updateWidgetDisplayConfig = useCanvasStore((s) => s.updateWidgetDisplayConfig);
   const ref = useRef<HTMLElement>(null);
   const ready = useRbElementReady("rb-pivot-table");
@@ -91,18 +89,6 @@ export function PivotWidget({ widgetId }: { widgetId: string }) {
   return (
     <WidgetBody widgetId={widgetId} answer={answer} ready={ready} problem={problem}>
       <div className="h-full flex flex-col">
-        {rows.length + cols.length === 1 && values.length === 1 && (
-          <div className="shrink-0 mx-2 mt-2 mb-1 px-2.5 py-1.5 rounded-md bg-amber-500/10 border border-amber-500/20 text-[11px] text-base-content flex items-center gap-2">
-            <span className="truncate flex-1">One group and one number read better as a chart.</span>
-            <button
-              id={`btnConvertPivotToChart-${widgetId}`} type="button" onClick={() => pickWidgetType(widgetId, "chart")}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-base-100 border border-base-300 hover:bg-base-200 transition-colors font-medium"
-            >
-              <BarChart3 className="w-3 h-3" />
-              Make it a chart
-            </button>
-          </div>
-        )}
         {/* @ts-expect-error - Web component custom element */}
         <rb-pivot-table id={`widgetViz-${widgetId}`} ref={ref} style={{ display: "block", width: "100%", flex: 1, overflow: "auto" }} />
       </div>

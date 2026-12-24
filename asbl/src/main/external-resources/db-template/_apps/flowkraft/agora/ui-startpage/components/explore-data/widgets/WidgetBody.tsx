@@ -1,8 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { useCanvasStore } from "@/lib/stores/canvas-store";
-import { whatIsMissing } from "@/lib/explore-data/widget-settings";
+import { useMemo, type ReactNode } from "react";
+import { useCanvasStore, type Widget } from "@/lib/stores/canvas-store";
+import { factsOf } from "@/lib/explore-data/widget-data";
+import { pickedAgain, problemOf, type Problem } from "@/lib/explore-data/widget-settings";
+import { FirstQuestion } from "./FirstQuestion";
 import type { useWidgetData } from "./useWidgetData";
 
 interface WidgetBodyProps {
@@ -22,6 +24,7 @@ interface WidgetBodyProps {
 export function WidgetBody({ widgetId, answer, ready, problem, children }: WidgetBodyProps) {
   const { result, loading, error } = answer;
   const widget = useCanvasStore((s) => s.widgets.find((w) => w.id === widgetId));
+  const facts = useMemo(() => (widget ? factsOf(widget, result) : null), [widget, result]);
   if (error) {
     return (
       <div id={`widgetError-${widgetId}`} className="text-xs text-error p-2 overflow-hidden">
@@ -32,8 +35,9 @@ export function WidgetBody({ widgetId, answer, ready, problem, children }: Widge
   if (loading && !result) return <Waiting id={`widgetLoading-${widgetId}`} />;
   if (!result) return <Note>Pick what to show in the panel on the right.</Note>;
   if (result.data.length === 0) return <Note id={`widgetEmpty-${widgetId}`}>No rows to show.</Note>;
-  const why = (widget && whatIsMissing(widget.type, widget.displayConfig, widget.columns)) ?? problem;
-  if (why) return <Note id={`widgetNeeds-${widgetId}`}>{why}</Note>;
+  const why = (widget && problemOf(widget.type, widget.displayConfig, facts)) ?? (problem ? { says: problem } : null);
+  if (widget && facts && why?.asks) return <FirstQuestion widget={widget} facts={facts} />;
+  if (widget && why) return <Needs widget={widget} why={why} />;
   if (!ready) return <Waiting />;
   return (
     <div className="relative h-full">
@@ -44,6 +48,31 @@ export function WidgetBody({ widgetId, answer, ready, problem, children }: Widge
         </div>
       )}
     </div>
+  );
+}
+
+/** Why the widget draws nothing, and the type that would show its data, one click away. The type a person picked is never
+ *  changed behind their back. */
+function Needs({ widget, why: { says, instead } }: { widget: Widget; why: Problem }) {
+  const { pickWidgetType, updateWidgetDisplayConfig } = useCanvasStore.getState();
+  return (
+    <Note id={`widgetNeeds-${widget.id}`}>
+      <div className="space-y-2">
+        <p>{says}</p>
+        {instead && (
+          <button
+            id={`btnShowAs-${widget.id}`} type="button"
+            onClick={() => (instead.type === widget.type
+              // The type is right, its kind is not: the data picks the kind again.
+              ? updateWidgetDisplayConfig(widget.id, pickedAgain(widget.displayConfig, "chartType"))
+              : pickWidgetType(widget.id, instead.type))}
+            className="rounded-md border border-base-300 bg-base-100 px-2.5 py-1 text-xs font-medium text-base-content hover:bg-base-200"
+          >
+            Show it as a {instead.called}
+          </button>
+        )}
+      </div>
+    </Note>
   );
 }
 

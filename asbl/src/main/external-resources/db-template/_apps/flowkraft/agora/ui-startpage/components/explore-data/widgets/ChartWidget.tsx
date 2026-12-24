@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import { tableOf, useCanvasStore } from "@/lib/stores/canvas-store";
-import { autoSummarize, TOP_N_DEFAULT } from "@/lib/explore-data/smart-defaults";
-import { isAggregated } from "@/lib/explore-data/widget-data";
+import { useCanvasStore } from "@/lib/stores/canvas-store";
+import { TOP_N_DEFAULT } from "@/lib/explore-data/smart-defaults";
 import type { ChartDslOptions } from "@/lib/explore-data/dsl-sync/chart-mapping";
 import { buildCanvasChartOptions, canvasChartDefaults } from "@/lib/explore-data/dsl-sync/canvas-chart-options";
 import { chartDataFor, rowsOfBars } from "@/lib/explore-data/render/chart-data";
@@ -12,7 +11,6 @@ import { DrillRowsPanel, useDrillRows } from "./useDrillRows";
 import { useRbElementReady } from "./useRbElementReady";
 import { useWidgetData } from "./useWidgetData";
 import { WidgetBody } from "./WidgetBody";
-import { WidgetSuggestion } from "./WidgetSuggestion";
 
 /**
  * ============================================================================
@@ -37,10 +35,7 @@ const NO_SETTINGS: ChartDslOptions = {};
 export function ChartWidget({ widgetId }: { widgetId: string }) {
   const answer = useWidgetData(widgetId);
   const widget = useCanvasStore((s) => s.widgets.find((w) => w.id === widgetId));
-  const connectionId = useCanvasStore((s) => s.connectionId);
-  const updateWidgetDataSource = useCanvasStore((s) => s.updateWidgetDataSource);
   const updateWidgetDisplayConfig = useCanvasStore((s) => s.updateWidgetDisplayConfig);
-  const pickWidgetType = useCanvasStore((s) => s.pickWidgetType);
   // The colour set the dashboard names for every chart that names none of its own (#31).
   const dashboardPalette = useCanvasStore((s) => s.dashboardSettings.palette);
   const { el: chartEl, attach: attachChart } = useRbElement();
@@ -51,11 +46,9 @@ export function ChartWidget({ widgetId }: { widgetId: string }) {
   const { drill, closeDrill } = useDrillRows(chartEl, widget);
 
   const { result } = answer;
-  const question = widget?.dataSource;
-  const query = question?.visualQuery;
   const map = (widget?.displayConfig.dslConfig as ChartDslOptions | undefined) ?? NO_SETTINGS;
   const type = (map.type as string | undefined) ?? "bar";
-  const isSorted = (query?.sort?.length ?? 0) > 0;
+  const isSorted = (widget?.dataSource?.visualQuery?.sort?.length ?? 0) > 0;
   const showAll = widget?.displayConfig.chartShowAll === true;
   const paletteName = (map.palette as string | undefined) ?? dashboardPalette ?? "default";
 
@@ -75,32 +68,6 @@ export function ChartWidget({ widgetId }: { widgetId: string }) {
     // tooltip option written in the DSL draws here exactly as it draws once the dashboard is published.
     el.options = buildCanvasChartOptions(map, canvasChartDefaults({ chartTitle: typeof title === "string" ? title : "", isPieType: type === "doughnut" || type === "pie" }));
   }, [chartEl, rows, isTooMuch, map, type, paletteName]);
-
-  if (widget && query?.table && isAggregated(question) === false) {
-    const summarize = async () => {
-      const table = tableOf(useCanvasStore.getState(), question);
-      if (!connectionId || !table) throw new Error(`The columns of ${query.table} are not known.`);
-      const visualQuery = await autoSummarize(connectionId, query, table);
-      // The answer to a question that is no longer asked is not put over the new one.
-      if (useCanvasStore.getState().widgets.find((w) => w.id === widgetId)?.dataSource !== question) return;
-      updateWidgetDataSource(widgetId, { ...question!, visualQuery, generatedSql: undefined });
-    };
-    return (
-      <WidgetSuggestion
-        title={`${query.table} is not summarized yet`} button="Summarize it for me" buttonId={`btnAutoSummarize-${widgetId}`} onAccept={summarize}
-        below={
-          <button
-            id={`btnShowAsValue-${widgetId}`} type="button" onClick={() => pickWidgetType(widgetId, "value")}
-            className="block mx-auto mt-2 text-[11px] text-base-content/60 hover:text-base-content"
-          >
-            Show one number instead
-          </button>
-        }
-      >
-        A chart draws a number per group: orders per month, sales per country. Take a first one, or group the rows in the Data tab.
-      </WidgetSuggestion>
-    );
-  }
 
   const setShowAll = (all: boolean) => widget && updateWidgetDisplayConfig(widgetId, { ...widget.displayConfig, chartShowAll: all });
   const problem = isTooMuch

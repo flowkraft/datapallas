@@ -4,7 +4,7 @@ import { findTable, refForQuery } from "@/lib/explore-data/table-ref";
 import type { ComputedColumn } from "@/lib/explore-data/computed-columns";
 import type { AggregateCondition, AggregateWhere } from "@/lib/explore-data/aggregations";
 import type { FilterMatch } from "@/lib/explore-data/filter-operators";
-import type { PickShape } from "@/lib/explore-data/smart-defaults/widget-picker";
+import type { DataShape } from "@/lib/explore-data/widget-data";
 import { visualQueryOf } from "@/lib/explore-data/widget-data";
 import { asked, forgetFormer, pickedType, setByPerson, settled, WIDGET_SIZES } from "@/lib/explore-data/widget-record";
 import { clearWidgetExecCache, forgetWidgetExec } from "@/lib/explore-data/widget-exec-cache";
@@ -212,7 +212,7 @@ export interface Widget {
    *  (`widget-data.ts`). The one place everybody reads them from. null while nothing is known of the data. */
   columns: ColumnSchema[] | null;
   /** Which of the columns name things and which are numbers. null when columns is null. */
-  shape: PickShape | null;
+  shape: DataShape | null;
 }
 
 /** Runtime cache of the latest QueryResult for each widget. Populated by

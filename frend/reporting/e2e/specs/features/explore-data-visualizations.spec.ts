@@ -7,18 +7,18 @@
 //       correctly — analogous to testing CRUD on business entities, but adapted
 //       for our visualization widgets.
 //
-// WIDGET TYPES TO TEST (from widget-sensibility.ts ALL_WIDGETS):
+// WIDGET TYPES TO TEST (DATA_TYPES in smart-defaults/what-fits.ts):
 //
-//   1. tabulator  — Data Table (always sensible when cols exist)
+//   1. tabulator  — Data Table (fits any data)
 //   2. chart      — Chart (12 subtypes, tested via data-driven loop — see below)
-//   3. pivot      — Pivot Table (needs ≥2 dims + ≥1 measure)
-//   4. number     — Number/KPI (needs ≥1 measure)
-//   5. map        — Map (needs geo: lat/lon or state/country)
-//   6. sankey     — Sankey diagram (needs source + target dims + value measure)
-//   7. gauge      — Gauge (needs rowCount===1 + single numeric)
-//   8. trend      — Trend/Sparkline (needs temporal dim + measure + ≥2 rows)
-//   9. progress   — Progress bar (needs rowCount===1 + single numeric)
-//  10. detail     — Detail/Row viewer (always sensible when rows exist)
+//   3. pivot      — Pivot Table (needs a name to group by)
+//   4. value      — Value (needs one number)
+//   5. map        — Map (needs a country, a state or coordinates)
+//   6. sankey     — Sankey diagram (needs two names and a number)
+//   7. gauge      — Gauge (needs one number)
+//   8. trend      — Trend (needs a date and a number)
+//   9. progress   — Progress bar (needs one number)
+//  10. detail     — Detail/Row viewer (fits any data)
 //
 // ── CHART SUBTYPE STRATEGY (data-driven, single test) ─────────────────────────
 //
@@ -127,6 +127,7 @@ import {
   runSqlQuery,
   openDslEditor,
   switchToWidget,
+  visualizeAs,
   clickDisplayTab,
   clickDataTab,
   assertWidgetRenders,
@@ -437,11 +438,11 @@ test.describe('Data Canvas Visualizations', () => {
   // Tests the QueryBuilder Summarize UI (not SQL mode):
   //   - Add aggregation → palette re-evaluates widget sensibility
   //   - Add group-by dimension → chart becomes recommended
-  //   - Verify the palette shows chart in mainGrid after summarize
+  //   - Verify that a chart is what "Visualize as" marks as the best after summarize
   //
   // Representative widget: chart on Orders (start raw, then aggregate).
   // ══════════════════════════════════════════════════════════════════════
-  test('B-1 + B-2: chart — SUM(Freight) aggregation, then the ShipCountry group-by puts chart in mainGrid', async () => {
+  test('B-1 + B-2: chart — SUM(Freight) aggregation, then the ShipCity group-by makes a chart the best', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
     await test.step('B-1: chart — add SUM(Freight) aggregation', async () => {
       console.log('[B-1] START — chart: raw Orders canvas, add SUM(Freight) aggregation, palette re-evaluates');
@@ -449,36 +450,23 @@ test.describe('Data Canvas Visualizations', () => {
       await selectConnection(page, connectionName, DB_VENDOR);
       await addTableToCanvas(page, 'Orders');
 
-      // Palette starts with raw shape — chart is NOT in mainGrid
-      const mainGrid = page.locator('#visualizeAsGrid');
-      await mainGrid.waitFor({ state: 'visible', timeout: 10_000 });
-      const rawIds: string[] = await mainGrid
-        .locator('[id^="btnVisualizeAs-"]')
-        .evaluateAll((els) => els.map((el) => el.id.replace('btnVisualizeAs-', '')));
-      expect(rawIds).not.toContain('chart');
+      // The rows of a table are best shown as the table.
+      await expect.poll(async () => (await visualizeAs(page)).best, { timeout: 15_000 }).toEqual(['tabulator']);
 
       // Add aggregation via Data tab Visual mode
       await clickDataTab(page);
       await addAggregation(page, 0, 'SUM', 'Freight');
 
-      // After adding a measure, palette re-evaluates
-      await page.waitForTimeout(2000);
-      await page.locator('#visualizeAsSection').waitFor({ state: 'visible', timeout: 10_000 });
-      console.log('[B-1] DONE — palette re-evaluated after aggregation added');
+      // One number now: a value, and no chart.
+      await expect.poll(async () => (await visualizeAs(page)).best, { timeout: 15_000 }).toEqual(['value']);
+      expect((await visualizeAs(page)).fits).not.toContain('chart');
+      console.log('[B-1] DONE — one number is best shown as a value');
     });
-    await test.step('B-2: chart — add ShipCountry group-by → chart enters mainGrid', async () => {
-      console.log('[B-2] START — chart: add ShipCountry group-by, chart should enter mainGrid');
-      await addGroupBy(page, 'ShipCountry');
-      await page.waitForTimeout(2000);
-
-      // chart should now be sensible and appear in mainGrid
-      const mainGrid = page.locator('#visualizeAsGrid');
-      await mainGrid.waitFor({ state: 'visible', timeout: 10_000 });
-      const aggIds: string[] = await mainGrid
-        .locator('[id^="btnVisualizeAs-"]')
-        .evaluateAll((els) => els.map((el) => el.id.replace('btnVisualizeAs-', '')));
-      expect(aggIds).toContain('chart');
-      console.log('[B-2] DONE — chart is sensible in palette mainGrid');
+    await test.step('B-2: chart — add ShipCity group-by → a chart is the best', async () => {
+      console.log('[B-2] START — chart: add ShipCity group-by, a chart should be the best');
+      await addGroupBy(page, 'ShipCity');
+      await expect.poll(async () => (await visualizeAs(page)).best, { timeout: 15_000 }).toEqual(['chart']);
+      console.log('[B-2] DONE — a number per city is best shown as a chart');
     });
   });
 
@@ -537,19 +525,12 @@ test.describe('Data Canvas Visualizations', () => {
       await clickDisplayTab(page);
       await page.waitForTimeout(500);  // give the store → columns effect time to flush
 
-      // #visualizeAsGrid is always visible in ConfigPanel — no tab switch needed.
       // DO NOT click #btnQueryTab-visual here: it calls forceVisualMode() which reverts
       // dataSource.mode to "visual" and causes ConfigPanel to reload the 14 Orders schema
       // columns, wiping out the just-detected scalar columns.
-      const mainGridEl = page.locator('#visualizeAsGrid');
-      await mainGridEl.waitFor({ state: 'visible', timeout: 10_000 });
-      const mainGridIds = await mainGridEl
-        .locator('[id^="btnVisualizeAs-"]')
-        .evaluateAll((els) => els.map((el) => el.id.replace('btnVisualizeAs-', '')));
-      // number must be #1 for scalar KPI (1 row × 1 numeric column)
-      expect(mainGridIds[0]).toBe('value');
-      expect(mainGridIds).toContain('gauge');
-      expect(mainGridIds).toContain('progress');
+      // One row with one number: a value is the best, a gauge and a progress bar fit too.
+      await expect.poll(async () => (await visualizeAs(page)).best, { timeout: 10_000 }).toEqual(['value']);
+      expect((await visualizeAs(page)).fits).toEqual(expect.arrayContaining(['gauge', 'progress']));
       console.log('[C-1] DONE — scalar SQL detected, palette shows number as #1 KPI widget');
     });
     await test.step('C-2: Script mode — editor accepts Groovy, Run Script executes and widget renders', async () => {

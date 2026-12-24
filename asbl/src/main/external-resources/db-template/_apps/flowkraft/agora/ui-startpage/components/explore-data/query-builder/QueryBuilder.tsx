@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 // lucide-react removed
-import { useCanvasStore } from "@/lib/stores/canvas-store";
+import { asDerivedWrite, useCanvasStore } from "@/lib/stores/canvas-store";
 import type { DataSource, DataSourceMode } from "@/lib/stores/canvas-store";
 import type { ConnectionInfo } from "@/lib/explore-data/types";
 import type { AiKind, AiMode } from "@/lib/explore-data/ai-prompt-builder";
@@ -128,6 +128,7 @@ export function QueryBuilder({ widgetId, dataSource, onChange, connectionId }: Q
 
   const switchFtTab = (tab: FtTab) => switchMode(tab);
 
+  // Run asks the question again as it stands: nothing a person could undo.
   // Run a SQL query — just bump executeVersion. useWidgetData sees the version
   // change, executes the query once, and populates canvas-store.queryResults.
   // We read back from the store for our own "X rows" status display, so the
@@ -138,9 +139,9 @@ export function QueryBuilder({ widgetId, dataSource, onChange, connectionId }: Q
       // Running the Visual tab's query is what generates `generatedSql`;
       // running a hand-written one leaves it alone, so the two stay comparable.
       const handWritten = mode === "sql" || mode === "ai-sql";
-      onChange({ ...dataSource, sql,
+      asDerivedWrite(() => onChange({ ...dataSource, sql,
                  generatedSql: handWritten ? dataSource?.generatedSql : sql,
-                 executeVersion: (dataSource?.executeVersion ?? 0) + 1 } as DataSource);
+                 executeVersion: (dataSource?.executeVersion ?? 0) + 1 } as DataSource));
     },
     [connectionId, mode, dataSource, onChange]
   );
@@ -150,8 +151,8 @@ export function QueryBuilder({ widgetId, dataSource, onChange, connectionId }: Q
   const handleRunScript = useCallback(
     (script: string) => {
       if (!connectionId || !script) return;
-      onChange({ ...dataSource, mode: "script", script,
-                 scriptExecuteVersion: (dataSource?.scriptExecuteVersion ?? 0) + 1 } as DataSource);
+      asDerivedWrite(() => onChange({ ...dataSource, mode: "script", script,
+                 scriptExecuteVersion: (dataSource?.scriptExecuteVersion ?? 0) + 1 } as DataSource));
     },
     [connectionId, dataSource, onChange]
   );

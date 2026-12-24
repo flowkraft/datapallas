@@ -413,42 +413,23 @@ async function pickOption(select: Locator, value: string): Promise<void> {
   }
 }
 
-/** Switch the canvas to the given widget type via the palette (main grid or More widgets).
- *  No-op if the widget already is the target type — the palette hides the current
- *  type's button (can't switch to self), which also happens when the canvas
- *  auto-switched the fresh tabulator to e.g. `number` because the SQL returned a
- *  single scalar. Rather than fail, confirm the button is absent in BOTH grids and
- *  assume auto-switch has already landed us on the target. */
+/** Pick what the selected widget is shown as. Every type is in the grid whatever the data is; one the data does not fit is
+ *  disabled, and the click waits until its button is not. */
 export async function switchToWidget(page: Page, widgetType: WidgetType): Promise<void> {
-  const mainCount = await page.locator(`#visualizeAsGrid #btnVisualizeAs-${widgetType}`).count();
-  if (mainCount > 0) {
-    await page.locator(`#visualizeAsGrid #btnVisualizeAs-${widgetType}`).click();
-    await page.waitForTimeout(1_000);
-    return;
-  }
+  await page.locator(`#btnVisualizeAs-${widgetType}`).click({ timeout: 10_000 });
+  await page.waitForTimeout(1_000);
+}
 
-  // The product opens More widgets by itself when the selected widget is a "less suited" one, so
-  // the toggle is pressed only when the section is shut - and shut again only when this call opened it.
-  await page.locator('#btnMoreWidgets').waitFor({ state: 'visible', timeout: 5_000 });
-  const openedHere = (await page.locator('#moreWidgetsGrid').count()) === 0;
-  if (openedHere) {
-    await page.locator('#btnMoreWidgets').click();
-    await page.waitForTimeout(300);
-  }
-
-  const moreBtn = page.locator(`#moreWidgetsGrid #btnVisualizeAs-${widgetType}`);
-  if (await moreBtn.count() > 0) {
-    await moreBtn.click();
-    await page.waitForTimeout(1_000);
-    return;
-  }
-
-  // Button absent in both grids → widget auto-switched to the target type already.
-  // Close the More Widgets popover so the next helper call starts from a clean state.
-  if (openedHere) {
-    await page.locator('#btnMoreWidgets').click();
-    await page.waitForTimeout(300);
-  }
+/** What "Visualize as" offers for the data of the selected widget: the type marked as the best, and all that fit. */
+export async function visualizeAs(page: Page): Promise<{ best: string[]; fits: string[] }> {
+  return page.locator('#visualizeAsSection').evaluate((section) => {
+    const buttons = Array.from(section.querySelectorAll('[id^="btnVisualizeAs-"]'));
+    const types = (some: Element[]) => some.map((button) => button.id.replace('btnVisualizeAs-', ''));
+    return {
+      best: types(buttons.filter((button) => (button.textContent ?? '').includes('fits this data best'))),
+      fits: types(buttons.filter((button) => !(button.textContent ?? '').includes(' needs '))),
+    };
+  });
 }
 
 export async function clickDisplayTab(page: Page): Promise<void> {

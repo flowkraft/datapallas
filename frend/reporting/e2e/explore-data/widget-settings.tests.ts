@@ -6,7 +6,7 @@ import type { DataSource, VisualQuery, WidgetDisplayConfig, WidgetType } from "@
 import type { ColumnSchema, QueryResult, TableSchema } from "@/lib/explore-data/types";
 import { factsOf, readWidgetData, type WidgetFacts } from "@/lib/explore-data/widget-data";
 import {
-  changesOwnSettings, isPickedFromData, ownSettings, pickedAgain, settingsForType, settle, whatIsMissing, withoutColumns, withPersonsChanges,
+  changesOwnSettings, isPickedFromData, ownSettings, pickedAgain, problemOf, settingsForType, settle, withoutColumns, withPersonsChanges,
 } from "@/lib/explore-data/widget-settings";
 
 const column = (columnName: string, typeName: string): ColumnSchema => ({ columnName, typeName, isNullable: true });
@@ -169,7 +169,7 @@ describe("WIDGET SETTINGS — a person's choice stays, the rest follows the data
     const own = { field: "discount_sum" };
     const after = settle("value", own, byMonth, [...byMonth.columns, column("discount_sum", "DOUBLE")]);
     expect(after.field).toBe("discount_sum");
-    expect(whatIsMissing("value", after, byMonth.columns)).toBe('"discount_sum" is not in the data any more. Pick another column in the panel on the right.');
+    expect(problemOf("value", after, total)?.says).toBe('"discount_sum" is not in the data any more. Pick another column in the panel on the right.');
   });
   it("one of two chosen lines is gone: the other one stays", () => {
     const own = { dslConfig: { type: "line", data: { labelField: "order_date", datasets: [{ field: "amount_sum" }, { field: "gone_sum" }] } } } as unknown as WidgetDisplayConfig;
@@ -250,7 +250,7 @@ describe("WIDGET SETTINGS — chart", () => {
     const f = facts(bySql, answer({ city: "Bern", land: "CH" }, { city: "Rome", land: "IT" }), null);
     const config = settle("chart", {}, f);
     expect(lines(config)).toEqual([]);
-    expect(whatIsMissing("chart", config, f.columns)).toBe("This needs a number, and the data has none.");
+    expect(problemOf("chart", config, f)).toEqual({ says: "A bar chart needs a name or a date, and a number.", instead: { type: "tabulator", called: "table" } });
   });
 });
 
@@ -318,8 +318,8 @@ describe("WIDGET SETTINGS — gauge and progress", () => {
   it("a goal is never made up", () => {
     const config = settle("progress", {}, of("total", 30));
     expect(config.goal).toBeUndefined();
-    expect(whatIsMissing("progress", config, of("total", 30).columns)).toBe("How much is 100 %? Type the goal in the panel on the right.");
-    expect(whatIsMissing("progress", { ...config, goal: 50 }, of("total", 30).columns)).toBeNull();
+    expect(problemOf("progress", config, of("total", 30))?.says).toBe("How much is 100 %? Type the goal in the panel on the right.");
+    expect(problemOf("progress", { ...config, goal: 50 }, of("total", 30))).toBeNull();
   });
 });
 
@@ -338,7 +338,7 @@ describe("WIDGET SETTINGS — the other types", () => {
     expect([flow.sourceField, flow.targetField, flow.field]).toEqual(["region", "category", "amount_sum"]);
     const turned = person("sankey", flow, { targetField: "region" }, byRegionAndCategory);
     expect([turned.sourceField, turned.targetField]).withContext("the other end gives way").toEqual(["category", "region"]);
-    expect(whatIsMissing("sankey", settle("sankey", {}, byRegion), byRegion.columns)).toBe("This needs a column to go to, and the data has none.");
+    expect(problemOf("sankey", settle("sankey", {}, byRegion), byRegion)?.says).toBe("A sankey needs two names, from and to, and a number.");
   });
   it("countries fill the map of the world, places are pins, and Auto gives the choice back", () => {
     const byCountry = facts(ask({ groupBy: ["country"], summarize: [sum("amount")] }), answer({ country: "Germany", amount_sum: 1 }));

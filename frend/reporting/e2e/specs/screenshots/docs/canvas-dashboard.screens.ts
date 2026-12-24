@@ -227,18 +227,9 @@ async function waitForWidgetData(
   }
 }
 
-/** Switch the selected widget to `vizType`. Falls back to the "More widgets"
- *  drawer when Smart Defaults parks an off-shape pick (e.g. Number on a 2-D
- *  result) under the secondary grid. */
+/** Switch the selected widget to `vizType`. */
 async function setVisualization(page: Page, vizType: WidgetType): Promise<void> {
   const btn = page.locator(`#btnVisualizeAs-${vizType}`);
-  if (!(await btn.isVisible({ timeout: 1_000 }).catch(() => false))) {
-    const moreBtn = page.locator('#btnMoreWidgets');
-    if (await moreBtn.isVisible({ timeout: 1_000 }).catch(() => false)) {
-      await moreBtn.click();
-      await page.waitForTimeout(300);
-    }
-  }
   await btn.waitFor({ state: 'visible', timeout: 10_000 });
   await btn.click();
   await page.waitForLoadState('networkidle').catch(() => {});

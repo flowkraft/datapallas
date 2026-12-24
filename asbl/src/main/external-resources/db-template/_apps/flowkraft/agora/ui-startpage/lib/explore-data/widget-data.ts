@@ -9,17 +9,23 @@ import type { ColumnSchema, QueryResult, TableSchema } from "./types";
 import { computedColumnSchemas } from "./computed-columns";
 import { aggregateColumnName, columnKindsOf } from "./sql-builder";
 import {
-  hasLatLonColumns, isCoordinate, isIdColumn, isTemporalExtraction, semanticHintOf, shapeFromResult,
-  splitDimsAndMeasures, type CardinalityMap,
+  classifyColumn, hasLatLonColumns, hintOf, isCoordinate, isDatePart, isIdColumn, isTemporalExtraction, splitDimsAndMeasures,
+  type CardinalityMap, type ColumnKind,
 } from "./smart-defaults";
-import type { PickShape } from "./smart-defaults/widget-picker";
 
 type SummarizeEntry = VisualQuery["summarize"][number];
 
-/** What is kept on the widget: its columns, and which of them name things (`dims`) and which are numbers (`measures`). */
+/** Which columns name things and which are numbers. */
+export interface DataShape {
+  /** `isExtraction`: a part of a date (the day of the week, the month of the year), and so a name and not a time line. */
+  dims: { name: string; kind: ColumnKind; isExtraction?: boolean }[];
+  measures: { name: string }[];
+}
+
+/** What is kept on the widget: its columns, and which of them name things and which are numbers. */
 export interface WidgetData {
   columns: ColumnSchema[];
-  shape: PickShape;
+  shape: DataShape;
 }
 
 /** The question a widget asks in the Visual tab; none for SQL, a script or a widget without data. */
@@ -92,34 +98,52 @@ function answeredColumns(rows: Record<string, unknown>[], table: TableSchema | n
   });
 }
 
+/** The numbers that name their rows, where nobody says what the rows are grouped by (SQL, a script): a year, a yes or no kept
+ *  as 1 and 0, and a first column that is another whole number in every row, like a rating or a floor. */
+function numbersThatName(numbers: string[], first: string | undefined, rows: Record<string, unknown>[]): string[] {
+  const naming = numbers.filter((name) => {
+    const values = rows.map((r) => r[name]).filter((v) => v !== null && v !== undefined && v !== "");
+    if (values.length < 2 || !values.every(Number.isInteger)) return false;
+    const different = new Set(values);
+    return isDatePart(name, values as number[]) || (different.size === 2 && different.has(0) && different.has(1))
+      || (name === first && different.size === values.length);
+  });
+  return naming.length < numbers.length ? naming : [];
+}
+
 /** Which columns name things and which are numbers. What the question groups by names things, whatever its type. */
-function shapeOf(columns: ColumnSchema[], query: VisualQuery | undefined, table: TableSchema | null): PickShape {
+function shapeOf(columns: ColumnSchema[], query: VisualQuery | undefined, table: TableSchema | null, rows: Record<string, unknown>[] = []): DataShape {
   const names = columns.map((c) => c.columnName);
   const split = splitDimsAndMeasures(columns);
   const asked = query?.kind === "cube" ? (query.cubeSelection?.dimensions ?? []).map((d) => d.split(".")[0]) : query?.groupBy ?? [];
   const groups = names.filter((n) => asked.includes(n));
-  // A place on the map is a pair of numbers; a lone `long_term_debt` is not half of one.
-  const places = groups.length === 0 && hasLatLonColumns(columns) ? columns.filter(isCoordinate).map((c) => c.columnName) : [];
-  const dims = groups.length > 0 ? groups : names.filter((n) => places.includes(n) || split.dims.some((c) => c.columnName === n));
+  // A latitude and a longitude say together where something is: alone they name nothing, and nobody adds them up. A lone
+  // `long_term_debt` is not half of a place.
+  const places = hasLatLonColumns(columns) ? columns.filter(isCoordinate).map((c) => c.columnName) : [];
+  const naming = query ? [] : numbersThatName(split.measures.map((c) => c.columnName), split.dims.length === 0 ? names[0] : undefined, rows);
+  const dims = (groups.length > 0 ? groups : names.filter((n) => naming.includes(n) || split.dims.some((c) => c.columnName === n)))
+    .filter((n) => !places.includes(n));
   const measures = split.measures.map((c) => c.columnName)
-    .filter((n) => !dims.includes(n) && !(groups.length === 0 && isIdColumn(n, table ?? undefined)));
+    .filter((n) => !dims.includes(n) && !places.includes(n) && !(groups.length === 0 && isIdColumn(n, table ?? undefined)));
   // A cube says how fine its dates are in the names it was asked for.
   const buckets = query?.kind === "cube"
     ? query.cubeSelection?.granularities as Record<string, TimeBucket> | undefined
     : query?.groupByBuckets;
-  const shape = shapeFromResult(names, dims, buckets, measures, null, undefined, columns);
-  // Free text that a question groups by is a list of names like any other.
-  return groups.length === 0 ? shape : {
-    ...shape,
-    dims: shape.dims.map((d) => (d.kind === "text-free" ? { ...d, kind: "category-low" } : d)),
+  const kindOf = (name: string): DataShape["dims"][number] => {
+    const bucket = buckets?.[name];
+    if (bucket) return isTemporalExtraction(bucket) ? { name, kind: "category-low", isExtraction: true } : { name, kind: "temporal" };
+    const kind = classifyColumn(named(columns, name)!);
+    // Free text that a question groups by is a list of names like any other.
+    return { name, kind: groups.length > 0 && kind === "text-free" ? "category-low" : kind };
   };
+  return { dims: dims.map(kindOf), measures: measures.map((name) => ({ name })) };
 }
 
-/** What the values of the text columns say they are (a country, a link, an e-mail address), where the name does not. */
+/** What the values of the text columns say they are: a country, a link, an e-mail address. */
 function withHints(columns: ColumnSchema[], rows: Record<string, unknown>[]): ColumnSchema[] {
   return columns.map((c) => {
     if (typeOfValues(rows, c.columnName) !== "VARCHAR") return c;
-    const semanticHint = semanticHintOf(rows.slice(0, 200).map((r) => r[c.columnName]));
+    const semanticHint = hintOf(c, rows.slice(0, 200).map((r) => r[c.columnName]));
     return semanticHint ? { ...c, semanticHint } : c;
   });
 }
@@ -132,8 +156,8 @@ export function readWidgetData(result: QueryResult | null, dataSource: DataSourc
   const query = visualQueryOf(dataSource);
   const rows = result?.data ?? [];
   if (rows.length > 0) {
-    const columns = answeredColumns(rows, table, query);
-    return { columns: withHints(columns, rows), shape: shapeOf(columns, query, table) };
+    const columns = withHints(answeredColumns(rows, table, query), rows);
+    return { columns, shape: shapeOf(columns, query, table, rows) };
   }
   if (!query || !table || query.kind === "cube") return null;
   const columns = expectedColumns(table, query);
@@ -151,7 +175,7 @@ export interface WidgetFacts {
   /** The columns that name things, and those that are numbers, in the order of the data. */
   dims: ColumnSchema[];
   numbers: ColumnSchema[];
-  shape: PickShape;
+  shape: DataShape;
   /** How many different values each column that names something has, in the rows the widget has. */
   cardinality: CardinalityMap;
   /** The columns that are a part of a date (day of the week, month of the year): names, not a time line. */
@@ -182,7 +206,7 @@ function countValues(result: QueryResult | null, names: string[]): CardinalityMa
 }
 
 export function factsOf(
-  widget: { columns: ColumnSchema[] | null; shape: PickShape | null; dataSource: DataSource | null },
+  widget: { columns: ColumnSchema[] | null; shape: DataShape | null; dataSource: DataSource | null },
   result: QueryResult | null,
 ): WidgetFacts | null {
   const { columns, shape, dataSource } = widget;

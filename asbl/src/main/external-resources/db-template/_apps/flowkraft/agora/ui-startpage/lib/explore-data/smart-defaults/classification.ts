@@ -1,214 +1,18 @@
-// Column classification + semantic-type predicates.
+// What one column is: a date, a country, a key, a number, a name.
 //
-// ═══════════════════════════════════════════════════════════════════════════
-// SINGLE TRUTH PRINCIPLE — READ BEFORE EDITING OR ADDING ANY CLASSIFIER
-// ═══════════════════════════════════════════════════════════════════════════
+// Every question of the form "is this column X?" is answered HERE and nowhere else: `widget-data.ts` reads the columns of a
+// widget with it, and the pickers, the panels and the widgets ask the same functions. A second pattern or type check written
+// beside its caller has broken the canvas several times: the panel offered no date where the widget had picked one. When an
+// answer is wrong, change it here; when a question is missing, add it here.
 //
-// Every question of the form "is this column X?" (temporal, country, state,
-// measure, id, boolean, …) has EXACTLY ONE authoritative answer — the
-// predicate exported from THIS file.  Shape-building (`classifyColumn` →
-// `shape.dims[].kind`), widget-picker auto-pick, config-panel option
-// filters, chart-ranking, and every downstream consumer MUST compose this
-// one predicate.  No local copies.  No inline regex.  No "just this once"
-// shortcut in a component.  No file-level helper that "almost" does the
-// same thing.
+// Four signals, because a JDBC schema says nothing about meaning and none of them is enough alone:
+//   1. the type of the column (`normalizeType`, then the `*_TYPES` sets below);
+//   2. its name (`order_month` from a query is text, and still a month);
+//   3. how many different values it has (`CardinalityMap`): a list to pick from, or a list of everything;
+//   4. what its first values look like (`semanticHint`, set by `probes.hintOf`): the values win over the name.
 //
-// WHY — drift from parallel implementations has broken the test suite
-// multiple times.  Historical breakage examples:
-//   - `TrendConfig.tsx` inlined `/date|time|timestamp/i.test(typeName)`
-//     (narrow, type-only) while `pickTrendFields` used the broad
-//     `isTemporalLike` (type ∪ name).  `order_month:VARCHAR` was picked
-//     as the date field but its `<option>` was missing from the select.
-//   - `classifyColumn` checked `TEMPORAL_TYPES.has(type)` only, while
-//     `isTemporalLike` added a name-pattern fallback.  `shape.dims[].kind`
-//     reported "category-low" for `order_month:VARCHAR` even though every
-//     picker downstream treated it as temporal.
-//   - Column inference once re-typed date-shaped strings as "TIMESTAMP"
-//     to patch the above — a lie that forced narrow `isTemporal`
-//     (formatter dispatch) to mis-format VARCHAR values as dates.
-// In every case, the fix was not a new clever predicate — it was
-// deleting the duplicate and routing through the one in this file.
-//
-// HOW TO ADD A NEW CLASSIFIER
-//   1. Add ONE exported function here, with a comment stating its
-//      semantics in plain English and what consumers should use it for.
-//   2. If there's a close cousin (narrow vs broad, type-only vs
-//      name-aware), document both explicitly and point readers at the
-//      right one for their use case.
-//   3. Route `classifyColumn`'s ColumnKind decision through the new
-//      predicate if it affects shape — DO NOT duplicate the rule inline.
-//   4. Do NOT re-implement the rule in any consumer file.  If a consumer
-//      needs shape-awareness, read `widget.shape` (written together with
-//      `widget.columns`); if it needs a raw column check, import
-//      the predicate from here.
-//
-// HOW TO MODIFY AN EXISTING CLASSIFIER
-//   Change the predicate in this file.  That's the whole workflow.
-//   `classifyColumn` and every consumer will pick up the new rule
-//   automatically.  If you feel tempted to "override" a classifier's
-//   answer in a specific caller, stop — that impulse is the drift
-//   pattern that keeps breaking us.  Fix the predicate instead.
-//
-// TWO LEGITIMATELY-DIFFERENT SEMANTICS (both live here, don't merge)
-//   - `isTemporal(col)` — NARROW, type-only.  For icon/formatter dispatch
-//     where a VARCHAR must NOT be formatted as a Date.
-//   - `isTemporalLike(col)` — BROAD, type ∪ name.  For widget-picker /
-//     option-list / shape.dims[].kind — "can I treat this as time for
-//     a widget?"  `classifyColumn` routes through THIS one.
-// These aren't duplicates — they answer different questions.  The rule
-// is "one predicate per question", not "one predicate per column".
-//
-// ─── HOW SINGLE TRUTH WORKS TODAY (data flow) ──────────────────────────────
-//
-//   a table is dropped, or a query answers
-//         │
-//         ▼
-//   widget-data.readTable() / readWidgetData()    ← the ONE place shape is built
-//         │ calls
-//         ▼
-//   smart-defaults/display.shapeFromResult()
-//         │ for each column calls
-//         ▼
-//   classification.classifyColumn()               ← the ONE classifier
-//         │ for temporal branch calls
-//         ▼
-//   classification.isTemporalLike()               ← the ONE "is temporal?" rule
-//         │
-//         ▼
-//   widget.columns + widget.shape written atomically to store
-//         │
-//         ▼
-//   widget-data.factsOf(widget, result)           ← what the panel, the settings
-//     (widget-settings.settle), the palette and the widget itself all read
-//
-// One classifier, one shape, one store write, N readers.  Changing
-// `isTemporalLike` changes the answer for all consumers in lockstep.
-//
-// ─── BAD vs GOOD EXAMPLES ──────────────────────────────────────────────────
-//
-// ❌ BAD — local regex in a component (this is how D-trend broke)
-//    // TrendConfig.tsx
-//    const dates = columns.filter((c) => /date|time|timestamp/i.test(c.typeName));
-//    // Drifts from isTemporalLike — misses `order_month:VARCHAR` that
-//    // classifier considers temporal.  Select has no option, DOM is wrong.
-//
-// ✅ GOOD — read from shape, which went through the one classifier
-//    // TrendConfig.tsx
-//    const dates = facts.shape.dims.filter((d) => d.kind === "temporal");
-//    // shape was built by classifyColumn → isTemporalLike.  Agreement
-//    // is structural, not coincidental.
-//
-// ❌ BAD — local helper "just for this file" that re-implements the rule
-//    // chart-ranking.ts (historical)
-//    function isTemporal(col: ColumnSchema): boolean {
-//      return TEMPORAL_TYPES.has(normalizeType(col.typeName))
-//          || isTemporalByName(col.columnName);
-//    }
-//    // This is a copy of isTemporalLike.  Today it matches; tomorrow
-//    // someone adds `|| /_at$/.test(col.columnName)` here and forgets
-//    // the other copy.  Silent divergence, broken downstream.
-//
-// ✅ GOOD — import the one predicate
-//    import { isTemporalLike } from "./classification";
-//    const temporalCols = cols.filter(isTemporalLike);
-//
-// ❌ BAD — rebuild columns locally from a query result at each consumer
-//    // Some component
-//    const myColumns = Object.entries(result.data[0]).map(([name, v]) => ({
-//      columnName: name,
-//      typeName: typeof v === "number" ? "DOUBLE" : "VARCHAR",
-//      isNullable: true,
-//    }));
-//    // Now this consumer sees a different ColumnSchema[] than everyone
-//    // else — races, drift, divergent classification downstream.
-//
-// ✅ GOOD — read from the widget record, populated once by the store
-//    const columns = selectedWidget?.columns ?? [];
-//    const shape   = selectedWidget?.shape   ?? null;
-//    // Written together, by readWidgetData.
-//    // Every consumer agrees by construction.
-//
-// ❌ BAD — patch the type string to force a classifier answer
-//    // historical — the DATE_VALUE_RX band-aid
-//    if (typeof value === "string" && DATE_VALUE_RX.test(value)) return "TIMESTAMP";
-//    // Forcing VARCHAR "2024-01" to look like TIMESTAMP makes the narrow
-//    // `isTemporal` lie → date formatter runs on a string → wrong output.
-//    // Also papers over the real bug instead of fixing the classifier.
-//
-// ✅ GOOD — fix the classifier rule in ONE place
-//    // classification.ts
-//    export function isTemporalLike(col: ColumnSchema): boolean {
-//      return TEMPORAL_TYPES.has(normalizeType(col.typeName))
-//          || isTemporalByName(col.columnName);  // ← the rule lives HERE
-//    }
-//    // classifyColumn calls this.  Every consumer agrees.  No lies.
-//
-// ❌ BAD — override the classifier's answer in a specific caller
-//    // "I know this column is really temporal even though the shape says
-//    //  category-low, let me hard-code a check here."
-//    const kind = col.columnName === "order_month" ? "temporal" : shape.kind;
-//    // Band-aid on a band-aid.  The bug is still in the classifier; now
-//    // it's papered over in two places.  Next computed-alias will break
-//    // unless someone remembers to add it here too.
-//
-// ✅ GOOD — if the classifier is wrong, fix the classifier
-//    // classification.ts — adjust isTemporalByName's pattern to cover
-//    // the missed case, or add a new semantic predicate for the class
-//    // of values.  Test once, correct everywhere.
-//
-// ─── THE ONE RULE ──────────────────────────────────────────────────────────
-//
-//   If you're about to write a classification check OUTSIDE this file,
-//   stop.  Either (a) the predicate already exists here — import it, or
-//   (b) it doesn't exist yet — add it here, then import it.  There is no
-//   third option that doesn't eventually cause drift.
-// ═══════════════════════════════════════════════════════════════════════════
-//
-// Two output layers:
-//   1. ColumnKind — a coarse shape classification.  Used everywhere:
-//      SummarizeShape dims, autoSummarize candidate filtering, slicer
-//      auto-pick, widget-picker.  One answer per column, via `classifyColumn`.
-//   2. Semantic predicates (isState / isCountry / isLatLon / isCurrency / …)
-//      — finer-grained yes/no flags layered on top of ColumnKind.  One
-//      predicate per question, via the exported `is*` functions below.
-//
-// Four input signals feed these layers.  We use all four because JDBC schemas
-// carry no user-tagged semantic metadata — name alone is brittle, type alone
-// misses computed aliases, and cardinality/values disambiguate everything
-// else.  Naming one "THE" signal would be the same mistake as naming one
-// "THE" predicate — drift follows.
-//
-//   (a) JDBC type name — `typeName` as returned by the driver.  Normalised
-//       via `normalizeType` (Postgres TIMESTAMP/TIMESTAMPTZ → TIMESTAMP, etc.)
-//       then matched against the `*_TYPES` sets (NUMERIC_TYPES, TEMPORAL_TYPES,
-//       BOOLEAN_TYPES, TEXT_FREE_TYPES).  The primary signal for measure/
-//       temporal/boolean where it's reliable.
-//
-//   (b) Column name patterns — regexes like TEMPORAL_NAME_PATTERN
-//       (`date|time|month|year|…`), STATE / COUNTRY / CURRENCY / EMAIL
-//       name tokens, and `isIdColumn` PK/FK detection against the parent
-//       table.  Covers computed SQL aliases (`order_month` VARCHAR produced
-//       by `strftime`) and conventional name conventions that JDBC types
-//       can't see.
-//
-//   (c) Cardinality (distinct-count) — `CardinalityMap` produced by
-//       `probes.probeCardinality` (SQL `COUNT(DISTINCT col)`, 5-min cache).
-//       Splits string columns into `boolean` (n=2), `category-low`
-//       (n < CATEGORY_LOW_MAX=50), and `category-high`.  Also narrows
-//       slicer candidate selection and palette ranking.
-//
-//   (d) The values — `probes.semanticHintOf` holds the first rows of a
-//       result against per-type matchers (state and country codes, URL /
-//       email / ZIP patterns, image-URL suffixes, JSON shape).  Also
-//       value-range probes (`probeDateRange`, `probeNumericRange`) for bin
-//       widths and axis extents, and the `typeof` of a value where no table
-//       says the type (`widget-data.ts`: SQL and script results).
-//
-// The SINGLE TRUTH principle above applies to all four: combine them
-// inside the predicates that live HERE, and every consumer gets one
-// coherent answer.  DO NOT sample result rows, re-fetch cardinality,
-// or invent a new name regex in a consumer file — compose the
-// predicates exported below.
+// Two questions about dates, not one: `isTemporal` is about the type (may it be formatted as a date?), `isTemporalLike` about
+// the use (can it be a time line?).
 
 import type { ColumnSchema, TableSchema } from "../types";
 
@@ -344,7 +148,8 @@ const COUNTRY_KEYWORDS   = ["country", "nation", "iso_country", "iso2", "iso3"];
 const LATITUDE_KEYWORDS  = ["lat", "latitude"];
 const LONGITUDE_KEYWORDS = ["lon", "lng", "long", "longitude"];
 
-function geoTokens(name: string): string[] {
+/** The words of a name, in lower case: `ShipCountry` and `ship_country` are the same two. */
+function wordsOf(name: string): string[] {
   return name
     .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
     .split(/[_\s]+/)
@@ -353,12 +158,12 @@ function geoTokens(name: string): string[] {
 }
 
 function geoHeadOrTail(name: string, keywords: string[]): boolean {
-  const toks = geoTokens(name);
+  const toks = wordsOf(name);
   if (toks.length === 0) return false;
   if (keywords.includes(toks[0]) || keywords.includes(toks[toks.length - 1])) return true;
   // Fallback: some JDBC drivers (SQLite, MySQL with lower_case_table_names)
   // return column names lowercased — `ShipCountry` → `shipcountry` — which
-  // destroys the camelCase boundary geoTokens relies on.  Single-token result
+  // destroys the camelCase boundary wordsOf relies on.  Single-token result
   // `shipcountry` won't match the keyword list at head/tail even though the
   // name unambiguously means "country".  Substring anchor on full lowercased
   // name recovers these cases.  Still safe against `contact_country_name`
@@ -407,7 +212,8 @@ const PERCENTAGE_SUFFIX_RX = /_(pct|percent|rate|ratio)$/i;
 // here prevent false positives like `isLatitude` firing on a TEXT column
 // called "lat".
 export function isState(col: ColumnSchema): boolean {
-  if (col.semanticHint === "state") return true;
+  // The state of an order ("open", "paid") is no place on a map, and its values say so.
+  if (col.semanticHint) return col.semanticHint === "state";
   return geoHeadOrTail(col.columnName, STATE_KEYWORDS) && !NUMERIC_TYPES.has(normalizeType(col.typeName));
 }
 export function isCountry(col: ColumnSchema): boolean {
@@ -436,35 +242,45 @@ export function isLocation(col: ColumnSchema): boolean {
     || isLatitude(col) || isLongitude(col) || isAddress(col);
 }
 
-/** Name-based temporal heuristic. Last-resort fallback for columns whose JDBC
- *  type was lost in translation — e.g. SQLite stores dates as TEXT, or a
- *  computed SQL alias like `order_month` from `strftime('%Y-%m', OrderDate)`
- *  comes back as VARCHAR.  Matches loosely (no word boundaries) on purpose —
- *  false positives are tolerable (bar vs line is user-flippable); false
- *  negatives lose the temporal default entirely.  Used by both chart-ranking
- *  (palette subtype ranker) and display (result-shape classifier) so the two
- *  classifiers agree on computed-alias temporal detection. */
-export const TEMPORAL_NAME_PATTERN = /date|time|month|year|week|day|quarter|hour/i;
+/** A date by its name, for what a query hands over as text or as a plain number (`order_month`, `created_year`, a date
+ *  SQLite keeps as text). It matches loosely; where the values are at hand they decide (`isTemporalLike`, `isDatePart`). */
+const TEMPORAL_NAME_PATTERN = /date|time|month|year|week|day|quarter|hour/i;
 
 export function isTemporalByName(columnName: string): boolean {
   return TEMPORAL_NAME_PATTERN.test(columnName);
 }
 
-/** Broad "time-axis candidate?" predicate: true for TEMPORAL-typed columns
- *  AND for columns whose NAME matches the temporal regex (`order_month`,
- *  `created_year`, …).  Contrast with `isTemporal` below, which checks JDBC
- *  type only — that one drives icon/formatter dispatch where a VARCHAR must
- *  NOT be formatted as a Date.  Use THIS predicate wherever the question
- *  is "can I treat this column as time for a widget?" — widget-picker,
- *  auto-pick, options-list filters.  Single source of truth: prior local
- *  copies in `row2-auto-pick.ts` and `chart-ranking.ts` drifted from a
- *  fourth inline regex in `TrendConfig.tsx`, which broke D-trend. */
+/** Can this column be a time line? By its type, or by its name where the values do not say otherwise: `updated_by` and
+ *  `candidate` have a "date" in them and hold names. */
 export function isTemporalLike(col: ColumnSchema): boolean {
-  // Extraction columns (day_of_week, month_of_year, hour_of_day, …) are
-  // cyclical categories, not time axes — mirrors the reference isTemporalExtraction guard.
+  // The day of the week and the month of the year come round again: names, not a time line.
   if (/_of_/i.test(col.columnName)) return false;
   return TEMPORAL_TYPES.has(normalizeType(col.typeName))
-      || isTemporalByName(col.columnName);
+      || (isTemporalByName(col.columnName) && !col.semanticHint);
+}
+
+/** The parts of a date a query gives as a plain number, and what they can be. */
+const DATE_PARTS: Record<string, [number, number]> = {
+  year: [1900, 2200], quarter: [1, 4], month: [1, 12], week: [0, 53], day: [0, 366], hour: [0, 24],
+};
+
+/** True for the year, the month or another part of a date, kept as a number: it says when, and is no amount. */
+export function isDatePart(columnName: string, values: number[]): boolean {
+  const range = DATE_PARTS[wordsOf(columnName).pop() ?? ""];
+  return !!range && values.every((v) => Number.isInteger(v) && v >= range[0] && v <= range[1]);
+}
+
+const FLOW_START = ["source", "from", "origin", "start"];
+const FLOW_END = ["target", "to", "destination", "dest", "end"];
+
+/** The two columns that say where something starts and where it goes, when their names say so. */
+export function flowEnds(cols: ColumnSchema[]): [ColumnSchema, ColumnSchema] | null {
+  const named = (words: string[]) => cols.find((c) => {
+    const own = wordsOf(c.columnName);
+    return words.includes(own[0]) || words.includes(own[own.length - 1]);
+  });
+  const [start, end] = [named(FLOW_START), named(FLOW_END)];
+  return start && end && start !== end ? [start, end] : null;
 }
 
 // Web / contact
@@ -565,13 +381,6 @@ export function classifyColumn(
 ): ColumnKind {
   const type = normalizeType(col.typeName);
   if (isIdColumn(col.columnName, table)) return "id";
-  // SINGLE TRUTH: "is this temporal?" has ONE answer — `isTemporalLike`.
-  // Used both here (to set shape.dims[].kind that drives widget-picker
-  // and config-panel option filters) and directly by pickTrendFields /
-  // chart-ranking / row2-auto-pick as a boolean candidate check.  A
-  // prior narrow type-only rule HERE diverged from the broad rule
-  // there, producing the D-trend drift where pickTrendFields said
-  // "temporal" but shape said "category-low" for `order_month:VARCHAR`.
   if (isTemporalLike(col)) return "temporal";
   if (BOOLEAN_TYPES.has(type)) return "boolean";
   if (NUMERIC_TYPES.has(type)) return "measure";

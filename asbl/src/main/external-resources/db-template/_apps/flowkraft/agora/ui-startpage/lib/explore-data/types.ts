@@ -41,7 +41,7 @@ export interface ColumnSchema {
   columnName: string;
   typeName: string;
   isNullable: boolean;
-  /** What the values of a result column say it is (`semanticHintOf`): a `contact` column that holds e-mail addresses.
+  /** What the values of a column say it is (`hintOf`): a `contact` column that holds e-mail addresses.
    *  `isEmail`, `isURL`, `isState` and the others ask it before the name. */
   semanticHint?: SemanticHint;
 }
@@ -51,7 +51,9 @@ export type SemanticHint =
   | "state" | "country" | "city" | "zip_code"
   | "latitude" | "longitude"
   | "currency" | "percentage"
-  | "json";
+  | "json"
+  /** The name promises a place or a date, and the values are neither: the `state` of an order. */
+  | "text";
 
 export interface ConnectionInfo {
   connectionCode: string;

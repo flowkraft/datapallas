@@ -1,5 +1,4 @@
-// Axis-assignment scenarios — tests for pickDefaultAxes(), splitDimsAndMeasures(),
-// and canReuseAxisPicks().
+// Axis-assignment scenarios — tests for pickDefaultAxes() and splitDimsAndMeasures().
 //
 // These functions decide which columns land on X, Y, and series-split when a
 // chart widget is first configured. The cascade mirrors the logic in
@@ -9,7 +8,6 @@
 import {
   pickDefaultAxes,
   splitDimsAndMeasures,
-  canReuseAxisPicks,
   MAX_SERIES,
 } from "@/lib/explore-data/smart-defaults";
 
@@ -318,29 +316,5 @@ describe("pickDefaultAxes — scatter: xFields and yFields are BOTH from measure
     const result = pickDefaultAxes([], [price, stock], "scatter");
     expect(result.xFields).toEqual(["UnitPrice"]);
     expect(result.yFields).toEqual(["UnitsInStock"]);
-  });
-});
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// canReuseAxisPicks
-// ═══════════════════════════════════════════════════════════════════════════════
-
-describe("canReuseAxisPicks — keep user's previous picks when columns still exist", () => {
-  const currentColumns = ordersSchema.columns;
-
-  it("All previous fields present in current schema → true (keep user picks)", () => {
-    expect(canReuseAxisPicks(["OrderDate", "Freight"], currentColumns)).toBe(true);
-  });
-
-  it("One field missing from current schema → false (re-auto-pick)", () => {
-    expect(canReuseAxisPicks(["OrderDate", "NonExistentColumn"], currentColumns)).toBe(false);
-  });
-
-  it("Empty previous array → false (nothing to reuse)", () => {
-    expect(canReuseAxisPicks([], currentColumns)).toBe(false);
-  });
-
-  it("Undefined previous → false (first time, no picks yet)", () => {
-    expect(canReuseAxisPicks(undefined, currentColumns)).toBe(false);
   });
 });

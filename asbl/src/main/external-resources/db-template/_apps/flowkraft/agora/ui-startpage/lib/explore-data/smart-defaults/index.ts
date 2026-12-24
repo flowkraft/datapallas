@@ -1,15 +1,5 @@
-// Smart defaults — barrel file. Re-exports every public function so consumers
-// can import from the folder root:
-//   import { autoSummarize, defaultDisplay } from "@/lib/explore-data/smart-defaults"
-//
-// ─── SINGLE TRUTH — read before adding a local classifier/auto-pick ────────
-// Every "is this column X?" question has ONE authoritative predicate, exported
-// from `./classification`.  Shape-building, widget-picker, config-panel option
-// filters, chart-ranking — all compose the same predicate.  Do NOT inline a
-// regex, copy a rule, or write a near-duplicate "just for this component".
-// If a rule needs changing, change the predicate in classification.ts.  See
-// the full rationale + historical breakage list at the top of classification.ts.
-// ───────────────────────────────────────────────────────────────────────────
+// What the Canvas can tell from the data alone, gathered in one place to import from. "Is this column a country?" and the
+// like have one answer, in `./classification`; what a widget can be shown as, in `./what-fits`.
 
 export {
   // Kinds + constants
@@ -36,7 +26,8 @@ export {
   isLocation,
   isTemporalByName,
   isTemporalLike,
-  TEMPORAL_NAME_PATTERN,
+  isDatePart,
+  flowEnds,
   isEmail,
   isURL,
   isImageURL,
@@ -70,7 +61,7 @@ export {
   probeCardinality,
   probeDateRange,
   probeNumericRange,
-  semanticHintOf,
+  hintOf,
 } from "./probes";
 
 export {
@@ -79,64 +70,37 @@ export {
   colorForDataset,
   clipTopN,
   sortBarsDesc,
-  shouldShowLegend,
 } from "./rendering";
 
 export {
-  autoSummarize,
-  autoPickMeasure,
+  firstQuestion,
   autoSlicerField,
   autoPivotLayout,
   MAX_PIVOT_CELLS,
-  suggestRenderModeForCube,
   type PivotLayout,
 } from "./auto-pick";
-
-export {
-  type SummarizeShape,
-  type DisplayDecision,
-  defaultDisplay,
-  shapeFromResult,
-  enforceChartTypeLimits,
-} from "./display";
-
-export {
-  type ChartSensibility,
-  isSensibleChartSubtype,
-} from "./chart-sensibility";
-
-export {
-  type ChartRankingHints,
-  rankChartSubtypes,
-} from "./chart-ranking";
 
 export {
   type AxisAssignment,
   type AxisAssignmentHints,
   MAX_SERIES,
   pickDefaultAxes,
-  canReuseAxisPicks,
   splitDimsAndMeasures,
 } from "./axis-assignment";
 
 export {
+  bestChart,
+  bestType,
+  CHART_KINDS,
+  chartTypeOf,
+  type ChartKind,
+  DATA_TYPES,
+  datesOf,
+  endsOf,
+  type Misfit,
+  misfitOf,
+  needsQuestion,
   SANKEY_MAX_TARGET_CARDINALITY,
-  type Row2Hints,
-  type MapDefaults,
-  pickSankeyFields,
-  pickGaugeField,
-  pickTrendFields,
-  pickProgressField,
-  pickDetailDefaults,
-  pickMapDefaults,
-  pickProgressGoal,
-} from "./row2-auto-pick";
-
-export {
-  type WidgetSensibility,
-  type SensibilityHints,
-  type SensibilityGroups,
-  isSensibleWidget,
-  groupWidgetsByShape,
-  groupWidgetsBySensibility,
-} from "./widget-sensibility";
+  whatChartLacks,
+  whatItLacks,
+} from "./what-fits";

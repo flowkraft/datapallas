@@ -110,19 +110,6 @@ export function pickDefaultAxes(
   return { xFields, yFields };
 }
 
-/**
- * Return true iff the previously-set fields are all still present in the
- * current schema. When true, keep the user's picks; when false, re-auto-pick.
- */
-export function canReuseAxisPicks(
-  previous: string[] | undefined,
-  currentColumns: ColumnSchema[],
-): boolean {
-  if (!previous || previous.length === 0) return false;
-  const names = new Set(currentColumns.map((c) => c.columnName));
-  return previous.every((p) => names.has(p));
-}
-
 /** Convenience: compute dims + measures from the full column list. Mirrors
  *  the `getFieldKind` split used elsewhere in the codebase.
  *

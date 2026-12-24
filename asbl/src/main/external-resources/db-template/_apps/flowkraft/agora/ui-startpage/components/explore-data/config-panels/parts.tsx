@@ -203,21 +203,22 @@ export interface Choice {
   value: string;
   label: string;
   Icon: ComponentType<{ className?: string }>;
-  /** What this choice needs and the data has not: "Needs a date and a number". It is shown, and cannot be picked. */
+  /** What this choice needs and the data has not: "a date and a number". It is shown, and cannot be picked. */
   needs?: string;
   /** The one that fits the data best. */
   best?: boolean;
 }
 
-/** A grid of pictures to choose from. The line under it is always there, so nothing jumps when it speaks. */
+/** A grid of pictures to choose from. The line under it is always there, so nothing jumps when it speaks: of the choice
+ *  that is pointed at, else of the one that is picked and does not fit. */
 export function ChoiceGrid({ id, label, value, choices, columns, onPick }: {
   /** The start of each button's id: `<id>-<value>`. */
   id: string; label: string; value: string; choices: Choice[]; columns: 4 | 5; onPick: (value: string) => void;
 }) {
   const [asked, setAsked] = useState("");
   const line = useId();
-  const at = choices.find((c) => c.value === asked);
-  const says = at?.needs ? `${at.label}: ${at.needs}` : at?.best ? `${at.label}: fits this data best` : "";
+  const at = choices.find((c) => c.value === (asked || value));
+  const says = at?.needs ? `${at.label} needs ${at.needs}` : asked && at?.best ? `${at.label} fits this data best` : "";
   return (
     <div role="group" aria-label={label}>
       <div className={`grid gap-0.5 ${columns === 5 ? "grid-cols-5" : "grid-cols-4"}`} onMouseLeave={() => setAsked("")}>
@@ -237,7 +238,7 @@ export function ChoiceGrid({ id, label, value, choices, columns, onPick }: {
               {best && <span aria-hidden="true" className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-amber-500" />}
               <Icon className="h-4 w-4" />
               {name}
-              {(needs || best) && <span id={`${line}-${v}`} className="sr-only">{needs ?? "Fits this data best"}</span>}
+              {(needs || best) && <span id={`${line}-${v}`} className="sr-only">{needs ? ` needs ${needs}` : " fits this data best"}</span>}
             </button>
           );
         })}

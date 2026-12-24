@@ -1,103 +1,47 @@
-// Auto-pick helpers — pick a sensible Summarize, measure, pivot layout, filter
-// slicer field, or cube render mode from a raw table + cardinality hints.
+// What a widget starts with, picked from its data: a first question, the layout of a pivot, the column of a slicer.
 
-import type { ColumnSchema, TableSchema } from "../types";
+import type { TableSchema } from "../types";
 import type { VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
-import {
-  classifyColumn,
-  isIdColumn,
-  normalizeType,
-  BOOLEAN_TYPES,
-  NUMERIC_TYPES,
-  TEMPORAL_TYPES,
-  TEXT_FREE_TYPES,
-  CATEGORY_LOW_MAX,
-  type CardinalityMap,
-} from "./classification";
+import type { WidgetFacts } from "../widget-data";
+import { classifyColumn, flowEnds, isCountry, isIdColumn, isState, CATEGORY_LOW_MAX, type CardinalityMap } from "./classification";
+import { datesOf, endsOf, groupable, type ChartKind } from "./what-fits";
 import { probeCardinality, probeDateRange } from "./probes";
 import { refForQuery } from "../table-ref";
 import { guessTimeBucket } from "./buckets";
 
 /**
- * A sensible way to summarize a question that only lists the rows of a table: the same question, grouped.
- *
- * Signature is async because it probes cardinality (to split low/high
- * category) and the date range of the chosen temporal column (to pick
- * the right time bucket). Falls back to sensible defaults when probes
- * fail or return nothing.
- *
- * Heuristics:
- *   1. If table has a temporal column → COUNT(*) grouped by that column,
- *      with `groupByBuckets[col]` set to the best bucket for the data range.
- *   2. Else pick the LOWEST-cardinality non-ID, non-text-free categorical
- *      → COUNT(*) grouped by it. Use cardinality; prefer smaller.
- *   3. Else → COUNT(*) with no grouping (widget will nudge to Value).
+ * A first question for a widget that still lists the rows of a table: how many there are, by what its type needs to group by
+ * (`needsQuestion`, and `whatItLacks` is null, so the columns are there). A date is grouped by the step that suits how far it
+ * reaches, and of the names those with the fewest different values are taken. A combo chart gets a second number to draw.
  */
-export async function autoSummarize(
-  connectionId: string,
-  query: VisualQuery,
-  table: TableSchema,
+export async function firstQuestion(
+  type: WidgetType, connectionId: string, query: VisualQuery, facts: WidgetFacts, chartType?: ChartKind,
 ): Promise<VisualQuery> {
-  const columns = table.columns;
-  const base: VisualQuery = { ...query, summarize: [{ aggregation: "count", field: "*" }], groupBy: [], sort: [] };
+  const count = { aggregation: "count", field: "*" };
+  const second = type === "chart" && chartType === "combo" ? [{ aggregation: "sum", field: facts.numbers[0].columnName }] : [];
+  const base: VisualQuery = { ...query, summarize: [count, ...second], groupBy: [], sort: [] };
+  if (type === "value" || type === "gauge" || type === "progress") return base;
 
-  const temporal = columns.find((c) => classifyColumn(c, table) === "temporal");
-  if (temporal) {
-    const range = await probeDateRange(connectionId, refForQuery(query), temporal.columnName);
-    const bucket = range ? guessTimeBucket(range.min, range.max) : "month";
-    base.groupBy = [temporal.columnName];
-    base.groupByBuckets = { [temporal.columnName]: bucket };
-    base.sort = [{ column: temporal.columnName, direction: "ASC" }];
-    return base;
+  if (type === "map") return { ...base, groupBy: [(facts.columns.find(isState) ?? facts.columns.find(isCountry))!.columnName] };
+
+  const date = type === "sankey" ? undefined : datesOf(facts)[0];
+  if (date) {
+    const range = await probeDateRange(connectionId, refForQuery(query), date);
+    return {
+      ...base, groupBy: [date], groupByBuckets: { [date]: range ? guessTimeBucket(range.min, range.max) : "month" },
+      sort: [{ column: date, direction: "ASC" }],
+    };
   }
 
-  const candidates = columns.filter((c) => {
-    const type = normalizeType(c.typeName);
-    if (isIdColumn(c.columnName, table)) return false;
-    if (TEXT_FREE_TYPES.has(type)) return false;
-    if (NUMERIC_TYPES.has(type)) return false;
-    if (TEMPORAL_TYPES.has(type)) return false;
-    if (BOOLEAN_TYPES.has(type)) return true;
-    return true; // string-like
-  });
-
-  if (candidates.length > 0) {
-    const cardinality = await probeCardinality(
-      connectionId,
-      refForQuery(query),
-      candidates.map((c) => c.columnName),
-    );
-
-    const ranked = [...candidates].sort((a, b) => {
-      const av = cardinality[a.columnName] || Number.MAX_SAFE_INTEGER;
-      const bv = cardinality[b.columnName] || Number.MAX_SAFE_INTEGER;
-      return av - bv;
-    });
-
-    const picked = ranked.find((c) => {
-      const n = cardinality[c.columnName];
-      return !n || n < CATEGORY_LOW_MAX;
-    });
-
-    if (picked) {
-      base.groupBy = [picked.columnName];
-      return base;
-    }
+  const names = (type === "sankey" ? endsOf(facts) : groupable(facts)).map((c) => c.columnName);
+  const isFlow = type === "sankey" && flowEnds(facts.dims) !== null;
+  if (!isFlow) {
+    const different = await probeCardinality(connectionId, refForQuery(query), names);
+    // A column with one value in all its rows tells nothing apart, and neither does one that could not be counted.
+    const rank = (n: string) => (different[n] > 1 ? different[n] : Number.MAX_SAFE_INTEGER);
+    names.sort((a, b) => rank(a) - rank(b));
   }
-
-  return base;
-}
-
-export function autoPickMeasure(
-  columns: ColumnSchema[],
-  table?: TableSchema,
-  excludeColumn?: string,
-): ColumnSchema | null {
-  for (const col of columns) {
-    if (col.columnName === excludeColumn) continue;
-    if (classifyColumn(col, table) === "measure") return col;
-  }
-  return null;
+  return { ...base, groupBy: names.slice(0, type === "sankey" ? 2 : 1) };
 }
 
 /**
@@ -155,8 +99,8 @@ export function autoPivotLayout(
   // "year" INTEGER with 5 distinct values makes a much better pivot column
   // header than a genuine measure. Treat year/quarter integers as breakout
   // dimensions rather than aggregation fields.
-  const dims = table.columns
-    .map((c) => ({ col: c, kind: classifyColumn(c, table, cardinality) }))
+  const classified = table.columns.map((c) => ({ col: c, kind: classifyColumn(c, table, cardinality) }));
+  const few = classified
     .filter((x) =>
       x.kind === "category-low" || x.kind === "boolean" || x.kind === "temporal" ||
       (x.kind === "measure" &&
@@ -164,7 +108,9 @@ export function autoPivotLayout(
         cardinality !== undefined &&
         typeof cardinality[x.col.columnName] === "number" &&
         cardinality[x.col.columnName] < CATEGORY_LOW_MAX),
-    )
+    );
+  // A long list of names is better than nothing to group by.
+  const dims = (few.length > 0 ? few : classified.filter((x) => x.kind === "category-high").slice(0, 1))
     .sort((a, b) => {
       const av = cardinality?.[a.col.columnName] ?? Number.MAX_SAFE_INTEGER;
       const bv = cardinality?.[b.col.columnName] ?? Number.MAX_SAFE_INTEGER;
@@ -217,23 +163,4 @@ export function autoPivotLayout(
   while (cells() > MAX_PIVOT_CELLS && layout.cols.length > 1) layout.cols.pop();
 
   return layout;
-}
-
-/**
- * Given current cube selections, pick the best render mode:
- *   0 dims               → value
- *   ≥2 dims              → pivot
- *   otherwise            → chart
- */
-export function suggestRenderModeForCube(
-  selectedDimensions: string[],
-  selectedMeasures: string[],
-): WidgetType {
-  const dimCount = selectedDimensions.length;
-  const measureCount = selectedMeasures.length;
-
-  if (dimCount === 0 && measureCount >= 1) return "value";
-  if (dimCount === 0) return "value";
-  if (dimCount >= 2) return "pivot";
-  return "chart";
 }

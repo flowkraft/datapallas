@@ -1,7 +1,8 @@
-import type { WidgetType } from "@/lib/stores/canvas-store";
+import type { DataSource, WidgetType } from "@/lib/stores/canvas-store";
 import type { TurnHooks } from "../hub-window/chatSessions";
-import type { ColumnSchema } from "./types";
-import { whatIsMissing } from "./widget-settings";
+import type { ColumnSchema, QueryResult } from "./types";
+import { factsOf, type DataShape } from "./widget-data";
+import { problemOf } from "./widget-settings";
 
 /*
  * A canvas of /explore-data as a door to Athena: the Agora window's chat box on a canvas page. What the "looking at" block says of the
@@ -17,8 +18,9 @@ type WidgetLike = {
   id: string; type: string;
   gridPosition?: { x: number; y: number };
   displayConfig?: Record<string, unknown> | null;
-  /** The columns of its result. */
+  /** The columns of its result, and what each one is. */
   columns?: ColumnSchema[] | null;
+  shape?: DataShape | null;
   dataSource?: { mode?: string; visualQuery?: { kind?: string; table?: string; tableSchema?: string; cubeId?: string } } | null;
 };
 /** A widget's query answer as the canvas store keeps it (queryResults): what the widget shows now; `ms`, how long the answer took. */
@@ -66,7 +68,8 @@ const shownBy = (w: WidgetLike, r?: ResultLike) => {
   const t = took(r.ms);
   if (r.error) return `error${t ? ` after ${t}` : ""}: ${clip(r.error.replace(/\s+/g, " ").trim(), MAX_ERROR)}`;
   if (!r.result) return "";
-  const whyNot = r.result.data.length > 0 ? whatIsMissing(w.type as WidgetType, w.displayConfig ?? {}, w.columns ?? null) : null;
+  const facts = factsOf({ columns: w.columns ?? null, shape: w.shape ?? null, dataSource: w.dataSource as DataSource }, r.result as QueryResult);
+  const whyNot = r.result.data.length > 0 ? problemOf(w.type as WidgetType, w.displayConfig ?? {}, facts)?.says : undefined;
   return `${plural(r.result.totalRows ?? r.result.data?.length ?? 0, "row")}${t ? ` in ${t}` : ""}${whyNot ? `; it draws nothing and says: ${clip(whyNot, MAX_ERROR)}` : ""}`;
 };
 /** The filters as the bar holds them now, without their values: at the saved default, changed on screen, or empty. */

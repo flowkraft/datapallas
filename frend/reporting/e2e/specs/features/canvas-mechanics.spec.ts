@@ -84,6 +84,7 @@ import {
   setVisualLimit,
   setWidgetDsl,
   switchToWidget,
+  visualizeAs,
   waitForWidgetData,
 } from '../../helpers/explore-data-test-helper';
 import {
@@ -1834,14 +1835,11 @@ test.describe('Canvas mechanics', () => {
         expect(p.cells[`${status}::`], `${status} orders`).toBe(n);
       }
       expect(cSumCells(p), 'the cells add up to every order').toBe(C_TRUTHS.ORDERS);
-      // − one dimension and one measure is a chart's job: the nudge is offered (and is tested last).
-      await expect(page.locator(`[id="btnConvertPivotToChart-${id}"]`)).toBeVisible();
 
       // + Columns = channel: still every order, now in four columns.
       await cDragPivotField(page, 'channel', 'cols');
       p = await cWaitPivot(pivot, (x) => cSame(x.colKeys, C_TRUTHS.CHANNELS), 'a column per channel');
       expect(cSumCells(p), 'the cells still add up to every order').toBe(C_TRUTHS.ORDERS);
-      await expect(page.locator(`[id="btnConvertPivotToChart-${id}"]`), 'two dimensions are a pivot, no nudge').toHaveCount(0);
 
       // + the aggregation: Average x Count = Sum, cell by cell.
       const counts = p.cells;
@@ -1866,10 +1864,9 @@ test.describe('Canvas mechanics', () => {
       await page.locator('[id="btnRemovePivotField-channel"]').click();
       await expect(page.locator('[id="btnDragPivotSource-channel"]')).toBeVisible();
 
-      // + Convert to Chart: one dimension + one measure offers it, and it turns the widget into a chart.
-      await expect(page.locator(`[id="btnConvertPivotToChart-${id}"]`)).toBeVisible();
-      await page.locator(`[id="btnConvertPivotToChart-${id}"]`).click();
-      await cWaitChart(page, id, () => true, 'the widget is a chart after Convert to Chart');
+      // + shown as a chart instead, the same rows are a chart.
+      await switchToWidget(page, 'chart');
+      await cWaitChart(page, id, () => true, 'the widget is a chart');
       expect(await page.locator(`[id="widgetViz-${id}"]`).evaluate((el) => el.tagName), 'and no pivot is left: it draws a chart')
         .toBe('RB-CHART');
 
@@ -1947,7 +1944,7 @@ test.describe('Canvas mechanics', () => {
       await cWaitChart(page, barId, (s) => s.labels.length === C_TRUTHS.TOP_N, 'Show top 20 clips again');
       await expect(page.locator(`[id="btnChartShowAll-${barId}"]`)).toBeVisible();
 
-      // + a table with no aggregation offers "Auto-summarize this data", and it adds a COUNT.
+      // + a table with nothing summarized asks a first question for the person, and it counts the rows.
       await addTableToCanvas(page, 'dash_demo.orders');
       await switchToWidget(page, 'chart');
       const autoId = await getLastWidgetId(page);
@@ -1961,13 +1958,15 @@ test.describe('Canvas mechanics', () => {
         }, { message: 'the stored query now counts', timeout: 30_000, intervals: [1_000] })
         .toBe(true);
 
-      // + "Show as Number instead" turns the widget into a Number.
+      // + a chart of one number is no chart: the widget says what it needs, and one click shows it as a value.
       await addTableToCanvas(page, 'dash_demo.customers');
       await switchToWidget(page, 'chart');
       const numId = await getLastWidgetId(page);
-      await page.locator(`[id="btnShowAsValue-${numId}"]`).click();
+      await runSqlQuery(page, 'SELECT COUNT(*) AS customers FROM dash_demo.customers');
+      await expect(page.locator(`[id="widgetNeeds-${numId}"]`)).toBeVisible({ timeout: 15_000 });
+      await page.locator(`[id="btnShowAs-${numId}"]`).click();
       await expect
-        .poll(async () => (await cStoredWidget(page, canvasId, numId))?.type, { message: 'the widget is a number', timeout: 30_000, intervals: [1_000] })
+        .poll(async () => (await cStoredWidget(page, canvasId, numId))?.type, { message: 'the widget is a value', timeout: 30_000, intervals: [1_000] })
         .toBe('value');
 
       // − a pie over more than 5 slices is not drawn as a pie unless the type was picked; picked, it stays.
@@ -2191,19 +2190,14 @@ test('(canvas mechanics) M15 Visualize as', async () => {
       .poll(async () => (await dStoredWidgets(page, canvasId))[0]?.type, { timeout: 20_000 })
       .not.toBe('tabulator');
 
-    // + #btnMoreWidgets opens #moreWidgetsGrid (and closes it again).
-    await expect(page.locator('#btnMoreWidgets')).toBeVisible();
-    const openBefore = await page.locator('#moreWidgetsGrid').isVisible();
-    await page.locator('#btnMoreWidgets').click();
-    await expect(page.locator('#moreWidgetsGrid'))[openBefore ? 'toBeHidden' : 'toBeVisible']();
-    await page.locator('#btnMoreWidgets').click();
-    await expect(page.locator('#moreWidgetsGrid'))[openBefore ? 'toBeVisible' : 'toBeHidden']();
+    // + every type is there; those the data does not fit are disabled and say what they need.
+    const offered = await visualizeAs(page);
+    expect(offered.fits).toEqual(['tabulator', 'chart', 'pivot', 'detail']);
+    await expect(page.locator('#btnVisualizeAs-trend')).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.locator('#btnVisualizeAs-trend')).toContainText('needs a date');
 
-    // + #sparklesBadge sits on exactly one button of the Visualize as buttons.
-    await expect(page.locator('#sparklesBadge')).toHaveCount(1);
-    const bestFit = (await dStoredWidgets(page, canvasId))[0]?.type;
-    await expect(page.locator(`[id="btnVisualizeAs-${bestFit}"] #sparklesBadge`), 'on the best fit, the type the widget moved to')
-      .toHaveCount(1);
+    // + exactly one is marked as the best: the type the widget moved to.
+    expect(offered.best).toEqual([(await dStoredWidgets(page, canvasId))[0]?.type]);
 
     // + after a manual pick the type is pinned: running the query again does not switch it.
     await switchToWidget(page, 'tabulator');
@@ -3876,9 +3870,9 @@ test('(canvas mechanics) M50 value widget auto-summarize', async () => {
     // + a value widget on a table with nothing summarized asks for a metric; one click counts the rows.
     const id = await eNewVisualWidget(page, 'orders');
     await switchToWidget(page, 'value');
-    await expect(page.locator('#btnAutoSummarize'), 'the widget asks for a metric').toBeVisible();
-    await page.locator('#btnAutoSummarize').click();
-    await expect(page.locator('#btnAutoSummarize'), 'the prompt is gone').toHaveCount(0);
+    await expect(page.locator(`[id="btnAutoSummarize-${id}"]`), 'the widget asks for a metric').toBeVisible();
+    await page.locator(`[id="btnAutoSummarize-${id}"]`).click();
+    await expect(page.locator(`[id="btnAutoSummarize-${id}"]`), 'the prompt is gone').toHaveCount(0);
     await g4ScalarIs(page, id, orders.length, 'the row count of the orders is shown');
     await expect(page.locator('#selectAggFunc-0'), 'the metric is now an aggregation of the query').toHaveValue('COUNT');
 
@@ -3887,7 +3881,7 @@ test('(canvas mechanics) M50 value widget auto-summarize', async () => {
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await switchToWidget(page, 'value');
     await g4ScalarIs(page, summed, orders.length, 'the chosen aggregation is shown');
-    await expect(page.locator('#btnAutoSummarize')).toHaveCount(0);
+    await expect(page.locator(`[id="btnAutoSummarize-${summed}"]`)).toHaveCount(0);
   });
 });
 

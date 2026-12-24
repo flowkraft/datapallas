@@ -3,7 +3,7 @@
 // these functions return, and nothing else decides any of it.
 import type { DataSource, VisualQuery, Widget, WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
 import type { QueryResult, TableSchema } from "./types";
-import { pickWidget } from "./smart-defaults/widget-picker";
+import { bestType } from "./smart-defaults";
 import { factsOf, isAggregated, readTable, readWidgetData, visualQueryOf } from "./widget-data";
 import {
   changesOwnSettings, columnsNotInData, drawsData, ownSettings, settingsForType, settle, withoutColumns, withPersonsChanges,
@@ -67,7 +67,7 @@ export function settled(widget: Widget, result: QueryResult | null, table: Table
   const facts = factsOf(next, result);
   if (!facts) return next;
   if (result?.data?.length && !next.displayConfig.userPicked && drawsData(next.type)) {
-    next = ofType(next, pickWidget(facts.shape, { rowCount: facts.rowCount, isAggregated: facts.isAggregated }).best);
+    next = ofType(next, bestType(facts));
   }
   return { ...next, displayConfig: settle(next.type, next.displayConfig, facts, widget.columns) };
 }

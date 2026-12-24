@@ -1,5 +1,6 @@
 "use client";
 
+import type { ComponentType } from "react";
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 
 // ── Heroicon wrapper components used in CHART_TYPES array ────────────────────
@@ -37,7 +38,8 @@ const _BarChart2 = ({ className }: { className?: string }) => (
   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M3 4.125C3 3.504 3.504 3 4.125 3h2.25c.621 0 1.125.504 1.125 1.125v17.25c0 .621-.504 1.125-1.125 1.125h-2.25A1.125 1.125 0 0 1 3 21.375V4.125ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v12.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 13.125c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v8.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125v-8.25Z" /></svg>
 );
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
-import { isSensibleChartSubtype, rankChartSubtypes } from "@/lib/explore-data/smart-defaults";
+import { hasSettings } from "@/lib/explore-data/widget-settings";
+import { bestChart, whatChartLacks, type ChartKind } from "@/lib/explore-data/smart-defaults";
 import {
   ButtonsSetting, ChoiceGrid, ColumnSetting, ListSetting, MoreOptions, NumberSetting, SwatchesSetting, SwitchSetting, TextSetting,
 } from "./parts";
@@ -64,7 +66,7 @@ export const PALETTES = [
   { id: "mono",    label: "Mono",    colors: ["#1a1a1a","#555","#888","#aaa","#ccc"] },
 ] as const;
 
-export const CHART_TYPES = [
+const CHART_TYPES: { type: ChartKind; icon: ComponentType<{ className?: string }>; label: string }[] = [
   { type: "bar",       icon: _BarChart3,            label: "Bar" },
   { type: "row",       icon: _AlignStartHorizontal, label: "Row" },
   { type: "line",      icon: _TrendingUp,           label: "Line" },
@@ -456,24 +458,21 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
     write((id !== "default" ? { ...rest, palette: id } : rest) as ChartDslOptions);
   };
 
-  const best = rankChartSubtypes(facts.dims, facts.numbers, facts)[0];
-  const choices = CHART_TYPES.map(({ type, icon, label }) => {
-    const { sensible, reason } = isSensibleChartSubtype(type, facts.dims, facts.numbers, facts.rowCount);
-    return { value: type, label, Icon: icon, needs: sensible ? undefined : reason, best: type === best };
-  });
+  const best = bestChart(facts);
+  const choices = CHART_TYPES.map(({ type, icon, label }) => ({
+    value: type, label, Icon: icon, needs: whatChartLacks(type, facts) ?? undefined, best: type === best,
+  }));
+
+  // A bar chart turned into a row chart keeps its axis bounds, now on x (`moveAxisBounds`).
+  const grid = (
+    <ChoiceGrid id="btnChartType" label="Chart type" value={chartType} choices={choices} columns={4}
+      onPick={(type) => write(moveAxisBounds({ ...map, type }, valueAxisOf(chartType), valueAxisOf(type)))} />
+  );
+  if (!hasSettings("chart", config, facts)) return <div id="configPanel-chart">{grid}</div>;
 
   return (
     <div id="configPanel-chart" className="space-y-1.5">
-      {/* A bar chart turned into a row chart keeps its axis bounds, now on x (`moveAxisBounds`). */}
-      <ChoiceGrid id="btnChartType" label="Chart type" value={chartType} choices={choices} columns={4}
-        onPick={(type) => write(moveAxisBounds({ ...map, type }, valueAxisOf(chartType), valueAxisOf(type)))} />
-
-      {chartType === "boxplot" && (
-        <p className="text-[11px] text-base-content/60">
-          A box is worked out from many rows: leave Summarize empty in the Data tab.
-        </p>
-      )}
-
+      {grid}
       <ColumnSetting id="selectChartXAxis-0" label="X axis" value={x} onChange={setX}
         columns={isPoints ? facts.numbers.filter((c) => c.columnName === x || !yFields.includes(c.columnName)) : facts.dims}
         others={isPoints ? [] : facts.numbers.filter((c) => c.columnName === x || !yFields.includes(c.columnName))} />

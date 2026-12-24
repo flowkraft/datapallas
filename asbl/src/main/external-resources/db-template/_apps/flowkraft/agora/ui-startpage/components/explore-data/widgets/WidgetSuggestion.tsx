@@ -4,13 +4,11 @@ import { useState, type ReactNode } from "react";
 import { IconSparkles as Sparkles } from "@/components/shared/Icons";
 
 /** What a widget offers to do by itself when nobody said yet what it should show: one sentence and one button. */
-export function WidgetSuggestion({ title, button, buttonId, onAccept, children, below }: {
+export function WidgetSuggestion({ title, button, buttonId, onAccept, children }: {
   title: string; button: string; buttonId: string;
   /** What the button does. What it throws is said under it. */
   onAccept: () => void | Promise<void>;
   children: ReactNode;
-  /** Something smaller to do instead. */
-  below?: ReactNode;
 }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -41,7 +39,6 @@ export function WidgetSuggestion({ title, button, buttonId, onAccept, children, 
           {busy ? "One moment…" : button}
         </button>
         {problem && <p role="status" className="mt-2 text-[11px] text-error">{problem}</p>}
-        {below}
       </div>
     </div>
   );

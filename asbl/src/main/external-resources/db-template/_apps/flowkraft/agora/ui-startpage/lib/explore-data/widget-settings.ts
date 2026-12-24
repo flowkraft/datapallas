@@ -4,7 +4,7 @@
 //
 // A setting picked from the data has a mark beside it (`_auto_<part>: true`) and is picked again whenever the data changes.
 // A setting without the mark is the person's, and stays. When it names a column the data no longer has, the one new column
-// that can take its place does; when there is none, or several, the name stays and the widget asks (`whatIsMissing`).
+// that can take its place does; when there is none, or several, the name stays and the widget asks (`problemOf`).
 //
 // Pure: no React, no store. The same data and the same picks always give the same settings, so selecting another type and
 // coming back, undo and a page reload all end where they should.
@@ -12,8 +12,8 @@ import type { WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store"
 import type { ColumnSchema } from "./types";
 import type { WidgetFacts } from "./widget-data";
 import {
-  autoPivotLayout, isCountry, isIdColumn, isLatitude, isLongitude, isState, pickDefaultAxes, rankChartSubtypes,
-  SANKEY_MAX_TARGET_CARDINALITY,
+  autoPivotLayout, bestChart, datesOf, endsOf, isCountry, isIdColumn, isLatitude, isLongitude, isState, misfitOf, needsQuestion,
+  pickDefaultAxes, SANKEY_MAX_TARGET_CARDINALITY, whatItLacks, type Misfit,
 } from "./smart-defaults";
 import { pickColumnFormat } from "./type-formatters";
 
@@ -196,21 +196,20 @@ const settleProgress: Settle = (config, facts, picker) => {
 };
 
 const settleTrend: Settle = (config, facts, picker) => {
-  const dates = facts.shape.dims.filter((d) => d.kind === "temporal").map((d) => d.name);
-  const date = picker.pick(personsOwn(config, "dateField"), dates);
+  const date = picker.pick(personsOwn(config, "dateField"), datesOf(facts));
   write(config, "dateField", date.value, date.fromData);
   settleNumber(config, facts, picker);
   settleFormat(config, true);
 };
 
 const settleSankey: Settle = (config, facts, picker) => {
-  const count = (c: ColumnSchema) => facts.cardinality[c.columnName] ?? 0;
-  // The few-valued column first: it reads best on the left. A column with too many values cannot be the right side.
-  const ends = facts.dims.filter((c) => !isIdColumn(c.columnName)).sort((a, b) => count(a) - count(b));
+  const ends = endsOf(facts);
+  // A column with too many values cannot be the right side.
+  const few = ends.filter((c) => (facts.cardinality[c.columnName] ?? 0) <= SANKEY_MAX_TARGET_CARDINALITY);
   const ownTarget = personsOwn(config, "targetField");
   const source = picker.pick(personsOwn(config, "sourceField"), namesOf(ends), { taken: [ownTarget] });
   write(config, "sourceField", source.value, source.fromData);
-  const target = picker.pick(ownTarget, namesOf(ends.filter((c) => count(c) <= SANKEY_MAX_TARGET_CARDINALITY)), { taken: [source.value] });
+  const target = picker.pick(ownTarget, namesOf(few), { taken: [source.value] });
   write(config, "targetField", target.value, target.fromData);
   settleNumber(config, facts, picker);
 };
@@ -222,7 +221,8 @@ const settleMap: Settle = (config, facts, picker) => {
   };
   const [state, country, lat, lon] = [isState, isCountry, isLatitude, isLongitude].map((is) => facts.columns.find(is)?.columnName);
   const isPair = lat !== undefined && lon !== undefined;
-  const type = own("mapType") ?? (state ?? country ? "region" : isPair ? "pin" : undefined);
+  // A latitude and a longitude say more than the country they are in.
+  const type = own("mapType") ?? (isPair ? "pin" : state ?? country ? "region" : undefined);
   write(config, "mapType", type, own("mapType") === undefined);
 
   const isRegion = type === "region";
@@ -263,7 +263,7 @@ const settleChart: Settle = (config, facts, picker) => {
   const numbers = namesOf(facts.numbers);
 
   const ownType = personsOwn(config, "chartType") as string | undefined;
-  const type = ownType ?? rankChartSubtypes(facts.dims, facts.numbers, facts)[0];
+  const type = ownType ?? bestChart(facts);
   dsl.type = type;
   mark(config, "chartType", ownType === undefined);
 
@@ -350,8 +350,8 @@ const settlePivot: Settle = (config, facts, picker) => {
   // Emptied by hand it stays empty, and the widget offers to lay it out. Emptied by the data it is laid out again.
   const fromData = !own || (lost.length > 0 && rows.length + cols.length + values.length === 0);
   if (fromData) {
-    ({ rows, cols, values } = autoPivotLayout(
-      { tableName: "", tableType: "TABLE", columns: facts.columns, primaryKeyColumns: [] }, facts.cardinality));
+    const columns = facts.columns.filter((c) => facts.dims.includes(c) || facts.numbers.includes(c));
+    ({ rows, cols, values } = autoPivotLayout({ tableName: "", tableType: "TABLE", columns, primaryKeyColumns: [] }, facts.cardinality));
   }
   Object.assign(dsl, { rows, cols, values });
   mark(config, "pivotLayout", fromData);
@@ -491,7 +491,7 @@ function without(dsl: Dsl, key: string): Dsl {
 
 // ── What a widget has to ask for ────────────────────────────────────────────
 
-/** The columns each type cannot draw without, and what to call them. */
+/** The columns each type cannot draw without, and what to call them. That the data has such columns is `misfitOf`'s to say. */
 const NEEDS: Partial<Record<WidgetType, [part: string, name: string][]>> = {
   value: [["field", "a number"]],
   gauge: [["field", "a number"]],
@@ -511,17 +511,39 @@ export function columnsNotInData(type: WidgetType, config: Settings, columns: Co
   return Array.from(new Set(picked.filter((n) => !names.has(n))));
 }
 
-/** Why the widget cannot be drawn as it is set, in words for the person who sets it; null when it can. */
-export function whatIsMissing(type: WidgetType, config: Settings, columns: ColumnSchema[] | null): string | null {
-  if (!columns?.length) return null;
-  const gone = columnsNotInData(type, config, columns);
+/** Why a widget draws nothing, in words for the person who builds it. */
+export interface Problem {
+  says: string;
+  /** What shows this data instead, when it is the data that does not fit and no setting would help. */
+  instead?: Misfit["instead"];
+  /** True while the widget lists the rows of a table and is to show an answer: it offers to ask a first question. */
+  asks?: true;
+}
+
+/** What keeps the widget from being drawn as it is set, or null when nothing does. */
+export function problemOf(type: WidgetType, config: Settings, facts: WidgetFacts | null): Problem | null {
+  if (!facts) return null;
+  // The numbers of a chart written in code are its author's business.
+  const datasets = chartDataOf(dslOf(config)).datasets ?? [];
+  if (type === "chart" && datasets.length > 0 && seriesOf(dslOf(config)).length === 0) return null;
+  const misfit = misfitOf(type, config, facts);
+  if (misfit) return misfit;
+  if (needsQuestion(type, config, facts)) return { says: "The rows of the table are not summarized yet.", asks: true };
+  const gone = columnsNotInData(type, config, facts.columns);
   if (gone.length > 0) {
     const list = gone.map((n) => `"${n}"`).join(" and ");
-    return `${list} ${gone.length === 1 ? "is" : "are"} not in the data any more. Pick another column in the panel on the right.`;
+    return { says: `${list} ${gone.length === 1 ? "is" : "are"} not in the data any more. Pick another column in the panel on the right.` };
   }
   const missing = (NEEDS[type] ?? []).filter(([part]) => isEmpty(valueOf(config, part))).map(([, name]) => name);
-  if (missing.length > 0) return `This needs ${missing.join(" and ")}, and the data has none.`;
+  if (missing.length > 0) return { says: `Pick ${missing.join(" and ")} in the panel on the right.` };
   // A goal is the person's to say: any number put in its place would tell a story that is not true.
-  if (type === "progress" && !(Number(config.goal) > 0)) return "How much is 100 %? Type the goal in the panel on the right.";
+  if (type === "progress" && !(Number(config.goal) > 0)) return { says: "How much is 100 %? Type the goal in the panel on the right." };
   return null;
+}
+
+/** False while there is nothing to set: nobody asked the data anything yet, or it cannot be shown this way at all. */
+export function hasSettings(type: WidgetType, config: Settings, facts: WidgetFacts): boolean {
+  const problem = problemOf(type, config, facts);
+  if (problem?.asks) return false;
+  return type === "chart" ? !problem?.instead : whatItLacks(type, facts) === null;
 }

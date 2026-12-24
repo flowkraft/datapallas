@@ -1,5 +1,5 @@
 // Rendering helpers — categorical color palette with semantic overrides,
-// top-N clipping and sort-desc for bar charts, legend-show rule.
+// top-N clipping and sort-desc for bar charts.
 //
 // The palette intentionally avoids Chart.js's default rainbow. Green/red are
 // reserved for semantic measures (revenue vs. loss) so the colors carry meaning
@@ -79,8 +79,4 @@ export function sortBarsDesc(
     const bv = Number(b[yField]) || 0;
     return bv - av;
   });
-}
-
-export function shouldShowLegend(seriesCount: number): boolean {
-  return seriesCount > 1;
 }

@@ -1,15 +1,15 @@
 // ANSI SQL only — no vendor branch in this file; vendor forms live in
 // `../sql-dialects.ts`.
 //
-// Database probes: cardinality, date range, numeric range. And what the values of a column say it is (`semanticHintOf`).
+// Database probes: cardinality, date range, numeric range. And what the values of a column say it is (`hintOf`).
 // All cached per (connectionId, schema-qualified table) with a 5-min TTL so repeat clicks
 // during a canvas edit session don't re-run `COUNT(DISTINCT)` or `MIN/MAX`.
 
 import { executeQuery, getConnectionType } from "@/lib/rb-api";
 import { quoteIdent, quoteTableRef, dialectFor, datetimeExpr, type SqlDialect } from "../sql-dialects";
 import { asTableRef, tableKey, type TableRef } from "../table-ref";
-import type { CardinalityMap } from "./classification";
-import type { SemanticHint } from "../types";
+import { isCountry, isState, isTemporalByName, type CardinalityMap } from "./classification";
+import type { ColumnSchema, SemanticHint } from "../types";
 
 export type { CardinalityMap };
 
@@ -189,7 +189,7 @@ export async function probeNumericRange(
 /** Hit-rate threshold each type must clear to "claim" a column. Higher for
  *  tight patterns (URL, email), lower for codes-from-a-known-set (state,
  *  country) which can legitimately have rows that don't match. */
-const FINGERPRINT_THRESHOLDS: Record<SemanticHint, number> = {
+const FINGERPRINT_THRESHOLDS: Record<Exclude<SemanticHint, "text">, number> = {
   url:        0.95,
   image_url:  0.95,
   avatar_url: 0.95,
@@ -220,6 +220,15 @@ const US_STATE_CODES = new Set([
   "VA","WA","WV","WI","WY","DC",
 ]);
 
+const US_STATE_NAMES = new Set([
+  "ALABAMA","ALASKA","ARIZONA","ARKANSAS","CALIFORNIA","COLORADO","CONNECTICUT","DELAWARE","FLORIDA","GEORGIA","HAWAII","IDAHO",
+  "ILLINOIS","INDIANA","IOWA","KANSAS","KENTUCKY","LOUISIANA","MAINE","MARYLAND","MASSACHUSETTS","MICHIGAN","MINNESOTA",
+  "MISSISSIPPI","MISSOURI","MONTANA","NEBRASKA","NEVADA","NEW HAMPSHIRE","NEW JERSEY","NEW MEXICO","NEW YORK","NORTH CAROLINA",
+  "NORTH DAKOTA","OHIO","OKLAHOMA","OREGON","PENNSYLVANIA","RHODE ISLAND","SOUTH CAROLINA","SOUTH DAKOTA","TENNESSEE","TEXAS",
+  "UTAH","VERMONT","VIRGINIA","WASHINGTON","WEST VIRGINIA","WISCONSIN","WYOMING","DISTRICT OF COLUMBIA",
+]);
+const isUsState = (text: string) => US_STATE_CODES.has(text.trim().toUpperCase()) || US_STATE_NAMES.has(text.trim().toUpperCase());
+
 // ISO 3166-1 alpha-2 country codes — subset that covers the common ones.
 // Full list is too long to inline; the 45 here are enough to fingerprint
 // typical business data without false-negatives on cross-region samples.
@@ -233,7 +242,7 @@ interface PredicateSample {
   /** How many non-null samples were tested. */
   n: number;
   /** Hits per semantic type. */
-  hits: Partial<Record<SemanticHint, number>>;
+  hits: Partial<Record<Exclude<SemanticHint, "text">, number>>;
 }
 
 function testValue(v: string, sample: PredicateSample): void {
@@ -256,7 +265,7 @@ function bestHint(sample: PredicateSample): SemanticHint | null {
   if (sample.n === 0) return null;
   // Priority order: image_url before url (image is a stricter url), then
   // email/json/state/country/zip. Threshold check stops at first match.
-  const priority: SemanticHint[] = ["image_url", "url", "email", "json", "state", "country", "zip_code", "city"];
+  const priority: Exclude<SemanticHint, "text">[] = ["image_url", "url", "email", "json", "state", "country", "zip_code", "city"];
   let best: SemanticHint | null = null;
   let bestPct = 0;
   for (const k of priority) {
@@ -270,11 +279,20 @@ function bestHint(sample: PredicateSample): SemanticHint | null {
   return best;
 }
 
-/** What the values of one column say they are (a country, a link, an e-mail address), or null when they say nothing. */
-export function semanticHintOf(values: readonly unknown[]): SemanticHint | null {
+/**
+ * What a text column holds, told by its values: a country, a link, an e-mail address. Undefined when they say nothing its name
+ * and its type do not say already, and "text" when the name promises a place or a date and the values are neither.
+ */
+export function hintOf(col: ColumnSchema, values: readonly unknown[]): SemanticHint | undefined {
+  const texts = values.filter((v) => v !== null && v !== undefined && v !== "").map(String);
+  if (texts.length === 0) return undefined;
   const sample: PredicateSample = { n: 0, hits: {} };
-  for (const v of values) {
-    if (v !== null && v !== undefined && v !== "") testValue(String(v), sample);
-  }
-  return bestHint(sample);
+  for (const text of texts) testValue(text, sample);
+  const says = bestHint(sample) ?? undefined;
+  // CA, DE and IN are countries and states both: the name of the column decides.
+  if (isCountry(col)) return "country";
+  if (isState(col)) return texts.some(isUsState) ? "state" : says === "country" ? says : "text";
+  // A date written as text has a number in it: 2026-01, Q3, week 12.
+  if (isTemporalByName(col.columnName)) return texts.filter((t) => /\d/.test(t)).length * 2 >= texts.length ? undefined : says ?? "text";
+  return says;
 }

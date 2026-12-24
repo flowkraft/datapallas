@@ -97,29 +97,20 @@
 //      - A Northwind table (or aggregated query on that table)
 //      - The resulting column shape: { dims: number, measures: number, hasGeo: bool,
 //        hasTemporal: bool, rowCount: number, isAggregated: bool }
-//      - Expected "Visualize as" output: { recommended: WidgetType[], sensible: WidgetType[],
-//        nonsensible: WidgetType[] }
-//      - Expected default configuration for the #1 recommended widget (e.g., chartType,
-//        xFields, yFields, palette, etc.)
+//      - Expected "Visualize as" output: { best: WidgetType, fits: WidgetType[] }
+//      - Expected default configuration for the best widget (e.g., chartType,
+//        valueField, mapType)
 //
-//    The branches mirror the canonical rule cascade (see widget-sensibility.ts):
-//      Rule 0: Raw table drop (isAggregated=false) → Table/Detail + Map if geo
-//      Rule 1: Single-row scalar (rowCount=1, ≥1 measure) → Number/Gauge/Progress
-//      Rule 2: Geo + measure → Map first, then Chart
-//      Rule 3: Temporal + measure → Chart (line-led), Trend
-//      Rule 4: Multi-dim + measure → Chart, Pivot, Sankey
-//      Rule 5: Single-dim + measure → Chart (bar-led), Table, Number
-//      Fallback: No measures → Table, Detail
-//
-//    For each branch, choose the most appropriate Northwind table:
-//      - Raw Orders drop → Rule 0 (10 dims, 4 measures, hasGeo via ShipCountry)
-//      - SUM(Freight) GROUP BY CustomerID → Rule 5 (1 cat dim + 1 measure)
-//      - SUM(Freight) GROUP BY MONTH(OrderDate) → Rule 3 (1 temporal dim + 1 measure)
-//      - SELECT SUM(Freight) FROM Orders → Rule 1 (1 row, 1 measure)
-//      - Raw Customers drop → Rule 0 (all text dims, hasGeo)
-//      - Raw Order Details drop → Rule 0/Fallback (all measures, 0 dims)
-//      - Customer × Product flow → Rule 4 (2 cat dims + 1 measure → Sankey)
-//      - etc.
+//    What fits which data is decided in lib/explore-data/smart-defaults/what-fits.ts:
+//      - the rows of a table: every type a first question can be asked for
+//        (the best is the table itself, until something is summarized)
+//      - one number                         → Value best; Gauge, Progress too
+//      - a number per place                 → Map best
+//      - a number per date                  → Chart (line) best; Trend too
+//      - a number per name                  → Chart (bar) best
+//      - a number per two names             → Chart best; Sankey too
+//      - a number per three names           → Table best
+//    A type that does not fit stays in its place, disabled, and says what it needs.
 //
 //    The goal is to have ALL_BRANCHES be as comprehensive as possible (ideally 50-100+
 //    branches covering every rule, edge case, and vendor-specific type classification).
@@ -134,136 +125,36 @@
 //
 // 3. PER-TEST ASSERTIONS (two layers):
 //
-//    LAYER 1 — "Visualize as" palette accuracy:
-//      Assert that the right panel shows the correct widget recommendations in the
-//      correct order. This should be a clearly named helper function like:
-//        assertVisualizeAs({
-//          recommended: ["tabulator", "map", "detail"],
-//          sensible: ["chart", "pivot", "value", ...],
-//          nonsensible: ["gauge", "progress"]
-//        })
-//      The function should verify:
-//        - The main grid shows recommended + sensible widgets (in order)
-//        - The "More widgets" collapsible shows nonsensible widgets
-//        - The ⭐ star badge appears on the #1 recommended widget
-//        - For chart widgets in the main grid, the label shows the specific subtype
-//          (e.g., "Chart (Line)" not just "Chart") with the matching icon
-//
-//      This validates the smart-defaults pipeline:
-//        classification.ts → field-utils.ts → widget-sensibility.ts → ConfigPanel.tsx
+//    LAYER 1 — "Visualize as":
+//      Assert which types can be picked for the data, which one is marked as the
+//      best, and that the others are disabled (visualizeAs() in the helper).
 //
 //    LAYER 2 — Default configuration correctness:
-//      After validating the palette, click the #1 recommended widget and assert that
-//      its auto-configured defaults are correct. For example:
-//        - Chart widget: assert chartType matches rankChartSubtypes() #1 pick
-//          (temporal dim → "line", categorical → "bar", etc.)
-//        - Chart widget: assert xFields/yFields match pickDefaultAxes() output
-//        - value widget: assert the measure field is the most relevant one
-//          (via autoPickMeasure())
-//        - Trend widget: assert dateField + field are correctly auto-picked
-//        - Map widget: assert geo field detection (lat/lon or country/state)
+//      After that, click the best type and assert that its first settings are
+//      right. For example:
+//        - Chart: the kind (a date → line, names → bar) and its columns
+//        - Value, Gauge, Progress: the number shown
+//        - Trend: the date and the number
+//        - Map: the kind of map (countries or states → regions, coordinates → pins)
 //
-//      This validates the deeper smart-defaults:
-//        chart-ranking.ts → rankChartSubtypes()
-//        axis-assignment.ts → pickDefaultAxes()
-//        auto-pick.ts → autoPickMeasure(), autoPickTrendFields(), etc.
-//        display.ts → defaultDisplay(), enforceChartTypeLimits()
+//      The first settings of every type are decided in one place,
+//      lib/explore-data/widget-settings.ts (settle).
 //
 // ═══════════════════════════════════════════════════════════════════════════════
-// Unit Tests (Jasmine) vs. E2E Alignment — UPDATED 2026-04-17
+// Unit Tests (Jasmine) vs. E2E
 // ═══════════════════════════════════════════════════════════════════════════════
 //
-// TWO COMPLEMENTARY TEST LAYERS — same test scenarios, different execution:
+// The same questions are asked twice, on purpose:
 //
-// ┌─────────────────────┬──────────────────────────────┬──────────────────────────────────┐
-// │ Aspect              │ Jasmine (unit)               │ E2E Spec (integration)           │
-// ├─────────────────────┼──────────────────────────────┼──────────────────────────────────┤
-// │ Data source         │ Mocked fixtures              │ Real Northwind DB (live SQL)     │
-// │                     │ (northwind.fixture.ts —      │ via JDBC, type names vary        │
-// │                     │  hardcoded ColumnSchema[])   │ by vendor                        │
-// ├─────────────────────┼──────────────────────────────┼──────────────────────────────────┤
-// │ What's called       │ Pure functions directly      │ Full UI pipeline                 │
-// │                     │ (groupWidgetsBySensibility,  │ (drag table → render palette →   │
-// │                     │  pickDefaultAxes, etc.)      │  click widget → read config)     │
-// ├─────────────────────┼──────────────────────────────┼──────────────────────────────────┤
-// │ What's asserted     │ Raw return values            │ Real visual output               │
-// │                     │ (expect(palette.recommended) │ (DOM elements in "Visualize as"  │
-// │                     │  .toEqual(...))              │ panel, config form field values) │
-// ├─────────────────────┼──────────────────────────────┼──────────────────────────────────┤
-// │ Vendor coverage     │ In-memory fixtures only      │ 10 vendors (SQLite, DuckDB,      │
-// │                     │ (no database, hardcoded      │ + server-based rotation)         │
-// │                     │  ColumnSchema[] objects)     │                                  │
-// ├─────────────────────┼──────────────────────────────┼──────────────────────────────────┤
-// │ Speed               │ Milliseconds                 │ Seconds per test                 │
-// └─────────────────────┴──────────────────────────────┴──────────────────────────────────┘
+//   - Unit tests (e2e/explore-data/*.tests.ts): the rules called directly, on
+//     columns and rows written down by hand (northwind.fixture.ts). Milliseconds,
+//     so every kind of data and every type is covered there: what-fits.tests.ts,
+//     widget-settings.tests.ts, axis-assignment.tests.ts, column-kinds.tests.ts.
+//   - This spec: the whole way, with a real database. Drop a table, summarize it,
+//     read "Visualize as", pick a type, read its settings. Column types differ by
+//     vendor (ClickHouse says Nullable(UInt32)), so it runs over the vendors.
 //
-// Both layers cover the SAME 11 canonical shapes (R1–R4, K1, D1, G1, C1, D2a, D2b, S1)
-// against the SAME Northwind tables. The E2E spec does NOT add to the Jasmine
-// fixture data — it's the same test scenarios executed through the full UI pipeline
-// instead of direct function calls, plus cross-vendor rotation.
-//
-// ── Jasmine Coverage (as of 2026-04-17) ──────────────────────────────────────
-//
-// 16 files, ~163 tests total:
-//
-// LAYER 1 — "Visualize as" palette accuracy (which widgets are recommended/sensible):
-//   browsing-raw-tables.tests.ts       — 19 tests (shapes R1–R4, Rule 0)
-//   single-number-summaries.tests.ts   — 11 tests (shape K1, Rule 1)
-//   geographic-distribution.tests.ts   — 16 tests (shape G1, Rule 2)
-//   sales-over-time.tests.ts           — 15 tests (shape D1, Rule 3) + 3 trend edge cases
-//   cross-dimensional.tests.ts         — 10 tests (shapes D2a, D2b, S1, Rule 4)
-//   top-performers.tests.ts            — 12 tests (shape C1, Rule 5)
-//   category-breakdowns.tests.ts       — 10 tests (shape C1, Rule 5)
-//   edge-cases-and-degenerate.tests.ts — Fallback (0 measures)
-//   chart-subtype-business-rules.tests.ts — 17 tests (chart subtype sensibility)
-//   filter-controls.tests.ts           — 7 tests (autoSlicerField)
-//   record-drill-down.tests.ts         — 18 tests (pickDetailDefaults)
-//
-// LAYER 2 — Default configuration for each widget type (once selected):
-//   axis-assignment.tests.ts    — 18 tests: pickDefaultAxes() (scatter/bubble/normal
-//                                 charts, date-first reorder, cardinality-first reorder,
-//                                 MAX_SERIES cap), splitDimsAndMeasures(), canReuseAxisPicks()
-//   auto-pick-helpers.tests.ts  — 16 tests: autoPickMeasure() (6 tests with/without
-//                                 table schema, excludeColumn), autoPivotLayout() (4 tests),
-//                                 suggestRenderModeForCube() (4 tests)
-//   display-decisions.tests.ts  — 28 tests: defaultDisplay() full cascade (0 dims, 0 measures,
-//                                 1 dim: state/country/temporal/extraction/boolean/category,
-//                                 2 dims: date+cat/lat+lon/cat+cat/mixed, 3+ dims),
-//                                 enforceChartTypeLimits() (pie slice cap: 7 tests),
-//                                 shapeFromResult() (6 tests)
-//   sankey-auto-pick.tests.ts   — 5 tests: pickSankeyFields() (cardinality sort, ID filtering,
-//                                 high-card guard, no measures)
-//   single-number-summaries.tests.ts — pickGaugeField (1), pickProgressField (1),
-//                                 pickProgressGoal (4), autoPickMeasure (1)
-//   sales-over-time.tests.ts    — pickTrendFields (2 basic + 3 edge cases), pickDefaultAxes (2),
-//                                 defaultDisplay (1), shapeFromResult (1)
-//
-// Per-widget default config coverage:
-//   Chart    → pickDefaultAxes (18), rankChartSubtypes (17), enforceChartTypeLimits (7),
-//              defaultDisplay (18)  = 60 tests ✅
-//   Tabulator → N/A (no auto-config, shows raw data)           ✅
-//   Map      → defaultDisplay mapType/region (3)                ✅
-//   Number   → autoPickMeasure (6)                              ✅
-//   Gauge    → pickGaugeField (1)                               ✅
-//   Progress → pickProgressField (1) + pickProgressGoal (4)     ✅
-//   Trend    → pickTrendFields (5)                              ✅
-//   Pivot    → autoPivotLayout (4)                              ✅
-//   Sankey   → pickSankeyFields (5)                             ✅
-//   Detail   → pickDetailDefaults (18)                          ✅
-//
-// ── Remaining Gaps ───────────────────────────────────────────────────────────
-//
-// Gap                                          Impact    Action needed?
-// ──────────────────────────────────────────── ──────── ──────────────────────
-// Spec doesn't mention slicer auto-pick   Low       Tested in Jasmine; consider
-//                                                        adding to use-cases spec
-// Spec doesn't mention detail drill-down       Low       Tested in Jasmine; consider
-//                                                        adding to use-cases spec
-// Jasmine uses no database (in-memory fixtures By design E2E handles cross-vendor
-// only — hardcoded ColumnSchema[] objects      (live DB)  (ClickHouse Nullable() etc.)
-// with SQLite type names)
-// autoSummarize() not tested in Jasmine        By design Async, needs live DB;
-//                                              (async)   E2E will cover it
+// Both use the same expectations: the VisualizeAs constants of northwind.fixture.ts.
 //
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -279,21 +170,27 @@ import { ConnectionsTestHelper, DB_VENDORS_SUPPORTED } from '../../helpers/areas
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
 import type { WidgetType } from '../../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/stores/canvas-store';
 import {
-  BRANCH_SHAPE_RAW_GEO,
-  BRANCH_SHAPE_RAW_NO_GEO,
-  BRANCH_SHAPE_SCALAR_KPI,
-  BRANCH_SHAPE_K1_MULTI,
-  BRANCH_SHAPE_DATE_MEASURE,
-  BRANCH_SHAPE_GEO_MEASURE,
-  BRANCH_SHAPE_CAT_MEASURE,
-  BRANCH_SHAPE_DATE_CAT_2DIMS,
-  BRANCH_SHAPE_TWO_CAT_DIMS,
+  NUMBER_PER_DATE,
+  NUMBER_PER_DATE_AND_NAME,
+  NUMBER_PER_NAME,
+  NUMBER_PER_PLACE,
+  NUMBER_PER_THREE_NAMES,
+  NUMBER_PER_TWO_NAMES,
+  ONE_NUMBER,
+  ROWS_OF_NUMBERS,
+  ROWS_WITH_NAMES,
+  ROWS_WITH_ONE_NAME,
+  ROWS_WITH_PLACES,
+  ROWS_WITH_PLACES_AND_DATES,
+  TWO_NUMBERS_IN_ONE_ROW,
+  type VisualizeAs,
 } from '../../explore-data/fixtures/northwind.fixture';
 import {
   createFreshCanvas,
   toConnectionCode,
   selectConnection,
   addTableToCanvas,
+  visualizeAs,
 } from '../../helpers/explore-data-test-helper';
 
 // ── Constants ──────────────────────────────────────────────────────────────────
@@ -311,9 +208,9 @@ const RUN_ALL_BRANCHES: string | null = null;       // DEV FOCUS — set to a ve
 
 // ── ALL_BRANCHES ───────────────────────────────────────────────────────────────
 // Each branch = a distinct data context that triggers different smart-defaults
-// rules. Mirrors the 11 canonical shapes from the Jasmine test suite.
+// rules.
 
-interface Branch {
+interface Branch extends VisualizeAs {
   name: string;
   rule: string;
   shape: string;
@@ -327,12 +224,8 @@ interface Branch {
   summarize?: { aggregation: string; field: string }[];
   /** SQL override for scalar / single-row branches */
   sql?: string;
-  /** Widgets expected in the main grid (recommended + sensible) */
-  mainGrid: WidgetType[];
-  /** Widgets expected in "More widgets" (nonsensible) */
-  moreWidgets: WidgetType[];
   /**
-   * Expected default config for #1 recommended widget (mainGrid[0]).
+   * Expected first settings of the best type.
    * Keys: chartType | xField | yField | valueField | trendDateField |
    *       trendValueField | mapType | gaugeField | progressField |
    *       sankeySource | sankeyTarget | sankeyValue
@@ -349,32 +242,30 @@ interface Branch {
 const ALL_BRANCHES: Branch[] = [
 
   // ── Rule 0: Raw table drops (isAggregated=false) ──────────────────────────
-  // RAW-DROP RULE: chart is NEVER in mainGrid for unaggregated tables.
-  // Jasmine: browsing-raw-tables.tests.ts line 122 — `expect(palette.nonsensible).toContain("chart")`
-  // Reference parity: SHAPE_RAW_GEO_WITH_MEASURE_RB = ['tabulator','map','detail']
+  // The table is the best answer; the other types ask a first question.
   {
     name: 'Raw Orders — geo + temporal + measures',
     rule: 'Rule 0', shape: 'R1',
     tableName: 'Orders',
-    ...BRANCH_SHAPE_RAW_GEO,
+    ...ROWS_WITH_PLACES_AND_DATES,
   },
   {
     name: 'Raw Customers — geo + text dims',
     rule: 'Rule 0', shape: 'R2',
     tableName: 'Customers',
-    ...BRANCH_SHAPE_RAW_GEO,
+    ...ROWS_WITH_PLACES,
   },
   {
     name: 'Raw Products — no geo, has measures',
     rule: 'Rule 0', shape: 'R3',
     tableName: 'Products',
-    ...BRANCH_SHAPE_RAW_NO_GEO,
+    ...ROWS_WITH_NAMES,
   },
   {
     name: 'Raw Categories — no measures, all dims',
     rule: 'Fallback', shape: 'R4',
     tableName: 'Categories',
-    ...BRANCH_SHAPE_RAW_NO_GEO,
+    ...ROWS_WITH_ONE_NAME,
   },
 
   // ── Rule 5: Single categorical dim + measure ──────────────────────────────
@@ -384,10 +275,10 @@ const ALL_BRANCHES: Branch[] = [
     tableName: 'Orders',
     groupBy: ['CustomerID'],
     summarize: [{ aggregation: 'SUM', field: 'Freight' }],
-    ...BRANCH_SHAPE_CAT_MEASURE,
+    ...NUMBER_PER_NAME,
     defaultConfig: { chartType: 'bar' },
-    // LAYER 2 (pivot): pivot is now in mainGrid for 1-dim+measure — verify its
-    // config panel renders after the chart default-config assertion.
+    // LAYER 2 (pivot): a pivot fits one name and a number too — verify its panel
+    // after the one of the chart.
     pivotDefaultConfig: {},
   },
 
@@ -398,7 +289,7 @@ const ALL_BRANCHES: Branch[] = [
     tableName: 'Orders',
     groupBy: ['OrderDate'],
     summarize: [{ aggregation: 'SUM', field: 'Freight' }],
-    ...BRANCH_SHAPE_DATE_MEASURE,
+    ...NUMBER_PER_DATE,
     defaultConfig: { chartType: 'line' },
   },
 
@@ -409,8 +300,8 @@ const ALL_BRANCHES: Branch[] = [
     tableName: 'Orders',
     groupBy: ['ShipCountry'],
     summarize: [{ aggregation: 'SUM', field: 'Freight' }],
-    ...BRANCH_SHAPE_GEO_MEASURE,
-    // ShipCountry → world_countries region map (defaultDisplay + MapConfig auto-pick)
+    ...NUMBER_PER_PLACE,
+    // ShipCountry → a map of the world's countries
     defaultConfig: { mapType: 'region' },
   },
 
@@ -422,7 +313,7 @@ const ALL_BRANCHES: Branch[] = [
     // No groupBy → scalar result (1 row). Visual query builder quotes all identifiers
     // per-vendor so this works on SQLite, DuckDB, Supabase, MySQL, etc.
     summarize: [{ aggregation: 'SUM', field: 'Freight' }],
-    ...BRANCH_SHAPE_SCALAR_KPI,
+    ...ONE_NUMBER,
     defaultConfig: { valueField: 'Freight_sum' },
   },
 
@@ -433,8 +324,8 @@ const ALL_BRANCHES: Branch[] = [
     tableName: 'Orders',
     groupBy: ['ShipCountry', 'OrderDate'],
     summarize: [{ aggregation: 'SUM', field: 'Freight' }],
-    ...BRANCH_SHAPE_DATE_CAT_2DIMS,
-    // date+cat dims → multi-series line (defaultDisplay D2a branch)
+    ...NUMBER_PER_DATE_AND_NAME,
+    // a date and a name → a line per name
     defaultConfig: { chartType: 'line' },
   },
 
@@ -445,8 +336,8 @@ const ALL_BRANCHES: Branch[] = [
     tableName: 'Orders',
     groupBy: ['CustomerID', 'ShipCountry'],
     summarize: [{ aggregation: 'SUM', field: 'Freight' }],
-    ...BRANCH_SHAPE_TWO_CAT_DIMS,
-    // 2 categorical dims → bar (rankChartSubtypes categorical branch)
+    ...NUMBER_PER_TWO_NAMES,
+    // two names → bars
     defaultConfig: { chartType: 'bar' },
   },
 
@@ -458,7 +349,7 @@ const ALL_BRANCHES: Branch[] = [
       { aggregation: 'SUM', field: 'Freight' },
       { aggregation: 'COUNT', field: 'OrderID' },
     ],
-    ...BRANCH_SHAPE_K1_MULTI,
+    ...TWO_NUMBERS_IN_ONE_ROW,
   },
 
   // ── Temporal extraction: day-of-week → bar (NOT line) ─────────────────────
@@ -473,7 +364,7 @@ const ALL_BRANCHES: Branch[] = [
     // bucket selection which is not yet wired in configureSummarize().
     // For now, the default auto-bucket will produce a temporal truncation
     // (month), so this branch tests the normal temporal path.
-    ...BRANCH_SHAPE_DATE_MEASURE,
+    ...NUMBER_PER_DATE,
     defaultConfig: { chartType: 'line' },
   },
 
@@ -484,7 +375,7 @@ const ALL_BRANCHES: Branch[] = [
     tableName: 'Products',
     groupBy: ['Discontinued'],
     summarize: [{ aggregation: 'SUM', field: 'UnitPrice' }],
-    ...BRANCH_SHAPE_CAT_MEASURE,
+    ...NUMBER_PER_NAME,
     defaultConfig: { chartType: 'bar' },
   },
 
@@ -495,22 +386,18 @@ const ALL_BRANCHES: Branch[] = [
     tableName: 'Orders',
     groupBy: ['ShipCity'],
     summarize: [{ aggregation: 'SUM', field: 'Freight' }],
-    ...BRANCH_SHAPE_CAT_MEASURE,
+    ...NUMBER_PER_NAME,
     defaultConfig: { chartType: 'bar' },
   },
 
-  // ── 3+ dims + 1 measure → tabulator/pivot fallback ───────────────────────
-  // NOTE: unique shape — no BRANCH_SHAPE_* constant, kept inline.
-  // mainGrid deviates from SHAPE_DATE_CAT_MEASURE_2DIMS_RB because 3 dims causes
-  // a different rule-cascade result. Update both fields together if this changes.
+  // ── 3 names + 1 number → the table ───────────────────────────────────────
   {
     name: 'Freight by country + city + date — 3 dims (too many for chart)',
     rule: 'Rule 4', shape: 'D2b',
     tableName: 'Orders',
     groupBy: ['ShipCountry', 'ShipCity', 'OrderDate'],
     summarize: [{ aggregation: 'SUM', field: 'Freight' }],
-    mainGrid: ['tabulator', 'pivot', 'chart'],
-    moreWidgets: ['value', 'trend', 'gauge', 'progress', 'detail', 'map', 'sankey'],
+    ...NUMBER_PER_THREE_NAMES,
   },
 
   // ── Raw Order Details — all measures, no dims ────────────────────────────
@@ -519,7 +406,7 @@ const ALL_BRANCHES: Branch[] = [
     rule: 'Fallback', shape: 'R4-alt',
     tableName: 'Order Details',
     tableNameClickHouse: 'OrderDetails',
-    ...BRANCH_SHAPE_RAW_NO_GEO,
+    ...ROWS_OF_NUMBERS,
   },
 
   // ── Raw Employees — geo + temporal, small table ──────────────────────────
@@ -527,7 +414,7 @@ const ALL_BRANCHES: Branch[] = [
     name: 'Raw Employees — geo + temporal, 9 rows',
     rule: 'Rule 0', shape: 'R1-small',
     tableName: 'Employees',
-    ...BRANCH_SHAPE_RAW_GEO,
+    ...ROWS_WITH_PLACES_AND_DATES,
   },
 
   // ── 1 category dim + 2 measures → bar grouped ───────────────────────────
@@ -540,80 +427,12 @@ const ALL_BRANCHES: Branch[] = [
       { aggregation: 'SUM', field: 'Freight' },
       { aggregation: 'COUNT', field: 'OrderID' },
     ],
-    ...BRANCH_SHAPE_CAT_MEASURE,
+    ...NUMBER_PER_NAME,
     defaultConfig: { chartType: 'bar' },
   },
 
-  // ═══════════════════════════════════════════════════════════════════════════
-  // COMMENTED BRANCHES — Northwind lacks the required columns for these.
-  // Jasmine unit tests cover both scenarios with in-memory fixtures.
-  //
-  // Code path verification (2026-04-17):
-  //   ✅ display.ts:163-170 — bothCoord check → map/pin (fully implemented)
-  //   ✅ classification.ts — isLatitude()/isLongitude() check col name + type
-  //   ✅ shapeFromResult() — sets isCoordinate=true when isLatitude||isLongitude
-  //   ✅ axis-assignment.ts:64-74 — bubble branch: X=measures[0], Y=measures[1],
-  //      bubbleSizeField=measures[2] (fully implemented)
-  //   ✅ chart-subtype-business-rules.tests.ts:98-111 — bubble sensibility tested
-  //   ✅ geographic-distribution.tests.ts:84-140 — lat/lon + pin-map tested
-  // ═══════════════════════════════════════════════════════════════════════════
-
-  // // ── Pin map: lat + lon + measure ──────────────────────────────────────
-  // // COMMENTED: Northwind has no latitude/longitude columns. The Employees
-  // // table has City/Country but not coordinates. If a "Warehouses" table
-  // // existed with Latitude (DOUBLE), Longitude (DOUBLE), StockValue (DOUBLE),
-  // // this branch would execute and pass.
-  // //
-  // // Jasmine coverage:
-  // //   geographic-distribution.tests.ts:84-140 — isLatitude(), isLongitude(),
-  // //   hasLatLonColumns(), full palette [tabulator, map, detail] for raw geo
-  // //   display-decisions.tests.ts:202-214 — 2 dims (lat+lon) + 1 measure → map/pin
-  // //
-  // // Verified code path:
-  // //   shapeFromResult() → isCoordinate=true for lat/lon columns
-  // //   defaultDisplay() line 163-170 → bothCoord=true → map/pin ✅
-  // //   MapConfig.tsx → shows pin map config with latitudeField/longitudeField ✅
-  // {
-  //   name: 'Warehouse locations — lat + lon + StockValue (pin map)',
-  //   rule: 'Rule 2', shape: 'G1-pin',
-  //   tableName: 'Warehouses', // DOES NOT EXIST in Northwind
-  //   mainGrid: ['map', 'chart', 'tabulator'],
-  //   moreWidgets: ['trend', 'gauge', 'progress', 'value', 'sankey', 'pivot', 'detail'],
-  //   defaultConfig: { mapType: 'pin' },
-  // },
-
-  // // ── Bubble chart: 0 dims + 3 measures ─────────────────────────────────
-  // // COMMENTED: A true bubble chart needs 0 dims + ≥3 measures with multiple
-  // // rows. Northwind's Order Details has UnitPrice/Quantity/Discount but also
-  // // OrderID/ProductID (which become dims). A hypothetical SQL like
-  // //   SELECT UnitPrice, UnitsInStock, ReorderLevel FROM Products
-  // // gives 0 dims + 3 measures × 20 rows — but defaultDisplay returns "value"
-  // // for 0 dims (scalar territory). Chart is still in the palette as sensible;
-  // // user picks Chart → Bubble subtype manually.
-  // //
-  // // Jasmine coverage:
-  // //   chart-subtype-business-rules.tests.ts:98-111 — bubble sensible with 3 measures
-  // //   axis-assignment.tests.ts:72-106 — pickDefaultAxes bubble: X/Y/bubbleSize
-  // //   display-decisions.tests.ts:51-62 — 0 dims + 2 measures → chart/scatter
-  // //
-  // // Verified code path:
-  // //   isSensibleChartSubtype("bubble", [], [3 measures]) → sensible=true ✅
-  // //   pickDefaultAxes([], [m1,m2,m3], "bubble") → X=m1, Y=m2, bubbleSize=m3 ✅
-  // //   ChartConfig.tsx → shows bubble in subtype grid, auto-picks axes ✅
-  // //   NOTE: defaultDisplay for 0 dims returns "value" (not chart/bubble),
-  // //   so bubble is NOT the #1 default — user must switch to Chart → Bubble.
-  // //   This is by design: scalar data defaults to value widget.
-  // {
-  //   name: 'Product price/stock/reorder — 0 dims + 3 measures (bubble)',
-  //   rule: 'Rule 1', shape: 'K1-bubble',
-  //   tableName: 'Products',
-  //   sql: 'SELECT UnitPrice, UnitsInStock, ReorderLevel FROM Products',
-  //   mainGrid: ['value', 'chart', 'tabulator'],
-  //   moreWidgets: ['map', 'gauge', 'progress', 'trend', 'sankey', 'pivot', 'detail'],
-  //   // #1 is "value" (scalar default). Chart is sensible; bubble subtype works.
-  //   // To assert bubble specifically, user must click Chart → verify bubble in subtype grid.
-  //   defaultConfig: { widgetType: 'value' }, // scalar default, not bubble
-  // },
+  // Pins on a map (latitude + longitude) and bubbles (three numbers per row) need columns Northwind
+  // does not have: the unit tests cover them (what-fits.tests.ts, axis-assignment.tests.ts).
 ];
 
 // ── VENDOR SELECTION IIFE (mirrors reporting.spec.ts:28-65) ────────────────────
@@ -734,89 +553,28 @@ async function executeSqlForBranch(page: Page, sql: string): Promise<void> {
   await page.waitForTimeout(3000);
 }
 
-/**
- * LAYER 1 ASSERTION: Validate the "Visualize as" palette grouping AND order.
- *
- * Checks that:
- *   - mainGrid buttons appear in exactly the expected order in #visualizeAsGrid
- *   - The ⭐ sparkles icon (.sparkles-icon) appears on the #1 recommended widget only
- *   - moreWidgets buttons appear in exactly the expected order in #moreWidgetsGrid
- */
+/** LAYER 1 ASSERTION: "Visualize as" offers what fits the data, and marks the best one. */
 async function assertVisualizeAs(
   page: Page,
-  branch: Branch,
+  { best, fits }: Branch,
 ): Promise<void> {
-  const { mainGrid, moreWidgets } = branch;
-
-  // Wait for palette to render
   await page.locator('#visualizeAsSection').waitFor({ state: 'visible', timeout: 10_000 });
-
-  // ── Wait for data to load before reading the grid ──
-  // #visualizeAsGrid is ALREADY VISIBLE in the pre-data state: when columns.length===0,
-  // groupWidgetsBySensibility returns all widgets as sensible, so the grid renders
-  // immediately with ALL_WIDGETS order (tabulator, chart, number, ...). Checking the grid
-  // without this gate produces false failures on any vendor slower than the test.
-  // #sparklesBadge only appears on sensibilityGroups.recommended[0], which is non-null
-  // only after the query returns and column classification completes — so it's a reliable
-  // "data is ready" signal. Timeout 15s covers slow DuckDB/Supabase probe round-trips.
-  await expect(page.locator('#sparklesBadge')).toBeVisible({ timeout: 15_000 });
-
-  // ── Check main grid ORDER (evaluateAll extracts ids in DOM order) ──
-  const mainGridEl = page.locator('#visualizeAsGrid');
-  await mainGridEl.waitFor({ state: 'visible', timeout: 5_000 });
-
-  const readMainIds = (): Promise<string[]> => mainGridEl
-    .locator('[id^="btnVisualizeAs-"]')
-    .evaluateAll((els) => els.map((el) => el.id.replace('btnVisualizeAs-', '')));
-  // mainGrid = expected recommended widgets. Assert they lead #visualizeAsGrid
-  // in exact order. Sensible (non-recommended) widgets may follow — their count
-  // varies by vendor column-type classification and is tested by Jasmine unit tests.
-  // Polled, not read once: each Summarize change runs its own query, and #sparklesBadge
-  // is already on the palette of an earlier one (the aggregations before the group-by:
-  // number, tabulator, detail). A vendor slower than configureSummarize's 2 s pause
-  // (ibmdb2, 16.6.4) left that palette on screen when it was read.
-  await expect.poll(async () => (await readMainIds()).slice(0, mainGrid.length), { timeout: 15_000 })
-    .toEqual(mainGrid);
-
-  // ── Check "More widgets" ORDER (unconditional — missing button = test failure) ──
-  if (moreWidgets.length > 0) {
-    const moreBtn = page.locator('#btnMoreWidgets');
-    await moreBtn.waitFor({ state: 'visible', timeout: 5_000 });
-    await moreBtn.click();
-    await page.waitForTimeout(500);
-
-    const moreGrid = page.locator('#moreWidgetsGrid');
-    await moreGrid.waitFor({ state: 'visible', timeout: 3_000 });
-
-    const actualMoreIds: string[] = await moreGrid
-      .locator('[id^="btnVisualizeAs-"]')
-      .evaluateAll((els) => els.map((el) => el.id.replace('btnVisualizeAs-', '')));
-    // moreWidgets = complement(recommended) = sensible + nonsensible.
-    // #moreWidgetsGrid shows only nonsensible (sensible items appear in mainGrid).
-    // Assert: actualMoreIds is a subsequence of moreWidgets (same relative order,
-    // subset). Sensible items from moreWidgets are absent — that's correct.
-    expect(actualMoreIds).toEqual(moreWidgets.filter(w => actualMoreIds.includes(w)));
-    // Assert: no recommended item leaked into More Widgets.
-    for (const id of mainGrid) {
-      expect(actualMoreIds).not.toContain(id);
-    }
-
-    // Close the More Widgets panel so it doesn't interfere with assertDefaultConfig
-    // (the panel can overlay the main grid and block widget selection).
-    await moreBtn.click();
-    await page.waitForTimeout(300);
-  }
+  // Polled: every type can be picked until the data is there, and each change of the question brings its own answer.
+  await expect.poll(async () => {
+    const offered = await visualizeAs(page);
+    return { best: offered.best, fits: offered.fits.sort() };
+  }, { timeout: 20_000 }).toEqual({ best: [best], fits: [...fits].sort() });
 }
 
 /**
- * LAYER 2 ASSERTION: Validate default config for the #1 recommended widget.
+ * LAYER 2 ASSERTION: the first settings of a type.
  *
  * Clicks the widget type button, switches to the Display tab, and checks
  * that the auto-configured values match expectations.
  *
  * Supported keys in expectedConfig:
  *   chart   → chartType (aria-pressed on #btnChartType-{val})
- *   value   → valueField (#selectValueField selected value)
+ *   value   → valueField (the column shown; the list #selectValueField is only there with two or more)
  *   trend   → trendDateField, trendValueField (#selectTrendDate, #selectTrendValue)
  *   map     → mapType (aria-pressed on #btnMapType-{val})
  *   gauge   → gaugeField (#selectGaugeField), gaugeMin (#inputGaugeMin), gaugeMax (#inputGaugeMax)
@@ -829,19 +587,11 @@ async function assertDefaultConfig(
   widgetType: WidgetType,
   expectedConfig: Record<string, string>,
 ): Promise<void> {
-  // Click the #1 recommended widget to select it
   const widgetBtn = page.locator(`#btnVisualizeAs-${widgetType}`);
   await widgetBtn.waitFor({ state: 'visible', timeout: 5_000 });
   await widgetBtn.click();
 
-  // Fail fast if the click didn't switch the widget type. ConfigPanel's
-  // renderButton applies `shadow-sm` (and `bg-background`) only when
-  // selectedWidget.type === type; if the click is a no-op — e.g. a stale
-  // widget state persists from a previous branch, or an async re-query
-  // overwrites the type, or an overlapping element swallows the event —
-  // the button never gains that class. Without this check we'd burn 15s
-  // on the sentinel wait below for an element that can never appear.
-  await expect(widgetBtn).toHaveClass(/shadow-sm/, { timeout: 3_000 });
+  await expect(widgetBtn).toHaveAttribute('aria-pressed', 'true', { timeout: 3_000 });
 
   // Switch to Display tab
   const displayTab = page.locator('#btnDisplayTab');
@@ -858,7 +608,7 @@ async function assertDefaultConfig(
   // is fully rendered with data.
   const configPanelSentinel: Partial<Record<WidgetType, string>> = {
     chart:    `#configPanel-chart [id^="btnChartType-"]`,
-    value:    `#selectValueField`,
+    value:    `#configPanel-value`,
     trend:    `#selectTrendDate`,
     map:      `#configPanel-map [id^="btnMapType-"]`,
     gauge:    `#selectGaugeField`,
@@ -872,7 +622,7 @@ async function assertDefaultConfig(
   }
 
   // Scroll the config panel into view — ConfigPanel has overflow-y:auto and the
-  // Display tab content can sit below the scroll fold after More Widgets interactions.
+  // Display tab content can sit below the scroll fold.
   const configPanel = page.locator(`#configPanel-${widgetType}`);
   await configPanel.scrollIntoViewIfNeeded({ timeout: 5_000 });
 
@@ -893,7 +643,7 @@ async function assertDefaultConfig(
 
       // ── value widget ──────────────────────────────────────────────────────
       case 'valueField': {
-        await expect(page.locator('#selectValueField')).toHaveValue(expectedValue, { timeout: 3_000 });
+        await expect(page.locator('#inputValueLabel')).toHaveAttribute('placeholder', expectedValue, { timeout: 3_000 });
         break;
       }
 
@@ -968,7 +718,7 @@ test.describe('Smart Defaults E2E', () => {
   for (const dbVendor of DB_VENDORS_SELECTED) {
 
     electronBeforeAfterAllTest(
-      `(${dbVendor}) Smart defaults — palette + default config`,
+      `(${dbVendor}) Smart defaults — "Visualize as" + first settings`,
       async ({ beforeAfterEach: firstPage }) => {
         test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
@@ -1032,15 +782,15 @@ test.describe('Smart Defaults E2E', () => {
             }
 
             // ── LAYER 1: Assert "Visualize as" palette ──
-            console.log(`[BRANCH] LAYER 1 — asserting palette: mainGrid=${JSON.stringify(branch.mainGrid)}, moreWidgets=${JSON.stringify(branch.moreWidgets)}`);
+            console.log(`[BRANCH] LAYER 1 — asserting "Visualize as": best=${branch.best}, fits=${JSON.stringify(branch.fits)}`);
             await assertVisualizeAs(page, branch);
             console.log(`[BRANCH] LAYER 1 DONE — palette correct`);
 
-            // ── LAYER 2: Assert default config for #1 widget ──
+            // ── LAYER 2: Assert default config for the best type ──
             if (branch.defaultConfig) {
-              console.log(`[BRANCH] LAYER 2 — asserting default config for "${branch.mainGrid[0]}": ${JSON.stringify(branch.defaultConfig)}`);
+              console.log(`[BRANCH] LAYER 2 — asserting default config for "${branch.best}": ${JSON.stringify(branch.defaultConfig)}`);
               await assertDefaultConfig(
-                page, branch.mainGrid[0], branch.defaultConfig,
+                page, branch.best, branch.defaultConfig,
               );
               console.log(`[BRANCH] LAYER 2 DONE — default config correct`);
             }
