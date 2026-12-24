@@ -7,8 +7,8 @@ import { recompileLifelong, updateMemoryFiles } from "./memoryApi";
 import { withAgentTurn } from "./queue";
 import { agentSeedFiles, type SeedFile } from "./seeds";
 import { writeMemoryOnce } from "./seedPlan";
-import { mainEffort, mainModelHandle } from "./aiProviders";
-import { moveToOwnProvider, saveAgentEffort } from "./modelChoice";
+import { mainModelHandle } from "./aiProviders";
+import { moveToOwnProvider, startOnDefault } from "./modelChoice";
 import { applyAutoCompact } from "./autoCompact";
 
 export type SyncResult = {
@@ -19,7 +19,8 @@ export type SyncResult = {
   seeded: string[];
   /** The definition's memory files left as the agent has them: all of them once its first write happened. */
   kept: string[];
-  /** Agent fields that were changed (description, tags, contextWindowLimit, model: the same model moved to its account's own provider). */
+  /** Agent fields that were changed (description, tags, contextWindowLimit, model: the default for an agent with none of its own, or the
+   *  same model moved to its account's own provider). */
   updated: string[];
 };
 
@@ -49,19 +50,20 @@ export async function syncAgent(def: AgentDef, files: SeedFile[] = agentSeedFile
     // a new agent runs the main model chosen in AI Providers, else its definition's
     const id = await client.createAgent({ name: def.key, description: def.description, model: mainModelHandle() ?? def.model, tags: def.tags, memfs: true, baseTools: [] });
     forgetLifelong(id);
-    // and the default thinking effort (AI Providers), when it has the main model and the model offers that level
-    const level = mainEffort();
-    if (level && mainModelHandle()) await saveAgentEffort(id, level).catch(() => {});
     agent = await client.agents.retrieve(id);
   }
   const agentId: string = agent.id;
   const result: SyncResult = { key: def.key, agentId, action: created ? "created" : "unchanged", seeded: [], kept: [], updated: [] };
 
+  // A new agent, and one with no model of its own yet, gets the default model and thinking effort (modelChoice.ts startOnDefault).
+  const stays = (e: any) => { console.warn(`[agent-sync] ${def.key}: its model stays as it is: ${e?.message || e}`); return null; };
+  const given = await startOnDefault(agent, def.key, created).catch(stays);
   // The model of an agent that exists is the user's (AI Providers, the agent's page): the definition's model only creates the agent. The
   // same model only moves from the openai-compatible provider to its account's own provider in Letta Code (modelChoice.ts moveToOwnProvider).
-  if (!created) {
-    const moved = await moveToOwnProvider(agent, def.key).catch((e: any) => { console.warn(`[agent-sync] ${def.key}: its model stays as it is: ${e?.message || e}`); return null; });
-    if (moved) { result.updated.push("model"); agent = await client.agents.retrieve(agentId); }
+  const moved = created || given ? null : await moveToOwnProvider(agent, def.key).catch(stays);
+  if (given || moved) {
+    if (!created) result.updated.push("model");
+    agent = await client.agents.retrieve(agentId);
   }
   const change: Record<string, unknown> = {};
   if (!created && (agent.description ?? "") !== def.description) { change.description = def.description; result.updated.push("description"); }

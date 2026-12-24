@@ -30,7 +30,7 @@ import { TEAM } from "@/src/agents-lc/team";
 type Account = { id: string; label: string; baseUrl: string; keyUrl?: string; editableBaseUrl?: boolean; kind?: "llm" | "gpu"; connected: boolean; savedAt: number | null };
 type Runs = { stt: { model: string; account: string }; tts: { engine: string; model?: string } };
 type View = { accounts: Account[]; main: { account: string; model: string; effort?: string | null } | null; mainHandle: string | null; runs?: Runs };
-type AgentRow = { key: string; name: string; created: boolean; model: string | null; thinking: { set: string | null; levels: string[] } | null; busy: boolean; onDefault: boolean };
+type AgentRow = { key: string; name: string; created: boolean; model: string | null; thinking: { set: string | null; levels: string[] } | null; busy: boolean; onDefault: boolean; waiting: boolean };
 /** A model handle as people read it: the main account's model by its name, another account's with the account ("~openrouter/x": "x (openrouter)"). */
 const modelLabel = (handle: string | null) => {
   if (!handle) return null;
@@ -175,6 +175,12 @@ export function AIProviders() {
     setAgents(r?.ok && Array.isArray(j.agents) ? j.agents : []);
   }, []);
   useEffect(() => { const t = setTimeout(loadAgents, 0); return () => clearTimeout(t); }, [loadAgents]);
+  // a busy agent gets the default when it is free: read again until it has it
+  useEffect(() => {
+    if (!agents?.some((a) => a.waiting)) return;
+    const t = setTimeout(loadAgents, 3000);
+    return () => clearTimeout(t);
+  }, [agents, loadAgents]);
   useEffect(() => { const t = setTimeout(load, 0); return () => clearTimeout(t); }, [load]);
   // Opened at one part (the GPU bar: Own GPUs): scrolled to it once the tab is there.
   const loaded = !!view;
@@ -197,6 +203,7 @@ export function AIProviders() {
   const mainName = main ? mainInfo?.label ?? main.model : "";
   const ready = (agents ?? []).filter((a) => a.created);
   const ticked = ready.filter((a) => !unticked.includes(a.key)).map((a) => a.key);
+  const ownModel = ready.filter((a) => !a.onDefault && !a.waiting);
   const applyLabel = ticked.length && ticked.length === ready.length ? "Apply to all agents" : ticked.length ? `Apply to ${ticked.length} agent${ticked.length === 1 ? "" : "s"}` : "Apply";
 
   /** Use in the models window: the default at once (a new agent gets it; the agents keep theirs until Assign to agents gives it to them). */
@@ -225,11 +232,12 @@ export function AIProviders() {
     try {
       const j = await post({ action: "assign", agents: ticked });
       setView(j);
-      const r = j.applied as { level: string | null; results: { key: string; ok: boolean; error?: string }[] };
+      const r = j.applied as { level: string | null; results: { key: string; ok: boolean; later?: boolean; error?: string }[] };
       const what = `${mainName}${r.level ? `, thinking ${capital(r.level)}` : ""}`;
       const name = (k: string) => agents?.find((a) => a.key === k)?.name ?? k;
-      const done = r.results.filter((x) => x.ok), failed = r.results.filter((x) => !x.ok);
+      const done = r.results.filter((x) => x.ok && !x.later), later = r.results.filter((x) => x.later), failed = r.results.filter((x) => !x.ok);
       if (done.length) toast.success(`${what}: given to ${done.map((x) => name(x.key)).join(", ")}.`);
+      if (later.length) toast.info(`${what}: ${later.map((x) => name(x.key)).join(", ")} ${later.length === 1 ? "is busy and gets" : "are busy and get"} it when free.`);
       if (failed.length) toast.error(`Not given to ${failed.map((x) => `${name(x.key)} (${x.error})`).join(", ")}.`);
       void loadAgents();
       setAssignOpen(false);
@@ -309,6 +317,7 @@ export function AIProviders() {
                             </span>
                           </label>
                           {a.onDefault && <span className="badge badge-ghost badge-sm shrink-0" data-testid={`ai-agent-on-default-${a.key}`}>the default</span>}
+                          {a.waiting && <span className="badge badge-ghost badge-sm shrink-0" data-testid={`ai-agent-waiting-${a.key}`}>gets the default when free</span>}
                           {a.created && <button type="button" className="link link-primary text-xs ml-auto shrink-0" data-testid={`ai-agent-own-${a.key}`}
                             title={`Give ${a.name} a model or thinking effort of its own`} onClick={() => setOwn(own === a.key ? null : a.key)}>{own === a.key ? "Close" : "Its own…"}</button>}
                         </div>
@@ -354,7 +363,7 @@ export function AIProviders() {
         <div className="rounded-lg border border-base-300 px-3">
           <RunsRow id="ai-runs-agents" what="The agents' model">
             <p id="ai-main-model-current">
-              {view.main ? <>The default is <b>{view.main.model}</b> on {view.accounts.find((a) => a.id === view.main!.account)?.label}{view.main.effort ? <>, thinking <b>{capital(view.main.effort)}</b></> : null}{agents && agents.some((a) => a.created && !a.onDefault) ? `; ${agents.filter((a) => a.created && !a.onDefault).map((a) => a.name).join(", ")} ${agents.filter((a) => a.created && !a.onDefault).length === 1 ? "has its" : "have their"} own` : ""}.</> : "No main model chosen yet: connect a model account above, then choose its model."}
+              {view.main ? <>The default is <b>{view.main.model}</b> on {view.accounts.find((a) => a.id === view.main!.account)?.label}{view.main.effort ? <>, thinking <b>{capital(view.main.effort)}</b></> : null}{ownModel.length ? `; ${ownModel.map((a) => a.name).join(", ")} ${ownModel.length === 1 ? "has its" : "have their"} own` : ""}.</> : "No main model chosen yet: connect a model account above, then choose its model."}
             </p>
             <OwnGpuLine />
           </RunsRow>

@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Letta Code's model list and agent records are untyped JSON */
 import { getAgentDef, listShownAgentDefs } from "../../agents-lc/registry";
-import { ACCOUNTS, accountDef, isLlmAccount, LETTA_PROVIDER, listAccountModels, mainAccount, mainEffort, mainModelHandle, modelHandle, providersView, saveMainEffort, setMainModel } from "./aiProviders";
+import { ACCOUNTS, accountDef, isLlmAccount, LETTA_PROVIDER, listAccountModels, mainAccount, mainEffort, mainModelHandle, mainModelName, modelHandle, onStartModel, providersView, saveMainEffort, setMainModel } from "./aiProviders";
 import { getLettaCodeClient, listAppServerAgents, withTimeout } from "./client";
-import { isBusy } from "./queue";
+import { isBusy, withAgentTurn } from "./queue";
 import { applyAutoCompact } from "./autoCompact";
 import { modelCapOf } from "./autoCompactRules";
 
@@ -221,12 +221,13 @@ export async function moveToOwnProvider(agent: any, key: string): Promise<string
 const registryAgents = async (): Promise<any[]> =>
   (await listAppServerAgents()).filter((a: any) => getAgentDef(a.name) && !(a.tags ?? []).includes("role:subagent"));
 
-export type AssignResult = { key: string; ok: boolean; error?: string };
+/** `later`: the agent is busy with something long and gets the default as soon as it is free. */
+export type AssignResult = { key: string; ok: boolean; later?: true; error?: string };
 
 /**
  * The default model and thinking effort: saved (a new agent gets them), then given to the agents in `agents` (those ticked; none: the
- * default is only saved). The others keep their model and level. An effort the model does not offer is refused; a model with no levels
- * has none.
+ * default is only saved) and to those with no model of their own yet. The others keep their model and level. An effort the model does
+ * not offer is refused; a model with no levels has none.
  */
 export async function setDefaultModel(account: string, model: string, effort: string | null, agents: string[]) {
   const handle = modelHandle(account, model.trim(), account);
@@ -238,7 +239,8 @@ export async function setDefaultModel(account: string, model: string, effort: st
   const level = levels.length ? effort : null;
   const keep = listShownAgentDefs().map((d) => d.key).filter((k) => !agents.includes(k));
   const r = await setMainModel(account, model, level, keep);
-  const results: AssignResult[] = r.reconnected.ok && agents.length ? await assignDefault(agents) : [];
+  const given = [...new Set([...agents, ...r.updated])];
+  const results: AssignResult[] = r.reconnected.ok && given.length ? await assignDefault(given) : [];
   return { ...r, level, results };
 }
 
@@ -258,34 +260,73 @@ export async function assignDefaultTo(keys: string[]): Promise<{ level: string |
   return { level: mainEffort(), results: await assignDefault(keys) };
 }
 
-/** Each agent gets the default model and thinking effort. Per agent: done, or why not (busy, not set up yet). */
-async function assignDefault(keys: string[]): Promise<AssignResult[]> {
-  const handle = mainModelHandle(), level = mainEffort();
-  if (!handle) throw new Error("No default model is chosen yet.");
-  const agents = await registryAgents();
-  const out: AssignResult[] = [];
-  for (const key of keys) {
-    const a = agents.find((x) => x.name === key);
-    if (!a) { out.push({ key, ok: false, error: "not set up yet" }); continue; }
-    try {
-      await saveAgentModel(a.id, key, handle);
-      if (level && (await levelsOf(handle)).includes(level)) await saveAgentEffort(a.id, level);
-      out.push({ key, ok: true });
-    } catch (e: any) { out.push({ key, ok: false, error: e?.message || String(e) }); }
+const isOn = (a: any, handle: string | null, level: string | null) => handleOf(a) === handle && (!level || effortOf(a) === level);
+
+/** How long Apply waits for an agent that is busy: the setup of one takes seconds, an answer may take minutes. (Changed only by tests.) */
+export const ASSIGN_WAIT = { ms: 15_000 };
+/** The agents the default is being given to, each with the last request: an older one still waiting for the agent then does nothing. */
+const asked: Map<string, object> = (G.__lcDefaultAsked ??= new Map());
+
+/**
+ * Gives the agent (its record `a`) the default model and thinking effort, in its own turn (queue.ts): never beside an answer of it or its
+ * setup, so a busy agent gets them when it is free. One that has them already is left alone, busy or not.
+ */
+async function giveDefault(a: any, d: { account: string; model: string; level: string | null }): Promise<void> {
+  const key: string = a.name, mine = {};
+  asked.set(key, mine);
+  try {
+    if (isOn(a, modelHandle(d.account, d.model, mainAccount()), d.level)) return;
+    await withAgentTurn(key, "system", async () => {
+      if (asked.get(key) !== mine) return;
+      // named now: the main account may have changed while it waited
+      await giveModel(a.id, key, modelHandle(d.account, d.model, mainAccount()), (levels, before) => (d.level && levels.includes(d.level) ? d.level : keptOrLeast(levels, before)));
+    }, { label: "changing its model" });
+  } finally {
+    if (asked.get(key) === mine) asked.delete(key);
   }
-  return out;
 }
 
-export type AgentModelRow = { key: string; name: string; created: boolean; model: string | null; thinking: Thinking | null; busy: boolean; onDefault: boolean };
+/** Each agent gets the default model and thinking effort. Per agent: done, `later` (busy for longer than ASSIGN_WAIT), or why not. */
+async function assignDefault(keys: string[]): Promise<AssignResult[]> {
+  const account = mainAccount(), model = mainModelName(), level = mainEffort();
+  if (!account || !model) throw new Error("No default model is chosen yet.");
+  const agents = await registryAgents();
+  return Promise.all(keys.map(async (key): Promise<AssignResult> => {
+    const a = agents.find((x) => x.name === key);
+    if (!a) return { key, ok: false, error: "not set up yet" };
+    const given = giveDefault(a, { account, model, level });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const waited = new Promise<"later">((r) => { timer = setTimeout(() => r("later"), ASSIGN_WAIT.ms); });
+    try {
+      if ((await Promise.race([given, waited])) !== "later") return { key, ok: true };
+      given.catch((e: any) => console.warn(`[model] ${key}: the default could not be given (${e?.message || e})`));
+      return { key, ok: true, later: true };
+    } catch (e: any) { return { key, ok: false, error: e?.message || String(e) }; } finally { clearTimeout(timer); }
+  }));
+}
+
+/**
+ * In the setup of an agent (agentSync.ts, which holds its turn): a new agent, and one with no model of its own yet, gets the default as it is
+ * now. The default may have been chosen while the agent was being made, when it was in no list to give the default to. True: given.
+ */
+export async function startOnDefault(a: any, key: string, created: boolean): Promise<boolean> {
+  const handle = mainModelHandle(), level = mainEffort();
+  if (!handle || !(created || onStartModel(handleOf(a))) || isOn(a, handle, level)) return false;
+  await giveModel(a.id, key, handle, (levels) => (level && levels.includes(level) ? level : null));
+  return true;
+}
+
+export type AgentModelRow = { key: string; name: string; created: boolean; model: string | null; thinking: Thinking | null; busy: boolean; onDefault: boolean; waiting: boolean };
 
 /** AI Providers' list of the agents: each shown agent's model and thinking effort (with the levels its model offers), whether it is on the
- * default, and whether it is busy (its model is not changed then). Letta Code not reachable: every agent not set up yet. */
+ * default, whether it is busy (its own model is not changed then), and whether it waits to be free to get the default. Letta Code not
+ * reachable: every agent not set up yet. */
 export async function agentModels(): Promise<AgentModelRow[]> {
   const handle = mainModelHandle(), level = mainEffort();
   const agents = await registryAgents().catch(() => [] as any[]);
   return Promise.all(listShownAgentDefs().map(async (d) => {
     const a = agents.find((x) => x.name === d.key);
     const model = a ? handleOf(a) : null, thinking = a ? await thinkingOf(a).catch(() => null) : null;
-    return { key: d.key, name: d.displayName, created: !!a, model, thinking, busy: isBusy(d.key), onDefault: !!a && model === handle && (!level || thinking?.set === level) };
+    return { key: d.key, name: d.displayName, created: !!a, model, thinking, busy: isBusy(d.key), onDefault: !!a && isOn(a, handle, level), waiting: asked.has(d.key) };
   }));
 }

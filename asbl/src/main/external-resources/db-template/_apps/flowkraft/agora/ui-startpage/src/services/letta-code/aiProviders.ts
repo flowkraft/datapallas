@@ -455,6 +455,9 @@ export async function reconnectLettaCode(): Promise<{ ok: boolean; error?: strin
   }
 }
 
+/** An agent with no model of its own yet: still on the one the agents are made with, from before a default was chosen. */
+export const onStartModel = (model: string | null | undefined): boolean => !model || model === DEFAULT_MODEL || model === `${LETTA_PROVIDER}/unset`;
+
 /**
  * Sets the agents' main model: the settings, the proxy's `llm` service, then every registry agent that runs the main model (the
  * previous main, or none chosen yet) gets the new one. An agent given its own model (its page) keeps it, and so does one in `keep`
@@ -481,9 +484,8 @@ export async function setMainModel(account: string, model: string, effort: strin
   const reconnected = await reconnectLettaCode();
   const updated: string[] = [];
   if (reconnected.ok) {
-    const follows = new Set([before, beforeOld, DEFAULT_MODEL, `${LETTA_PROVIDER}/unset`, "", undefined, null]);
     for (const agent of await listAppServerAgents()) {
-      if (!getAgentDef(agent.name) || !follows.has(agent.model) || agent.model === handle) continue;
+      if (!getAgentDef(agent.name) || !(onStartModel(agent.model) || agent.model === before || agent.model === beforeOld) || agent.model === handle) continue;
       if (keep.includes(agent.name) && (agent.model === before || agent.model === beforeOld)) {
         if (stays && stays !== agent.model) await getLettaCodeClient().agents.update(agent.id, { model: stays } as any);
         continue;
