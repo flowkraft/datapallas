@@ -3,9 +3,9 @@
  *
  * A legend tells series apart. A chart of one series has nothing to tell apart, so its legend only
  * repeated the title ("Revenue" under "Revenue per month", `base_salary_annual` under a boxplot) on
- * most charts of the demos. The rule is Explore Data's (`shouldShowLegend`: a legend from two series
- * up). A pie, a doughnut and a polar area are one series whose legend names the slices, so they keep
- * it. A legend the author switched on or off is theirs.
+ * most charts of the demos. The Canvas draws by the same rule. A pie, a doughnut and a polar area
+ * are one series whose legend names the slices, so they keep it. A legend the author switched on or
+ * off is theirs.
  *
  * Pure, so `npm test` asks it directly - see chart-legend.test.ts.
  */

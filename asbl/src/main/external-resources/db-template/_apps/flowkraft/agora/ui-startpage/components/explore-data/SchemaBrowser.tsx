@@ -10,8 +10,9 @@ const _FrameIcon = ({ className }: { className?: string }) => <svg xmlns="http:/
 const _ListFilter = ({ className }: { className?: string }) => <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" /></svg>;
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import type { WidgetType } from "@/lib/stores/canvas-store";
-import { fetchConnections, fetchSchema, fetchCubes, type CubeInfo } from "@/lib/rb-api";
-import type { ConnectionInfo, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
+import { fetchConnections, fetchCubes, type CubeInfo } from "@/lib/rb-api";
+import { useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
+import type { ConnectionInfo, TableSchema } from "@/lib/explore-data/types";
 import { refForTable, tableKey } from "@/lib/explore-data/table-ref";
 import { getFieldKind } from "@/lib/explore-data/field-utils";
 
@@ -67,9 +68,9 @@ export function SchemaBrowser({
 
   // ── Shared state ──
   const [connections, setConnections] = useState<ConnectionInfo[]>([]);
-  const [schema, setSchema] = useState<SchemaInfo | null>(null);
+  const schema = useConnectionSchema();
+  const loadingSchema = schema === undefined;
   const [allCubes, setAllCubes] = useState<CubeInfo[]>([]);
-  const [loadingSchema, setLoadingSchema] = useState(false);
   const [expandedTables, setExpandedTables] = useState<Set<string>>(new Set());
   const [cubesOpen, setCubesOpen] = useState(true);
   const [tablesOpen, setTablesOpen] = useState(true);
@@ -125,15 +126,6 @@ export function SchemaBrowser({
     fetchCubes().then(setAllCubes).catch(() => setAllCubes([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  useEffect(() => {
-    if (!activeConnectionId) { setSchema(null); return; }
-    setLoadingSchema(true);
-    fetchSchema(activeConnectionId)
-      .then(setSchema)
-      .catch(() => setSchema(null))
-      .finally(() => setLoadingSchema(false));
-  }, [activeConnectionId]);
 
   // ── Toggle helpers ──
   const toggleExpand = (name: string) => {

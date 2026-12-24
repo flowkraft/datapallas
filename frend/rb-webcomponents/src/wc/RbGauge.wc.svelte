@@ -11,20 +11,11 @@
   2. Props-pushed: el.data = [{ value: 73 }], el.options = { field: "value", min: 0, max: 100, bands: [...] }.
 -->
 
-<script context="module" lang="ts">
-
-  // Default 3-band traffic-light scale.
-  const DEFAULT_BANDS = [
-    { to: 33,  color: "#ef8c8c" },
-    { to: 66,  color: "#f9d45c" },
-    { to: 100, color: "#88bf4d" },
-  ];
-</script>
-
 <script lang="ts">
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from "svelte";
   import { reportQuery } from '../shared/report-query';
   import { redrawOnResize } from '../shared/redraw-on-resize';
+  import { gaugeScale } from '../shared/gauge-scale';
   import { rbClient } from '../shared/rb-client';
 
   export let reportId: string = "";
@@ -89,9 +80,9 @@
       const value = Number(data[0][field]);
       if (!Number.isFinite(value)) { container.innerHTML = '<div class="rb-gauge-error">Gauge value is not numeric.</div>'; return; }
 
-      const min = options.min ?? 0;
-      const max = options.max ?? 100;
-      const bands = (options.bands && options.bands.length > 0) ? options.bands : DEFAULT_BANDS;
+      const scale = gaugeScale(value, options);
+      if (typeof scale === "string") throw new Error(scale);
+      const { min, max, bands } = scale;
       const fmt = options.format ?? "number";
       const label = options.label ?? field;
 

@@ -1,9 +1,9 @@
 "use client";
 
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
-import type { ColumnSchema } from "@/lib/explore-data/types";
-import { getFieldKind } from "@/lib/explore-data/field-utils";
-import type { SlicerDslOptions } from "@/lib/explore-data/dsl-sync/slicer-mapping";
+import type { WidgetFacts } from "@/lib/explore-data/widget-data";
+import { SLICER_MAX_VALUES, type SlicerDslOptions } from "@/lib/explore-data/dsl-sync/slicer-mapping";
+import { ButtonsSetting, ColumnSetting, ListSetting, NumberSetting, SwitchSetting, TextSetting } from "./parts";
 
 /**
  * ============================================================================
@@ -13,251 +13,62 @@ import type { SlicerDslOptions } from "@/lib/explore-data/dsl-sync/slicer-mappin
  *     DSLPrinciplesReadme.java
  *
  * Especially Principle 4: every UI gesture in this Display tab panel mutates
- * the canonical DSL Map at displayConfig.dslConfig — never the old structured
- * fields (filterField, slicerLabel, etc., now removed).
+ * the canonical DSL Map at displayConfig.dslConfig.
  * ============================================================================
  */
 
 const SORT_OPTIONS = [
-  { value: "",            label: "Auto (smart default)" },
-  { value: "asc",         label: "Alphabetical ↑" },
-  { value: "desc",        label: "Alphabetical ↓" },
-  { value: "count_desc",  label: "Count (most first)" },
-  { value: "none",        label: "None" },
+  { value: "asc", label: "A to Z" },
+  { value: "desc", label: "Z to A" },
+  { value: "count_desc", label: "Most rows first" },
+  { value: "none", label: "As the data comes" },
+];
+
+const SEARCH_OPTIONS = [
+  { value: "auto", label: "When long" },
+  { value: "on", label: "Always" },
+  { value: "off", label: "Never" },
 ] as const;
 
 interface SlicerConfigProps {
   config: WidgetDisplayConfig;
-  columns: ColumnSchema[];
+  facts: WidgetFacts;
   /** The table this slicer reads, for the one line that says what the slicer filters. */
   table?: string;
   onChange: (config: WidgetDisplayConfig) => void;
 }
 
-function readDslMap(config: WidgetDisplayConfig): SlicerDslOptions {
-  return (config.dslConfig as SlicerDslOptions) ?? {};
+/** "240px" is 240; "auto" and none are undefined. */
+function heightInPx(height: unknown): number | undefined {
+  const px = /^(\d+)px$/.exec(String(height ?? ""));
+  return px ? Number(px[1]) : undefined;
 }
 
-function setDslMap(
-  config: WidgetDisplayConfig,
-  next: SlicerDslOptions,
-  onChange: (c: WidgetDisplayConfig) => void,
-): void {
-  onChange({ ...config, dslConfig: next });
-}
-
-function GroupHeader({ children }: { children: React.ReactNode }) {
+export function SlicerConfig({ config, facts, table, onChange }: SlicerConfigProps) {
+  const map = (config.dslConfig as SlicerDslOptions | undefined) ?? {};
+  const set = (patch: Partial<SlicerDslOptions>) =>
+    onChange({ ...config, dslConfig: Object.fromEntries(Object.entries({ ...map, ...patch }).filter(([, v]) => v !== undefined)) });
+  const height = heightInPx(map.height);
   return (
-    <div className="text-[10px] uppercase tracking-wide text-base-content/60 pt-2 pb-1 border-t border-base-300/50">
-      {children}
-    </div>
-  );
-}
-
-/** parse "240px" → 240; anything else → undefined */
-function parseHeightPx(h: unknown): number | undefined {
-  if (typeof h !== "string") return undefined;
-  const m = /^(\d+)px$/.exec(h);
-  return m ? parseInt(m[1], 10) : undefined;
-}
-
-export function SlicerConfig({ config, columns, table, onChange }: SlicerConfigProps) {
-  const map = readDslMap(config);
-
-  const field = (map.field as string | undefined) ?? "";
-  const label = (map.label as string | undefined) ?? "";
-  const sort = (map.sort as string | undefined) ?? "";
-  // The DSL says `control 'multiselect'|'select'` (a parameter's word); the checkbox is the
-  // one place that turns it into a tick.
-  const multiSelect = (map.control as string | undefined) !== "select";
-  // showSearch: boolean → "on"/"off", undefined → "auto"
-  const showSearch = map.showSearch === true ? "on"
-                   : map.showSearch === false ? "off"
-                   : "auto";
-  const showCount = (map.showCount as boolean | undefined) ?? false;
-  const maxValues = (map.maxValues as number | undefined) ?? 1000;
-  const heightPx = parseHeightPx(map.height);
-  const heightMode = heightPx ? "fixed" : "auto";
-
-  const dimensions = columns.filter((c) => getFieldKind(c) === "dimension");
-  const inputCls = "w-full mt-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content";
-
-  const setMap = (patch: Partial<SlicerDslOptions>) => {
-    const next: SlicerDslOptions = { ...map };
-    for (const [k, v] of Object.entries(patch)) {
-      if (v === undefined) delete (next as Record<string, unknown>)[k];
-      else (next as Record<string, unknown>)[k] = v;
-    }
-    setDslMap(config, next, onChange);
-  };
-
-  return (
-    <div id="configPanel-slicer" className="space-y-3">
-      <div>
-        <span className="text-xs text-base-content/60">
-          Field to explore <span className="text-blue-500">(dimension)</span>
-        </span>
-        <select
-          id="selectSlicerField"
-          value={field}
-          onChange={(e) => setMap({ field: e.target.value || undefined })}
-          className={inputCls}
-        >
-          <option value="">Pick a field...</option>
-          {dimensions.map((c) => (
-            <option key={c.columnName} value={c.columnName}>{c.columnName}</option>
-          ))}
-          {columns.filter((c) => getFieldKind(c) === "measure").length > 0 && (
-            <optgroup label="Measures (less common for slicers)">
-              {columns.filter((c) => getFieldKind(c) === "measure").map((c) => (
-                <option key={c.columnName} value={c.columnName}>{c.columnName}</option>
-              ))}
-            </optgroup>
-          )}
-        </select>
-      </div>
+    <div id="configPanel-slicer" className="space-y-1.5">
+      <ColumnSetting id="selectSlicerField" label="Column" value={map.field} columns={facts.dims}
+        others={facts.columns.filter((c) => !facts.dims.includes(c))} onChange={(v) => set({ field: v })} />
       {/* The two filters have two jobs, and each says its own in one line, no more (no cockpit).
           The slicer applies by itself. The filter bar is a parameter the author
           places in their own SQL. */}
-      <p id="txtSlicerRole" className="text-[10px] text-base-content/60 leading-relaxed">
+      <p id="txtSlicerRole" className="text-[11px] leading-relaxed text-base-content/60">
         Filters every widget built on {table || "this table"}. To put a value into your own SQL, use the filter bar.
       </p>
-
-      <GroupHeader>Display</GroupHeader>
-      <div>
-        <span className="text-xs text-base-content/60">Label</span>
-        <input
-          id="inputSlicerLabel"
-          type="text"
-          value={label}
-          onChange={(e) => setMap({ label: e.target.value || undefined })}
-          placeholder="Auto from field name"
-          className={inputCls}
-        />
-      </div>
-
-      <GroupHeader>Behavior</GroupHeader>
-      <label className="flex items-center gap-2 text-xs text-base-content cursor-pointer">
-        <input
-          id="chkSlicerMultiSelect"
-          type="checkbox"
-          checked={multiSelect}
-          onChange={(e) => setMap({ control: e.target.checked ? "multiselect" : "select" })}
-          className="rounded border-base-300"
-        />
-        <span>Multi-select</span>
-        <span className="text-[10px] text-base-content/60 ml-auto">
-          {multiSelect ? "checkboxes" : "single pick"}
-        </span>
-      </label>
-      <div>
-        <span className="text-xs text-base-content/60">Sort by</span>
-        <select
-          id="selectSlicerSort"
-          value={sort}
-          onChange={(e) => setMap({ sort: e.target.value || undefined })}
-          className={inputCls}
-        >
-          {SORT_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
-      </div>
-
-      <GroupHeader>Value list</GroupHeader>
-      <div>
-        <span className="text-xs text-base-content/60">Show search box</span>
-        <select
-          id="selectSlicerSearch"
-          value={showSearch}
-          onChange={(e) => {
-            const v = e.target.value;
-            setMap({ showSearch: v === "on" ? true : v === "off" ? false : undefined });
-          }}
-          className={inputCls}
-        >
-          <option value="auto">Auto</option>
-          <option value="on">Always on</option>
-          <option value="off">Always off</option>
-        </select>
-        <p className="text-[10px] text-base-content/60 mt-1">
-          Auto shows the box only when there are many values.
-        </p>
-      </div>
-      <label className="flex items-center gap-2 text-xs text-base-content cursor-pointer">
-        <input
-          id="chkSlicerShowCount"
-          type="checkbox"
-          checked={showCount}
-          onChange={(e) => setMap({ showCount: e.target.checked || undefined })}
-          className="rounded border-base-300"
-        />
-        <span>Show value counts</span>
-        <span className="text-[10px] text-base-content/60 ml-auto">e.g. USA (1,243)</span>
-      </label>
-      <div>
-        <span className="text-xs text-base-content/60">Max values</span>
-        <input
-          id="inputSlicerMaxValues"
-          type="number"
-          min={1}
-          value={maxValues}
-          onChange={(e) => {
-            const n = Number(e.target.value);
-            setMap({ maxValues: Number.isFinite(n) && n > 0 ? n : 1000 });
-          }}
-          className={inputCls}
-        />
-        <p className="text-[10px] text-base-content/60 mt-1">
-          Caps the value list for high-cardinality fields.
-        </p>
-      </div>
-
-      <GroupHeader>Layout</GroupHeader>
-      <div>
-        <span className="text-xs text-base-content/60">Height</span>
-        <div className="flex gap-1 mt-1">
-          <button
-            type="button"
-            id="btnSlicerHeightAuto"
-            onClick={() => setMap({ height: undefined })}
-            className={`flex-1 text-xs px-2 py-1.5 rounded-md border transition-colors ${
-              heightMode === "auto"
-                ? "border-primary bg-primary/5 text-base-content"
-                : "border-base-300 text-base-content/60 hover:border-muted-foreground/50"
-            }`}
-          >
-            Auto
-          </button>
-          <button
-            type="button"
-            id="btnSlicerHeightFixed"
-            onClick={() => setMap({ height: `${heightPx ?? 240}px` })}
-            className={`flex-1 text-xs px-2 py-1.5 rounded-md border transition-colors ${
-              heightMode === "fixed"
-                ? "border-primary bg-primary/5 text-base-content"
-                : "border-base-300 text-base-content/60 hover:border-muted-foreground/50"
-            }`}
-          >
-            Fixed
-          </button>
-          {heightMode === "fixed" && (
-            <div className="flex items-center gap-1">
-              <input
-                type="number"
-                min={40}
-                value={heightPx ?? 240}
-                onChange={(e) => {
-                  const n = Number(e.target.value);
-                  setMap({ height: `${Number.isFinite(n) && n > 0 ? n : 240}px` });
-                }}
-                className="w-16 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1 text-base-content"
-              />
-              <span className="text-xs text-base-content/60">px</span>
-            </div>
-          )}
-        </div>
-      </div>
+      <TextSetting id="inputSlicerLabel" label="Label" value={map.label ?? ""} placeholder={map.field} onChange={(v) => set({ label: v || undefined })} />
+      <SwitchSetting id="chkSlicerMultiSelect" label="Several values at once" value={map.control !== "select"} onChange={(on) => set({ control: on ? undefined : "select" })} />
+      <ListSetting id="selectSlicerSort" label="Order" value={map.sort ?? "asc"} options={SORT_OPTIONS} onChange={(v) => set({ sort: v === "asc" ? undefined : v })} />
+      <ButtonsSetting id="btnSlicerSearch" label="Search box" value={map.showSearch === undefined ? "auto" : map.showSearch ? "on" : "off"}
+        options={SEARCH_OPTIONS} onChange={(v) => set({ showSearch: v === "auto" ? undefined : v === "on" })} />
+      <SwitchSetting id="chkSlicerShowCount" label="Number of rows beside each value" value={map.showCount === true} onChange={(on) => set({ showCount: on || undefined })} />
+      <NumberSetting id="inputSlicerMaxValues" label="Values at most" value={map.maxValues} placeholder={String(SLICER_MAX_VALUES)}
+        rules={{ whole: true, atLeast: 1 }} onChange={(v) => set({ maxValues: v })} />
+      <NumberSetting id="inputSlicerHeight" label="Height" value={height} unit="px" rules={{ whole: true, atLeast: 40 }}
+        onChange={(v) => set({ height: v === undefined ? undefined : `${v}px` })} />
     </div>
   );
 }

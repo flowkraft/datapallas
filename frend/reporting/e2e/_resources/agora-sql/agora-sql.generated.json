@@ -208,17 +208,6 @@
     "oracle": "SELECT COUNT(DISTINCT \"stage\") AS \"stage\" FROM \"cube_demo\".\"crm_deals\"",
     "db2": "SELECT COUNT(DISTINCT \"stage\") AS \"stage\" FROM \"cube_demo\".\"crm_deals\""
   },
-  "a14-probe-sample": {
-    "sqlite": "SELECT \"stage\" FROM \"cube_demo\".\"crm_deals\"\nLIMIT 3",
-    "duckdb": "SELECT \"stage\" FROM \"cube_demo\".\"crm_deals\"\nLIMIT 3",
-    "postgres": "SELECT \"stage\" FROM \"cube_demo\".\"crm_deals\"\nFETCH FIRST 3 ROWS ONLY",
-    "mysql": "SELECT `stage` FROM `cube_demo`.`crm_deals`\nLIMIT 3",
-    "mariadb": "SELECT `stage` FROM `cube_demo`.`crm_deals`\nLIMIT 3",
-    "clickhouse": "SELECT \"stage\" FROM \"cube_demo\".\"crm_deals\"\nLIMIT 3",
-    "sqlserver": "SELECT TOP 3 [stage] FROM [cube_demo].[crm_deals]",
-    "oracle": "SELECT \"stage\" FROM \"cube_demo\".\"crm_deals\"\nFETCH FIRST 3 ROWS ONLY",
-    "db2": "SELECT \"stage\" FROM \"cube_demo\".\"crm_deals\"\nFETCH FIRST 3 ROWS ONLY"
-  },
   "a15-deals-won-and-big": {
     "sqlite": "SELECT COUNT(*) AS \"count\"\nFROM \"cube_demo\".\"crm_deals\"\nWHERE \"stage\" = 'Closed Won'\n  AND \"amount\" >= 13000",
     "duckdb": "SELECT COUNT(*) AS \"count\"\nFROM \"cube_demo\".\"crm_deals\"\nWHERE \"stage\" = 'Closed Won'\n  AND \"amount\" >= 13000",

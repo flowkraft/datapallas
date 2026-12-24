@@ -40,7 +40,6 @@ import {
   cardinalitySql,
   dateRangeSql,
   numericRangeSql,
-  sampleRowsSql,
 } from "@/lib/explore-data/smart-defaults/probes";
 import {
   ALL_OPERATOR_LISTS,
@@ -491,7 +490,6 @@ describe("VENDOR LAYER — the row cap", () => {
     for (const vendor of ["sqlserver", "oracle", "db2"] as SqlDialect[]) {
       expect(sqlOn(capped, vendor)).withContext(vendor).not.toContain("LIMIT");
       expect(buildDistinctValuesSql("t", "a", 1000, vendor)).withContext(vendor).not.toContain("LIMIT");
-      expect(sampleRowsSql("t", ["a"], 200, vendor)).withContext(vendor).not.toContain("LIMIT");
     }
   });
 
@@ -568,7 +566,7 @@ describe("VENDOR LAYER — quoting a name and a table reference", () => {
     }
   });
 
-  it("is what the generator, the four probes and the slicer all write the table with", () => {
+  it("is what the generator, the three probes and the slicer all write the table with", () => {
     const qualified = { schema: "cube_demo", name: "crm_deals" };
     for (const vendor of EVERY_VENDOR) {
       const want = `FROM ${quoteTableRef(qualified, vendor)}`;
@@ -577,7 +575,6 @@ describe("VENDOR LAYER — quoting a name and a table reference", () => {
       expect(cardinalitySql(qualified, ["stage"], vendor)).withContext(vendor).toContain(want);
       expect(dateRangeSql(qualified, "closed_on", vendor)).withContext(vendor).toContain(want);
       expect(numericRangeSql(qualified, "amount", vendor)).withContext(vendor).toContain(want);
-      expect(sampleRowsSql(qualified, ["stage"], 200, vendor)).withContext(vendor).toContain(want);
       expect(buildDistinctValuesSql(qualified, "stage", 1000, vendor)).withContext(vendor).toContain(want);
     }
   });
@@ -2490,11 +2487,11 @@ describe("ANSI — a computed column", () => {
   });
 
   it("is read as a number and never as a date", () => {
-    // `dateExpr` on an arithmetic expression is nonsense; a name that happens to
-    // be in the temporal set must not make it one.
+    // `dateExpr` on an arithmetic expression is nonsense; a table's own date column
+    // of the same name must not make it one.
     const sql = buildSql(
       withRevenue({ filters: [{ column: "revenue", operator: "greater_than", value: "100" }] } as Partial<VisualQuery>),
-      { connectionType: "sqlite", columnKinds: COLUMN_KINDS, temporalColumns: new Set(["revenue"]) });
+      { connectionType: "sqlite", columnKinds: new Map([...Array.from(COLUMN_KINDS), ["revenue", "date"]]) });
     expect(unquoted(sql)).toContain("WHERE (amount * qty) > 100");
   });
 

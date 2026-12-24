@@ -1,17 +1,13 @@
 import { create } from "zustand";
-import type { ColumnSchema, QueryResult, TableSchema } from "@/lib/explore-data/types";
+import type { ColumnSchema, QueryResult, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
+import { findTable, refForQuery } from "@/lib/explore-data/table-ref";
 import type { ComputedColumn } from "@/lib/explore-data/computed-columns";
 import type { AggregateCondition, AggregateWhere } from "@/lib/explore-data/aggregations";
 import type { FilterMatch } from "@/lib/explore-data/filter-operators";
 import type { PickShape } from "@/lib/explore-data/smart-defaults/widget-picker";
-import type { CardinalityMap } from "@/lib/explore-data/smart-defaults/classification";
-import {
-  computeWidgetShape,
-  seedDisplayConfigForType,
-  resolveAutoWidget,
-} from "@/lib/explore-data/widget-defaults";
-import { shapeFromColumns } from "@/lib/explore-data/smart-defaults/widget-picker";
-import { clearWidgetExecCache } from "@/lib/explore-data/widget-exec-cache";
+import { visualQueryOf } from "@/lib/explore-data/widget-data";
+import { asked, forgetFormer, pickedType, setByPerson, settled, WIDGET_SIZES } from "@/lib/explore-data/widget-record";
+import { clearWidgetExecCache, forgetWidgetExec } from "@/lib/explore-data/widget-exec-cache";
 import { queryTookMs } from "@/lib/explore-data/canvas-door";
 
 // --- Types ---
@@ -212,16 +208,10 @@ export interface Widget {
   gridPosition: { x: number; y: number; w: number; h: number };
   dataSource: DataSource | null;
   displayConfig: WidgetDisplayConfig;
-  /** Raw column metadata — populated atomically with `shape` by
-   *  `setWidgetQueryResult` (post-query) or `setWidgetColumnsFromSchema`
-   *  (visual-mode pre-query schema fetch).  Every consumer reads from here
-   *  rather than re-computing its own ColumnSchema[] array.  null during
-   *  loading or when nothing has populated it yet. */
+  /** The columns of the widget's data, written with `shape` when its table is known and when its rows arrive
+   *  (`widget-data.ts`). The one place everybody reads them from. null while nothing is known of the data. */
   columns: ColumnSchema[] | null;
-  /** Classified dims+measures shape for widget-picker / sensibility / chart-
-   *  ranking consumers.  Computed once in the store alongside `columns`, so
-   *  classification (isCountry/isTemporalLike/etc.) runs once per query land
-   *  rather than once per consumer render.  null when columns is null. */
+  /** Which of the columns name things and which are numbers. null when columns is null. */
   shape: PickShape | null;
 }
 
@@ -311,6 +301,9 @@ export interface CanvasState {
   widgets: Widget[];
   /** Per-widget query-result cache. See WidgetQueryResult. */
   queryResults: Record<string, WidgetQueryResult | undefined>;
+  /** The tables of the canvas' connection, read once for everybody who shows or asks them (`use-connection-schema.ts`).
+   *  null while they are not read; `info` null when the server could not say. Per session, like `queryResults`. */
+  schema: { connectionId: string; info: SchemaInfo | null } | null;
   /** ============================================================================
    *  Canonical Map (Principle 4) for the dashboard-level Report-Parameters DSL.
    *  Replaces the prior `filterDsl: string`. The Map IS the storage; DSL text
@@ -344,6 +337,7 @@ const DEFAULT_STATE: CanvasState = {
   connectionId: null,
   widgets: [],
   queryResults: {},
+  schema: null,
   parametersConfig: { parameters: [] },
   dashboardSettings: {},
   filterValues: {},
@@ -353,25 +347,6 @@ const DEFAULT_STATE: CanvasState = {
   exportedReportCode: null,
   exploreSelections: [],
   exploreVersion: 0,
-};
-
-// --- Widget defaults ---
-
-const WIDGET_DEFAULTS: Record<WidgetType, { w: number; h: number }> = {
-  chart: { w: 6, h: 4 },
-  tabulator: { w: 12, h: 4 },
-  pivot: { w: 12, h: 5 },
-  value: { w: 3, h: 2 },
-  map: { w: 6, h: 5 },
-  sankey: { w: 8, h: 5 },
-  gauge: { w: 3, h: 3 },
-  trend: { w: 3, h: 2 },
-  progress: { w: 4, h: 2 },
-  detail: { w: 4, h: 4 },
-  text: { w: 6, h: 2 },
-  divider: { w: 12, h: 1 },
-  iframe: { w: 6, h: 4 },
-  "slicer": { w: 3, h: 4 },
 };
 
 // --- Associative exploration types ---
@@ -385,9 +360,8 @@ export interface ExploreSelection {
 // --- Store ---
 
 interface CanvasActions {
-  // Accepts a persisted canvas shape (without the runtime queryResults cache).
-  // loadCanvas always resets queryResults to {} — the cache is per-session.
-  loadCanvas: (canvas: Omit<CanvasState, "queryResults">) => void;
+  // Accepts a persisted canvas shape, without what is kept per session (queryResults, schema): those start empty.
+  loadCanvas: (canvas: Omit<CanvasState, "queryResults" | "schema">) => void;
   resetCanvas: () => void;
   setName: (name: string) => void;
   setDescription: (description: string) => void;
@@ -397,21 +371,22 @@ interface CanvasActions {
   // schema; see VisualQuery.tableSchema and `table-ref.ts`.
   addWidgetFromTable: (tableName: string, tableSchema?: string) => string;
   addWidgetFromCube: (cubeId: string) => string;
-  changeWidgetRenderMode: (id: string, newType: WidgetType) => void;
+  /** A person picks how the widget shows its data ("Visualize as"): it is that type from now on, whatever the data does. */
+  pickWidgetType: (id: string, type: WidgetType) => void;
   removeWidget: (id: string) => void;
   /** A copy of a widget (#36): a new id, the same settings, placed next to it; returns the new id. */
   duplicateWidget: (id: string) => string;
   updateWidgetPosition: (id: string, position: { x: number; y: number; w: number; h: number }) => void;
+  /** Another question. One that asks another table takes the column picks away with it. */
   updateWidgetDataSource: (id: string, dataSource: DataSource) => void;
+  /** The settings as a person changed them: what changed is theirs from now on, the rest keeps following the data. */
   updateWidgetDisplayConfig: (id: string, config: WidgetDisplayConfig) => void;
   /** Mark a widget's query as in-flight. Called by useWidgetData right
    *  before it executes the query/script. Keeps any previously cached
    *  `result` visible so consumers don't flicker to empty during refetch. */
   setWidgetQueryLoading: (widgetId: string) => void;
-  /** Store a successful QueryResult. Overwrites previous result/error and
-   *  clears loading. Called by useWidgetData (the single fetcher).  Also
-   *  writes `widget.columns` + `widget.shape` — the classified view every
-   *  downstream consumer reads from. */
+  /** Store a successful QueryResult. Overwrites previous result/error and clears loading. Called by useWidgetData (the
+   *  single fetcher). In the same write the widget gets the columns of the answer and the settings that go with them. */
   setWidgetQueryResult: (widgetId: string, result: QueryResult) => void;
   /** Store a fetch error. Clears previous result + loading. */
   setWidgetQueryError: (widgetId: string, error: string) => void;
@@ -420,19 +395,8 @@ interface CanvasActions {
    *  mode has no SQL yet) so a stale `loading=true` from a previously
    *  in-flight query can't leave the Run button stuck in "Running…". */
   clearWidgetQueryLoading: (widgetId: string) => void;
-  /** Pre-query path for visual mode: write classified columns + shape from
-   *  a fetched table schema.  Called by ConfigPanel's schema-fetch effect
-   *  when a widget is in visual mode with a picked table but before any
-   *  query result has landed (so the palette / config panels have
-   *  `widget.columns` and `widget.shape` to read from immediately).  The
-   *  post-query path (`setWidgetQueryResult`) overwrites these later with
-   *  the actual result's columns. */
-  setWidgetColumnsFromSchema: (
-    widgetId: string,
-    columns: ColumnSchema[],
-    tableSchema?: TableSchema | null,
-    cardinality?: CardinalityMap,
-  ) => void;
+  /** The tables of a connection, once they are read: the columns of a widget are known before any of its rows is. */
+  setSchema: (connectionId: string, info: SchemaInfo | null) => void;
   selectWidget: (id: string | null) => void;
   setEditMode: (editMode: boolean) => void;
   updateLayout: (layouts: { i: string; x: number; y: number; w: number; h: number }[]) => void;
@@ -447,7 +411,7 @@ interface CanvasActions {
   toggleExploreSelection: (field: string, value: string, multiSelect?: boolean) => void;
   clearExploreSelections: () => void;
   isExploreActive: () => boolean; // true when ≥1 slicer widget exists
-  getSerializableState: () => Omit<CanvasState, "selectedWidgetId" | "editMode" | "filterValues" | "filterVersion" | "exploreSelections" | "exploreVersion" | "exportedReportCode" | "queryResults">;
+  getSerializableState: () => Pick<CanvasState, "id" | "name" | "description" | "connectionId" | "widgets" | "parametersConfig" | "dashboardSettings">;
 }
 
 /**
@@ -473,6 +437,17 @@ export function asDerivedWrite(write: () => void): void {
   }
 }
 
+const resultOf = (state: CanvasState, id: string) => state.queryResults[id]?.result ?? null;
+
+/** The table a widget asks, as the connection describes it; null for SQL, a script or a cube, and while the tables are not read. */
+export function tableOf(state: Pick<CanvasState, "schema" | "connectionId">, dataSource: DataSource | null | undefined): TableSchema | null {
+  const query = visualQueryOf(dataSource);
+  const tables = state.schema?.connectionId === state.connectionId ? state.schema.info : null;
+  return (tables && query?.table && query.kind !== "cube" && findTable(tables, refForQuery(query))) || null;
+}
+const withWidget = (state: CanvasState, id: string, change: (widget: Widget) => Widget) =>
+  state.widgets.map((w) => (w.id === id ? change(w) : w));
+
 export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => ({
   ...DEFAULT_STATE,
 
@@ -483,7 +458,8 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     // run after remount matches and SKIPs → no fetch fires → widgets render
     // blank until a hard refresh wipes module state.
     clearWidgetExecCache();
-    set({ ...canvas, queryResults: {}, selectedWidgetId: null, editMode: true });
+    forgetFormer();
+    set({ ...canvas, queryResults: {}, schema: null, selectedWidgetId: null, editMode: true });
   },
 
   resetCanvas: () => set({ ...DEFAULT_STATE }),
@@ -496,7 +472,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
 
   addWidget: (type) => {
     const id = `w-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const defaults = WIDGET_DEFAULTS[type];
+    const defaults = WIDGET_SIZES[type];
     const widgets = get().widgets;
 
     // Find the lowest available y position
@@ -524,7 +500,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
   // Data Table — start with raw rows; the user switches via "Visualize as".
   addWidgetFromTable: (tableName, tableSchema) => {
     const id = `w-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const defaults = WIDGET_DEFAULTS.tabulator;
+    const defaults = WIDGET_SIZES.tabulator;
     const widgets = get().widgets;
     let maxY = 0;
     for (const w of widgets) {
@@ -550,18 +526,13 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
           limit: 500,
         },
       },
-      // Drop-default type (tabulator for tables).  The widget auto-migrates
-      // to the best-fit type (number / chart / map / ...) on the FIRST
-      // successful query result — handled imperatively in
-      // setWidgetQueryResult below, not via any reactive effect.  Any
-      // explicit palette click sets `userPicked: true` which pins the type
-      // forever.  Matches the "display-auto on first question run"
-      // behaviour without any loop potential.
+      // It starts as a table and becomes the type that suits its data best with every answer, until a person picks one
+      // (`userPicked`).
       displayConfig: {},
       columns: null,
       shape: null,
     };
-    set({ widgets: [...widgets, widget], selectedWidgetId: id });
+    set({ widgets: [...widgets, settled(widget, null, tableOf(get(), widget.dataSource))], selectedWidgetId: id });
     return id;
   },
 
@@ -569,7 +540,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
   // (cubes are usually crosstab-shaped); user can change via "Visualize as".
   addWidgetFromCube: (cubeId) => {
     const id = `w-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const defaults = WIDGET_DEFAULTS.pivot;
+    const defaults = WIDGET_SIZES.pivot;
     const widgets = get().widgets;
     let maxY = 0;
     for (const w of widgets) {
@@ -593,8 +564,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
           limit: 500,
         },
       },
-      // See addWidgetFromTable — cube drops default to "pivot" and auto-
-      // migrate on first successful query result via setWidgetQueryResult.
+      // It starts as a pivot; see addWidgetFromTable.
       displayConfig: {},
       columns: null,
       shape: null,
@@ -603,30 +573,16 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     return id;
   },
 
-  // Switch a widget's render mode while preserving its dataSource + displayConfig.
-  // Used by the "Visualize as" dropdown. Grid size adjusts to the new type's defaults
-  // only when the current size matches the old type's defaults (so user-resized widgets
-  // keep their size).
-  changeWidgetRenderMode: (id, newType) => {
-    const widgets = get().widgets;
-    const widget = widgets.find((w) => w.id === id);
-    console.log('[changeRenderMode] id=' + id + ' newType=' + newType + ' prevType=' + (widget?.type ?? 'none'));
-    if (!widget || widget.type === newType) return;
-    const oldDefaults = WIDGET_DEFAULTS[widget.type];
-    const newDefaults = WIDGET_DEFAULTS[newType];
-    const isDefaultSize = widget.gridPosition.w === oldDefaults.w && widget.gridPosition.h === oldDefaults.h;
-    const gridPosition = isDefaultSize
-      ? { ...widget.gridPosition, w: newDefaults.w, h: newDefaults.h }
-      : widget.gridPosition;
-    set({
-      widgets: widgets.map((w) => (w.id === id ? { ...w, type: newType, gridPosition } : w)),
-    });
+  pickWidgetType: (id, type) => {
+    set({ widgets: withWidget(get(), id, (w) => pickedType(w, type, resultOf(get(), id), tableOf(get(), w.dataSource))) });
   },
 
   removeWidget: (id) => {
     const state = get();
     const nextQueryResults = { ...state.queryResults };
     delete nextQueryResults[id];
+    // Undo brings it back without its rows: it has to ask for them again.
+    forgetWidgetExec(id);
     set({
       widgets: state.widgets.filter((w) => w.id !== id),
       queryResults: nextQueryResults,
@@ -655,15 +611,17 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
   },
 
   updateWidgetDataSource: (id, dataSource) => {
+    const before = get().widgets.find((w) => w.id === id);
+    if (!before) return;
+    const { widget, isAnother } = asked(before, dataSource, (ds) => tableOf(get(), ds));
     set({
-      widgets: get().widgets.map((w) => (w.id === id ? { ...w, dataSource } : w)),
+      widgets: withWidget(get(), id, () => widget),
+      ...(isAnother ? { queryResults: { ...get().queryResults, [id]: undefined } } : {}),
     });
   },
 
   updateWidgetDisplayConfig: (id, config) => {
-    set({
-      widgets: get().widgets.map((w) => (w.id === id ? { ...w, displayConfig: config } : w)),
-    });
+    set({ widgets: withWidget(get(), id, (w) => setByPerson(w, config, resultOf(get(), id))) });
   },
 
   setWidgetQueryLoading: (widgetId) => {
@@ -679,131 +637,26 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
   },
 
   setWidgetQueryResult: (widgetId, result) => {
-    const state = get();
-    const widget = state.widgets.find((w) => w.id === widgetId);
-    if (!widget) {
-      // Widget was removed between query launch and result land — still cache
-      // the result so any stragglers can read it.
-      set({
-        queryResults: { ...state.queryResults, [widgetId]: { result, error: null, loading: false, ms: queryTookMs(state.queryResults[widgetId]) } },
-      });
-      return;
-    }
-
-    // STEP 1 — classify ONCE.  `computeWidgetShape` runs the full
-    // inferColumnsFromRow + shapeFromResult pipeline.  The resulting
-    // `columns` + `shape` are written onto the widget record below and
-    // become the single source of truth for every downstream consumer
-    // (ConfigPanel palette, MapConfig, TrendConfig, widget-sensibility,
-    // ChartWidget's shape-aware rendering).  Before this refactor each
-    // consumer rebuilt its own ColumnSchema[] from its own source — races
-    // and drift followed.  After this: one computation, one cache.
-    const computed = computeWidgetShape(result, widget.dataSource);
-    if (computed) {
-      // [SQL-TRACE] diagnostic — leave commented; uncomment to debug the
-      // engine's input: dim kinds, measure names, rowCount as observed by
-      // pickWidget. Useful when palette/auto-pick output looks wrong.
-      // const colTypes = computed.columns.map(c => c.columnName + ':' + c.typeName).join(',');
-      // const dimKinds = computed.shape.dims.map(d => d.name + ':' + d.kind).join(',');
-      // const measureNames = computed.shape.measures.map(m => m.name).join(',');
-      // console.log(
-      //   '[SQL-TRACE setWidgetQueryResult] widgetId=' + widgetId +
-      //   ' resultRows=' + (result.data?.length ?? 0) +
-      //   ' resultRowCount=' + result.totalRows +
-      //   ' cols=[' + colTypes + ']' +
-      //   ' dims=[' + dimKinds + ']' +
-      //   ' measures=[' + measureNames + ']',
-      // );
-    }
-
-    // STEP 2 — auto-switch.  Mirrors the standard model: every query result
-    // gets `defaultDisplay()` applied as long as the user hasn't pinned a
-    // choice AND the pick is either a migration away from the drop-default
-    // (tabulator/pivot) OR a genuine change of best-fit type.  Loop-safe:
-    //  - `userPicked: true` permanently disables this path.
-    //  - once widget.type === pick.best and !isAtDropDefault, no re-write.
-    //  - atomic set() below publishes widget + queryResult together.
-    const userHasPicked = !!widget.displayConfig.userPicked;
-    const isAtDropDefault = widget.type === "tabulator" || widget.type === "pivot";
-
-    let nextType = widget.type;
-    let nextDisplayConfig = widget.displayConfig;
-
-    if (computed && !userHasPicked) {
-      const vq = widget.dataSource?.mode === "visual" ? widget.dataSource.visualQuery : undefined;
-      const isAggregated = vq
-        ? (vq.kind === "cube" || (vq.summarize?.length ?? 0) > 0 || (vq.groupBy?.length ?? 0) > 0)
-        : undefined;
-      const auto = resolveAutoWidget(computed.shape, result.totalRows, isAggregated);
-      if (isAtDropDefault || auto.type !== widget.type) {
-        // Layer the two seeds: the type-specific helper (pickMapDefaults,
-        // pickTrendFields, etc.) first, then pickWidget's per-rule
-        // displayConfig (authoritative — Rule 4 already knows which region).
-        const basePatch = seedDisplayConfigForType(
-          auto.type,
-          widget.displayConfig,
-          computed.columns,
-          { cardinality: {}, extractions: new Set() },
-          computed.shape,
-        );
-        nextType = auto.type;
-        nextDisplayConfig = {
-          ...widget.displayConfig,
-          ...(basePatch ?? {}),
-          ...(auto.displayConfig ?? {}),
-        };
-      }
-    }
-
-    console.log('[setQR-final] widgetId=' + widgetId + ' type=' + nextType +
-      ' prevType=' + widget.type + ' userPicked=' + userHasPicked +
-      ' autoSwitched=' + (nextType !== widget.type) +
-      ' dc.dateField=' + (nextDisplayConfig.dateField ?? 'none') +
-      ' dc.keys=' + Object.keys(nextDisplayConfig).join(','));
-
-    // STEP 3 — atomic write.  One set() publishes type, displayConfig,
-    // columns, shape, and the queryResult cache together.  No half-state
-    // visible to reactive observers.  What this writes is derived from the
-    // result, not an edit by the user, and is marked so (see isDerivedWrite).
-    derivedWrite = true;
-    try {
-      set({
-        widgets: state.widgets.map((w) =>
-          w.id === widgetId
-            ? {
-                ...w,
-                type: nextType,
-                displayConfig: nextDisplayConfig,
-                columns: computed?.columns ?? w.columns,
-                shape: computed?.shape ?? w.shape,
-              }
-            : w
-        ),
-        queryResults: {
-          ...state.queryResults,
-          [widgetId]: { result, error: null, loading: false, ms: queryTookMs(state.queryResults[widgetId]) },
-        },
-      });
-    } finally {
-      derivedWrite = false;
-    }
+    const { queryResults } = get();
+    // One write, so nobody ever sees the new rows with the old settings. It follows from the edit that asked for the rows and
+    // is not an edit of its own (see isDerivedWrite).
+    asDerivedWrite(() => set({
+      widgets: withWidget(get(), widgetId, (w) => settled(w, result, tableOf(get(), w.dataSource))),
+      queryResults: {
+        ...queryResults,
+        [widgetId]: { result, error: null, loading: false, ms: queryTookMs(queryResults[widgetId]) },
+      },
+    }));
   },
 
-  setWidgetColumnsFromSchema: (widgetId, columns, tableSchema, cardinality) => {
-    // Pre-query classification for visual mode.  Runs shapeFromColumns once;
-    // every consumer reads widget.columns + widget.shape from here onwards.
-    // Overwritten later by setWidgetQueryResult when the query actually runs.
-    const shape = shapeFromColumns(columns, tableSchema ?? undefined, cardinality);
-    derivedWrite = true;
-    try {
-      set({
-        widgets: get().widgets.map((w) =>
-          w.id === widgetId ? { ...w, columns, shape } : w
-        ),
-      });
-    } finally {
-      derivedWrite = false;
-    }
+  setSchema: (connectionId, info) => {
+    const state = { ...get(), schema: { connectionId, info } };
+    asDerivedWrite(() => set({
+      schema: state.schema,
+      widgets: state.widgets.map((w) => (
+        w.type === "slicer" || !w.columns ? settled(w, resultOf(state, w.id), tableOf(state, w.dataSource)) : w
+      )),
+    }));
   },
 
   setWidgetQueryError: (widgetId, error) => {
@@ -887,11 +740,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
   },
 
   getSerializableState: () => {
-    // queryResults is transient per-session cache — strip it along with the
-    // other non-serializable runtime fields.
-    const { selectedWidgetId, editMode, filterValues, filterVersion, exploreSelections, exploreVersion, exportedReportCode, queryResults, ...rest } = get();
-    // Strip store actions — only keep data properties
-    const { loadCanvas, resetCanvas, setName, setDescription, setConnectionId, addWidget, addWidgetFromTable, addWidgetFromCube, changeWidgetRenderMode, removeWidget, duplicateWidget, updateWidgetPosition, updateWidgetDataSource, updateWidgetDisplayConfig, setWidgetQueryLoading, setWidgetQueryResult, setWidgetQueryError, selectWidget, setEditMode, updateLayout, setParametersConfig, setDashboardSettings, setFilterValue, setExportedReportCode, toggleExploreSelection, clearExploreSelections, isExploreActive, getSerializableState, ...state } = rest as CanvasState & CanvasActions;
-    return state;
+    const { id, name, description, connectionId, widgets, parametersConfig, dashboardSettings } = get();
+    return { id, name, description, connectionId, widgets, parametersConfig, dashboardSettings };
   },
 }));

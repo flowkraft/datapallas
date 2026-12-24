@@ -1,11 +1,9 @@
 "use client";
 
-// lucide-react removed
 import { useEffect, useState } from "react";
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
-import type { ColumnSchema } from "@/lib/explore-data/types";
+import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 import { tabulatorSettings, withTabulatorSettings, type TabulatorDslOptions, type TabulatorSettings } from "@/lib/explore-data/dsl-sync/tabulator-mapping";
-import { getFieldKind } from "@/lib/explore-data/field-utils";
 
 /**
  * ============================================================================
@@ -61,9 +59,8 @@ export function setHighlight(settings: TabulatorSettings, field: string, rule: T
 
 interface TabulatorConfigProps {
   config: WidgetDisplayConfig;
-  columns: ColumnSchema[];
+  facts: WidgetFacts;
   onChange: (config: WidgetDisplayConfig) => void;
-  rowCount?: number;
 }
 
 /** Pull the canonical DSL Map out of displayConfig. Returns empty Map for
@@ -123,7 +120,8 @@ function setAutoColDef(
   return { ...settings, autoColumns: true, autoColumnsDefinitions: defs as TabulatorSettings["autoColumnsDefinitions"] };
 }
 
-export function TabulatorConfig({ config, columns, onChange, rowCount }: TabulatorConfigProps) {
+export function TabulatorConfig({ config, facts, onChange }: TabulatorConfigProps) {
+  const { columns, rowCount } = facts;
   const map = readDslMap(config);
   // The table's Tabulator settings: the DSL's `options { }` block.
   const settings = tabulatorSettings(map);
@@ -187,7 +185,7 @@ export function TabulatorConfig({ config, columns, onChange, rowCount }: Tabulat
   };
 
   // Highlights (#28): one rule per column of numbers, picked here column by column.
-  const numberColumns = columns.filter((c) => getFieldKind(c) === "measure").map((c) => c.columnName);
+  const numberColumns = facts.numbers.map((c) => c.columnName);
   const highlights = (settings.rbHighlights as TableHighlight[] | undefined) ?? [];
   const [highlightField, setHighlightField] = useState("");
   const field = numberColumns.includes(highlightField) ? highlightField : numberColumns[0] ?? "";
@@ -287,10 +285,7 @@ export function TabulatorConfig({ config, columns, onChange, rowCount }: Tabulat
       </div>
 
       {/* ── Column visibility ── */}
-      {columns.length === 0 ? (
-        <p className="text-xs text-base-content/60">Run a query to see columns</p>
-      ) : (
-        <div className="space-y-2">
+      <div className="space-y-2">
           <span className="text-xs text-base-content/60">Column visibility</span>
           <div className="space-y-0.5">
             {columns.map((col) => {
@@ -316,7 +311,6 @@ export function TabulatorConfig({ config, columns, onChange, rowCount }: Tabulat
             })}
           </div>
         </div>
-      )}
 
       {/* Totals, search, dragging columns (#28) */}
       <div className="space-y-1.5">

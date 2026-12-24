@@ -50,21 +50,18 @@ export function deepMergeOptions(base: Dict, over: Dict): Dict {
 export interface CanvasChartDefaultsInput {
   /** `options.plugins.title.text` as the Map holds it; empty means no title. */
   chartTitle: string;
-  /** The legend rule the Canvas resolved ("auto" already turned into a boolean). */
-  legendDisplay: boolean;
   /** A pie or a doughnut: no cartesian axes, and a legend on the right. */
   isPieType: boolean;
-  /** A bar chart the Canvas renders side by side rather than stacked. */
-  isGroupedBar: boolean;
 }
 
 /**
  * The Canvas's own chart options — what the widget rendered before the DSL was
  * merged in, unchanged: no aspect-ratio lock, no animation, no x grid, a light
- * y grid, no scales at all for a pie, and side-by-side bars for a grouped bar.
+ * y grid and no scales at all for a pie. Whether there is a legend is <rb-chart>'s
+ * own rule (`shared/chart-legend.ts`), here as on the published page.
  */
 export function canvasChartDefaults(input: CanvasChartDefaultsInput): Dict {
-  const { chartTitle, legendDisplay, isPieType, isGroupedBar } = input;
+  const { chartTitle, isPieType } = input;
   return {
     maintainAspectRatio: false,
     animation: false,                          // clutter cut: instant updates
@@ -73,10 +70,7 @@ export function canvasChartDefaults(input: CanvasChartDefaultsInput): Dict {
         display: Boolean(chartTitle),
         text: chartTitle,
       },
-      legend: {
-        display: legendDisplay,
-        ...(isPieType && legendDisplay ? { position: "right" } : {}),
-      },
+      ...(isPieType ? { legend: { position: "right" } } : {}),
     },
     // Pie/doughnut charts have no cartesian axes — omitting scales prevents
     // Chart.js from rendering phantom axis numbers around the chart.
@@ -84,14 +78,10 @@ export function canvasChartDefaults(input: CanvasChartDefaultsInput): Dict {
       scales: {
         x: {
           grid: { display: false },
-          // The forced side-by-side of a grouped bar is a default like any
-          // other: a DSL that says `stacked` overrides it below.
-          ...(isGroupedBar ? { stacked: false } : {}),
         },
         y: {
           grid: { color: "rgba(0,0,0,0.06)" },
           title: { display: false },
-          ...(isGroupedBar ? { stacked: false } : {}),
         },
       },
     }),

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 // lucide-react removed
 import type { CubeParamBinding, CubeSelection, VisualQuery, DataSource } from "@/lib/stores/canvas-store";
-import { useCanvasStore } from "@/lib/stores/canvas-store";
+import { asDerivedWrite, useCanvasStore } from "@/lib/stores/canvas-store";
 import type { SchemaInfo } from "@/lib/explore-data/types";
 import { buildDistinctValuesSql, buildSql, columnClassOf, columnKindsOf, extractParamIds, extractParamTypes, paramRefOf, sortableColumns } from "@/lib/explore-data/sql-builder";
 import { computedColumnSchemas } from "@/lib/explore-data/computed-columns";
@@ -37,6 +37,10 @@ const DEFAULT_QUERY: VisualQuery = {
  */
 function liveVisualQuery(widgetId: string): VisualQuery | undefined {
   return useCanvasStore.getState().widgets.find((w) => w.id === widgetId)?.dataSource?.visualQuery;
+}
+
+function generatedSqlNow(widgetId: string): string | undefined {
+  return useCanvasStore.getState().widgets.find((w) => w.id === widgetId)?.dataSource?.generatedSql;
 }
 
 /** A widget that is the cube itself needs room for the field tree and a result under it; grown
@@ -287,9 +291,14 @@ export function VisualQueryBuilder({ widgetId, schema, dataSource, onChange, onR
     return () => el.removeEventListener("selectionChanged", handleSelectionChange);
   }, [cubeReady, cubeLoading, query, connectionId, onChange, cubeConfig, widgetId]);
 
+  // A change is made to the query as it is when it is made: an answer that comes later (what the dates of a column span)
+  // finds what the person did meanwhile.
   const updateQuery = useCallback(
-    (patch: Partial<VisualQuery>) => {
-      const updated = { ...query, ...patch };
+    (change: Partial<VisualQuery> | ((now: VisualQuery) => Partial<VisualQuery> | null)) => {
+      const now = liveVisualQuery(widgetId) ?? query;
+      const patch = typeof change === "function" ? change(now) : change;
+      if (!patch) return;
+      const updated = { ...now, ...patch };
       // 4.6b — dialect-aware SQL generation so the cached generatedSql matches
       // what useWidgetData will execute (and what the Finetune tab shows).
       // A cube's SQL is the server's answer to the field tree, not this builder's, so it is kept
@@ -297,7 +306,7 @@ export function VisualQueryBuilder({ widgetId, schema, dataSource, onChange, onR
       // Dashboard box — must not blank it, because unchecking later has to leave current SQL
       // behind. Picking another cube is another tree, and starts with none.
       const newSql = updated.kind === "cube"
-        ? (updated.cubeId === query.cubeId ? (dataSource?.generatedSql ?? "") : "")
+        ? (updated.cubeId === now.cubeId ? (generatedSqlNow(widgetId) ?? "") : "")
         : buildSql(updated, {
             connectionType: getConnectionType(connectionId),
             columnKinds: columnKindsOf(findTable(schema, refForQuery(updated))?.columns),
@@ -306,7 +315,7 @@ export function VisualQueryBuilder({ widgetId, schema, dataSource, onChange, onR
           });
       onChange({ mode: "visual", visualQuery: updated, generatedSql: newSql });
     },
-    [query, dataSource, onChange, connectionId, schema, paramTypes, today]
+    [widgetId, query, onChange, connectionId, schema, paramTypes, today]
   );
 
   /**
@@ -507,6 +516,7 @@ export function VisualQueryBuilder({ widgetId, schema, dataSource, onChange, onR
             onChange={(summarize, groupBy, groupByNumericBuckets, groupByBuckets) =>
               updateQuery({ summarize, groupBy, groupByNumericBuckets, groupByBuckets })
             }
+            onLater={(change, isGuess) => (isGuess ? asDerivedWrite(() => updateQuery(change)) : updateQuery(change))}
           />
           {/* Sorting a summarized query is sorting what it selects, so the step
               offers the grouped columns and the aggregates, not every column of

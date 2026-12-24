@@ -4,13 +4,14 @@ import { useEffect, useRef, useMemo, useState, type MouseEvent as ReactMouseEven
 import { useWidgetData } from "./useWidgetData";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import { useRbElementReady } from "./useRbElementReady";
-// lucide-react removed
-import { isTemporalExtraction, isIdColumn } from "@/lib/explore-data/smart-defaults";
+import { isTemporalExtraction } from "@/lib/explore-data/smart-defaults";
 import type { ColumnSchema } from "@/lib/explore-data/types";
 import { pickColumnFormat, type FormatSpec } from "@/lib/explore-data/type-formatters";
 import { pseudoColumnSchema } from "@/lib/explore-data/pseudo-column";
 import type { ColumnSettingsMap } from "@/lib/explore-data/column-settings";
 import { mergeColumnFormat } from "@/lib/explore-data/column-settings";
+import { drawnWith } from "@/lib/explore-data/widget-settings";
+import { WidgetBody } from "./WidgetBody";
 import { ColumnSettingsDialog } from "../ColumnSettingsDialog";
 
 interface DetailWidgetProps {
@@ -35,11 +36,11 @@ const NO_COLUMN_SETTINGS: ColumnSettingsMap = {};
  * a delegated click handler to open the ColumnSettingsDialog.
  */
 export function DetailWidget({ widgetId }: DetailWidgetProps) {
-  const { result, loading, error } = useWidgetData(widgetId);
+  const answer = useWidgetData(widgetId);
+  const { result } = answer;
   const widget = useCanvasStore((s) => s.widgets.find((w) => w.id === widgetId));
   const updateWidgetDisplayConfig = useCanvasStore((s) => s.updateWidgetDisplayConfig);
   const ref = useRef<HTMLElement>(null);
-  const wrapRef = useRef<HTMLDivElement>(null);
   const ready = useRbElementReady("rb-detail");
   const [activeField, setActiveField] = useState<string | null>(null);
 
@@ -93,22 +94,14 @@ export function DetailWidget({ widgetId }: DetailWidgetProps) {
     const el = ref.current as HTMLElement & { data?: unknown; options?: unknown };
     el.data = result.data;
 
-    // Hidden-column set = Display-tab checkbox list (`hiddenColumns`, set by
-    //                     DetailConfig)
-    //                   + per-column gear-dialog `hidden: true` overrides
-    //                   + ID columns auto-hidden by default
-    // Users can un-hide an ID column via its column settings (`hidden: false`),
-    // which removes it from the auto set.
-    const configHidden = (widget?.displayConfig.hiddenColumns as string[] | undefined) ?? [];
-    const perColHidden = Object.entries(columnSettings).filter(([, s]) => s?.hidden).map(([f]) => f);
-    const allFields = result.data[0] ? Object.keys(result.data[0]) : [];
-    const autoHiddenIds = allFields.filter(
-      (name) => isIdColumn(name) && columnSettings[name]?.hidden !== false,
-    );
-    const hiddenColumns = [...new Set([...configHidden, ...perColHidden, ...autoHiddenIds])];
+    // Hidden: the columns unticked in the panel (the numbers that only identify a row, until a person says otherwise) and
+    // the ones hidden with their own gear.
+    const unticked = (widget?.displayConfig.hiddenColumns as string[] | undefined) ?? [];
+    const byGear = Object.entries(columnSettings).filter(([, s]) => s?.hidden).map(([f]) => f);
+    const hiddenColumns = Array.from(new Set([...unticked, ...byGear]));
 
     el.options = {
-      ...(widget?.displayConfig ?? {}),
+      ...drawnWith(widget?.displayConfig),
       columnFormats,
       columnTitles,
       hiddenColumns,
@@ -130,37 +123,9 @@ export function DetailWidget({ widgetId }: DetailWidgetProps) {
 
   const activeMeta = columnMeta.find((m) => m.field === activeField) ?? null;
 
-  if (loading) {
-    return (
-      <div id={`widgetLoading-${widgetId}`} className="flex items-center justify-center h-full">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-5 h-5 animate-spin text-base-content/60"><path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>
-      </div>
-    );
-  }
-  if (error) {
-    return (
-      <div id={`widgetError-${widgetId}`} className="text-xs text-error p-2 overflow-hidden">
-        Query error: {error.split("\n")[0].slice(0, 200)}
-      </div>
-    );
-  }
-  if (!result || result.data.length === 0) {
-    return (
-      <div className="flex items-center justify-center h-full text-xs text-base-content/60">
-        No record to show.
-      </div>
-    );
-  }
-  if (!ready) {
-    return (
-      <div className="flex items-center justify-center h-full text-xs text-base-content/60">
-        Loading detail component…
-      </div>
-    );
-  }
-
   return (
-    <div ref={wrapRef} className="h-full" onClick={handleGearClick}>
+    <WidgetBody widgetId={widgetId} answer={answer} ready={ready}>
+    <div className="h-full" onClick={handleGearClick}>
       {/* @ts-expect-error — custom element */}
       <rb-detail ref={ref} id={`widgetViz-${widgetId}`} component-id={widgetId} style={{ display: "block", width: "100%", height: "100%" }} />
       <ColumnSettingsDialog
@@ -182,5 +147,6 @@ export function DetailWidget({ widgetId }: DetailWidgetProps) {
         }}
       />
     </div>
+    </WidgetBody>
   );
 }

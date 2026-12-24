@@ -207,7 +207,7 @@ function normalizeDisplay(type: string, cfg: Json | null | undefined): Json {
   const dsl = out.dslConfig;
   if ((type === 'tabulator' || type === 'detail') && dsl) {
     // Turning a widget into a table seeds `{ options: { layout: 'fitColumns', autoColumns: true } }`
-    // (widget-defaults.ts), which is also what the export writes for a table with no DSL: those
+    // (widget-settings.ts), which is also what the export writes for a table with no DSL: those
     // defaults say nothing a shipped canvas without them does not.
     const d: Json = { ...dsl };
     const o: Json = { ...(d.options ?? {}) };

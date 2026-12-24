@@ -21,15 +21,13 @@ export const CHART_STATES: WidgetState[] = [
     shows: "One bar per channel, the longest first, with the total amount of its orders.",
     visible: [
       { id: "btnChartType-*", label: "Chart type", why: "The first thing people try: the same numbers as rows, a pie or a line." },
-      { id: "selectChartXAxis-0", label: "X axis", why: "Says which column names the bars, and takes another one when the data has it." },
-      { id: "selectChartYAxis-0", label: "Y axis", why: "Says which number the bars draw, and takes another one when the data has it." },
       { id: "inputWidgetTitle", label: "Title", why: "A reader of the dashboard needs to know what the bars are." },
       { id: "selectChartNumberFormat", label: "Number format", why: "Money should read as money, on the axis and on the bars." },
       { id: "btnChartPalette-*", label: "Colors", why: "To match the company's colors or the other widgets." },
     ],
     moreOptions: [
       { id: "inputChartTopN", label: "Show the top", why: "Keeps the bars that matter when there are many, the rest becomes \"Other\"." },
-      { id: "btnChartLabels-*", label: "Data labels", why: "Writes each number on its bar, for a reader who wants the exact one." },
+      { id: "chkChartLabels", label: "Data labels", why: "Writes each number on its bar, for a reader who wants the exact one." },
       { id: "inputChartAxisMin", label: "Axis minimum", why: "Needed to give two charts side by side the same scale." },
       { id: "inputChartAxisMax", label: "Axis maximum", why: "Needed to give two charts side by side the same scale." },
       { id: "inputChartTarget", label: "Target line", why: "Shows at a glance which bars reach the goal.", missingToday: true },
@@ -40,6 +38,7 @@ export const CHART_STATES: WidgetState[] = [
       { id: "inputNoDataMessage", label: "When there is no data, say", why: "An empty chart can say why it is empty in the owner's own words." },
     ],
     leftOut: [
+      { what: "X axis, Y axis", why: "There is one name and one number, and nothing to choose. They come with the second name or number.", code: "data.labelField, datasets[].field" },
       { what: "Grid lines", why: "The light ones it has are right for nearly everybody.", code: "options.scales.y.grid" },
       { what: "Rotated names", why: "The chart turns them by itself when they do not fit.", code: "options.scales.x.ticks" },
       { what: "Legend", why: "There is one color, and nothing to explain." },

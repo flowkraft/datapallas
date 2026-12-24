@@ -15,13 +15,13 @@ public class GaugeOptions {
     // Which numeric column of the (single) data row to show on the gauge
     private String field;
 
-    // Gauge minimum value (default: 0)
+    // Gauge minimum value (default: 0, or below the number when that is negative)
     private Double min;
 
-    // Gauge maximum value (default: 100)
+    // Gauge maximum value (default: 100, or a round number above it when the number is higher)
     private Double max;
 
-    // Colored bands along the arc, defined as { to, color } stops
+    // Colored bands along the arc, defined as { to, color } stops, each after the one before (default: three equal ones)
     private List<Band> bands = new ArrayList<>();
 
     // Display label under the gauge (default: field name)

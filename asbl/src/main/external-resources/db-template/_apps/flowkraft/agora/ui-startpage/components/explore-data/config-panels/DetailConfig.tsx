@@ -1,46 +1,32 @@
 "use client";
 
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
-import type { ColumnSchema } from "@/lib/explore-data/types";
+import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 
 interface DetailConfigProps {
   config: WidgetDisplayConfig;
-  columns: ColumnSchema[];
+  facts: WidgetFacts;
   onChange: (config: WidgetDisplayConfig) => void;
 }
 
-export function DetailConfig({ config, columns, onChange }: DetailConfigProps) {
+/** Which columns the card shows. The numbers that only identify a row start unticked. */
+export function DetailConfig({ config, facts, onChange }: DetailConfigProps) {
   const hidden = (config.hiddenColumns as string[] | undefined) ?? [];
-
-  const toggle = (name: string) => {
-    const next = hidden.includes(name) ? hidden.filter((n) => n !== name) : [...hidden, name];
-    onChange({ ...config, hiddenColumns: next });
-  };
-
+  const toggle = (name: string) =>
+    onChange({ ...config, hiddenColumns: hidden.includes(name) ? hidden.filter((n) => n !== name) : [...hidden, name] });
   return (
-    <div id="configPanel-detail" className="space-y-3">
-      <div>
-        <p className="text-xs text-base-content/60 mb-2">
-          Single-row record viewer. Shows all columns of the first row as a key/value list.
-        </p>
-        <span className="text-xs text-base-content/60">Visible columns</span>
-        <div className="mt-1 max-h-64 overflow-y-auto border border-base-300 rounded-md bg-base-100 p-1 space-y-0.5">
-          {columns.length === 0 && (
-            <p className="text-xs text-base-content/60 p-2">No columns detected yet.</p>
-          )}
-          {columns.map((c) => (
-            <label key={c.columnName} className="flex items-center gap-2 px-2 py-1 text-xs hover:bg-base-200 rounded cursor-pointer">
-              <input
-                id={`cbDetailColumn-${c.columnName}`}
-                type="checkbox"
-                checked={!hidden.includes(c.columnName)}
-                onChange={() => toggle(c.columnName)}
-              />
-              <span className="text-base-content">{c.columnName}</span>
-              <span className="text-base-content/60 ml-auto text-[10px]">{c.typeName}</span>
-            </label>
-          ))}
-        </div>
+    <div id="configPanel-detail">
+      <span className="text-xs text-base-content/70">Columns to show</span>
+      <div className="mt-1 max-h-64 overflow-y-auto rounded-md border border-base-300 bg-base-100 p-1">
+        {facts.columns.map((c) => (
+          <label key={c.columnName} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs text-base-content hover:bg-base-200">
+            <input
+              id={`cbDetailColumn-${c.columnName}`} type="checkbox" className="checkbox checkbox-xs"
+              checked={!hidden.includes(c.columnName)} onChange={() => toggle(c.columnName)}
+            />
+            <span className="truncate">{c.columnName}</span>
+          </label>
+        ))}
       </div>
     </div>
   );

@@ -5,7 +5,6 @@ import { useCanvasStore } from "@/lib/stores/canvas-store";
 import { generateCubeSql } from "@/lib/rb-api";
 import { cubeDisplayOf, selectionOfEvent } from "@/lib/explore-data/cube-selection";
 import { useRbElementReady } from "./useRbElementReady";
-// lucide-react removed
 
 interface CubeRendererWidgetProps {
   widgetId: string;
@@ -36,6 +35,8 @@ export function CubeRendererWidget({ widgetId }: CubeRendererWidgetProps) {
   const ref = useRef<HTMLElement>(null);
   /** The cube whose saved selection has already been put back into the tree: once per load. */
   const restoredFor = useRef("");
+  /** How many selections were made: only the newest one's SQL is taken. */
+  const selectionsAsked = useRef(0);
   const [sqlError, setSqlError] = useState<string | null>(null);
   const ready = useRbElementReady("rb-cube-renderer");
 
@@ -90,13 +91,14 @@ export function CubeRendererWidget({ widgetId }: CubeRendererWidgetProps) {
       const asked = selectionOfEvent(event);
       if (!asked) return;
       const store = useCanvasStore.getState();
-      const current = store.widgets.find((w) => w.id === widgetId);
-      const currentQuery = current?.dataSource?.visualQuery;
+      const sourceNow = () => useCanvasStore.getState().widgets.find((w) => w.id === widgetId)?.dataSource;
+      const currentQuery = sourceNow()?.visualQuery;
       if (!currentQuery) return;
+      const asking = ++selectionsAsked.current;
       // The cube the renderer is showing travels with the selection, so a file of several cubes
       // generates SQL for the one on screen — and a saved canvas keeps it.
       const cubeName = asked.cubeName || currentQuery.cubeName || "";
-      let generatedSql = current?.dataSource?.generatedSql ?? "";
+      let generatedSql: string | undefined;
       try {
         generatedSql = await generateCubeSql(cubeId, connectionId || "", asked.selection, cubeName);
         setSqlError(null);
@@ -105,11 +107,14 @@ export function CubeRendererWidget({ widgetId }: CubeRendererWidgetProps) {
         // than swallowed — and the last SQL that did generate is kept.
         setSqlError(err instanceof Error ? err.message : "Failed to generate SQL");
       }
+      // The widget as it is by now. A newer selection has its own answer, and another cube is another tree.
+      const source = sourceNow();
+      if (asking !== selectionsAsked.current || !source?.visualQuery || source.visualQuery.cubeId !== cubeId) return;
       store.updateWidgetDataSource(widgetId, {
-        ...current!.dataSource!,
+        ...source,
         mode: "visual",
-        visualQuery: { ...currentQuery, cubeName: cubeName || undefined, cubeSelection: asked.selection },
-        generatedSql,
+        visualQuery: { ...source.visualQuery, cubeName: cubeName || undefined, cubeSelection: asked.selection },
+        generatedSql: generatedSql ?? source.generatedSql ?? "",
       });
     };
 

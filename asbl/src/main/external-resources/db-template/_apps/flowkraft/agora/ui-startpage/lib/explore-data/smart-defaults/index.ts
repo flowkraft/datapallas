@@ -70,7 +70,7 @@ export {
   probeCardinality,
   probeDateRange,
   probeNumericRange,
-  probeSemanticType,
+  semanticHintOf,
 } from "./probes";
 
 export {

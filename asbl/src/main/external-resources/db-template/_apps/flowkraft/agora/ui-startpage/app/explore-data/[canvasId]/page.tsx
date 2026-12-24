@@ -102,6 +102,7 @@ export default function CanvasEditorPage({ params }: PageProps) {
   usePublishDirty(!loading);
 
   useEffect(() => {
+    let isHere = true; // a canvas that answers after the person went to another one is not shown over it
     const load = async () => {
       useSaveStatusStore.getState().reset();
       usePublishStatusStore.getState().reset(false);
@@ -109,14 +110,17 @@ export default function CanvasEditorPage({ params }: PageProps) {
       try {
         canvas = await fetchCanvas(canvasId) as Record<string, unknown>;
       } catch {
+        if (!isHere) return;
         toast.error("Canvas not found");
         router.push("/explore-data");
         return;
       }
+      if (!isHere) return;
       canvasIntoStore(canvasId, canvas);
       setLoading(false);
     };
     load();
+    return () => { isHere = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canvasId]);
 

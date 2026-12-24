@@ -361,17 +361,11 @@ export interface BuildSqlOptions {
   /** Optional connection type (from `dbserver.type`) to drive dialect choice.
    *  If omitted, defaults to SQLite — matches the bundled Northwind sample. */
   connectionType?: string | null;
-  /** Names of columns whose values represent dates / timestamps.
-   *  A comparison against one is made through `dateExpr`, so it is correct
-   *  even where the column is stored as BIGINT epoch ms (sqlite-jdbc's default
-   *  for LocalDateTime). Omit to disable per-column wrapping (safe no-op
-   *  default that preserves pre-fix behavior for callers not yet passing this
-   *  option). `columnKinds` implies this for a date or timestamp column. */
-  temporalColumns?: ReadonlySet<string>;
   /** What a literal compared against each column looks like — `columnKindsOf`
-   *  of the table's columns. A column that is not in the map is compared
-   *  against a string literal, which is what every filter did before this
-   *  option existed. */
+   *  of the table's columns. A date or timestamp column is compared through
+   *  `dateExpr`, so it is right even where it is stored as BIGINT epoch ms
+   *  (sqlite-jdbc's default for LocalDateTime). A column that is not in the map
+   *  is compared against a string literal. */
   columnKinds?: ReadonlyMap<string, SqlLiteralKind>;
   /** The declared type of each dashboard parameter (`extractParamTypes` of
    *  `parametersConfig.parameters`). It decides one thing here: whether a
@@ -403,7 +397,6 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
   const hasAgg = query.summarize.length > 0;
   const timeBuckets = query.groupByBuckets ?? {};
   const numericBuckets = query.groupByNumericBuckets ?? {};
-  const temporalColumns = options.temporalColumns;
   const columnKinds = options.columnKinds;
   const today = options.today ?? todayIso();
   const paramTypes = options.paramTypes;
@@ -450,7 +443,6 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
   /** True when a comparison on this column is a comparison of dates. */
   const isTemporal = (column: string): boolean => {
     if (computed.has(column)) return false;
-    if (temporalColumns?.has(column)) return true;
     const kind = columnKinds?.get(column);
     return kind === "date" || kind === "timestamp";
   };
@@ -1389,20 +1381,18 @@ export function buildDistinctValuesSql(
  *  verbatim; the backend resolves them via JDBI named-parameter binding
  *  (QueriesService → DatabaseHelper.convertToJdbiParameters).
  *
- *  Shared by useWidgetData (widget render / store write) and ConfigPanel's
- *  manual "Detect columns from query" path — one source of truth for
- *  dataSource → raw SQL. */
+ *  The one way from a data source to its SQL: `useWidgetData` runs it and
+ *  `ExportDialog` publishes it. */
 export function sqlForDataSource(
   ds: DataSource,
   connectionType: string | null,
-  temporalColumns?: ReadonlySet<string>,
   columnKinds?: ReadonlyMap<string, SqlLiteralKind>,
   paramTypes?: Record<string, string>,
   slicerFilters?: readonly { column: string; operator: string; value: string }[],
   today?: string,
 ): string | null {
   if (ds.mode === "visual" && ds.visualQuery) {
-    const built = buildSql(ds.visualQuery, { connectionType, temporalColumns, columnKinds, paramTypes, slicerFilters, today });
+    const built = buildSql(ds.visualQuery, { connectionType, columnKinds, paramTypes, slicerFilters, today });
     if (built) return built;
     // buildSql returns "" for cube queries — fall through.
   }

@@ -16,7 +16,7 @@ import {
 import { IconGripVertical as GripVertical } from "@/components/shared/Icons";
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { ColumnSchema } from "@/lib/explore-data/types";
-import { getFieldKind } from "@/lib/explore-data/field-utils";
+import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 import type { PivotDslOptions } from "@/lib/explore-data/dsl-sync/pivot-mapping";
 
 /**
@@ -58,7 +58,7 @@ type AxisOrder = "ascending" | "descending";
 
 interface PivotConfigProps {
   config: WidgetDisplayConfig;
-  columns: ColumnSchema[];
+  facts: WidgetFacts;
   onChange: (config: WidgetDisplayConfig) => void;
 }
 
@@ -82,7 +82,7 @@ function axisDir(order: unknown): AxisOrder | undefined {
   return undefined;
 }
 
-export function PivotConfig({ config, columns, onChange }: PivotConfigProps) {
+export function PivotConfig({ config, facts, onChange }: PivotConfigProps) {
   const map = readDslMap(config);
 
   const rows = (map.rows as string[] | undefined) ?? [];
@@ -102,14 +102,10 @@ export function PivotConfig({ config, columns, onChange }: PivotConfigProps) {
   );
   const [activeId, setActiveId] = useState<string | null>(null);
 
-  const columnByName = useMemo(() => {
-    const out: Record<string, ColumnSchema> = {};
-    for (const c of columns) out[c.columnName] = c;
-    return out;
-  }, [columns]);
+  const numbers = useMemo(() => new Set(facts.numbers.map((c) => c.columnName)), [facts]);
 
   const assigned = new Set([...rows, ...cols, ...values]);
-  const available = columns.filter((c) => !assigned.has(c.columnName));
+  const available = facts.columns.filter((c) => !assigned.has(c.columnName));
 
   const zoneOf = (field: string): ZoneId => {
     if (rows.includes(field)) return "rows";
@@ -120,9 +116,7 @@ export function PivotConfig({ config, columns, onChange }: PivotConfigProps) {
 
   const isDropAllowed = (field: string, target: ZoneId): boolean => {
     if (target === "available") return true;
-    const col = columnByName[field];
-    const kind = col ? getFieldKind(col) : "dimension";
-    return kind === "measure" ? MEASURE_ZONES.includes(target) : DIM_ZONES.includes(target);
+    return (numbers.has(field) ? MEASURE_ZONES : DIM_ZONES).includes(target);
   };
 
   const moveTo = (field: string, target: ZoneId) => {
@@ -133,11 +127,7 @@ export function PivotConfig({ config, columns, onChange }: PivotConfigProps) {
     else if (target === "cols") nextCols.push(field);
     else if (target === "vals") nextValues.push(field);
 
-    const next: PivotDslOptions = { ...map };
-    if (nextRows.length > 0) next.rows = nextRows; else delete next.rows;
-    if (nextCols.length > 0) next.cols = nextCols; else delete next.cols;
-    if (nextValues.length > 0) next.values = nextValues; else delete next.values;
-    setDslMap(config, next, onChange);
+    setDslMap(config, { ...map, rows: nextRows, cols: nextCols, values: nextValues }, onChange);
   };
 
   const cycleRowOrder = () => {
@@ -181,7 +171,7 @@ export function PivotConfig({ config, columns, onChange }: PivotConfigProps) {
   const handleDragStart = (e: DragStartEvent) => setActiveId(String(e.active.id));
 
   const activeField = activeId;
-  const activeKind = activeField ? (columnByName[activeField] ? getFieldKind(columnByName[activeField]) : "dimension") : null;
+  const activeKind = activeField ? (numbers.has(activeField) ? "measure" : "dimension") : null;
 
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
@@ -191,7 +181,7 @@ export function PivotConfig({ config, columns, onChange }: PivotConfigProps) {
           label="Rows"
           accept="dimension"
           fields={rows}
-          columnByName={columnByName}
+          numbers={numbers}
           onRemove={(f) => moveTo(f, "available")}
           axisDir={rowOrderDir}
           onCycleAxis={cycleRowOrder}
@@ -202,7 +192,7 @@ export function PivotConfig({ config, columns, onChange }: PivotConfigProps) {
           label="Columns"
           accept="dimension"
           fields={cols}
-          columnByName={columnByName}
+          numbers={numbers}
           onRemove={(f) => moveTo(f, "available")}
           axisDir={colOrderDir}
           onCycleAxis={cycleColOrder}
@@ -213,7 +203,7 @@ export function PivotConfig({ config, columns, onChange }: PivotConfigProps) {
           label="Values"
           accept="measure"
           fields={values}
-          columnByName={columnByName}
+          numbers={numbers}
           onRemove={(f) => moveTo(f, "available")}
           isDropForbidden={activeKind === "dimension"}
         />
@@ -277,12 +267,12 @@ export function PivotConfig({ config, columns, onChange }: PivotConfigProps) {
           </label>
         </div>
 
-        <AvailableZone fields={available} />
+        <AvailableZone fields={available} numbers={numbers} />
       </div>
 
       <DragOverlay dropAnimation={null}>
-        {activeField && columnByName[activeField] ? (
-          <FieldChip field={activeField} columnByName={columnByName} />
+        {activeField ? (
+          <FieldChip field={activeField} isNumber={numbers.has(activeField)} />
         ) : null}
       </DragOverlay>
     </DndContext>
@@ -294,7 +284,7 @@ function FieldZone({
   label,
   accept,
   fields,
-  columnByName,
+  numbers,
   onRemove,
   axisDir,
   onCycleAxis,
@@ -304,7 +294,7 @@ function FieldZone({
   label: string;
   accept: "dimension" | "measure";
   fields: string[];
-  columnByName: Record<string, ColumnSchema>;
+  numbers: Set<string>;
   onRemove: (f: string) => void;
   axisDir?: AxisOrder;
   onCycleAxis?: () => void;
@@ -341,7 +331,7 @@ function FieldZone({
           <DraggableChip
             key={f}
             field={f}
-            columnByName={columnByName}
+            isNumber={numbers.has(f)}
             onRemove={() => onRemove(f)}
           />
         ))}
@@ -350,7 +340,7 @@ function FieldZone({
   );
 }
 
-function AvailableZone({ fields }: { fields: ColumnSchema[] }) {
+function AvailableZone({ fields, numbers }: { fields: ColumnSchema[]; numbers: Set<string> }) {
   const { setNodeRef, isOver } = useDroppable({ id: "available" });
   return (
     <div>
@@ -369,28 +359,20 @@ function AvailableZone({ fields }: { fields: ColumnSchema[] }) {
           </span>
         )}
         {fields.map((c) => (
-          <DraggableSourceChip key={c.columnName} col={c} />
+          <DraggableSourceChip key={c.columnName} col={c} isNumber={numbers.has(c.columnName)} />
         ))}
       </div>
     </div>
   );
 }
 
-function DraggableChip({
-  field,
-  columnByName,
-  onRemove,
-}: {
-  field: string;
-  columnByName: Record<string, ColumnSchema>;
-  onRemove: () => void;
-}) {
+function DraggableChip({ field, isNumber, onRemove }: { field: string; isNumber: boolean; onRemove: () => void }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: field });
   return (
     <span
       ref={setNodeRef}
       style={{ opacity: isDragging ? 0.3 : 1 }}
-      className={chipClass(columnByName[field])}
+      className={chipClass(isNumber)}
     >
       <button
         id={`btnDragPivotField-${field}`}
@@ -409,7 +391,7 @@ function DraggableChip({
   );
 }
 
-function DraggableSourceChip({ col }: { col: ColumnSchema }) {
+function DraggableSourceChip({ col, isNumber }: { col: ColumnSchema; isNumber: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: col.columnName });
   return (
     <button
@@ -418,7 +400,7 @@ function DraggableSourceChip({ col }: { col: ColumnSchema }) {
       {...listeners}
       {...attributes}
       style={{ opacity: isDragging ? 0.3 : 1 }}
-      className={`cursor-grab active:cursor-grabbing ${chipClass(col)}`}
+      className={`cursor-grab active:cursor-grabbing ${chipClass(isNumber)}`}
       title={`Drag to assign`}
     >
       <GripVertical className="w-2.5 h-2.5" />
@@ -427,15 +409,9 @@ function DraggableSourceChip({ col }: { col: ColumnSchema }) {
   );
 }
 
-function FieldChip({
-  field,
-  columnByName,
-}: {
-  field: string;
-  columnByName: Record<string, ColumnSchema>;
-}) {
+function FieldChip({ field, isNumber }: { field: string; isNumber: boolean }) {
   return (
-    <span className={`${chipClass(columnByName[field])} shadow-lg ring-1 ring-primary/40`}>
+    <span className={`${chipClass(isNumber)} shadow-lg ring-1 ring-primary/40`}>
       <GripVertical className="w-2.5 h-2.5" />
       <span className="font-mono text-[10px]">{field}</span>
     </span>
@@ -467,10 +443,9 @@ function AxisSortToggle({ zoneId, order, onClick }: { zoneId: string; order?: Ax
   );
 }
 
-function chipClass(col?: ColumnSchema): string {
-  const kind = col ? getFieldKind(col) : "dimension";
+function chipClass(isNumber: boolean): string {
   const base = "inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border select-none";
-  return kind === "measure"
+  return isNumber
     ? `${base} bg-emerald-500/10 border-emerald-500/20 text-emerald-700`
     : `${base} bg-blue-500/10 border-blue-500/20 text-blue-700`;
 }

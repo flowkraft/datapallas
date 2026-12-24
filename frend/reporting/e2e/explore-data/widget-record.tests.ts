@@ -1,0 +1,86 @@
+// What becomes of a widget (`lib/explore-data/widget-record.ts`): its data arrives, a person picks another type, asks another
+// question or changes a setting. The canvas store only writes the widget these functions return.
+
+import type { DataSource, Widget, WidgetType } from "@/lib/stores/canvas-store";
+import type { ColumnSchema, QueryResult, TableSchema } from "@/lib/explore-data/types";
+import { asked, pickedType, setByPerson, settled } from "@/lib/explore-data/widget-record";
+
+const column = (columnName: string, typeName: string): ColumnSchema => ({ columnName, typeName, isNullable: true });
+const SALES: TableSchema = {
+  tableName: "sales", tableType: "TABLE", primaryKeyColumns: [],
+  columns: [column("order_date", "DATE"), column("region", "VARCHAR"), column("amount", "DECIMAL(12,2)")],
+};
+const STAFF: TableSchema = { tableName: "staff", tableType: "TABLE", primaryKeyColumns: [], columns: [column("name", "VARCHAR"), column("salary", "INTEGER")] };
+const tableOf = (ds: DataSource) => [SALES, STAFF].find((t) => t.tableName === ds.visualQuery?.table) ?? null;
+const ask = (table: string, groupBy: string[] = [], field?: string): DataSource => ({
+  mode: "visual",
+  visualQuery: { table, filters: [], summarize: field ? [{ aggregation: "sum", field }] : [], groupBy, sort: [], limit: 500 },
+});
+const answer = (...data: Record<string, unknown>[]) => ({ data, totalRows: data.length }) as unknown as QueryResult;
+const RAW = answer({ order_date: "2026-01-01", region: "North", amount: 1 }, { order_date: "2026-01-02", region: "South", amount: 2 });
+const TOTAL = answer({ amount_sum: 3 });
+const BY_REGION = answer({ region: "North", amount_sum: 1 }, { region: "South", amount_sum: 2 });
+
+let made = 0;
+const widget = (type: WidgetType, dataSource: DataSource | null, displayConfig = {}): Widget =>
+  ({ id: `w${++made}`, type, gridPosition: { x: 0, y: 0, w: 12, h: 4 }, dataSource, displayConfig, columns: null, shape: null });
+/** The widget once its question is answered. */
+const with_ = (w: Widget, source: DataSource, result: QueryResult) => settled(asked(w, source, tableOf).widget, result, tableOf(source));
+
+describe("WIDGET — its type follows the data until a person picks one", () => {
+  it("rows are a table, one number is a number, numbers by name are a chart", () => {
+    let w = with_(widget("tabulator", null), ask("sales"), RAW);
+    expect(w.type).toBe("tabulator");
+    w = with_(w, ask("sales", [], "amount"), TOTAL);
+    expect(w.type).toBe("value");
+    expect(w.gridPosition).withContext("and takes the size of its type").toEqual({ x: 0, y: 0, w: 3, h: 2 });
+    w = with_(w, ask("sales", ["region"], "amount"), BY_REGION);
+    expect(w.type).toBe("chart");
+  });
+  it("a picked type stays, and so does the type of a widget the person has set up", () => {
+    let w = pickedType(with_(widget("tabulator", null), ask("sales", ["region"], "amount"), BY_REGION), "pivot", BY_REGION, SALES);
+    expect(with_(w, ask("sales", [], "amount"), TOTAL).type).toBe("pivot");
+    w = with_(widget("tabulator", null), ask("sales", ["region"], "amount"), BY_REGION);
+    w = setByPerson(w, { ...w.displayConfig, chartShowAll: true }, BY_REGION);
+    expect(with_(w, ask("sales", [], "amount"), TOTAL).type).toBe("chart");
+  });
+  it("a title is not a choice of type, and neither is a look at the rows of a table", () => {
+    let w = with_(widget("tabulator", null), ask("sales"), RAW);
+    w = setByPerson(w, { ...w.displayConfig, dslConfig: { options: { layout: "fitData", autoColumns: true } } }, RAW);
+    w = setByPerson(w, { ...w.displayConfig, widgetTitle: "Sales" }, RAW);
+    w = with_(w, ask("sales", [], "amount"), TOTAL);
+    expect([w.type, w.displayConfig.widgetTitle]).toEqual(["value", "Sales"]);
+  });
+  it("a widget near the right edge does not grow out of the canvas", () => {
+    const w = { ...with_(widget("tabulator", null), ask("sales", [], "amount"), TOTAL), gridPosition: { x: 9, y: 0, w: 3, h: 2 } };
+    expect(pickedType(w, "tabulator", TOTAL, SALES).gridPosition).toEqual({ x: 0, y: 0, w: 12, h: 4 });
+  });
+});
+
+describe("WIDGET — nothing of the one before is left", () => {
+  it("another type and back: as it was", () => {
+    const chart = with_(widget("tabulator", null), ask("sales", ["region"], "amount"), BY_REGION);
+    const lines = setByPerson(chart, { ...chart.displayConfig, dslConfig: { ...(chart.displayConfig.dslConfig as object), type: "line", palette: "warm" } }, BY_REGION);
+    const gauge = pickedType(lines, "gauge", BY_REGION, SALES);
+    expect(Object.keys(gauge.displayConfig).some((k) => k.includes("chart") || k === "dslConfig")).toBeFalse();
+    expect(pickedType(gauge, "chart", BY_REGION, SALES).displayConfig).toEqual(lines.displayConfig);
+  });
+  it("another table: its columns at once, and none of the old ones", () => {
+    const chart = with_(widget("tabulator", null), ask("sales", ["region"], "amount"), BY_REGION);
+    const { widget: next, isAnother } = asked(chart, ask("staff"), tableOf);
+    expect(isAnother).toBeTrue();
+    expect(next.columns!.map((c) => c.columnName)).toEqual(["name", "salary"]);
+    expect(JSON.stringify(next.displayConfig)).not.toMatch(/region|amount/);
+  });
+  it("the same table asked another way keeps what is known until the rows arrive", () => {
+    const chart = with_(widget("tabulator", null), ask("sales", ["region"], "amount"), BY_REGION);
+    const { widget: next, isAnother } = asked(chart, ask("sales", [], "amount"), tableOf);
+    expect(isAnother).toBeFalse();
+    expect(next.columns).toBe(chart.columns);
+  });
+  it("read again from the saved canvas, the same rows change nothing", () => {
+    const chart = with_(widget("tabulator", null), ask("sales", ["region"], "amount"), BY_REGION);
+    const saved = JSON.parse(JSON.stringify(chart)) as Widget;
+    expect(settled(saved, BY_REGION, SALES)).toEqual(chart);
+  });
+});

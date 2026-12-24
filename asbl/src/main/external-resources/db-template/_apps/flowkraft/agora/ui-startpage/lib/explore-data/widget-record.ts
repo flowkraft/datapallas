@@ -1,0 +1,112 @@
+// What becomes of a widget when its data arrives, when a person picks another type, asks another question or changes a setting:
+// its columns, its type and the settings in force (`widget-settings.ts`), always together. The canvas store writes the widget
+// these functions return, and nothing else decides any of it.
+import type { DataSource, VisualQuery, Widget, WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
+import type { QueryResult, TableSchema } from "./types";
+import { pickWidget } from "./smart-defaults/widget-picker";
+import { factsOf, isAggregated, readTable, readWidgetData, visualQueryOf } from "./widget-data";
+import {
+  changesOwnSettings, columnsNotInData, drawsData, ownSettings, settingsForType, settle, withoutColumns, withPersonsChanges,
+} from "./widget-settings";
+
+const GRID_COLUMNS = 12;
+
+/** The size each type starts with, in the cells of the canvas. */
+export const WIDGET_SIZES: Record<WidgetType, { w: number; h: number }> = {
+  chart: { w: 6, h: 4 },
+  tabulator: { w: 12, h: 4 },
+  pivot: { w: 12, h: 5 },
+  value: { w: 3, h: 2 },
+  map: { w: 6, h: 5 },
+  sankey: { w: 8, h: 5 },
+  gauge: { w: 3, h: 3 },
+  trend: { w: 3, h: 2 },
+  progress: { w: 4, h: 2 },
+  detail: { w: 4, h: 4 },
+  text: { w: 6, h: 2 },
+  divider: { w: 12, h: 1 },
+  iframe: { w: 6, h: 4 },
+  "slicer": { w: 3, h: 4 },
+};
+
+/** What a widget had as another type, for the day a person goes back to it. */
+const FORMER = new Map<string, Partial<Record<WidgetType, WidgetDisplayConfig>>>();
+
+/** The widget as another type. One that has the size its type starts with takes the size the new one starts with; a size a
+ *  person chose stays. */
+function ofType(widget: Widget, type: WidgetType): Widget {
+  if (widget.type === type) return widget;
+  const former = FORMER.get(widget.id) ?? {};
+  FORMER.set(widget.id, { ...former, [widget.type]: ownSettings(widget.type, widget.displayConfig) });
+  const had = former[type] ?? {};
+  const stillFits = columnsNotInData(type, had, widget.columns).length === 0;
+  const { w, h } = WIDGET_SIZES[widget.type];
+  const { gridPosition } = widget;
+  const size = WIDGET_SIZES[type];
+  return {
+    ...widget,
+    type,
+    gridPosition: gridPosition.w === w && gridPosition.h === h
+      ? { ...gridPosition, ...size, x: Math.min(gridPosition.x, GRID_COLUMNS - size.w) } : gridPosition,
+    displayConfig: settingsForType(type, widget.displayConfig, stillFits ? had : withoutColumns(had)),
+  };
+}
+
+const unlessSame = <T,>(before: T, now: T): T => (JSON.stringify(before) === JSON.stringify(now) ? before : now);
+
+/** The widget as its data makes it: its columns, the type that suits them best until a person picked one, and the settings
+ *  in force (`widget-settings.ts`). */
+export function settled(widget: Widget, result: QueryResult | null, table: TableSchema | null): Widget {
+  // A slicer offers the columns of its table; the other types draw the answer to a question.
+  const data = widget.type === "slicer"
+    ? table && readTable(table)
+    : readWidgetData(result, widget.dataSource, table);
+  let next: Widget = data
+    ? { ...widget, columns: unlessSame(widget.columns, data.columns), shape: unlessSame(widget.shape, data.shape) }
+    : widget;
+  const facts = factsOf(next, result);
+  if (!facts) return next;
+  if (result?.data?.length && !next.displayConfig.userPicked && drawsData(next.type)) {
+    next = ofType(next, pickWidget(facts.shape, { rowCount: facts.rowCount, isAggregated: facts.isAggregated }).best);
+  }
+  return { ...next, displayConfig: settle(next.type, next.displayConfig, facts, widget.columns) };
+}
+
+/** True when a widget asks another table or cube than before, or its first one. The same rows asked in SQL are not another table. */
+function asksAnother(before: DataSource | null, after: DataSource): boolean {
+  const [a, b] = [visualQueryOf(before), visualQueryOf(after)];
+  const source = (q: VisualQuery) => [q.kind ?? "table", q.table, q.tableSchema, q.cubeId, q.cubeName].join("\u0000");
+  return b !== undefined && (before === null || (a !== undefined && source(a) !== source(b)));
+}
+
+/** A person picks how the widget shows its data: it is that type from now on, whatever the data does. */
+export function pickedType(widget: Widget, type: WidgetType, result: QueryResult | null, table: TableSchema | null): Widget {
+  const picked = ofType(widget, type);
+  return settled({ ...picked, displayConfig: { ...picked.displayConfig, userPicked: true } }, result, table);
+}
+
+/** The widget with another question. One that asks another table takes the column picks away with it, and nothing is known of
+ *  its data until its rows arrive (`isAnother`). */
+export function asked(widget: Widget, dataSource: DataSource, tableOf: (ds: DataSource) => TableSchema | null): { widget: Widget; isAnother: boolean } {
+  if (!asksAnother(widget.dataSource, dataSource)) return { widget: { ...widget, dataSource }, isAnother: false };
+  forgetFormer(widget.id);
+  const bare = { ...widget, dataSource, columns: null, shape: null, displayConfig: withoutColumns(widget.displayConfig) };
+  return { widget: settled(bare, null, tableOf(dataSource)), isAnother: true };
+}
+
+/** The widget with the settings as a person changed them: what changed is theirs from now on, the rest follows the data. */
+export function setByPerson(widget: Widget, config: WidgetDisplayConfig, result: QueryResult | null): Widget {
+  const displayConfig = withPersonsChanges(widget.displayConfig, config);
+  // Who sets up how something is drawn has chosen what it is drawn as. The rows of a table, before any question is
+  // asked of them, are only being looked at.
+  if (changesOwnSettings(widget.type, widget.displayConfig, config) && isAggregated(widget.dataSource) !== false) {
+    displayConfig.userPicked = true;
+  }
+  return { ...widget, displayConfig: settle(widget.type, displayConfig, factsOf(widget, result)) };
+}
+
+/** What a widget had as another type is not kept: of this widget, or of all. */
+export function forgetFormer(id?: string): void {
+  if (id === undefined) FORMER.clear();
+  else FORMER.delete(id);
+}

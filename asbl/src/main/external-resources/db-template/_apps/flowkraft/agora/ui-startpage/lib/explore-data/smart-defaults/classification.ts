@@ -23,10 +23,9 @@
 //     `isTemporalLike` added a name-pattern fallback.  `shape.dims[].kind`
 //     reported "category-low" for `order_month:VARCHAR` even though every
 //     picker downstream treated it as temporal.
-//   - `widget-defaults.ts` tried to patch the above by re-typing
-//     date-shaped strings as "TIMESTAMP" at column-inference time — a
-//     lie that forced narrow `isTemporal` (formatter dispatch) to
-//     mis-format VARCHAR values as dates.
+//   - Column inference once re-typed date-shaped strings as "TIMESTAMP"
+//     to patch the above — a lie that forced narrow `isTemporal`
+//     (formatter dispatch) to mis-format VARCHAR values as dates.
 // In every case, the fix was not a new clever predicate — it was
 // deleting the duplicate and routing through the one in this file.
 //
@@ -39,8 +38,8 @@
 //   3. Route `classifyColumn`'s ColumnKind decision through the new
 //      predicate if it affects shape — DO NOT duplicate the rule inline.
 //   4. Do NOT re-implement the rule in any consumer file.  If a consumer
-//      needs shape-awareness, read `widget.shape` (populated by
-//      `computeWidgetShape`); if it needs a raw column check, import
+//      needs shape-awareness, read `widget.shape` (written together with
+//      `widget.columns`); if it needs a raw column check, import
 //      the predicate from here.
 //
 // HOW TO MODIFY AN EXISTING CLASSIFIER
@@ -61,13 +60,10 @@
 //
 // ─── HOW SINGLE TRUTH WORKS TODAY (data flow) ──────────────────────────────
 //
-//   query result lands
+//   a table is dropped, or a query answers
 //         │
 //         ▼
-//   canvas-store.setWidgetQueryResult()
-//         │ calls
-//         ▼
-//   widget-defaults.computeWidgetShape()          ← the ONE place shape is built
+//   widget-data.readTable() / readWidgetData()    ← the ONE place shape is built
 //         │ calls
 //         ▼
 //   smart-defaults/display.shapeFromResult()
@@ -82,11 +78,8 @@
 //   widget.columns + widget.shape written atomically to store
 //         │
 //         ▼
-//   every consumer reads from widget.columns / widget.shape:
-//     - ConfigPanel → TrendConfig → temporalDimensionsOf(cols, shape)
-//     - ChartWidget → shape (for axis assignment + chart-ranking)
-//     - widget-picker → shape (for best-fit type)
-//     - palette → shape (for recommendation ranking)
+//   widget-data.factsOf(widget, result)           ← what the panel, the settings
+//     (widget-settings.settle), the palette and the widget itself all read
 //
 // One classifier, one shape, one store write, N readers.  Changing
 // `isTemporalLike` changes the answer for all consumers in lockstep.
@@ -101,8 +94,7 @@
 //
 // ✅ GOOD — read from shape, which went through the one classifier
 //    // TrendConfig.tsx
-//    const dates = temporalDimensionsOf(columns, shape);
-//    // temporalDimensionsOf reads shape.dims where kind === "temporal".
+//    const dates = facts.shape.dims.filter((d) => d.kind === "temporal");
 //    // shape was built by classifyColumn → isTemporalLike.  Agreement
 //    // is structural, not coincidental.
 //
@@ -133,11 +125,11 @@
 // ✅ GOOD — read from the widget record, populated once by the store
 //    const columns = selectedWidget?.columns ?? [];
 //    const shape   = selectedWidget?.shape   ?? null;
-//    // Written atomically by setWidgetQueryResult → computeWidgetShape.
+//    // Written together, by readWidgetData.
 //    // Every consumer agrees by construction.
 //
 // ❌ BAD — patch the type string to force a classifier answer
-//    // widget-defaults.ts (historical — the DATE_VALUE_RX band-aid)
+//    // historical — the DATE_VALUE_RX band-aid
 //    if (typeof value === "string" && DATE_VALUE_RX.test(value)) return "TIMESTAMP";
 //    // Forcing VARCHAR "2024-01" to look like TIMESTAMP makes the narrow
 //    // `isTemporal` lie → date formatter runs on a string → wrong output.
@@ -205,16 +197,12 @@
 //       (n < CATEGORY_LOW_MAX=50), and `category-high`.  Also narrows
 //       slicer candidate selection and palette ranking.
 //
-//   (d) Value fingerprinting — `probes.probeSemanticType` samples up to
-//       200 rows and runs per-type value matchers (state-name list,
-//       country list, URL / email / ZIP regexes, image-URL suffixes,
-//       JSON shape).  Produces `SemanticHint` ∈ `{image_url, url, email,
-//       json, state, country, zip_code, city}` when the match rate
-//       exceeds `FINGERPRINT_THRESHOLDS`.  Also value-range probes
-//       (`probeDateRange`, `probeNumericRange`) for bin widths and
-//       axis extents.  Also the first-row `typeof` in
-//       `widget-defaults.inferColumnsFromRow` — used only when we have
-//       results but no source-table schema (SQL / AI-SQL / Script modes).
+//   (d) The values — `probes.semanticHintOf` holds the first rows of a
+//       result against per-type matchers (state and country codes, URL /
+//       email / ZIP patterns, image-URL suffixes, JSON shape).  Also
+//       value-range probes (`probeDateRange`, `probeNumericRange`) for bin
+//       widths and axis extents, and the `typeof` of a value where no table
+//       says the type (`widget-data.ts`: SQL and script results).
 //
 // The SINGLE TRUTH principle above applies to all four: combine them
 // inside the predicates that live HERE, and every consumer gets one
@@ -330,7 +318,7 @@ export function isFK(col: ColumnSchema, table?: TableSchema): boolean {
 // ─────────────────────────────────────────────────────────────────────────────
 // Semantic-type predicates — name-regex + type-name heuristics.
 // JDBC schemas don't carry user-tagged semantic types, so each predicate
-// fires off (a) the probe-derived semanticHint when present, (b) a name
+// fires off (a) the semanticHint of the values when present, (b) a name
 // regex, (c) a type-family guard that blocks obvious false positives.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -409,7 +397,7 @@ const PERCENTAGE_SUFFIX_RX = /_(pct|percent|rate|ratio)$/i;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Predicate bodies. Pattern is the same for every one: check the
-// `semanticHint` (populated by the fingerprint probe) first, then fall back
+// `semanticHint` (what the values say) first, then fall back
 // to a name regex. Type filters (numeric vs text) prevent false positives
 // like `isLatitude` firing on a TEXT column called "lat".
 // ─────────────────────────────────────────────────────────────────────────────

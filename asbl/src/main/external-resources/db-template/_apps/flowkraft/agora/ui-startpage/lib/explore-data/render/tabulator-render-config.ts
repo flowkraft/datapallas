@@ -33,7 +33,7 @@ export interface TabulatorRenderConfig {
  * `height` is Tabulator's `height`; its columns' `label` is Tabulator's `title`.
  *
  * Per Principle 4 (DSLPrinciplesReadme), this function is called by:
- *   • The canvas widget — on the Map produced by useDslConfig
+ *   • The canvas widget — on the settings in force (widget-settings.ts)
  *   • The publisher — on the Map produced by parsing the published DSL text
  * Same Map → same config. Drift impossible.
  */

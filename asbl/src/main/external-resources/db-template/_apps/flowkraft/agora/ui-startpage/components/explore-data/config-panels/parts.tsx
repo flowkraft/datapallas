@@ -6,12 +6,13 @@
 import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { MORE_OPTIONS } from "@/lib/explore-data/widget-contracts/checks";
 import { readNumber, type NumberRules } from "@/lib/explore-data/number-box";
+import type { ColumnSchema } from "@/lib/explore-data/types";
 
 const BOX = "w-full rounded-md border border-base-300 bg-base-100 px-2 py-1 text-xs text-base-content placeholder:text-base-content/40 "
   + "focus-visible:outline-2 focus-visible:outline-primary/60";
 
 /** One setting: its name, its control, and what is wrong with it, if anything. */
-export function Setting({ id, label, problem, children }: { id: string; label: string; problem?: string; children: ReactNode }) {
+export function Setting({ id, label, problem, children }: { id: string; label: ReactNode; problem?: string; children: ReactNode }) {
   return (
     <div>
       <div className="flex min-h-7 items-center gap-2">
@@ -45,6 +46,62 @@ export function ListSetting({ id, label, value, options, onChange, children }: {
       </select>
       {children}
     </Setting>
+  );
+}
+
+/**
+ * Which column. Where there is one to choose and it is chosen there is nothing to decide, and nothing is shown. A column the
+ * data does not have any more stays in the list, said as such, until another one is picked.
+ */
+export function ColumnSetting({ id, label, value, columns, others = [], none, onChange, children }: {
+  id: string; label: string; value: string | undefined;
+  columns: ColumnSchema[];
+  /** Columns that can be chosen too and are seldom the right ones: they come after the others. */
+  others?: ColumnSchema[];
+  /** What no column at all means, for a setting that can do without. */
+  none?: string;
+  onChange: (column: string | undefined) => void; children?: ReactNode;
+}) {
+  const all = [...columns, ...others].map((c) => c.columnName);
+  const isGone = !!value && !all.includes(value);
+  if (!children && none === undefined && (value ? all.length === 1 && !isGone : all.length === 0)) return null;
+  const option = (name: string) => <option key={name} value={name}>{name}</option>;
+  return (
+    <Setting id={id} label={label} problem={isGone ? "Not in the data any more" : undefined}>
+      <select id={id} value={value ?? ""} onChange={(e) => onChange(e.target.value || undefined)} className={BOX}>
+        {none !== undefined ? <option value="">{none}</option> : !value && <option value="">Pick a column</option>}
+        {isGone && option(value)}
+        {columns.map((c) => option(c.columnName))}
+        {columns.length > 0 && others.length > 0
+          ? <optgroup label="Other columns">{others.map((c) => option(c.columnName))}</optgroup>
+          : others.map((c) => option(c.columnName))}
+      </select>
+      {children}
+    </Setting>
+  );
+}
+
+/** A set of colors, shown as its colors. Each button is `<id>-<value>`. */
+export function SwatchesSetting({ id, label, value, sets, onChange }: {
+  id: string; label: string; value: string; sets: readonly { id: string; label: string; colors: readonly string[] }[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex min-h-7 items-center gap-2">
+      <span aria-hidden="true" className="w-28 shrink-0 text-xs text-base-content/70">{label}</span>
+      <div className="flex min-w-0 flex-1 justify-between gap-1">
+        {sets.map((s) => (
+          <button
+            key={s.id} id={`${id}-${s.id}`} type="button" title={s.label} aria-label={s.label} aria-pressed={value === s.id}
+            onClick={() => onChange(s.id)}
+            className={`flex overflow-hidden rounded border p-0.5 focus-visible:outline-2 focus-visible:outline-primary/60 ${
+              value === s.id ? "border-primary bg-primary/10" : "border-base-300 hover:border-base-content/30"}`}
+          >
+            {s.colors.slice(0, 4).map((c) => <span key={c} style={{ backgroundColor: c }} className="h-4 w-1.5" />)}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -85,7 +142,7 @@ export function ButtonsSetting<V extends string>({ id, label, value, options, on
  * soon as it becomes allowed (the other end of the range moved). Escape goes back to the number in use.
  */
 export function NumberSetting({ id, label, value, placeholder = "automatic", unit, rules = {}, onChange }: {
-  id: string; label: string; value: number | undefined; placeholder?: string; unit?: string; rules?: NumberRules;
+  id: string; label: ReactNode; value: number | undefined; placeholder?: string; unit?: string; rules?: NumberRules;
   onChange: (value: number | undefined) => void;
 }) {
   const asText = value === undefined ? "" : String(value);

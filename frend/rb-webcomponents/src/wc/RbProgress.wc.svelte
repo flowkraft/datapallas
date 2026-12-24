@@ -74,12 +74,13 @@
       const value = Number(data[0][field]);
       if (!Number.isFinite(value)) { container.innerHTML = '<div class="rb-progress-error">Progress value is not numeric.</div>'; return; }
 
-      const goal = options.goal ?? 100;
+      // How much is all of it is for the author to say: 100 made up here showed "1,354,458.6 / 100".
+      const goal = Number(options.goal) > 0 ? Number(options.goal) : null;
       const fmt = options.format ?? "number";
       const label = options.label ?? field;
       const baseColor = options.color ?? "var(--rb-accent, var(--color-primary, #509ee3))";
 
-      const pct = goal > 0 ? value / goal : 0;
+      const pct = goal ? value / goal : 0;
       const filledPct = Math.max(0, Math.min(1, pct));
       const overflow = pct > 1;
       const fillColor = pct >= 1 ? "#88bf4d" : (pct >= 0.75 ? baseColor : (pct >= 0.5 ? "#f9d45c" : "#ef8c8c"));
@@ -96,10 +97,20 @@
       labelEl.textContent = label;
       const valueEl = document.createElement("div");
       valueEl.style.cssText = "font-size:14px;font-weight:600;color:inherit;";
-      valueEl.textContent = `${formatVal(value, fmt)} / ${formatVal(goal, fmt)}`;
+      valueEl.textContent = goal ? `${formatVal(value, fmt)} / ${formatVal(goal, fmt)}` : formatVal(value, fmt);
       header.appendChild(labelEl);
       header.appendChild(valueEl);
       root.appendChild(header);
+
+      if (!goal) {
+        const hint = document.createElement("div");
+        hint.style.cssText = "font-size:11px;color:color-mix(in oklab, currentColor 60%, transparent);";
+        hint.textContent = "No goal set";
+        root.appendChild(hint);
+        container.appendChild(root);
+        dispatch("ready", { value, goal, pct: null });
+        return;
+      }
 
       const bar = document.createElement("div");
       bar.style.cssText = "position:relative;width:100%;height:14px;background:color-mix(in oklab, currentColor 12%, transparent);border-radius:7px;overflow:hidden;";

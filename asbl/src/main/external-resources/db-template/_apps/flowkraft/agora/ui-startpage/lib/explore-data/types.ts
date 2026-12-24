@@ -41,12 +41,8 @@ export interface ColumnSchema {
   columnName: string;
   typeName: string;
   isNullable: boolean;
-  /** Optional semantic-type hint, set by the value-fingerprint probe in
-   *  `probeSemanticType`. When present, predicates like `isEmail`/`isURL`/
-   *  `isState`/`isJson` consult this first — it catches columns whose names
-   *  don't match our regexes but whose values clearly belong to a known type
-   *  (e.g., a `contact` column holding all emails). Populated by fingerprinting
-   *  a sample of rows against per-type value matchers. */
+  /** What the values of a result column say it is (`semanticHintOf`): a `contact` column that holds e-mail addresses.
+   *  `isEmail`, `isURL`, `isState` and the others ask it before the name. */
   semanticHint?: SemanticHint;
 }
 

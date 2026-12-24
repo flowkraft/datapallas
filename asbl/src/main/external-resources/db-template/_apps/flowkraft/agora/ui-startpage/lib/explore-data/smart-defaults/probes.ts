@@ -1,27 +1,25 @@
 // ANSI SQL only — no vendor branch in this file; vendor forms live in
 // `../sql-dialects.ts`.
 //
-// Database probes — cardinality, date range, numeric range, value fingerprint.
+// Database probes: cardinality, date range, numeric range. And what the values of a column say it is (`semanticHintOf`).
 // All cached per (connectionId, schema-qualified table) with a 5-min TTL so repeat clicks
 // during a canvas edit session don't re-run `COUNT(DISTINCT)` or `MIN/MAX`.
 
 import { executeQuery, getConnectionType } from "@/lib/rb-api";
-import { quoteIdent, quoteTableRef, dialectFor, datetimeExpr, limitClause, type SqlDialect } from "../sql-dialects";
+import { quoteIdent, quoteTableRef, dialectFor, datetimeExpr, type SqlDialect } from "../sql-dialects";
 import { asTableRef, tableKey, type TableRef } from "../table-ref";
 import type { CardinalityMap } from "./classification";
-import type { ColumnSchema, SemanticHint } from "../types";
-import { normalizeType, NUMERIC_TYPES } from "./classification";
+import type { SemanticHint } from "../types";
 
 export type { CardinalityMap };
 
 // THE RULE: every query below is ANSI SQL, the same text on all nine vendors.
-// The four things ANSI cannot say — quoting a name (`quoteIdent`), quoting a
-// table reference (`quoteTableRef`), capping rows (`limitClause`) and reading a
-// datetime out of a column that may hold an epoch (`datetimeExpr`) — come from
+// The three things ANSI cannot say — quoting a name (`quoteIdent`), quoting a
+// table reference (`quoteTableRef`) and reading a datetime out of a column that may hold an epoch (`datetimeExpr`) — come from
 // `sql-dialects.ts`, the vendor layer. There is no vendor check in this file.
 //
 // Each probe's SQL is a pure function of its inputs (`cardinalitySql`,
-// `dateRangeSql`, `numericRangeSql`, `sampleRowsSql`), exported so the tests
+// `dateRangeSql`, `numericRangeSql`), exported so the tests
 // read exactly the text the probe sends, for every vendor, without a database.
 //
 // Quoting matters for the aliases too: Oracle and Db2 fold an unquoted alias to
@@ -184,9 +182,8 @@ export async function probeNumericRange(
 }
 
 // ────────────────────────────────────────────────────────────────────────────
-// Semantic-type fingerprinting: sample each text column, run per-type value
-// matchers against each sample, compute the hit-rate, and assign a semantic
-// hint when the best-matching type clears its threshold.
+// What the values of a column say it is: each value is held against the pattern of
+// each type, and a type claims the column when enough of them match.
 // ────────────────────────────────────────────────────────────────────────────
 
 /** Hit-rate threshold each type must clear to "claim" a column. Higher for
@@ -273,89 +270,11 @@ function bestHint(sample: PredicateSample): SemanticHint | null {
   return best;
 }
 
-// Module-level cache, keyed like the cardinality one: `${connectionId}\0${tableKey(table)}`.
-// Mirrors the cardinality cache — 5-min TTL.
-const FINGERPRINT_CACHE: Map<string, { at: number; hints: Record<string, SemanticHint> }> = new Map();
-const FINGERPRINT_TTL_MS = 5 * 60 * 1000;
-
-/**
- * The fingerprint sample: some columns, capped to a sample size. `LIMIT n` was
- * rejected outright by SQL Server, Oracle and Db2, so no column on those three
- * ever got a semantic hint; the cap is written by the vendor layer now.
- */
-export function sampleRowsSql(
-  table: TableRef | string,
-  columnNames: string[],
-  sampleSize: number,
-  dialect: SqlDialect,
-): string {
-  const selects = columnNames.map((c) => quoteIdent(c, dialect)).join(", ");
-  const sql = `SELECT ${selects} FROM ${quoteTableRef(asTableRef(table), dialect)}`;
-  return limitClause(sql, sampleSize, dialect);
+/** What the values of one column say they are (a country, a link, an e-mail address), or null when they say nothing. */
+export function semanticHintOf(values: readonly unknown[]): SemanticHint | null {
+  const sample: PredicateSample = { n: 0, hits: {} };
+  for (const v of values) {
+    if (v !== null && v !== undefined && v !== "") testValue(String(v), sample);
+  }
+  return bestHint(sample);
 }
-
-/**
- * Probe semantic types for all text-like columns in a table by sampling up
- * to 200 rows via a single SQL round-trip. Returns a `{col: SemanticHint}`
- * map (cols that don't hit any threshold are omitted). Cached per
- * `(connectionId, table reference)` with 5-min TTL.
- *
- * Numeric / temporal / boolean columns are skipped — their types are
- * already precise at the JDBC level.
- */
-export async function probeSemanticType(
-  connectionId: string,
-  table: TableRef | string,
-  cols: ColumnSchema[],
-  sampleSize = 200,
-): Promise<Record<string, SemanticHint>> {
-  const key = cacheKey(connectionId, table);
-  const entry = FINGERPRINT_CACHE.get(key);
-  const now = Date.now();
-  if (entry && now - entry.at < FINGERPRINT_TTL_MS) return entry.hints;
-
-  // Only fingerprint text-like columns. Numeric/temporal/boolean don't need it.
-  const textCols = cols.filter((c) => {
-    const t = normalizeType(c.typeName);
-    return !NUMERIC_TYPES.has(t) && t !== "DATE" && t !== "DATETIME" && t !== "TIMESTAMP"
-      && t !== "TIME" && t !== "TIMESTAMPTZ" && t !== "BOOLEAN" && t !== "BIT" && t !== "BOOL";
-  });
-  if (textCols.length === 0) {
-    FINGERPRINT_CACHE.set(key, { at: now, hints: {} });
-    return {};
-  }
-
-  const dialect = dialectFor(getConnectionType(connectionId));
-  const sql = sampleRowsSql(table, textCols.map((c) => c.columnName), sampleSize, dialect);
-
-  console.log('[probeSemanticType] START table=' + tableKey(table) + ' textCols=' + textCols.length);
-  const samples: Record<string, PredicateSample> = {};
-  try {
-    const res = await executeQuery(connectionId, sql);
-    console.log('[probeSemanticType] DONE rows=' + res.data?.length);
-    for (const c of textCols) samples[c.columnName] = { n: 0, hits: {} };
-    for (const row of res.data) {
-      for (const c of textCols) {
-        const v = row[c.columnName];
-        if (v == null) continue;
-        const s = String(v);
-        if (!s) continue;
-        testValue(s, samples[c.columnName]);
-      }
-    }
-  } catch {
-    console.log('[probeSemanticType] ERROR');
-    FINGERPRINT_CACHE.set(key, { at: now, hints: {} });
-    return {};
-  }
-
-  const hints: Record<string, SemanticHint> = {};
-  for (const [col, sample] of Object.entries(samples)) {
-    const hint = bestHint(sample);
-    if (hint) hints[col] = hint;
-  }
-
-  FINGERPRINT_CACHE.set(key, { at: now, hints });
-  return hints;
-}
-

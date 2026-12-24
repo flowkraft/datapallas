@@ -13,7 +13,7 @@ public class ProgressOptions {
     // Which numeric column of the (single) data row to show
     private String field;
 
-    // Goal / target value (default: 100)
+    // Goal / target value (none: the number is shown without a bar)
     private Double goal;
 
     // Display label (default: field name)

@@ -242,7 +242,7 @@ async function setVisualization(page: Page, vizType: WidgetType): Promise<void> 
   await btn.waitFor({ state: 'visible', timeout: 10_000 });
   await btn.click();
   await page.waitForLoadState('networkidle').catch(() => {});
-  // changeWidgetRenderMode swaps the widget body's web-component (rb-tabulator
+  // pickWidgetType swaps the widget body's web-component (rb-tabulator
   // → rb-value etc.); the new component mounts asynchronously and reads from
   // the data source. Give it space — bumping this from 1.5s to 2.5s removed
   // the intermittent "rb-value not visible" timeouts on cold Agora starts.

@@ -1,6 +1,5 @@
 "use client";
 
-// lucide-react removed
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 
 // ── Heroicon wrapper components used in CHART_TYPES array ────────────────────
@@ -37,10 +36,11 @@ const _BoxSelect = ({ className }: { className?: string }) => (
 const _BarChart2 = ({ className }: { className?: string }) => (
   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M3 4.125C3 3.504 3.504 3 4.125 3h2.25c.621 0 1.125.504 1.125 1.125v17.25c0 .621-.504 1.125-1.125 1.125h-2.25A1.125 1.125 0 0 1 3 21.375V4.125ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v12.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 13.125c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v8.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125v-8.25Z" /></svg>
 );
-import type { ColumnSchema } from "@/lib/explore-data/types";
-import { MoreOptions, NumberSetting } from "./parts";
-import { getFieldKind } from "@/lib/explore-data/field-utils";
-import { isSensibleChartSubtype, rankChartSubtypes, type ChartRankingHints } from "@/lib/explore-data/smart-defaults";
+import type { WidgetFacts } from "@/lib/explore-data/widget-data";
+import { isSensibleChartSubtype, rankChartSubtypes } from "@/lib/explore-data/smart-defaults";
+import {
+  ButtonsSetting, ChoiceGrid, ColumnSetting, ListSetting, MoreOptions, NumberSetting, SwatchesSetting, SwitchSetting, TextSetting,
+} from "./parts";
 import type { ChartDslOptions, ChartDataBlock } from "@/lib/explore-data/dsl-sync/chart-mapping";
 
 /**
@@ -81,9 +81,8 @@ export const CHART_TYPES = [
 
 interface ChartConfigProps {
   config: WidgetDisplayConfig;
-  columns: ColumnSchema[];
+  facts: WidgetFacts;
   onChange: (config: WidgetDisplayConfig) => void;
-  rankingHints?: ChartRankingHints;
 }
 
 function readDslMap(config: WidgetDisplayConfig): ChartDslOptions {
@@ -96,15 +95,6 @@ function setDslMap(
   onChange: (c: WidgetDisplayConfig) => void,
 ): void {
   onChange({ ...config, dslConfig: next });
-}
-
-/** Read x-axis fields from the canonical Map: [labelField, seriesField] (filter empties). */
-function readXFields(map: ChartDslOptions): string[] {
-  const data = (map.data as ChartDataBlock | undefined) ?? {};
-  const out: string[] = [];
-  if (typeof data.labelField === "string" && data.labelField) out.push(data.labelField);
-  if (typeof data.seriesField === "string" && data.seriesField) out.push(data.seriesField);
-  return out;
 }
 
 /** Read y-axis fields from the canonical Map: datasets[].field. */
@@ -379,509 +369,151 @@ export function setSeriesOnRightAxis(map: ChartDslOptions, idx: number, on: bool
   return out;
 }
 
-export function ChartConfig({ config, columns, onChange, rankingHints }: ChartConfigProps) {
+/** One number of the chart: its column, and with several of them the name each has in the legend. */
+function SeriesSetting({ map, at, facts, taken, isCombo, onChange }: {
+  map: ChartDslOptions; at: number; facts: WidgetFacts;
+  /** The columns that stand somewhere else in the chart. */
+  taken: string[];
+  isCombo: boolean; onChange: (map: ChartDslOptions) => void;
+}) {
+  const fields = readYFields(map);
+  const field = fields[at];
+  const datasets = (map.data as ChartDataBlock | undefined)?.datasets ?? [];
+  const isOneOfMany = fields.length > 1;
+  return (
+    <div className="space-y-1">
+      <ColumnSetting
+        id={`selectChartYAxis-${at}`} label={at === 0 ? "Y axis" : "and"} value={field}
+        columns={facts.numbers.filter((c) => c.columnName === field || !taken.includes(c.columnName))}
+        onChange={(v) => { if (v) onChange(writeYFields(map, fields.map((f, i) => (i === at ? v : f)))); }}
+      >
+        {isOneOfMany && <SmallButton id={`btnRemoveChartYAxis-${at}`} label={`Take ${field} out`} path="M6 18 18 6M6 6l12 12"
+          onClick={() => onChange(writeYFields(map, fields.filter((_, i) => i !== at)))} />}
+      </ColumnSetting>
+      {isOneOfMany && (
+        <TextSetting id={`inputChartSeriesLabel-${at}`} label="Name" value={datasets[at]?.label === field ? "" : datasets[at]?.label ?? ""} placeholder={field}
+          onChange={(v) => onChange(setSeriesKey(map, at, "label", v || field))} />
+      )}
+      {isCombo && isOneOfMany && (
+        <>
+          <ButtonsSetting id={`btnChartSeriesType-${at}`} label="Drawn as" value={comboSeriesType(datasets, at)}
+            options={[{ value: "bar", label: "Bars" }, { value: "line", label: "Line" }]} onChange={(v) => onChange(setSeriesKey(map, at, "type", v))} />
+          <SwitchSetting id={`chkChartSeriesRightAxis-${at}`} label="On its own axis, right" value={datasets[at]?.yAxisID === RIGHT_AXIS}
+            onChange={(on) => onChange(setSeriesOnRightAxis(map, at, on))} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function SmallButton({ id, label, path, onClick }: { id: string; label: string; path: string; onClick: () => void }) {
+  return (
+    <button id={id} type="button" aria-label={label} title={label} onClick={onClick}
+      className="shrink-0 rounded p-1 text-base-content/60 hover:bg-base-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary/60">
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="h-3 w-3"><path strokeLinecap="round" strokeLinejoin="round" d={path} /></svg>
+    </button>
+  );
+}
+
+const LEGEND_OPTIONS = [{ value: "auto", label: "Auto" }, { value: "show", label: "Show" }, { value: "hide", label: "Hide" }] as const;
+const STACK_OPTIONS = [{ value: "off", label: "Off" }, { value: "on", label: "On" }, { value: "percent", label: "100 %" }] as const;
+
+export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
   const map = readDslMap(config);
+  const write = (next: ChartDslOptions) => setDslMap(config, next, onChange);
 
   const chartType = (map.type as string | undefined) ?? "bar";
-  const xFields = readXFields(map);
+  const [x, splitBy] = [(map.data as ChartDataBlock | undefined)?.labelField, (map.data as ChartDataBlock | undefined)?.seriesField];
   const yFields = readYFields(map);
-  const bubbleSizeField = ((map.bubbleSizeField
-    ?? (map.options as { bubbleSizeField?: string } | undefined)?.bubbleSizeField) as string | undefined) ?? "";
-  const chartTitle = readTitle(map);
-  const legend = readLegend(map);
-  const palette = (map.palette as string | undefined) ?? "default";
+  const bubbleSize = (map.bubbleSizeField ?? (map.options as { bubbleSizeField?: string } | undefined)?.bubbleSizeField) as string | undefined;
+  const isPoints = chartType === "scatter" || chartType === "bubble";
 
-  const hasSeriesSplit = xFields.length >= 2;
-  const stackMode = readStackMode(map, chartType);
-  // Stacking is offered where there is something to stack: an area chart, and bars or rows split by
-  // a second column or carrying several measures.
-  const canStack = chartType === "area"
-    || ((chartType === "bar" || chartType === "row") && (hasSeriesSplit || yFields.length >= 2));
-  const valueLabels = readValueLabels(map);
-  const numberFormat = readNumberFormat(map);
-  const topN = readTopN(map);
+  const setX = (column: string | undefined) => write(writeXFields(map, column === splitBy ? [column!, x!] : [column ?? "", splitBy ?? ""]));
+  const setSplit = (column: string | undefined) => write(writeXFields(map, column !== undefined && column === x ? [splitBy!, column] : [x ?? "", column ?? ""]));
+
+  // Rows named by two columns need both, one along the axis and one as colors. Where the first one names every row by itself
+  // (a product's number and its name), colors are a choice.
+  const canSplit = !isPoints && facts.dims.length > 1 && yFields.length <= 1;
+  const isSplitFree = facts.rowCount !== undefined && x !== undefined && facts.cardinality[x] === facts.rowCount;
+  const freeNumber = facts.numbers.map((c) => c.columnName).find((n) => n !== x && !yFields.includes(n));
+  const canAddNumber = freeNumber !== undefined && !isPoints && !splitBy && yFields.length > 0;
+
   const valueAxis = valueAxisOf(chartType);
   const axisMin = valueAxis ? readAxisBound(map, valueAxis, "min") : undefined;
   const axisMax = valueAxis ? readAxisBound(map, valueAxis, "max") : undefined;
-  const datasets = (map.data as ChartDataBlock | undefined)?.datasets ?? [];
-
-  const replaceAt = (arr: string[], idx: number, value: string): string[] => {
-    if (!value) return arr.filter((_, i) => i !== idx);
-    const next = arr.slice();
-    next[idx] = value;
-    return next;
-  };
-
-  const setXFields = (next: string[]) => setDslMap(config, writeXFields(map, next), onChange);
-  const setYFields = (next: string[]) => setDslMap(config, writeYFields(map, next), onChange);
-
-  const addXSlot = (value: string) => setXFields([...xFields, value]);
-  const addYSlot = (value: string) => setYFields([...yFields, value]);
-  const removeXSlot = (idx: number) => setXFields(xFields.filter((_, i) => i !== idx));
-  const removeYSlot = (idx: number) => setYFields(yFields.filter((_, i) => i !== idx));
-
-  // A bar chart turned into a row chart keeps its axis bounds, now on x (`moveAxisBounds`).
-  const setChartType = (type: string) =>
-    setDslMap(config, moveAxisBounds({ ...map, type }, valueAxisOf(chartType), valueAxisOf(type)), onChange);
-
-  const setBubbleSizeField = (f: string) => {
-    const next: ChartDslOptions = { ...map };
-    if (f) next.bubbleSizeField = f;
-    else delete next.bubbleSizeField;
-    setDslMap(config, next, onChange);
-  };
-
-  const setChartTitle = (title: string) => {
-    if (title) {
-      setDslMap(config, setPluginOption(map, "title", { display: true, text: title }), onChange);
-    } else {
-      setDslMap(config, setPluginOption(map, "title", undefined), onChange);
-    }
-  };
-
-  const setLegend = (v: "auto" | "show" | "hide") => {
-    if (v === "auto") {
-      setDslMap(config, setPluginOption(map, "legend", undefined), onChange);
-    } else {
-      setDslMap(config, setPluginOption(map, "legend", { display: v === "show" }), onChange);
-    }
-  };
-
-  // The data labels are the rb-chart plugin's own option, in the same Map the published page reads;
-  // off takes the key away, so a chart that never had them reads exactly as it did.
-  const setValueLabels = (on: boolean) =>
-    setDslMap(config, setPluginOption(map, "rbValueLabels", on ? { display: true } : undefined), onChange);
-  // Top N plus Other (#29): a whole number from 1 up, or nothing for every row.
-  const setChartTopN = (text: string) => {
-    const t = text.trim();
-    if (t === "") return setDslMap(config, setTopN(map, undefined), onChange);
-    if (!/^\d+$/.test(t) || Number(t) < 1) return;
-    setDslMap(config, setTopN(map, Number(t)), onChange);
-  };
-  // The number format is read by rb-chart for the value axis, the tooltips and the labels (#26).
-  const setChartNumberFormat = (fmt: string) => setDslMap(config, setNumberFormat(map, fmt), onChange);
-  // Stacking is two Chart.js keys, written into the same Map the published page
-  // reads, so the bars stack in the Canvas and on the dashboard by one route.
-  const setStacked = (mode: StackMode) => setDslMap(config, setStackMode(map, mode, chartType), onChange);
   // The axis bounds are Chart.js's own `scales.<axis>.min|max`, in the same Map the published page reads.
-  const setAxis = (bound: "min" | "max", value: number | undefined) => {
-    if (valueAxis) setDslMap(config, setAxisBound(map, valueAxis, bound, value), onChange);
-  };
-  // The clicks setting lives in the canonical Map beside every other display setting, so it
-  // travels into the published config file with them (Principle 4). Unticked takes the key away
-  // again, so a dashboard that never used it reads exactly as it did.
-  const clicksFilter = (map.clicksFilter as boolean | undefined) === true;
+  const setAxis = (bound: "min" | "max", value: number | undefined) => { if (valueAxis) write(setAxisBound(map, valueAxis, bound, value)); };
+  // Stacking is offered where there is something to stack: an area chart, and bars or rows split by
+  // a second column or carrying several measures.
+  const canStack = chartType === "area" || ((chartType === "bar" || chartType === "row") && (!!splitBy || yFields.length >= 2));
+  // The setting is gone when it is off, so a dashboard that never used it reads exactly as it did.
   const setClicksFilter = (on: boolean) => {
-    const next = { ...map } as Record<string, unknown>;
-    if (on) next.clicksFilter = true;
-    else delete next.clicksFilter;
-    setDslMap(config, next as typeof map, onChange);
+    const { clicksFilter: _was, ...rest } = map as Record<string, unknown>;
+    write((on ? { ...rest, clicksFilter: true } : rest) as ChartDslOptions);
   };
-
   const setPalette = (id: string) => {
-    const next: ChartDslOptions = { ...map };
-    if (id && id !== "default") next.palette = id;
-    else delete next.palette;
-    setDslMap(config, next, onChange);
+    const { palette: _was, ...rest } = map as Record<string, unknown>;
+    write((id !== "default" ? { ...rest, palette: id } : rest) as ChartDslOptions);
   };
 
-  const dimensions = columns.filter((c) => getFieldKind(c) === "dimension");
-  const measures = columns.filter((c) => getFieldKind(c) === "measure");
-
-  const rankedOrder = rankChartSubtypes(dimensions, measures, rankingHints);
-  const rankOf = (t: string) => {
-    const i = rankedOrder.indexOf(t);
-    return i === -1 ? 999 : i;
-  };
-  const subtypeOrdered = columns.length > 0
-    ? [...CHART_TYPES]
-        .map((ct) => ({ ...ct, ...isSensibleChartSubtype(ct.type, dimensions, measures) }))
-        .sort((a, b) => {
-          if (a.sensible !== b.sensible) return Number(b.sensible) - Number(a.sensible);
-          return rankOf(a.type) - rankOf(b.type);
-        })
-    : CHART_TYPES.map((ct) => ({ ...ct, sensible: true, reason: undefined as string | undefined }));
+  const best = rankChartSubtypes(facts.dims, facts.numbers, facts)[0];
+  const choices = CHART_TYPES.map(({ type, icon, label }) => {
+    const { sensible, reason } = isSensibleChartSubtype(type, facts.dims, facts.numbers, facts.rowCount);
+    return { value: type, label, Icon: icon, needs: sensible ? undefined : reason, best: type === best };
+  });
 
   return (
-    <div id="configPanel-chart" className="space-y-3">
-      <div>
-        <span className="text-xs text-base-content/60">Chart type</span>
-        <div className="grid grid-cols-4 gap-1 mt-1">
-          {subtypeOrdered.map(({ type, icon: Icon, label, sensible, reason }) => {
-            const isSelected = chartType === type;
-            const baseClass = "flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-md text-[10px] transition-colors";
-            const stateClass = isSelected
-              ? "bg-primary/10 text-primary border border-primary/30"
-              : "text-base-content/60 hover:bg-base-200 border border-transparent";
-            const dimClass = !sensible && !isSelected ? "opacity-40" : "";
-            return (
-              <button
-                key={type}
-                id={`btnChartType-${type}`}
-                aria-pressed={isSelected}
-                onClick={() => setChartType(type)}
-                title={!sensible ? `${label} — ${reason}. Pick anyway if you know what you're doing.` : label}
-                aria-label={!sensible ? `${label} (not ideal: ${reason})` : label}
-                className={`${baseClass} ${stateClass} ${dimClass}`}
-              >
-                <Icon className="w-4 h-4" />
-                {label}
-              </button>
-            );
-          })}
-        </div>
-        {columns.length === 0 && (
-          <p className="text-[10px] text-base-content/60 mt-1">
-            Pick a table or run a query so we can suggest which charts fit your data shape.
-          </p>
-        )}
-      </div>
-
-      {chartType === "bubble" && (
-        <div>
-          <span className="text-xs text-base-content/60">
-            Size <span className="text-emerald-500">(measure)</span>
-          </span>
-          <select
-            id="selectChartBubbleSize"
-            value={bubbleSizeField}
-            onChange={(e) => setBubbleSizeField(e.target.value)}
-            className="w-full mt-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
-          >
-            <option value="">Constant size</option>
-            {measures.map((c) => (
-              <option key={c.columnName} value={c.columnName}>{c.columnName}</option>
-            ))}
-          </select>
-          <p className="text-[10px] text-base-content/60 mt-1">
-            Optional. When set, each bubble's radius reflects this measure.
-          </p>
-        </div>
-      )}
+    <div id="configPanel-chart" className="space-y-1.5">
+      {/* A bar chart turned into a row chart keeps its axis bounds, now on x (`moveAxisBounds`). */}
+      <ChoiceGrid id="btnChartType" label="Chart type" value={chartType} choices={choices} columns={4}
+        onPick={(type) => write(moveAxisBounds({ ...map, type }, valueAxisOf(chartType), valueAxisOf(type)))} />
 
       {chartType === "boxplot" && (
-        <div className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-md p-2">
-          Box Plot expects un-aggregated rows. In the Data tab, leave Summarize empty so the component can compute quartiles per category.
-        </div>
+        <p className="text-[11px] text-base-content/60">
+          A box is worked out from many rows: leave Summarize empty in the Data tab.
+        </p>
       )}
 
-      <div>
-        <span className="text-xs text-base-content/60">
-          X axis <span className="text-blue-500">(dimension)</span>
-        </span>
-        <div className="mt-1 space-y-1">
-          {xFields.map((field, idx) => (
-            <div key={`x-${idx}`} className="flex items-center gap-1">
-              <select
-                id={`selectChartXAxis-${idx}`}
-                value={field}
-                onChange={(e) => setXFields(replaceAt(xFields, idx, e.target.value))}
-                className="flex-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
-              >
-                {dimensions.length > 0 && (
-                  <optgroup label="Dimensions">
-                    {dimensions.map((c) => (
-                      <option key={c.columnName} value={c.columnName}>{c.columnName}</option>
-                    ))}
-                  </optgroup>
-                )}
-                {measures.length > 0 && (
-                  <optgroup label="Measures">
-                    {measures.map((c) => (
-                      <option key={c.columnName} value={c.columnName}>{c.columnName}</option>
-                    ))}
-                  </optgroup>
-                )}
-              </select>
-              <span className="text-[10px] text-base-content/60 w-20 shrink-0">
-                {idx === 0 ? "X axis" : "series by"}
-              </span>
-              <button
-                id={`btnRemoveChartXAxis-${idx}`}
-                type="button"
-                onClick={() => removeXSlot(idx)}
-                className="p-1 rounded hover:bg-error/10 text-base-content/60 hover:text-error"
-                aria-label="Remove"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3 h-3"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
-              </button>
-            </div>
-          ))}
-          {xFields.length < 2 && dimensions.length + measures.length > 0 && (
-            <button
-              id="btnAddChartXAxis"
-              type="button"
-              onClick={() => {
-                const used = new Set(xFields);
-                const first = [...dimensions, ...measures].find((c) => !used.has(c.columnName));
-                if (first) addXSlot(first.columnName);
-              }}
-              className="flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-dashed border-base-300 text-base-content/60 hover:bg-base-200 hover:text-base-content"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3 h-3"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-              {xFields.length === 0 ? "Add X axis" : "Add series breakout"}
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div>
-        <span className="text-xs text-base-content/60">
-          Y axis <span className="text-emerald-500">(measure)</span>
-        </span>
-        <div className="mt-1 space-y-1">
-          {yFields.map((field, idx) => (
-            <div key={`y-${idx}`} className="space-y-1">
-            <div className="flex items-center gap-1">
-              <select
-                id={`selectChartYAxis-${idx}`}
-                value={field}
-                onChange={(e) => setYFields(replaceAt(yFields, idx, e.target.value))}
-                className="flex-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
-              >
-                {measures.length > 0 && (
-                  <optgroup label="Measures">
-                    {measures.map((c) => (
-                      <option key={c.columnName} value={c.columnName}>{c.columnName}</option>
-                    ))}
-                  </optgroup>
-                )}
-                {dimensions.length > 0 && (
-                  <optgroup label="Dimensions">
-                    {dimensions.map((c) => (
-                      <option key={c.columnName} value={c.columnName}>{c.columnName}</option>
-                    ))}
-                  </optgroup>
-                )}
-              </select>
-              <span className="text-[10px] text-base-content/60 w-20 shrink-0">
-                {idx === 0 ? "Y axis" : `+ metric`}
-              </span>
-              <button
-                id={`btnRemoveChartYAxis-${idx}`}
-                type="button"
-                onClick={() => removeYSlot(idx)}
-                className="p-1 rounded hover:bg-error/10 text-base-content/60 hover:text-error"
-                aria-label="Remove"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3 h-3"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
-              </button>
-            </div>
-            {/* The series this measure draws: the name its legend gives it, and in a combo chart
-                whether it is drawn as bars or a line and on which axis. With a series breakout the
-                series are the breakout's values, named by them, so there is nothing to name here. */}
-            {!hasSeriesSplit && (
-              <div className="flex items-center gap-1 pl-2">
-                <input
-                  id={`inputChartSeriesLabel-${idx}`}
-                  type="text"
-                  value={datasets[idx]?.label ?? ""}
-                  placeholder={field}
-                  onChange={(e) => setDslMap(config, setSeriesKey(map, idx, "label", e.target.value), onChange)}
-                  aria-label={`Name of the ${field} series`}
-                  className="flex-1 min-w-0 text-xs bg-base-100 border border-base-300 rounded-md px-2 py-1 text-base-content"
-                />
-                {chartType === "combo" && (
-                  <>
-                    <select
-                      id={`selectChartSeriesType-${idx}`}
-                      value={comboSeriesType(datasets, idx)}
-                      onChange={(e) => setDslMap(config, setSeriesKey(map, idx, "type", e.target.value), onChange)}
-                      aria-label={`How the ${field} series is drawn`}
-                      className="text-xs bg-base-100 border border-base-300 rounded-md px-1 py-1 text-base-content"
-                    >
-                      <option value="bar">Bars</option>
-                      <option value="line">Line</option>
-                    </select>
-                    <label className="flex items-center gap-1 text-[10px] text-base-content/60 whitespace-nowrap cursor-pointer">
-                      <input
-                        id={`chkChartSeriesRightAxis-${idx}`}
-                        type="checkbox"
-                        checked={datasets[idx]?.yAxisID === RIGHT_AXIS}
-                        onChange={(e) => setDslMap(config, setSeriesOnRightAxis(map, idx, e.target.checked), onChange)}
-                        className="rounded border-base-300"
-                      />
-                      right axis
-                    </label>
-                  </>
-                )}
-              </div>
-            )}
-            </div>
-          ))}
-          {!hasSeriesSplit && measures.length + dimensions.length > 0 && (
-            <button
-              id="btnAddChartYAxis"
-              type="button"
-              onClick={() => {
-                const used = new Set(yFields);
-                const first = [...measures, ...dimensions].find((c) => !used.has(c.columnName));
-                if (first) addYSlot(first.columnName);
-              }}
-              className="flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-dashed border-base-300 text-base-content/60 hover:bg-base-200 hover:text-base-content"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3 h-3"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-              {yFields.length === 0 ? "Add Y axis" : "Add metric"}
-            </button>
-          )}
-          {hasSeriesSplit && yFields.length > 1 && (
-            <p id="chartSeriesSplitWarning" className="text-[10px] text-amber-600">
-              Series-split is active — only the first metric renders. Remove the series breakout to use multiple metrics.
-            </p>
-          )}
-        </div>
-      </div>
-
-      <div>
-        <span className="text-xs text-base-content/60">Chart title</span>
-        <input
-          id="inputChartTitle"
-          type="text"
-          value={chartTitle}
-          onChange={(e) => setChartTitle(e.target.value)}
-          placeholder="Optional title…"
-          className="w-full mt-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content placeholder:text-base-content/60/40"
-        />
-      </div>
-
-      <div>
-        <span className="text-xs text-base-content/60">Legend</span>
-        <div className="flex mt-1 rounded-md overflow-hidden border border-base-300 text-xs">
-          {(["auto", "show", "hide"] as const).map((v) => (
-            <button
-              key={v}
-              id={`btnChartLegend-${v}`}
-              onClick={() => setLegend(v)}
-              className={`flex-1 py-1.5 capitalize transition-colors ${
-                legend === v
-                  ? "bg-primary/10 text-primary font-medium"
-                  : "text-base-content/60 hover:bg-base-200"
-              }`}
-            >
-              {v}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <span className="text-xs text-base-content/60">Data labels</span>
-        <div className="flex mt-1 rounded-md overflow-hidden border border-base-300 text-xs">
-          {([["on", true], ["off", false]] as const).map(([label, value]) => (
-            <button
-              key={label}
-              id={`btnChartLabels-${label}`}
-              onClick={() => setValueLabels(value)}
-              className={`flex-1 py-1.5 capitalize transition-colors ${
-                valueLabels === value
-                  ? "bg-primary/10 text-primary font-medium"
-                  : "text-base-content/60 hover:bg-base-200"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {canStack && (
-        <div>
-          <span className="text-xs text-base-content/60">Stacked</span>
-          <div className="flex mt-1 rounded-md overflow-hidden border border-base-300 text-xs">
-            {([["off", "off", "off"], ["on", "on", "on"], ["percent", "percent", "100%"]] as const).map(([key, value, label]) => (
-              <button
-                key={key}
-                id={`btnChartStacked-${key}`}
-                onClick={() => setStacked(value)}
-                className={`flex-1 py-1.5 capitalize transition-colors ${
-                  stackMode === value
-                    ? "bg-primary/10 text-primary font-medium"
-                    : "text-base-content/60 hover:bg-base-200"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
+      <ColumnSetting id="selectChartXAxis-0" label="X axis" value={x} onChange={setX}
+        columns={isPoints ? facts.numbers.filter((c) => c.columnName === x || !yFields.includes(c.columnName)) : facts.dims}
+        others={isPoints ? [] : facts.numbers.filter((c) => c.columnName === x || !yFields.includes(c.columnName))} />
+      {canSplit && (
+        <ColumnSetting id="selectChartXAxis-1" label="Colors by" value={splitBy} columns={facts.dims}
+          none={isSplitFree ? "Nothing" : undefined} onChange={setSplit} />
+      )}
+      {yFields.map((field, i) => (
+        <SeriesSetting key={`${i}-${field}`} map={map} at={i} facts={facts} taken={[x ?? "", ...yFields]} isCombo={chartType === "combo"} onChange={write} />
+      ))}
+      {canAddNumber && (
+        <button id="btnAddChartYAxis" type="button" onClick={() => write(writeYFields(map, [...yFields, freeNumber]))}
+          className="ml-[7.5rem] block text-[11px] text-base-content/60 hover:text-base-content">
+          + Another number
+        </button>
+      )}
+      {chartType === "bubble" && (
+        <ColumnSetting id="selectChartBubbleSize" label="Bubble size" value={bubbleSize} columns={facts.numbers}
+          onChange={(v) => { if (v) write({ ...map, bubbleSizeField: v }); }} />
       )}
 
+      <TextSetting id="inputChartTitle" label="Chart title" value={readTitle(map)}
+        onChange={(v) => write(setPluginOption(map, "title", v ? { display: true, text: v } : undefined))} />
+      {/* The number format is read by rb-chart for the value axis, the tooltips and the labels (#26). */}
+      <ListSetting id="selectChartNumberFormat" label="Number format" value={readNumberFormat(map)} options={CHART_NUMBER_FORMATS} onChange={(v) => write(setNumberFormat(map, v))} />
+      <SwatchesSetting id="btnChartPalette" label="Colors" value={(map.palette as string | undefined) ?? "default"} sets={PALETTES} onChange={setPalette} />
+      <ButtonsSetting id="btnChartLegend" label="Legend" value={readLegend(map)} options={LEGEND_OPTIONS}
+        onChange={(v) => write(setPluginOption(map, "legend", v === "auto" ? undefined : { display: v === "show" }))} />
+      {/* The data labels are the rb-chart plugin's own option, in the same Map the published page reads;
+          off takes the key away, so a chart that never had them reads exactly as it did. */}
+      <SwitchSetting id="chkChartLabels" label="Write the numbers on the chart" value={readValueLabels(map)}
+        onChange={(on) => write(setPluginOption(map, "rbValueLabels", on ? { display: true } : undefined))} />
+      {canStack && <ButtonsSetting id="btnChartStacked" label="Stacked" value={readStackMode(map, chartType)} options={STACK_OPTIONS} onChange={(v) => write(setStackMode(map, v, chartType))} />}
       {TOP_N_TYPES.has(chartType) && (
-        <div>
-          <span className="text-xs text-base-content/60">Show the top</span>
-          <div className="flex items-center gap-1.5 mt-1">
-            <input
-              id="inputChartTopN"
-              type="text"
-              inputMode="numeric"
-              defaultValue={topN ?? ""}
-              key={topN ?? "all"}
-              onBlur={(e) => setChartTopN(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") setChartTopN((e.target as HTMLInputElement).value); }}
-              placeholder="all"
-              className="w-16 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1 text-base-content"
-            />
-            <span className="text-xs text-base-content/60">and fold the rest into "Other"</span>
-          </div>
-        </div>
+        <NumberSetting id="inputChartTopN" label="Show the top" value={readTopN(map)} placeholder="all" unit="then Other"
+          rules={{ whole: true, atLeast: 1 }} onChange={(v) => write(setTopN(map, v))} />
       )}
-
-      <div>
-        <span className="text-xs text-base-content/60">Number format</span>
-        <select
-          id="selectChartNumberFormat"
-          value={numberFormat}
-          onChange={(e) => setChartNumberFormat(e.target.value)}
-          className="w-full mt-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
-        >
-          {CHART_NUMBER_FORMATS.map((f) => (
-            <option key={f.value || "auto"} value={f.value}>{f.label}</option>
-          ))}
-        </select>
-      </div>
-
-      <div>
-        <span className="text-xs text-base-content/60">Color palette</span>
-        <div className="grid grid-cols-5 gap-1 mt-1">
-          {PALETTES.map(({ id, label, colors }) => {
-            const selected = palette === id;
-            return (
-              <button
-                id={`btnChartPalette-${id}`}
-                key={id}
-                onClick={() => setPalette(id)}
-                title={label}
-                className={`flex flex-col items-center gap-0.5 p-1 rounded border transition-colors ${
-                  selected ? "border-primary bg-primary/5" : "border-base-300 hover:border-muted-foreground/50"
-                }`}
-              >
-                <div className="flex gap-0.5">
-                  {colors.map((c) => (
-                    <div key={c} style={{ backgroundColor: c }} className="w-2.5 h-2.5 rounded-sm" />
-                  ))}
-                </div>
-                <span className="text-[9px] text-base-content/60">{label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {/* A widget's one interaction setting: its clicks make a selection, exactly as a slicer's do
           (`slicer-filters.ts`). Off until it is ticked, so no dashboard changes by itself. */}
-      <label className="flex items-center gap-2 text-xs text-base-content cursor-pointer">
-        <input
-          id="chkChartClicksFilter"
-          type="checkbox"
-          checked={clicksFilter}
-          onChange={(e) => setClicksFilter(e.target.checked)}
-          className="rounded border-base-300"
-        />
-        <span>Clicks filter the dashboard</span>
-        <span className="text-[10px] text-base-content/60 ml-auto">
-          {clicksFilter ? "a click filters every widget on this table" : "clicks do nothing"}
-        </span>
-      </label>
+      <SwitchSetting id="chkChartClicksFilter" label="Clicks filter the dashboard" value={(map.clicksFilter as boolean | undefined) === true} onChange={setClicksFilter} />
 
       {valueAxis && (
         <MoreOptions changed={[axisMin, axisMax].filter((v) => v !== undefined).length}>

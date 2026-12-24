@@ -1,0 +1,208 @@
+// What the canvas knows about a widget's data: its columns, which of them name things and which are numbers, how many
+// different values each has. Read once, when the table is known and when the rows arrive, for the panel, the widget and
+// everything that is picked from the data (`widget-settings.ts`).
+//
+// Pure: no React, no store, no request. A question about ONE column ("is it a date?") is answered in
+// `smart-defaults/classification.ts`, never here.
+import type { DataSource, TimeBucket, VisualQuery } from "@/lib/stores/canvas-store";
+import type { ColumnSchema, QueryResult, TableSchema } from "./types";
+import { computedColumnSchemas } from "./computed-columns";
+import { aggregateColumnName, columnKindsOf } from "./sql-builder";
+import {
+  hasLatLonColumns, isCoordinate, isIdColumn, isTemporalExtraction, semanticHintOf, shapeFromResult,
+  splitDimsAndMeasures, type CardinalityMap,
+} from "./smart-defaults";
+import type { PickShape } from "./smart-defaults/widget-picker";
+
+type SummarizeEntry = VisualQuery["summarize"][number];
+
+/** What is kept on the widget: its columns, and which of them name things (`dims`) and which are numbers (`measures`). */
+export interface WidgetData {
+  columns: ColumnSchema[];
+  shape: PickShape;
+}
+
+/** The question a widget asks in the Visual tab; none for SQL, a script or a widget without data. */
+export function visualQueryOf(dataSource: DataSource | null | undefined): VisualQuery | undefined {
+  return dataSource?.mode === "visual" ? dataSource.visualQuery : undefined;
+}
+
+/** True when the question groups or sums, false when it lists the rows of a table, undefined when nobody can tell (SQL, a script). */
+export function isAggregated(dataSource: DataSource | null | undefined): boolean | undefined {
+  const query = visualQueryOf(dataSource);
+  if (!query) return undefined;
+  return query.kind === "cube" || (query.summarize?.length ?? 0) > 0 || (query.groupBy?.length ?? 0) > 0;
+}
+
+/** The columns a question can use: the table's own and the ones the question works out for itself. */
+export function sourceColumnsOf(table: TableSchema | null | undefined, query: VisualQuery | undefined): ColumnSchema[] {
+  if (!table || query?.kind === "cube") return [];
+  return [...table.columns, ...computedColumnSchemas(query?.computed, columnKindsOf(table.columns))];
+}
+
+function named(columns: ColumnSchema[], name: string): ColumnSchema | undefined {
+  return columns.find((c) => c.columnName === name)
+    ?? columns.find((c) => c.columnName.toLowerCase() === name.toLowerCase());
+}
+
+const A_DAY = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}.*)?$/;
+
+/** What a column holds, told by its values: the first ones that are not empty. */
+function typeOfValues(rows: Record<string, unknown>[], name: string): string | undefined {
+  const values: unknown[] = [];
+  for (const row of rows) {
+    const v = row[name];
+    if (v !== null && v !== undefined && v !== "") values.push(v);
+    if (values.length === 20) break;
+  }
+  if (values.length === 0) return undefined;
+  if (values.every((v) => typeof v === "number")) return "DOUBLE";
+  if (values.every((v) => typeof v === "boolean")) return "BOOLEAN";
+  if (values.every((v) => typeof v === "string" && A_DAY.test(v))) return "TIMESTAMP";
+  return "VARCHAR";
+}
+
+/** The number a Summarize row gives, as a column. The smallest and the largest of a column are of that column's own type. */
+function columnOfSum(name: string, sum: SummarizeEntry, source: ColumnSchema[]): ColumnSchema {
+  const plain = !sum.share && !sum.runningTotal && !sum.quickCalc;
+  const own = plain && ["min", "max"].includes(sum.aggregation.toLowerCase()) ? named(source, sum.field) : undefined;
+  return { columnName: name, typeName: own?.typeName ?? "DOUBLE", isNullable: true };
+}
+
+/** The columns the answer will have, told by the question alone: before the rows are there, or when there are none. */
+export function expectedColumns(table: TableSchema, query: VisualQuery | undefined): ColumnSchema[] {
+  const source = sourceColumnsOf(table, query);
+  if (!query || (query.summarize.length === 0 && query.groupBy.length === 0)) return source;
+  const groups = query.groupBy.map((name) => named(source, name)).filter((c): c is ColumnSchema => c !== undefined);
+  const sums = query.summarize.map((sum) => columnOfSum(aggregateColumnName(query, sum), sum, source));
+  return [...groups, ...sums];
+}
+
+/** The columns the answer has: typed by the table where it is the table's own column, else by the values. */
+function answeredColumns(rows: Record<string, unknown>[], table: TableSchema | null, query: VisualQuery | undefined): ColumnSchema[] {
+  const source = sourceColumnsOf(table, query);
+  const sums = new Map((query?.kind === "cube" ? [] : query?.summarize ?? []).map((sum) => [aggregateColumnName(query!, sum), sum]));
+  return Object.keys(rows[0]).map((name) => {
+    const sum = sums.get(name);
+    if (sum) return columnOfSum(name, sum, source);
+    const own = named(source, name);
+    // A day of the week or a month of the year is no longer the date it was taken from.
+    if (own && !isTemporalExtraction(query?.groupByBuckets?.[name])) return { ...own, columnName: name };
+    return { columnName: name, typeName: typeOfValues(rows, name) ?? own?.typeName ?? "VARCHAR", isNullable: true };
+  });
+}
+
+/** Which columns name things and which are numbers. What the question groups by names things, whatever its type. */
+function shapeOf(columns: ColumnSchema[], query: VisualQuery | undefined, table: TableSchema | null): PickShape {
+  const names = columns.map((c) => c.columnName);
+  const split = splitDimsAndMeasures(columns);
+  const asked = query?.kind === "cube" ? (query.cubeSelection?.dimensions ?? []).map((d) => d.split(".")[0]) : query?.groupBy ?? [];
+  const groups = names.filter((n) => asked.includes(n));
+  // A place on the map is a pair of numbers; a lone `long_term_debt` is not half of one.
+  const places = groups.length === 0 && hasLatLonColumns(columns) ? columns.filter(isCoordinate).map((c) => c.columnName) : [];
+  const dims = groups.length > 0 ? groups : names.filter((n) => places.includes(n) || split.dims.some((c) => c.columnName === n));
+  const measures = split.measures.map((c) => c.columnName)
+    .filter((n) => !dims.includes(n) && !(groups.length === 0 && isIdColumn(n, table ?? undefined)));
+  // A cube says how fine its dates are in the names it was asked for.
+  const buckets = query?.kind === "cube"
+    ? query.cubeSelection?.granularities as Record<string, TimeBucket> | undefined
+    : query?.groupByBuckets;
+  const shape = shapeFromResult(names, dims, buckets, measures, null, undefined, columns);
+  // Free text that a question groups by is a list of names like any other.
+  return groups.length === 0 ? shape : {
+    ...shape,
+    dims: shape.dims.map((d) => (d.kind === "text-free" ? { ...d, kind: "category-low" } : d)),
+  };
+}
+
+/** What the values of the text columns say they are (a country, a link, an e-mail address), where the name does not. */
+function withHints(columns: ColumnSchema[], rows: Record<string, unknown>[]): ColumnSchema[] {
+  return columns.map((c) => {
+    if (typeOfValues(rows, c.columnName) !== "VARCHAR") return c;
+    const semanticHint = semanticHintOf(rows.slice(0, 200).map((r) => r[c.columnName]));
+    return semanticHint ? { ...c, semanticHint } : c;
+  });
+}
+
+/**
+ * The widget's data as it can be told now, or null when nothing is known yet (a query in SQL that has not run). `table` is the
+ * table a Visual question asks, once its schema is loaded.
+ */
+export function readWidgetData(result: QueryResult | null, dataSource: DataSource | null, table: TableSchema | null): WidgetData | null {
+  const query = visualQueryOf(dataSource);
+  const rows = result?.data ?? [];
+  if (rows.length > 0) {
+    const columns = answeredColumns(rows, table, query);
+    return { columns: withHints(columns, rows), shape: shapeOf(columns, query, table) };
+  }
+  if (!query || !table || query.kind === "cube") return null;
+  const columns = expectedColumns(table, query);
+  return columns.length > 0 ? { columns, shape: shapeOf(columns, query, table) } : null;
+}
+
+/** The columns of a table itself: what a slicer offers. */
+export function readTable(table: TableSchema): WidgetData {
+  return { columns: table.columns, shape: shapeOf(table.columns, undefined, table) };
+}
+
+/** What the settings are picked from. */
+export interface WidgetFacts {
+  columns: ColumnSchema[];
+  /** The columns that name things, and those that are numbers, in the order of the data. */
+  dims: ColumnSchema[];
+  numbers: ColumnSchema[];
+  shape: PickShape;
+  /** How many different values each column that names something has, in the rows the widget has. */
+  cardinality: CardinalityMap;
+  /** The columns that are a part of a date (day of the week, month of the year): names, not a time line. */
+  extractions: Set<string>;
+  /** The first row: all there is of a single number. */
+  firstRow: Record<string, unknown> | undefined;
+  /** How many rows the question has; undefined before it ran. */
+  rowCount: number | undefined;
+  isAggregated: boolean | undefined;
+}
+
+/** False when these rows answer another question than the one the widget has these columns from. */
+export function answers(result: QueryResult, columns: ColumnSchema[] | null): boolean {
+  const row = result.data?.[0];
+  return !row || !columns || columns.every((c) => c.columnName in row);
+}
+
+const COUNTED = new WeakMap<QueryResult, CardinalityMap>();
+
+function countValues(result: QueryResult | null, names: string[]): CardinalityMap {
+  if (!result?.data?.length) return {};
+  let counted = COUNTED.get(result);
+  if (!counted) COUNTED.set(result, (counted = {}));
+  for (const name of names) {
+    if (counted[name] === undefined) counted[name] = new Set(result.data.map((r) => r[name])).size;
+  }
+  return Object.fromEntries(names.map((name) => [name, counted![name]]));
+}
+
+export function factsOf(
+  widget: { columns: ColumnSchema[] | null; shape: PickShape | null; dataSource: DataSource | null },
+  result: QueryResult | null,
+): WidgetFacts | null {
+  const { columns, shape, dataSource } = widget;
+  if (!columns?.length || !shape) return null;
+  const isDim = new Set(shape.dims.map((d) => d.name));
+  const isNumber = new Set(shape.measures.map((m) => m.name));
+  // An answer that does not have these columns belongs to the question before.
+  const rows = result?.data?.[0] && answers(result, columns) ? result : null;
+  const aggregated = isAggregated(dataSource);
+  // The rows of a table: a year or a rating is a number with few values, and names a column of a pivot well.
+  const counted = columns.map((c) => c.columnName).filter((n) => isDim.has(n) || (aggregated === false && isNumber.has(n)));
+  return {
+    columns,
+    dims: columns.filter((c) => isDim.has(c.columnName)),
+    numbers: columns.filter((c) => isNumber.has(c.columnName)),
+    shape,
+    cardinality: countValues(rows, counted),
+    extractions: new Set(shape.dims.filter((d) => d.isExtraction).map((d) => d.name)),
+    firstRow: rows?.data[0],
+    rowCount: result?.data?.length === 0 ? 0 : rows?.totalRows,
+    isAggregated: aggregated,
+  };
+}

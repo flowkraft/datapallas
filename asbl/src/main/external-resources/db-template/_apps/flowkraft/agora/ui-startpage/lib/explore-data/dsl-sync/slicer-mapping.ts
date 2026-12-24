@@ -12,6 +12,9 @@
  * ============================================================================
  */
 
+/** How many values a slicer lists when it says nothing else: what `<rb-slicer>` and the slicer DSL take. */
+export const SLICER_MAX_VALUES = 500;
+
 export type SlicerDslOptions = {
   field?: string;
   label?: string;

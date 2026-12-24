@@ -29,6 +29,10 @@ function idsInTheSources(): string[] {
         const src = fs.readFileSync(file, "utf8");
         const found = src.match(/\b(?:id|[a-z]+Id)=(?:"[^"]+"|\{`[^`]+`\}|\{"[^"]+"\})/g) ?? [];
         for (const f of found) out.add(f.replace(/^\w+=\{?["`]/, "").replace(/["`]\}?$/, "").replace(/\$\{[^}]*\}/g, "*"));
+        // These controls are several buttons, and `id` is how the id of each one starts (`config-panels/parts.tsx`).
+        for (const m of Array.from(src.matchAll(/<(?:ButtonsSetting|SwatchesSetting|ChoiceGrid)\s+id=(?:"([^"]+)"|\{`([^`]+)`\})/g))) {
+          out.add(`${(m[1] ?? m[2]).replace(/\$\{[^}]*\}/g, "*")}-*`);
+        }
       }
     }
   };
@@ -86,7 +90,7 @@ describe("CONTRACTS — each says what a person finds in the panel, and why", ()
   it("a contract without a reason, or about a control nobody has, is refused", () => {
     expect(faultsOf(changed((s) => { s.visible[0].why = " "; }))).toEqual(['"Chart type" has no reason']);
     expect(faultsOf(changed((s) => { s.traps[0].why = ""; }))).toEqual(['the trap "Stacked" has no reason']);
-    expect(faultsOf(changed((s) => { s.leftOut[0].why = ""; }))).toEqual(['"Grid lines", left out, has no reason']);
+    expect(faultsOf(changed((s) => { s.leftOut[0].why = ""; }))).toEqual([`"${BAR.leftOut[0].what}", left out, has no reason`]);
     expect(faultsOf(changed((s) => { s.visible[1].id = "selectNoSuchThing"; }))).toEqual(["no control is called selectNoSuchThing"]);
     expect(faultsOf(changed((s) => { s.traps[0].control = "btnNoSuchThing-*"; }))[0]).toContain("which no control is called");
     expect(faultsOf(changed((s) => { s.traps[0].control = "inputWidgetTitle"; }))).toEqual(["inputWidgetTitle is a trap and in the panel"]);

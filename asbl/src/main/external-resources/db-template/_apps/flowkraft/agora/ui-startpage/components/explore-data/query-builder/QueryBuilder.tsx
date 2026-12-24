@@ -4,9 +4,10 @@ import { useState, useEffect, useCallback } from "react";
 // lucide-react removed
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import type { DataSource, DataSourceMode } from "@/lib/stores/canvas-store";
-import type { SchemaInfo, ConnectionInfo } from "@/lib/explore-data/types";
+import type { ConnectionInfo } from "@/lib/explore-data/types";
 import type { AiKind, AiMode } from "@/lib/explore-data/ai-prompt-builder";
-import { fetchConnections, fetchSchema } from "@/lib/rb-api";
+import { fetchConnections } from "@/lib/rb-api";
+import { useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
 import { VisualQueryBuilder } from "./VisualQueryBuilder";
 import { FinetuneEditor } from "./FinetuneEditor";
 import { AiHelpDialog } from "../AiHelpDialog";
@@ -32,8 +33,8 @@ interface QueryBuilderProps {
 
 export function QueryBuilder({ widgetId, dataSource, onChange, connectionId }: QueryBuilderProps) {
   const [connections, setConnections] = useState<ConnectionInfo[]>([]);
-  const [schema, setSchema] = useState<SchemaInfo | null>(null);
-  const [loading, setLoading] = useState(false);
+  const schema = useConnectionSchema();
+  const loading = schema === undefined;
   const [justRan, setJustRan] = useState(false);
   const [showAiDialog, setShowAiDialog] = useState(false);
   // Lock the AI prompt mode at click-time — don't derive from dataSource.mode,
@@ -74,16 +75,6 @@ export function QueryBuilder({ widgetId, dataSource, onChange, connectionId }: Q
   useEffect(() => {
     fetchConnections().then(setConnections).catch(() => {});
   }, []);
-
-  // Load schema when connection changes
-  useEffect(() => {
-    if (!connectionId) { setSchema(null); return; }
-    setLoading(true);
-    fetchSchema(connectionId)
-      .then(setSchema)
-      .catch(() => setSchema(null))
-      .finally(() => setLoading(false));
-  }, [connectionId]);
 
   // Brief green flash when a fresh result lands — the backend call itself is
   // fired by useWidgetData, so we trigger the flash on result transitions.

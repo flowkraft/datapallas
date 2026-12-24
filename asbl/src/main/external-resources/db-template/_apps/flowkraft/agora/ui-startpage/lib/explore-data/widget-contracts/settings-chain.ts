@@ -19,5 +19,5 @@ export const SETTINGS_CHAIN: SettingNames[] = [
   { label: "Number format", control: "selectChartNumberFormat", option: "rb-chart options.rbNumberFormat", dsl: "options { rbNumberFormat }", backend: "ChartOptions.options" },
   { label: "Colors", control: "btnChartPalette-*", option: "rb-chart palette", dsl: "palette", backend: "ChartOptions.palette" },
   { label: "Show the top", control: "inputChartTopN", option: "rb-chart options.rbTopN", dsl: "options { rbTopN }", backend: "ChartOptions.options" },
-  { label: "Data labels", control: "btnChartLabels-*", option: "rb-chart options.plugins.rbValueLabels", dsl: "options { plugins { rbValueLabels } }", backend: "ChartOptions.options" },
+  { label: "Data labels", control: "chkChartLabels", option: "rb-chart options.plugins.rbValueLabels", dsl: "options { plugins { rbValueLabels } }", backend: "ChartOptions.options" },
 ];

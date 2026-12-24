@@ -15,10 +15,11 @@ import {
   type CardinalityMap,
 } from "./classification";
 import { probeCardinality, probeDateRange } from "./probes";
+import { refForQuery } from "../table-ref";
 import { guessTimeBucket } from "./buckets";
 
 /**
- * Pick a sensible Summarize for a raw table.
+ * A sensible way to summarize a question that only lists the rows of a table: the same question, grouped.
  *
  * Signature is async because it probes cardinality (to split low/high
  * category) and the date range of the chosen temporal column (to pick
@@ -34,23 +35,15 @@ import { guessTimeBucket } from "./buckets";
  */
 export async function autoSummarize(
   connectionId: string,
+  query: VisualQuery,
   table: TableSchema,
 ): Promise<VisualQuery> {
   const columns = table.columns;
-
-  const base: VisualQuery = {
-    kind: "table",
-    table: table.tableName,
-    filters: [],
-    summarize: [{ aggregation: "count", field: "*" }],
-    groupBy: [],
-    sort: [],
-    limit: 500,
-  };
+  const base: VisualQuery = { ...query, summarize: [{ aggregation: "count", field: "*" }], groupBy: [], sort: [] };
 
   const temporal = columns.find((c) => classifyColumn(c, table) === "temporal");
   if (temporal) {
-    const range = await probeDateRange(connectionId, table.tableName, temporal.columnName);
+    const range = await probeDateRange(connectionId, refForQuery(query), temporal.columnName);
     const bucket = range ? guessTimeBucket(range.min, range.max) : "month";
     base.groupBy = [temporal.columnName];
     base.groupByBuckets = { [temporal.columnName]: bucket };
@@ -71,7 +64,7 @@ export async function autoSummarize(
   if (candidates.length > 0) {
     const cardinality = await probeCardinality(
       connectionId,
-      table.tableName,
+      refForQuery(query),
       candidates.map((c) => c.columnName),
     );
 

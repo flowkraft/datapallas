@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useWidgetData } from "./useWidgetData";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import { useRbElementReady } from "./useRbElementReady";
 import { useCrossFilterClicks, useRbElement } from "./useCrossFilter";
 import { DrillRowsPanel, useDrillRows } from "./useDrillRows";
-// lucide-react removed
 import { looksLikeBoolean, isTemporalExtraction } from "@/lib/explore-data/smart-defaults";
 import type { ColumnSchema } from "@/lib/explore-data/types";
 import { pickColumnFormat, formatCellHtml, type FormatSpec } from "@/lib/explore-data/type-formatters";
@@ -14,6 +13,7 @@ import { pseudoColumnSchema } from "@/lib/explore-data/pseudo-column";
 import { ColumnSettingsDialog } from "../ColumnSettingsDialog";
 import { mergeColumnFormat, type ColumnSettingsMap } from "@/lib/explore-data/column-settings";
 import { useDslConfig } from "@/lib/hooks/use-dsl-config";
+import { WidgetBody } from "./WidgetBody";
 import { mapToTabulatorRenderConfig } from "@/lib/explore-data/render/tabulator-render-config";
 import { tabulatorSettings } from "@/lib/explore-data/dsl-sync/tabulator-mapping";
 
@@ -69,10 +69,11 @@ function headerFormatterFor(widgetId: string, title: string, field: string, onSe
 }
 
 export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
-  const { result, loading, error } = useWidgetData(widgetId);
+  const answer = useWidgetData(widgetId);
+  const { result } = answer;
   const widget = useCanvasStore((s) => s.widgets.find((w) => w.id === widgetId));
   const updateWidgetDisplayConfig = useCanvasStore((s) => s.updateWidgetDisplayConfig);
-  const { ref, el: tableEl, attach: attachTable } = useRbElement();
+  const { el: tableEl, attach: attachTable } = useRbElement();
   const ready = useRbElementReady("rb-tabulator");
   // This table's own clicks, when its author ticked the box in the Display tab.
   useCrossFilterClicks(tableEl, widget);
@@ -130,8 +131,7 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
   );
 
   useEffect(() => {
-    if (!ready || !ref.current) return;
-    if (!result || result.data.length === 0) return;
+    if (!tableEl || !result || result.data.length === 0) return;
 
     // Visibility per field comes from the settings' autoColumnsDefinitions (which
     // mapToTabulatorRenderConfig has already placed in renderConfig.options).
@@ -166,7 +166,7 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
       };
     });
 
-    const el = ref.current as HTMLElement & {
+    const el = tableEl as HTMLElement & {
       data?: unknown;
       columns?: unknown;
       options?: unknown;
@@ -181,18 +181,13 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
       ? { ...options, initialSort: (options.initialSort as Record<string, unknown>[]).map((s) => ({ ...s })) }
       : renderConfig.options;
     el.theme = settings.theme ?? "";
-  }, [ready, columnMeta, dslMap, renderConfig, result]);
+  }, [tableEl, columnMeta, dslMap, renderConfig, result]);
 
   const activeMeta = columnMeta.find((m) => m.field === activeField) ?? null;
 
-  if (loading) return <div id={`widgetLoading-${widgetId}`} className="flex items-center justify-center h-full"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-5 h-5 animate-spin text-base-content/60"><path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" /></svg></div>;
-  if (error) return <div id={`widgetError-${widgetId}`} className="text-xs text-error p-2 overflow-hidden">Query error: {error.split('\n')[0].slice(0, 200)}</div>;
-  if (!result || result.data.length === 0) return null;
-  if (!ready) return <div className="flex items-center justify-center h-full text-xs text-base-content/60">Loading components...</div>;
-
   const vq = widget?.dataSource?.visualQuery;
   const limit = vq?.limit ?? 500;
-  const atLimit = result.totalRows >= limit;
+  const atLimit = (result?.totalRows ?? 0) >= limit;
   const tabulatorTheme = settings.theme ?? "";
   const tabulatorLayout = settings.layout ?? "fitDataStretch";
   const tabulatorPagination = settings.pagination !== false;
@@ -202,6 +197,7 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
   const tabulatorExtras = JSON.stringify([settings.rbTotals, settings.rbHighlights, settings.movableColumns, settings.columnDefaults]);
 
   return (
+    <WidgetBody widgetId={widgetId} answer={answer} ready={ready}>
     <div className="h-full flex flex-col relative">
       {/* @ts-expect-error - Web component custom element */}
       <rb-tabulator key={`${tabulatorTheme}|${tabulatorLayout}|${tabulatorPagination}|${tabulatorPageSize}|${tabulatorExtras}`} ref={attachTable} id={`widgetViz-${widgetId}`} component-id={widgetId} theme={tabulatorTheme} style={{ display: "block", width: "100%", flex: 1 }} />
@@ -233,5 +229,6 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
         }}
       />
     </div>
+    </WidgetBody>
   );
 }

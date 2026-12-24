@@ -42,3 +42,8 @@ export const LAST_EXEC: Map<string, LastExec> = new Map();
 export function clearWidgetExecCache(): void {
   LAST_EXEC.clear();
 }
+
+/** The widget has no rows any more: whatever it asks next has to run. */
+export function forgetWidgetExec(widgetId: string): void {
+  LAST_EXEC.delete(widgetId);
+}

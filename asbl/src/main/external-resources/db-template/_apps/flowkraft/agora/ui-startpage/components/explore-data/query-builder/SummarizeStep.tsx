@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-// lucide-react removed
 import type { ColumnSchema } from "@/lib/explore-data/types";
-import type { NumericBucket, TimeBucket } from "@/lib/stores/canvas-store";
+import type { NumericBucket, TimeBucket, VisualQuery } from "@/lib/stores/canvas-store";
 import { getFieldKind } from "@/lib/explore-data/field-utils";
 import { asTableRef } from "@/lib/explore-data/table-ref";
 import { dialectFor, hasMedian } from "@/lib/explore-data/sql-dialects";
@@ -82,6 +81,9 @@ interface SummarizeStepProps {
     groupByNumericBuckets?: Record<string, NumericBucket>,
     groupByBuckets?: Record<string, TimeBucket>,
   ) => void;
+  /** A change that had to wait for what the data says. It is worked out from the query as it is by then, and dropped (null)
+   *  when it no longer makes sense. `isGuess`: nobody asked for it, so it is no step of its own for undo. */
+  onLater: (change: (now: VisualQuery) => Partial<VisualQuery> | null, isGuess: boolean) => void;
   /** For the numeric-range + date-range probes. When absent, the pickers
    *  still render — numeric picks fall back to width 1, temporal picks fall
    *  back to "month" instead of data-range-aware `guessTimeBucket`. */
@@ -95,7 +97,7 @@ export function SummarizeStep({
   columns, aggregateColumns, summarize, groupBy,
   groupByNumericBuckets = {},
   groupByBuckets = {},
-  onChange, connectionId, tableName, tableSchema,
+  onChange, onLater, connectionId, tableName, tableSchema,
 }: SummarizeStepProps) {
   // Columns keyed by name — avoid repeated finds.
   const colByName = Object.fromEntries(columns.map((c) => [c.columnName, c]));
@@ -181,7 +183,11 @@ export function SummarizeStep({
       }
       if (range) {
         const bucket = guessTimeBucket(range.min, range.max);
-        onChange(summarize, next, groupByNumericBuckets, { ...nextBuckets, [col]: bucket });
+        // Still the month it started with, so nobody chose anything else meanwhile.
+        if (bucket !== "month") {
+          onLater((now) => (now.groupBy.includes(col) && now.groupByBuckets?.[col] === "month"
+            ? { groupByBuckets: { ...now.groupByBuckets, [col]: bucket } } : null), true);
+        }
       }
     }
   };
@@ -217,10 +223,8 @@ export function SummarizeStep({
     const width = range
       ? nicerBinWidth(range.min, range.max, numBins)
       : 1;  // fallback when probe unavailable
-    onChange(summarize, groupBy, {
-      ...groupByNumericBuckets,
-      [col]: { width, numBins },
-    }, groupByBuckets);
+    onLater((now) => (now.groupBy.includes(col)
+      ? { groupByNumericBuckets: { ...now.groupByNumericBuckets, [col]: { width, numBins } } } : null), false);
   };
 
   const setTemporalBucket = async (col: string, choice: TemporalBucketChoice) => {
@@ -246,7 +250,7 @@ export function SummarizeStep({
       setDateRangeByCol((prev) => ({ ...prev, [col]: range ?? null }));
     }
     const bucket = range ? guessTimeBucket(range.min, range.max) : "month";
-    onChange(summarize, groupBy, groupByNumericBuckets, { ...groupByBuckets, [col]: bucket });
+    onLater((now) => (now.groupBy.includes(col) ? { groupByBuckets: { ...now.groupByBuckets, [col]: bucket } } : null), false);
   };
 
   // Pre-load ranges for numeric + temporal group-by columns that don't have a

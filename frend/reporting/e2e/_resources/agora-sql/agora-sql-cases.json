@@ -106,7 +106,6 @@
         "limit": 0
       },
       "columnKinds": { "issue_date": "date" },
-      "temporalColumns": ["issue_date"],
       "rows": [[18]]
     },
     {
@@ -325,13 +324,6 @@
       "rows": [[6]]
     },
     {
-      "id": "a14-probe-sample",
-      "group": "A",
-      "proves": "the fingerprint sample runs at all: its cap is TOP or FETCH FIRST where LIMIT was rejected, so no column on SQL Server, Oracle or Db2 ever got a semantic hint",
-      "probe": { "kind": "sampleRows", "table": { "schema": "cube_demo", "name": "crm_deals" }, "columns": ["stage"], "sampleSize": 3 },
-      "rowCount": 3
-    },
-    {
       "id": "a15-deals-won-and-big",
       "group": "A",
       "proves": "two filters joined with AND: 402 deals are Closed Won and 858 are at or above 13000.00, and only 274 are both, so an OR or a dropped filter is caught",
@@ -428,7 +420,6 @@
         "limit": 0
       },
       "columnKinds": { "close_date": "date" },
-      "temporalColumns": ["close_date"],
       "rows": [[197]]
     },
     {
@@ -445,7 +436,6 @@
         "limit": 0
       },
       "columnKinds": { "close_date": "date" },
-      "temporalColumns": ["close_date"],
       "rows": [[203]]
     },
     {
@@ -462,7 +452,6 @@
         "limit": 0
       },
       "columnKinds": { "close_date": "date" },
-      "temporalColumns": ["close_date"],
       "rows": [[443]]
     },
     {
@@ -479,7 +468,6 @@
         "limit": 0
       },
       "columnKinds": { "close_date": "date" },
-      "temporalColumns": ["close_date"],
       "rows": [[449]]
     },
     {
@@ -542,7 +530,6 @@
         "limit": 0
       },
       "columnKinds": { "close_date": "date" },
-      "temporalColumns": ["close_date"],
       "rows": [[554]]
     },
     {
@@ -559,7 +546,6 @@
         "limit": 0
       },
       "columnKinds": { "close_date": "date" },
-      "temporalColumns": ["close_date"],
       "rows": [[646]]
     },
     {
@@ -856,7 +842,6 @@
         "limit": 0
       },
       "columnKinds": { "close_date": "date" },
-      "temporalColumns": ["close_date"],
       "rows": [[67]]
     },
     {
@@ -1103,7 +1088,6 @@
         "limit": 0
       },
       "columnKinds": { "close_date": "date", "expected_close_date": "date" },
-      "temporalColumns": ["close_date", "expected_close_date"],
       "rows": [[298]]
     },
     {
@@ -1349,7 +1333,6 @@
         "limit": 0
       },
       "columnKinds": { "close_date": "date" },
-      "temporalColumns": ["close_date"],
       "rows": [[86]]
     },
     {
@@ -1370,7 +1353,6 @@
         "limit": 0
       },
       "columnKinds": { "close_date": "date" },
-      "temporalColumns": ["close_date"],
       "rows": [[1, 397]]
     },
     {
@@ -1401,9 +1383,6 @@
         "close_date": "date",
         "amount": "number"
       },
-      "temporalColumns": [
-        "close_date"
-      ],
       "params": {
         "to": "2026-01-31"
       },
@@ -1445,9 +1424,6 @@
         "close_date": "date",
         "amount": "number"
       },
-      "temporalColumns": [
-        "close_date"
-      ],
       "params": {
         "ts": "2026-01-31T14:05"
       },
@@ -1488,9 +1464,6 @@
         "close_date": "date",
         "amount": "number"
       },
-      "temporalColumns": [
-        "close_date"
-      ],
       "params": {
         "min": "32000"
       },
@@ -1531,9 +1504,6 @@
         "close_date": "date",
         "amount": "number"
       },
-      "temporalColumns": [
-        "close_date"
-      ],
       "params": {
         "min": "31999.99"
       },
@@ -1575,9 +1545,6 @@
         "issue_date": "date",
         "total_amount": "number"
       },
-      "temporalColumns": [
-        "issue_date"
-      ],
       "params": {
         "from": "2025-01-01",
         "to": "2025-01-08"
@@ -1620,9 +1587,6 @@
         "issue_date": "date",
         "total_amount": "number"
       },
-      "temporalColumns": [
-        "issue_date"
-      ],
       "params": {
         "to": "2025-01-08"
       },

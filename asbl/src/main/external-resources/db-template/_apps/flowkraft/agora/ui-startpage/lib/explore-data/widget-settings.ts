@@ -1,0 +1,527 @@
+// The settings of a widget that are in force: what the person set, else what its data suggests. Worked out here and
+// nowhere else, and written on the widget. So the panel shows them, the widget draws them, and the published dashboard,
+// which reads the saved widget, has them too.
+//
+// A setting picked from the data has a mark beside it (`_auto_<part>: true`) and is picked again whenever the data changes.
+// A setting without the mark is the person's, and stays. When it names a column the data no longer has, the one new column
+// that can take its place does; when there is none, or several, the name stays and the widget asks (`whatIsMissing`).
+//
+// Pure: no React, no store. The same data and the same picks always give the same settings, so selecting another type and
+// coming back, undo and a page reload all end where they should.
+import type { WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
+import type { ColumnSchema } from "./types";
+import type { WidgetFacts } from "./widget-data";
+import {
+  autoPivotLayout, isCountry, isIdColumn, isLatitude, isLongitude, isState, pickDefaultAxes, rankChartSubtypes,
+  SANKEY_MAX_TARGET_CARDINALITY,
+} from "./smart-defaults";
+import { pickColumnFormat } from "./type-formatters";
+
+type Settings = WidgetDisplayConfig;
+type Dsl = Record<string, unknown>;
+interface ChartData { labelField?: string; seriesField?: string; datasets?: ChartSeries[]; [key: string]: unknown }
+interface ChartSeries { field: string; label?: string; [key: string]: unknown }
+
+// ── The marks ───────────────────────────────────────────────────────────────
+
+const MARK = "_auto_";
+
+const isEmpty = (v: unknown) => v === undefined || v === null || v === "";
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** True while a setting is the one the data suggests, not one a person set. */
+export function isPickedFromData(config: Settings, part: string): boolean {
+  return config[MARK + part] === true;
+}
+
+/** A setting a person set, or undefined. */
+function personsOwn(config: Settings, part: string): unknown {
+  const value = valueOf(config, part);
+  return isEmpty(value) || isPickedFromData(config, part) ? undefined : value;
+}
+
+const dslOf = (config: Settings): Dsl => (config.dslConfig as Dsl | undefined) ?? {};
+const chartDataOf = (dsl: Dsl): ChartData => (dsl.data as ChartData | undefined) ?? {};
+const seriesOf = (dsl: Dsl): ChartSeries[] =>
+  (chartDataOf(dsl).datasets ?? []).filter((d) => typeof d?.field === "string" && d.field !== "");
+const bubbleSizeOf = (dsl: Dsl) => dsl.bubbleSizeField ?? (dsl.options as Dsl | undefined)?.bubbleSizeField;
+
+/** The settings of a chart and a pivot that are picked from the data live inside their `dslConfig`, under these names. */
+const DSL_PARTS: Record<string, (dsl: Dsl) => unknown> = {
+  chartType: (dsl) => dsl.type,
+  chartX: (dsl) => chartDataOf(dsl).labelField,
+  chartSeries: (dsl) => chartDataOf(dsl).seriesField,
+  chartY: (dsl) => (seriesOf(dsl).length > 0 ? seriesOf(dsl).map((d) => d.field) : undefined),
+  bubbleSize: bubbleSizeOf,
+  pivotLayout: (dsl) => (isPivotDsl(dsl) ? [dsl.rows ?? [], dsl.cols ?? [], dsl.values ?? []] : undefined),
+  pivotAggregation: (dsl) => dsl.aggregation,
+  slicerField: (dsl) => dsl.field,
+};
+
+function valueOf(config: Settings, part: string): unknown {
+  return DSL_PARTS[part] ? DSL_PARTS[part](dslOf(config)) : config[part];
+}
+
+/** Whose `dslConfig` is it? Told by the words only that one has: a chart, a table and a pivot all have `options`, and a pivot
+ *  has a `type` like a chart. */
+function isPivotDsl(dsl: Dsl): boolean {
+  return Array.isArray(dsl.rows) || Array.isArray(dsl.cols) || Array.isArray(dsl.values);
+}
+function isTableDsl(dsl: Dsl): boolean {
+  if (isPivotDsl(dsl)) return false;
+  return Array.isArray(dsl.columns) || (typeof dsl.options === "object" && dsl.options !== null && isEmpty(dsl.type) && isEmpty(dsl.data));
+}
+function isChartDsl(dsl: Dsl): boolean {
+  return !isPivotDsl(dsl) && !Array.isArray(dsl.columns) && (!isEmpty(dsl.type) || !isEmpty(dsl.data));
+}
+
+// ── One column ──────────────────────────────────────────────────────────────
+
+/** Picks columns out of the data for one widget. `before`: the columns it had until now. */
+class ColumnPicker {
+  private readonly names: Set<string>;
+  private readonly before: Set<string> | null;
+
+  constructor(facts: WidgetFacts, before: ColumnSchema[] | null) {
+    this.names = new Set(facts.columns.map((c) => c.columnName));
+    this.before = before ? new Set(before.map((c) => c.columnName)) : null;
+  }
+
+  has(name: unknown): boolean {
+    return typeof name === "string" && this.names.has(name);
+  }
+
+  /** The column that takes the place of one that is gone: the one that is new, or, where nothing else is left to show, the
+   *  only one there is. */
+  successor(free: string[], nothingElse = true): string | undefined {
+    const fresh = this.before ? free.filter((n) => !this.before!.has(n)) : [];
+    return fresh.length === 1 ? fresh[0] : nothingElse && free.length === 1 ? free[0] : undefined;
+  }
+
+  /**
+   * The column of one setting: the person's while the data has it, else its successor, else, for a setting the widget needs,
+   * the person's still (it asks). `fits`: the columns that can be it, the best one first.
+   */
+  pick(own: unknown, fits: string[], how: { taken?: unknown[]; optional?: boolean; suggested?: string } = {}): Pick {
+    const free = fits.filter((n) => !how.taken?.includes(n));
+    if (typeof own === "string") {
+      if (this.has(own)) return { value: own, fromData: false };
+      const next = this.successor(free);
+      if (next !== undefined) return { value: next, fromData: true };
+      if (!how.optional) return { value: own, fromData: false };
+    }
+    return { value: how.suggested ?? free[0], fromData: true };
+  }
+}
+
+interface Pick { value: string | undefined; fromData: boolean }
+
+/** Writes one setting and its mark, or takes both away. */
+function write(config: Settings, part: string, value: unknown, fromData: boolean): void {
+  if (isEmpty(value)) delete config[part];
+  else config[part] = value;
+  mark(config, part, fromData && !isEmpty(value));
+}
+function mark(config: Settings, part: string, fromData: boolean): void {
+  if (fromData) config[MARK + part] = true;
+  else delete config[MARK + part];
+}
+
+const namesOf = (columns: ColumnSchema[]) => columns.map((c) => c.columnName);
+
+// ── The settings of each type ───────────────────────────────────────────────
+
+type Settle = (config: Settings, facts: WidgetFacts, picker: ColumnPicker) => void;
+
+function settleNumber(config: Settings, facts: WidgetFacts, picker: ColumnPicker, how: { suggested?: string } = {}): void {
+  const { value, fromData } = picker.pick(personsOwn(config, "field"), namesOf(facts.numbers), how);
+  write(config, "field", value, fromData);
+}
+
+/** Money reads as money, a rate as a percent, by the name of the column. */
+function settleFormat(config: Settings, percents: boolean): void {
+  if (personsOwn(config, "format") !== undefined) return;
+  const field = config.field as string | undefined;
+  const kind = field ? pickColumnFormat({ columnName: field, typeName: "DOUBLE", isNullable: true }).kind : undefined;
+  write(config, "format", kind === "currency" ? "currency" : kind === "percentage" && percents ? "percent" : "number", true);
+}
+
+const settleValue: Settle = (config, facts, picker) => {
+  // The answer of a query can be one text or one date: it is shown as it is.
+  settleNumber(config, facts, picker, { suggested: facts.numbers[0]?.columnName ?? facts.columns[0].columnName });
+  settleFormat(config, false);
+};
+
+/** The next round number, not far above the value: 18,000 gives 20,000 and 21.2 million gives 25 million. */
+function roundUp(value: number): number {
+  const power = Math.pow(10, Math.floor(Math.log10(value)));
+  return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map((step) => step * power).find((n) => n >= value * 0.999999)!;
+}
+
+/** The ends of a gauge for a number that says nothing about them: room to grow, with the number half way. A share ends at all
+ *  of it, and a number below zero has zero in the middle. */
+export function gaugeRangeFor(value: number, isPercentage: boolean): { min: number; max: number } {
+  if (value > 0 && value < 1) return { min: 0, max: 1 };
+  if (value === 0 || (isPercentage && value > 0 && value <= 100)) return { min: 0, max: 100 };
+  const end = roundUp(Math.abs(value) * 2);
+  return value < 0 ? { min: -end, max: end } : { min: 0, max: end };
+}
+
+const GAUGE_COLORS = ["#ef8c8c", "#f9d45c", "#88bf4d"];
+
+const settleGauge: Settle = (config, facts, picker) => {
+  const before = config.field;
+  settleNumber(config, facts, picker);
+  const field = config.field as string | undefined;
+  const value = Number(field === undefined ? NaN : facts.firstRow?.[field] ?? NaN);
+  const [ownMin, ownMax] = [personsOwn(config, "min"), personsOwn(config, "max")] as (number | undefined)[];
+  const [min, max] = [config.min, config.max] as (number | undefined)[];
+  // The same number seen through another filter moves the needle and not the scale.
+  const isFine = before === field && min !== undefined && max !== undefined && value >= min && value <= max;
+  if (Number.isFinite(value) && !isFine) {
+    const isPercentage = pickColumnFormat({ columnName: field!, typeName: "DOUBLE", isNullable: true }).kind === "percentage";
+    const range = gaugeRangeFor(value, isPercentage);
+    write(config, "min", ownMin ?? (ownMax !== undefined && ownMax <= range.min ? undefined : range.min), ownMin === undefined);
+    write(config, "max", ownMax ?? (ownMin !== undefined && ownMin >= range.max ? undefined : range.max), ownMax === undefined);
+  }
+  if (personsOwn(config, "gaugeBands") === undefined && config.min !== undefined && config.max !== undefined) {
+    const [from, to] = [config.min, config.max] as number[];
+    write(config, "gaugeBands", GAUGE_COLORS.map((color, i) => ({ to: Number((from + ((to - from) * (i + 1)) / 3).toPrecision(3)), color })), true);
+  }
+};
+
+const settleProgress: Settle = (config, facts, picker) => {
+  settleNumber(config, facts, picker);
+  settleFormat(config, true);
+};
+
+const settleTrend: Settle = (config, facts, picker) => {
+  const dates = facts.shape.dims.filter((d) => d.kind === "temporal").map((d) => d.name);
+  const date = picker.pick(personsOwn(config, "dateField"), dates);
+  write(config, "dateField", date.value, date.fromData);
+  settleNumber(config, facts, picker);
+  settleFormat(config, true);
+};
+
+const settleSankey: Settle = (config, facts, picker) => {
+  const count = (c: ColumnSchema) => facts.cardinality[c.columnName] ?? 0;
+  // The few-valued column first: it reads best on the left. A column with too many values cannot be the right side.
+  const ends = facts.dims.filter((c) => !isIdColumn(c.columnName)).sort((a, b) => count(a) - count(b));
+  const ownTarget = personsOwn(config, "targetField");
+  const source = picker.pick(personsOwn(config, "sourceField"), namesOf(ends), { taken: [ownTarget] });
+  write(config, "sourceField", source.value, source.fromData);
+  const target = picker.pick(ownTarget, namesOf(ends.filter((c) => count(c) <= SANKEY_MAX_TARGET_CARDINALITY)), { taken: [source.value] });
+  write(config, "targetField", target.value, target.fromData);
+  settleNumber(config, facts, picker);
+};
+
+const settleMap: Settle = (config, facts, picker) => {
+  const own = (part: string) => {
+    const value = personsOwn(config, part);
+    return value === "auto" ? undefined : value; // "Auto" gives the choice back to the data
+  };
+  const [state, country, lat, lon] = [isState, isCountry, isLatitude, isLongitude].map((is) => facts.columns.find(is)?.columnName);
+  const isPair = lat !== undefined && lon !== undefined;
+  const type = own("mapType") ?? (state ?? country ? "region" : isPair ? "pin" : undefined);
+  write(config, "mapType", type, own("mapType") === undefined);
+
+  const isRegion = type === "region";
+  const place = isRegion
+    ? picker.pick(own("regionField"), namesOf(facts.dims), { suggested: state ?? country ?? facts.dims[0]?.columnName })
+    : { value: own("regionField") as string | undefined, fromData: false };
+  write(config, "regionField", place.value, place.fromData);
+  const placeColumn = facts.columns.find((c) => c.columnName === place.value);
+  const region = placeColumn && isRegion
+    ? (isState(placeColumn) ? "us_states" : isCountry(placeColumn) ? "world_countries" : undefined)
+    : undefined;
+  write(config, "region", own("region") ?? region, own("region") === undefined);
+
+  for (const [part, suggested, is] of [["latitudeField", lat, isLatitude], ["longitudeField", lon, isLongitude]] as const) {
+    const { value, fromData } = isRegion
+      ? { value: own(part) as string | undefined, fromData: false }
+      : picker.pick(own(part), namesOf(facts.columns.filter(is)), { suggested });
+    write(config, part, value, fromData);
+  }
+  settleNumber(config, facts, picker);
+};
+
+const settleDetail: Settle = (config, facts) => {
+  if (Array.isArray(personsOwn(config, "hiddenColumns"))) return;
+  const ids = namesOf(facts.columns).filter((n) => isIdColumn(n));
+  write(config, "hiddenColumns", ids.length > 0 ? ids : undefined, true);
+};
+
+const settleTable: Settle = (config) => {
+  if (!isTableDsl(dslOf(config))) config.dslConfig = { options: { layout: "fitColumns", autoColumns: true } };
+};
+
+const settleChart: Settle = (config, facts, picker) => {
+  // What another type left in `dslConfig` says nothing about a chart.
+  if (!isChartDsl(dslOf(config))) delete config.dslConfig;
+  const dsl: Dsl = { ...dslOf(config) };
+  const dims = namesOf(facts.dims);
+  const numbers = namesOf(facts.numbers);
+
+  const ownType = personsOwn(config, "chartType") as string | undefined;
+  const type = ownType ?? rankChartSubtypes(facts.dims, facts.numbers, facts)[0];
+  dsl.type = type;
+  mark(config, "chartType", ownType === undefined);
+
+  // Points stand at two numbers; every other chart names its bars, slices or moments along X.
+  const isPoints = type === "scatter" || type === "bubble";
+  const axes = pickDefaultAxes(facts.dims, facts.numbers, type);
+  const others = namesOf(facts.columns).filter((n) => !dims.includes(n) && !numbers.includes(n));
+  const xFits = isPoints ? numbers : dims.length > 0 ? dims : others.length > 0 ? others : numbers.slice(0, numbers.length > 1 ? 1 : 0);
+  const ownX = personsOwn(config, "chartX") as string | undefined;
+  const ownXFits = ownX !== undefined && !(isPoints && picker.has(ownX) && !numbers.includes(ownX));
+  const ownNumbers = personsOwn(config, "chartY") !== undefined ? seriesOf(dsl) : [];
+  const x = picker.pick(ownXFits ? ownX : undefined, xFits,
+    isPoints ? { taken: ownNumbers.map((d) => d.field) } : { suggested: axes.xFields[0] ?? xFits[0] });
+
+  // The numbers the person chose, each one with its name, its color and its axis. A line written in code without a column
+  // has its numbers in it: such lines are the author's whole business.
+  const known = seriesOf(dsl);
+  const isCoded = (chartDataOf(dsl).datasets?.length ?? 0) > known.length;
+  const ownY = ownNumbers;
+  const kept = ownY.filter((d) => picker.has(d.field));
+  const lost = ownY.filter((d) => !picker.has(d.field));
+  const next = lost.length === 1
+    ? picker.successor(numbers.filter((n) => n !== x.value && !kept.some((d) => d.field === n)), kept.length === 0)
+    : undefined;
+  let y = ownY;
+  if (next !== undefined) {
+    y = ownY.map((d) => (d === lost[0] ? { ...d, field: next, ...(d.label === d.field ? { label: next } : {}) } : d));
+  } else if (kept.length > 0) {
+    y = kept;
+  }
+
+  // Data that names every row by two columns needs both: the second one gives the colors. Without it each bar is drawn twice.
+  // Where X alone names every row (a product's number beside its name) there is nothing to split.
+  const ownSeries = personsOwn(config, "chartSeries");
+  const isNamedByX = x.value !== undefined && facts.rowCount !== undefined && facts.rowCount > 1 && facts.cardinality[x.value] === facts.rowCount;
+  const canSplit = !isPoints && y.length <= 1 && !isNamedByX;
+  const split = dims.filter((n) => n !== x.value);
+  const series = picker.has(ownSeries) ? { value: ownSeries as string, fromData: false }
+    : canSplit ? { value: axes.xFields.find((n) => n !== x.value) ?? split[0], fromData: true }
+      : { value: undefined, fromData: true };
+
+  if (ownY.length === 0) {
+    const free = numbers.filter((n) => n !== x.value);
+    y = (series.value !== undefined || isPoints ? free.slice(0, 1) : free)
+      .map((field) => known.find((d) => d.field === field) ?? { field, label: field });
+  }
+
+  const data: ChartData = { ...chartDataOf(dsl) };
+  const put = (key: string, value: unknown) => { if (value === undefined) delete data[key]; else data[key] = value; };
+  put("labelField", x.value);
+  put("seriesField", series.value);
+  if (!isCoded) put("datasets", y.length > 0 ? y : undefined);
+  if (Object.keys(data).length > 0) dsl.data = data;
+  else delete dsl.data;
+  mark(config, "chartX", x.fromData && x.value !== undefined);
+  mark(config, "chartSeries", series.fromData && series.value !== undefined);
+  mark(config, "chartY", !isCoded && (ownY.length === 0 || next !== undefined && ownY.length === 1) && y.length > 0);
+
+  const ownSize = personsOwn(config, "bubbleSize");
+  if (ownSize === undefined || (type === "bubble" && !picker.has(ownSize))) {
+    const size = type === "bubble" ? numbers.find((n) => n !== x.value && !y.some((d) => d.field === n)) : undefined;
+    if (size === undefined) delete dsl.bubbleSizeField;
+    else dsl.bubbleSizeField = size;
+    mark(config, "bubbleSize", size !== undefined);
+  }
+  config.dslConfig = dsl;
+};
+
+const settlePivot: Settle = (config, facts, picker) => {
+  if (!isPivotDsl(dslOf(config))) delete config.dslConfig;
+  const dsl: Dsl = { ...dslOf(config) };
+  const own = personsOwn(config, "pivotLayout") as string[][] | undefined;
+  const lists = own ?? [];
+  const lost = lists.flat().filter((n) => !picker.has(n));
+  let [rows, cols, values] = lists.map((list) => list.filter((n) => picker.has(n)));
+
+  if (own && lost.length === 1) {
+    // A sum that became an average keeps its place in the pivot.
+    const isValue = lists[2].includes(lost[0]);
+    const fits = namesOf(isValue ? facts.numbers : facts.dims).filter((n) => !lists.flat().includes(n));
+    const next = picker.successor(fits, isValue && values.length === 0);
+    if (next !== undefined) [rows, cols, values] = lists.map((list) => list.map((n) => (n === lost[0] ? next : n)));
+  }
+  // Emptied by hand it stays empty, and the widget offers to lay it out. Emptied by the data it is laid out again.
+  const fromData = !own || (lost.length > 0 && rows.length + cols.length + values.length === 0);
+  if (fromData) {
+    ({ rows, cols, values } = autoPivotLayout(
+      { tableName: "", tableType: "TABLE", columns: facts.columns, primaryKeyColumns: [] }, facts.cardinality));
+  }
+  Object.assign(dsl, { rows, cols, values });
+  mark(config, "pivotLayout", fromData);
+  // Without a column of numbers there is nothing to add up: the rows are counted.
+  if (values.length === 0 || personsOwn(config, "pivotAggregation") === undefined) {
+    dsl.aggregation = values.length > 0 ? "sum" : "count";
+    mark(config, "pivotAggregation", true);
+  }
+  if (isEmpty(dsl.type)) dsl.type = "table";
+  config.dslConfig = dsl;
+};
+
+const SETTLE: Partial<Record<WidgetType, Settle>> = {
+  value: settleValue, gauge: settleGauge, progress: settleProgress, trend: settleTrend, sankey: settleSankey, map: settleMap,
+  detail: settleDetail, tabulator: settleTable, chart: settleChart, pivot: settlePivot,
+};
+
+/**
+ * The settings in force of a widget of this type, for this data. `before`: the columns the widget had until now, to tell a
+ * new column from one that was there. Without data nothing can be said, and the settings stay as they are.
+ */
+export function settle(type: WidgetType, config: Settings, facts: WidgetFacts | null, before: ColumnSchema[] | null = null): Settings {
+  const run = SETTLE[type];
+  if (!run || !facts) return config;
+  const next: Settings = { ...config };
+  run(next, facts, new ColumnPicker(facts, before));
+  return same(sorted(next), sorted(config)) ? config : next;
+}
+const sorted = (config: Settings) => Object.entries(config).sort(([a], [b]) => (a < b ? -1 : 1));
+
+// ── What a person changes ───────────────────────────────────────────────────
+
+/** Takes the mark off every setting whose value a person just changed: from now on it is theirs. */
+export function withPersonsChanges(before: Settings, after: Settings): Settings {
+  const next: Settings = { ...after };
+  // The ends picked for one number say nothing about another one.
+  if (before.field !== after.field) {
+    for (const part of ["min", "max"]) if (isPickedFromData(after, part) && same(before[part], after[part])) delete next[part];
+  }
+  for (const key of Object.keys(after)) {
+    if (!key.startsWith(MARK)) continue;
+    const part = key.slice(MARK.length);
+    if (!same(valueOf(before, part), valueOf(after, part))) delete next[key];
+  }
+  return next;
+}
+
+/** Gives a setting back to the data: it is picked again. */
+export function pickedAgain(config: Settings, part: string): Settings {
+  return { ...config, [MARK + part]: true };
+}
+
+/** The settings each type has for itself. */
+const CHART_PARTS = ["chartType", "chartX", "chartSeries", "chartY", "bubbleSize"];
+const OWN: Partial<Record<WidgetType, string[]>> = {
+  value: ["field", "format", "label", "prefix", "suffix"],
+  gauge: ["field", "min", "max", "label", "gaugeFormat", "gaugeBands", "gaugeBandsReverse"],
+  progress: ["field", "goal", "format", "label", "color"],
+  trend: ["dateField", "field", "format", "label"],
+  sankey: ["sourceField", "targetField", "field", "sankeyPalette"],
+  map: ["mapType", "region", "regionField", "latitudeField", "longitudeField", "field", "clicksFilter"],
+  detail: ["hiddenColumns", "columnTitles", "columnFormats", "interactive", "rowIndex", "columnSettings"],
+  tabulator: ["dslConfig", "columnSettings"],
+  chart: ["dslConfig", "chartShowAll", ...CHART_PARTS],
+  pivot: ["dslConfig", "pivotLayout", "pivotAggregation"],
+  slicer: ["dslConfig"],
+};
+const SOMEBODYS = new Set(Object.values(OWN).flat());
+/** The settings that mean the same in every type that has them: a choice made in one is kept in the next. */
+const SHARED = ["field", "format", "label", "columnSettings"];
+
+const partOf = (key: string) => (key.startsWith(MARK) ? key.slice(MARK.length) : key);
+
+/** True for the types that draw rows, false for a slicer, a text, a divider or an embedded page. */
+export function drawsData(type: WidgetType): boolean {
+  return SETTLE[type] !== undefined;
+}
+
+/** True when a person changed something the type draws with, and not only a title around it. */
+export function changesOwnSettings(type: WidgetType, before: Settings, after: Settings): boolean {
+  return (OWN[type] ?? []).some((part) => part !== "columnSettings" && !same(valueOf(before, part), valueOf(after, part)));
+}
+
+/** The settings to hand to the web component that draws the widget: without the canvas' own notes. */
+export function drawnWith(config: Settings | undefined): Settings {
+  return Object.fromEntries(Object.entries(config ?? {}).filter(([key]) => !key.startsWith("_") && key !== "userPicked"));
+}
+
+/** What a type keeps for the day the widget is that type again. */
+export function ownSettings(type: WidgetType, config: Settings): Settings {
+  const own = OWN[type] ?? [];
+  return Object.fromEntries(Object.entries(config).filter(([key]) => own.includes(partOf(key))));
+}
+
+/**
+ * The settings a widget starts with as another type: the title and all that belongs to no type, what it had when it was that
+ * type before, and the person's choices both types know. Nothing else of the type it was.
+ */
+export function settingsForType(to: WidgetType, config: Settings, remembered: Settings = {}): Settings {
+  const next: Settings = Object.fromEntries(Object.entries(config).filter(([key]) => !SOMEBODYS.has(partOf(key))));
+  Object.assign(next, remembered);
+  for (const part of SHARED) {
+    const own = personsOwn(config, part);
+    if (own === undefined || !OWN[to]?.includes(part)) continue;
+    next[part] = own;
+    delete next[MARK + part];
+  }
+  return next;
+}
+
+/** The settings without any column in them: for a widget that asks another table from now on. Its colors and titles stay. */
+export function withoutColumns(config: Settings): Settings {
+  const next: Settings = { ...config };
+  for (const part of ["field", "dateField", "sourceField", "targetField", "regionField", "latitudeField", "longitudeField",
+    "hiddenColumns", "columnTitles", "columnFormats", "columnSettings"]) write(next, part, undefined, false);
+  for (const part of ["min", "max", "gaugeBands"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
+  for (const part of ["region", "mapType"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
+  for (const part of Object.keys(DSL_PARTS)) if (part !== "chartType") mark(next, part, false);
+  const dsl = dslOf(config);
+  if (isPivotDsl(dsl)) {
+    const { rows: _r, cols: _c, values: _v, exclude: _e, ...rest } = dsl;
+    next.dslConfig = isPickedFromData(config, "pivotAggregation") ? without(rest, "aggregation") : rest;
+  } else if (isChartDsl(dsl)) {
+    const { data: _d, bubbleSizeField: _b, ...rest } = dsl;
+    next.dslConfig = rest;
+  } else if (isTableDsl(dsl)) {
+    delete next.dslConfig;
+  } else if (typeof dsl.field === "string") {
+    next.dslConfig = without(dsl, "field"); // a slicer
+  }
+  return next;
+}
+function without(dsl: Dsl, key: string): Dsl {
+  const { [key]: _gone, ...rest } = dsl;
+  return rest;
+}
+
+// ── What a widget has to ask for ────────────────────────────────────────────
+
+/** The columns each type cannot draw without, and what to call them. */
+const NEEDS: Partial<Record<WidgetType, [part: string, name: string][]>> = {
+  value: [["field", "a number"]],
+  gauge: [["field", "a number"]],
+  progress: [["field", "a number"]],
+  trend: [["dateField", "a date"], ["field", "a number"]],
+  sankey: [["sourceField", "a column to start from"], ["targetField", "a column to go to"], ["field", "a number"]],
+  chart: [["chartX", "a column for the X axis"], ["chartY", "a number"]],
+  slicer: [["slicerField", "a column to pick from"]],
+};
+
+/** The columns a person picked that the data does not have (any more). */
+export function columnsNotInData(type: WidgetType, config: Settings, columns: ColumnSchema[] | null): string[] {
+  if (!columns?.length) return [];
+  const names = new Set(namesOf(columns));
+  const parts = [...(NEEDS[type] ?? []).map(([part]) => part), ...(type === "map" ? ["regionField", "latitudeField", "longitudeField", "field"] : [])];
+  const picked = parts.flatMap((part) => valueOf(config, part) ?? []) as string[];
+  return Array.from(new Set(picked.filter((n) => !names.has(n))));
+}
+
+/** Why the widget cannot be drawn as it is set, in words for the person who sets it; null when it can. */
+export function whatIsMissing(type: WidgetType, config: Settings, columns: ColumnSchema[] | null): string | null {
+  if (!columns?.length) return null;
+  const gone = columnsNotInData(type, config, columns);
+  if (gone.length > 0) {
+    const list = gone.map((n) => `"${n}"`).join(" and ");
+    return `${list} ${gone.length === 1 ? "is" : "are"} not in the data any more. Pick another column in the panel on the right.`;
+  }
+  const missing = (NEEDS[type] ?? []).filter(([part]) => isEmpty(valueOf(config, part))).map(([, name]) => name);
+  if (missing.length > 0) return `This needs ${missing.join(" and ")}, and the data has none.`;
+  // A goal is the person's to say: any number put in its place would tell a story that is not true.
+  if (type === "progress" && !(Number(config.goal) > 0)) return "How much is 100 %? Type the goal in the panel on the right.";
+  return null;
+}

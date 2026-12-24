@@ -2,11 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
-// lucide-react removed
-import { persistedStateOf, useCanvasStore } from "@/lib/stores/canvas-store";
+import { persistedStateOf, tableOf, useCanvasStore } from "@/lib/stores/canvas-store";
 import { usePublishStatusStore, publishSignature, rememberPublished } from "@/lib/stores/publish-status-store";
 import { columnKindsOf, extractParamTypes, sqlForDataSource } from "@/lib/explore-data/sql-builder";
-import { temporalColumnNamesOf } from "@/lib/explore-data/widget-defaults";
 import { cubeSqlAnswered, ensureDataTodayLoaded, getConnectionType, getDataToday, updateCanvas } from "@/lib/rb-api";
 import { saveDashboardToDataPallas } from "@/lib/rb-api";
 
@@ -60,16 +58,12 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
       const hasExplicitSql = (ds.mode === "sql" || ds.mode === "ai-sql") && !!ds.sql?.trim();
       const alreadyPersisted = !!ds.generatedSql?.trim();
       if (hasExplicitSql || alreadyPersisted) return w;
-      // The widget's own classified columns give the literal kinds. This is a
-      // fallback path — a widget the builder has already touched arrives with
-      // generatedSql and returns above — so the columns are the result shape, and
-      // a filter on a column the query does not select keeps the string literal
-      // it had.
+      // The columns of the table give the literal kinds. This is a fallback path: a widget the builder has already touched
+      // arrives with generatedSql and returns above.
       const built = sqlForDataSource(
         ds,
         connectionType,
-        temporalColumnNamesOf(w.shape),
-        columnKindsOf(w.columns),
+        columnKindsOf(tableOf(canvas, ds)?.columns ?? w.columns),
         // A Date parameter a filter is bound to means the whole day it names (F8).
         extractParamTypes(canvas.parametersConfig?.parameters),
         undefined,

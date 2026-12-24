@@ -246,7 +246,7 @@
   /**
    * The colour sets a chart can be drawn in by name, as the Canvas offers them.
    *
-   * LOGIC-MIRROR of `PALETTE_COLORS` in `ui-startpage/components/explore-data/widgets/ChartWidget.tsx`:
+   * LOGIC-MIRROR of `PALETTE_COLORS` in `ui-startpage/lib/explore-data/render/chart-data.ts`:
    * the same names and the same colours in the same order, so a chart published from a canvas keeps
    * the colours its author saw. A name nobody knows falls back to the house colours below.
    */

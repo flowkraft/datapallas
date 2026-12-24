@@ -114,8 +114,8 @@ export async function addTableToCanvas(page: Page, tableName: string): Promise<v
   // Staged wait for the right-panel's "Visualize as" section.
   //
   // Why three steps instead of one `waitFor({ state: 'visible' })`:
-  // Adding a table fans out four parallel backend calls (schema fetch ×N,
-  // probeSemanticType) and triggers a burst of rb-tabulator afterUpdate
+  // Adding a table fans out four parallel backend calls (schema fetch ×N)
+  // and triggers a burst of rb-tabulator afterUpdate
   // cycles plus 6+ ConfigPanel renders. In long test runs (10 widgets ×
   // multiple SQL queries each) those costs accumulate — the per-test gap
   // grows from ~10s on A-1 to 40s+ on A-5 — and a single `visible` waiter

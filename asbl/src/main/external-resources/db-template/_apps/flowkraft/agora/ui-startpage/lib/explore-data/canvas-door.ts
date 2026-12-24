@@ -1,4 +1,7 @@
+import type { WidgetType } from "@/lib/stores/canvas-store";
 import type { TurnHooks } from "../hub-window/chatSessions";
+import type { ColumnSchema } from "./types";
+import { whatIsMissing } from "./widget-settings";
 
 /*
  * A canvas of /explore-data as a door to Athena: the Agora window's chat box on a canvas page. What the "looking at" block says of the
@@ -14,6 +17,8 @@ type WidgetLike = {
   id: string; type: string;
   gridPosition?: { x: number; y: number };
   displayConfig?: Record<string, unknown> | null;
+  /** The columns of its result. */
+  columns?: ColumnSchema[] | null;
   dataSource?: { mode?: string; visualQuery?: { kind?: string; table?: string; tableSchema?: string; cubeId?: string } } | null;
 };
 /** A widget's query answer as the canvas store keeps it (queryResults): what the widget shows now; `ms`, how long the answer took. */
@@ -39,7 +44,7 @@ const sourceOf = (w: WidgetLike) => {
   return d.mode ? `${d.mode} data source` : "";
 };
 
-const MAX_ERROR = 300, MAX_ABOUT = 6000, MAX_MISSING = 5;
+const MAX_ERROR = 300, MAX_ABOUT = 6000;
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max)}…` : s);
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 /** A widget as the block names it: id, type, its title (Display tab, widgetHeadingOf), where its data comes from. */
@@ -53,42 +58,16 @@ export const queryTookMs = (prev: { loading: boolean; startedAt?: number } | und
   prev?.loading && typeof prev.startedAt === "number" ? now - prev.startedAt : undefined;
 /** How long a query took to answer, as the browser timed it (the backend and the way there and back). */
 const took = (ms?: number) => (typeof ms !== "number" || ms < 0 ? "" : ms < 100 ? "under 0.1 s" : ms < 10000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 1000)} s`);
-const strings = (v: unknown) => (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === "string" && x !== "");
-const dig = (o: unknown, ...path: string[]) => path.reduce<unknown>((v, k) => (v && typeof v === "object" ? (v as Record<string, unknown>)[k] : undefined), o);
-/** The columns a widget's settings name for it to show (Display tab), by its kind; the widget checks them against its result itself and,
- *  for one that is not there, quietly shows a column it picks or leaves it out (lib/hooks/use-effective-field.ts, ChartWidget). */
-const setToShow = (w: WidgetLike): string[] => {
-  const d = w.displayConfig ?? {}, dsl = d.dslConfig;
-  switch (w.type) {
-    case "value": case "gauge": case "progress": return strings(d.field);
-    case "trend": return strings([d.dateField, d.field]);
-    case "sankey": return strings([d.sourceField, d.targetField, d.field]);
-    case "chart": {
-      const sets = dig(dsl, "data", "datasets");
-      return strings([dig(dsl, "data", "labelField"), dig(dsl, "data", "seriesField"), ...(Array.isArray(sets) ? sets.map((x) => dig(x, "field")) : [])]);
-    }
-    case "pivot": return strings([...strings(dig(dsl, "rows")), ...strings(dig(dsl, "cols")), ...strings(dig(dsl, "values"))]);
-    default: return [];
-  }
-};
-/** The columns a widget is set to show that its rows do not have (known only when a row came back): the names only, never a value. */
-const missingOf = (w: WidgetLike, r: ResultLike) => {
-  const row = r.result?.data?.[0];
-  if (!row) return "";
-  const gone = [...new Set(setToShow(w))].filter((k) => !(k in row));
-  if (!gone.length) return "";
-  const said = gone.slice(0, MAX_MISSING).join(", ") + (gone.length > MAX_MISSING ? ` … and ${gone.length - MAX_MISSING} more` : "");
-  return `; set to show ${said}, which its result does not have (the widget shows another column or leaves it out)`;
-};
-/** What a widget with data shows now: loading, its error, how many rows, how long the answer took, and the columns it is set to show that
- *  its result does not have; "" when it has no data or has not asked yet. Never a value of the data. */
+/** What a widget with data shows now: loading, its error, how many rows, how long the answer took, and why it cannot be
+ *  drawn, in the words the person reads on it; "" when it has no data or has not asked yet. Never a value of the data. */
 const shownBy = (w: WidgetLike, r?: ResultLike) => {
   if (!w.dataSource || !r) return "";
   if (r.loading) return "loading";
   const t = took(r.ms);
   if (r.error) return `error${t ? ` after ${t}` : ""}: ${clip(r.error.replace(/\s+/g, " ").trim(), MAX_ERROR)}`;
   if (!r.result) return "";
-  return `${plural(r.result.totalRows ?? r.result.data?.length ?? 0, "row")}${t ? ` in ${t}` : ""}${missingOf(w, r)}`;
+  const whyNot = r.result.data.length > 0 ? whatIsMissing(w.type as WidgetType, w.displayConfig ?? {}, w.columns ?? null) : null;
+  return `${plural(r.result.totalRows ?? r.result.data?.length ?? 0, "row")}${t ? ` in ${t}` : ""}${whyNot ? `; it draws nothing and says: ${clip(whyNot, MAX_ERROR)}` : ""}`;
 };
 /** The filters as the bar holds them now, without their values: at the saved default, changed on screen, or empty. */
 const filtersSaid = (c: CanvasView) => (c.filters ?? []).map((p) => {
@@ -99,7 +78,7 @@ const filtersSaid = (c: CanvasView) => (c.filters ?? []).map((p) => {
 /**
  * The canvas for the "looking at" block: what only the running page knows. Its id, name and connection; whether the web components
  * loaded; each filter at its saved default, changed or empty (never its value); each widget, top to bottom, with what it shows now
- * (loading, its error, how many rows, how long the answer took, a column it is set to show that its result does not have); the selected
+ * (loading, its error, how many rows, how long the answer took, why it cannot be drawn); the selected
  * widget. No value of the data, and nothing the canvas is made of: its queries, titles and settings Athena reads herself, as saved
  * (her explore-data-canvases skill; the pending autosave is saved before her turn, canvasTurnHooks).
  */

@@ -15,7 +15,6 @@ import {
   cardinalitySql,
   dateRangeSql,
   numericRangeSql,
-  sampleRowsSql,
 } from "@/lib/explore-data/smart-defaults/probes";
 import type { SqlDialect, SqlLiteralKind, TableRef } from "@/lib/explore-data/sql-dialects";
 import type { VisualQuery } from "@/lib/stores/canvas-store";
@@ -34,11 +33,10 @@ export const VENDOR_KEYS: SqlDialect[] = [
 ];
 
 export interface AgoraProbe {
-  kind: "dateRange" | "numericRange" | "cardinality" | "sampleRows";
+  kind: "dateRange" | "numericRange" | "cardinality";
   table: TableRef | string;
   column?: string;
   columns?: string[];
-  sampleSize?: number;
 }
 
 export interface AgoraSlicer {
@@ -73,7 +71,6 @@ export interface AgoraCase {
   /** What a value compared against a column looks like - what the schema API
    *  tells the product, written out here because this file has no schema. */
   columnKinds?: Record<string, SqlLiteralKind>;
-  temporalColumns?: string[];
   /** Group A only: the values a dashboard's filter bar sends, and the type each
    *  parameter was declared with. The Java runner binds them through the
    *  product's own `QueriesService.prepare`; the types decide the SQL as well,
@@ -127,7 +124,6 @@ export function buildAgoraCaseSql(one: AgoraCase, vendor: SqlDialect): string {
     return buildSql(one.query, {
       connectionType: vendor,
       columnKinds: one.columnKinds ? new Map(Object.entries(one.columnKinds)) : undefined,
-      temporalColumns: one.temporalColumns ? new Set(one.temporalColumns) : undefined,
       paramTypes: one.paramTypes,
       today: one.today,
     });
@@ -145,13 +141,6 @@ export function buildAgoraCaseSql(one: AgoraCase, vendor: SqlDialect): string {
         return numericRangeSql(probe.table, required(probe.column, one.id, "column"), vendor);
       case "cardinality":
         return cardinalitySql(probe.table, required(probe.columns, one.id, "columns"), vendor);
-      case "sampleRows":
-        return sampleRowsSql(
-          probe.table,
-          required(probe.columns, one.id, "columns"),
-          required(probe.sampleSize, one.id, "sampleSize"),
-          vendor,
-        );
       default:
         throw new Error(`${one.id}: no probe of kind '${probe.kind}'`);
     }

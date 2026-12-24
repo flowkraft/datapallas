@@ -1,54 +1,31 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useCanvasStore } from "@/lib/stores/canvas-store";
-import type { SchemaInfo, TableSchema } from "@/lib/explore-data/types";
-import { executeQuery, executeScript, fetchSchema, getConnectionType, hasConnectionsCached, ensureConnectionsLoaded } from "@/lib/rb-api";
+import { asDerivedWrite, tableOf, useCanvasStore } from "@/lib/stores/canvas-store";
+import { executeQuery, executeScript, getConnectionType, hasConnectionsCached, ensureConnectionsLoaded } from "@/lib/rb-api";
+import type { QueryResult } from "@/lib/explore-data/types";
 import { buildSql, columnKindsOf, extractParamTypes, sqlForDataSource } from "@/lib/explore-data/sql-builder";
 import { drillFieldsOf, drillFiltersOf, rowsQueryOf } from "@/lib/explore-data/drill-rows";
+import { useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
 import { useDataToday } from "@/lib/explore-data/use-data-today";
+import { answers } from "@/lib/explore-data/widget-data";
 import { dialectFor } from "@/lib/explore-data/sql-dialects";
 import { slicerFilterPlanFor, slicerParamValues, wrapWithSlicerFilters } from "@/lib/explore-data/slicer-filters";
-import { asTableRef, findTable, tableKey, type TableRef } from "@/lib/explore-data/table-ref";
-import { temporalColumnNamesOf } from "@/lib/explore-data/widget-defaults";
 import { LAST_EXEC, shouldReExecute, type LastExec } from "@/lib/explore-data/widget-exec-cache";
 
-// Per-table schema cache: keyed by `${connectionId}\u0000${tableKey(ref)}`, so a
-// table outside the default schema has its own entry instead of sharing one with
-// a same-named table in the default schema.
-// Used by visual-query mode to get the selected table's full column list
-// (including foreignKeys) for FK-column exclusion in ChartWidget / ValueWidget.
-const SCHEMA_CACHE: Map<string, Promise<TableSchema | null>> = new Map();
-
-// Full-connection schema cache: keyed by connectionId alone.
-// One fetch covers ALL tables for a connection; reused by every widget on the
-// same canvas so we never fire more than one /schema request per connection
-// per app session.  Populated lazily on first widget mount for a connection.
-// Used to supply shapeFromResult with connectionSchemas for the Step 2
-// cross-reference that classifies SQL/script result columns against source
-// table column metadata without parsing any SQL or Groovy.
-const CONNECTION_SCHEMA_CACHE: Map<string, Promise<SchemaInfo>> = new Map();
-
-function getConnectionSchema(connectionId: string): Promise<SchemaInfo> {
-  if (!CONNECTION_SCHEMA_CACHE.has(connectionId)) {
-    CONNECTION_SCHEMA_CACHE.set(connectionId, fetchSchema(connectionId).catch(() => ({ notes: null, tables: [] })));
-  }
-  return CONNECTION_SCHEMA_CACHE.get(connectionId)!;
-}
-
-function schemaCacheKey(connectionId: string, table: TableRef | string): string {
-  return `${connectionId}\u0000${tableKey(table)}`;
-}
-
-async function getTableSchema(connectionId: string, table: TableRef | string): Promise<TableSchema | null> {
-  const key = schemaCacheKey(connectionId, table);
-  const cached = SCHEMA_CACHE.get(key);
-  if (cached) return cached;
-  const p = fetchSchema(connectionId)
-    .then((s) => findTable(s, table) ?? null)
-    .catch(() => null);
-  SCHEMA_CACHE.set(key, p);
-  return p;
+/**
+ * Runs one request of a widget and keeps its answer, unless the widget asked something else meanwhile (or is gone): then
+ * the later answer is the one that counts. The request does not belong to the component that sent it, so a widget that is
+ * drawn anew, as another type, still gets its rows.
+ */
+function run(widgetId: string, exec: LastExec, request: () => Promise<QueryResult>, failed: string): void {
+  LAST_EXEC.set(widgetId, exec);
+  const { setWidgetQueryLoading, setWidgetQueryResult, setWidgetQueryError } = useCanvasStore.getState();
+  const isLatest = () => LAST_EXEC.get(widgetId) === exec;
+  setWidgetQueryLoading(widgetId);
+  request()
+    .then((res) => { if (isLatest()) setWidgetQueryResult(widgetId, res); })
+    .catch((e) => { if (isLatest()) setWidgetQueryError(widgetId, e instanceof Error ? e.message : failed); });
 }
 
 /** useWidgetData — the single fetcher for a widget's query result.
@@ -80,7 +57,6 @@ export function useWidgetData(widgetId: string) {
   const widgets = useCanvasStore((s) => s.widgets);
   const exploreSelections = useCanvasStore((s) => s.exploreSelections);
   const exploreVersion = useCanvasStore((s) => s.exploreVersion);
-  const updateWidgetDataSource = useCanvasStore((s) => s.updateWidgetDataSource);
   // The declared type of each dashboard parameter, from the canonical Map the
   // parameter bar is built from: it travels with the values so the backend binds
   // a date as a date, exactly as the published dashboard does.
@@ -89,16 +65,6 @@ export function useWidgetData(widgetId: string) {
   // Store reader — this is what the widget renders from.  QueryBuilder and
   // ConfigPanel read the same entry so they all see one execution.
   const cached = useCanvasStore((s) => s.queryResults[widgetId]);
-  const setWidgetQueryLoading = useCanvasStore((s) => s.setWidgetQueryLoading);
-  const setWidgetQueryResult  = useCanvasStore((s) => s.setWidgetQueryResult);
-  const setWidgetQueryError   = useCanvasStore((s) => s.setWidgetQueryError);
-  const clearWidgetQueryLoading = useCanvasStore((s) => s.clearWidgetQueryLoading);
-
-  const [tableSchema, setTableSchema] = useState<TableSchema | null>(null);
-  // All tables for the active connection — fed to shapeFromResult as
-  // connectionSchemas so SQL/script result columns can be cross-referenced
-  // against source table column metadata (Step 2 of the 3-step lookup).
-  const [connectionSchemas, setConnectionSchemas] = useState<TableSchema[]>([]);
 
   // Connection-list cache must be populated before we build SQL — otherwise
   // getConnectionType() returns null and dialectFor() falls back to the SQLite
@@ -119,44 +85,24 @@ export function useWidgetData(widgetId: string) {
   const { today, ready: todayReady } = useDataToday(connectionId);
 
   const dataSource = widget?.dataSource;
-  const tableName = dataSource?.visualQuery?.table || "";
-  const tableSchemaName = dataSource?.visualQuery?.tableSchema;
-
-  // Expose the TableSchema (with foreignKeys) for the widget's table.
-  // Lets ChartWidget/ValueWidget call `isIdColumn(k, tableSchema)` so FK columns
-  // like `Orders.ShipVia` are excluded from Y-axis measures at render time,
-  // even though their names don't match the `/id|code|key$/i` pattern.
-  useEffect(() => {
-    if (!connectionId || !tableName) { setTableSchema(null); return; }
-    let cancelled = false;
-    getTableSchema(connectionId, asTableRef(tableName, tableSchemaName)).then((t) => {
-      if (!cancelled) setTableSchema(t);
-    });
-    return () => { cancelled = true; };
-  }, [connectionId, tableName, tableSchemaName]);
-
-  // Populate connectionSchemas for SQL/script cross-reference in shapeFromResult.
-  // Fires once per connectionId; the Promise is shared via CONNECTION_SCHEMA_CACHE
-  // so all widgets on the same canvas reuse the same fetch.
-  useEffect(() => {
-    if (!connectionId) { setConnectionSchemas([]); return; }
-    let cancelled = false;
-    getConnectionSchema(connectionId).then((schema) => {
-      if (!cancelled) setConnectionSchemas(schema.tables);
-    });
-    return () => { cancelled = true; };
-  }, [connectionId]);
+  // The table's columns say how a value is written in SQL and what the columns of the answer are, so a question about a table
+  // waits until the tables are read (once per canvas).
+  const schema = useConnectionSchema();
+  const table = useCanvasStore((s) => tableOf(s, dataSource));
+  const isSchemaRead = schema !== undefined || dataSource?.mode !== "visual";
 
   // Fetch + store. Writes result/error/loading into canvas-store.queryResults
-  // so every subscriber gets the same data from one call.  Uses the
-  // module-level LAST_EXEC map instead of a useRef so remounts don't
-  // double-fire (the auto-switch unmounts TabulatorWidget and mounts
-  // MapWidget etc., and each mount used to restart the version counter).
+  // so every subscriber gets the same data from one call. This runs on every change of the canvas, because a slicer or a
+  // widget that filters may be any other widget; it asks the server only when this widget's own question changed.
   useEffect(() => {
     if (!connectionId || !dataSource) return;
     // Wait for the connection list before building SQL — see connectionsReady
     // declaration above for why.
-    if (!connectionsReady || !todayReady) return;
+    if (!connectionsReady || !todayReady || !isSchemaRead) return;
+    const nothingToAsk = () => {
+      LAST_EXEC.delete(widgetId);
+      useCanvasStore.getState().clearWidgetQueryLoading(widgetId);
+    };
 
     const mode = dataSource.mode;
     const prev = LAST_EXEC.get(widgetId);
@@ -183,41 +129,23 @@ export function useWidgetData(widgetId: string) {
         scriptVersion: currentVersion,
         filterSnapshot: JSON.stringify(filterValues ?? {}),
       };
-      if (!shouldReExecute(prev, next)) {
-        console.log('[useWidgetData] SKIP-script widgetId=' + widgetId + ' ver=' + currentVersion);
-        return;
-      }
-      LAST_EXEC.set(widgetId, next);
-
       const script = dataSource.script;
-      if (!script) { clearWidgetQueryLoading(widgetId); return; }
-
-      let cancelled = false;
-      let settled = false;
-      setWidgetQueryLoading(widgetId);
-      executeScript(connectionId, script, filterValues ?? {}, parametersConfig?.parameters)
-        .then((res) => { settled = true; if (!cancelled) setWidgetQueryResult(widgetId, res); })
-        .catch((e) => { settled = true; if (!cancelled) setWidgetQueryError(widgetId, e instanceof Error ? e.message : "Script failed"); });
-
-      return () => {
-        cancelled = true;
-        // A request cancelled in flight has its result dropped above, so it must not stay
-        // recorded as executed: the next run has to fetch again.
-        if (!settled) { LAST_EXEC.delete(widgetId); clearWidgetQueryLoading(widgetId); }
-      };
+      if (!script) { nothingToAsk(); return; }
+      if (!shouldReExecute(prev, next)) return;
+      run(widgetId, next, () => executeScript(connectionId, script, filterValues ?? {}, parametersConfig?.parameters), "Script failed");
+      return;
     }
 
     // Build raw SQL. Filter values are sent to the backend separately as named
     // params — the backend converts ${param} → :param and uses JDBI bindMap for
     // injection-safe binding.  No client-side string substitution.
-    // The column kinds come from the same table schema this hook already loads,
-    // so the SQL that executes writes a number as a number and a date as the
+    // The column kinds come from the table's schema, so the SQL that executes writes a number as a number and a date as the
     // vendor's date literal — the strict vendors reject the quoted form.
+    const columnKinds = columnKindsOf(table?.columns);
     const raw = sqlForDataSource(
       dataSource,
       getConnectionType(connectionId),
-      temporalColumnNamesOf(widget?.shape),
-      columnKindsOf(tableSchema?.columns),
+      columnKinds,
       // The declared parameter types say which bound filter is bound to a Date,
       // and a Date parameter means the whole day it names (F8).
       extractParamTypes(parametersConfig?.parameters),
@@ -227,7 +155,7 @@ export function useWidgetData(widgetId: string) {
       slicerPlan.filters,
       today,
     );
-    if (!raw) { clearWidgetQueryLoading(widgetId); return; }
+    if (!raw) { nothingToAsk(); return; }
 
     // A widget whose data is pasted SQL cannot have a condition put inside it - the author's text
     // is theirs - so its query is read as a derived table and the slicers ask their fields of its
@@ -247,14 +175,12 @@ export function useWidgetData(widgetId: string) {
     // the same way, for the same reason: the published dashboard opens exactly these rows. Only a
     // chart or a table offers the click, and only a query grouped by plain text columns has an
     // answer to it; every other widget keeps the data source it has always had.
-    const columnKinds = columnKindsOf(tableSchema?.columns);
     const drillFields = mode === "visual" && (widget?.type === "chart" || widget?.type === "tabulator")
       ? drillFieldsOf(dataSource.visualQuery, columnKinds)
       : [];
     const rowsSql = drillFields.length > 0
       ? buildSql(rowsQueryOf(dataSource.visualQuery!), {
           connectionType: getConnectionType(connectionId),
-          temporalColumns: temporalColumnNamesOf(widget?.shape),
           columnKinds,
           paramTypes: extractParamTypes(parametersConfig?.parameters),
           slicerFilters: [...slicerPlan.filters, ...drillFiltersOf(drillFields)],
@@ -262,77 +188,47 @@ export function useWidgetData(widgetId: string) {
         }) || undefined
       : undefined;
     const rowsFields = rowsSql ? drillFields : undefined;
-    if ((dataSource.slicerSql ?? undefined) !== slicerSql
+    // The question itself as SQL, without a selection: what a published widget nobody filters runs, and what the SQL editor
+    // starts from. The answer of a cube is written by the server.
+    const isTable = mode === "visual" && dataSource.visualQuery?.kind !== "cube";
+    const generatedSql = !isTable ? dataSource.generatedSql
+      : slicerPlan.filters.length === 0 ? raw
+        : sqlForDataSource(dataSource, getConnectionType(connectionId), columnKinds, extractParamTypes(parametersConfig?.parameters), undefined, today) ?? undefined;
+    if (dataSource.generatedSql !== generatedSql
+        || (dataSource.slicerSql ?? undefined) !== slicerSql
         || (dataSource.rowsSql ?? undefined) !== rowsSql
         || (dataSource.rowsFields ?? []).join("\u0000") !== (rowsFields ?? []).join("\u0000"))
-      updateWidgetDataSource(widgetId, { ...dataSource, slicerSql, rowsSql, rowsFields });
+      // It follows from the question; it is not an edit to undo.
+      asDerivedWrite(() => useCanvasStore.getState().updateWidgetDataSource(widgetId, { ...dataSource, generatedSql, slicerSql, rowsSql, rowsFields }));
 
     // SQL / AI-SQL — re-execute when Run is clicked OR when dashboard filter
     // values change AND the SQL contains a ${param} placeholder. Without the
     // filter-aware branch, View SQL widgets bound to dashboard params (e.g. Win
     // Rate, Sharpe Ratio with `WHERE strategy_run_id IN (${strategy_runs})`)
     // would not refresh until the user clicks Run Query, breaking the dashboard.
-    if (mode === "sql" || mode === "ai-sql") {
-      const currentVersion = dataSource.executeVersion ?? 0;
-      const usesParams = asked.includes("${") || asked.includes("#{");
-      // A slicer's own parameter is in this snapshot like any other value: the SQL text does not
-      // change when a value is picked in a slicer, only what is bound to it does, so without the
-      // slicer values here a click in a slicer would change nothing at all.
-      const filterSnapshot = usesParams ? JSON.stringify(askedValues) : "";
-      const next: LastExec = { mode, executeVersion: currentVersion, filterSnapshot };
-      if (!shouldReExecute(prev, next)) {
-        console.log('[useWidgetData] SKIP-sql widgetId=' + widgetId + ' ver=' + currentVersion);
-        return;
-      }
-      LAST_EXEC.set(widgetId, next);
-    }
-
-    if (mode === "visual") {
-      const filterSnapshot = JSON.stringify(askedValues);
-      const next: LastExec = { mode: "visual", sql: asked, filterSnapshot };
-      if (!shouldReExecute(prev, next)) {
-        console.log('[useWidgetData] SKIP-visual widgetId=' + widgetId);
-        return;
-      }
-      LAST_EXEC.set(widgetId, next);
-    }
-
-    let cancelled = false;
-    let settled = false;  // set true when result/error has been stored
-    setWidgetQueryLoading(widgetId);
-    executeQuery(connectionId, asked, askedValues, extractParamTypes(parametersConfig?.parameters))
-      .then((res) => {
-        settled = true;
-        if (!cancelled) setWidgetQueryResult(widgetId, res);
-      })
-      .catch((e) => {
-        settled = true;
-        console.log('[useWidgetData] ERROR widgetId=' + widgetId + ' ' + (e instanceof Error ? e.message : String(e)));
-        if (!cancelled) setWidgetQueryError(widgetId, e instanceof Error ? e.message : "Query failed");
-      });
-
-    return () => {
-      cancelled = true;
-      // If the in-flight fetch was abandoned before it settled, clear loading
-      // so the spinner doesn't stick. The next effect run (if it doesn't dedup)
-      // will call setWidgetQueryLoading again — the brief gap is invisible
-      // because React runs cleanup + next-effect inside the same commit phase.
-      // The dedup entry goes with it: this request's result is dropped (cancelled),
-      // so recording the query as executed would make the next run skip it and leave
-      // the widget with no data.
-      if (!settled) { LAST_EXEC.delete(widgetId); clearWidgetQueryLoading(widgetId); }
-    };
+    const isWritten = mode === "sql" || mode === "ai-sql";
+    const usesParams = asked.includes("${") || asked.includes("#{");
+    // A slicer's own parameter is in this snapshot like any other value: the SQL text does not
+    // change when a value is picked in a slicer, only what is bound to it does, so without the
+    // slicer values here a click in a slicer would change nothing at all.
+    const filterSnapshot = !isWritten || usesParams ? JSON.stringify(askedValues) : "";
+    const next: LastExec = isWritten
+      ? { mode, executeVersion: dataSource.executeVersion ?? 0, filterSnapshot }
+      : { mode, sql: asked, filterSnapshot };
+    if (!shouldReExecute(prev, next)) return;
+    run(widgetId, next, () => executeQuery(connectionId, asked, askedValues, extractParamTypes(parametersConfig?.parameters)), "Query failed");
     // `exploreVersion` is to a selection what `filterVersion` is to the filter bar: the one number
     // that says a selection changed - picked in a slicer or clicked on a widget - so every widget
     // asks again.
-  }, [connectionId, dataSource, filterValues, filterVersion, parametersConfig, widgetId, connectionsReady, todayReady, today, tableSchema, widgets, exploreSelections, exploreVersion, updateWidgetDataSource, setWidgetQueryLoading, setWidgetQueryResult, setWidgetQueryError, clearWidgetQueryLoading]);
+  }, [connectionId, dataSource, filterValues, filterVersion, parametersConfig, widgetId, connectionsReady, todayReady, today, isSchemaRead, table, widget, widgets, exploreSelections, exploreVersion]);
 
+  // After an undo the rows are still those of the question before: they are not shown as the answer to this one.
+  const result = cached?.result ?? null;
+  const isAnswer = !result || !widget || answers(result, widget.columns);
+  const isWaiting = !!connectionId && !!dataSource && !(connectionsReady && todayReady && isSchemaRead);
   return {
-    result: cached?.result ?? null,
-    loading: cached?.loading ?? false,
+    result: isAnswer ? result : null,
+    loading: (cached?.loading ?? false) || !isAnswer || isWaiting,
     error: cached?.error ?? null,
-    tableSchema,
-    connectionSchemas,
   };
 }
-
