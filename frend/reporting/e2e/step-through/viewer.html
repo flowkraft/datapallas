@@ -1,0 +1,1275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step through a test</title>
+<style>
+  :root { --bar: #1f2430; --line: #353c4b; --ink: #eef1f6; --soft: #a3acbd; --accent: #4c9ffe; --page: #e9ebef; --bad: #ff9d8a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; background: var(--page); color: #1f2430; font: 13px/1.35 system-ui, "Segoe UI", sans-serif; overflow: hidden; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+  header { flex: none; display: flex; align-items: center; gap: 14px; height: 46px; padding: 0 12px; background: var(--bar); color: var(--ink); position: relative; z-index: 5; }
+  .tools { display: flex; gap: 2px; }
+  .tools button { width: 34px; height: 32px; display: grid; place-items: center; border-radius: 7px; }
+  .tools button:hover:not(:disabled) { background: var(--line); }
+  .tools button:disabled { color: #626b7d; cursor: default; }
+  /* the line, or one action: what comes next is written in the color of the button that does it */
+  .tools #btnStep:enabled, #text.line, #text.line .of { color: #62b0ff; }
+  .tools #btnNext:enabled, #text.action, #text.action .of { color: #ffc857; }
+  .tools #btnStop:enabled { color: var(--bad); }
+  .tools hr { width: 1px; height: 20px; margin: 6px 6px; border: 0; background: var(--line); }
+
+  #stopIt { position: absolute; top: calc(100% + 6px); z-index: 21; width: 292px; padding: 14px 16px; border-radius: 10px; background: #fff; color: #1f2430; border: 1px solid #cdd2db; box-shadow: 0 12px 40px rgb(30 36 48 / .28); }
+  #stopIt p { margin: 0 0 12px; white-space: pre-line; }
+  #stopIt p::first-line { font-weight: 600; }
+  #stopIt button { min-width: 64px; height: 30px; margin-right: 8px; border-radius: 7px; background: #eceff4; font-weight: 600; }
+  #stopIt button:hover { background: #dde2ea; }
+  #btnStopYes { color: #b3261e; }
+  #stopIt #btnStopYes:hover { background: #b3261e; color: #fff; }
+
+  [data-tip] { position: relative; }
+  [data-tip]:hover:not(.used)::after {
+    content: attr(data-tip); position: absolute; top: calc(100% + 7px); left: 0; z-index: 20; white-space: pre-line; width: max-content; max-width: min(72vw, 900px); overflow-wrap: anywhere; text-align: left;
+    background: #11141b; color: #fff; padding: 5px 9px; border-radius: 6px; font-size: 12px; pointer-events: none;
+  }
+
+  #text { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #text .n { color: var(--soft); font-weight: 400; margin-right: 8px; font-variant-numeric: tabular-nums; }
+  #text .of { color: var(--soft); font-weight: 400; margin-left: 10px; }
+  #text .which { margin-right: 9px; padding: 1px 8px 2px; border-radius: 10px; font-size: 11.5px; background: #353c4b; color: #dfe5ef; }
+  #text .by { display: inline-block; margin: 0 7px 0 1px; padding: 1px 8px 2px; border-radius: 10px; font-size: 11.5px; background: #1d4030; color: #86e0ac; }
+  #text .by.preparing { background: #f59a1b; color: #2b1700; font-size: 13px; }
+  #text .by.helper { background: #42335f; color: #d0b3ff; }
+  #text code { font: 600 12.5px ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  .views { flex: none; display: flex; padding: 2px; border-radius: 8px; background: #151922; }
+  .views button { padding: 4px 13px; border-radius: 6px; color: var(--soft); }
+  .views button:hover { color: var(--ink); }
+  .views button[aria-selected=true] { background: var(--line); color: var(--ink); font-weight: 600; }
+  #btnTest { flex: none; display: flex; align-items: center; gap: 6px; max-width: 300px; height: 32px; padding: 0 8px 0 11px; border-radius: 7px; }
+  #btnTest:hover, #btnTest[aria-expanded=true] { background: var(--line); }
+  #btnTest span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #btnTest svg { width: 14px; height: 14px; flex: none; color: var(--soft); }
+  .tools ~ [data-tip]:hover::after, .views [data-tip]:hover::after { left: auto; right: 0; }
+  body.busy #text::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; border: 2px solid var(--accent); border-top-color: transparent; animation: turn .8s linear infinite; vertical-align: -1px; }
+  @keyframes turn { to { transform: rotate(1turn); } }
+
+  /* the panels beside the app: their place is always the same, whatever the test, the tab or the window */
+  .choices { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: #eceff4; }
+  .choices button { flex: 1; height: 28px; padding: 0 9px; border-radius: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .choices button:hover { background: #dde2ea; }
+  .choices button[aria-checked=true] { background: #2673d9; color: #fff; font-weight: 600; }
+  #speed { position: fixed; right: 12px; bottom: 6px; z-index: 1; width: var(--right); padding: 7px 12px 9px; border-radius: 9px; background: #fff; border: 1px solid #cdd2db; }
+  #speed::after { display: none; }
+  #speed h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+  #result { --good: #146c38; --bad: #b3261e; }
+  #result strong { display: flex; align-items: center; gap: 8px; }
+  #result svg { width: 20px; height: 20px; flex: none; stroke-width: 2.4; }
+  #result { position: fixed; left: 12px; z-index: 1; display: flex; flex-direction: column; min-width: var(--left); border-radius: 9px; background: #e6f6ec; border: 1px solid #8fcfa6; color: var(--good); }
+  #result.failed { background: #fdeeec; border-color: #efaaa3; color: var(--bad); }
+  #result strong { padding: 10px 12px; font-size: 15px; }
+  #result pre { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0 12px 12px; color: #43201d; font: 11.5px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #result pre code { display: block; font: inherit; white-space: pre; overflow-x: auto; }
+  /* the preparation is on the screen like the test is: nobody may take one for the other */
+  #result.preparing { background: #f59a1b; border-color: #c97400; color: #2b1700; }
+  #result.preparing, #result[data-words]:not([data-words=""]) { width: var(--left); }
+  #result[data-words]:not([data-words=""]) strong { min-height: 42px; padding: 4px 12px; font-size: 13px; line-height: 1.2; }
+  #result.preparing strong { padding-bottom: 4px; white-space: nowrap; }
+  #result .turning { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 3.5px solid #2b1700; border-top-color: transparent; animation: turn .8s linear infinite; }
+  #result div { padding: 0 12px 10px; font-size: 12.5px; line-height: 1.45; }
+  #result p { margin: 0 0 6px; overflow-wrap: anywhere; }
+  #result p:last-child { display: flex; justify-content: space-between; margin: 0; font-variant-numeric: tabular-nums; }
+  body.preparing:not(.opening) #stage::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 5px #f59a1b; pointer-events: none; }
+  body.preparing #stage, body.preparing #picture { cursor: wait !important; }
+
+  /* the tests of the file: which ones run together, and how each of them ended */
+  #tests { position: fixed; left: 12px; z-index: 1; width: var(--left); display: flex; flex-direction: column; overflow-y: auto; border-radius: 9px; background: #fff; border: 1px solid #cdd2db; }
+  #tests label { display: flex; gap: 7px; align-items: flex-start; cursor: pointer; }
+  #tests input { width: 14px; height: 14px; margin: 1px 0 0; flex: none; accent-color: #2673d9; cursor: pointer; }
+  #tests input:disabled, #tests input:disabled ~ * { cursor: default; }
+  #tests .top { flex: none; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 6px 12px; }
+  #every { font-weight: 600; }
+  #every small { display: block; color: #5a6374; font-size: 11.5px; line-height: 1.3; font-weight: 400; overflow-wrap: anywhere; }
+  #lstFile { position: relative; flex: 1 1 auto; min-height: 70px; overflow: auto; margin: 0; padding: 0; list-style: none; border-top: 1px solid #e1e5ec; }
+  #lstFile li { position: relative; padding: 4px 32px 4px 12px; font-size: 11px; line-height: 1.35; }
+  #lstFile li + li { border-top: 1px solid #f0f2f6; }
+  #lstFile li:hover { background: #f6f8fb; }
+  #lstFile li.now { background: #e8f1ff; box-shadow: inset 3px 0 0 #2673d9; }
+  #lstFile label span { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  #lstFile li.now label span { font-weight: 600; }
+  /* the row of a test that is over says how it ended */
+  #lstFile li.now:has(> .passed) { background: #dff3e6; box-shadow: inset 3px 0 0 #14803f; }
+  #lstFile li.now:has(> .failed) { background: #fdeeec; box-shadow: inset 3px 0 0 #b3261e; }
+  #lstFile .sign { position: absolute; right: 10px; top: 4px; width: 16px; height: 16px; display: grid; place-items: center; }
+  #lstFile .sign svg { width: 16px; height: 16px; stroke-width: 2.4; }
+  #lstFile .passed { color: #14803f; }
+  #lstFile .failed { color: #b3261e; }
+  #lstFile .skipped, #lstFile .waits { color: #8390a5; }
+  #lstFile .here { color: #2673d9; }
+  #lstFile .waits::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  #lstFile .running::before, #lstFile .preparing::before { content: ""; width: 15px; height: 15px; border-radius: 50%; border: 2.5px solid #2673d9; border-top-color: transparent; animation: turn .8s linear infinite; }
+  #lstFile .preparing::before { border-color: #e08300; border-top-color: transparent; }
+  #lstFile details { margin: 4px -24px 0 22px; }
+  #lstFile summary { width: fit-content; color: #b3261e; font-size: 11px; font-weight: 600; cursor: pointer; }
+  #lstFile .skipped ~ details summary { color: #5a6374; }
+  #lstFile pre { margin: 4px 0 2px; padding: 7px 8px; max-height: 320px; overflow: auto; border-radius: 6px; background: #fdeeec; color: #43201d; font: 11px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #lstFile .skipped ~ details pre { background: #f0f2f6; color: inherit; }
+  #lstFile pre code { display: block; font: inherit; white-space: pre; overflow-x: auto; }
+  #preparation span i { margin-left: 7px; padding: 1px 7px 2px; border-radius: 10px; background: #eee6fb; color: #6b3fb0; font-size: 10px; font-style: normal; font-weight: 400; }
+  #btnFailed { flex: none; color: #b3261e; font-size: 12px; font-weight: 600; }
+  #btnFailed:hover { text-decoration: underline; }
+
+  #shots { position: fixed; right: 12px; top: 52px; z-index: 1; max-height: calc(100vh - 138px); display: flex; flex-direction: column; border-radius: 9px; background: #fff; border: 1px solid #cdd2db; }
+  #shots[hidden] { display: none; }
+  #shots .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; }
+  #shots h2 { margin: 0; font-size: 13px; font-weight: 600; }
+  #noShots { margin: 0; padding: 0 12px 12px; color: #5a6374; font-size: 12px; }
+  #lstShots { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0 12px; list-style: none; }
+  #lstShots li { position: relative; margin-bottom: 14px; font: 12px ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+  #lstShots li > button, #lstShots .sure { font-family: system-ui, "Segoe UI", sans-serif; position: absolute; right: 28px; top: -4px; height: 22px; display: flex; align-items: center; background: #fff; }
+  #lstShots button { min-width: 26px; height: 22px; padding: 0 6px; border-radius: 5px; font-size: 12px; display: grid; place-items: center; color: #5a6374; }
+  #lstShots button:hover { background: #e9ebef; color: #1f2430; }
+  #lstShots li > button { opacity: 0; }
+  #lstShots li > .copy { right: 0; opacity: 1; }
+  #lstShots .copy[data-tip]:hover::after { top: calc(100% + 3px); left: auto; right: 0; }
+  #lstShots .copy.done, #lstShots .copy.done:hover { color: #146c38; }
+  #lstShots li:hover > button, #lstShots li > button:focus-visible { opacity: 1; }
+  #lstShots svg { width: 13px; height: 13px; }
+  #lstShots .copy svg { width: 15px; height: 15px; }
+  #lstShots .sure[hidden] { display: none; }
+  #lstShots .sure { gap: 2px; left: 0; font-size: 12px; font-weight: 600; }
+  #lstShots .sure span { margin-right: auto; }
+  #lstShots .sure .yes { color: #b3261e; }
+  #lstShots .sure .yes:hover { background: #b3261e; color: #fff; }
+  #lstShots li.asked img { box-shadow: 0 0 0 2px #b3261e; }
+  #lstShots img { display: block; max-width: 100%; height: auto; margin-top: 5px; box-shadow: 0 0 0 1px #cdd2db; }
+  #lnkShots { color: #1a5bb3; font-size: 12px; white-space: nowrap; }
+  #shots .top [data-tip]:hover::after { left: auto; right: 0; }
+
+  /* the two other pages, one above the other */
+  #links a { display: flex; align-items: center; gap: 7px; color: inherit; text-decoration: none; }
+  #links a:not([href]) { opacity: .5; cursor: default; }
+  #links svg { width: 16px; height: 16px; flex: none; }
+  #links i { font-style: normal; white-space: nowrap; }
+  #links { display: flex; position: fixed; left: 12px; bottom: 6px; z-index: 1; flex-direction: column; gap: 6px; width: var(--left); }
+  #links a { padding: 5px 10px; border-radius: 7px; background: #fff; border: 1px solid #cdd2db; }
+  #links a[href]:hover { border-color: var(--accent); }
+  #links a::after { top: auto; bottom: calc(100% + 7px); }
+
+  /* each side folds away with a click on this edge, and only the edge stays: the app gets its room. Dragged, it makes the side wider or narrower */
+  .fold { cursor: col-resize; touch-action: none; position: fixed; top: 46px; bottom: 0; z-index: 2; width: 12px; display: flex; flex-direction: column; align-items: center; color: #6d7687; }
+  .fold:hover { background: #d9dee7; color: #1f2430; }
+  .fold svg, body.noLeft #foldLeft, body.noRight #foldRight { cursor: pointer; }
+  body.dragged { cursor: col-resize; user-select: none; }
+  body.dragged .fold::after { display: none; }
+  .fold svg { width: 14px; height: 26px; margin: auto 0; stroke-width: 2.6; }
+  .fold i { display: none; }
+  body.noLeft #foldLeft { left: 0 !important; width: 22px; background: #fff; border-right: 1px solid #cdd2db; }
+  body.noRight #foldRight { right: 0 !important; width: 22px; background: #fff; border-left: 1px solid #cdd2db; }
+  body.noLeft #foldLeft:hover, body.noRight #foldRight:hover { background: #d9dee7; }
+  body.noLeft #foldLeft svg.edge, body.noRight #foldRight svg.edge { transform: scaleX(-1); }
+  body.noLeft :is(#result, #tests, #links), body.noRight :is(#shots, #speed) { display: none !important; }
+  /* the right one says it when the test is slowed down */
+  body.noRight #foldRight i { display: block; position: absolute; bottom: 10px; color: #1a5bb3; font-size: 11px; font-style: normal; font-weight: 600; white-space: nowrap; }
+  /* the left one says what its panels would: preparing, passed, failed */
+  body.noLeft #foldLeft i { display: grid; place-items: center; position: absolute; top: 12px; width: 100%; height: 22px; }
+  #foldLeft i svg { width: 17px; height: 17px; margin: 0; }
+  #foldLeft .turning { width: 15px; height: 15px; border-radius: 50%; border: 3px solid #2b1700; border-top-color: transparent; animation: turn .8s linear infinite; }
+  body.noLeft #foldLeft.preparing { background: #f59a1b; color: #2b1700; }
+  body.noLeft #foldLeft.passed { background: #bfe8cd; color: #146c38; }
+  body.noLeft #foldLeft.failed { background: #f8cfca; color: #b3261e; }
+  #foldLeft[data-tip]:hover::after { left: 100%; top: 40px; }
+  #foldRight[data-tip]:hover::after { left: auto; right: 100%; top: 40px; }
+
+  /* a test is being opened, and there is no screen of it yet */
+  body.opening #picture { visibility: hidden; }
+
+  #error { flex: none; display: flex; gap: 10px; align-items: flex-start; background: #3a2527; color: var(--bad); padding: 7px 14px; font-size: 12.5px; }
+  #error pre { flex: 1; margin: 0; font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; max-height: 9.5em; overflow: auto; }
+
+  main { flex: 1; min-height: 0; overflow: hidden auto; display: flex; }
+  #stage { position: relative; margin: 0 auto; flex: none; height: fit-content; outline: none; }
+  #picture { display: block; box-shadow: 0 0 0 1px #cdd2db, 0 6px 24px rgb(30 36 48 / .12); background: #fff; }
+  .tools #btnRun.ready { background: var(--accent); color: #fff; }
+  #text b { margin-right: 6px; color: #fff; }
+  body.busy #stage { cursor: progress !important; }
+
+  #outline, #shown { position: absolute; pointer-events: none; border-radius: 3px; }
+  #outline { outline: 1.5px solid var(--accent); background: rgb(76 159 254 / .06); }
+  #shown { outline: 3px solid #f08c00; animation: beat 1.1s ease-in-out infinite; }
+  #shown.round { border-radius: 50%; }
+  @keyframes beat { 50% { outline-color: rgb(240 140 0 / .35); outline-offset: 3px; } }
+  #label { position: absolute; background: #f08c00; color: #1d1300; font-weight: 600; padding: 3px 9px; border-radius: 6px; pointer-events: none; max-width: 420px; }
+
+  #camera { position: absolute; display: flex; background: #2673d9; color: #fff; border-radius: 8px; box-shadow: 0 2px 8px rgb(30 36 48 / .35); z-index: 3; }
+  #camera button { width: 28px; height: 26px; display: grid; place-items: center; border-radius: 8px; }
+  #camera button:hover:not(:disabled) { background: #1a5bb3; }
+  #camera button:disabled { color: #8db7ee; cursor: default; }
+  #camera svg { width: 15px; height: 15px; }
+  #camera output { align-self: center; max-width: 360px; padding: 0 10px 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px ui-monospace, Consolas, monospace; }
+  #outline.missing { outline-color: #f08c00; background: rgb(240 140 0 / .12); }
+  #camera.missing { background: #b85c00; }
+  #camera.missing button:hover:not(:disabled) { background: #8f4700; }
+  #camera.missing button:disabled { color: #f3c08a; }
+
+  #options { position: absolute; z-index: 4; max-height: 300px; overflow: auto; background: #fff; border: 1px solid #cdd2db; border-radius: 6px; box-shadow: 0 6px 20px rgb(30 36 48 / .2); padding: 4px; }
+  #options button { display: block; width: 100%; text-align: left; padding: 4px 10px; border-radius: 4px; }
+  #options button:hover:not(:disabled) { background: #e8f1ff; }
+  #options button.chosen { font-weight: 600; }
+  #options button:disabled { color: #98a0ae; cursor: default; }
+
+  #picker { position: fixed; top: 52px; right: 12px; z-index: 10; width: min(860px, calc(100vw - 24px)); max-height: calc(100vh - 72px); display: flex; flex-direction: column; background: #fff; border: 1px solid #cdd2db; border-radius: 10px; box-shadow: 0 12px 40px rgb(30 36 48 / .28); }
+  #picker.alone { right: auto; left: 50%; transform: translateX(-50%); top: 80px; max-height: calc(100vh - 100px); }
+  #picker .find { display: flex; gap: 8px; padding: 10px; }
+  #picker input, #btnWhere { color: inherit; padding: 7px 10px; border: 1px solid #c3c9d4; border-radius: 7px; background: #fff; font: inherit; }
+  #picker input { flex: 1; min-width: 0; }
+  #btnWhere { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 52%; text-align: left; }
+  #btnWhere span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #btnWhere svg { width: 14px; height: 14px; flex: none; color: #6d7687; }
+  #btnWhere:hover, #btnWhere[aria-expanded=true] { border-color: var(--accent); }
+  #lstWhere { position: absolute; top: 50px; left: 10px; right: 10px; bottom: 10px; min-height: 300px; height: fit-content; max-height: calc(100vh - 150px); z-index: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; overflow: auto; padding: 6px; background: #fff; border: 1px solid #cdd2db; border-radius: 8px; box-shadow: 0 10px 30px rgb(30 36 48 / .25); }
+  #lstWhere button { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 4px 9px; border-radius: 6px; text-align: left; overflow-wrap: anywhere; }
+  #lstWhere button:hover, #lstWhere button:focus-visible { background: #e8f1ff; outline: none; }
+  #lstWhere button[aria-selected=true] { background: #2673d9; color: #fff; }
+  #lstWhere small { color: #6d7687; font-variant-numeric: tabular-nums; }
+  #lstWhere button[aria-selected=true] small { color: inherit; }
+  #lstWhere .every, #groupBy { grid-column: 1 / -1; }
+  #groupBy { position: sticky; top: -6px; z-index: 1; display: flex; gap: 18px; margin: -6px -6px 4px; padding: 10px 15px 8px; border-bottom: 1px solid #e1e5ec; background: #fff; color: #5a6374; }
+  #rows { display: contents; }
+  #groupBy label { display: flex; align-items: center; gap: 6px; color: #1e2430; cursor: pointer; }
+  #groupBy input { width: 15px; height: 15px; margin: 0; flex: none; accent-color: #2673d9; cursor: pointer; }
+  #lstWhere .app { font-weight: 700; font-size: 14px; padding-top: 7px; padding-bottom: 7px; }
+  #lstWhere .group { font-weight: 600; padding-left: 22px; }
+  #lstWhere .file { padding-left: 40px; }
+  #pickerSays { margin: 0; padding: 0 14px 8px; color: #5a6374; }
+  #lstTests { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0 6px 6px; list-style: none; }
+  #lstTests li { display: flex; flex-wrap: wrap; gap: 0 14px; justify-content: space-between; padding: 6px 9px; border-radius: 6px; cursor: pointer; }
+  #lstTests li.at { background: #e8f1ff; }
+  #lstTests li.open { font-weight: 600; }
+  #lstTests small { margin-left: auto; color: #6d7687; font-weight: 400; }
+  #btnWholeFile { flex: none; display: flex; align-items: center; gap: 8px; margin: 0 6px 4px; padding: 7px 9px; border-radius: 6px; background: #f1f5fb; text-align: left; font-weight: 600; }
+  #btnWholeFile:hover { background: #e2ecfb; }
+  #btnWholeFile svg { width: 15px; height: 15px; flex: none; color: #2673d9; }
+  #btnWholeFile small { margin-left: auto; color: #5a6374; font-weight: 400; }
+
+  #source { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; background: #fff; }
+  #places { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 5px 10px; border-bottom: 1px solid #e1e5ec; font: 12px ui-monospace, Consolas, monospace; color: #6d7687; }
+  #places button { padding: 3px 8px; border-radius: 5px; }
+  #places button:hover { background: #eef1f6; }
+  #places button[aria-current=true] { background: #e8f1ff; color: #1a5bb3; font-weight: 600; }
+  #lines { flex: 1; min-height: 0; overflow: auto; padding: 8px 0 45vh; font: 13px/20px ui-monospace, "Cascadia Mono", Consolas, monospace; outline: none; }
+  #lines div { display: flex; white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 14px; border-left: 4px solid transparent; }
+  #lines div::before { content: attr(data-n); flex: none; width: 52px; padding-right: 14px; text-align: right; color: #a3acbd; user-select: none; }
+  #lines span { min-width: 0; }
+  #lines i { font-style: normal; }
+  #lines .part { background: #fffaf0; border-left-color: #f7d9a8; }
+  #lines .now { background: #ffedcc; border-left-color: #f08c00; }
+  #lines .now::before { color: #8a5200; font-weight: 700; }
+  #lines .now::after { content: attr(data-word); flex: none; margin-left: 12px; padding: 0 8px; border-radius: 5px; background: #f08c00; color: #1d1300; font: 600 11px/20px system-ui, sans-serif; height: 20px; }
+  #lines.done .now { background: #e9edf3; border-left-color: #8390a5; }
+  #lines.done .now::before { color: #4c586c; }
+  #lines.done .now::after { background: #8390a5; color: #fff; }
+  #lines.done .part { background: #f6f8fa; border-left-color: #cfd6e0; }
+  .comment { color: #6b7a8f; } .keyword, .boolean { color: #8a2fc2; } .string, .template-string, .regex { color: #1b7a3d; }
+  .number, .constant { color: #b5530a; } .function { color: #1a5bb3; } .class-name, .builtin { color: #0b7285; } .interpolation-punctuation { color: #b5530a; }
+
+  #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--bar); color: var(--ink); padding: 8px 14px; border-radius: 8px; z-index: 30; max-width: 80vw; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="tools" role="toolbar" aria-label="Go through the test">
+    <button id="btnRun"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" hidden><path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="4.4" stroke-linecap="butt"/></svg></button>
+    <button id="btnStop" aria-haspopup="dialog" aria-label="Stop the test"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/></svg></button>
+    <hr>
+    <button id="btnStep" aria-label="Do the line"><svg viewBox="0 0 24 24"><path d="M3.5 13.5a8.3 8.3 0 0 1 15.6-2.6"/><path d="M20.3 5.2l-.8 6.2-6-1.6"/><circle cx="12" cy="18" r="2.6" fill="currentColor" stroke="none"/></svg></button>
+    <button id="btnNext" aria-label="Do one action"><svg viewBox="0 0 24 24"><path d="M12 2.8v9.6M7.3 8.2l4.7 4.7 4.7-4.7"/><circle cx="12" cy="18.6" r="2.6" fill="currentColor" stroke="none"/></svg></button>
+    <hr>
+    <button id="btnShot" data-tip="Take screenshot of the whole screen" aria-label="Take screenshot of the whole screen"><svg viewBox="0 0 24 24"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H7.5L9 4.5h6L16.5 7h3A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.8" r="3.4"/></svg></button>
+  </div>
+  <div id="stopIt" role="alertdialog" aria-labelledby="stopSays" hidden><p id="stopSays"></p><button id="btnStopYes">Yes</button><button id="btnStopNo">No</button></div>
+  <div id="text"></div>
+  <div class="views" role="tablist" aria-label="What is shown">
+    <button id="tabApp" role="tab" data-tip="The app, as the test has it (key C)">App</button>
+    <button id="tabCode" role="tab" data-tip="The code of the test, at the line that comes next (key C)">Code</button>
+  </div>
+  <button id="btnTest" data-tip="Find another test (key /)" aria-haspopup="dialog"><span></span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+</header>
+<div id="error" hidden><pre></pre></div>
+<main>
+  <div id="stage" tabindex="-1" hidden>
+    <canvas id="picture" width="1400" height="1000"></canvas>
+    <div id="outline" hidden></div>
+    <div id="shown" hidden></div>
+    <div id="label" hidden></div>
+    <div id="camera" hidden>
+      <button id="btnElementShot" data-tip="Take screenshot of this element (key S)" aria-label="Take screenshot of this element"><svg viewBox="0 0 24 24"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H7.5L9 4.5h6L16.5 7h3A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.8" r="3.4"/></svg></button>
+      <button id="btnLarger" data-tip="One level up: the element around it" aria-label="One level up: the element around it"><svg viewBox="0 0 24 24"><path d="M12 19V6"/><path d="M6 11.5L12 5.5l6 6"/></svg></button>
+      <output id="elementId"></output>
+    </div>
+    <div id="options" hidden></div>
+  </div>
+  <div id="source" hidden><nav id="places" aria-label="The way from the test to the browser"></nav><div id="lines" tabindex="-1"></div></div>
+</main>
+<div id="picker" role="dialog" aria-label="Find a test" hidden>
+  <div class="find">
+    <input id="txtFind" placeholder="Find a test: D1, payroll, burst…" aria-label="Find a test" autocomplete="off">
+    <button id="btnWhere" aria-haspopup="listbox" aria-label="In which app, group or test file"><span></span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  </div>
+  <div id="lstWhere" hidden>
+    <div id="groupBy" role="radiogroup" aria-label="Group by">Group by
+      <label><input type="radio" name="groupBy" value="folder" checked>Folders</label>
+      <label><input type="radio" name="groupBy" value="area">App menus</label>
+    </div>
+    <div id="rows" role="listbox" aria-label="In which app, group or test file"></div>
+  </div>
+  <p id="pickerSays"></p>
+  <button id="btnWholeFile" hidden><svg viewBox="0 0 24 24"><path d="M4 6.5l1.6 1.6L8.5 5M4 12.5l1.6 1.6L8.5 11M4 18.5l1.6 1.6L8.5 17M12.5 6.5H20M12.5 12.5H20M12.5 18.5H20"/></svg><span></span><small>then Play runs them, one after the other</small></button>
+  <ul id="lstTests"></ul>
+</div>
+<section id="shots" aria-labelledby="shotsTitle" hidden>
+  <div class="top"><h2 id="shotsTitle">Screenshots</h2><a id="lnkShots" target="_blank" rel="noopener" data-tip="All the screenshots of this run at full size, the newest on top (opens in a new tab)" aria-label="All the screenshots at full size" hidden>Open at full size</a></div>
+  <p id="noShots">None yet. The camera takes one of the whole screen or of an element.</p>
+  <ol id="lstShots"></ol>
+</section>
+<section id="speed" aria-labelledby="speedTitle" data-tip="Playwright speed: the time to look after each action (key T: normal or slow)">
+  <h2 id="speedTitle">Playwright speed</h2>
+  <div class="choices" role="radiogroup" aria-labelledby="speedTitle"><button role="radio" value="0" title="As fast as the test goes">Normal</button><button role="radio" value="1000" title="1 s to look after each action">1 s</button><button role="radio" value="3000" title="3 s to look after each action">3 s</button><button role="radio" value="6000" title="6 s to look after each action">6 s</button></div>
+</section>
+<section id="result" role="status" hidden><strong></strong><div hidden><p><b>Just watch and wait, do not click anything. This is not the test yet.</b></p><p></p><p></p><p></p><p><span></span><b aria-hidden="true"></b></p></div><pre></pre></section>
+<section id="tests" aria-labelledby="testsTitle" hidden>
+  <div class="top"><label id="every"><input type="checkbox"><span><b></b><small id="testsTitle"></small></span></label><button id="btnFailed"></button></div>
+  <ol id="lstFile"><li id="preparation" title="What the helpers do before the first test. It always goes by itself. To go through it step by step, tick only this one."><label><input type="checkbox"><span>Preparation<i>Helper</i></span></label><i class="sign"></i></li></ol>
+</section>
+<nav id="links" aria-label="The other pages">
+  <a id="lnkArgus" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 3l7.5 2.8v5.4c0 4.6-3.1 8.2-7.5 9.8-4.4-1.6-7.5-5.2-7.5-9.8V5.8z"/><path d="M8.6 12l2.4 2.4 4.4-4.8"/></svg><span><i>Argus</i> <i>(Code Quality)</i> <i class="off" hidden>(Stopped)</i></span></a>
+  <a id="lnkStates" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="7" height="7" rx="1.4"/><rect x="13.5" y="4" width="7" height="7" rx="1.4"/><rect x="3.5" y="14" width="7" height="7" rx="1.4"/><path d="M13.8 17.6l2.4 2.4 4.3-4.8"/></svg><span><i>Feels Just Right</i> <i>(Canvas - DataPallas Agora)</i> <i class="off" hidden>(Stopped)</i></span></a>
+</nav>
+<button id="foldLeft" class="fold"><i></i><svg class="edge" viewBox="0 0 14 26"><path d="M9.5 7l-5 6 5 6"/></svg></button>
+<button id="foldRight" class="fold"><i></i><svg class="edge" viewBox="0 0 14 26"><path d="M4.5 7l5 6-5 6"/></svg></button>
+<div id="toast" hidden></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const hide = (...ids) => ids.forEach((id) => ($(id).hidden = true));
+const main = document.querySelector('main');
+const stage = $('stage'), picture = $('picture'), camera = $('camera');
+
+// ── Which test: ?test=D1&file=use-cases, or /runText=D1 ──────────────────────
+const query = new URLSearchParams(location.search);
+const inPath = decodeURIComponent(location.pathname).match(/^\/run\w*=(.+)$/i);
+const wanted = { test: query.get('test') ?? inPath?.[1] ?? '', file: query.get('file') ?? '' };
+
+/** `series`: the tests that were opened together, how each ended, the one it is at, and the preparation of all of them; `before`: the ones that ran before them, since that preparation. */
+let live, state = { status: 'idle' }, series = { tests: [], at: 0, before: [], preparation: {} }, scale = 1, view = location.hash === '#code' ? 'code' : 'app';
+const send = (message) => live?.readyState === 1 && live.send(JSON.stringify(message));
+/** The test is standing still: only then the mouse, the keys and the camera reach it. */
+const still = () => ['paused', 'between', 'over'].includes(state.status);
+
+const PAGE = 'THIS_PAGE'; // which one it is: the server writes that
+function connect() {
+  live = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live`);
+  live.binaryType = 'blob';
+  live.onopen = () => { files.clear(); send({ t: 'open', ...wanted }); send({ t: 'links' }); send({ t: 'list' }); };
+  live.onmessage = ({ data }) => (typeof data === 'string' ? hear(JSON.parse(data)) : draw(data));
+  live.onclose = () => { show({ ...state, status: 'lost', text: 'No connection. Trying again…' }); setTimeout(connect, 1500); };
+}
+
+function hear(m) {
+  if (m.t === 'state') show(m);
+  else if (m.t === 'series') { series = m; showTests(); }
+  else if (m.t === 'page') m.version === PAGE || location.reload(); // this page was changed: nobody has to know that
+  else if (m.t === 'listing') show({ ...state, status: 'listing', text: 'Looking for the test…' });
+  else if (m.t === 'tests') offer(m);
+  else if (m.t === 'list') { all = inOrder(byMenu = m.tests); alike = findAlike(all); fillPicker(); show(state); }
+  else if (m.t === 'code') { files.set(m.file, m); showCode(); }
+  else if (m.t === 'probe') probed(m);
+  else if (m.t === 'show') showNext(m);
+  else if (m.t === 'options') options(m);
+  else if (m.t === 'typing') typing = m.on;
+  else if (m.t === 'links') { showLinks(m); placeAside(); }
+  else if (m.t === 'note') toast(m.text);
+}
+
+// ── The toolbar ──────────────────────────────────────────────────────────────
+/** "(dashboard demos) DD01 Executive Overview — rebuilt in the Canvas like…" is "DD01 Executive Overview" to a person. */
+const cutShort = (title) => title.replace(/^(\([^)]*\)|-)\s*/, '').replace(/^(DD\d+ .*?) — .*$/, '$1');
+/** The short names that two tests of a file would share, "(sqlite) Smart defaults" and "(duckdb) Smart defaults": those keep the whole name. */
+let alike = new Set();
+const short = (title) => (alike.has(cutShort(title)) ? title : cutShort(title));
+const findAlike = (tests) => new Set(Object.values(Object.groupBy(tests, (t) => `${t.path} ${cutShort(t.title)}`))
+  .filter((same) => new Set(same.map((t) => t.title)).size > 1).map(([t]) => cutShort(t.title)));
+const speeds = document.querySelectorAll('#speed button');
+/** What the key T goes to from normal: the slow speed that was chosen last. */
+let slow = 3000;
+/** What a test gets before it starts, and how long that takes. */
+const needs = (file) => /apps-agora-(?!first-start)/.test(file) ? 'A fresh DataPallas and Agora are being started for it, about a minute and a half.'
+  : /(explore-data-(use-cases|visualizations)|canvas-(dashboard-demos|dashboard-demos-low-code|mechanics))\.spec/.test(file) ? 'Its browser is being started, a few seconds.' : 'A fresh DataPallas is being started for it, about 15 seconds.';
+/** The preparation of the test that is being opened has a screen: it is shown like the test is. */
+let prepares = false;
+/** How long it takes already. */
+const tellTime = () => ($('result').querySelector('p:last-child b').textContent = `${Math.max(0, Math.round((Date.now() - state.since) / 1000))} s`);
+const several = () => series.tests.length > 1;
+/** The person goes through the preparation themselves, and is not at the first test yet. */
+const isByHand = () => series.preparation.byHand && series.preparation.now && !['idle', 'ended'].includes(state.status);
+const isOpening = () => !!state.test && ['leaving', 'starting'].includes(state.status);
+setInterval(() => isOpening() && tellTime(), 1000);
+/** What the card of the result says; made only when it is another one, or its sign would never turn. */
+const RESULTS = {
+  preparing: '<i class="turning"></i><span>WAIT<span> - PREPARING…</span></span>',
+  passed: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M7.6 12.4l3 3 5.8-6.4"/></svg>Passed',
+  failed: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8"/></svg>Failed',
+};
+/** All tests of the series are over, or it was stopped: "2 passed, 1 failed, 2 not run". */
+const areOver = () => several() && ['over', 'ended'].includes(state.status) && series.tests.some((t) => t.result);
+function howAllEnded() {
+  const count = (result) => series.tests.filter((t) => t.result === result).length;
+  if (count('passed') === series.tests.length) return `All ${series.tests.length} passed`;
+  return [['passed', 'passed'], ['failed', 'failed'], ['skipped', 'skipped'], ['', 'not run']].filter(([result]) => count(result)).map(([result, words]) => `${count(result)} ${words}`).join(', ');
+}
+/** An error as Playwright prints it: the message wraps, the lines of code in it stay whole. */
+const errorParts = (error) => (error ?? '').split(/((?:^ *>? *\d* \|.*\n?)+)/m).map((part, index) => index % 2 ? Object.assign(document.createElement('code'), { textContent: part }) : part);
+const BUSY = new Set(['listing', 'starting', 'running', 'pausing', 'leaving', 'lost']);
+function show(next) {
+  const moved = next.count !== state.count || next.status !== state.status || next.next !== state.next;
+  // another test: another part of the code. One that comes after another has the screen of that one until it has its own
+  if ((next.status === 'starting' && state.status !== 'starting') || next.test?.title !== state.test?.title || next.test?.line !== state.test?.line) files.clear();
+  if (next.status !== 'starting') prepares = false;
+  if (series.at || next.onward) prepares = true;
+  state = next;
+  document.body.classList.toggle('busy', BUSY.has(state.status) && !state.next);
+  const between = state.status === 'between'; // this test is over, and the next one waits for the person
+  $('btnShot').disabled = !still();
+  const ended = ['over', 'ended'].includes(state.status);
+  const runs = ['running', 'pausing'].includes(state.status);
+  const [play, pause] = $('btnRun').children;
+  play.toggleAttribute('hidden', runs); // an svg has no .hidden
+  pause.toggleAttribute('hidden', !runs);
+  // what is ticked is what the buttons are about: all of it from start to end, or a single one step by step
+  drawRows();
+  const { tests: chosen, count, byHand: preparationOnly } = selection();
+  const pending = isPending();
+  const alone = pending ? count === 1 : !several();
+  $('btnRun').disabled = pending ? !count : !(state.status === 'paused' || state.status === 'running' || between || (ended && state.test));
+  $('btnNext').disabled = $('btnStep').disabled = !alone || !(pending || state.status === 'paused' || (ended && state.test));
+  const ready = state.status === 'paused' && state.count <= 1; // nothing was pressed yet
+  $('btnRun').classList.toggle('ready', ready);
+  // after a stop nothing runs any more; the tests then stay chosen
+  const opening = isOpening() && !state.cancelled;
+  $('btnStop').disabled = !(opening || runs || between || ['paused', 'over'].includes(state.status));
+  $('btnStop').dataset.tip = series.preparation.now ? 'Stop the preparation (key Esc)' : `Stop ${several() ? 'all of these tests' : 'the test'}${runs || opening ? ' (key Esc)' : ''}`;
+  // what the question was about has ended by itself
+  if ($('btnStop').disabled || $('stopIt').dataset.preparation !== String(series.preparation.now)) hide('stopIt');
+  const own = state.step?.places?.[state.step.own];
+  const where = state.step?.title ? `“${state.step.title}”` : own ? `line ${own.line}` : 'the line';
+  const slowly = state.pace ? `, with ${state.pace / 1000} s to look after each action` : '';
+  const these = several() ? `these ${series.tests.length} tests` : 'the test';
+  const toItsEnd = isByHand() ? 'Run the preparation to its end' : several() ? 'Run this test and the ones after it, to the end' : 'Run the test to its end';
+  const those = preparationOnly ? 'the preparation' : chosen.length === 1 ? 'the test' : `these ${chosen.length} tests, one after the other,`;
+  $('btnRun').dataset.tip = pending ? (count ? `Run ${those} from start to end${slowly} (key R)` : 'Tick the tests to run first') : runs ? 'Pause before the next action (key Space)' : state.cancelled || (state.status === 'ended' && several()) ? `Prepare ${these} again, then run ${several() ? 'them' : 'it'}${several() ? '' : ' to its end'}`
+    : ended && several() ? `Run ${these} again, one after the other${slowly} (key R)` : ended ? `Run the whole test again, from start to end${slowly} (key R)` : between ? `Go on with the next test, and the ones after it${slowly} (key R or Space)` : `${toItsEnd}${slowly} (key R or Space)`;
+  $('btnRun').ariaLabel = runs ? 'Pause' : 'Run';
+  for (const choice of speeds) choice.ariaChecked = String(Number(choice.value) === (state.pace ?? 0));
+  $('foldRight').firstElementChild.textContent = state.pace ? `${state.pace / 1000} s` : '';
+  // the key, then what the button makes the test call
+  const calls = (key, called) => `(key ${key}${called && state.status === 'paused' ? ` - ${called.by} - ${called.code}` : ''})`;
+  $('btnStep').dataset.tip = `Do ${state.step?.begun ? 'the rest' : 'all'} of ${where}\n${calls('L', state.step?.lineCalls)}`;
+  $('btnNext').dataset.tip = `Do one action${state.status === 'paused' ? `: ${state.text}` : ''}\n${calls('N', state.step?.callsNow)}`;
+  const again = pending ? '' : ' again';
+  if (!alone) $('btnStep').dataset.tip = $('btnNext').dataset.tip = 'Step by step goes with one test: tick only that one';
+  else if (pending || ended) for (const [id, key] of [['btnStep', 'L'], ['btnNext', 'N']]) $(id).dataset.tip = preparationOnly ? `Go through the preparation${again} step by step (key ${key})` : `Go through the test${again} step by step (key ${key})`;
+  const part = (kind, text) => Object.assign(document.createElement('span'), { className: kind, textContent: text });
+  const going = ['paused', 'running'].includes(state.status);
+  // what comes next is what the button pressed last would do: the whole line, or one action
+  const line = state.status === 'paused' && state.by !== 'action' && state.step && (state.step.title || (state.step.code && Object.assign(document.createElement('code'), { textContent: state.step.code })));
+  // a helper function of the tests, that may do many things, or a call of Playwright itself
+  const called = state.status === 'paused' && state.step && (line ? state.step.lineCalls : state.step.callsNow);
+  const isHelper = called && called.by !== 'Playwright';
+  const by = called ? [Object.assign(part(isHelper ? 'by helper' : 'by', isHelper ? 'Helper' : 'Playwright'), { title: `${called.by}: ${called.code}` })] : [];
+  // how much of it comes first: the end of a long line is cut off
+  const much = state.status === 'paused' && own ? `${line ? (state.step.begun ? 'the rest' : 'all') : 'one action'} of line ${own.line} ` : '';
+  const now = (state.text ?? '').replace(/^Preparing: /, '').replace(/^The test /, 'It ');
+  const first = ready ? [Object.assign(document.createElement('b'), { textContent: 'Ready, waiting for you.' })] : going ? [part('n', state.count)] : [];
+  if (isByHand()) first.unshift(part('which', 'Preparation'));
+  else if (several() && !state.cancelled) first.unshift(part('which', `Test ${series.at + 1} of ${series.tests.length}`));
+  if (pending) {
+    const tests = `${chosen.length} test${chosen.length === 1 ? '' : 's'}`;
+    const what = preparationOnly ? 'The preparation is ticked.' : !count ? 'Nothing is ticked.' : byHand.checked ? `The preparation and ${tests} are ticked.` : `${tests} ${count === 1 ? 'is' : 'are'} ticked.`;
+    $('text').replaceChildren(Object.assign(document.createElement('b'), { textContent: what }), part('of', !count ? 'Tick the tests to run.' : count > 1 ? 'Play runs them all, from start to end.' : 'Play runs it from start to end. Or go step by step.'));
+  } else if (opening) $('text').replaceChildren(part('by preparing', state.onward ? 'WAIT - A FEW SECONDS…' : 'WAIT - PREPARING…'), now);
+  else if (state.cancelled) $('text').replaceChildren(state.text, ...(ended ? [part('of', several() ? 'Play prepares them again and then runs them. Or choose other tests.' : 'Play prepares it again and then runs it. Or choose another test.')] : []));
+  else if (ready && several()) $('text').replaceChildren(first.at(-1), part('of', `Play runs these ${series.tests.length} tests, from start to end.`));
+  else $('text').replaceChildren(...first, state.next ? `Next: ${much}` : '', ...by, line || (state.text ?? ''));
+  $('text').className = pending || state.status !== 'paused' ? '' : state.by === 'action' ? 'action' : 'line';
+  const besides = line ? '' : state.step?.title || (own && !much ? `line ${own.line}` : '');
+  if (going && besides && !pending) $('text').append(part('of', besides));
+  document.body.classList.toggle('opening', state.cancelled || (opening && !prepares));
+  document.body.classList.toggle('preparing', opening);
+  if (state.status === 'over' && !pending) $('text').append(part('of', `What ${several() ? 'they' : 'it'} made stays until you start ${several() ? 'them' : 'it'} again or open another test.`));
+  if (between && !pending) $('text').append(part('of', 'Play goes on with the next one.'));
+  $('text').title = $('text').textContent;
+  $('btnTest').firstElementChild.textContent = state.test ? short(state.test.title) : 'Find a test';
+  $('btnTest').title = state.test ? `${state.test.title}\n${state.test.file}:${state.test.line}` : '';
+  document.title = state.test ? `${short(state.test.title)} · step through` : 'Step through a test';
+  $('error').firstElementChild.textContent = state.error ?? '';
+  const all = areOver();
+  const result = opening ? 'preparing' : all ? (series.tests.some((t) => t.result === 'failed') ? 'failed' : series.tests.every((t) => t.result) ? 'passed' : '') : state.result || '';
+  // of several tests each has its sign in the list: a card for each would push the list down and up again
+  $('result').hidden = !all && (!result || !(opening ? !series.at && !state.onward : !several()));
+  const words = all ? howAllEnded() : '';
+  if ($('result').className !== result || $('result').dataset.words !== words) {
+    Object.assign($('result'), { className: result }).dataset.words = words;
+    $('result').firstElementChild.innerHTML = all ? RESULTS[result]?.replace(/\w+$/, words) ?? words : RESULTS[result] ?? '';
+  }
+  if ($('foldLeft').dataset.is !== result) {
+    $('foldLeft').dataset.is = result;
+    $('foldLeft').className = `fold ${result}`;
+    $('foldLeft').firstElementChild.innerHTML = result === 'preparing' ? '<b class="turning"></b>' : SIGNS[result] ?? '';
+  }
+  const about = $('result').children[1];
+  about.hidden = !opening;
+  if (opening) {
+    const [, name, why, step, then] = about.children;
+    name.textContent = `Getting ${several() ? `${series.tests.length} tests` : `“${short(state.test.title)}”`} ready${state.again ? ' again' : ''}${several() ? ', once for all of them' : ''}.`;
+    why.textContent = isByHand() && /apps-agora-/.test(state.test.file) ? needs('') : several() ? needs(state.test.file).replace(' for it,', ',').replace(/^Its/, 'Their') : needs(state.test.file);
+    step.textContent = `Now: ${now.replace(/^It /, 'it ')}`;
+    then.firstElementChild.textContent = isByHand() ? (state.toItsEnd ? 'Then the preparation runs.' : 'Then it waits for you, at the first line of the preparation.') : state.toItsEnd ? `Then the ${several() ? 'first ' : ''}test runs.` : 'Then it waits for you.';
+    tellTime();
+  }
+  // one of several has its error beside its name in the list
+  const error = several() ? '' : state.error;
+  $('result').lastElementChild.replaceChildren(...errorParts(error));
+  $('result').lastElementChild.hidden = !error;
+  showTests();
+  showShots();
+  look(view);
+  if (moved) { hide('outline', 'camera', 'shown', 'label', 'options'); chain = []; typing = false; }
+}
+
+// a tooltip has said its word once the button is pressed: it would cover the page it is about
+addEventListener('click', (e) => e.target.closest('[data-tip]')?.classList.add('used'));
+// not on "mouseleave": a button that is switched off under the mouse says that too
+addEventListener('mousemove', (e) => document.querySelectorAll('.used').forEach((button) => button.contains(e.target) || button.classList.remove('used')));
+/** What is ticked is not what is open: the buttons go to that, and it takes the place of the open one. */
+const isPending = () => !selection().asOpened && !BUSY.has(state.status);
+const start = (order) => { const { tests, byHand } = selection(); openTests(tests, { order, byHand }); };
+$('btnRun').onclick = () => (isPending() ? start('run') : send({ t: state.status === 'running' ? 'pause' : 'run' }));
+function stepOn(button, order) {
+  if (isPending()) start(order);
+  else if (state.status === 'paused') send({ t: order });
+  else if (state.status === 'ended') send({ t: 'restart' });
+  // one press too many at the end of the test must not take away what it made
+  else ask(button, 'Go through this test again?\nWhat it made is cleared away, and it waits for you at its first line.', () => send({ t: 'restart' }));
+}
+$('btnNext').onclick = () => stepOn($('btnNext'), 'next');
+$('btnStep').onclick = () => stepOn($('btnStep'), 'step');
+$('btnStop').onclick = () => {
+  const [these, they, them] = several() ? [`these ${series.tests.length} tests`, 'they', 'them'] : ['this test', 'it', 'it'];
+  ask($('btnStop'), series.preparation.now ? 'Stop the preparation?\nThe test does not start. You can then choose another one, or press Play to prepare this one again and run it.'
+    : `Stop ${these}?\nWhat ${they} made is cleared away, and nothing runs any more. Play then prepares ${them} again from the beginning.`, () => send({ t: 'cancel' }));
+};
+/** Yes or no, below the button it is about. */
+function ask(button, question, yes) {
+  if (!$('stopIt').hidden) return hide('stopIt'); // a double click does nothing
+  $('stopSays').textContent = question;
+  $('stopIt').style.left = `${button.offsetLeft}px`;
+  $('stopIt').dataset.preparation = series.preparation.now;
+  $('stopIt').hidden = false;
+  $('btnStopYes').onclick = () => { hide('stopIt'); yes(); };
+  $('btnStopNo').focus();
+}
+$('btnStopNo').onclick = () => hide('stopIt');
+for (const choice of speeds) choice.onclick = () => { slow = Number(choice.value) || slow; send({ t: 'pace', ms: Number(choice.value) }); };
+$('btnShot').onclick = () => { send({ t: 'shot', name: 'screen', what: 'Whole screen' }); };
+$('btnWholeFile').onclick = () => openTests(listed);
+$('btnTest').onclick = () => ($('picker').hidden ? openPicker() : closePicker());
+$('tabApp').onclick = () => look('app');
+$('tabCode').onclick = () => look('code');
+
+// The other pages, beside dp-dev-tests on the development server: the Agora's page of every state of the Canvas (there for
+// development only, feels-just-right/page.dev.tsx), and Argus. A link while its app runs; greyed out while that is stopped.
+const beside = (name, port) => (location.hostname.startsWith('dp-dev-tests.') ? location.origin.replace('dp-dev-tests.', `${name}.`) : `http://${location.hostname}:${port}`);
+const LINKS = {
+  argus: { el: $('lnkArgus'), href: beside('dp-dev-argus', 8046), tip: "DataPallas's code quality reports and API contracts (opens in a new tab)" },
+  agora: { el: $('lnkStates'), href: `${beside('dp-dev-8440', 8440)}/explore-data/feels-just-right`, tip: "Every state of the Canvas's widgets and panels, on one page (opens in a new tab)" },
+};
+function showLinks(runs) {
+  for (const [app, { el, href, tip }] of Object.entries(LINKS)) {
+    el.querySelector('.off').hidden = runs[app];
+    if (runs[app]) el.href = href;
+    else el.removeAttribute('href');
+    const name = el.querySelector('span').textContent.replace(/\s+/g, ' ').trim();
+    el.dataset.tip = el.ariaLabel = runs[app] ? `${name.replace(' (Stopped)', '')}: ${tip}` : name;
+  }
+}
+showLinks({ argus: true, agora: true }); // until the server has looked
+addEventListener('focus', () => send({ t: 'links' })); // one may have been stopped or started meanwhile
+/** What the panels need at each side. They never move: the app and the code take the room between them. Folded away, only their edge stays. */
+const TOP = 52, EDGE = 22;
+/** How wide the panels of each side are: as the person dragged them, in this browser. */
+const widths = { Left: Number(localStorage.getItem('wideLeft')) || 236, Right: Number(localStorage.getItem('wideRight')) || 236 };
+const isFolded = (side) => document.body.classList.contains(`no${side}`);
+/** Never so wide that the app has less than half of the window. */
+const widthAt = (side) => Math.max(180, Math.min(widths[side], innerWidth / (isFolded('Left') || isFolded('Right') ? 2 : 4) - 24));
+const roomAt = (side) => (isFolded(side) ? EDGE : widthAt(side) + 24);
+/** `sides`: true for the ones to fold away. Remembered, as this browser's own. */
+function fold(sides) {
+  for (const [side, away] of Object.entries(sides)) {
+    document.body.classList.toggle(`no${side}`, away);
+    localStorage.setItem(`no${side}`, away ? 'yes' : '');
+    const what = side === 'Left' ? 'the result and the tests' : 'the screenshots and the speed';
+    $(`fold${side}`).dataset.tip = $(`fold${side}`).ariaLabel = `${away ? 'Show' : 'Hide'} ${what} (key H: both sides)${away ? '' : '. Drag this edge to make them wider'}`;
+  }
+  giveRoom();
+}
+function giveRoom() {
+  for (const side of ['Left', 'Right']) document.body.style.setProperty(`--${side.toLowerCase()}`, `${widthAt(side)}px`);
+  main.style.margin = `0 ${roomAt('Right')}px 0 ${roomAt('Left')}px`;
+  fit();
+}
+addEventListener('resize', giveRoom);
+for (const side of ['Left', 'Right']) {
+  const edge = $(`fold${side}`);
+  let from = null, dragged = false;
+  edge.onpointerdown = (e) => {
+    if (e.button || isFolded(side)) return;
+    from = { x: e.clientX, width: widthAt(side) };
+    dragged = false;
+    edge.setPointerCapture(e.pointerId);
+  };
+  edge.onpointermove = (e) => {
+    const by = from && (e.clientX - from.x) * (side === 'Left' ? 1 : -1);
+    if (!from || (!dragged && Math.abs(by) < 4)) return; // a hand that clicks moves a little
+    dragged = true;
+    document.body.classList.add('dragged');
+    widths[side] = Math.round(from.width + by);
+    giveRoom();
+  };
+  edge.onpointerup = edge.onpointercancel = () => {
+    if (dragged) localStorage.setItem(`wide${side}`, (widths[side] = Math.round(widthAt(side))));
+    document.body.classList.remove('dragged');
+    from = null;
+  };
+  edge.onclick = (e) => {
+    if (!dragged) fold({ [side]: !isFolded(side) });
+    dragged = false;
+    if (e.detail) edge.blur(); // clicked: no frame around it at the next key
+  };
+}
+const foldBoth = () => { const away = !(isFolded('Left') && isFolded('Right')); fold({ Left: away, Right: away }); };
+/** One panel right below the other: what is left above the links is for the tests, whose list scrolls. */
+const GAP = 6;
+function placeAside() {
+  $('error').hidden = !state.error || state.result === 'failed'; // that one is in its card
+  // what is free beside the app, at each side
+  const left = stage.hidden || isFolded('Left') ? roomAt('Left') : stage.offsetLeft;
+  const right = stage.hidden || isFolded('Right') ? roomAt('Right') : innerWidth - stage.offsetLeft - stage.offsetWidth;
+  const wide = (side, room) => `${Math.max(widthAt(side), Math.min(room - 24, 480))}px`;
+  if (!isFolded('Left')) $('foldLeft').style.left = `${left - 12}px`;
+  if (!isFolded('Right')) $('foldRight').style.right = `${right - 12}px`;
+  $('shots').hidden = !state.test;
+  $('shots').style.width = wide('Right', right);
+
+  const bottom = innerHeight - $('links').offsetTop + GAP;
+  const room = innerHeight - TOP - bottom;
+  const error = state.error && !several() && !isOpening();
+  $('result').style.cssText = `top: ${TOP}px; max-height: ${error && rows.length && room > 400 ? room - 200 : room}px; ${error ? `width: ${wide('Left', left)}` : ''}`;
+  const below = TOP + ($('result').hidden ? 0 : $('result').offsetHeight + GAP);
+  const rest = innerHeight - below - bottom;
+  $('tests').style.cssText = `top: ${below}px; max-height: ${rest}px; ${rest < 150 ? 'visibility: hidden' : ''}`;
+}
+
+/** The app or the code: the toolbar is the same for both. */
+let scrolled = 0;
+function look(at) {
+  if (at !== view) {
+    if (view === 'app') scrolled = main.scrollTop;
+    hide('outline', 'camera', 'shown', 'label', 'options');
+    history.replaceState(null, '', location.pathname + location.search + (at === 'code' ? '#code' : ''));
+  }
+  const back = at === 'app' && view === 'code';
+  view = at;
+  stage.hidden = !state.test || view !== 'app';
+  $('source').hidden = !state.test || view !== 'code';
+  $('tabApp').ariaSelected = String(view === 'app');
+  $('tabCode').ariaSelected = String(view === 'code');
+  if (back) main.scrollTop = scrolled;
+  placeAside();
+  if (view === 'code') showCode();
+}
+
+// ── Finding a test ───────────────────────────────────────────────────────────
+/** `all`: every test, in the order of the grouping; `byMenu`: as they come, in the order of the menus. `offered`: the ones that fit what the address asked for, shown until the person looks for something. */
+let all = null, byMenu = [], offered = null, listed = [], pick = 0;
+/** How the tests are grouped: by the `folder` of their file, or by the `area` of the app's menu they are about. */
+let groupBy = localStorage.getItem('groupBy') === 'area' ? 'area' : 'folder';
+/** Where to look: an app, a group in it, a test file in that; or everywhere. */
+let where = [];
+const nameOf = (file) => file.replace('.spec.ts', '');
+const placeOf = (t) => [t.app, t[groupBy], nameOf(t.file)];
+const inOrder = (tests) => (groupBy === 'area' ? tests : [...tests].sort((a, b) => nameOf(a.path).localeCompare(nameOf(b.path)) || a.line - b.line));
+const isIn = (t) => where.every((part, index) => placeOf(t)[index] === part);
+const isOpen = (t) => t.title === state.test?.title && t.path === state.test?.path && t.suite === state.test?.suite;
+
+function offer({ tests, wanted: text, open }) {
+  offered = text && tests.length ? tests : null;
+  openPicker(open ? `“${short(open)}” is open now, in another tab. Opening a test here ends it there.`
+    : !text ? '' : tests.length ? `${tests.length} tests fit “${text}”` : `No test fits “${text}”`);
+}
+function openPicker(says = '') {
+  $('pickerSays').textContent = says;
+  $('pickerSays').hidden = !says;
+  $('picker').classList.toggle('alone', !state.test);
+  $('txtFind').value = '';
+  where = offered || !state.test ? [] : placeOf(state.test);
+  closeWhere();
+  $('picker').hidden = false;
+  $('btnTest').ariaExpanded = 'true';
+  fillPicker(true);
+  send({ t: 'list' });
+  $('txtFind').focus();
+}
+function closePicker() {
+  if (!state.test) return; // nothing is open: there is nothing behind it
+  hide('picker');
+  offered = null;
+  $('btnTest').ariaExpanded = 'false';
+}
+function fillPicker(fromTheOpenOne) {
+  if ($('picker').hidden) return;
+  $('btnWhere').firstElementChild.textContent = where.join(' › ') || (all ? `All tests (${all.length})` : 'All tests');
+  $('btnWhere').title = $('btnWhere').textContent;
+  const text = $('txtFind').value.trim().toLowerCase();
+  const words = text.split(/\s+/).filter(Boolean);
+  listed = offered && !text && !where.length ? offered
+    : (all ?? []).filter((t) => isIn(t) && words.every((w) => `${t.title} ${t.file}`.toLowerCase().includes(w)));
+  // "D1" is a test's own number before it is a part of "D10"
+  const exact = (t) => words.length && words.every((w) => ` ${t.title.toLowerCase().replace(/[^\p{L}\p{N}-]+/gu, ' ')} `.includes(` ${w} `));
+  if (words.length) listed = [...listed.filter(exact), ...listed.filter((t) => !exact(t))];
+  const ofFile = where.length === 3 && !text ? listed : [];
+  $('btnWholeFile').hidden = ofFile.length < 2;
+  $('btnWholeFile').children[1].textContent = `All ${ofFile.length} tests of this file`;
+  const twins = new Set(listed.filter((t, index) => listed.findIndex((other) => other.path === t.path && other.title === t.title) !== index).map((t) => t.title));
+  pick = fromTheOpenOne === true || !words.length ? Math.max(0, listed.findIndex(isOpen)) : 0;
+  $('lstTests').replaceChildren(...listed.map((t, index) => {
+    const li = Object.assign(document.createElement('li'), { title: t.title, className: isOpen(t) ? 'open' : '' });
+    li.append(twins.has(t.title) ? `${t.suite}: ${t.title}` : short(t.title));
+    const beside = [isOpen(t) ? 'open now' : '', where.length === 3 ? '' : placeOf(t).join(' › ')].filter(Boolean).join(' · ');
+    if (beside) li.append(Object.assign(document.createElement('small'), { textContent: beside }));
+    li.onmousemove = () => pick !== index && moveTo(index, false);
+    li.onclick = () => openTest(t);
+    return li;
+  }));
+  if (!listed.length) $('lstTests').append(all ? 'No test fits.' : 'Looking for the tests…');
+  moveTo(pick);
+}
+function moveTo(index, scroll = true) {
+  pick = Math.max(0, Math.min(listed.length - 1, index));
+  if (!listed.length) return;
+  const items = $('lstTests').children;
+  for (let i = 0; i < items.length; i++) items[i].classList.toggle('at', i === pick);
+  if (scroll) items[pick].scrollIntoView({ block: 'nearest' });
+}
+const openTest = (t) => openTests([t]);
+/** One test, or several of a file: they are prepared at once, if they are not yet. Then they wait for the person, or do what the `order` was. */
+function openTests(tests, { order, byHand = false } = {}) {
+  const [{ title, file }] = tests;
+  Object.assign(wanted, { test: tests.length > 1 ? '' : title, file });
+  history.replaceState(null, '', `/?${wanted.test ? `test=${encodeURIComponent(title)}&` : ''}file=${encodeURIComponent(file)}${location.hash}`);
+  hide('picker');
+  offered = null;
+  send({ t: 'choose', tests: tests.map((t) => ({ title: t.title, file: t.file, suite: t.suite })), order, byHand });
+}
+
+// ── The tests of the file, to run several together ───────────────────────────
+const SIGNS = {
+  passed: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M7.6 12.4l3 3 5.8-6.4"/></svg>',
+  failed: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8"/></svg>',
+  skipped: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M8 12h8"/></svg>',
+  here: '<svg viewBox="0 0 24 24"><path d="M8 5.5l10 6.5-10 6.5z" fill="currentColor"/></svg>',
+};
+const SAYS = { passed: 'Passed', failed: 'Failed', skipped: 'Skipped', here: 'You are here', running: 'Running', preparing: 'Being prepared', waits: 'Not run yet' };
+const isThe = (a, b) => a.title === b.title && a.path === b.path && a.suite === b.suite;
+const keyOf = (t) => `${t.suite}\n${t.title}`;
+/** `rows`: the tests in the list, and which ones are ticked in it. `drawnFor`: the file, and the series, the ticks were set for. */
+let rows = [], ticked = new Set(), drawnFor = '', stoodAt = '';
+/** The tick of the preparation. It goes by itself before any test; ticked alone, the person goes through it. */
+const byHand = $('preparation').querySelector('input');
+byHand.onchange = () => show(state);
+/** What is ticked, `count` of it with the preparation, and whether that is what is open. */
+function selection() {
+  const tests = rows.filter(({ t }) => ticked.has(keyOf(t))).map(({ t }) => t);
+  const alone = byHand.checked && !tests.length;
+  const asOpened = !rows.length || (series.preparation.byHand ? alone : !byHand.checked && tests.length === series.tests.length && series.tests.every((t) => ticked.has(keyOf(t))));
+  return { tests: alone ? series.tests.slice(0, 1) : tests, count: tests.length + byHand.checked, asOpened, byHand: alone };
+}
+
+const seriesAt = (t) => series.tests.findIndex((one) => isThe(one, t));
+const ranBefore = (t) => series.before.find((one) => isThe(one, t));
+function signOf(t) {
+  const index = seriesAt(t);
+  if (index < 0) return ranBefore(t)?.result ?? '';
+  const { result } = series.tests[index];
+  if (result) return result;
+  if (index !== series.at || series.preparation.now) return 'waits';
+  return signNow();
+}
+const signNow = () => ({ leaving: 'preparing', starting: 'preparing', running: 'running', pausing: 'running', paused: 'here' })[state.status] ?? 'waits';
+function sign(el, kind) {
+  if (el.className === `sign ${kind}`) return;
+  el.className = `sign ${kind}`;
+  el.innerHTML = SIGNS[kind] ?? '';
+  el.title = SAYS[kind] ?? '';
+}
+
+/** The tests of the file that is open. The ones that were opened are ticked, until the person ticks others. */
+function drawRows() {
+  const path = series.tests[0]?.path;
+  const tests = (all ?? []).filter((t) => t.path === path).sort((a, b) => a.line - b.line);
+  if (!tests.length) return void ([rows, drawnFor] = [[], '']);
+  const now = [path, ...tests.map((t) => `${keyOf(t)}\n${short(t.title)}`)].join('\n');
+  const { byHand: through } = series.preparation;
+  const opened = [path, state.execution, through, ...series.tests.map(keyOf)].join('\n');
+  if (drawnFor !== opened) {
+    drawnFor = opened;
+    ticked = new Set((through ? [] : series.tests).map(keyOf));
+    byHand.checked = through;
+    stoodAt = '';
+    if (rows.key === now) rows.forEach(({ box, t }) => (box.checked = ticked.has(keyOf(t))));
+    rows.forEach((row) => { row.error?.remove(); row.error = null; });
+  }
+  if (rows.key !== now) {
+    const twins = new Set(tests.filter((t, index) => tests.findIndex((other) => other.title === t.title) !== index).map((t) => t.title));
+    rows = tests.map((t, index) => {
+      const li = Object.assign(document.createElement('li'), { title: t.title });
+      const label = document.createElement('label');
+      const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: ticked.has(keyOf(t)) });
+      box.onchange = () => { ticked[box.checked ? 'add' : 'delete'](keyOf(t)); show(state); };
+      label.append(box, Object.assign(document.createElement('span'), { textContent: `${index + 1}. ${twins.has(t.title) ? `${t.suite}: ${t.title}` : short(t.title)}` }));
+      const sign = Object.assign(document.createElement('i'), { className: 'sign' });
+      li.append(label, sign);
+      return { t, li, box, sign, error: null };
+    });
+    rows.key = now;
+    $('lstFile').replaceChildren($('preparation'), ...rows.map(({ li }) => li));
+    $('lstFile').scrollTop = 0;
+  }
+}
+
+function showTests() {
+  drawRows();
+  $('tests').hidden = !rows.length;
+  if (!rows.length) return;
+  // while several tests run, others cannot join them
+  const goes = several() && ['running', 'pausing'].includes(state.status);
+  const prepares = series.preparation.now && state.status !== 'ended';
+  sign($('preparation').querySelector('.sign'), series.preparation.result || signNow());
+  $('preparation').classList.toggle('now', prepares);
+  byHand.disabled = goes;
+  for (const row of rows) {
+    sign(row.sign, signOf(row.t));
+    row.box.disabled = goes;
+    const index = seriesAt(row.t);
+    row.li.classList.toggle('now', index >= 0 && index === series.at && !prepares);
+    // the error of a single one is in its card
+    showError(row, index < 0 ? ranBefore(row.t) : several() ? series.tests[index] : null, index);
+  }
+  const some = rows.filter(({ t }) => ticked.has(keyOf(t))).length;
+  $('testsTitle').textContent = nameOf(rows[0].t.file);
+  const every = $('every').firstElementChild;
+  every.checked = some === rows.length;
+  every.indeterminate = some > 0 && some < rows.length;
+  every.disabled = goes;
+  $('every').querySelector('b').textContent = rows.length === 1 ? 'The only test of this file' : `All ${rows.length} tests`;
+  const failed = areOver() ? series.tests.filter((t) => t.result === 'failed') : [];
+  $('btnFailed').hidden = !failed.length || (some === failed.length && !byHand.checked);
+  $('btnFailed').textContent = `Only failed (${failed.length})`;
+  placeAside();
+  const stands = `${prepares} ${series.at} ${state.status} ${!!state.error}`;
+  if (stoodAt !== stands) {
+    stoodAt = stands;
+    const li = prepares ? $('preparation') : rows.find((row) => row.li.className === 'now')?.li, list = $('lstFile');
+    const needed = li && li.offsetTop + Math.min(li.offsetHeight, list.clientHeight) - list.clientHeight; // to see all of it
+    if (li) list.scrollTop = needed <= 0 ? 0 : Math.max(Math.min(list.scrollTop, li.offsetTop), needed);
+  }
+}
+
+/** The error of a test, folded under its name; the one of the test the person stands at is open until they go on. */
+function showError(row, tried, index) {
+  const error = tried?.error;
+  const stands = index === series.at && ['between', 'over'].includes(state.status);
+  if (!error) { row.error?.remove(); row.error = null; return; }
+  if (!row.error) {
+    row.error = document.createElement('details');
+    row.error.append(Object.assign(document.createElement('summary'), { textContent: 'Error' }), document.createElement('pre'));
+    row.error.firstElementChild.onclick = () => (row.error.byHand = true);
+    row.li.append(row.error);
+  }
+  if (stands !== !!row.error.stood && !row.error.byHand) row.error.open = stands;
+  row.error.stood = stands;
+  row.error.firstElementChild.textContent = tried.result === 'skipped' ? 'Why' : 'Error';
+  if (row.error.said !== error) row.error.lastElementChild.replaceChildren(...errorParts((row.error.said = error)));
+}
+
+$('every').firstElementChild.onchange = (e) => {
+  ticked = new Set(e.target.checked ? rows.map(({ t }) => keyOf(t)) : []);
+  tickRows();
+};
+$('btnFailed').onclick = () => {
+  ticked = new Set(series.tests.filter((t) => t.result === 'failed').map(keyOf));
+  byHand.checked = false;
+  tickRows();
+};
+function tickRows() {
+  rows.forEach(({ box, t }) => (box.checked = ticked.has(keyOf(t))));
+  show(state);
+}
+/** The apps side by side, each with its groups and their test files; any of them can be chosen. */
+function openWhere() {
+  const count = (path) => all.filter((t) => path.every((part, index) => placeOf(t)[index] === part)).length;
+  const below = (path) => [...new Set(all.filter((t) => path.every((part, index) => placeOf(t)[index] === part)).map((t) => placeOf(t)[path.length]))];
+  const row = (path) => {
+    const button = Object.assign(document.createElement('button'), { className: ['every', 'app', 'group', 'file'][path.length], role: 'option', ariaSelected: String(path.join() === where.join()) });
+    button.append(path.at(-1) ?? 'All tests', Object.assign(document.createElement('small'), { textContent: count(path) }));
+    button.onclick = () => { where = path; closeWhere(); offered = null; fillPicker(true); $('txtFind').focus(); };
+    return button;
+  };
+  const branch = (path) => [row(path), ...(path.length < 3 ? below(path).flatMap((part) => branch([...path, part])) : [])];
+  $('rows').replaceChildren(row([]), ...below([]).map((app) => {
+    const column = document.createElement('div');
+    column.append(...branch([app]));
+    return column;
+  }));
+  $('lstWhere').hidden = false;
+  $('btnWhere').ariaExpanded = 'true';
+  const chosen = $('lstWhere').querySelector('[aria-selected=true]');
+  chosen.focus({ preventScroll: true });
+  chosen.scrollIntoView({ block: 'nearest' });
+}
+for (const choice of document.querySelectorAll('#groupBy input')) {
+  choice.checked = choice.value === groupBy;
+  choice.onchange = () => {
+    const open = all.find(isIn);
+    groupBy = choice.value;
+    localStorage.setItem('groupBy', groupBy);
+    where = where.length === 3 ? placeOf(open) : where.slice(0, 1); // the other groups have no such one
+    all = inOrder(byMenu);
+    fillPicker();
+    openWhere();
+    choice.focus();
+  };
+}
+function closeWhere() {
+  hide('lstWhere');
+  $('btnWhere').ariaExpanded = 'false';
+}
+$('btnWhere').onclick = () => ($('lstWhere').hidden && all ? openWhere() : closeWhere());
+$('txtFind').oninput = fillPicker;
+$('txtFind').onfocus = closeWhere;
+$('picker').onkeydown = (e) => {
+  const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10 }[e.key];
+  if (!$('lstWhere').hidden) {
+    const rows = [...$('lstWhere').querySelectorAll('button')];
+    if (step && e.target.type !== 'radio') { e.preventDefault(); rows[Math.max(0, Math.min(rows.length - 1, rows.indexOf(document.activeElement) + step))].focus(); }
+    if (e.key === 'Escape') { closeWhere(); $('btnWhere').focus(); }
+    return;
+  }
+  if (e.key === 'Escape') closePicker();
+  else if (e.target.id !== 'txtFind') return;
+  else if (step) { e.preventDefault(); moveTo(pick + step); } else if (e.key === 'Enter' && listed[pick]) openTest(listed[pick]);
+};
+addEventListener('mousedown', (e) => {
+  if (!$('picker').hidden && !e.target.closest('#picker, #btnTest, #tests')) closePicker();
+  if (!$('lstWhere').hidden && !e.target.closest('#lstWhere, #btnWhere')) closeWhere();
+  if (!e.target.closest('#stopIt, #btnStop, #btnStep, #btnNext')) hide('stopIt');
+});
+
+// ── The code ─────────────────────────────────────────────────────────────────
+/** `files`: what has been fetched for this test. `kept`: the file the person chose to follow instead of the test's own. */
+const files = new Map();
+let kept = '', drawn = null;
+
+function showCode() {
+  if (view !== 'code' || !state.test) return;
+  const step = state.step?.places?.length ? state.step : null;
+  const places = step?.places ?? [{ file: state.test.path, line: 0 }];
+  const own = step?.own ?? 0;
+  const followed = kept ? places.findLastIndex((p) => p.file === kept) : -1;
+  const at = followed < 0 ? own : followed;
+  $('places').replaceChildren(...places.flatMap((p, index) => {
+    const button = Object.assign(document.createElement('button'), { title: p.file, textContent: `${p.file.split(/[\\/]/).pop()}${p.line ? `:${p.line}` : ''}` });
+    button.setAttribute('aria-current', String(index === at));
+    button.onclick = () => { kept = index === own ? '' : p.file; showCode(); };
+    return index ? ['›', button] : [button];
+  }));
+  const { file, line, to = line } = places[at];
+  const code = files.get(file);
+  if (!code) {
+    if (!files.has(file)) send({ t: 'code', file });
+    return files.set(file, null);
+  }
+  // the test alone, unless it is at a helper written elsewhere in the same file
+  const only = code.test && (!line || (line >= code.test.from && line <= code.test.to)) ? code.test : { from: 1, to: code.lines.length };
+  const box = $('lines');
+  if (drawn?.code !== code || drawn.from !== only.from) {
+    drawn = { code, from: only.from };
+    box.innerHTML = code.lines.slice(only.from - 1, only.to).map((html, index) => `<div data-n="${only.from + index}"><span>${html || ' '}</span></div>`).join('');
+    box.scrollTop = 0;
+  }
+  const moved = drawn.line !== line || drawn.count !== state.count;
+  Object.assign(drawn, { line, count: state.count });
+  box.querySelectorAll('.now, .part').forEach((el) => (el.className = ''));
+  if (!line) return;
+  const row = (n) => box.children[n - only.from];
+  for (let n = line; n <= to; n++) row(n).className = n === line ? 'now' : 'part';
+  box.classList.toggle('done', ['over', 'between', 'ended'].includes(state.status));
+  row(line).dataset.word = state.next ? 'next' : { running: 'running', pausing: 'running' }[state.status] ?? 'last';
+  if (!moved) return; // the person may be reading elsewhere in it
+  const top = row(line).offsetTop - box.offsetTop, height = row(to).offsetTop + row(to).offsetHeight - row(line).offsetTop;
+  box.scrollTop = top - Math.max(box.clientHeight * 0.12, (box.clientHeight - height) / 2);
+}
+
+// ── The picture ──────────────────────────────────────────────────────────────
+/** The newest picture. `width`, `height`: how large the tested page is, in its own pixels. */
+let newest = { image: null, width: 1400, height: 1000 };
+let came = 0, drawnLast = 0;
+async function draw(blob) {
+  const mine = ++came;
+  // it has more pixels than the page, as this screen may have: how many is said where a JPEG says its dots per inch
+  const [image, head] = await Promise.all([createImageBitmap(blob), blob.slice(13, 16).arrayBuffer()]);
+  const density = new Uint8Array(head)[0] === 1 ? new DataView(head).getUint16(1) / 96 : 1;
+  if (mine < drawnLast) return image.close(); // a newer one was ready first
+  drawnLast = mine;
+  const { width, height } = newest;
+  newest.image?.close();
+  newest = { image, width: image.width / density, height: image.height / density };
+  if (newest.width !== width || newest.height !== height) fit();
+  paint();
+  if (state.status === 'starting' && !prepares) {
+    prepares = true;
+    show(state);
+  }
+}
+/** Drawn in the very pixels of this screen: made smaller once, and well, its letters stay sharp. */
+function paint() {
+  if (!newest.image) return;
+  const on = picture.getContext('2d');
+  on.imageSmoothingQuality = 'high';
+  on.drawImage(newest.image, 0, 0, picture.width, picture.height);
+}
+new ResizeObserver(([{ devicePixelContentBoxSize: [size] }]) => {
+  if (picture.width === size.inlineSize && picture.height === size.blockSize) return;
+  Object.assign(picture, { width: size.inlineSize, height: size.blockSize });
+  paint();
+}).observe(picture, { box: 'device-pixel-content-box' });
+/**
+ * The whole screen at once, never larger than it is; a window the test made very tall keeps its width and scrolls. With a
+ * side folded away it takes all the width there is: that is what the person folds it for. It then scrolls when it is taller.
+ */
+function fit() {
+  const { width, height } = newest;
+  const wide = Math.max(main.clientWidth - 2, 200) / width;
+  scale = isFolded('Left') || isFolded('Right') ? Math.min(1.6, wide) : Math.min(1, wide, height > 1.5 * width ? 1 : main.clientHeight / height);
+  picture.style.width = `${width * scale}px`;
+  picture.style.height = `${height * scale}px`;
+  placeAside();
+}
+new ResizeObserver(fit).observe(main);
+fold({ Left: !!localStorage.getItem('noLeft'), Right: !!localStorage.getItem('noRight') });
+
+function place(el, r) {
+  Object.assign(el.style, { left: `${r.x * scale}px`, top: `${r.y * scale}px`, width: `${r.w * scale}px`, height: `${r.h * scale}px` });
+  el.hidden = false;
+}
+
+function showNext({ rect, round }) {
+  const shown = $('shown'), label = $('label');
+  shown.classList.toggle('round', !!round);
+  place(shown, rect);
+  label.textContent = state.text;
+  label.hidden = false;
+  const below = (rect.y + rect.h) * scale + 8;
+  label.style.left = `${Math.max(4, Math.min(rect.x * scale, picture.clientWidth - label.offsetWidth - 4))}px`;
+  label.style.top = `${below + label.offsetHeight > picture.clientHeight ? Math.max(4, rect.y * scale - label.offsetHeight - 8) : below}px`;
+  shown.scrollIntoView({ block: 'nearest' });
+}
+
+// ── The camera beside an element ─────────────────────────────────────────────
+// It comes and goes like a tooltip: when the mouse has rested on an element, for a moment, and again when it rests anew.
+const RESTED_MS = 500, SHOWN_MS = 5000;
+let chain = [], level = 0, mouse = null, rest, sent = 0, gone;
+const at = (e) => { const box = picture.getBoundingClientRect(); return { x: Math.round((e.clientX - box.left) / scale), y: Math.round((e.clientY - box.top) / scale) }; };
+const modifiers = (e) => (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.shiftKey ? 8 : 0);
+
+picture.onmousemove = (e) => {
+  if (!still()) return;
+  mouse = at(e);
+  if (performance.now() - sent > 30) { sent = performance.now(); send({ t: 'mouse', kind: 'move', ...mouse, buttons: e.buttons, modifiers: modifiers(e) }); }
+  clearTimeout(rest);
+  if (!camera.hidden && !isOn(chain[level].rect, mouse) && !nearCamera(mouse)) hideCamera();
+  if (!e.buttons) rest = setTimeout(() => { send({ t: 'mouse', kind: 'move', ...mouse }); send({ t: 'probe', ...mouse }); }, RESTED_MS);
+};
+const isOn = (r, { x, y }) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+/** On its way to the camera, the mouse may leave the element. */
+const nearCamera = ({ x, y }) => Math.hypot(camera.offsetLeft - x * scale, camera.offsetTop - y * scale) < 90;
+const hideCamera = () => { clearTimeout(gone); hide('outline', 'camera'); };
+const hideCameraSoon = () => { clearTimeout(gone); gone = setTimeout(hideCamera, SHOWN_MS); };
+stage.onmouseleave = () => { clearTimeout(rest); hideCamera(); };
+camera.onmouseenter = () => { clearTimeout(rest); clearTimeout(gone); };
+camera.onmouseleave = hideCameraSoon;
+
+function probed({ x, y, seen, cursor }) {
+  if (!still() || !mouse || x !== mouse.x || y !== mouse.y) return;
+  picture.style.cursor = cursor;
+  const kept = !camera.hidden && chain[level] && seen.findIndex((s) => s.name === chain[level].name);
+  const near = !camera.hidden && nearCamera(mouse);
+  chain = seen;
+  level = near && kept > 0 ? kept : 0;
+  if (!chain.length) return hideCamera();
+  outline();
+  hideCameraSoon();
+  if (near && kept >= 0 && kept !== false) return;
+  camera.hidden = false;
+  camera.style.left = `${Math.min(x * scale + 14, picture.clientWidth - camera.offsetWidth - 2)}px`;
+  camera.style.top = `${Math.max(2, y * scale - camera.offsetHeight - 8)}px`;
+}
+function outline() {
+  const { id, rect } = chain[level];
+  place($('outline'), rect);
+  $('outline').classList.toggle('missing', !id);
+  camera.classList.toggle('missing', !id);
+  $('elementId').textContent = `id=${id || 'missingID'}`;
+  if (!camera.hidden) camera.style.left = `${Math.min(camera.offsetLeft, picture.clientWidth - camera.offsetWidth - 2)}px`;
+  $('btnLarger').disabled = level >= chain.length - 1;
+}
+$('btnLarger').onclick = () => { if (level < chain.length - 1) { level++; outline(); } };
+const elementShot = () => chain[level] && !$('outline').hidden && send({ t: 'shot', name: chain[level].name, what: $('elementId').textContent, rect: chain[level].rect });
+$('btnElementShot').onclick = elementShot;
+
+/** The screenshots of this execution, the newest on top. */
+let shown;
+function showShots() {
+  const { execution, shots = [] } = state;
+  const now = [execution, ...shots.map((s) => s.file)].join();
+  if (shown === now) return;
+  const place = now.length < (shown?.length ?? 0) ? $('lstShots').scrollTop : 0; // a new one is on top, a removed one leaves the list where it is
+  shown = now;
+  const all = `/shots/${execution}/`;
+  $('lnkShots').href = all;
+  $('lnkShots').hidden = !shots.length;
+  $('noShots').hidden = !!shots.length;
+  $('lstShots').replaceChildren(...shots.map(({ number, file, what, step, width, height }) => {
+    const li = Object.assign(document.createElement('li'), { title: `${step}\n${width} × ${height}` });
+    li.append(`${number}. ${what}`, Object.assign(new Image(width, height), { src: all + file, alt: what }), ...removal(li, () => send({ t: 'drop', execution, file })), copying(all + file));
+    return li;
+  }).reverse());
+  $('lstShots').scrollTop = place;
+}
+
+/** Copies the screenshot itself, to paste it anywhere. A tick in its place says that it is done. */
+function copying(address) {
+  const copy = Object.assign(document.createElement('button'), { className: 'copy' });
+  const look = (done) => {
+    copy.classList.toggle('done', done);
+    copy.innerHTML = done ? '<svg viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 7"/></svg>'
+      : '<svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v9A1.5 1.5 0 0 0 5 15.5h3.5"/></svg>';
+    copy.dataset.tip = copy.ariaLabel = done ? 'Copied' : 'Copy to clipboard';
+  };
+  look(false);
+  copy.setAttribute('title', ''); // else the one of the whole line shows too
+  let back;
+  copy.onclick = async () => {
+    try {
+      // the picture is still on its way when it is given: some browsers take it only within the click
+      const picture = fetch(address).then((r) => (r.ok ? r.blob() : Promise.reject(new Error('it is not there any more'))));
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': picture })]);
+      look(true);
+      copy.classList.remove('used');
+      clearTimeout(back);
+      back = setTimeout(look, 1800, false);
+    } catch (e) { toast(`The screenshot was not copied: ${e.message}`); }
+  };
+  return copy;
+}
+
+/** The x of a screenshot, and what it asks first. "No" is where the x was: a second click by mistake removes nothing. */
+function removal(li, remove) {
+  const button = (props) => Object.assign(document.createElement('button'), props);
+  const x = button({ title: 'Remove this screenshot', innerHTML: '<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>' });
+  x.setAttribute('aria-label', x.title);
+  const sure = Object.assign(document.createElement('div'), { className: 'sure', hidden: true });
+  const ask = (on) => { sure.hidden = !on; li.classList.toggle('asked', on); };
+  const no = button({ textContent: 'No', onclick: () => ask(false) });
+  sure.append(Object.assign(document.createElement('span'), { textContent: 'Remove it?' }), button({ className: 'yes', textContent: 'Yes', onclick: remove }), no);
+  sure.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); ask(false); } };
+  x.onclick = () => { ask(true); no.focus(); };
+  li.onmouseleave = () => ask(false);
+  return [x, sure];
+}
+
+// ── The mouse and the keys, used on the tested page itself ───────────────────
+let typing = false;
+picture.onmousedown = (e) => {
+  if (!still()) return;
+  e.preventDefault();
+  hide('options');
+  stage.focus({ preventScroll: true });
+  send({ t: 'mouse', kind: 'down', ...at(e), clicks: e.detail, button: ['left', 'middle', 'right'][e.button], modifiers: modifiers(e) });
+};
+picture.onmouseup = (e) => still() && send({ t: 'mouse', kind: 'up', ...at(e), clicks: e.detail, button: ['left', 'middle', 'right'][e.button], modifiers: modifiers(e) });
+picture.oncontextmenu = (e) => e.preventDefault();
+picture.addEventListener('wheel', (e) => {
+  if (!still() || main.scrollHeight > main.clientHeight + 2) return;
+  e.preventDefault();
+  hide('outline', 'camera');
+  send({ t: 'mouse', kind: 'wheel', ...at(e), dx: e.deltaX, dy: e.deltaY, modifiers: modifiers(e) });
+}, { passive: false });
+
+const KEYS = { s: elementShot };
+const playOrPause = () => ['running', 'paused', 'between'].includes(state.status) && $('btnRun').click();
+const ALWAYS = { r: () => state.status !== 'running' && $('btnRun').click(), n: () => $('btnNext').click(), l: () => $('btnStep').click(), h: foldBoth, c: () => look(view === 'app' ? 'code' : 'app'), '/': () => openPicker(), t: () => send({ t: 'pace', ms: state.pace ? 0 : slow }), ' ': playOrPause };
+function key(e, down) {
+  if (!$('picker').hidden) return;
+  if (!$('stopIt').hidden) return void (down && e.key === 'Escape' && hide('stopIt'));
+  if (e.key === 'Escape' && ['starting', 'leaving', 'running', 'pausing'].includes(state.status)) return down && $('btnStop').click();
+  const inThePage = view === 'app' && still();
+  const own = ALWAYS[e.key.toLowerCase()] ?? (still() && KEYS[e.key.toLowerCase()]);
+  if (!(typing && inThePage) && own && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (down && !e.repeat) { e.preventDefault(); own(); }
+    return;
+  }
+  if (inThePage && (e.key === 'Escape' || typing)) { e.preventDefault(); send({ t: 'key', key: e.key, down }); }
+}
+addEventListener('keydown', (e) => key(e, true));
+addEventListener('keyup', (e) => key(e, false));
+
+function options({ rect, options: all }) {
+  const box = $('options');
+  box.replaceChildren(...all.map((o, index) => {
+    const button = Object.assign(document.createElement('button'), { textContent: o.label || ' ', disabled: o.off, className: o.chosen ? 'chosen' : '' });
+    button.onclick = () => { hide('options'); send({ t: 'option', index }); };
+    return button;
+  }));
+  box.hidden = false;
+  box.style.left = `${rect.x * scale}px`;
+  box.style.top = `${Math.min((rect.y + rect.h) * scale, picture.clientHeight - box.offsetHeight - 4)}px`;
+  box.style.minWidth = `${rect.w * scale}px`;
+}
+
+let toastEnds;
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').hidden = false;
+  clearTimeout(toastEnds);
+  toastEnds = setTimeout(() => hide('toast'), 3500);
+}
+
+show({ status: 'idle', text: '' });
+connect();
+</script>
+</body>
+</html>

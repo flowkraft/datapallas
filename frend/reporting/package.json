@@ -76,6 +76,7 @@
     "custom:start-java17-chocoyes-and-ui": "npx gulp e2e-package-javastuff-if-needed && npx gulp utils:start-java17-chocoyes-and-ui",
     "custom:e2e-show-trace": "npx playwright show-trace e2e/tracing/trace.zip",
     "custom:e2e-debug": "npm run custom:e2e -- --debug",
+    "custom:step-through": "ts-node -T --project e2e/tsconfig.e2e.json e2e/step-through/server.ts",
     "custom:storybook": "ng run angular-electron:storybook",
     "custom:clean-node-modules": "rimraf node_modules",
     "custom:clean-output": "rimraf dist && rimraf release && rimraf testground",

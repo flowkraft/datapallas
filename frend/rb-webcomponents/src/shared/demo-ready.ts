@@ -201,20 +201,24 @@ export const DEMO_HOWBUILT_TYPE = 'dp-demo-howbuilt';
 /**
  * Which of the "How was this dashboard built?" pages the page around the frame has published. `published` lists the
  * pages by their last path segment (dd-executive-overview); `showAll` is the development site, which shows every
- * block with a mark saying whether its page is published.
+ * block with a mark saying whether its page is published. `testsUrl` is sent by the development site alone: the page
+ * that runs one e2e test by hand (frend/reporting/e2e/step-through). With it the button is also a menu, with "Playwright It".
  */
 export interface HowBuiltPolicy {
   showAll: boolean;
   published: string[];
+  testsUrl?: string;
 }
 
 /** Nothing is offered until the page around the frame has said what may be. */
 const OFFER_NOTHING: HowBuiltPolicy = { showAll: false, published: [] };
 
 export function parseHowBuilt(data: unknown): HowBuiltPolicy | null {
-  const d = data as { type?: unknown; showAll?: unknown; published?: unknown } | null;
+  const d = data as { type?: unknown; showAll?: unknown; published?: unknown; testsUrl?: unknown } | null;
   if (!d || d.type !== DEMO_HOWBUILT_TYPE || !Array.isArray(d.published)) return null;
-  return { showAll: d.showAll === true, published: d.published.filter((p): p is string => typeof p === 'string') };
+  const policy: HowBuiltPolicy = { showAll: d.showAll === true, published: d.published.filter((p): p is string => typeof p === 'string') };
+  if (typeof d.testsUrl === 'string' && /^https?:\/\/[^/]/i.test(d.testsUrl)) policy.testsUrl = d.testsUrl;
+  return policy;
 }
 
 /** The page a "how was this built" link opens, by its last path segment. */
@@ -229,6 +233,55 @@ export function howBuiltShow(page: string, policy: HowBuiltPolicy): { visible: b
   return policy.showAll ? { visible: true, mark: '(NOT PUBLISHED)' } : { visible: false, mark: null };
 }
 
+/** Where the e2e test that builds the dashboard of that page is run by hand. */
+export function howBuiltTestOf(page: string, testsUrl: string): string {
+  return `${testsUrl}${testsUrl.includes('?') ? '&' : '?'}test=${encodeURIComponent(page)}`;
+}
+
+const MORE_CLASS = 'dp-howbuilt-more';
+
+/** The arrow beside the button and its menu: the button's own page first, then "Playwright It". */
+function addHowBuiltMenu(doc: LinkingDocument, link: any, testHref: string): void {
+  const make = (tag: string, css: string, text = ''): any => {
+    const el = doc.createElement!(tag);
+    el.style.cssText = css;
+    el.textContent = text;
+    return el;
+  };
+  const more = make('details', 'position:relative;margin-left:-19px;');
+  more.className = MORE_CLASS;
+  const arrow = make('summary', 'list-style:none;cursor:pointer;user-select:none;padding:10px 12px;font-size:14px;font-weight:700;'
+    + 'color:var(--color-primary-content,#fff);background:var(--accent-dark);border-radius:0 8px 8px 0;', '\u25BE');
+  arrow.setAttribute('aria-label', 'More ways to see how this dashboard was built');
+  // upwards: the frame is exactly as tall as its page, so under the last card there is nothing to open into
+  const menu = make('div', 'position:absolute;right:0;bottom:calc(100% + 6px);z-index:1000;min-width:max-content;padding:6px;border-radius:8px;'
+    + 'background:var(--color-base-100,#fff);border:1px solid var(--color-base-300,#d0d7de);box-shadow:0 8px 24px rgba(0,0,0,.25);');
+  for (const [text, href] of [[link.textContent.replace(/\s*\u2192\s*$/, ''), link.href], ['Playwright It', testHref]]) {
+    const item = make('a', 'display:block;padding:8px 14px;border-radius:6px;color:var(--color-base-content,#1f2933);background:transparent;', text);
+    item.href = href;
+    item.target = '_blank';
+    item.rel = 'noopener';
+    item.addEventListener('click', () => { more.open = false; });
+    menu.appendChild(item);
+  }
+  more.appendChild(arrow);
+  more.appendChild(menu);
+  more.addEventListener('keydown', (e: any) => { if (e.key === 'Escape') { more.open = false; arrow.focus(); } });
+  doc.addEventListener('pointerdown', (e) => { if (!more.contains(e.target)) more.open = false; }, true);
+  link.style.borderRadius = '8px 0 0 8px';
+  link.after(more);
+}
+
+/** With a tests address the button has its menu, without one it is the single button it always was. Safe to repeat. */
+function applyHowBuiltMenu(doc: LinkingDocument, card: any, link: any, testHref: string | null): void {
+  const more = card.querySelector('.' + MORE_CLASS);
+  if (testHref && !more) addHowBuiltMenu(doc, link, testHref);
+  if (!testHref && more) {
+    more.remove();
+    link.style.borderRadius = '';
+  }
+}
+
 const BADGE_CLASS = 'dp-howbuilt-badge';
 
 /** Show, hide and mark every "Build this one yourself" block of the page, the way the policy says. Safe to repeat. */
@@ -239,9 +292,11 @@ export function applyHowBuilt(doc: LinkingDocument, policy: HowBuiltPolicy): voi
     const card = cards[i];
     const link = card.querySelector('a[id^="lnkHowBuilt-"]');
     if (!link) continue;
-    const { visible, mark } = howBuiltShow(howBuiltPageOf(link.getAttribute('href')), policy);
+    const page = howBuiltPageOf(link.getAttribute('href'));
+    const { visible, mark } = howBuiltShow(page, policy);
     const display = visible ? '' : 'none';
     if (card.style.display !== display) card.style.display = display;
+    applyHowBuiltMenu(doc, card, link, visible && policy.testsUrl ? howBuiltTestOf(page, policy.testsUrl) : null);
     let badge = card.querySelector('.' + BADGE_CLASS);
     if (!mark) {
       if (badge) badge.remove();

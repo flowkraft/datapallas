@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Screenshots</title>
+<style>
+  body { margin: 0; padding: 18px 22px 60px; width: max-content; min-width: calc(100vw - 44px); box-sizing: content-box; background: #e9ebef; color: #1f2430; font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+  h1 { margin: 0; font-size: 18px; }
+  #count { margin: 2px 0 0; color: #5a6374; }
+  figure { margin: 26px 0 0; }
+  figcaption { margin-bottom: 7px; }
+  figcaption b { margin-right: 10px; }
+  figcaption span { color: #5a6374; }
+  img { display: block; box-shadow: 0 0 0 1px #cdd2db, 0 4px 16px rgb(30 36 48 / .12); }
+</style>
+</head>
+<body>
+<h1></h1>
+<p id="count"></p>
+<main></main>
+<script>
+// The screenshots of one execution at the size they were taken, the newest on top. New ones appear by themselves, and removed ones go.
+let known = '';
+async function load() {
+  const answer = await fetch('shots.json');
+  if (!answer.ok) return;
+  const { title, shots } = await answer.json();
+  const now = shots.map((shot) => shot.file).join();
+  if (now === known) return;
+  document.title = `${title} · screenshots`;
+  document.querySelector('h1').textContent = title;
+  document.getElementById('count').textContent = shots.length ? `${shots.length} screenshot${shots.length === 1 ? '' : 's'}, the newest on top` : 'No screenshots';
+  for (const figure of document.querySelectorAll('figure')) if (!shots.some((shot) => shot.file === figure.id)) figure.remove();
+  document.querySelector('main').prepend(...shots.filter((shot) => !document.getElementById(shot.file)).map((shot) => {
+    const figure = Object.assign(document.createElement('figure'), { id: shot.file });
+    const caption = document.createElement('figcaption');
+    caption.append(
+      Object.assign(document.createElement('b'), { textContent: `${shot.number}. ${shot.what}` }),
+      Object.assign(document.createElement('span'), { textContent: `${shot.step} · ${new Date(shot.at).toLocaleTimeString()} · ${shot.width} × ${shot.height}` }),
+    );
+    figure.append(caption, Object.assign(new Image(shot.width, shot.height), { src: shot.file, alt: shot.what }));
+    return figure;
+  }).reverse());
+  known = now;
+}
+load();
+setInterval(() => document.hidden || load(), 2000);
+</script>
+</body>
+</html>

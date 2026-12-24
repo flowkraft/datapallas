@@ -4,7 +4,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseTheme, applyTheme, DEMO_THEME_TYPE, parseHowBuilt, howBuiltPageOf, howBuiltShow, applyHowBuilt, DEMO_HOWBUILT_TYPE, retargetDocsHref, getDocsOrigin, announceDemoReady, announceDemoEvent, DEMO_EVENT_TYPE, getFramingOrigin, announceTourView, watchFramedPage, parseVisibleWindow, getVisibleWindow, DEMO_READY_TYPE, DEMO_TOUR_VIEW_TYPE, DEMO_HEIGHT_TYPE, DEMO_VIEW_TYPE } from './demo-ready.ts';
+import { parseTheme, applyTheme, DEMO_THEME_TYPE, parseHowBuilt, howBuiltPageOf, howBuiltShow, howBuiltTestOf, applyHowBuilt, DEMO_HOWBUILT_TYPE, retargetDocsHref, getDocsOrigin, announceDemoReady, announceDemoEvent, DEMO_EVENT_TYPE, getFramingOrigin, announceTourView, watchFramedPage, parseVisibleWindow, getVisibleWindow, DEMO_READY_TYPE, DEMO_TOUR_VIEW_TYPE, DEMO_HEIGHT_TYPE, DEMO_VIEW_TYPE } from './demo-ready.ts';
 
 /** A window with a parent that records what it is told. */
 function framedWindow() {
@@ -255,6 +255,19 @@ describe('the "how was this dashboard built" blocks of a framed Gallery', () => 
     assert.equal(parseHowBuilt(null), null);
   });
 
+  test('the address of the tests is kept only when it is a web address', () => {
+    const said = (testsUrl: unknown) => parseHowBuilt({ type: DEMO_HOWBUILT_TYPE, published: [], testsUrl });
+    assert.equal(said('https://tests.example/')!.testsUrl, 'https://tests.example/');
+    for (const no of [undefined, null, 3, '', 'tests.example', '/x', 'javascript:alert(1)', 'https://']) {
+      assert.deepEqual(said(no), { showAll: false, published: [] });
+    }
+  });
+
+  test('the test of a dashboard is asked for by the page of its button', () => {
+    assert.equal(howBuiltTestOf('dd-payroll', 'https://tests.example/'), 'https://tests.example/?test=dd-payroll');
+    assert.equal(howBuiltTestOf('dd-a', 'https://tests.example/?x=1'), 'https://tests.example/?x=1&test=dd-a');
+  });
+
   test('production shows only what is published, unmarked; development shows all, marked', () => {
     const prod = { showAll: false, published: ['dd-a'] };
     assert.deepEqual(howBuiltShow('dd-a', prod), { visible: true, mark: null });
@@ -266,14 +279,16 @@ describe('the "how was this dashboard built" blocks of a framed Gallery', () => 
 
   function fakeDocument(pages: string[]) {
     const mk = (page: string) => {
-      const link = { getAttribute: () => href(page) };
-      const card: any = { style: { display: '' }, badge: null as any, children: [] as any[],
-        querySelector(sel: string) { return sel.startsWith('a[') ? link : sel === '.dp-howbuilt-badge' ? this.badge : null; },
+      const link: any = { getAttribute: () => href(page), href: href(page), textContent: 'How was this dashboard built? \u2192', style: {},
+        after(el: any) { card.more = el; el.remove = () => { card.more = null; }; } };
+      const card: any = { style: { display: '' }, badge: null as any, more: null as any, link,
+        querySelector(sel: string) { return sel.startsWith('a[') ? link : sel === '.dp-howbuilt-badge' ? this.badge : sel === '.dp-howbuilt-more' ? this.more : null; },
         appendChild(el: any) { this.badge = el; el.remove = () => { this.badge = null; }; } };
       return card;
     };
     const cards = pages.map(mk);
-    const doc: any = { addEventListener() {}, removeEventListener() {}, querySelectorAll: () => cards, createElement: () => ({ style: {} }) };
+    const doc: any = { addEventListener() {}, removeEventListener() {}, querySelectorAll: () => cards,
+      createElement: () => ({ style: {}, children: [] as any[], setAttribute() {}, addEventListener() {}, appendChild(el: any) { this.children.push(el); } }) };
     return { doc, cards };
   }
 
@@ -289,6 +304,25 @@ describe('the "how was this dashboard built" blocks of a framed Gallery', () => 
     applyHowBuilt(doc, { showAll: false, published: ['dd-a'] });
     assert.deepEqual(cards.map((c) => c.style.display), ['', 'none']);
     assert.deepEqual(cards.map((c) => c.badge), [null, null]);
+  });
+
+  test('with the address of the tests the button is a menu: its own page first, then the test; without it, the single button', () => {
+    const { doc, cards } = fakeDocument(['dd-a-low-code', 'dd-b']);
+    applyHowBuilt(doc, { showAll: true, published: [] });
+    assert.deepEqual(cards.map((c) => c.more), [null, null]);
+    const dev = { showAll: true, published: [], testsUrl: 'https://tests.example/' };
+    applyHowBuilt(doc, dev);
+    const first = cards[0].more;
+    const items = first.children[1].children.map((a: any) => [a.textContent, a.href]);
+    assert.deepEqual(items, [['How was this dashboard built?', href('dd-a-low-code')], ['Playwright It', 'https://tests.example/?test=dd-a-low-code']]);
+    applyHowBuilt(doc, dev);
+    assert.equal(cards[0].more, first);
+    applyHowBuilt(doc, { showAll: false, published: ['dd-b'], testsUrl: 'https://tests.example/' });
+    assert.equal(cards[0].more, null);
+    assert.ok(cards[1].more);
+    applyHowBuilt(doc, { showAll: false, published: ['dd-b'] });
+    assert.deepEqual(cards.map((c) => c.more), [null, null]);
+    assert.equal(cards[1].link.style.borderRadius, '');
   });
 
   test('a framed page hides the blocks at once, and a policy from the parent shows them', () => {
