@@ -22,24 +22,17 @@ The app itself I build as my `building-custom-apps` skill says. This is how an A
 ## My example is Athena
 
 The DataPallas Agora has AI agents that work, and Athena is the best one to follow. Before I plan a file I read how she is
-built, as it is today, and follow what the code calls. Under `/datapallas/_apps/flowkraft/agora/`:
+built, as it is today, in `/datapallas/_apps/flowkraft/agora/`. I start from these and follow the code from there:
 
-- **Who she is:** `ui-startpage/src/agents-lc/athena/`, her definition and the memory she starts with; next to it, what all
-  the agents share.
-- **What she knows how to do:** `.skills/`, a folder per skill. Her definition lists hers.
-- **The services she needs:** `docker-compose.yml`: which services are there and what each one is for. `helpers/` has a
-  folder per service that is the Agora's own (its README first, where it has one).
-- **How the app creates her, sends her a message and streams her answer:** `ui-startpage/src/services/letta-code/`, and the
-  routes that use it in `ui-startpage/app/api/`. Much in there is for the Agora only (voice, feedback, Kilo Code). What any
-  agent needs is how a conversation is opened, a message sent, and only that message's answer read.
-- **How other programs talk to her:** `ui-startpage/app/api/openai/`, the OpenAI-compatible API the Agora has for each of its
-  agents. Its chat pages call it, and so does Chat2DB, which is written in Python (`helpers/chat2db/py/`).
-- **The chat people see:** `ui-startpage/components/chat/` and `ui-startpage/lib/chat/`.
-- **Who may talk to her:** `ui-startpage/middleware.ts`.
+- **`docker-compose.yml`:** which services there are and what each one is for. `helpers/` holds the Agora's own ones.
+- **`ui-startpage/src/agents-lc/`:** who the agents are and the memory they start with. Their skills are in `.skills/`.
+- **`ui-startpage/`:** the app, in Next.js and TypeScript. From Athena's chat page I follow a message to her and the answer
+  back: who is let in, how her conversation is opened, how the message is sent and only its own answer read. Next to the chat
+  there is an OpenAI-compatible API for each agent; Chat2DB, which is in Python, talks to her through it.
 
-The agents run on Letta Code, and the app talks to it through the Letta Agent SDK. Its documentation,
-https://docs.letta.com/agent-sdk, says what the Agora's code does not show, for example how an agent gets tools that run
-inside my app.
+Much in there is for the Agora only. The agents run on Letta Code, and the app talks to it through the Letta Agent SDK. Its
+documentation, https://docs.letta.com/agent-sdk, says what the Agora's code does not show, for example how an agent gets
+tools that run inside my app.
 
 ## The same, adapted
 
@@ -62,28 +55,20 @@ myself. What usually changes:
 - **Its services.** I check the Agora's `docker-compose.yml` for the services my agent needs, and add those to the app's own
   compose file, adapted. An agent people chat with needs two of them: Letta Code (`-lc`) and the key-proxy (`-kp`), which
   holds the AI account's key. The rest stays out until the requirement asks for it.
-- **Letta Code as the Agora runs it.** The Agora's Letta Code is patched, and its server code counts on that
-  (`helpers/letta-code/patches/`, the README says what each patch does). The patches are inside the image the Agora's compose
-  names for `-lc`, and that image is public: naming the same one in the app's compose gives my agent the same Letta Code;
-  Letta's official image does not. An agent that image does not know by name runs its commands as a user who can open
-  almost nothing. When my agent is to run commands or work on files, I build the app's own image from
-  `helpers/letta-code/`, with my agent on its list of users.
-- **Voice, only when it is asked for.** LiveKit is the official image, not a patched one; what makes the calls work well is the
-  Agora's own code around it, and I read it before I write mine. `helpers/livekit/` starts LiveKit. The voice worker
-  (`helpers/voice-worker/`, the `-vw` image) hears and speaks, and gathers what the user says while earlier words are still
-  being understood. The app's side (`ui-startpage/src/services/voice/`) keeps the messages in order and gives the agent all
-  that wait in one turn. The worker calls the app back at the routes in `ui-startpage/app/api/voice/worker/`: with that
-  worker, my app offers them too, as many of them as my case needs.
-- **The Agora's extras, only when one is asked for.** The Agora does more with its agents than an app usually needs. I know
-  these exist, and I read their code when the user asks for something like them; I never add one because the Agora has it.
-  Under `ui-startpage/src/services/`:
-  - `voice/meeting/`: meetings of the user with several agents, with minutes;
-  - `voice/`: the to-do list of a call or a meeting, and several messages given to the agent at once, in one turn;
-  - `agent-board/` and `agent-plans/`: the agents' Kanban boards and plans on the screen (the skills `kanban-board` and
-    `plan-writing` are how the agents keep them);
-  - `a2a/`: agents that write to each other;
-  - `letta-code/`: the queue in front of each agent. Letta Code runs one turn at a time in a conversation, so this one I need
-    as soon as two people, or two pages, can write in the same conversation.
+- **Letta Code as the Agora runs it.** The Agora's Letta Code is patched, and its server code counts on that; the README
+  next to the patches in `helpers/` says what each one does. The patches are inside the image the Agora's compose names, and
+  that image is public: naming the same one in the app's compose gives my agent the same Letta Code; Letta's official image
+  does not. An agent that image does not know by name runs its commands as a user who can open almost nothing. When my agent
+  is to run commands or work on files, I build the app's own image the way the Agora builds its own, with my agent on its
+  list of users.
+- **The Agora's extras, only when one is asked for.** Voice calls, meetings with several agents, to-do lists, Kanban boards,
+  plans, agents that write to each other, messages that wait in a queue or reach the agent several at once: I know the Agora
+  has them, and I never add one because it does. When the user asks for something like it, I find how the Agora does it
+  (`ui-startpage/src/services/`, by kind) and adapt it.
+  - The queue I may need without being asked: Letta Code runs one turn at a time in a conversation, so as soon as two people,
+    or two pages, can write in the same one, their messages have to wait their turn.
+  - Voice is more than LiveKit. What makes the calls work well is the Agora's own code around it: how LiveKit is started, the
+    voice worker that hears and speaks, and the app's side, which the worker calls back. I read all three before I write mine.
 - **Its own API.** An OpenAI-compatible API like the Agora's suits my agent too: a program in any language can call it and
   get the answer as it comes. Calling the Agora's own API from the app is something else: there Athena herself answers,
   in her one conversation, to administrators only, and only while the Agora runs. That can be just right for a tool its
@@ -107,23 +92,21 @@ The Agora is a Next.js and TypeScript app; the app I build may not be. What I ta
 written the way my framework does things.
 
 - **Next.js (Apollo).** Of her server code and her chat, the parts this app needs carry over with few changes. The Letta Agent
-  SDK needs a newer Node than the playground's image has: I take the Node version from the Agora's `Dockerfile`, and from
-  its `next.config.ts` how the SDK is packed.
+  SDK needs a newer Node than the playground's image has: which one, and how the SDK is packed, I take from the Agora's app.
 - **Grails (Hermes).** The SDK runs on Node, not on the JVM. So the part that talks to Letta Code is a small Node service of
   its own in the app's compose (`<app-id>-ai`), made from the Agora's server code, with an OpenAI-compatible API like the
   Agora's. My controllers call it, say who the user is, and pass its answer on to the page as it comes; the agent's tools
   call the Grails app back for the data. The AI account's key goes the same way, from the administrators' screen through
   the Grails app to this service, which writes it for the key-proxy. Only the Grails app talks to the service, never the
   browser. The chat itself is a GSP page with a little JavaScript.
-- **The Linux user.** What talks to Letta Code runs as the same user as the Agora's app (its `Dockerfile`): only that one can
-  read Letta Code's token and write the key-proxy's files.
+- **The Linux user.** What talks to Letta Code runs as the same user as the Agora's app: only that one can read Letta Code's
+  token and write the key-proxy's files.
 - **Versions that belong together.** The SDK and Letta Code go in a pair: I take both from the Agora, as they are there today.
 
 ## When the user wants several
 
-`ui-startpage/src/agents-lc/` shows how several agents live side by side: who does what, who leads, what they share. The skill
-`agent2agent-communication` in `.skills/`, and the service behind it, show how one asks another. Each agent has its own
-reason to be, with its own memory, skills and tools; one Letta Code and one key-proxy serve them all.
+The Agora's own agents show how several live side by side: who does what, who leads, what they share, how one asks another.
+Each agent has its own reason to be, with its own memory, skills and tools; one Letta Code and one key-proxy serve them all.
 
 ## Agreed first, checked last
 
