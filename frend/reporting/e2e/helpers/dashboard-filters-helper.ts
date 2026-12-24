@@ -1,0 +1,145 @@
+// ═══════════════════════════════════════════════════════════════════════════════
+// dashboard-filters-helper.ts
+// The filters of a dashboard, set up as a person does: open the dialog, find the column readers filter by, and change only what is not
+// right yet. Whoever needs a filter that is about no column says what it asks for instead.
+//
+// What the dialog writes is the parameters DSL. A test about that code types it with `addFilterBarParam` (explore-data-test-helper).
+// ═══════════════════════════════════════════════════════════════════════════════
+
+import { expect, type Locator, type Page } from '@playwright/test';
+import type { FilterKind } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/filter-kinds';
+import { readDay } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/filter-days';
+
+export interface DashboardFilter {
+  /** What its reader sees next to it. */
+  label: string;
+  /** Its name in SQL, `${id}`, where that is not the one its label gives it ("Order date" is `order_date`). */
+  id?: string;
+  /** The column readers filter by: `dash_demo.customers.segment`. */
+  column?: string;
+  /** What it asks for, where it is about no column, or not what the column gives by itself. */
+  asks?: FilterKind;
+  /** Its choices, where they are not the values of the column: a list of one's own ("low=Low, high") or a SELECT. */
+  choices?: string;
+  /** The column whose words stand for the values of `column`; '' for the values themselves. */
+  shown?: string;
+  /** One of the choices from a list (as it comes), one of a few buttons, or several. */
+  pick?: 'one' | 'buttons' | 'several';
+  /** What it starts with. A day as it is stored (`{dataToday:minus 30 days}`, `2026-01-31`), a period by its name (`last_90_days`) or by its two days. */
+  startsWith?: string | number | boolean | string[];
+  required?: boolean;
+  /** What the values are that a SELECT answers, where they are not text. */
+  values?: 'integer' | 'decimal' | 'date' | 'boolean';
+}
+
+/** Opens the dialog, adds these filters one after the other, and is done. */
+export async function addDashboardFilters(page: Page, filters: DashboardFilter[], captureBeforeDone?: () => Promise<void>): Promise<void> {
+  await openFilters(page);
+  for (const filter of filters) await addFilter(page, filter);
+  if (captureBeforeDone) await captureBeforeDone();
+  await closeFilters(page);
+  await expect(page.locator('#formReportParameters')).toBeVisible();
+}
+
+export async function openFilters(page: Page): Promise<void> {
+  await page.locator('#btnConfigureFilters').click();
+  await expect(page.locator('#dlgFilterBarConfig')).toBeVisible();
+}
+
+export async function closeFilters(page: Page): Promise<void> {
+  await page.locator('#btnDoneFilters').click();
+  await expect(page.locator('#dlgFilterBarConfig')).toBeHidden();
+}
+
+/** Adds one filter in the dialog that is open. Gives its name in SQL (of a period: of its first day). */
+export async function addFilter(page: Page, filter: DashboardFilter): Promise<string> {
+  const { column, asks, choices, shown, pick, required, values } = filter;
+  const rows = page.locator('[id^="filterRow-"]');
+  const many = await rows.count();
+  await page.locator('#btnAddParameter').click();
+  if (column) {
+    // As it is looked for: the table and the column by their names, and the one it is meant.
+    await page.keyboard.type(column.split('.').slice(-2).join(' '));
+    await page.locator(`[id="itemColumn-${column}"]`).click();
+  } else {
+    await page.locator(`#btnAddFilter-${asks ?? 'list'}`).click();
+  }
+  await expect(rows).toHaveCount(many + 1);
+  const row = rows.last();
+  const nameNow = async () => (await row.getAttribute('id'))!.slice('filterRow-'.length);
+
+  let id = await nameNow();
+  const label = row.locator(`#inputParamLabel-${id}`);
+  if ((await label.inputValue()) !== filter.label) {
+    // The name in SQL follows the label while it is typed.
+    await label.fill(filter.label);
+    id = await nameNow();
+  }
+  const kind = row.locator(`#selectParamKind-${id}`);
+  if (asks && (await kind.inputValue()) !== asks) await kind.selectOption(asks);
+
+  if (choices !== undefined) {
+    const isSelect = /^\s*(SELECT|WITH)\b/i.test(choices);
+    await row.locator(`#btnParamChoices-${id}-${isSelect ? 'sql' : 'own'}`).click();
+    const box = row.locator(`#inputParamOptions-${id}`);
+    await box.fill(choices);
+    await box.press('Tab');
+  }
+  if (shown !== undefined) await row.locator(`#selectParamShown-${id}`).selectOption(shown);
+  if (pick && pick !== 'one') await row.locator(`#btnParamPick-${id}-${pick === 'several' ? 'multiselect' : 'radio'}`).click();
+
+  if ((filter.id !== undefined && filter.id !== id) || required || values) {
+    await row.locator('#btnMoreFilterOptions').click();
+    if (values) await row.locator(`#selectParamType-${id}`).selectOption(values);
+    if (required) await row.locator(`#inputParamRequired-${id}`).check();
+    if (filter.id !== undefined && filter.id !== id) {
+      const name = row.locator(`#inputParamId-${id}`);
+      await name.fill(filter.id);
+      await name.press('Enter');
+      await expect(page.locator(`#filterRow-${filter.id}`)).toBeVisible();
+      id = filter.id;
+    }
+  }
+  if (filter.startsWith !== undefined) await startWith(row, id, filter.startsWith);
+  return id;
+}
+
+/** What it starts with, by the control its kind has. */
+async function startWith(row: Locator, id: string, start: string | number | boolean | string[]): Promise<void> {
+  const box = `#inputParamDefault-${id}`;
+  const kind = await row.locator(`#selectParamKind-${id}`).inputValue();
+  if (kind === 'yesno') return row.locator(box).setChecked(start === true);
+  if (kind === 'list') {
+    if (!Array.isArray(start)) { await row.locator(box).selectOption(String(start)); return; }
+    await row.locator(box).selectOption('some');
+    for (const value of start) await row.locator(`[id="inputParamDefault-${id}-${value}"]`).check();
+    return;
+  }
+  if (kind === 'period') {
+    if (!Array.isArray(start)) { await row.locator(box).selectOption(String(start)); return; }
+    await row.locator(box).selectOption('own');
+    await row.locator(`${box}-from`).fill(start[0]);
+    await row.locator(`${box}-to`).fill(start[1]);
+    return;
+  }
+  if (kind === 'day') return startOnDay(row, box, String(start));
+  await row.locator(box).fill(String(start));
+  await row.locator(box).press('Tab');
+}
+
+/** A day of the list, one counted from today, or one of the calendar. */
+async function startOnDay(row: Locator, box: string, stored: string): Promise<void> {
+  const day = readDay(stored);
+  if (day.is === 'own') {
+    await row.locator(box).selectOption('own');
+    await row.locator(`${box}-day`).fill(day.day);
+  } else if (day.is === 'ago') {
+    await row.locator(box).selectOption('ago');
+    await row.locator(`${box}-many`).fill(String(day.many));
+    await row.locator(`${box}-many`).press('Tab');
+    await row.locator(`${box}-unit`).selectOption(day.unit);
+    if (day.unit !== 'day') await row.locator(`${box}-at`).selectOption(day.at);
+  } else {
+    await row.locator(box).selectOption(stored);
+  }
+}

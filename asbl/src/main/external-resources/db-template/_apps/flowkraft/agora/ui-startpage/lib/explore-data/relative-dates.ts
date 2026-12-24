@@ -98,6 +98,23 @@ function addMonths(day: { y: number; m: number; d: number }, months: number): { 
   return { y, m, d: Math.min(day.d, daysInMonth(y, m)) };
 }
 
+export type DayUnit = "day" | "week" | "month" | "quarter" | "year";
+
+/**
+ * A day some periods later or earlier (31 March, one month back, is 28 February), then the first or the last day of the period it falls
+ * in when `edge` asks for it. A week begins on Monday. The same days as `CubeDates.java` gives.
+ */
+export function shiftDay(day: string, many: number, unit: DayUnit, edge?: "startOf" | "endOf"): string {
+  const from = parseDay(day);
+  if (!from) return day;
+  const months = { month: 1, quarter: 3, year: 12 }[unit as "month" | "quarter" | "year"];
+  const at = months ? addMonths(from, many * months) : parseDay(addDays(from, many * (unit === "week" ? 7 : 1)))!;
+  if (!edge || unit === "day") return iso(at.y, at.m, at.d);
+  if (!months) return addDays(at, (edge === "startOf" ? 1 : 7) - (new Date(Date.UTC(at.y, at.m - 1, at.d)).getUTCDay() || 7));
+  const first = { y: at.y, m: at.m - ((at.m - 1) % months), d: 1 };
+  return edge === "startOf" ? iso(first.y, first.m, 1) : addDays(addMonths(first, months), -1);
+}
+
 /** A positive whole number of periods, or null: `3.5 weeks` is not a period. */
 function periodCount(value: string | null | undefined): number | null {
   const text = String(value ?? "").trim();

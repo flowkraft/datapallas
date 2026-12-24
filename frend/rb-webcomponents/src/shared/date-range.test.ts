@@ -5,7 +5,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  DATE_RANGE_PRESETS, presetOf, presetRange, rangePartnerIds, rangePartnerOf, rangeToday, rangeToIdOf,
+  ALL_DAYS, DATE_RANGE_PRESETS, presetOf, presetRange, rangePartnerIds, rangePartnerOf, rangeToday, rangeToIdOf,
 } from './date-range.ts';
 import { controlTypeOf } from './parameter-controls.ts';
 
@@ -59,7 +59,11 @@ describe('the presets count from one today', () => {
     assert.deepEqual(presetRange('this_month', today), { from: '2026-09-01', to: '2026-09-30' });
     assert.deepEqual(presetRange('quarter_to_date', today), { from: '2026-07-01', to: '2026-09-30' });
     assert.deepEqual(presetRange('year_to_date', today), { from: '2026-01-01', to: '2026-09-30' });
+    assert.deepEqual(presetRange('last_12_months', today), { from: '2025-10-01', to: '2026-09-30' });
+    assert.deepEqual(presetRange('last_month', today), { from: '2026-08-01', to: '2026-08-31' });
+    assert.deepEqual(presetRange('last_quarter', today), { from: '2026-04-01', to: '2026-06-30' });
     assert.deepEqual(presetRange('last_year', today), { from: '2025-01-01', to: '2025-12-31' });
+    assert.deepEqual(presetRange(ALL_DAYS, today), { from: '', to: '' });
     assert.equal(presetRange('someday', today), null);
   });
 
@@ -67,13 +71,16 @@ describe('the presets count from one today', () => {
     assert.deepEqual(presetRange('last_7_days', '2026-01-03'), { from: '2025-12-28', to: '2026-01-03' });
     assert.deepEqual(presetRange('this_month', '2028-02-10'), { from: '2028-02-01', to: '2028-02-29' });
     assert.deepEqual(presetRange('quarter_to_date', '2026-12-31'), { from: '2026-10-01', to: '2026-12-31' });
+    assert.deepEqual(presetRange('last_quarter', '2026-02-10'), { from: '2025-10-01', to: '2025-12-31' });
+    assert.deepEqual(presetRange('last_month', '2026-01-31'), { from: '2025-12-01', to: '2025-12-31' });
   });
 
   test('two days are named as the preset they are, or as the reader\'s own', () => {
     assert.equal(presetOf('2026-09-24', '2026-09-30', today), 'last_7_days');
     assert.equal(presetOf('2025-01-01', '2025-12-31', today), 'last_year');
     assert.equal(presetOf('2026-09-02', '2026-09-30', today), '');
-    assert.equal(presetOf('', '', today), '');
+    assert.equal(presetOf('', '', today), ALL_DAYS);
+    assert.equal(presetOf('2026-09-02', '', today), '');
   });
 
   test('every preset has a range', () => {

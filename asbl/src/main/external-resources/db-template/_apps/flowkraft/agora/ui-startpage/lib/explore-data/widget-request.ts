@@ -7,6 +7,7 @@ import type { CanvasState, DataSource, Widget } from "@/lib/stores/canvas-store"
 import { tableOf } from "@/lib/stores/canvas-store";
 import { executeQuery, executeScript, getConnectionType, getDataToday } from "@/lib/rb-api";
 import { drillFieldsOf, drillFiltersOf, rowsQueryOf } from "./drill-rows";
+import { NEXT_DAY_SUFFIX } from "./date-parameters";
 import { sqlOf, tablesOf } from "./question-sides";
 import { sameText } from "./sql-text";
 import { SLICER_MAX_VALUES, type SlicerDslOptions } from "./dsl-sync/slicer-mapping";
@@ -81,8 +82,13 @@ export function columnListedBy(canvas: Canvas, widget: Widget, sql: string): str
   return columns.find(({ columnName }) => sameText(sql, listSqlOf(canvas, widget, columnName) ?? ""))?.columnName ?? null;
 }
 
-/** What the filters of the dashboard say, and as what: another value or another type asks again. */
-const saidBy = (values: Record<string, string>, { parametersConfig }: Canvas): string => JSON.stringify([values, extractParamTypes(parametersConfig?.parameters)]);
+/** What the filters say that this text names, and as what: another value or another type of one of them asks again. A filter it does not
+ *  name changes nothing for it. */
+function saidTo(text: string, values: Record<string, string>, { parametersConfig }: Canvas): string {
+  const isNamed = (name: string) => new RegExp(`\\b${name}(${NEXT_DAY_SUFFIX})?\\b`).test(text);
+  const types = extractParamTypes(parametersConfig?.parameters);
+  return JSON.stringify(Object.keys(values).filter(isNamed).sort().map((name) => [name, values[name], types[name]]));
+}
 
 /** The request of a widget, or null when it asks nothing. */
 export function requestOf(canvas: Canvas, widget: Widget): WidgetRequest | null {
@@ -101,7 +107,7 @@ export function requestOf(canvas: Canvas, widget: Widget): WidgetRequest | null 
     if (!script?.trim()) return null;
     const values = filterValues ?? {};
     return {
-      exec: { mode, executeVersion, sql: script, filterSnapshot: saidBy(values, canvas) },
+      exec: { mode, executeVersion, sql: script, filterSnapshot: JSON.stringify([values, extractParamTypes(parameters)]) },
       written: { generatedSql: dataSource.generatedSql, tables },
       send: () => executeScript(connectionId, script, values, parameters),
     };
@@ -115,7 +121,7 @@ export function requestOf(canvas: Canvas, widget: Widget): WidgetRequest | null 
     const others = otherFieldsOf(canvas, widget, mode === "visual" ? tableOf(canvas, dataSource)?.columns : widget.columns);
     const values = filterValues ?? {};
     return {
-      exec: { mode: "sql", executeVersion, sql: raw, filterSnapshot: raw.includes("${") ? saidBy(values, canvas) : "" },
+      exec: { mode: "sql", executeVersion, sql: raw, filterSnapshot: saidTo(raw, values, canvas) },
       written: {
         generatedSql: mode === "visual" ? raw : dataSource.generatedSql,
         slicerValuesSql: mode === "visual" ? listSqlOf(canvas, widget, slicerFieldOf(widget), others)! : wrapWithSlicerFilters(raw, others, dialectFor(connectionType)),
@@ -143,9 +149,8 @@ export function requestOf(canvas: Canvas, widget: Widget): WidgetRequest | null 
     ? buildSql(rowsQueryOf(query!), { ...how, slicerFilters: [...plan.filters, ...drillFiltersOf(query!, rowsFields)] }) || undefined
     : undefined;
 
-  const namesValues = asked.includes("${") || asked.includes("#{");
   return {
-    exec: { mode: "sql", executeVersion, sql: asked, filterSnapshot: namesValues ? saidBy(values, canvas) : "" },
+    exec: { mode: "sql", executeVersion, sql: asked, filterSnapshot: saidTo(asked, values, canvas) },
     written: {
       // The question by clicks without a pick: what the SQL side of the Data tab shows, and what a page nobody filters runs.
       generatedSql: !query || query.kind === "cube" ? dataSource.generatedSql

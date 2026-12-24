@@ -24,31 +24,17 @@ import { setTurnHooks } from "@/lib/hub-window/chatSessions";
 import { canvasAbout, canvasTurnHooks, type CanvasRecord } from "@/lib/explore-data/canvas-door";
 import { useRbElementReady } from "@/components/explore-data/widgets/useRbElementReady";
 import { CHAT_AGENTS } from "@/lib/chat/agents";
+import { valuesFor } from "@/lib/explore-data/filter-values";
 
-/**
- * Read defaults straight from the canonical parametersConfig Map. Used to
- * pre-seed the canvas store's filterValues BEFORE any widget mounts — prevents
- * Visual-mode preview queries from firing with empty params against SQL
- * containing ${param}. No DSL parse round-trip needed.
- */
-function seedFilterValuesFromParameters(parameters: Array<{ id: string; defaultValue?: unknown }>): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const p of parameters ?? []) {
-    if (p.defaultValue != null && String(p.defaultValue) !== "") out[p.id] = String(p.defaultValue);
-  }
-  return out;
-}
-
-/** A canvas as the backend answers it, into the store (on load, and again after an agent's turn changed it: the selected widget stays
- * selected while it is still there). */
-function canvasIntoStore(canvasId: string, canvas: Record<string, unknown>, keepSelected: string | null = null) {
+/** A canvas as the backend answers it, into the store: on load, and again after an agent's turn changed it. Then the selected widget stays
+ * selected while it is still there, and the filters keep what was picked in them. */
+function canvasIntoStore(canvasId: string, canvas: Record<string, unknown>, isAgain = false) {
+  const keepSelected = isAgain ? useCanvasStore.getState().selectedWidgetId : null;
   const state = JSON.parse((canvas.state as string) || "{}");
   const parametersConfig = (state.parametersConfig as ParametersConfig | undefined) ?? { parameters: [] };
-  // Pre-seed filterValues from param defaults so Visual-mode widgets bound
-  // to ${param} fire their preview query with the right defaults from the start.
-  const seededFilterValues = seedFilterValuesFromParameters(parametersConfig.parameters ?? []);
   const widgets = state.widgets || [];
-  useCanvasStore.getState().loadCanvas({
+  const { filterValues, parametersConfig: before, loadCanvas } = useCanvasStore.getState();
+  loadCanvas({
     id: canvas.id as string,
     name: canvas.name as string,
     description: (canvas.description as string) || "",
@@ -56,7 +42,7 @@ function canvasIntoStore(canvasId: string, canvas: Record<string, unknown>, keep
     widgets,
     parametersConfig,
     dashboardSettings: (state.dashboardSettings as DashboardSettings | undefined) ?? {},
-    filterValues: seededFilterValues,
+    ...(isAgain ? { filterValues: valuesFor(parametersConfig.parameters ?? [], before?.parameters ?? [], filterValues) } : {}),
     selectedWidgetId: keepSelected && widgets.some((w: { id?: string }) => w.id === keepSelected) ? keepSelected : null,
     exportedReportCode: (canvas.exportedReportCode as string) || null,
   });
@@ -138,7 +124,7 @@ export default function CanvasEditorPage({ params }: PageProps) {
         return { name: s.name, description: s.description, connectionId: s.connectionId, state: persistedStateOf(s.widgets, s.parametersConfig, s.dashboardSettings) };
       },
       reload: (c) => {
-        canvasIntoStore(canvasId, c as Record<string, unknown>, useCanvasStore.getState().selectedWidgetId);
+        canvasIntoStore(canvasId, c as Record<string, unknown>, true);
         toast.info(`${CHAT_AGENTS.athena?.name ?? "Athena"} changed this canvas: it is shown as she left it.`);
       },
     }));

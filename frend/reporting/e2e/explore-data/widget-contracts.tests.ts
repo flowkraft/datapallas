@@ -39,6 +39,8 @@ function idsInTheSources(): string[] {
         for (const [, name] of Array.from(src.matchAll(/<NumberFormatSetting name="(\w+)"/g))) {
           [`select${name}Format`, `select${name}Currency`, `input${name}Decimals`, `chk${name}Compact`].forEach((id) => out.add(id));
         }
+        // The button of what is under "More options" is named after it (`MoreOptions` in `parts.tsx`).
+        for (const [, id = "moreOptions"] of Array.from(src.matchAll(/<MoreOptions (?:id="(\w+)")?/g))) out.add(`btn${id[0].toUpperCase()}${id.slice(1)}`);
         for (const [, name] of Array.from(src.matchAll(/<CurrencySetting name="(\w+)"/g))) out.add(`select${name}Currency`);
         for (const [, name] of Array.from(src.matchAll(/<AroundTheNumber name="(\w+)"/g))) {
           [`input${name}Prefix`, `input${name}Suffix`].forEach((id) => out.add(id));

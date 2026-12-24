@@ -175,7 +175,7 @@ public class DashboardFileGenerator {
 
         String paramsHtml = !hasParameters ? "" :
             String.format("    <div id=\"parameterBarContainer\" class=\"params-bar\">\n" +
-                          "      <rb-parameters report-id=\"%s\" api-base-url=\"%s\" show-reload=\"true\"></rb-parameters>\n" +
+                          "      <rb-parameters report-id=\"%s\" api-base-url=\"%s\" show-reload=\"true\" layout=\"bar\"></rb-parameters>\n" +
                           "    </div>", reportId, apiBaseUrl);
 
         // Every colour below is a daisyUI variable with the colour it used to be as its fallback, so

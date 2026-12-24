@@ -34,6 +34,8 @@ export interface StartValueParam {
   control?: string;
   /** SQL text (answered by the server before the page sees it) or the list of choices. */
   choices?: string | any[] | null;
+  /** Something has to be filled in: nothing is no value for it. */
+  required?: boolean;
 }
 
 /** The multi-select wildcard, as `RbParameters` writes it: "every option". */
@@ -164,12 +166,17 @@ export function acceptValue(
     return reject('it is not true or false');
   }
 
+  // Nothing at all is what the reader who clears it, or picks "All", asks for.
+  const isCleared = text.trim() === '' && !p.required;
+
   if (control === 'integer') {
+    if (isCleared) return { ok: true, value: null };
     if (!/^-?\d+$/.test(text.trim())) return reject('it is not a whole number');
     return { ok: true, value: Number(text.trim()) };
   }
 
   if (control === 'decimal') {
+    if (isCleared) return { ok: true, value: null };
     const n = Number(text.trim());
     if (text.trim() === '' || !Number.isFinite(n)) return reject('it is not a number');
     return { ok: true, value: n };
@@ -198,6 +205,7 @@ export function acceptValue(
     // The option's own value, not the text it was written as: a select shows the option whose value
     // IS the one it holds, so a 5 out of a link or a story must stand as the option's number 5.
     const option = own.find(v => String(v) === text);
+    if (option === undefined && isCleared) return { ok: true, value: '' };
     if (option === undefined) return reject('it is not one of its options');
     return { ok: true, value: option };
   }
@@ -352,7 +360,7 @@ export function storyValues(
   return { ...openingValues(parameters, locked, null, ''), ...acceptedValues(parameters, story || {}, locked || {}) };
 }
 
-/** One value as the URL carries it. The empty string means "no key". */
+/** One value as the URL carries it: the empty string for nothing. */
 function serialise(p: StartValueParam, value: any): string {
   if (value == null) return '';
   if (controlTypeOf(p) === 'multiselect') {
@@ -370,7 +378,8 @@ function serialise(p: StartValueParam, value: any): string {
  * `href` with this dashboard's values in it: the twin of `startValuesFromUrl`.
  *
  * Only what the reader has actually chosen is written - a value back at its default takes its key
- * away again, so a dashboard nobody touched leaves the URL exactly as it is today. A locked
+ * away again, so a dashboard nobody touched leaves the URL exactly as it is today. A filter with a
+ * default that is cleared is written as an empty key: a link to "all days" opens on all days. A locked
  * parameter is never written. Every other query parameter stays as it was: the share link's
  * `token`, the other dashboards' keys, anything else the URL carries.
  *
@@ -400,7 +409,7 @@ export function urlWithValues(
     const isLocked = locked && Object.prototype.hasOwnProperty.call(locked, p.id);
     const value = serialise(p, values ? values[p.id] : undefined);
     const fallback = serialise(p, defaultValueOf(p));
-    if (isLocked || value === '' || value === fallback) {
+    if (isLocked || value === fallback || (value === '' && p.required)) {
       url.searchParams.delete(key);
     } else {
       url.searchParams.set(key, value);

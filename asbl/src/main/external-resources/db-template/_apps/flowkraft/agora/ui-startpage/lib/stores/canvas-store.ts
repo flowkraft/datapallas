@@ -10,7 +10,7 @@ import { currencyInUse, drawsData } from "@/lib/explore-data/widget-settings";
 import { clearWidgetExecCache, forgetWidgetExec } from "@/lib/explore-data/widget-exec-cache";
 import { queryTookMs } from "@/lib/explore-data/canvas-door";
 import { startPicksOf } from "@/lib/explore-data/slicer-filters";
-import { asDayOrMoment } from "@/lib/explore-data/filter-values";
+import { startTexts, valuesFor } from "@/lib/explore-data/filter-values";
 import { askedInClicks, type Side } from "@/lib/explore-data/question-sides";
 import { rowLimitOf } from "@/lib/explore-data/sql-builder";
 import { howToRead } from "@/lib/explore-data/widget-request";
@@ -606,6 +606,12 @@ function settledNow(state: CanvasState, widget: Widget, result = resultOf(state,
 const withWidget = (state: CanvasState, id: string, change: (widget: Widget) => Widget) =>
   state.widgets.map((w) => (w.id === id ? change(w) : w));
 
+/** The canvas with these filters, each with the value it has now (`valuesFor`). */
+export function withFilters({ parametersConfig, filterValues, filterVersion }: CanvasState, next: ParametersConfig): Partial<CanvasState> {
+  const values = valuesFor(next.parameters ?? [], parametersConfig?.parameters ?? [], filterValues);
+  return { parametersConfig: next, ...(values === filterValues ? {} : { filterValues: values, filterVersion: filterVersion + 1 }) };
+}
+
 export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => ({
   ...DEFAULT_STATE,
 
@@ -619,7 +625,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     forgetFormer();
     // The widget somebody works on stays as it stands in front of them.
     const { isPanelOpen, panelTab } = canvas.selectedWidgetId ? get() : DEFAULT_STATE;
-    set({ ...DEFAULT_STATE, isPanelOpen, panelTab, ...canvas, exploreSelections: startPicksOf(canvas.widgets) });
+    set({ ...DEFAULT_STATE, isPanelOpen, panelTab, filterValues: startTexts(canvas.parametersConfig?.parameters ?? []), ...canvas, exploreSelections: startPicksOf(canvas.widgets) });
   },
 
   resetCanvas: () => set({ ...DEFAULT_STATE }),
@@ -904,16 +910,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     });
   },
 
-  setParametersConfig: (next) => {
-    // A filter that is a moment now, and was a day, keeps its value.
-    const { parametersConfig, filterValues, filterVersion } = get();
-    const typeBefore = new Map((parametersConfig?.parameters ?? []).map((p) => [p.id, p.type]));
-    const retyped = Object.fromEntries((next.parameters ?? []).flatMap(({ id, type }) => {
-      const now = filterValues[id], then = now && typeBefore.get(id) !== type ? asDayOrMoment(type, now) : now;
-      return then !== now ? [[id, then]] : [];
-    }));
-    set({ parametersConfig: next, ...(Object.keys(retyped).length > 0 ? { filterValues: { ...filterValues, ...retyped }, filterVersion: filterVersion + 1 } : {}) });
-  },
+  setParametersConfig: (next) => set(withFilters(get(), next)),
 
   setDashboardSettings: (next) => {
     set({ dashboardSettings: next });

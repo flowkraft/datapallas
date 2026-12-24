@@ -12,7 +12,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { openingValues, resetUrlWarnings, storyValues } from './url-start-values.ts';
+import { openingValues, resetUrlWarnings, storyValues, urlWithValues } from './url-start-values.ts';
 import type { StartValueParam } from './url-start-values.ts';
 
 const REPORT = 'g-dd-executive-overview';
@@ -132,5 +132,33 @@ describe('given filters whose choices are a list', () => {
     resetUrlWarnings();
     const values = openingValues(CHOICES, null, page('/dashboard/' + REPORT, '?priority=urgent,low'), REPORT);
     assert.equal(values.priority, '');
+  });
+});
+
+describe('a filter with a default that the reader cleared', () => {
+  const FILTERS: StartValueParam[] = [
+    { id: 'dateFrom', type: 'date', defaultValue: '2026-07-01' },
+    { id: 'topN', type: 'integer', defaultValue: 10 },
+    { id: 'channel', type: 'string', control: 'select', defaultValue: 'web', choices: ['web', 'store'] },
+    { id: 'year', type: 'integer', control: 'select', defaultValue: 2026, choices: [2025, 2026], required: true },
+  ];
+  const HREF = 'https://example.com/dashboard/' + REPORT;
+  const cleared = { dateFrom: '', topN: null, channel: '', year: 2026 };
+
+  test('when nothing is picked in it, then the link says so and opens the same view', () => {
+    resetUrlWarnings();
+    const href = urlWithValues(HREF, REPORT, FILTERS, cleared);
+    assert.equal(new URL(href).search, '?dateFrom=&topN=&channel=');
+    assert.deepEqual(openingValues(FILTERS, null, new URL(href), REPORT), cleared);
+  });
+
+  test('when it is back at its default, then its key goes', () => {
+    const href = urlWithValues(HREF + '?dateFrom=&channel=store', REPORT, FILTERS, { dateFrom: '2026-07-01', topN: 10, channel: 'web', year: 2026 });
+    assert.equal(href, HREF);
+  });
+
+  test('when one has to be picked, then a link with none of it keeps the default', () => {
+    resetUrlWarnings();
+    assert.equal(openingValues(FILTERS, null, page('/dashboard/' + REPORT, '?year='), REPORT).year, 2026);
   });
 });

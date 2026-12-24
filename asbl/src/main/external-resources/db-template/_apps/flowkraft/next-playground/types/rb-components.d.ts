@@ -29,6 +29,8 @@ declare namespace JSX {
         "report-id"?: string
         "api-base-url"?: string
         "api-key"?: string
+        // One under the other (the default), or side by side above a dashboard.
+        "layout"?: "form" | "bar"
       },
       HTMLElement
     >

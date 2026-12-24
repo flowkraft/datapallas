@@ -1,14 +1,15 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-// lucide-react removed
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useCanvasStore, type ParamChoice, type ParamMeta } from "@/lib/stores/canvas-store";
 import { useRbElementReady } from "@/components/explore-data/widgets/useRbElementReady";
 import { executeQuery } from "@/lib/rb-api";
 import { extractParamTypes } from "@/lib/explore-data/sql-builder";
-import { filterValueApplies, optionsUses } from "@/lib/explore-data/filter-values";
+import { isSelect } from "@/lib/explore-data/filter-kinds";
+import { filterValueApplies, optionsUses, shownValue, startText } from "@/lib/explore-data/filter-values";
+import { whatIsWrong } from "@/lib/explore-data/question-error";
 import { useDataToday } from "@/lib/explore-data/use-data-today";
-import { FilterBarConfigPanel } from "@/components/explore-data/config-panels/FilterBarConfigPanel";
+import { FilterBarConfigPanel, type Drawn } from "@/components/explore-data/config-panels/FilterBarConfigPanel";
 
 // Re-export for callers (legacy import path).
 export type { ParamMeta };
@@ -48,10 +49,14 @@ function choicesOfRows(rows: Record<string, unknown>[]): ParamChoice[] {
 }
 
 /** The SELECT a filter takes its choices from, or null when its choices are a list of its own. */
-function choicesSqlOf(p: ParamMeta | undefined): string | null {
-  const choices = p?.choices;
-  return typeof choices === "string" && choices.trimStart().toUpperCase().startsWith("SELECT") ? choices : null;
-}
+const choicesSqlOf = (p: ParamMeta | undefined): string | null => (isSelect(p?.choices) ? p.choices : null);
+
+/** A filter with its choices answered, and what the database said when it could not name them. */
+interface Answered { param: ParamMeta; problem?: string }
+
+/** The choices of a list as the dialog reads them: a value alone is its own words. */
+const asChoices = (choices: ParamMeta["choices"]): ParamChoice[] =>
+  (Array.isArray(choices) ? choices as unknown[] : []).map((c) => (c && typeof c === "object" && "value" in c ? { value: c.value, label: String("label" in c ? c.label : c.value) } : { value: c, label: String(c) }));
 
 /** The `<rb-parameters>` element, as far as the filter bar writes to it. */
 interface RbParametersElement extends HTMLElement {
@@ -79,7 +84,9 @@ export function FilterBar() {
 
   const baseParameters = parametersConfig?.parameters ?? [];
 
-  const [parameters, setParameters] = useState<ParamMeta[]>(baseParameters);
+  const [answered, setAnswered] = useState<Answered[]>(() => baseParameters.map((param) => ({ param })));
+  const parameters = useMemo(() => answered.map((a) => a.param), [answered]);
+  const drawn: Drawn = useMemo(() => Object.fromEntries(answered.map(({ param, problem }) => [param.id, { choices: asChoices(param.choices), problem }])), [answered]);
   const configOpen = useCanvasStore((s) => s.filterSettingsOpen);
   const setConfigOpen = useCanvasStore((s) => s.setFilterSettingsOpen);
 
@@ -91,52 +98,33 @@ export function FilterBar() {
   // Stringify the source params for the dep — array identity flips on every
   // store read, but we only want to re-resolve when the actual data changes.
   const baseKey = JSON.stringify(baseParameters);
+  /** The choices each SELECT was answered with: a filter that gets another label does not ask the database again. */
+  const answers = useRef(new Map<string, ParamChoice[]>());
   useEffect(() => {
-    if (baseParameters.length === 0) {
-      setParameters([]);
-      return;
-    }
     let cancelled = false;
     (async () => {
       const resolved = await Promise.all(
-        baseParameters.map(async (p) => {
-          const choicesSql = choicesSqlOf(p);
-          if (choicesSql === null || !connectionId) {
-            return p;
-          }
-          // A SELECT that names other filters is answered for their defaults here, and asked again
+        baseParameters.map(async (param): Promise<Answered> => {
+          const choicesSql = choicesSqlOf(param);
+          if (choicesSql === null || !connectionId) return { param };
+          // A SELECT that names other filters is answered for the values they have here, and asked again
           // by <rb-parameters> (an `optionsChange` event, below) each time one of them changes.
-          const uses = optionsUses(choicesSql, baseParameters, p.id);
+          const uses = optionsUses(choicesSql, baseParameters, param.id);
+          const held = useCanvasStore.getState().filterValues;
+          const values = Object.fromEntries(baseParameters.map((q) => [q.id, held[q.id] ?? startText(q)]));
+          const asked = JSON.stringify([connectionId, choicesSql, uses.map((id) => values[id])]);
           try {
-            const qr   = uses.length === 0
-              ? await executeQuery(connectionId, choicesSql)
-              : await executeQuery(connectionId, choicesSql,
-                  Object.fromEntries(baseParameters.map((q) => [q.id, valueText(q.defaultValue)])),
-                  extractParamTypes(baseParameters));
-            const rows = qr.data ?? [];
-            if (uses.length > 0) {
-              return { ...p, choices: choicesOfRows(rows), choicesDependOn: uses };
-            }
-            if (!rows.length) return p;
-            return { ...p, choices: choicesOfRows(rows) };
-          } catch {
-            return p;
+            const choices = answers.current.get(asked)
+              ?? choicesOfRows((await (uses.length === 0 ? executeQuery(connectionId, choicesSql) : executeQuery(connectionId, choicesSql, values, extractParamTypes(baseParameters)))).data ?? []);
+            answers.current.set(asked, choices);
+            return { param: { ...param, choices, ...(uses.length > 0 ? { choicesDependOn: uses } : {}) } };
+          } catch (e) {
+            const said = e instanceof Error ? e.message : String(e);
+            return { param: { ...param, choices: [] }, problem: whatIsWrong(said, { language: "sql", text: choicesSql }, baseParameters.map((q) => q.id)) };
           }
         }),
       );
-      if (!cancelled) {
-        setParameters(resolved);
-        // Seed filterValues with param defaults for params whose stored value
-        // is unset OR empty string. The <rb-parameters> web component can fire
-        // valueChange with empty strings during init — we don't want those to
-        // shadow the DSL-declared default.
-        const currentFV = useCanvasStore.getState().filterValues;
-        for (const p of resolved) {
-          if (p.defaultValue != null && String(p.defaultValue) !== "" && !currentFV[p.id]) {
-            setFilterValue(p.id, String(p.defaultValue));
-          }
-        }
-      }
+      if (!cancelled) setAnswered(resolved);
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -157,9 +145,12 @@ export function FilterBar() {
       const fromInit = (values as { rbInit?: boolean }).rbInit === true;
       const use = () => {
         const currentFV = useCanvasStore.getState().filterValues;
+        const typeOf = extractParamTypes(parameters);
         for (const [paramName, value] of Object.entries(values)) {
           const next = value == null ? "" : String(value);
           if (!filterValueApplies(next, currentFV[paramName], fromInit)) continue;
+          // The day it shows for one counted from today: nobody picked anything.
+          if (currentFV[paramName] !== undefined && next === shownValue({ type: typeOf[paramName] }, currentFV[paramName], dataToday)) continue;
           setFilterValue(paramName, next);
         }
       };
@@ -187,7 +178,9 @@ export function FilterBar() {
       }
     };
     el.addEventListener("optionsChange", onOptionsChange);
-    el.parameters = parameters;
+    // It opens on what the canvas asks with now: a filter somebody works on in the dialog leaves what is picked in the others.
+    const now = useCanvasStore.getState().filterValues;
+    el.parameters = parameters.map((p) => ({ ...p, defaultValue: shownValue(p, now[p.id] ?? startText(p), dataToday) }));
     el.dataToday = dataToday ?? "";
     return () => {
       clearTimeout(pause);
@@ -202,16 +195,17 @@ export function FilterBar() {
   return (
     <>
       <div id="parameterBarContainer" className="shrink-0 border-b border-base-300 bg-base-200/20 px-4 py-2">
-        <div className="flex items-center gap-3 flex-wrap min-h-[32px]">
+        <div className="flex min-h-[32px] items-start gap-3">
           {hasFilters && ready && React.createElement("rb-parameters", {
             ref: elRef,
-            style: { display: "inline-block", width: "100%" },
+            layout: "bar",
+            style: { display: "block", flex: "1 1 0", minWidth: 0 },
           })}
           {!hasFilters && editMode && (
             <div
               id="btnConfigureFilterBar"
               onClick={() => setConfigOpen(true)}
-              className="flex items-center gap-2 text-xs font-bold text-base-content cursor-pointer hover:text-primary transition-colors select-none"
+              className="flex items-center gap-2 self-center text-xs font-bold text-base-content cursor-pointer hover:text-primary transition-colors select-none"
             >
               {/* Heroicon: funnel */}
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor" className="w-3.5 h-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" /></svg>
@@ -223,7 +217,7 @@ export function FilterBar() {
             <button
               id="btnConfigureFilters"
               onClick={() => setConfigOpen(true)}
-              className="ml-auto p-1 rounded-md transition-colors text-base-content hover:bg-base-200"
+              className="ml-auto shrink-0 p-1 rounded-md transition-colors text-base-content hover:bg-base-200"
               title="Configure dashboard filters"
             >
               {/* Heroicon: adjustments-vertical */}
@@ -233,7 +227,7 @@ export function FilterBar() {
         </div>
       </div>
 
-      {editMode && <FilterBarConfigPanel open={configOpen} onClose={() => setConfigOpen(false)} />}
+      {editMode && <FilterBarConfigPanel open={configOpen} onClose={() => setConfigOpen(false)} drawn={drawn} today={dataToday} />}
     </>
   );
 }

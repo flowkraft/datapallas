@@ -1,3 +1,6 @@
+import type { ParamMeta } from "@/lib/stores/canvas-store";
+import { startValue } from "./filter-days";
+
 /**
  * What a dashboard filter's new value means for the canvas.
  *
@@ -20,6 +23,39 @@ export function filterValueApplies(
   // Nothing was entered, by the component seeding itself: it may not shadow a value already there.
   return !current;
 }
+
+type Filter = Pick<ParamMeta, "id" | "type" | "control" | "defaultValue">;
+
+/** What a filter starts with, as the text a query is sent: a list as its values with commas between them (a comma inside one is `\,`),
+ *  a yes/no nobody decided as no, "" for nothing. A day counted from today stays the formula: the server reads it. */
+export function startText({ type, defaultValue }: { type?: string; defaultValue?: unknown }): string {
+  if (Array.isArray(defaultValue)) return defaultValue.map((v) => String(v).replace(/[\\,]/g, "\\$&")).join(",");
+  if (defaultValue === undefined || defaultValue === null) return type === "boolean" ? "false" : "";
+  return String(defaultValue);
+}
+
+/** The values of the filters of a dashboard that was just opened. */
+export const startTexts = (filters: readonly Filter[]): Record<string, string> => Object.fromEntries(filters.map((p) => [p.id, startText(p)]));
+
+/**
+ * The values once the filters are `next`: what a reader picked stays, under the filter's new name too. A filter that starts with something
+ * else now, or asks for something else, has that at once. The same object when nothing changed.
+ */
+export function valuesFor(next: readonly Filter[], before: readonly Filter[], values: Record<string, string>): Record<string, string> {
+  const has = (list: readonly Filter[], id: string) => list.some((p) => p.id === id);
+  const then = Object.fromEntries(next.map((p, i) => {
+    const renamed = next.length === before.length && !has(before, p.id) && !has(next, before[i].id) ? before[i] : undefined;
+    const was = before.find((q) => q.id === p.id) ?? renamed;
+    const isDay = (type: string) => type === "date" || type === "datetime";
+    const asksTheSame = was && (was.type === p.type || (isDay(was.type) && isDay(p.type))) && (was.control === "multiselect") === (p.control === "multiselect");
+    return [p.id, was && asksTheSame && startText(was) === startText(p) ? asDayOrMoment(p.type, values[was.id] ?? startText(p)) : startText(p)];
+  }));
+  const isSame = Object.keys(values).length === next.length && next.every((p) => values[p.id] === then[p.id]);
+  return isSame ? values : then;
+}
+
+/** The value of a filter as the bar shows it: a day counted from today as the day it is. */
+export const shownValue = ({ type }: Pick<Filter, "type">, value: string, today: string | undefined): string => asDayOrMoment(type, startValue(value, today));
 
 /** The value of a filter when it becomes a day or a moment: a day begins at midnight, and a moment is on its day. */
 export function asDayOrMoment(type: string | undefined, value: string): string {

@@ -19,7 +19,7 @@ export function Setting({ id, label, problem, children }: { id: string; label: R
         <label htmlFor={id} className="w-24 shrink-0 text-xs text-base-content/70">{label}</label>
         <div className="flex min-w-0 flex-1 items-center gap-1">{children}</div>
       </div>
-      <p id={`${id}-problem`} role="status" className="text-right text-[11px] text-error">{problem}</p>
+      <p id={`${id}-problem`} role="status" className="ml-26 whitespace-pre-line break-words text-[11px] text-error">{problem}</p>
     </div>
   );
 }
@@ -292,17 +292,20 @@ export function ChoiceGrid({ id, label, value, choices, columns, onPick }: {
 }
 
 /** What most people do not need for this widget, closed at first. It says how many of its settings are not as they come. */
-export function MoreOptions({ changed, isOpen, children }: { changed: number; /** At first, for what has to be seen. */ isOpen?: boolean; children: ReactNode }) {
+export function MoreOptions({ id = MORE_OPTIONS, changed, isOpen, children }: {
+  /** Of the settings that are not the ones of the widget; its button is `btn<Id>` then. */
+  id?: string; changed: number; /** At first, for what has to be seen. */ isOpen?: boolean; children: ReactNode;
+}) {
   const [startsOpen] = useState(isOpen);
   return (
-    <details id={MORE_OPTIONS} open={startsOpen} className="group border-t border-base-300/60 pt-1">
+    <details id={id} open={startsOpen} className="group border-t border-base-300/60 pt-1">
       <summary
-        id="btnMoreOptions"
+        id={id === MORE_OPTIONS ? "btnMoreOptions" : `btn${id[0].toUpperCase()}${id.slice(1)}`}
         className="flex cursor-pointer select-none list-none items-center gap-1.5 rounded py-1.5 text-xs font-medium text-base-content/70 hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary/60 [&::-webkit-details-marker]:hidden"
       >
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" aria-hidden="true" className="h-3 w-3 transition-transform group-open:rotate-90"><path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
         More options
-        {changed > 0 && <span id="moreOptionsChanged" className="rounded-full bg-primary/10 px-1.5 text-[11px] font-normal text-primary">{changed} changed</span>}
+        {changed > 0 && <span id={`${id}Changed`} className="rounded-full bg-primary/10 px-1.5 text-[11px] font-normal text-primary">{changed} changed</span>}
       </summary>
       <div className="space-y-1.5 pt-1">{children}</div>
     </details>

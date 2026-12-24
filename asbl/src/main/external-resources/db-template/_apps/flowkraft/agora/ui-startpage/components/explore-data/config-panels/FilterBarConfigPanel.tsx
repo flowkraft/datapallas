@@ -2,13 +2,25 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useEscape } from "@/lib/hooks/use-escape";
-import { useCanvasStore, type ParamChoice, type ParamMeta } from "@/lib/stores/canvas-store";
-import { asDayOrMoment, optionsUses } from "@/lib/explore-data/filter-values";
+import { asDerivedWrite, useCanvasStore, type ParamChoice, type ParamMeta } from "@/lib/stores/canvas-store";
 import { fetchDslExample } from "@/lib/explore-data/ai-prompt-builder";
+import {
+  asKind, choicesOf, entriesOf, filterOfKind, filterOnColumn, freeId, idOfLabel, kindOfFilter, rangeToIdOf, replaced, FILTER_KINDS, type FilterEntry, type FilterKind,
+} from "@/lib/explore-data/filter-kinds";
+import { columnIn, columnOf, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withCondition, withoutFilter, type FilterColumn } from "@/lib/explore-data/filter-uses";
+import { ask, askOfCube } from "@/lib/explore-data/question-clicks";
+import { tablesOf } from "@/lib/explore-data/question-sides";
+import { dialectFor } from "@/lib/explore-data/sql-dialects";
+import { refForTable, tableKey } from "@/lib/explore-data/table-ref";
+import { useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
+import { useConnectionType } from "@/lib/explore-data/use-connection-type";
+import { drawsData } from "@/lib/explore-data/widget-settings";
 import { parseDsl, serializeDsl, type CodeProblem } from "@/lib/rb-api";
 import { CodeEditor, CodeToggle } from "./CodeEditor";
+import { ColumnFinder } from "./ColumnFinder";
 import { DslHelpDialog } from "./DslHelpDialog";
 import { DslExampleDialog } from "./DslExampleDialog";
+import { FilterRow } from "./FilterRow";
 
 /**
  * ============================================================================
@@ -24,65 +36,36 @@ import { DslExampleDialog } from "./DslExampleDialog";
  * ============================================================================
  */
 
-/** The parameters DSL's type words. */
-const PARAM_TYPES = ["string", "integer", "decimal", "boolean", "date", "datetime"];
-/** The parameters DSL's control words; "auto" (none) lets the type pick. */
-const CONTROLS    = ["text", "date", "datetime", "select", "multiselect", "radio", "checkbox", "dateRange"];
-
-/** The id a date range's last day has: `dateFrom` → `dateTo`, `order_date_from` → `order_date_to`.
- *  The same rule as `rangeToIdOf` in rb-webcomponents' `date-range.ts`, which draws the range. */
-export function rangeToIdOf(fromId: string): string | null {
-  const m = /^(.+?)(From|_from)$/.exec(fromId ?? "");
-  return m ? m[1] + (m[2] === "From" ? "To" : "_to") : null;
-}
-
-/** Whether a filter asks to be drawn as a date range. */
-function isDateRange(p: ParamMeta | undefined): boolean {
-  return p?.control === "dateRange";
-}
-
-/** Slugify a label into a valid parameter ID: "Start Date" → "start_date".
- *  Uses underscores (not hyphens) because the param ID flows through:
- *    - extractParamIds regex /\bid:\s*['"](\w+)['"]/ — needs \w
- *    - backend convertToJdbiParameters → JDBI :name parser — needs [a-zA-Z_]\w*
- *  Hyphens break all three. Underscores are \w-safe end to end. */
-function slugifyId(text: string): string {
-  const slug = text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_|_$/g, "")
-    .slice(0, 40);
-  return slug || "param";
-}
-
-const emptyParam = (n: number): ParamMeta => {
-  const label = `Param${n}`;
-  return {
-    id: slugifyId(label),
-    type: "string",
-    label,
-    description: "",
-  };
-};
+/** What the bar shows of a filter: its choices, and what the database said when it could not name them. */
+export type Drawn = Record<string, { choices: ParamChoice[]; problem?: string }>;
 
 interface FilterBarConfigPanelProps {
   open: boolean;
   onClose: () => void;
+  drawn: Drawn;
+  /** The day relative dates count from. */
+  today: string | undefined;
 }
 
-/**
- * Modal dialog for configuring dashboard filter bar parameters.
- *
- * The Map at `CanvasState.parametersConfig` is canonical. Form mutations call
- * `setParametersConfig` directly (synchronous, no debouncing). The "Customize
- * with DSL" pane is a derived view — opens via /serialize, saves via /parse →
- * `setParametersConfig`. There is NO local params state to keep in sync.
- */
-export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProps) {
+const namesOf = ({ param, to }: FilterEntry): string[] => [param.id, ...(to ? [to.id] : [])];
+
+/** The filters of the dashboard: a list of them, one open at a time, and the same as code. */
+export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarConfigPanelProps) {
   const parametersConfig    = useCanvasStore((s) => s.parametersConfig);
   const setParametersConfig = useCanvasStore((s) => s.setParametersConfig);
+  const updateWidgetDataSource = useCanvasStore((s) => s.updateWidgetDataSource);
+  const widgets             = useCanvasStore((s) => s.widgets);
+  const connectionId        = useCanvasStore((s) => s.connectionId);
+  const schema = useConnectionSchema();
+  const { connectionType } = useConnectionType(connectionId);
+  const dialect = dialectFor(connectionType);
 
   const params = parametersConfig?.parameters ?? [];
+  const entries = entriesOf(params);
+
+  /** The filter that is open, by its place: its name changes while its label is typed. */
+  const [openAt, setOpenAt] = useState<number | null>(null);
+  useEffect(() => { if (open) setOpenAt(useCanvasStore.getState().parametersConfig?.parameters?.length === 1 ? 0 : null); }, [open]);
 
   const [dslOpen,        setDslOpen]        = useState(false);
   const [dslText,        setDslText]        = useState<string>("");
@@ -150,28 +133,85 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
   /** Who is done with wrong code still open is told so, instead of finding out on the dashboard. */
   const done = async () => { if (!dslOpen || await readDsl()) onClose(); };
 
-  const updateParam = (idx: number, updated: ParamMeta) => {
-    let next = params.map((p, i) => i === idx ? updated : p);
-    // A filter turned into a date range gets its last day as a filter of its own, right after it, when
-    // the dashboard has none yet: the range fills two parameters, so each `${}` keeps its own name.
-    const toId = isDateRange(updated) && !isDateRange(params[idx]) ? rangeToIdOf(updated.id) : null;
-    if (toId && !next.some((p) => p.id === toId)) {
-      const partner: ParamMeta = {
-        id: toId, type: updated.type || "date", label: "To", description: "", required: false,
-      };
-      next = [...next.slice(0, idx + 1), partner, ...next.slice(idx + 1)];
+  /* What a person does to a filter is one step, with what follows from it in the questions that read it. */
+
+  /** The questions by clicks that read these filters go on without them. SQL and scripts are a person's own words: they say what they miss. */
+  const forget = (names: string[]) => asDerivedWrite(() => {
+    for (const { id, dataSource } of widgetsReading(names, widgets)) {
+      if (dataSource?.mode !== "visual" || !dataSource.visualQuery) continue;
+      if (dataSource.visualQuery.kind === "cube") void askOfCube(id, (now) => ({ ...now, ...withoutFilter(now, names) }));
+      else ask(id, (now) => withoutFilter(now, names));
     }
-    setParametersConfig({ parameters: next });
+  });
+
+  const change = (entry: FilterEntry, by: ParamMeta[]) => {
+    setParametersConfig({ parameters: replaced(params, entry, by) });
+    // One value is compared, several are looked up.
+    const isMany = by[0].control === "multiselect";
+    if (isMany !== (entry.param.control === "multiselect")) asDerivedWrite(() => {
+      for (const { id, dataSource } of widgetsReading([entry.param.id], widgets)) if (dataSource?.mode === "visual" && dataSource.visualQuery?.kind !== "cube") ask(id, (now) => withCondition(now, entry.param.id, isMany));
+    });
   };
 
-  const addParam = () => {
-    const n = params.length + 1;
-    setParametersConfig({ parameters: [...params, emptyParam(n)] });
+  const changeKind = (entry: FilterEntry, kind: FilterKind) => {
+    if (kind === kindOfFilter(entry)) return;
+    const others = params.filter((p) => p !== entry.param && p !== entry.to);
+    const by = asKind(entry, kind).map((p) => ({ ...p, id: others.some((o) => o.id === p.id) ? freeId(p.id, others) : p.id }));
+    setParametersConfig({ parameters: replaced(params, entry, by) });
+    forget(namesOf(entry).filter((name) => !by.some((p) => p.id === name)));
   };
 
-  const removeParam = (idx: number) => {
-    setParametersConfig({ parameters: params.filter((_, i) => i !== idx) });
+  /** Another name in SQL: every question and every choice that reads the filter reads it by the new one. */
+  const rename = (entry: FilterEntry, id: string): boolean => {
+    const from = namesOf(entry);
+    // Of a period the first day carries the name, and its last day follows.
+    const start = entry.to ? (rangeToIdOf(id) ? id : `${id}_from`) : id;
+    const now = [start, ...(entry.to ? [rangeToIdOf(start)!] : [])];
+    if (params.some((p) => !from.includes(p.id) && now.some((n) => n.toLowerCase() === p.id.toLowerCase()))) return false;
+    const names = Object.fromEntries(from.map((name, i) => [name, now[i]]));
+    const readers = widgetsReading(from, widgets);
+    setParametersConfig({ parameters: renamedChoices(params, names).map((p) => (names[p.id] ? { ...p, id: names[p.id] } : p)) });
+    asDerivedWrite(() => { for (const w of readers) updateWidgetDataSource(w.id, renamedIn(w.dataSource!, names)); });
+    return true;
   };
+
+  /** The name in SQL follows the label for as long as nothing reads the filter and nobody gave it another one. */
+  const relabel = (entry: FilterEntry, label: string) => {
+    const { param, to } = entry;
+    const others = params.filter((p) => p !== param && p !== to);
+    const base = to ? param.id.replace(/(From|_from)$/, "") : param.id, follows = idOfLabel(param.label ?? "");
+    const isAuto = (base === follows || new RegExp(`^${follows}_\\d+$`).test(base)) && widgetsReading(namesOf(entry), widgets).length === 0;
+    const id = isAuto ? freeId(idOfLabel(label), others) : base;
+    const named = !isAuto ? [param, ...(to ? [to] : [])] : to ? [{ ...param, id: `${id}_from` }, { ...to, id: `${id}_to` }] : [{ ...param, id }];
+    setParametersConfig({ parameters: replaced(params, entry, [{ ...named[0], label }, ...named.slice(1)]) });
+  };
+
+  const add = (added: ParamMeta[], column?: FilterColumn) => {
+    setParametersConfig({ parameters: [...params, ...added] });
+    setOpenAt(entries.length);
+    if (column) follow({ param: added[0], to: added[1] }, column);
+  };
+
+  /** The questions on this column ask for what the filter says. */
+  const follow = (entry: FilterEntry, column: FilterColumn) => asDerivedWrite(() => {
+    for (const { widgetId, condition } of widgetsToFilter(entry, column, widgets)) ask(widgetId, (now) => ({ filters: [...now.filters, condition] }));
+  });
+
+  const remove = (entry: FilterEntry) => {
+    setParametersConfig({ parameters: replaced(params, entry, []) });
+    forget(namesOf(entry));
+    setOpenAt(null);
+  };
+
+  const withData = widgets.filter((w) => drawsData(w.type) && w.dataSource);
+  const usesOf = (entry: FilterEntry) => {
+    if (withData.length === 0) return null;
+    const many = widgetsReading(namesOf(entry), withData).length;
+    const column = columnOf(choicesOf(entry.param.choices, schema, dialect), schema);
+    const says = many === 0 ? "It filters no widget yet: a condition in a widget's Data tab can take its value from it." : `It filters ${many === withData.length ? (many === 1 ? "the widget" : `all ${many} widgets`) : `${many} of ${withData.length} widgets`}.`;
+    return { says, more: column ? widgetsToFilter(entry, column, widgets).length : 0, onMore: () => { if (column) follow(entry, column); } };
+  };
+  const tablesInUse = [...new Set(widgets.flatMap((w) => tablesOf(w.dataSource, schema, connectionType)))];
 
   if (!open) return null;
 
@@ -194,8 +234,7 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-3.5 border-b border-base-300 shrink-0">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-base-content">Dashboard Filters</span>
-              {params.length > 0 && <span className="text-[10px] text-base-content/60">{params.length} parameter{params.length !== 1 ? "s" : ""}</span>}
+              <span className="text-sm font-semibold text-base-content">Dashboard filters</span>
             </div>
             <button id="btnCloseFilterConfig" onClick={onClose} className="p-1 rounded-md text-base-content/60 hover:bg-base-200 transition-colors">
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
@@ -205,30 +244,32 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
           {/* Body — scrollable */}
           <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
 
-            {/* Parameter rows */}
-            <div className="space-y-2">
-              {params.length === 0 && (
-                <p className="text-xs text-base-content/60 py-1">
-                  No parameters yet. Add one below or edit the DSL directly.
-                </p>
-              )}
-              {params.map((p, i) => (
-                <ParameterRow
-                  key={i}
-                  param={p}
-                  allParams={params}
-                  onChange={(updated) => updateParam(i, updated)}
-                  onRemove={() => removeParam(i)}
+            <div className="space-y-1.5">
+              {entries.map((entry, i) => (
+                <FilterRow
+                  key={i} entry={entry} params={params} schema={schema} dialect={dialect} tablesInUse={tablesInUse} today={today}
+                  drawn={drawn[entry.param.id]?.choices ?? []} problem={drawn[entry.param.id]?.problem}
+                  isOpen={openAt === i} onToggle={() => setOpenAt(openAt === i ? null : i)}
+                  onChange={(by) => change(entry, by)} onKind={(kind) => changeKind(entry, kind)} onLabel={(label) => relabel(entry, label)}
+                  onRename={(id) => rename(entry, id)} onRemove={() => remove(entry)} uses={openAt === i ? usesOf(entry) : null}
                 />
               ))}
-              <button
-                id="btnAddParameter"
-                onClick={addParam}
-                className="flex items-center gap-1.5 text-xs text-base-content/60 hover:text-base-content transition-colors"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3.5 h-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-                Add parameter
-              </button>
+              <ColumnFinder schema={schema} inUse={tablesInUse} ask="What do readers filter by?"
+                onPick={(column, table) => add(filterOnColumn(column, table, schema!, dialect, params), columnIn(tableKey(refForTable(table, schema!)), column.columnName, schema))}
+                below={(close) => (
+                  <div className="flex flex-wrap items-center gap-1 text-[11px] text-base-content/60">
+                    Or ask for
+                    {FILTER_KINDS.filter((k) => k.value !== "moment").map((k) => (
+                      <button key={k.value} id={`btnAddFilter-${k.value}`} type="button" onClick={() => { close(); add(filterOfKind(k.value, params)); }}
+                        className="rounded border border-base-300 px-1.5 py-0.5 text-base-content/80 hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-primary/60">{k.label}</button>
+                    ))}
+                  </div>
+                )}>
+                <button id="btnAddParameter" type="button" className="flex items-center gap-1.5 rounded px-1 py-1 text-xs text-base-content/70 transition-colors hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary/60">
+                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true" className="h-3.5 w-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+                  Add a filter
+                </button>
+              </ColumnFinder>
             </div>
 
             {/* The same filters as code. */}
@@ -275,7 +316,7 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
               onClick={done}
               className="px-4 py-1.5 rounded-md text-sm font-medium bg-primary text-primary-content hover:bg-primary/90 transition-colors"
             >
-              I'm Done
+              Done
             </button>
           </div>
         </div>
@@ -298,265 +339,4 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
       />
     </>
   );
-}
-
-// ── ParameterRow ──────────────────────────────────────────────────────────────
-
-interface ParameterRowProps {
-  param: ParamMeta;
-  /** Every filter of the bar, to name the ones a choices SELECT reads (#17). */
-  allParams: ParamMeta[];
-  onChange: (updated: ParamMeta) => void;
-  onRemove: () => void;
-}
-
-function ParameterRow({ param, allParams, onChange, onRemove }: ParameterRowProps) {
-  const key     = param.id || param.label;
-  const control = param.control;
-  const choices = param.choices;
-
-  const showChoices = control === "select" || control === "multiselect" || control === "radio";
-  // A range is drawn from a filter whose id names its first day (`...From`); any other id is a plain date.
-  const rangeWithoutFrom = control === "dateRange" && rangeToIdOf(param.id ?? "") === null;
-  const isList      = control === "multiselect";
-  // The filters a choices SELECT reads: the bar asks it again when one of them changes (#17).
-  const choicesReads = typeof choices === "string" && choices.trimStart().toUpperCase().startsWith("SELECT")
-    ? optionsUses(choices, allParams, param.id)
-    : [];
-
-  // What a list field shows while it is being typed: the stored value is parsed on every key, and
-  // drawing it back would swallow a trailing ", " before the next value is typed.
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const draftOr = (field: string, stored: string) => drafts[field] ?? stored;
-  const typing  = (field: string, text: string) => setDrafts((d) => ({ ...d, [field]: text }));
-  const typed   = (field: string) => setDrafts((d) => { const next = { ...d }; delete next[field]; return next; });
-
-  const update = (patch: Partial<ParamMeta>) => onChange({ ...param, ...patch });
-
-  // The id follows the label while it is the label's slug; once it is typed in, it is the author's.
-  const idIsAuto = param.id === slugifyId(param.label ?? "");
-
-  const handleLabelChange = (label: string) => {
-    update(idIsAuto ? { label, id: slugifyId(label) } : { label });
-  };
-
-  // "auto" names no control: the type picks it. A multiselect's default is a list (`[]` when nothing
-  // is picked), any other control's one value: a default kept across the change is said the way the
-  // new control holds it.
-  const handleControlChange = (next: string) => {
-    const dv = param.defaultValue;
-    const defaultValue = next === "multiselect"
-      ? (Array.isArray(dv) ? dv : dv === undefined || dv === null || dv === "" ? [] : [dv])
-      : (Array.isArray(dv) ? dv[0] : dv);
-    typed("default");
-    update({ control: next === "" ? undefined : next, defaultValue });
-  };
-
-  const handleIdChange = (raw: string) => {
-    // A parameter id is a bind name (`:id`) and a key in the URL: letters, digits and _, not first a digit.
-    update({ id: raw.replace(/[^A-Za-z0-9_]/g, "").replace(/^[0-9]+/, "") });
-  };
-
-  return (
-    <div className="border border-base-300 rounded-lg p-3 space-y-2 bg-base-200/10">
-      {/* Row 1: label (primary) + type + delete */}
-      <div className="flex items-center gap-2">
-        <input
-          id={`inputParamLabel-${key}`}
-          placeholder="Label"
-          value={param.label ?? ""}
-          onChange={(e) => handleLabelChange(e.target.value)}
-          className="text-xs bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content flex-1 min-w-0"
-          autoFocus={!param.label}
-        />
-        <select
-          id={`selectParamType-${key}`}
-          value={param.type ?? "string"}
-          onChange={(e) => update({
-            type: e.target.value,
-            defaultValue: retypedDefault(e.target.value, param.defaultValue),
-            choices: retyped(e.target.value, param.choices),
-          })}
-          className="text-xs bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content w-28 shrink-0"
-        >
-          {PARAM_TYPES.map((t) => <option key={t}>{t}</option>)}
-        </select>
-        <button
-          id={`btnRemoveParam-${key}`}
-          onClick={onRemove}
-          className="p-1.5 text-base-content/60 hover:text-error transition-colors shrink-0"
-          title="Remove parameter"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3.5 h-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" /></svg>
-        </button>
-      </div>
-
-      {/* Row 2: the parameter id (follows the label until it is typed) + default value */}
-      <div className="flex gap-2">
-        <div className="flex-1 min-w-0">
-          <label className="text-[10px] text-base-content/60 block mb-0.5">
-            Parameter ID {idIsAuto && <span className="font-normal">(from the label)</span>}
-          </label>
-          <input
-            id={`inputParamId-${key}`}
-            value={param.id ?? ""}
-            onChange={(e) => handleIdChange(e.target.value)}
-            className="text-xs bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content font-mono w-full"
-          />
-        </div>
-        <div className="w-28 shrink-0">
-          <label className="text-[10px] text-base-content/60 block mb-0.5">Default</label>
-          {param.type === "boolean" ? (
-            // A boolean's default is a choice, so `false` is one of them and not an empty box.
-            <select
-              id={`selectParamDefault-${key}`}
-              value={param.defaultValue === true ? "true" : param.defaultValue === false ? "false" : ""}
-              onChange={(e) => update({ defaultValue: e.target.value === "" ? undefined : e.target.value === "true" })}
-              className="text-xs bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content w-full"
-            >
-              <option value="">—</option>
-              <option value="true">true</option>
-              <option value="false">false</option>
-            </select>
-          ) : (
-            <input
-              id={`inputParamDefault-${key}`}
-              placeholder={isList ? "none picked" : "—"}
-              value={draftOr("default", listText(param.defaultValue))}
-              onChange={(e) => {
-                typing("default", e.target.value);
-                // A multiselect starts with a list, `[]` when nothing is picked; any other control a value.
-                update({ defaultValue: isList
-                  ? splitList(e.target.value).map((v) => typedValue(param.type, v))
-                  : (e.target.value === "" ? undefined : typedValue(param.type, e.target.value)) });
-              }}
-              onBlur={() => typed("default")}
-              className="text-xs bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content w-full"
-            />
-          )}
-        </div>
-      </div>
-
-      {/* Row 3: control + required toggle */}
-      <div className="flex items-center gap-2">
-        <select
-          id={`selectParamWidget-${key}`}
-          value={control ?? ""}
-          onChange={(e) => handleControlChange(e.target.value)}
-          className="text-xs bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content flex-1 min-w-0"
-        >
-          <option value="">control: auto</option>
-          {CONTROLS.map((w) => <option key={w} value={w}>{w}</option>)}
-          {/* A control that is not one of the words (the filter bar draws it as a text box) is shown as written. */}
-          {control && !CONTROLS.includes(control) && <option value={control}>{control}</option>}
-        </select>
-        <label className="flex items-center gap-1.5 text-xs text-base-content cursor-pointer shrink-0">
-          <input
-            id={`inputParamRequired-${key}`}
-            type="checkbox"
-            checked={param.required === true}
-            // Unticked is said, as the shipped files say it: `required false`.
-            onChange={(e) => update({ required: e.target.checked })}
-            className="w-3.5 h-3.5"
-          />
-          Required
-        </label>
-      </div>
-
-      {rangeWithoutFrom && (
-        <p id={`paramRangeHint-${key}`} className="text-[10px] text-amber-600">
-          A date range is drawn from a filter whose id ends in From (or _from), with its To partner.
-        </p>
-      )}
-
-      {/* Row 4: the choices — only for select-like controls */}
-      {showChoices && (
-        <div>
-          <label className="text-[10px] text-base-content/60 block mb-0.5">
-            Choices
-            <span className="font-normal ml-1">(comma-separated, value=Label to show a name, or a SELECT SQL query)</span>
-          </label>
-          <input
-            id={`inputParamOptions-${key}`}
-            placeholder="A, B  —or—  a=Choice A, b=Choice B  —or—  SELECT value, label FROM lookup"
-            value={draftOr("choices", choicesText(choices))}
-            onChange={(e) => {
-              typing("choices", e.target.value);
-              const raw = e.target.value;
-              if (!raw.trim()) { update({ choices: undefined }); return; }
-              const isSql = raw.trimStart().toUpperCase().startsWith("SELECT");
-              update({ choices: isSql ? raw : parseChoices(param.type, raw) });
-            }}
-            onBlur={() => typed("choices")}
-            className="text-xs bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content w-full font-mono"
-          />
-          {choicesReads.length > 0 && (
-            <p id={`paramOptionsUses-${key}`} className="mt-1 text-[10px] text-base-content/60">
-              Asked again when {choicesReads.join(", ")} changes. A line that names an empty filter is left
-              out, as in a widget's query: give each such condition a line of its own (in the DSL).
-            </p>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ── Defaults and choices as the form types them and as the shipped files hold them ──
-
-/** "a, b ,, c" → ["a", "b", "c"]. */
-function splitList(text: string): string[] {
-  return text.split(",").map((s) => s.trim()).filter((s) => s !== "");
-}
-
-/** A value shown in a text box: a list as "a, b", anything else as itself. */
-function listText(value: unknown): string {
-  if (Array.isArray(value)) return value.map((v) => String(v)).join(", ");
-  return value === undefined || value === null ? "" : String(value);
-}
-
-/**
- * A typed-in value as the parameter's type holds it: an integer or a decimal a number
- * (`choice 5, '5'`), a boolean true or false, anything else the text. Text that is not a number
- * stays text (a `{dataToday}` default, a half-typed "-"), so nothing typed is ever lost.
- */
-function typedValue(type: string | undefined, value: string): string | number | boolean {
-  const t = value.trim();
-  if ((type === "integer" && /^-?\d+$/.test(t)) || (type === "decimal" && /^-?\d+(\.\d+)?$/.test(t)))
-    return Number(t);
-  if (type === "boolean" && (value === "true" || value === "false")) return value === "true";
-  return value;
-}
-
-/** A default kept across a change of type, as the new type holds it ("10" becomes 10 for an integer). */
-function retypedDefault(type: string, value: unknown): unknown {
-  if (value === undefined || value === null) return value;
-  if (Array.isArray(value)) return value.map((v) => typedValue(type, String(v)));
-  return typedValue(type, asDayOrMoment(type, String(value)));
-}
-
-/** Fixed choices kept across a change of type, their values as the new type holds them ("10" becomes 10 for an integer). */
-function retyped(type: string, choices: ParamMeta["choices"]): ParamMeta["choices"] {
-  if (!Array.isArray(choices)) return choices;
-  return choices.map((c) => ({ value: typedValue(type, String(c.value)), label: c.label }));
-}
-
-/** Choices as typed: `value=Label` pairs, or plain values (then the label is the value itself). */
-function parseChoices(type: string | undefined, raw: string): ParamChoice[] {
-  return splitList(raw).map((item) => {
-    const at = item.indexOf("=");
-    const value = at === -1 ? item : item.slice(0, at).trim();
-    const label = at === -1 ? item : item.slice(at + 1).trim();
-    return { value: typedValue(type, value), label };
-  });
-}
-
-/** Choices as the box shows them: a SELECT as written, a choice as `value=Label`, or as its value alone when the label is the same text. */
-function choicesText(choices: ParamMeta["choices"]): string {
-  if (typeof choices === "string") return choices;
-  if (!Array.isArray(choices)) return "";
-  return choices.map((c) => {
-    const value = String(c.value ?? "");
-    return c.label === value ? value : `${value}=${c.label}`;
-  }).join(", ");
 }

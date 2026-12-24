@@ -1,5 +1,5 @@
 import { useRef, useCallback, useEffect } from "react";
-import { useCanvasStore, isDerivedWrite, isFinishingWrite, isOwnStep, type CanvasState } from "./canvas-store";
+import { useCanvasStore, isDerivedWrite, isFinishingWrite, isOwnStep, withFilters, type CanvasState } from "./canvas-store";
 
 const MAX_HISTORY = 50;
 /** Who types on after this many milliseconds has thought about it: what comes next is another step. */
@@ -13,7 +13,7 @@ function takeSnapshot(): Snapshot {
 }
 
 function applySnapshot(snap: Snapshot) {
-  useCanvasStore.setState({ widgets: snap.widgets, parametersConfig: snap.parametersConfig, connectionId: snap.connectionId });
+  useCanvasStore.setState((now) => ({ widgets: snap.widgets, connectionId: snap.connectionId, ...withFilters(now, snap.parametersConfig) }));
 }
 
 export function useCanvasHistory() {

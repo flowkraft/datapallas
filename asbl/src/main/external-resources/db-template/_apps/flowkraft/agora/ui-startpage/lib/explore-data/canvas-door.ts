@@ -1,6 +1,7 @@
 import type { DataSource, VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
 import type { TurnHooks } from "../hub-window/chatSessions";
 import type { ColumnSchema, QueryResult } from "./types";
+import { startText } from "./filter-values";
 import { factsOf, visualQueryOf, type DataShape } from "./widget-data";
 import { problemOf } from "./widget-settings";
 
@@ -33,7 +34,7 @@ export type CanvasView = {
   /** The filter bar's values: compared with the saved defaults, never said. */
   filterValues?: Record<string, string>;
   /** The canvas's filters (parametersConfig.parameters): their ids and saved defaults. */
-  filters?: { id: string; defaultValue?: unknown }[];
+  filters?: { id: string; type?: string; defaultValue?: unknown }[];
   /** false: the DataPallas web components are not there, the widgets show "Loading components..." instead of their data. */
   componentsReady?: boolean;
 };
@@ -76,7 +77,7 @@ const shownBy = (w: WidgetLike, r?: ResultLike) => {
 };
 /** The filters as the bar holds them now, without their values: at the saved default, changed on screen, or empty. */
 const filtersSaid = (c: CanvasView) => (c.filters ?? []).map((p) => {
-  const now = c.filterValues?.[p.id] ?? "", saved = p.defaultValue == null ? "" : String(p.defaultValue);
+  const now = c.filterValues?.[p.id] ?? "", saved = startText(p);
   return `${p.id} ${now === "" ? "empty" : now === saved ? "at its saved default" : saved === "" ? "set on screen" : "changed on screen (not its saved default)"}`;
 });
 

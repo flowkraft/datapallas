@@ -15,7 +15,7 @@
   // A `date-range` control draws `<id>From` and `<id>To` as one range with presets - see
   // src/shared/date-range.ts.
   import {
-    DATE_RANGE_PRESETS, presetOf, presetRange, rangePartnerIds, rangePartnerOf, rangeToday,
+    ALL_DAYS, DATE_RANGE_PRESETS, presetOf, presetRange, rangePartnerIds, rangePartnerOf, rangeToday,
   } from '../shared/date-range';
   // Starting values a link carries, and the address bar kept on the view that is on screen. This
   // component is the only one that reads or writes the URL for parameters - see
@@ -98,6 +98,12 @@
 
   // Show/hide the Reload button (hidden by default, shown via attribute show-reload="true")
   export let showReload: boolean = false;
+
+  /**
+   * How the parameters stand: `form`, one under the other over the whole width, or `bar`, side by side in a row
+   * above what they filter, as a dashboard has them.
+   */
+  export let layout: 'form' | 'bar' = 'form';
 
   // Internal state
   let formValues: { [id: string]: any } = {};
@@ -411,9 +417,13 @@
    * asked again (a cascading filter, #17) is replaced in place, and only the version says it changed.
    * Narrowed by what is typed in a long select's search box (#18); the option the filter holds stays
    * in the list, so the select never shows a value it does not hold.
+   *
+   * One that need not be filled in can be left out: "All" is its first option, unless its own choices
+   * have a word for nothing picked already.
    */
   function shownOptions(p: ParamMeta, search: string | undefined, _version: number): { label: string; value: any }[] {
-    const all = loadOptions(p);
+    const own = loadOptions(p);
+    const all = p.required || own.some(o => selectValueOf(o.value) === '') ? own : [{ label: 'All', value: '' }, ...own];
     const wanted = (search || '').trim().toLowerCase();
     if (!wanted) return all;
     const held = String(formValues[p.id] ?? '');
@@ -703,6 +713,15 @@
     validateAll();
     emitValues();
     syncUrl();
+  }
+
+  /** The period the two days are, as the list of a range names it. No days at all is a period only where neither has to be given. */
+  function presetShown(from: ParamMeta, to: ParamMeta, first: any, last: any, today: string): string {
+    const preset = presetOf(first, last, rangeToday(today));
+    return preset === ALL_DAYS && !canBeAllDays(from, to) ? '' : preset;
+  }
+  function canBeAllDays(from: ParamMeta, to: ParamMeta): boolean {
+    return !from.required && !to.required;
   }
 
   // Handle blur for touched state
@@ -1052,40 +1071,39 @@
 {:else if error}
   <div class="rb-error" id="widgetError">{error}</div>
 {:else}
-  <div bind:this={container} id={formId} class="rb-parameters-form">
+  <div bind:this={container} id={formId} class="rb-parameters-form" class:rb-bar={layout === 'bar'}>
     {#if parameters && parameters.length}
       <!-- Debug: rendering {parameters.length} parameters -->
-      <form class="report-parameters-form" on:submit|preventDefault|stopPropagation={handleEnter} style="display: flex; flex-direction: column; gap: 1rem;">
+      <form class="report-parameters-form" on:submit|preventDefault|stopPropagation={handleEnter}>
         {#each parameters.filter((q) => !rangeToIds.has(q.id)) as p (p.id)}
           {@const partner = rangePartnerOf(p, parameters)}
           {@const aboutStory = involvedIds.has(p.id) || (partner ? involvedIds.has(partner.id) : false)}
-          <div class="form-group" class:rb-involved={involvedMode === 'pending' && aboutStory}
+          <div class="form-group" class:rb-tick={getControlType(p) === 'checkbox'} class:rb-involved={involvedMode === 'pending' && aboutStory}
                class:rb-story-field={involvedMode === 'applied' && aboutStory}>
             {#if involvedMode && storyChanges[p.id]}
               <span class="rb-story-change" id={'storyChange-' + p.id}
                     title={involvedMode === 'pending' ? 'What Yes would set' : 'What the story set'}>{storyChanges[p.id].from} &rarr; {storyChanges[p.id].to}</span>
             {/if}
-            <!-- Multi-select renders its own "Choose <label>" inside the trigger button,
-                 so the form-group <label> above would be a redundant repetition. Hide it
-                 for that control only. All other controls keep the standalone label. -->
-            {#if getControlType(p) !== 'multiselect'}
+            <!-- In a form a multi-select says "Choose <label>" inside its own button, so a label above it
+                 would say it twice. In a bar every filter has its label in the same place. -->
+            {#if getControlType(p) !== 'multiselect' || layout === 'bar'}
               <label for={p.id}>{paramLabel(p)}</label>
             {/if}
 
             {#if partner}
               <!-- One range, two declared parameters: the preset fills both, each box is its own
                    parameter as before (`#<id>From`, `#<id>To`). -->
-              <div class="rb-date-range" id={p.id + '_range'} style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+              <div class="rb-date-range" id={p.id + '_range'}>
                 <select
                   id={p.id + '_preset'}
-                  class="form-control"
-                  style="flex:1 1 9rem;"
+                  class="form-control rb-date-range-preset"
                   title="Pick a period, or type the days"
                   disabled={isLocked(p) || isLocked(partner)}
-                  value={presetOf(formValues[p.id], formValues[partner.id], rangeToday(dataToday))}
+                  value={presetShown(p, partner, formValues[p.id], formValues[partner.id], dataToday)}
                   on:change={(e) => pickPreset(p, partner, e)}
                 >
                   <option value="">Custom</option>
+                  {#if canBeAllDays(p, partner)}<option value={ALL_DAYS}>All days</option>{/if}
                   {#each DATE_RANGE_PRESETS as preset}
                     <option value={preset.id}>{preset.label}</option>
                   {/each}
@@ -1099,7 +1117,6 @@
                   title={p.description || paramLabel(p)}
                   disabled={isLocked(p)}
                   class="form-control"
-                  style="flex:1 1 8rem;"
                   on:input={(e) => handleChange(p, e)}
                   on:blur={() => handleBlur(p)}
                 />
@@ -1113,7 +1130,6 @@
                   title={partner.description || paramLabel(partner)}
                   disabled={isLocked(partner)}
                   class="form-control"
-                  style="flex:1 1 8rem;"
                   on:input={(e) => handleChange(partner, e)}
                   on:blur={() => handleBlur(partner)}
                 />
@@ -1228,7 +1244,7 @@
             <button type="button" id={p.id} class="form-control rb-multi-trigger"
                     disabled={isLocked(p)}
                     on:click={() => openMulti(p)}>
-              <span>Choose {paramLabel(p)}</span>
+              {#if layout !== 'bar'}<span>Choose {paramLabel(p)}</span>{/if}
               <span class="rb-multi-trigger-summary">{triggerLabelFor(p, formValues[p.id])}</span>
               <span class="rb-multi-trigger-caret">▾</span>
             </button>
@@ -1297,6 +1313,7 @@
               </div>
             {/if}
           {:else if getControlType(p) === 'select'}
+            <div class="rb-select-row">
             {#if loadOptions(p).length > SELECT_SEARCH_FROM && !isLocked(p)}
               <input
                 type="search"
@@ -1320,6 +1337,7 @@
                 <option value={selectValueOf(o.value)} selected={selectValueOf(o.value) === selectValueOf(formValues[p.id])}>{o.label}</option>
               {/each}
             </select>
+            </div>
           {:else}
             <input
               type="text"
@@ -1335,7 +1353,7 @@
 
           {#if choicesDependOn(p).length > 0}
             <!-- Its options are asked again when these filters change (#17). -->
-            <div class="rb-depends-note" id={p.id + '_dependsOn'} style="font-size:11px;opacity:0.7;">Follows {dependsOnLabels(p)}</div>
+            <div class="rb-depends-note" id={p.id + '_dependsOn'}>Follows {dependsOnLabels(p)}</div>
           {/if}
 
           {#if isLocked(p)}
@@ -1354,11 +1372,11 @@
       {/each}
     </form>
     {#if showReload}
-      <div class="rb-apply-row" style="display:flex;gap:8px;margin-top:12px;">
-        <button id="btnReloadDashboard" type="button" style="flex:1;padding:10px 20px;background:var(--rb-accent, var(--color-primary, #2171b5));color:var(--rb-accent-text, var(--color-primary-content, #fff));border:none;border-radius:6px;font-size:14px;font-weight:600;cursor:pointer;" on:click={handleReloadClick}>
+      <div class="rb-apply-row">
+        <button id="btnReloadDashboard" type="button" on:click={handleReloadClick}>
           Apply
         </button>
-        <button id="btnResetDashboard" type="button" title="Every filter back to its default" style="padding:10px 16px;background:color-mix(in srgb, currentColor 12%, transparent);color:inherit;border:1px solid var(--rb-border, color-mix(in srgb, currentColor 18%, transparent));border-radius:6px;font-size:14px;font-weight:600;cursor:pointer;" on:click={resetAndApply}>
+        <button id="btnResetDashboard" type="button" title="Every filter back to its default" on:click={resetAndApply}>
           Reset
         </button>
       </div>
@@ -1390,6 +1408,12 @@
     font-family: inherit;
   }
   
+  .report-parameters-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
   .form-group {
     display: flex;
     flex-direction: column;
@@ -1493,21 +1517,151 @@
     height: 1.25rem;
   }
 
-  .rb-submit-btn {
-    display: block;
-    width: 100%;
+  .rb-apply-row {
+    display: flex;
+    gap: 8px;
     margin-top: 12px;
-    padding: 10px 20px;
-    background: var(--rb-accent, var(--color-primary, #2171b5));
-    color: var(--rb-accent-text, var(--color-primary-content, #fff));
-    border: none;
+  }
+  .rb-apply-row button {
+    padding: 10px 16px;
+    border: 1px solid var(--rb-border, color-mix(in srgb, currentColor 18%, transparent));
     border-radius: 6px;
+    background: color-mix(in srgb, currentColor 12%, transparent);
+    color: inherit;
+    font: inherit;
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
   }
-  .rb-submit-btn:hover {
-    opacity: 0.9;
+  .rb-apply-row #btnReloadDashboard {
+    flex: 1;
+    border-color: transparent;
+    background: var(--rb-accent, var(--color-primary, #2171b5));
+    color: var(--rb-accent-text, var(--color-primary-content, #fff));
+  }
+  .rb-apply-row button:focus-visible {
+    outline: 2px solid var(--rb-accent, var(--color-primary, #2171b5));
+    outline-offset: 2px;
+  }
+
+  .rb-date-range {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .rb-date-range .form-control {
+    flex: 1 1 8rem;
+  }
+  .rb-date-range .rb-date-range-preset {
+    flex-basis: 9rem;
+  }
+  .rb-select-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .rb-depends-note {
+    font-size: 11px;
+    opacity: 0.7;
+  }
+
+  /* A bar: the filters side by side, each as wide as what it holds, and Apply right after the last one. */
+  .rb-bar {
+    --rb-label-line: 1.125rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.5rem 1rem;
+    font-size: 0.875rem;
+  }
+  .rb-bar .report-parameters-form {
+    display: contents;
+  }
+  .rb-bar .form-group {
+    min-width: 0;
+    gap: 2px;
+  }
+  .rb-bar .form-group > label {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: var(--rb-label-line);
+    color: color-mix(in srgb, currentColor 75%, transparent);
+  }
+  .rb-bar .form-control {
+    box-sizing: border-box;
+    height: 2rem;
+    padding: 0 0.5rem;
+    font-size: 0.875rem;
+  }
+  .rb-bar input[type="number"] {
+    width: 7rem;
+  }
+  .rb-bar select,
+  .rb-bar .rb-multi-trigger {
+    min-width: 8rem;
+    max-width: 16rem;
+  }
+  .rb-bar .rb-date-range .form-control {
+    flex: 0 1 auto;
+  }
+  .rb-bar .rb-select-row {
+    flex-direction: row;
+  }
+  .rb-bar .rb-select-search {
+    width: 6rem;
+  }
+  .rb-bar .rb-radio-group {
+    align-items: center;
+    min-height: 2rem;
+    padding: 0;
+  }
+  /* A tick box stands beside its words, on the line of the other filters' boxes. */
+  .rb-bar .rb-tick {
+    flex-flow: row-reverse wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0 6px;
+    min-height: 2rem;
+    margin-top: calc(var(--rb-label-line) + 2px);
+  }
+  .rb-bar .rb-tick > label {
+    font-size: 0.875rem;
+    color: inherit;
+    cursor: pointer;
+  }
+  .rb-bar .rb-tick input {
+    width: 1rem;
+    height: 1rem;
+  }
+  .rb-bar .text-danger,
+  .rb-bar .rb-locked-note {
+    margin-top: 0;
+    font-size: 0.75rem;
+  }
+  .rb-bar .rb-apply-row {
+    margin-top: calc(var(--rb-label-line) + 2px);
+  }
+  .rb-bar .rb-apply-row button {
+    height: 2rem;
+    padding: 0 0.875rem;
+    font-size: 0.875rem;
+  }
+  @media (max-width: 640px) {
+    .rb-bar .form-group,
+    .rb-bar .rb-apply-row {
+      flex: 1 1 100%;
+    }
+    .rb-bar .rb-tick,
+    .rb-bar .rb-apply-row {
+      margin-top: 0;
+    }
+    .rb-bar select,
+    .rb-bar .rb-multi-trigger,
+    .rb-bar input[type="number"] {
+      width: 100%;
+      max-width: none;
+    }
   }
 
   /* Multi-select control — trigger button opens a centered modal with a

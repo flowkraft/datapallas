@@ -1,0 +1,192 @@
+// The filters of a dashboard, as a person sets them up in the dialog: what a filter asks for, where its choices come from, what it starts
+// with, which widgets follow it, and what becomes of them when it goes or gets another name.
+import { dayInWords, periodOf, readDay, startValue, USUAL_DAYS, USUAL_PERIODS, writeDay } from "@/lib/explore-data/filter-days";
+import {
+  asKind, choicesOf, columnChoicesSql, entriesOf, filterInWords, filterOfKind, filterOnColumn, FILTER_KINDS, idOfLabel, kindOfFilter, readList, writeList,
+} from "@/lib/explore-data/filter-kinds";
+import { columnIn, columnOf, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withCondition, withoutFilter } from "@/lib/explore-data/filter-uses";
+import { shownValue, startText, valuesFor } from "@/lib/explore-data/filter-values";
+import { dialectFor } from "@/lib/explore-data/sql-dialects";
+import type { SchemaInfo } from "@/lib/explore-data/types";
+import { useCanvasStore, type ParamMeta, type VisualQuery, type Widget } from "@/lib/stores/canvas-store";
+
+const TODAY = "2026-08-15";
+const table = (tableName: string, columns: Record<string, string>, primaryKeyColumns: string[] = []) => ({
+  tableName, schemaName: "shop", tableType: "TABLE", primaryKeyColumns, columns: Object.entries(columns).map(([columnName, typeName]) => ({ columnName, typeName, isNullable: true })),
+});
+const SCHEMA = {
+  notes: null, defaultSchema: "main", tables: [
+    table("orders", { order_id: "INTEGER", customer_id: "INTEGER", order_ts: "TIMESTAMP", channel: "VARCHAR", is_paid: "BOOLEAN", total_amount: "DECIMAL(12,2)" }, ["order_id"]),
+    table("customers", { customer_id: "INTEGER", name: "VARCHAR", segment: "VARCHAR" }, ["customer_id"]),
+  ],
+} as unknown as SchemaInfo;
+const DUCK = dialectFor("duckdb");
+const [ORDERS, CUSTOMERS] = SCHEMA.tables;
+const columnOfTable = (t: typeof ORDERS, name: string) => t.columns.find((c) => c.columnName === name)!;
+const on = (name: string, params: ParamMeta[] = []) => filterOnColumn(columnOfTable(ORDERS, name), ORDERS, SCHEMA, DUCK, params);
+
+const query = (filters: VisualQuery["filters"] = [], more: Partial<VisualQuery> = {}): VisualQuery =>
+  ({ kind: "table", table: "orders", tableSchema: "shop", filters, summarize: [], groupBy: ["channel"], sort: [], ...more });
+const widget = (id: string, dataSource: Widget["dataSource"], type: Widget["type"] = "chart"): Widget =>
+  ({ id, type, gridPosition: { x: 0, y: 0, w: 6, h: 4 }, dataSource, displayConfig: {} }) as unknown as Widget;
+const byClicks = (id: string, q = query()) => widget(id, { mode: "visual", visualQuery: q });
+
+describe("FILTERS — the day a filter starts with", () => {
+  it("is the day the server reads the same formula as", () => {
+    const days: [string, string][] = [
+      ["{dataToday}", "2026-08-15"], ["{dataToday:minus 90 days}", "2026-05-17"], ["{dataToday:minus 11 months, startOf month}", "2025-09-01"],
+      ["{dataToday:startOf quarter}", "2026-07-01"], ["{dataToday:endOf quarter}", "2026-09-30"], ["{dataToday:minus 1 year, startOf year}", "2025-01-01"],
+      ["{dataToday: minus 7 quarter , startOf quarter}", "2024-10-01"], ["{dataToday:startOf week}", "2026-08-10"], ["{dataToday:plus 1 month, endOf month}", "2026-09-30"],
+    ];
+    for (const [formula, day] of days) expect(startValue(formula, TODAY)).withContext(formula).toBe(day);
+  });
+  it("stays as it is written when nobody can read it, and while today is not known", () => {
+    expect(startValue("{dataToday:minus some days}", TODAY)).toBe("{dataToday:minus some days}");
+    expect(startValue("{dataToday}", undefined)).toBe("{dataToday}");
+    expect([startValue(7, TODAY), startValue("2026-01-01", TODAY)] as unknown[]).toEqual([7, "2026-01-01"]);
+  });
+  it("reads back as it was picked, each of the list and a number of any unit ago", () => {
+    for (const { value } of USUAL_DAYS) expect(writeDay(readDay(value))).toBe(value);
+    for (const text of ["{dataToday:minus 1 day}", "{dataToday:minus 3 months}", "{dataToday:minus 7 quarters, startOf quarter}", "{dataToday:minus 2 years, endOf year}", "2026-03-01"]) expect(writeDay(readDay(text))).toBe(text);
+    expect(readDay("{dataToday:minus 7 quarter, startOf quarter}")).toEqual({ is: "ago", many: 7, unit: "quarter", at: "startOf" });
+    expect(readDay("{dataToday:startOf month, minus 1 day}").is).withContext("only the code says this").toBe("code");
+  });
+  it("is said in words", () => {
+    expect(["{dataToday}", "{dataToday:startOf year}", "{dataToday:minus 90 days}", "{dataToday:minus 1 month, startOf month}", "2026-03-01", ""].map(dayInWords))
+      .toEqual(["today", "first day of this year", "90 days ago", "first day of the month 1 month ago", "2026-03-01", ""]);
+  });
+  it("a usual period is known by its two days, however they are written", () => {
+    for (const { value, from, to } of USUAL_PERIODS) expect(periodOf(from, to)).toBe(value);
+    expect([periodOf(undefined, ""), periodOf("{dataToday:minus 6 day}", "{dataToday}"), periodOf("2026-01-01", undefined)]).toEqual(["", "last_7_days", "own"]);
+  });
+});
+
+describe("FILTERS — a filter on a column is ready to use", () => {
+  it("a word is a list of its values, a date is a period, yes/no and money are asked for as such", () => {
+    expect(on("channel")).toEqual([{ id: "channel", label: "Channel", type: "string", control: "select", choices: `SELECT DISTINCT "channel" FROM "shop"."orders" WHERE "channel" IS NOT NULL ORDER BY "channel"` }]);
+    expect(on("order_ts").map(({ id, type, control }) => [id, type, control])).toEqual([["order_date_from", "date", "dateRange"], ["order_date_to", "date", undefined]]);
+    expect(on("total_amount").map(({ id, type }) => [id, type])).toEqual([["total_amount", "decimal"]]);
+    expect(on("is_paid")[0].choices).toEqual([{ value: true, label: "Yes" }, { value: false, label: "No" }]);
+  });
+  it("the number of a customer is picked by the customer's name", () => {
+    const [customer] = filterOnColumn(columnOfTable(CUSTOMERS, "customer_id"), CUSTOMERS, SCHEMA, DUCK, []);
+    expect([customer.label, customer.type]).toEqual(["Customer", "integer"]);
+    expect(choicesOf(customer.choices, SCHEMA, DUCK)).toEqual({ from: "column", pick: { table: { schema: "shop", name: "customers" }, column: "customer_id", shown: "name" } });
+  });
+  it("a code is shown as what it stands for, and nobody else's name stands for a key", () => {
+    const cities = table("geo_cities", { city_id: "INTEGER", city: "VARCHAR", country_code: "VARCHAR", country: "VARCHAR" }) as typeof ORDERS;
+    const people = table("employees", { employee_id: "INTEGER", name: "VARCHAR", department_id: "INTEGER", country_code: "VARCHAR" }) as typeof ORDERS;
+    const said = (t: typeof ORDERS, name: string) => {
+      const [param] = filterOnColumn(columnOfTable(t, name), t, SCHEMA, DUCK, []);
+      return [param.label, String(param.choices).split(" FROM ")[0].replace("SELECT DISTINCT ", "")];
+    };
+    expect(said(cities, "country_code")).toEqual(["Country", '"country_code", "country"']);
+    expect(said(cities, "city_id")).toEqual(["City", '"city_id", "city"']);
+    expect(said(people, "employee_id")).toEqual(["Employee", '"employee_id", "name"']);
+    expect(said(people, "department_id")).toEqual(["Department", '"department_id"']);
+    expect(said(people, "country_code")).toEqual(["Country code", '"country_code"']);
+  });
+  it("the choices of a column read back as that column in every database; more than that stays SQL", () => {
+    const pick = { table: { schema: "shop", name: "orders" }, column: "channel" };
+    for (const type of ["duckdb", "postgres", "mysql", "sqlserver", "oracle", "clickhouse", "sqlite", "db2"]) {
+      expect(choicesOf(columnChoicesSql(pick, dialectFor(type)), SCHEMA, dialectFor(type))).withContext(type).toEqual({ from: "column", pick });
+    }
+    const own = `SELECT DISTINCT "channel" FROM "shop"."orders" WHERE "is_paid" ORDER BY "channel"`;
+    expect(choicesOf(own, SCHEMA, DUCK)).toEqual({ from: "sql", sql: own });
+    expect([choicesOf(undefined, SCHEMA, DUCK), choicesOf([], SCHEMA, DUCK)]).toEqual([{ from: "nothing" }, { from: "nothing" }]);
+  });
+  it("two filters never share a name, and a label gives a name SQL can use", () => {
+    expect(on("channel", on("channel"))[0].id).toBe("channel_2");
+    expect(on("order_ts", on("order_ts")).map((p) => p.id)).toEqual(["order_date_2_from", "order_date_2_to"]);
+    expect(["Order date", "2. half", "Übersicht (€)", "!"].map(idOfLabel)).toEqual(["order_date", "filter_2_half", "bersicht", "filter"]);
+  });
+});
+
+describe("FILTERS — what a filter asks for", () => {
+  it("each kind is that kind again once it is stored, whatever it was before", () => {
+    for (const { value: from } of FILTER_KINDS) for (const { value: to } of FILTER_KINDS) {
+      const [entry] = entriesOf(asKind(entriesOf(filterOfKind(from, []))[0], to));
+      expect(kindOfFilter(entry)).withContext(`${from} → ${to}`).toBe(to);
+    }
+  });
+  it("a period is one filter of two days, and it is the filter's own name again when it is one day", () => {
+    const period = on("order_ts"), [entry] = entriesOf(period);
+    expect(entriesOf(period).length).toBe(1);
+    expect(asKind(entry, "day").map((p) => [p.id, p.type])).toEqual([["order_date", "date"]]);
+    expect(filterInWords(entry, { from: "nothing" })).toBe("Dates, from – to");
+    expect(filterInWords({ param: { ...entry.param, defaultValue: "{dataToday:minus 29 days}" }, to: { ...entry.to!, defaultValue: "{dataToday}" } }, { from: "nothing" })).toBe("Dates, from – to, starts with last 30 days");
+  });
+  it("a list of one's own says of what type its values are", () => {
+    expect(readList("5, 10=Ten").choices).toEqual([{ value: 5, label: "5" }, { value: 10, label: "Ten" }]);
+    expect(["5, 10", "0.5, 1", "true=Yes, false=No", "01, 02", "Low, High", ""].map((t) => readList(t).type)).toEqual(["integer", "decimal", "boolean", "string", "string", "string"]);
+    expect(writeList(readList(" DE = Germany ,US").choices)).toBe("DE=Germany, US");
+  });
+});
+
+describe("FILTERS — the value a filter has on the canvas", () => {
+  const channel: ParamMeta = { id: "channel", type: "string", control: "select" };
+  it("is what it starts with, as the text a query is sent", () => {
+    expect([startText({ type: "boolean" }), startText({ type: "string" }), startText({ type: "integer", defaultValue: 0 }), startText({ type: "string", defaultValue: ["a", "b,c"] })]).toEqual(["false", "", "0", "a,b\\,c"]);
+    expect([shownValue({ type: "date" }, "{dataToday}", TODAY), shownValue({ type: "datetime" }, "{dataToday}", TODAY)]).toEqual([TODAY, `${TODAY}T00:00`]);
+  });
+  it("what is picked stays while another filter is worked on, and under its new name", () => {
+    const picked = { channel: "web" };
+    expect(valuesFor([channel], [channel], picked)).toBe(picked);
+    expect(valuesFor([channel, { id: "day", type: "date", defaultValue: "{dataToday}" }], [channel], picked)).toEqual({ channel: "web", day: "{dataToday}" });
+    expect(valuesFor([{ ...channel, id: "sold_by" }], [channel], picked)).toEqual({ sold_by: "web" });
+    expect(valuesFor([], [channel], picked)).toEqual({});
+  });
+  it("another start is there at once, and so is the start of a filter that asks for something else", () => {
+    const picked = { channel: "web" };
+    expect(valuesFor([{ ...channel, defaultValue: "shop" }], [channel], picked)).toEqual({ channel: "shop" });
+    expect(valuesFor([{ ...channel, control: "multiselect", defaultValue: [] }], [channel], picked)).toEqual({ channel: "" });
+    expect(valuesFor([{ ...channel, type: "integer" }], [channel], picked)).toEqual({ channel: "" });
+  });
+  it("a canvas opens with what its filters start with", () => {
+    const before = useCanvasStore.getState();
+    const { filterValues: _picked, ...canvas } = before;
+    before.loadCanvas({ ...canvas, widgets: [], parametersConfig: { parameters: [{ ...channel, defaultValue: "web" }, { id: "returns", type: "boolean" }] } });
+    expect(useCanvasStore.getState().filterValues).toEqual({ channel: "web", returns: "false" });
+    useCanvasStore.setState(before, true);
+  });
+});
+
+describe("FILTERS — the widgets that follow a filter", () => {
+  const [channel] = on("channel"), period = entriesOf(on("order_ts"))[0];
+  const free = byClicks("free"), other = byClicks("other", query([], { table: "customers" })), sql = widget("sql", { mode: "sql", sql: "SELECT 1" });
+  it("a new filter is asked by every question by clicks on its table, and by no other", () => {
+    const where = columnIn("shop.orders", "channel", SCHEMA);
+    expect(widgetsToFilter({ param: channel }, where, [free, other, sql])).toEqual([{ widgetId: "free", condition: { column: "channel", operator: "equals", value: "${channel}" } }]);
+    expect(widgetsToFilter(period, columnIn("shop.orders", "order_ts", SCHEMA), [free])[0].condition).toEqual({ column: "order_ts", operator: "between", value: "${order_date_from}", valueTo: "${order_date_to}" });
+    expect(widgetsToFilter({ param: { ...channel, control: "multiselect" } }, where, [free])[0].condition.operator).toBe("in");
+  });
+  it("a customer filters the orders too: they say whose they are by the same name", () => {
+    expect(columnIn("shop.customers", "customer_id", SCHEMA).tables).toEqual(["shop.customers", "shop.orders"]);
+    expect(columnOf(choicesOf(channel.choices, SCHEMA, DUCK), SCHEMA)).toEqual({ column: "channel", tables: ["shop.orders"] });
+    expect(columnOf({ from: "own", list: [] }, SCHEMA)).toBeNull();
+  });
+  const follows = query([{ column: "channel", operator: "equals", value: "${channel}" }, { column: "is_paid", operator: "equals", value: "true", switchParam: "only_paid" }], { limitParam: "top" });
+  const reading = byClicks("reading", follows);
+  it("a widget reads a filter in a condition, a switch, a number of rows, its SQL or its script", () => {
+    const ids = (name: string) => widgetsReading([name], [reading, free, widget("sql", { mode: "sql", sql: "SELECT ${top}" }), widget("script", { mode: "script", script: "ctx.params.top" })]).map((w) => w.id);
+    expect([ids("channel"), ids("only_paid"), ids("top"), ids("chan")]).toEqual([["reading"], ["reading"], ["reading", "sql", "script"], []]);
+  });
+  it("when it goes, its conditions go; what a switch turned on is not asked", () => {
+    expect(withoutFilter(follows, ["channel"]).filters).toEqual([follows.filters[1]]);
+    expect(withoutFilter(follows, ["only_paid"]).filters).toEqual([follows.filters[0]]);
+    expect(withoutFilter(follows, ["top"])).toEqual({ filters: follows.filters, limitParam: undefined });
+    expect(withoutFilter(query([{ column: "order_ts", operator: "between", value: "${order_date_from}", valueTo: "${order_date_to}" }]), ["order_date_from", "order_date_to"]).filters).toEqual([]);
+  });
+  it("its new name is in every place that reads it, and in no name that only begins like it", () => {
+    const names = { channel: "sold_by", top: "many" };
+    const now = renamedIn(follows, names);
+    expect([now.filters[0].value, now.filters[0].column, now.limitParam]).toEqual(["${sold_by}", "channel", "many"]);
+    expect(renamedIn("${channel} ${channel__next_day} ${channels} channel", names)).toBe("${sold_by} ${sold_by__next_day} ${channels} channel");
+    expect(renamedChoices([{ id: "city", type: "string", choices: "SELECT city FROM t WHERE c = ${channel}" }], names)[0].choices).toBe("SELECT city FROM t WHERE c = ${sold_by}");
+  });
+  it("several values are looked up, one is compared", () => {
+    const many = withCondition(follows, "channel", true).filters!;
+    expect([many[0].operator, many[1].operator]).toEqual(["in", "equals"]);
+    expect(withCondition({ ...follows, filters: many }, "channel", false).filters).toEqual(follows.filters);
+  });
+});

@@ -25,11 +25,17 @@ export const DATE_RANGE_PRESETS: ReadonlyArray<{ id: string; label: string }> = 
   { id: 'last_7_days', label: 'Last 7 days' },
   { id: 'last_30_days', label: 'Last 30 days' },
   { id: 'last_90_days', label: 'Last 90 days' },
+  { id: 'last_12_months', label: 'Last 12 months' },
   { id: 'this_month', label: 'This month' },
   { id: 'quarter_to_date', label: 'Quarter to date' },
   { id: 'year_to_date', label: 'Year to date' },
+  { id: 'last_month', label: 'Last month' },
+  { id: 'last_quarter', label: 'Last quarter' },
   { id: 'last_year', label: 'Last year' },
 ];
+
+/** No first and no last day: offered where neither of them has to be given. */
+export const ALL_DAYS = 'all_days';
 
 /** The id of the parameter a range's first day pairs with: `dateFrom` → `dateTo`, and `order_date_from`
  *  → `order_date_to` (the Canvas filter dialog slugs a label into that form). */
@@ -91,16 +97,21 @@ export function presetRange(presetId: string, today: string): { from: string; to
     case 'last_7_days': return { from: day(y, m, d - 6), to: today };
     case 'last_30_days': return { from: day(y, m, d - 29), to: today };
     case 'last_90_days': return { from: day(y, m, d - 89), to: today };
+    case 'last_12_months': return { from: day(y, m - 11, 1), to: today };
     case 'this_month': return { from: day(y, m, 1), to: day(y, m + 1, 0) };
     case 'quarter_to_date': return { from: day(y, Math.floor((m - 1) / 3) * 3 + 1, 1), to: today };
     case 'year_to_date': return { from: day(y, 1, 1), to: today };
+    case 'last_month': return { from: day(y, m - 1, 1), to: day(y, m, 0) };
+    case 'last_quarter': return { from: day(y, Math.floor((m - 1) / 3) * 3 - 2, 1), to: day(y, Math.floor((m - 1) / 3) * 3 + 1, 0) };
     case 'last_year': return { from: day(y - 1, 1, 1), to: day(y - 1, 12, 31) };
+    case ALL_DAYS: return { from: '', to: '' };
     default: return null;
   }
 }
 
 /** The preset two days are, so the dropdown names it; '' when they are days of the reader's own. */
 export function presetOf(from: unknown, to: unknown, today: string): string {
+  if (!from && !to) return ALL_DAYS;
   for (const { id } of DATE_RANGE_PRESETS) {
     const r = presetRange(id, today);
     if (r && r.from === String(from ?? '') && r.to === String(to ?? '')) return id;

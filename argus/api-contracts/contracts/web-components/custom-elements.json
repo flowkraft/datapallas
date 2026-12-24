@@ -1674,6 +1674,10 @@
               "fieldName": "embedToken"
             },
             {
+              "name": "layout",
+              "fieldName": "layout"
+            },
+            {
               "name": "lockedparams",
               "fieldName": "lockedParams"
             },
@@ -1754,6 +1758,14 @@
                   "text": "boolean"
                 }
               }
+            },
+            {
+              "kind": "field",
+              "name": "layout",
+              "type": {
+                "text": "'form' | 'bar'"
+              },
+              "default": "'form'"
             },
             {
               "kind": "field",

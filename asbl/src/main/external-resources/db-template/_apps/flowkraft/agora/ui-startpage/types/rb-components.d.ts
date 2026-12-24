@@ -66,6 +66,8 @@ declare namespace JSX {
       React.HTMLAttributes<HTMLElement> & {
         "report-id"?: string
         "api-base-url"?: string
+        // One under the other (the default), or side by side above a dashboard.
+        "layout"?: "form" | "bar"
       },
       HTMLElement
     >
