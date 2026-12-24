@@ -1280,15 +1280,7 @@ export async function setGaugeConfig(
     await page.locator(`#btnGaugeBands-${opts.bands.length + 1}`).click();
     for (let i = 0; i < opts.bands.length; i++) await fillAmount(page, `#inputGaugeBand-${i}`, opts.bands[i], 'Gauge');
   }
-  if (opts.higherIsWorse !== undefined) {
-    const cb = page.locator('#chkGaugeHigherIsWorse');
-    await cb.waitFor({ state: 'visible', timeout: 10_000 });
-    const isChecked = await cb.isChecked();
-    if (isChecked !== opts.higherIsWorse) {
-      await cb.click();
-      await page.waitForTimeout(200);
-    }
-  }
+  if (opts.higherIsWorse !== undefined) await page.locator('#chkGaugeHigherIsWorse').setChecked(opts.higherIsWorse);
   if (captureBeforeReturn) await captureBeforeReturn();
   await page.locator('#btnDataTab').click();
   await page.waitForTimeout(500);
@@ -1480,10 +1472,10 @@ export async function setValueField(
   await page.waitForTimeout(300);
 }
 
-/** Open Display tab, set the Trend widget's date, value, format and title, return to Data tab. */
+/** Open Display tab, set the Trend widget's date, value, format, good direction and title, return to Data tab. */
 export async function setTrendConfig(
   page: Page,
-  opts: { date?: string; value?: string; title?: string } & NumberFormat,
+  opts: { date?: string; value?: string; title?: string; higherIsWorse?: boolean } & NumberFormat,
   captureBeforeReturn?: () => Promise<void>,
 ): Promise<void> {
   await page.locator('#btnDisplayTab').click();
@@ -1491,6 +1483,7 @@ export async function setTrendConfig(
   if (opts.date !== undefined) await pickOption(page.locator('#selectTrendDate'), opts.date);
   if (opts.value !== undefined) await pickOption(page.locator('#selectTrendValue'), opts.value);
   await setNumberFormat(page, 'Trend', opts);
+  if (opts.higherIsWorse !== undefined) await page.locator('#chkTrendHigherIsWorse').setChecked(opts.higherIsWorse);
   if (opts.title !== undefined) await page.locator('#inputWidgetTitle').fill(opts.title);
   await page.waitForTimeout(400);
   if (captureBeforeReturn) await captureBeforeReturn();

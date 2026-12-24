@@ -110,7 +110,7 @@ public class DashboardFileGenerator {
             generateMapConfig(byType(widgets, "map")),
             generateJsonSidecar(byType(widgets, "sankey"),   "sourceField", "targetField", "field", "nodePadding", "nodeWidth", "palette"),
             generateTileSidecar(byType(widgets, "gauge"),    "min", "max", "maxField", "bands", "higherIsWorse"),
-            generateTileSidecar(byType(widgets, "trend"),    "dateField"),
+            generateTileSidecar(byType(widgets, "trend"),    "dateField", "higherIsWorse"),
             generateTileSidecar(byType(widgets, "progress"), "goal", "goalField", "color"),
             generateDetailConfig(byType(widgets, "detail")),
             // The live cubes this dashboard declares - the file the runtime reads its cube, its
@@ -258,8 +258,9 @@ public class DashboardFileGenerator {
                "      position: relative;\n" +
                "      overflow: hidden;\n" +
                "    }\n" +
-               "    /* The number and what stands under it, together in the middle; only a gauge takes all the room there is. */\n" +
-               "    .rb-dashboard-root .kpi-card > rb-gauge {\n" +
+               "    /* The number and what stands under it, together in the middle; a gauge and the line of a trend take all the room there is. */\n" +
+               "    .rb-dashboard-root .kpi-card > rb-gauge,\n" +
+               "    .rb-dashboard-root .kpi-card > rb-trend {\n" +
                "      flex: 1 1 auto;\n" +
                "      min-height: 0;\n" +
                "    }\n" +

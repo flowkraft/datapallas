@@ -5,7 +5,7 @@ import { datesOf } from "@/lib/explore-data/smart-defaults";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 import { tileName } from "@/lib/explore-data/widget-settings";
 import { AROUND, AroundTheNumber, NumberFormatSetting } from "./NumberFormatSetting";
-import { ColumnSetting } from "./parts";
+import { ColumnSetting, SwitchSetting } from "./parts";
 import { MoreSettings, TitleSetting } from "./WidgetHeadingConfig";
 
 interface TrendConfigProps {
@@ -25,6 +25,9 @@ export function TrendConfig({ config, facts, onChange }: TrendConfigProps) {
         columns={facts.columns.filter((c) => dates.includes(c.columnName))} onChange={(v) => set({ dateField: v })} />
       <TitleSetting config={config} onChange={onChange} placeholder={tileName(config)} />
       <NumberFormatSetting name="Trend" how={config} numbers={facts.rows.map((r) => r[field ?? ""])} onChange={set} />
+      {facts.rows.length > 1 && (
+        <SwitchSetting id="chkTrendHigherIsWorse" label="Higher is worse" value={config.higherIsWorse === true} onChange={(v) => set({ higherIsWorse: v })} />
+      )}
       <MoreSettings config={config} onChange={onChange} parts={AROUND}>
         <AroundTheNumber name="Trend" how={config} onChange={set} />
       </MoreSettings>

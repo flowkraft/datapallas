@@ -3796,7 +3796,7 @@
           "name": "RbTrend",
           "customElement": true,
           "tagName": "rb-trend",
-          "description": "One number of a report, its change against the prior period, and a sparkline.",
+          "description": "The last number of a time line, how far it moved from the one before, and the line itself.",
           "attributes": [
             {
               "name": "api-base-url",
@@ -3908,7 +3908,7 @@
               "kind": "field",
               "name": "options",
               "type": {
-                "text": "{ dateField?: string; field?: string; label?: string; format?: string; currency?: string; decimals?: number; compact?: boolean; prefix?: string; suffix?: string; }"
+                "text": "{ dateField?: string; field?: string; higherIsWorse?: boolean; label?: string; format?: string; currency?: string; decimals?: number; compact?: boolean; prefix?: string; suffix?: string; }"
               },
               "default": "{}"
             },

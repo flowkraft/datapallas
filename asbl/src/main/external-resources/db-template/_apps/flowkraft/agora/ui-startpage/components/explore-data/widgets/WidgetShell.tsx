@@ -114,8 +114,9 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
   // says what is missing.
   const drawsItsTitle = isTile(type) && !showsCube;
   const title = drawsItsTitle ? "" : heading.title;
-  // The name, the number and the subtitle stand together in the middle of their tile; only a gauge takes all the room there is.
-  const isCompact = drawsItsTitle && type !== "gauge";
+  // The name, the number and the subtitle stand together in the middle of their tile; a gauge and the line of a trend take all the
+  // room there is.
+  const isCompact = drawsItsTitle && type !== "gauge" && type !== "trend";
   const subtitle = heading.subtitle && (
     <div id={`widgetSubtitle-${widgetId}`} className={`shrink-0 text-xs text-base-content/60 truncate ${drawsItsTitle ? "px-2 pt-1.5" : ""}`}>{heading.subtitle}</div>
   );

@@ -31,6 +31,7 @@ export const SETTINGS_CHAIN: SettingNames[] = [
   { label: "Maximum from", control: "selectGaugeMaxField", option: "rb-gauge maxField", dsl: "maxField", backend: "GaugeOptions.maxField" },
   { label: "Colored ranges", control: "btnGaugeBands-*", option: "rb-gauge bands", dsl: "bands", backend: "GaugeOptions.bands" },
   { label: "Higher is worse", control: "chkGaugeHigherIsWorse", option: "rb-gauge higherIsWorse", dsl: "higherIsWorse", backend: "GaugeOptions.higherIsWorse" },
+  { label: "Higher is worse", control: "chkTrendHigherIsWorse", option: "rb-trend higherIsWorse", dsl: "higherIsWorse", backend: "TrendOptions.higherIsWorse" },
   { label: "Goal", control: "inputProgressGoal", option: "rb-progress goal", dsl: "goal", backend: "ProgressOptions.goal" },
   { label: "Goal from", control: "selectProgressGoalField", option: "rb-progress goalField", dsl: "goalField", backend: "ProgressOptions.goalField" },
   { label: "Colors", control: "btnChartPalette-*", option: "rb-chart palette", dsl: "palette", backend: "ChartOptions.palette" },

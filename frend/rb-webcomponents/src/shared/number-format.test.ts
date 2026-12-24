@@ -6,7 +6,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { currencyOfName, formatOfColumn, kindOfName, namesGoal, namesLimit, numberIn, writeNumber, writeTick } from './number-format.ts';
+import { currencyOfName, formatOfColumn, kindOfName, namesBadNews, namesGoal, namesLimit, numberIn, writeNumber, writeTick } from './number-format.ts';
 
 const reads = (value: unknown, how: object | undefined, text: string) =>
   assert.equal(writeNumber(value, how as any).replace(/\u00a0/g, ' '), text, JSON.stringify([value, how]));
@@ -150,5 +150,9 @@ describe('a number that says how much there should be, or can be', () => {
   test('and a limit', () => {
     for (const name of ['capacity', 'credit_limit', 'seats_capacity_max']) assert.ok(namesLimit(name), name);
     for (const name of ['capacity_used', 'over_limit', 'max', 'sales']) assert.ok(!namesLimit(name), name);
+  });
+  test('and what is worse the more there is of it', () => {
+    for (const name of ['shipping_cost', 'costs_sum', 'LateOrders', 'error_rate', 'Refunds']) assert.ok(namesBadNews(name), name);
+    for (const name of ['cost_savings', 'errors_fixed', 'current_not_overdue', 'latest_total', 'revenue', '']) assert.ok(!namesBadNews(name), name);
   });
 });

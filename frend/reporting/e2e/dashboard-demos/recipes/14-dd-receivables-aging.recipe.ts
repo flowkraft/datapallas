@@ -187,7 +187,7 @@ ORDER BY m.month`,
     {
       kind: 'displayConfig',
       widget: 'trend',
-      config: { dateField: 'month', field: 'dso_days', format: 'number', widgetTitle: 'DSO per month, days' },
+      config: { dateField: 'month', field: 'dso_days', format: 'number', widgetTitle: 'DSO per month, days', higherIsWorse: true },
       shot: {
         title: 'Set up dso',
         caption: 'On the **Display** tab, set the trend\'s fields, title and format.',

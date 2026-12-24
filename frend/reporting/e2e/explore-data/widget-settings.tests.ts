@@ -282,6 +282,30 @@ describe("WIDGET SETTINGS — pivot", () => {
   });
 });
 
+describe("WIDGET SETTINGS — a trend", () => {
+  const f = facts(bySql, answer({ month: "2026-10", shipping_cost: 410, sales: 900 }, { month: "2026-11", shipping_cost: 520, sales: 950 }), null);
+  const start = settle("trend", {}, f);
+  it("more of a cost is worse, and a person can say otherwise", () => {
+    expect([start.field, start.higherIsWorse]).toEqual(["shipping_cost", true]);
+    const own = person("trend", start, { higherIsWorse: false }, f);
+    expect(own.higherIsWorse).toBe(false);
+    expect(settle("trend", own, f)).toBe(own);
+    expect(person("trend", own, { higherIsWorse: true }, f)).withContext("as the data says it").toEqual(start);
+  });
+  it("another number has its own good direction", () => {
+    const sales = person("trend", start, { field: "sales" }, f);
+    expect(sales.higherIsWorse).toBeUndefined();
+    const own = person("trend", sales, { higherIsWorse: true }, f);
+    expect(own.higherIsWorse).toBe(true);
+    expect(settingsForType("gauge", own).higherIsWorse).withContext("a gauge of it knows").toBe(true);
+    expect(person("trend", own, { field: "shipping_cost" }, f)).toEqual(jasmine.objectContaining({ higherIsWorse: true, _auto_higherIsWorse: true }));
+  });
+  it("a year is the date and not the number", () => {
+    const years = facts(bySql, answer({ year: 2024, sales: 900 }, { year: 2025, sales: 950 }), null);
+    expect([settle("trend", {}, years).dateField, settle("trend", {}, years).field]).toEqual(["year", "sales"]);
+  });
+});
+
 describe("WIDGET SETTINGS — gauge and progress", () => {
   const of = (name: string, value: number) => facts(bySql, answer({ [name]: value }), null);
   const ends = (config: WidgetDisplayConfig) => [config.min, config.max];

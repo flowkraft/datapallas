@@ -74,7 +74,9 @@
       // How much is all of it is for the author to say: 100 made up here showed "1,354,458.6 / 100".
       const goal = numberIn(options.goalField ? row[options.goalField] : options.goal);
       // In a narrow tile the goal goes under the number, and the percentage stays beside it.
-      const said = box("flex:1 1 auto;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;", figure(writeNumber(value, options)));
+      const number = figure(writeNumber(value, options));
+      if (componentId) number.id = `progressValue-${componentId}`;
+      const said = box("flex:1 1 auto;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;", number);
       const line = box("display:flex;align-items:baseline;column-gap:8px;", said);
       root.appendChild(line);
       if (goal === null || goal <= 0) {

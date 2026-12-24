@@ -18,7 +18,7 @@ import {
 import { cellFormatOf, formatOfCells, type CellFormat } from "./cell-format";
 import { titleOfColumn, type ColumnSettingsMap } from "./column-settings";
 import { gaugeEnds, type GaugeBand } from "./gauge-scale";
-import { currencyOfName, DEFAULT_CURRENCY, formatOfColumn, kindOfName, namesGoal, namesLimit, numberIn } from "./number-format";
+import { currencyOfName, DEFAULT_CURRENCY, formatOfColumn, kindOfName, namesBadNews, namesGoal, namesLimit, numberIn } from "./number-format";
 
 type Settings = WidgetDisplayConfig;
 type Dsl = Record<string, unknown>;
@@ -222,10 +222,18 @@ export function limitOf(typed: "goal" | "max", config: Settings, facts: WidgetFa
   return numberIn(typeof column === "string" ? facts?.rows[0]?.[column] : config[typed]) ?? undefined;
 }
 
+/** Is more of it worse? What a person says, else what the name of the column does: a cost, late orders, an error rate. */
+function settleDirection(config: Settings): void {
+  const isBad = namesBadNews(String(config.field ?? ""));
+  const own = personsOwn(config, "higherIsWorse");
+  if (own === undefined || own === isBad) write(config, "higherIsWorse", isBad || undefined, true);
+}
+
 const settleGauge: Settle = (config, facts, picker, currency) => {
   const before = config.field;
   settleNumber(config, facts, picker, { columns: actualFirst(facts) });
   settleFormat(config, facts, currency);
+  settleDirection(config);
   settleLimit(config, facts, picker, "max", namesLimit);
   const isFromColumn = config.maxField !== undefined;
   if (isFromColumn) write(config, "max", undefined, false);
@@ -263,8 +271,10 @@ const settleProgress: Settle = (config, facts, picker, currency) => {
 const settleTrend: Settle = (config, facts, picker, currency) => {
   const date = picker.pick(personsOwn(config, "dateField"), datesOf(facts));
   write(config, "dateField", date.value, date.fromData);
-  settleNumber(config, facts, picker);
+  // A year is a number too, and not the one to follow.
+  settleNumber(config, facts, picker, { columns: facts.numbers.filter((c) => c.columnName !== config.dateField) });
   settleFormat(config, facts, currency);
+  settleDirection(config);
 };
 
 const settleSankey: Settle = (config, facts, picker) => {
@@ -504,10 +514,10 @@ export function withPersonsChanges(before: Settings, after: Settings): Settings 
     for (const part of parts) if (same(before[part], after[part])) write(next, part, undefined, false);
   };
   const picked = (parts: string[]) => parts.filter((part) => isPickedFromData(after, part));
-  // The goal, the ends and the decimals of one number say nothing about another one, and a format a person set for a price is
-  // none for a quantity.
+  // The goal, the ends, the decimals and the good direction of one number say nothing about another one, and a format a person
+  // set for a price is none for a quantity.
   if (before.field !== after.field) {
-    forget(["min", "max", "goal"]);
+    forget(["min", "max", "goal", "higherIsWorse"]);
     forget(picked(["currency", "decimals"]));
     if (Array.isArray(next.bands) && same(before.bands, after.bands)) next.bands = evenBands(next.bands as GaugeBand[]);
     if (kindOfName(String(before.field ?? "")) !== kindOfName(String(after.field ?? ""))) forget(["format", "decimals", "compact", "prefix", "suffix"]);
@@ -541,7 +551,7 @@ const OWN: Partial<Record<WidgetType, string[]>> = {
   value: ["field", ...TILE_NUMBER],
   gauge: ["field", ...TILE_NUMBER, "min", "max", "maxField", "bands", "higherIsWorse"],
   progress: ["field", ...TILE_NUMBER, "goal", "goalField", "color"],
-  trend: ["dateField", "field", ...TILE_NUMBER],
+  trend: ["dateField", "field", ...TILE_NUMBER, "higherIsWorse"],
   sankey: ["sourceField", "targetField", "field", "sankeyPalette"],
   map: ["mapType", "region", "regionField", "latitudeField", "longitudeField", "field", "clicksFilter"],
   detail: ["hiddenColumns", "columnTitles", "columnFormats", "interactive", "rowIndex", "columnSettings", "currency"],
@@ -552,7 +562,7 @@ const OWN: Partial<Record<WidgetType, string[]>> = {
 };
 const SOMEBODYS = new Set(Object.values(OWN).flat());
 /** The settings that mean the same in every type that has them: a choice made in one is kept in the next. */
-const SHARED = ["field", ...TILE_NUMBER, "columnSettings"];
+const SHARED = ["field", ...TILE_NUMBER, "higherIsWorse", "columnSettings"];
 
 const partOf = (key: string) => (key.startsWith(MARK) ? key.slice(MARK.length) : key);
 
@@ -617,7 +627,7 @@ export function settingsForType(to: WidgetType, config: Settings, remembered: Se
 export function withoutColumns(config: Settings): Settings {
   const next: Settings = { ...config };
   if (Array.isArray(next.bands)) next.bands = evenBands(next.bands as GaugeBand[]);
-  for (const part of ["field", "min", "max", "maxField", "goal", "goalField", "dateField", "sourceField", "targetField", "regionField", "latitudeField", "longitudeField",
+  for (const part of ["field", "min", "max", "maxField", "goal", "goalField", "higherIsWorse", "dateField", "sourceField", "targetField", "regionField", "latitudeField", "longitudeField",
     "hiddenColumns", "columnTitles", "columnFormats", "columnSettings", "format", "decimals", "compact", "prefix", "suffix"]) write(next, part, undefined, false);
   for (const part of ["currency"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
   for (const part of ["region", "mapType"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);

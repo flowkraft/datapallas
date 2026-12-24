@@ -73,8 +73,9 @@
       position: relative;
       overflow: hidden;
     }
-    /* The number and what stands under it, together in the middle; only a gauge takes all the room there is. */
-    .rb-dashboard-root .kpi-card > rb-gauge {
+    /* The number and what stands under it, together in the middle; a gauge and the line of a trend take all the room there is. */
+    .rb-dashboard-root .kpi-card > rb-gauge,
+    .rb-dashboard-root .kpi-card > rb-trend {
       flex: 1 1 auto;
       min-height: 0;
     }

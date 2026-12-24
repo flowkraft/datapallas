@@ -588,17 +588,12 @@ function holds(row: Record<string, unknown>, wanted: Record<string, unknown>): b
 }
 
 /**
- * What a tile writes as its reading, apart from the other things it writes beside it. A trend writes
- * its label, its value and "x% vs prior"; a gauge writes its value and label inside its svg, where
- * the tile's own text does not reach; a progress bar writes "value / goal" and then a percent.
+ * What a tile writes as its reading, apart from the other things it writes beside it: its label, "16.2%
+ * vs Nov 2026", the ends of a gauge, "of 1,000 73%".
  */
 async function writtenReading(tile: Locator, type: string, componentId: string): Promise<string> {
-  if (type === 'trend') return tile.locator(`[id="trendValue-${componentId}"]`).innerText();
+  if (type === 'trend' || type === 'progress') return tile.locator(`[id="${type}Value-${componentId}"]`).innerText();
   if (type === 'gauge') return (await tile.locator(`[id="gaugeValue-${componentId}"]`).textContent()) ?? '';
-  if (type === 'progress') {
-    const lines = (await tile.innerText()).split('\n');
-    return (lines.find((line) => line.includes(' / ')) ?? '').split(' / ')[0];
-  }
   return tile.innerText();
 }
 

@@ -10,11 +10,14 @@ import java.util.Map;
  */
 public class TrendOptions {
 
-    // Temporal column for the X axis
+    // The column with the dates: years, months, days ... in any order, one row each (default: the first with dates in it)
     private String dateField;
 
-    // Numeric column for the sparkline / latest-value KPI
+    // The column with the numbers: the last one is written, and how far it moved from the one before
     private String field;
+
+    // A rise is bad news: it is red and a fall is green (default: the other way round)
+    private Boolean higherIsWorse;
 
     // How the number is written: 'number', 'currency', 'percent' (0.34 is 34%), 'percent100' (34 is 34%) or 'raw'
     // (as in the data); without one, what the field's name says
@@ -44,6 +47,9 @@ public class TrendOptions {
 
     public String getField() { return field; }
     public void setField(String field) { this.field = field; }
+
+    public Boolean getHigherIsWorse() { return higherIsWorse; }
+    public void setHigherIsWorse(Boolean higherIsWorse) { this.higherIsWorse = higherIsWorse; }
 
     public String getFormat() { return format; }
     public void setFormat(String format) { this.format = format; }

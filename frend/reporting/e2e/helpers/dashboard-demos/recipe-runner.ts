@@ -334,6 +334,7 @@ async function doDisplayConfig(
         date: config.dateField as string | undefined,
         value: config.field as string | undefined,
         ...numberFormatOf(config),
+        higherIsWorse: config.higherIsWorse === true ? true : undefined,
       });
       return;
 

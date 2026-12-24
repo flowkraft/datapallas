@@ -98,11 +98,25 @@ const PART_NAMES: Record<string, (n: number) => string | undefined> = {
   'quarter-of-year': (n) => (n >= 1 && n <= 4 ? `Q${n}` : undefined),
 };
 
-/** A day without a time is that day everywhere: read as a moment in Greenwich it is the day before in New York. */
-function dateIn(value: unknown): Date {
+/** A year, a month or a day: `2026`, `2026-11`, `2026-11-30`, and the day with the midnight a database puts behind it. */
+const DAY = /^(\d{4})(?:-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01])(?:[T ]00:00(?::00(?:\.0+)?)?(?:Z|[+-]00:?00)?)?)?)?$/;
+const QUARTER = /^(\d{4})-Q([1-4])$/;
+const WEEK = /^(\d{4})-W(\d{2})$/;
+
+/** The moment a date begins. A day without a time is that day everywhere: read as a moment in Greenwich it is the day before
+ *  in New York. */
+export function dateIn(value: unknown): Date {
   if (value instanceof Date) return value;
-  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value).trim());
-  return day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(String(value));
+  const text = String(value).trim();
+  const day = DAY.exec(text);
+  if (day) return new Date(Number(day[1]), Number(day[2] ?? 1) - 1, Number(day[3] ?? 1));
+  const quarter = QUARTER.exec(text);
+  if (quarter) return new Date(Number(quarter[1]), (Number(quarter[2]) - 1) * 3, 1);
+  const week = WEEK.exec(text);
+  if (!week) return new Date(text);
+  // The first week of a year is the one with its fourth of January, and a week begins on Monday.
+  const daysIntoWeek = (new Date(Number(week[1]), 0, 4).getDay() + 6) % 7;
+  return new Date(Number(week[1]), 0, 4 - daysIntoWeek + (Number(week[2]) - 1) * 7);
 }
 
 /** A date as fine as `unit` says; without one, its day. */

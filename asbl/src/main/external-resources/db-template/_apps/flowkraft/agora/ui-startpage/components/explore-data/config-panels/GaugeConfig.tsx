@@ -63,7 +63,7 @@ export function GaugeConfig({ config, facts, onChange }: GaugeConfigProps) {
         />
       ))}
       {bands.length > 0 && (
-        <SwitchSetting id="chkGaugeHigherIsWorse" label="Higher is worse" value={config.higherIsWorse === true} onChange={(v) => set({ higherIsWorse: v || undefined })} />
+        <SwitchSetting id="chkGaugeHigherIsWorse" label="Higher is worse" value={config.higherIsWorse === true} onChange={(v) => set({ higherIsWorse: v })} />
       )}
       <MoreSettings config={config} onChange={onChange} parts={AROUND}>
         <AroundTheNumber name="Gauge" how={config} onChange={set} />

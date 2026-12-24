@@ -94,7 +94,12 @@ describe('a date', () => {
   test('a day without a time is that day in every time zone', () => {
     const was = process.env.TZ;
     process.env.TZ = 'America/New_York';
-    try { assert.equal(writeDate('2026-05-15'), 'May 15, 2026'); } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
+    try {
+      assert.equal(writeDate('2026-05-15'), 'May 15, 2026');
+      assert.equal(writeDate('2026-05-15T00:00:00.000+00:00'), 'May 15, 2026');
+      assert.equal(writeDate('2026-05', 'month'), 'May 2026');
+      assert.equal(writeDate('2026', 'year'), '2026');
+    } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
   });
 
   test('its parts have names', () => {

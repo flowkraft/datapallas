@@ -1,5 +1,5 @@
 /**
- * What the tiles with one number have in common, `rb-gauge` and `rb-progress`: their name on top, the way their number
+ * What the tiles with one number have in common, `rb-gauge`, `rb-progress` and `rb-trend`: their name on top, the way their number
  * stands there, and what stands there without one. A published `rb-value` stands in a card that looks the same
  * (`.value-card` in DashboardFileGenerator.java).
  */

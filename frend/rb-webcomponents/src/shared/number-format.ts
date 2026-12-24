@@ -170,6 +170,20 @@ export const namesGoal = (name: string): boolean => namesOne(name, GOALS);
 /** Is it how much there can be: `capacity`, `credit_limit`? */
 export const namesLimit = (name: string): boolean => namesOne(name, LIMITS);
 
+const BAD_NEWS = new Set([
+  'cost', 'cogs', 'expense', 'refund', 'refunded', 'churn', 'churned', 'complaint', 'defect', 'error', 'failure', 'failed', 'overdue',
+  'late', 'delay', 'delayed', 'debt', 'cancelled', 'canceled', 'cancellation', 'loss', 'losses', 'outage', 'incident', 'downtime', 'scrap', 'bounce',
+  'dso',
+]);
+/** `cost_savings`, `errors_fixed`, `not_overdue`: less of the bad. */
+const LESS_OF_IT = new Set(['not', 'no', 'without', 'saving', 'savings', 'saved', 'avoided', 'recovered', 'resolved', 'fixed', 'prevented', 'reduction']);
+
+/** Is more of it worse: `shipping_cost`, `late_orders`, `error_rate`? */
+export function namesBadNews(name: string): boolean {
+  const words = wordsOf(name);
+  return words.some((w) => BAD_NEWS.has(w) || (w.endsWith('s') && BAD_NEWS.has(w.slice(0, -1)))) && !words.some((w) => LESS_OF_IT.has(w));
+}
+
 const CURRENCY_CODES = new Set([
   'USD', 'EUR', 'GBP', 'JPY', 'CNY', 'INR', 'AUD', 'CAD', 'CHF', 'SEK', 'NOK', 'DKK', 'BRL', 'RUB', 'KRW', 'SGD', 'HKD', 'MXN', 'ZAR',
   'TRY', 'PLN', 'THB', 'NZD', 'TWD', 'ILS', 'AED', 'SAR', 'CZK', 'HUF', 'RON', 'BGN', 'HRK', 'ISK', 'IDR', 'PHP', 'MYR', 'VND', 'UAH',

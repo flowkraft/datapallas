@@ -67,6 +67,7 @@ trend | dateField | String
 trend | decimals | Integer
 trend | field | String
 trend | format | String
+trend | higherIsWorse | Boolean
 trend | label | String
 trend | prefix | String
 trend | suffix | String

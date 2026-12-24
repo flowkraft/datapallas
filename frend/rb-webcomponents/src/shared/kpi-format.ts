@@ -1,20 +1,25 @@
 /**
- * How a trend tile writes a change, and what a tile shows for no value.
- *
- * A change of 0.0% was drawn "▼ 0.0% vs prior" in the red of a fall. A change that rounds to nothing
- * is said flat, with no arrow and no colour of its own.
+ * How a tile writes a change and a share of a goal, and what it shows for no value.
  *
  * Pure, so `npm test` asks it directly - see kpi-format.test.ts.
  */
-import { writeNumber } from './number-format.ts';
+import { writeNumber, type NumberFormat } from './number-format.ts';
 
-export type TrendTone = 'up' | 'down' | 'flat';
+/** Which way a number went. A change that rounds to nothing is flat. */
+export type Direction = 'up' | 'down' | 'flat';
 
-/** A change against the period before, as a trend tile writes it, and which way it went. */
-export function trendDelta(delta: number): { text: string; tone: TrendTone } {
-  const shown = `${writeNumber(Math.abs(delta), { format: 'percent', decimals: 1 })} vs prior`;
-  if (Math.abs(delta) < 0.0005) return { text: shown, tone: 'flat' };
-  return delta > 0 ? { text: `▲ ${shown}`, tone: 'up' } : { text: `▼ ${shown}`, tone: 'down' };
+/**
+ * How far a number moved: "16.2%", and which way. A percentage moves by points: from 34% to 36% it is "2.0 points", and 5.9%
+ * would be read as those points. From zero or from a loss there is no percentage, so the amount itself is written.
+ */
+export function changeOf(current: number, prior: number, how: NumberFormat = {}): { text: string; direction: Direction } {
+  const moved = Math.abs(current - prior);
+  const points = how.format === 'percent' ? moved * 100 : how.format === 'percent100' ? moved : undefined;
+  const text = points !== undefined ? `${writeNumber(points, { decimals: 1 })} points`
+    : prior > 0 ? writeNumber(moved / prior, { format: 'percent', decimals: 1 })
+    : writeNumber(moved, how);
+  const isNothing = points !== undefined ? points < 0.05 : prior > 0 ? moved / prior < 0.0005 : moved === 0;
+  return { text, direction: isNothing ? 'flat' : current > prior ? 'up' : 'down' };
 }
 
 /** How much of a goal is reached, as a progress bar writes it. 99.96% is not all of it, and a little is not nothing. */

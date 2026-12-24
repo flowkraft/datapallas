@@ -6,17 +6,28 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { shareOfGoal, trendDelta } from './kpi-format.ts';
+import { changeOf, shareOfGoal } from './kpi-format.ts';
 
-describe('a change against the period before', () => {
-  test('up and down keep their arrow', () => {
-    assert.deepEqual(trendDelta(0.162), { text: '▲ 16.2% vs prior', tone: 'up' });
-    assert.deepEqual(trendDelta(-0.558), { text: '▼ 55.8% vs prior', tone: 'down' });
+describe('how far a number moved', () => {
+  test('in percent of where it was', () => {
+    assert.deepEqual(changeOf(116.2, 100), { text: '16.2%', direction: 'up' });
+    assert.deepEqual(changeOf(44.2, 100), { text: '55.8%', direction: 'down' });
   });
 
   test('a change that rounds to nothing is flat', () => {
-    assert.deepEqual(trendDelta(0), { text: '0.0% vs prior', tone: 'flat' });
-    assert.deepEqual(trendDelta(-0.0002), { text: '0.0% vs prior', tone: 'flat' });
+    assert.deepEqual(changeOf(100, 100), { text: '0.0%', direction: 'flat' });
+    assert.deepEqual(changeOf(9999, 10000), { text: '0.0%', direction: 'flat' });
+  });
+
+  test('a percentage moves by points', () => {
+    assert.deepEqual(changeOf(0.36, 0.34, { format: 'percent' }), { text: '2.0 points', direction: 'up' });
+    assert.deepEqual(changeOf(34, 36, { format: 'percent100' }), { text: '2.0 points', direction: 'down' });
+  });
+
+  test('from nothing, or from a loss, the amount is written: it is no percentage of anything', () => {
+    assert.deepEqual(changeOf(1200, 0, { format: 'currency', currency: 'USD', decimals: 0 }), { text: '$1,200', direction: 'up' });
+    assert.deepEqual(changeOf(-15, -10), { text: '5', direction: 'down' });
+    assert.deepEqual(changeOf(0, 0), { text: '0', direction: 'flat' });
   });
 });
 

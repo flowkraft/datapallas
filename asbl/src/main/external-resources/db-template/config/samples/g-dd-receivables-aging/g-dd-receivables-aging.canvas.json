@@ -98,7 +98,8 @@
           "dateField": "month",
           "field": "dso_days",
           "format": "number",
-          "widgetTitle": "DSO per month, days"
+          "widgetTitle": "DSO per month, days",
+          "higherIsWorse": true
         },
         "columns": null,
         "shape": null

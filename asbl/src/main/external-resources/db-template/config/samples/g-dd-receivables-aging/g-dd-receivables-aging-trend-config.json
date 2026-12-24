@@ -3,6 +3,7 @@
     "field" : "dso_days",
     "format" : "number",
     "label" : "DSO per month, days",
-    "dateField" : "month"
+    "dateField" : "month",
+    "higherIsWorse" : true
   }
 }

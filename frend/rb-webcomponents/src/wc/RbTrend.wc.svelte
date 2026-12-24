@@ -1,10 +1,11 @@
 <svelte:options customElement={{ tag: "rb-trend", shadow: "none" }} />
 
-<!-- @component One number of a report, its change against the prior period, and a sparkline. -->
+<!-- @component The last number of a time line, how far it moved from the one before, and the line itself. -->
 
 <!--
-  rb-trend — KPI + Δ-vs-prior + sparkline.
-  Pure SVG sparkline, zero deps.
+  rb-trend — the last number of a time line, its change "vs Nov 2026", and the line behind it.
+  Pure SVG, zero deps. The rows come in any order; the change is green or red, and neither while the
+  last period is not over yet.
 
   Consumer modes:
   1. Self-contained: report-id + api-base-url.
@@ -15,7 +16,10 @@
 <script lang="ts">
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from "svelte";
   import { reportQuery } from '../shared/report-query';
-  import { trendDelta } from '../shared/kpi-format';
+  import { redrawOnResize } from '../shared/redraw-on-resize';
+  import { changeOf, type Direction } from '../shared/kpi-format';
+  import { columnsOf, timeLine } from '../shared/time-line';
+  import { box, figure, note, tile } from '../shared/tile';
   import { writeNumber } from '../shared/number-format';
   import { nameForReader } from '../shared/column-titles';
   import { rbClient } from '../shared/rb-client';
@@ -34,6 +38,7 @@
   export let options: {
     dateField?: string;
     field?: string;
+    higherIsWorse?: boolean;
     label?: string;
     format?: string;
     currency?: string;
@@ -44,6 +49,8 @@
   } = {};
 
   export let width: string | number | undefined = undefined;
+  // Drawn again when its box changes size (V35).
+  let stopRedraw: (() => void) | undefined;
   export let height: string | number | undefined = undefined;
 
   let container: HTMLDivElement;
@@ -51,107 +58,98 @@
   let error: string | null = null;
   const dispatch = createEventDispatcher();
 
-  function inferFields(rows: Record<string, unknown>[], opts: typeof options) {
-    if (!rows[0]) return { dateField: "", valueField: "" };
-    const keys = Object.keys(rows[0]);
-    const dateField = opts.dateField || keys.find((k) => {
-      const v = rows[0][k];
-      if (v instanceof Date) return true;
-      if (typeof v === "string" && /\d{4}/.test(v) && !isNaN(Date.parse(v))) return true;
-      return false;
-    }) || keys[0];
-    const valueField = opts.field || keys.find((k) => {
-      if (k === dateField) return false;
-      const v = rows[0][k];
-      return typeof v === "number" || (typeof v === "string" && v !== "" && !isNaN(Number(v)));
-    }) || "";
-    return { dateField, valueField };
-  }
+  // Leaning on the text's own color, they stay readable on a light page and on a dark one.
+  const PALE = "color-mix(in oklab, currentColor 60%, transparent)";
+  const [GOOD, BAD] = ["#16a34a", "#dc2626"].map((color) => `color-mix(in oklab, ${color} 80%, currentColor)`);
 
   function render() {
     if (!container) return;
     try {
       container.innerHTML = "";
-      if (!data || data.length === 0) return;
+      // Without rows: nothing was handed over yet, or the report has none to give.
+      if (!data?.length && !reportId) return;
 
-      const { dateField, valueField } = inferFields(data, options);
-      if (!valueField) { container.innerHTML = '<div class="rb-trend-error">Trend needs a value field.</div>'; return; }
-
-      // Safety cap — the sparkline is decorative; rendering 10k+ polyline
-      // points blocks the main thread without improving the visual. Keep
-      // only the tail 1000 points when data is very long.
-      const MAX_POINTS = 1000;
-      const raw: number[] = data.map((r) => Number(r[valueField])).filter(Number.isFinite);
-      const series: number[] = raw.length > MAX_POINTS ? raw.slice(-MAX_POINTS) : raw;
-      if (series.length === 0) { container.innerHTML = '<div class="rb-trend-error">No numeric values.</div>'; return; }
-
-      const label = options.label || nameForReader(valueField);
-      const current = series[series.length - 1];
-      const prior = series.length >= 2 ? series[series.length - 2] : NaN;
-      const delta = Number.isFinite(prior) && prior !== 0 ? (current - prior) / Math.abs(prior) : NaN;
-
-      const root = document.createElement("div");
-      root.className = "rb-trend-inner";
-      root.style.cssText = "display:flex;flex-direction:column;justify-content:center;height:100%;padding:8px;font-family:inherit;";
-
-      const labelEl = document.createElement("div");
-      labelEl.style.cssText = "font-size:11px;color:color-mix(in oklab, currentColor 60%, transparent);margin-bottom:2px;";
-      labelEl.textContent = label;
-      root.appendChild(labelEl);
-
-      const valueEl = document.createElement("div");
-      if (componentId) valueEl.id = `trendValue-${componentId}`;
-      valueEl.style.cssText = "font-size:22px;font-weight:600;color:inherit;line-height:1.1;";
-      valueEl.textContent = writeNumber(current, options);
-      root.appendChild(valueEl);
-
-      if (Number.isFinite(delta)) {
-        const deltaEl = document.createElement("div");
-        const change = trendDelta(delta);
-        const tone = change.tone === "up" ? "#2e7d32"
-          : (change.tone === "down" ? "#c62828" : "color-mix(in oklab, currentColor 60%, transparent)");
-        deltaEl.style.cssText = `font-size:11px;font-weight:500;margin-top:2px;color:${tone};`;
-        deltaEl.textContent = change.text;
-        root.appendChild(deltaEl);
+      const columns = columnsOf(data ?? [], options);
+      const label = options.label || nameForReader(columns.field);
+      const { values, nameAt, isUnfinished } = timeLine(data ?? [], columns);
+      const root = tile(label, componentId);
+      container.appendChild(root);
+      const last = values.length - 1;
+      if (last < 0) {
+        root.appendChild(figure());
+        return;
       }
 
-      // Sparkline.
-      const w = container.clientWidth || 200;
-      const h = 32;
-      const min = Math.min(...series);
-      const max = Math.max(...series);
-      const range = max - min || 1;
-      const stepX = series.length > 1 ? (w - 4) / (series.length - 1) : 0;
-      const points = series.map((v, i) => {
-        const x = 2 + i * stepX;
-        const y = h - 2 - ((v - min) / range) * (h - 4);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      }).join(" ");
+      const current = values[last];
+      const number = figure(writeNumber(current, options));
+      if (componentId) number.id = `trendValue-${componentId}`;
+      const said = box("flex:none;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;", number);
+      root.appendChild(said);
+      if (isUnfinished) said.appendChild(note(`${nameAt!(last)} so far`));
+      if (last === 0) {
+        dispatch("ready", { current, prior: null, delta: null });
+        return;
+      }
 
-      const svgNS = "http://www.w3.org/2000/svg";
-      const svg = document.createElementNS(svgNS, "svg");
-      svg.setAttribute("width", String(w));
-      svg.setAttribute("height", String(h));
-      svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-      svg.style.marginTop = "6px";
+      const prior = values[last - 1];
+      const { text, direction } = changeOf(current, prior, options);
+      const color = colorOf(direction, isUnfinished);
+      const arrow = { up: "▲ ", down: "▼ ", flat: "" }[direction];
+      const change = box(`flex:none;font-size:12px;font-weight:500;margin-top:2px;color:${color};`, `${arrow}${text} vs ${nameAt ? nameAt(last - 1) : "the row before"}`);
+      if (componentId) change.id = `trendChange-${componentId}`;
+      root.appendChild(change);
 
-      const polyline = document.createElementNS(svgNS, "polyline");
-      polyline.setAttribute("points", points);
-      polyline.setAttribute("fill", "none");
-      polyline.setAttribute("stroke", Number.isFinite(delta) && delta < 0 ? "#c62828" : "#2e7d32");
-      polyline.setAttribute("stroke-width", "1.5");
-      polyline.setAttribute("stroke-linecap", "round");
-      polyline.setAttribute("stroke-linejoin", "round");
-      svg.appendChild(polyline);
-      root.appendChild(svg);
-
-      container.appendChild(root);
-      dispatch("ready", { current, prior, delta });
+      const place = box("flex:1 1 32px;min-height:20px;max-height:120px;margin-top:8px;");
+      root.appendChild(place);
+      draw(place, values, color, isUnfinished);
+      dispatch("ready", { current, prior, delta: prior > 0 ? (current - prior) / prior : null });
     } catch (err: any) {
       const msg = err?.message ?? "Trend render failed";
-      container.innerHTML = `<div class="rb-trend-error">${msg}</div>`;
+      container.innerHTML = "";
+      const said = box("", msg);
+      said.className = "rb-trend-error";
+      container.appendChild(said);
       dispatch("renderError", { message: msg });
     }
+  }
+
+  /** Green for good news and red for bad. A period that is not over is neither: its number has not all of it yet. */
+  function colorOf(direction: Direction, isUnfinished: boolean): string {
+    if (direction === "flat" || isUnfinished) return PALE;
+    return (direction === "up") === (options.higherIsWorse !== true) ? GOOD : BAD;
+  }
+
+  /** The line, in the color of the change. The way to a number that is not all there yet is dashed. */
+  function draw(place: HTMLElement, all: number[], color: string, isUnfinished: boolean) {
+    // More points than pixels cost time and show nothing.
+    const values = all.slice(-1000);
+    const w = place.clientWidth || 200;
+    const h = place.clientHeight || 32;
+    const [min, max] = [Math.min(...values), Math.max(...values)];
+    const edge = 3;
+    const points = values.map((v, i) => {
+      const x = edge + (i * (w - 2 * edge)) / (values.length - 1);
+      const y = max === min ? h / 2 : h - edge - ((v - min) / (max - min)) * (h - 2 * edge);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    });
+
+    const SVG = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("width", String(w));
+    svg.setAttribute("height", String(h));
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    svg.setAttribute("aria-hidden", "true");
+    svg.style.cssText = `display:block;max-width:100%;color:${color};`;
+    const line = (through: string[], dashes = "") => {
+      const el = document.createElementNS(SVG, "polyline");
+      el.setAttribute("points", through.join(" "));
+      el.setAttribute("style", `fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;${dashes}`);
+      svg.appendChild(el);
+    };
+    const whole = isUnfinished ? points.slice(0, -1) : points;
+    if (whole.length > 1) line(whole);
+    if (isUnfinished) line(points.slice(-2), "stroke-dasharray:3 4;");
+    place.appendChild(svg);
   }
 
   onMount(async () => {
@@ -199,11 +197,13 @@
     }
 
     render();
+    stopRedraw = redrawOnResize(container, render);
   });
 
   afterUpdate(() => { render(); });
 
   onDestroy(() => {
+    stopRedraw?.();
     if (container) container.innerHTML = "";
   });
 
