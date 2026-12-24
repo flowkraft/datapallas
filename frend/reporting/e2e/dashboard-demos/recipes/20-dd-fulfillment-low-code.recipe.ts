@@ -97,11 +97,7 @@ Are we on time and which way it is going, then whether it is one carrier and how
         max: 1,
         widgetTitle: 'On-time delivery',
         format: 'percent',
-        gaugeBands: [
-          { to: 0.9, color: '#ef8c8c' },
-          { to: 0.95, color: '#f9d45c' },
-          { to: 1, color: '#88bf4d' },
-        ],
+        bands: [{ to: 0.9 }, { to: 0.95 }, {}],
       },
       shot: {
         title: 'Set up on time delivery',

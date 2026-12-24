@@ -13,8 +13,11 @@ public class ProgressOptions {
     // Which numeric column of the (single) data row to show
     private String field;
 
-    // Goal / target value (none: the number is shown without a bar)
+    // How much is 100% (none: the number is shown without a bar)
     private Double goal;
+
+    // The column of the same row with the goal in it, instead of goal
+    private String goalField;
 
     // Display label (default: the column's name, as a reader writes it)
     private String label;
@@ -36,7 +39,7 @@ public class ProgressOptions {
     private String prefix;
     private String suffix;
 
-    // Bar color (default: '#509ee3')
+    // Bar color (default: the main color of the page)
     private String color;
 
     // Named blocks for multi-component reports
@@ -47,6 +50,9 @@ public class ProgressOptions {
 
     public Double getGoal() { return goal; }
     public void setGoal(Double goal) { this.goal = goal; }
+
+    public String getGoalField() { return goalField; }
+    public void setGoalField(String goalField) { this.goalField = goalField; }
 
     public String getLabel() { return label; }
     public void setLabel(String label) { this.label = label; }

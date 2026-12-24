@@ -6,7 +6,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { currencyOfName, formatOfColumn, kindOfName, numberIn, writeNumber, writeTick } from './number-format.ts';
+import { currencyOfName, formatOfColumn, kindOfName, namesGoal, namesLimit, numberIn, writeNumber, writeTick } from './number-format.ts';
 
 const reads = (value: unknown, how: object | undefined, text: string) =>
   assert.equal(writeNumber(value, how as any).replace(/\u00a0/g, ' '), text, JSON.stringify([value, how]));
@@ -139,5 +139,16 @@ describe('the format of a column nobody formatted', () => {
   test('a label that says a percentage tells a margin from money', () => {
     assert.deepEqual(formatOfColumn('ProfitMargin', [32, 35], 'Profit Margin (%)'), { format: 'percent100' });
     assert.deepEqual(formatOfColumn('gross_margin', [1250.5], 'Gross margin'), { format: 'currency' });
+  });
+});
+
+describe('a number that says how much there should be, or can be', () => {
+  test('a goal by its name, and what is measured against one is none', () => {
+    for (const name of ['target', 'sales_goal', 'budget_sum', 'target_revenue', 'RevenueTarget', 'quota']) assert.ok(namesGoal(name), name);
+    for (const name of ['pct_of_target', 'over_budget', 'goal_attainment', 'plan_price', 'target_gap', 'sales']) assert.ok(!namesGoal(name), name);
+  });
+  test('and a limit', () => {
+    for (const name of ['capacity', 'credit_limit', 'seats_capacity_max']) assert.ok(namesLimit(name), name);
+    for (const name of ['capacity_used', 'over_limit', 'max', 'sales']) assert.ok(!namesLimit(name), name);
   });
 });

@@ -26,6 +26,13 @@ export const SETTINGS_CHAIN: SettingNames[] = [
   // Around the number of a tile only: `inputGaugeSuffix`, rb-gauge suffix.
   { label: "Prefix", control: "inputValuePrefix", option: "rb-value prefix", dsl: "prefix", backend: "ValueOptions.prefix" },
   { label: "Suffix", control: "inputValueSuffix", option: "rb-value suffix", dsl: "suffix", backend: "ValueOptions.suffix" },
+  { label: "Minimum", control: "inputGaugeMin", option: "rb-gauge min", dsl: "min", backend: "GaugeOptions.min" },
+  { label: "Maximum", control: "inputGaugeMax", option: "rb-gauge max", dsl: "max", backend: "GaugeOptions.max" },
+  { label: "Maximum from", control: "selectGaugeMaxField", option: "rb-gauge maxField", dsl: "maxField", backend: "GaugeOptions.maxField" },
+  { label: "Colored ranges", control: "btnGaugeBands-*", option: "rb-gauge bands", dsl: "bands", backend: "GaugeOptions.bands" },
+  { label: "Higher is worse", control: "chkGaugeHigherIsWorse", option: "rb-gauge higherIsWorse", dsl: "higherIsWorse", backend: "GaugeOptions.higherIsWorse" },
+  { label: "Goal", control: "inputProgressGoal", option: "rb-progress goal", dsl: "goal", backend: "ProgressOptions.goal" },
+  { label: "Goal from", control: "selectProgressGoalField", option: "rb-progress goalField", dsl: "goalField", backend: "ProgressOptions.goalField" },
   { label: "Colors", control: "btnChartPalette-*", option: "rb-chart palette", dsl: "palette", backend: "ChartOptions.palette" },
   { label: "Show the top", control: "inputChartTopN", option: "rb-chart options.rbTopN", dsl: "options { rbTopN }", backend: "ChartOptions.options" },
   { label: "Data labels", control: "chkChartLabels", option: "rb-chart options.plugins.rbValueLabels", dsl: "options { plugins { rbValueLabels } }", backend: "ChartOptions.options" },

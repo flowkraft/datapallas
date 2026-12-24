@@ -148,7 +148,7 @@ export function NumberSetting({ id, label, value, placeholder = "automatic", uni
   const asText = value === undefined ? "" : String(value);
   const [text, setText] = useState(asText);
   const [typing, setTyping] = useState(false);
-  const typed = readNumber(text, rules);
+  const typed = readNumber(unit && text.trimEnd().endsWith(unit) ? text.trimEnd().slice(0, -unit.length) : text, rules);
   const next = typed.is === "number" ? typed.value : typed.is === "empty" ? undefined : value;
 
   // The number in use changed elsewhere (undo, the code view): the box follows, unless it says the same thing already ("1.0" and 1).

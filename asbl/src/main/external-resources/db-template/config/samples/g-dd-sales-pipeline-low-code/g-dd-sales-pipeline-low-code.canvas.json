@@ -240,15 +240,11 @@
           "widgetTitle": "Quota attainment this quarter",
           "max": 1.5,
           "format": "percent",
-          "gaugeBands": [
+          "bands": [
             {
-              "to": 1,
-              "color": "#ef8c8c"
+              "to": 1
             },
-            {
-              "to": 1.5,
-              "color": "#88bf4d"
-            }
+            {}
           ]
         },
         "columns": [

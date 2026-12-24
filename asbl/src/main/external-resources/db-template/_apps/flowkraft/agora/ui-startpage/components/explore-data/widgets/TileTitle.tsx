@@ -5,7 +5,7 @@ import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
  *  DashboardFileGenerator.java). */
 export function TileTitle({ widgetId, config }: { widgetId: string; config: WidgetDisplayConfig | undefined }) {
   return (
-    <div id={`widgetTitle-${widgetId}`} className="mb-1.5 text-[11px] font-semibold uppercase leading-snug tracking-wide text-base-content/70">
+    <div id={`widgetTitle-${widgetId}`} className="mb-1.5 text-[11px] font-semibold uppercase leading-snug tracking-[0.6px] text-base-content/70">
       {tileTitle(config ?? {})}
     </div>
   );

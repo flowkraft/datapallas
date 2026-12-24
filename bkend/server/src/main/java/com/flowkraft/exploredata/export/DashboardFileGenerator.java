@@ -109,9 +109,9 @@ public class DashboardFileGenerator {
             generateValueConfig(byType(widgets, "value")),
             generateMapConfig(byType(widgets, "map")),
             generateJsonSidecar(byType(widgets, "sankey"),   "sourceField", "targetField", "field", "nodePadding", "nodeWidth", "palette"),
-            generateGaugeConfig(byType(widgets, "gauge")),
+            generateTileSidecar(byType(widgets, "gauge"),    "min", "max", "maxField", "bands", "higherIsWorse"),
             generateTileSidecar(byType(widgets, "trend"),    "dateField"),
-            generateTileSidecar(byType(widgets, "progress"), "goal", "color"),
+            generateTileSidecar(byType(widgets, "progress"), "goal", "goalField", "color"),
             generateDetailConfig(byType(widgets, "detail")),
             // The live cubes this dashboard declares - the file the runtime reads its cube, its
             // cube name and its connection from, and never from a request.
@@ -234,7 +234,7 @@ public class DashboardFileGenerator {
                "      background: var(--color-base-100, #ffffff);\n" +
                "      border: 1px solid var(--color-base-300, #e2e8f0);\n" +
                "      border-radius: 10px;\n" +
-               "      padding: 20px 22px;\n" +
+               "      padding: 20px 24px;\n" +
                "      box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);\n" +
                "      position: relative;\n" +
                "      overflow: hidden;\n" +
@@ -268,7 +268,8 @@ public class DashboardFileGenerator {
                "      font-weight: 600;\n" +
                "      text-transform: uppercase;\n" +
                "      letter-spacing: 0.6px;\n" +
-               "      color: var(--color-base-content, #94a3b8);\n" +
+               "      line-height: 1.375;\n" +
+               "      color: color-mix(in oklab, currentColor 70%, transparent);\n" +
                "      margin: 0 0 6px 0;\n" +
                "    }\n" +
                "    .rb-dashboard-root .value-figure {\n" +
@@ -371,22 +372,13 @@ public class DashboardFileGenerator {
         if (!subtitle.isEmpty())
             heading.append(String.format(
                 "      <div class=\"rb-tile-subtitle\" id=\"tileSubtitle-%s\" style=\"font-size: 12px; opacity: 0.7; margin: %s;\">%s</div>\n",
-                id, isTile ? underTheNumber(str(w, "type")) : "0 0 8px 0", escapeHtml(subtitle)));
+                id, !isTile ? "0 0 8px 0" : str(w, "type").equals("value") ? "6px 0 0 0" : "0 8px", escapeHtml(subtitle)));
         if (isTile) {
             int close = html.lastIndexOf("    </div>");
             return html.substring(0, close) + heading + html.substring(close);
         }
         int open = html.indexOf(">\n");
         return open < 0 ? html : html.substring(0, open + 2) + heading + html.substring(open + 2);
-    }
-
-    /** The margin that puts the subtitle of a tile under its number: a gauge has it in the middle, the others at the left. */
-    private static String underTheNumber(String type) {
-        return switch (type) {
-            case "gauge" -> "0; text-align: center";
-            case "value" -> "6px 0 0 0";
-            default      -> "0 8px";
-        };
     }
 
     /**
@@ -731,48 +723,6 @@ public class DashboardFileGenerator {
         if (tiles.isEmpty()) return "";
         Map<String, Object> out = new LinkedHashMap<>();
         for (Map<String, Object> w : tiles) out.put(componentId(w), tileEntry(w, own));
-        return PRETTY_JSON.writeValueAsString(out) + "\n";
-    }
-
-    // ── Gauge Config (JSON) ───────────────────────────────────────────────────
-
-    /**
-     * The gauge's sidecar ({@code GaugeOptions}): its settings by the names {@code <rb-gauge>} knows, its bands with
-     * the colors turned around and the limits left where they are when higher is worse, as
-     * {@code components/explore-data/widgets/GaugeWidget.tsx} hands them over.
-     */
-    private static String generateGaugeConfig(List<Map<String, Object>> widgets) throws Exception {
-        if (widgets.isEmpty()) return "";
-        Map<String, Object> out = new LinkedHashMap<>();
-        for (Map<String, Object> w : widgets) {
-            Map<String, Object> cfg = displayConfig(w);
-            Map<String, Object> entry = tileEntry(w, "min", "max");
-
-            // Bands: pass-through, with optional color swap when "Higher = worse" is on.
-            Object bandsObj = cfg.get("gaugeBands");
-            if (bandsObj instanceof List<?> bandsList && !bandsList.isEmpty()) {
-                boolean reverse = Boolean.TRUE.equals(cfg.get("gaugeBandsReverse"));
-                List<Map<String, Object>> bandsOut = new ArrayList<>();
-                int n = bandsList.size();
-                for (int i = 0; i < n; i++) {
-                    Object item = bandsList.get(i);
-                    if (!(item instanceof Map<?, ?> band)) continue;
-                    Object to    = band.get("to");
-                    Object color = band.get("color");
-                    if (reverse && n > 1) {
-                        Object swap = bandsList.get(n - 1 - i);
-                        if (swap instanceof Map<?, ?> sm) color = sm.get("color");
-                    }
-                    Map<String, Object> bandOut = new LinkedHashMap<>();
-                    if (to    != null) bandOut.put("to",    to);
-                    if (color != null) bandOut.put("color", color);
-                    bandsOut.add(bandOut);
-                }
-                if (!bandsOut.isEmpty()) entry.put("bands", bandsOut);
-            }
-
-            out.put(componentId(w), entry);
-        }
         return PRETTY_JSON.writeValueAsString(out) + "\n";
     }
 

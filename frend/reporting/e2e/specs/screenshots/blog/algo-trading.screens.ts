@@ -1293,7 +1293,7 @@ electronBeforeAfterAllTest(
       //   account.equity = $5M, account.max_leverage = 2.0
       //   → absolute max gross = 2 × equity = $10M
       //   → green ≤ 1× lev ($5M), yellow ≤ 1.5× ($7.5M), red ≤ 2× ($10M)
-      // Mark-priced gross lands ~$5M, putting the needle right at the green/
+      // Mark-priced gross lands ~$5M, putting the mark right at the green/
       // yellow boundary — a "watch your size" reading, which is the point.
       console.log('[D2 step 2] Adding Gross Exposure gauge');
       await addTableToCanvas(page, 'v_positions_marked');
@@ -1308,7 +1308,7 @@ electronBeforeAfterAllTest(
         min: 0,
         max: 10_000_000,
         format: 'currency',
-        bands: [5_000_000, 7_500_000, 10_000_000],
+        bands: [5_000_000, 7_500_000],
         higherIsWorse: true,
       }, captureConfigPanel(page, '032_d2-gross-exposure-display.png'));
       const d2Dispose2 = await arrangeAndHighlight(page, d2CanvasId, D2_LAYOUT.slice(0, 2), d2GrossId);
@@ -1352,7 +1352,7 @@ electronBeforeAfterAllTest(
         format: 'number',
         // 0..1× = green (under-leveraged), 1..1.5× = yellow (approaching cap),
         // 1.5..2× = red (at retail margin limit).
-        bands: [1, 1.5, 2],
+        bands: [1, 1.5],
         higherIsWorse: true,
       }, captureConfigPanel(page, '034_d2-leverage-display.png'));
       const d2Dispose4 = await arrangeAndHighlight(page, d2CanvasId, D2_LAYOUT.slice(0, 4), d2LevId);

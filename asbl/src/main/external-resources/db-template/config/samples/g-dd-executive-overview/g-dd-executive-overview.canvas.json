@@ -135,13 +135,12 @@
           "max": 1,
           "widgetTitle": "On-time delivery %",
           "format": "percent",
-          "gaugeBands": [
+          "bands": [
             {
               "to": 0.925,
               "color": "#c62828"
             },
             {
-              "to": 1,
               "color": "#2e7d32"
             }
           ]
@@ -210,13 +209,12 @@
           "max": 1,
           "widgetTitle": "SLA met %",
           "format": "percent",
-          "gaugeBands": [
+          "bands": [
             {
               "to": 0.9,
               "color": "#c62828"
             },
             {
-              "to": 1,
               "color": "#2e7d32"
             }
           ]

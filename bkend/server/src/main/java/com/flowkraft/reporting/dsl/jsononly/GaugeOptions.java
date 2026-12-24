@@ -15,16 +15,22 @@ public class GaugeOptions {
     // Which numeric column of the (single) data row to show on the gauge
     private String field;
 
-    // Gauge minimum value (default: 0, or below the number when that is negative)
+    // Where the scale starts (default: 0, or below the number when that is negative)
     private Double min;
 
-    // Gauge maximum value (default: 100, or a round number above it when the number is higher)
+    // Where the scale ends (default: a round number, about twice the number; 100% for a percentage)
     private Double max;
 
-    // Colored bands along the arc, defined as { to, color } stops, each after the one before (default: three equal ones)
+    // The column of the same row that says where the scale ends, instead of max
+    private String maxField;
+
+    // Colored bands along the arc, from the start of the scale to its end (default: none, the arc is filled up to the number)
     private List<Band> bands = new ArrayList<>();
 
-    // Display label under the gauge (default: the column's name, as a reader writes it)
+    // A high number is bad news: the colors go the other way round (default: false)
+    private Boolean higherIsWorse;
+
+    // Display label above the gauge (default: the column's name, as a reader writes it)
     private String label;
 
     // How the number is written: 'number', 'currency', 'percent' (0.34 is 34%), 'percent100' (34 is 34%) or 'raw'
@@ -56,8 +62,14 @@ public class GaugeOptions {
     public Double getMax() { return max; }
     public void setMax(Double max) { this.max = max; }
 
+    public String getMaxField() { return maxField; }
+    public void setMaxField(String maxField) { this.maxField = maxField; }
+
     public List<Band> getBands() { return bands; }
     public void setBands(List<Band> bands) { this.bands = bands; }
+
+    public Boolean getHigherIsWorse() { return higherIsWorse; }
+    public void setHigherIsWorse(Boolean higherIsWorse) { this.higherIsWorse = higherIsWorse; }
 
     public String getLabel() { return label; }
     public void setLabel(String label) { this.label = label; }
@@ -83,7 +95,10 @@ public class GaugeOptions {
     public Map<String, GaugeOptions> getNamedOptions() { return namedOptions; }
     public void setNamedOptions(Map<String, GaugeOptions> namedOptions) { this.namedOptions = namedOptions; }
 
-    /** Single colored band along the gauge arc. */
+    /**
+     * One colored band. Without {@code to} it shares the room between its neighbours evenly, and the last one always goes
+     * to the end of the scale. Without {@code color} it has the one of its place: red first, green last, yellow between.
+     */
     public static class Band {
         private Double to;
         private String color;

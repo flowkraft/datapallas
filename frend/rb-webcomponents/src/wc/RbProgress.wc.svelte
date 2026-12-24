@@ -3,7 +3,8 @@
 <!-- @component One number of a report against its goal, as a bar. -->
 
 <!--
-  rb-progress — value vs goal as a horizontal bar with overflow handling.
+  rb-progress — a number against its goal, as a bar. The bar ends at the goal; a number above it fills
+  the bar and a mark shows where the goal was. A percentage has all of it (100%) for its end.
   Pure SVG/CSS, zero deps.
 
   Consumer modes:
@@ -15,7 +16,9 @@
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from "svelte";
   import { reportQuery } from '../shared/report-query';
   import { rbClient } from '../shared/rb-client';
-  import { writeNumber } from '../shared/number-format';
+  import { shareOfGoal } from '../shared/kpi-format';
+  import { numberIn, writeNumber } from '../shared/number-format';
+  import { box, figure, note, numberColumn, tile } from '../shared/tile';
   import { nameForReader } from '../shared/column-titles';
 
   export let reportId: string = "";
@@ -32,6 +35,7 @@
   export let options: {
     field?: string;
     goal?: number;
+    goalField?: string;
     label?: string;
     format?: string;
     currency?: string;
@@ -50,79 +54,56 @@
   let error: string | null = null;
   const dispatch = createEventDispatcher();
 
-  function pickField(rows: Record<string, unknown>[], explicit: string | undefined): string {
-    if (explicit) return explicit;
-    if (!rows[0]) return "";
-    for (const k of Object.keys(rows[0])) {
-      const v = rows[0][k];
-      if (typeof v === "number" || (typeof v === "string" && v !== "" && !isNaN(Number(v)))) return k;
-    }
-    return Object.keys(rows[0])[0] ?? "";
-  }
-
   function render() {
     if (!container) return;
     try {
       container.innerHTML = "";
-      if (!data || data.length === 0) return;
+      // Without rows: nothing was handed over yet, or the report has none to give.
+      if (!data?.length && !reportId) return;
 
-      const field = pickField(data, options.field);
-      if (!field) { container.innerHTML = '<div class="rb-progress-error">Progress needs a numeric field.</div>'; return; }
-
-      const value = Number(data[0][field]);
-      if (!Number.isFinite(value)) { container.innerHTML = '<div class="rb-progress-error">Progress value is not numeric.</div>'; return; }
+      const row = data?.[0] ?? {};
+      const field = numberColumn(data ?? [], options.field);
+      const value = numberIn(row[field]);
+      const root = tile(options.label || nameForReader(field), componentId);
+      container.appendChild(root);
+      if (value === null) {
+        root.appendChild(figure());
+        return;
+      }
 
       // How much is all of it is for the author to say: 100 made up here showed "1,354,458.6 / 100".
-      const goal = Number(options.goal) > 0 ? Number(options.goal) : null;
-      const label = options.label || nameForReader(field);
-      const baseColor = options.color ?? "var(--rb-accent, var(--color-primary, #509ee3))";
-
-      const pct = goal ? value / goal : 0;
-      const filledPct = Math.max(0, Math.min(1, pct));
-      const overflow = pct > 1;
-      const fillColor = pct >= 1 ? "#88bf4d" : (pct >= 0.75 ? baseColor : (pct >= 0.5 ? "#f9d45c" : "#ef8c8c"));
-
-      const root = document.createElement("div");
-      root.style.cssText = "display:flex;flex-direction:column;justify-content:center;height:100%;padding:8px;font-family:inherit;";
-
-      const header = document.createElement("div");
-      // A gap between the label and the value, and the value under the label in a narrow tile: they ran
-      // together ("Revenue vs annual target99.9% / 100%").
-      header.style.cssText = "display:flex;flex-wrap:wrap;column-gap:8px;justify-content:space-between;align-items:baseline;margin-bottom:6px;";
-      const labelEl = document.createElement("div");
-      labelEl.style.cssText = "font-size:11px;color:color-mix(in oklab, currentColor 60%, transparent);";
-      labelEl.textContent = label;
-      const valueEl = document.createElement("div");
-      valueEl.style.cssText = "font-size:14px;font-weight:600;color:inherit;";
-      valueEl.textContent = goal ? `${writeNumber(value, options)} / ${writeNumber(goal, options)}` : writeNumber(value, options);
-      header.appendChild(labelEl);
-      header.appendChild(valueEl);
-      root.appendChild(header);
-
-      if (!goal) {
-        const hint = document.createElement("div");
-        hint.style.cssText = "font-size:11px;color:color-mix(in oklab, currentColor 60%, transparent);";
-        hint.textContent = "No goal set";
-        root.appendChild(hint);
-        container.appendChild(root);
+      const goal = numberIn(options.goalField ? row[options.goalField] : options.goal);
+      // In a narrow tile the goal goes under the number, and the percentage stays beside it.
+      const said = box("flex:1 1 auto;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;", figure(writeNumber(value, options)));
+      const line = box("display:flex;align-items:baseline;column-gap:8px;", said);
+      root.appendChild(line);
+      if (goal === null || goal <= 0) {
+        root.appendChild(note(goal === null ? "No goal set" : `The goal is ${writeNumber(goal, options)}: it has to be more than zero.`));
         dispatch("ready", { value, goal, pct: null });
         return;
       }
 
-      const bar = document.createElement("div");
-      bar.style.cssText = "position:relative;width:100%;height:14px;background:color-mix(in oklab, currentColor 12%, transparent);border-radius:7px;overflow:hidden;";
-      const fill = document.createElement("div");
-      fill.style.cssText = `position:absolute;left:0;top:0;height:100%;width:${(filledPct * 100).toFixed(1)}%;background:${fillColor};transition:width 0.3s ease;`;
-      bar.appendChild(fill);
-      root.appendChild(bar);
+      // "45% of 80%" would be 36%: a percentage says its goal in words, and has no second percentage.
+      const all = options.format === "percent" ? 1 : options.format === "percent100" ? 100 : 0;
+      if (all) {
+        if (goal !== all) said.appendChild(note(`goal ${writeNumber(goal, options)}`));
+      } else {
+        said.appendChild(note(`of ${writeNumber(goal, options)}`));
+        if (value >= 0) line.appendChild(box("font-size:14px;font-weight:600;color:inherit;", shareOfGoal(value / goal)));
+      }
 
-      const pctEl = document.createElement("div");
-      pctEl.style.cssText = `font-size:11px;margin-top:4px;color:${overflow ? "#2e7d32" : "color-mix(in oklab, currentColor 60%, transparent)"};`;
-      pctEl.textContent = `${writeNumber(pct, { format: "percent", decimals: 1 })}${overflow ? " — exceeded" : ""}`;
-      root.appendChild(pctEl);
-
-      container.appendChild(root);
-      dispatch("ready", { value, goal, pct });
+      const end = Math.max(goal, value, all);
+      const percentOf = (n: number) => `${(Math.max(0, n / end) * 100).toFixed(2)}%`;
+      const bar = box("position:relative;width:100%;height:8px;margin-top:8px;border-radius:4px;overflow:hidden;"
+        + "background:color-mix(in oklab, currentColor 12%, transparent);",
+        box(`height:100%;width:${percentOf(value)};background:${options.color ?? "var(--rb-accent, var(--color-primary, #509ee3))"};`));
+      const place = box("position:relative;", bar);
+      if (goal < end) {
+        place.appendChild(box(`position:absolute;left:${percentOf(goal)};bottom:-3px;width:3px;height:14px;margin-left:-1.5px;border-radius:2px;`
+          + "background:currentColor;box-shadow:0 0 0 1.5px var(--color-base-100, #fff);"));
+      }
+      root.appendChild(place);
+      dispatch("ready", { value, goal, pct: value / goal });
     } catch (err: any) {
       const msg = err?.message ?? "Progress render failed";
       container.innerHTML = `<div class="rb-progress-error">${msg}</div>`;

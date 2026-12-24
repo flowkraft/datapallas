@@ -1270,7 +1270,7 @@
               "kind": "field",
               "name": "options",
               "type": {
-                "text": "{ field?: string; min?: number; max?: number; bands?: { to: number; color: string }[]; label?: string; format?: string; currency?: string; decimals?: number; compact?: boolean; prefix?: string; suffix?: string; }"
+                "text": "{ field?: string; min?: number; max?: number; maxField?: string; bands?: { to?: number; color?: string }[]; higherIsWorse?: boolean; label?: string; format?: string; currency?: string; decimals?: number; compact?: boolean; prefix?: string; suffix?: string; }"
               },
               "default": "{}"
             },
@@ -2528,7 +2528,7 @@
               "kind": "field",
               "name": "options",
               "type": {
-                "text": "{ field?: string; goal?: number; label?: string; format?: string; currency?: string; decimals?: number; compact?: boolean; prefix?: string; suffix?: string; color?: string; }"
+                "text": "{ field?: string; goal?: number; goalField?: string; label?: string; format?: string; currency?: string; decimals?: number; compact?: boolean; prefix?: string; suffix?: string; color?: string; }"
               },
               "default": "{}"
             },

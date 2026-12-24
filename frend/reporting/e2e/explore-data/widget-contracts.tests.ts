@@ -213,6 +213,10 @@ describe("SETTINGS — the check names each setting that differs, and only those
   it("the same: nothing to say", () => {
     expect(differencesAfter(() => undefined)).toEqual([]);
   });
+  it("a setting picked from the data is a difference only where the contract says another one", () => {
+    expect(differencesAfter((w) => { w.displayConfig.max = 150; w.displayConfig._auto_max = true; })).toEqual([]);
+    expect(differencesAfter((w) => { w.displayConfig.max = 150; })).toEqual(["settings.max: nothing expected, it is 150"]);
+  });
   it("another widget, another chart, another number", () => {
     expect(differencesAfter((w) => { w.type = "pivot"; })).toEqual(['widget type: "chart" expected, it is "pivot"']);
     expect(differencesAfter((w) => { w.displayConfig.dslConfig.type = "line"; }))

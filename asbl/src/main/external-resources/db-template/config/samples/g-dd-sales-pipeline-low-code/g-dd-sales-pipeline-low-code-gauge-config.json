@@ -5,11 +5,7 @@
     "label" : "Quota attainment this quarter",
     "max" : 1.5,
     "bands" : [ {
-      "to" : 1,
-      "color" : "#ef8c8c"
-    }, {
-      "to" : 1.5,
-      "color" : "#88bf4d"
-    } ]
+      "to" : 1
+    }, { } ]
   }
 }

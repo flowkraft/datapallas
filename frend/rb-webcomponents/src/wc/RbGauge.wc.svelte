@@ -3,21 +3,23 @@
 <!-- @component One number of a report on a gauge, with the bands its author coloured. -->
 
 <!--
-  rb-gauge — semicircle gauge with optional colored bands.
+  rb-gauge — one number on a half circle, between the two ends of its scale. The arc is filled up to
+  the number; with colored bands the arc shows the bands and a mark stands at the number.
   Pure SVG, zero deps.
 
   Consumer modes (mirror rb-map):
   1. Self-contained: report-id + api-base-url attrs; fetches { gaugeOptions } + data.
-  2. Props-pushed: el.data = [{ value: 73 }], el.options = { field: "value", min: 0, max: 100, bands: [...] }.
+  2. Props-pushed: el.data = [{ value: 73 }], el.options = { field: "value", min: 0, max: 100, bands: [{ to: 50 }, {}] }.
 -->
 
 <script lang="ts">
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from "svelte";
   import { reportQuery } from '../shared/report-query';
   import { redrawOnResize } from '../shared/redraw-on-resize';
-  import { gaugeScale } from '../shared/gauge-scale';
+  import { gaugeScale, type GaugeScale } from '../shared/gauge-scale';
+  import { box, figure, numberColumn, tile } from '../shared/tile';
   import { rbClient } from '../shared/rb-client';
-  import { writeNumber } from '../shared/number-format';
+  import { numberIn, writeNumber, writeTick } from '../shared/number-format';
   import { nameForReader } from '../shared/column-titles';
 
   export let reportId: string = "";
@@ -35,7 +37,9 @@
     field?: string;
     min?: number;
     max?: number;
-    bands?: { to: number; color: string }[];
+    maxField?: string;
+    bands?: { to?: number; color?: string }[];
+    higherIsWorse?: boolean;
     label?: string;
     format?: string;
     currency?: string;
@@ -55,123 +59,38 @@
   let error: string | null = null;
   const dispatch = createEventDispatcher();
 
-  function pickField(rows: Record<string, unknown>[], explicit: string | undefined): string {
-    if (explicit) return explicit;
-    if (!rows[0]) return "";
-    for (const k of Object.keys(rows[0])) {
-      const v = rows[0][k];
-      if (typeof v === "number" || (typeof v === "string" && v !== "" && !isNaN(Number(v)))) return k;
-    }
-    return Object.keys(rows[0])[0] ?? "";
+  const SVG = "http://www.w3.org/2000/svg";
+  function shape(name: string, attributes: Record<string, string | number>): SVGElement {
+    const el = document.createElementNS(SVG, name);
+    for (const [key, value] of Object.entries(attributes)) el.setAttribute(key, String(value));
+    return el;
   }
 
   function render() {
     if (!container) return;
     try {
       container.innerHTML = "";
-      if (!data || data.length === 0) return;
+      // Without rows: nothing was handed over yet, or the report has none to give.
+      if (!data?.length && !reportId) return;
 
-      const field = pickField(data, options.field);
-      if (!field) { container.innerHTML = '<div class="rb-gauge-error">Gauge needs a numeric field.</div>'; return; }
-
-      const value = Number(data[0][field]);
-      if (!Number.isFinite(value)) { container.innerHTML = '<div class="rb-gauge-error">Gauge value is not numeric.</div>'; return; }
-
-      const scale = gaugeScale(value, options);
-      if (typeof scale === "string") throw new Error(scale);
-      const { min, max, bands } = scale;
+      const row = data?.[0] ?? {};
+      const field = numberColumn(data ?? [], options.field);
       const label = options.label || nameForReader(field);
-
-      const w = container.clientWidth || 240;
-      const h = container.clientHeight || 160;
-      const cx = w / 2;
-      const cy = h * 0.78;
-      const radius = Math.min(w * 0.42, h * 0.7);
-      const arcWidth = Math.max(8, radius * 0.18);
-
-      const svgNS = "http://www.w3.org/2000/svg";
-      const svg = document.createElementNS(svgNS, "svg");
-      svg.setAttribute("width", String(w));
-      svg.setAttribute("height", String(h));
-      svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-      // Never wider than its box: a box made narrower shows the drawing scaled down until it is
-      // drawn again to the new size (redrawOnResize), never cut at the tile's edge.
-      svg.style.maxWidth = "100%";
-      svg.style.display = "block";
-
-      // Convert value [min,max] → angle [-π, 0] (semicircle).
-      const valueToAngle = (v: number) => {
-        const t = Math.max(0, Math.min(1, (v - min) / (max - min)));
-        return Math.PI * (t - 1);
-      };
-
-      // Draw band arcs.
-      let prev = min;
-      for (const band of bands) {
-        const a0 = valueToAngle(prev);
-        const a1 = valueToAngle(Math.max(prev, Math.min(max, band.to)));
-        const path = document.createElementNS(svgNS, "path");
-        path.setAttribute("d", arcPath(cx, cy, radius, a0, a1, arcWidth));
-        path.setAttribute("fill", band.color);
-        svg.appendChild(path);
-        prev = band.to;
-        if (prev >= max) break;
+      const value = numberIn(row[field]);
+      const root = tile(label, componentId);
+      container.appendChild(root);
+      if (value === null) {
+        root.appendChild(figure());
+        return;
       }
 
-      // Needle: its outer part only, from inside the arc to the band. Drawn from the centre it ran
-      // through the value written above the centre ("93.9%" crossed out on DD20, DD07, DD08, DD15,
-      // DD21); out here it clears the digits at any angle.
-      const needleAngle = valueToAngle(value);
-      const needleAt = (r: number) => [cx + Math.cos(needleAngle) * r, cy + Math.sin(needleAngle) * r];
-      const [ix, iy] = needleAt(radius * 0.72);
-      const [nx, ny] = needleAt(radius - arcWidth * 0.2);
-      const needle = document.createElementNS(svgNS, "line");
-      needle.setAttribute("x1", String(ix));
-      needle.setAttribute("y1", String(iy));
-      needle.setAttribute("x2", String(nx));
-      needle.setAttribute("y2", String(ny));
-      // The page's text colour: the fixed #333 vanished on the dark theme.
-      needle.setAttribute("stroke", "currentColor");
-      needle.setAttribute("stroke-width", "3.5");
-      needle.setAttribute("stroke-linecap", "round");
-      svg.appendChild(needle);
+      const max = options.maxField ? numberIn(row[options.maxField]) ?? undefined : options.max;
+      const scale = gaugeScale(value, { ...options, max }, options.format);
+      if (typeof scale === "string") throw new Error(scale);
 
-      const hub = document.createElementNS(svgNS, "circle");
-      hub.setAttribute("cx", String(ix));
-      hub.setAttribute("cy", String(iy));
-      hub.setAttribute("r", "3.5");
-      hub.setAttribute("fill", "currentColor");
-      svg.appendChild(hub);
-
-      // Value text.
-      const valueText = document.createElementNS(svgNS, "text");
-      if (componentId) valueText.setAttribute("id", `gaugeValue-${componentId}`);
-      valueText.setAttribute("x", String(cx));
-      valueText.setAttribute("y", String(cy - radius * 0.35));
-      valueText.setAttribute("text-anchor", "middle");
-      valueText.setAttribute("font-size", String(Math.max(14, radius * 0.28)));
-      valueText.setAttribute("font-weight", "600");
-      valueText.setAttribute("fill", "currentColor");
-      // A halo in the tile's own background, drawn under the digits: the needle passes behind the
-      // value instead of through it.
-      valueText.style.stroke = "var(--color-base-100, transparent)";
-      valueText.style.strokeWidth = "4px";
-      valueText.style.strokeLinejoin = "round";
-      valueText.style.paintOrder = "stroke";
-      valueText.textContent = writeNumber(value, options);
-      svg.appendChild(valueText);
-
-      // Label.
-      const labelText = document.createElementNS(svgNS, "text");
-      labelText.setAttribute("x", String(cx));
-      labelText.setAttribute("y", String(cy + 16));
-      labelText.setAttribute("text-anchor", "middle");
-      labelText.setAttribute("font-size", "11");
-      labelText.setAttribute("fill", "color-mix(in oklab, currentColor 60%, transparent)");
-      labelText.textContent = label;
-      svg.appendChild(labelText);
-
-      container.appendChild(svg);
+      const place = box("flex:1 1 auto;min-height:0;");
+      root.appendChild(place);
+      draw(place, label, value, scale);
       dispatch("ready", { value });
     } catch (err: any) {
       const msg = err?.message ?? "Gauge render failed";
@@ -180,20 +99,74 @@
     }
   }
 
+  function draw(place: HTMLElement, label: string, value: number, { min, max, bands }: GaugeScale) {
+    const w = place.clientWidth || 240;
+    const h = place.clientHeight || 130;
+    const endsHeight = 18;
+    const margin = 4;
+    const radius = Math.max(20, Math.min(w / 2 - margin, h - endsHeight - margin));
+    const arcWidth = Math.max(8, Math.min(34, radius * 0.2));
+    const cx = w / 2;
+    const cy = (h - radius - endsHeight + margin) / 2 + radius;
+
+    const written = writeNumber(value, options);
+    const ends = [min, max].map((end) => writeTick(end, { ...options, prefix: "", suffix: "", compact: options.compact || Math.abs(end) >= 10000 }));
+    const svg = shape("svg", {
+      width: w, height: h, viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": `${label}: ${written}, between ${ends[0]} and ${ends[1]}`,
+    });
+    // Never wider than its box: a box made narrower shows the drawing scaled down until it is
+    // drawn again to the new size (redrawOnResize), never cut at the tile's edge.
+    svg.style.maxWidth = "100%";
+    svg.style.display = "block";
+    place.appendChild(svg);
+
+    // From the left end of the half circle to its right end.
+    const angleOf = (v: number) => Math.PI * (Math.max(0, Math.min(1, (v - min) / (max - min))) - 1);
+    const arc = (from: number, to: number, fill: string) =>
+      svg.appendChild(shape("path", { d: arcPath(cx, cy, radius, angleOf(from), angleOf(to), arcWidth), fill }));
+
+    if (bands.length) {
+      bands.forEach((band, i) => arc(i ? bands[i - 1].to : min, band.to, band.color));
+      // The mark stands across the arc, clear of the number in the middle, in the page's text color
+      // with an edge of its background: it is seen on every band and on a dark theme.
+      const at = (r: number) => [cx + Math.cos(angleOf(value)) * r, cy + Math.sin(angleOf(value)) * r];
+      const [[x1, y1], [x2, y2]] = [at(radius - arcWidth - 3), at(radius + 3)];
+      const line = { x1, y1, x2, y2, "stroke-linecap": "round" };
+      svg.appendChild(shape("line", { ...line, stroke: "var(--color-base-100, #fff)", "stroke-width": 7 }));
+      svg.appendChild(shape("line", { ...line, stroke: "currentColor", "stroke-width": 3.5 }));
+    } else {
+      arc(min, max, "color-mix(in oklab, currentColor 12%, transparent)");
+      // Filled from zero, or from the end that is nearest to it.
+      const zero = Math.max(min, Math.min(max, 0));
+      if (value !== zero) arc(Math.min(zero, value), Math.max(zero, value), "var(--rb-accent, var(--color-primary, #509ee3))");
+    }
+
+    const inside = radius - arcWidth - 12;
+    const size = Math.max(14, Math.min(56, inside * 0.42));
+    const text = shape("text", { x: cx, y: cy, "text-anchor": "middle", "font-size": size, "font-weight": 600, fill: "currentColor" });
+    if (componentId) text.id = `gaugeValue-${componentId}`;
+    text.textContent = written;
+    svg.appendChild(text);
+    // As large as the half circle has room for, at the height of its digits.
+    const room = 2 * Math.sqrt(Math.max(0, inside ** 2 - (size * 0.75) ** 2));
+    const length = (text as SVGTextElement).getComputedTextLength();
+    if (length > room) text.setAttribute("font-size", String(Math.max(10, (size * room) / length)));
+
+    ends.forEach((end, i) => {
+      const said = shape("text", {
+        x: i ? cx + radius : cx - radius, y: cy + 14, "text-anchor": i ? "end" : "start", "font-size": 11,
+        fill: "color-mix(in oklab, currentColor 60%, transparent)",
+      });
+      said.textContent = end;
+      svg.appendChild(said);
+    });
+  }
+
   // Build a thick arc (annulus segment) from angle a0 to a1.
   function arcPath(cx: number, cy: number, r: number, a0: number, a1: number, w: number): string {
-    const r1 = r;
+    const at = (radius: number, a: number) => `${(cx + radius * Math.cos(a)).toFixed(2)} ${(cy + radius * Math.sin(a)).toFixed(2)}`;
     const r0 = r - w;
-    const x0 = cx + r1 * Math.cos(a0);
-    const y0 = cy + r1 * Math.sin(a0);
-    const x1 = cx + r1 * Math.cos(a1);
-    const y1 = cy + r1 * Math.sin(a1);
-    const x2 = cx + r0 * Math.cos(a1);
-    const y2 = cy + r0 * Math.sin(a1);
-    const x3 = cx + r0 * Math.cos(a0);
-    const y3 = cy + r0 * Math.sin(a0);
-    const largeArc = Math.abs(a1 - a0) > Math.PI ? 1 : 0;
-    return `M ${x0} ${y0} A ${r1} ${r1} 0 ${largeArc} 1 ${x1} ${y1} L ${x2} ${y2} A ${r0} ${r0} 0 ${largeArc} 0 ${x3} ${y3} Z`;
+    return `M ${at(r, a0)} A ${r} ${r} 0 0 1 ${at(r, a1)} L ${at(r0, a1)} A ${r0} ${r0} 0 0 0 ${at(r0, a0)} Z`;
   }
 
   onMount(async () => {
@@ -266,7 +239,7 @@
 </script>
 
 <style>
-  .rb-gauge-root { width: 100%; height: 100%; position: relative; min-height: 140px; }
+  .rb-gauge-root { width: 100%; height: 100%; position: relative; min-height: 110px; }
   .rb-gauge-loading, .rb-gauge-error { padding: 1rem; text-align: center; font-size: 12px; }
   .rb-gauge-loading { color: var(--color-base-content, #666); }
   .rb-gauge-error { color: var(--color-error, #dc3545); background: var(--color-base-100, #fff5f5); border: 1px solid var(--color-error, #dc3545); border-radius: 4px; }

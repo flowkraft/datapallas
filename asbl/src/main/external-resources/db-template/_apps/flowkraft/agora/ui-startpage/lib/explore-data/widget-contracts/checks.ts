@@ -151,7 +151,9 @@ export function settingDifferences(state: WidgetState, widget: WidgetSettings): 
     if (want && is && typeof want === "object" && typeof is === "object" && Array.isArray(want) === Array.isArray(is)) {
       const [w, i] = [want as Record<string, unknown>, is as Record<string, unknown>];
       for (const key of Array.from(new Set(Object.keys(w).concat(Object.keys(i))))) {
-        if (!notCompared(key)) walk(path ? `${path}.${key}` : key, w[key], i[key]);
+        // A setting the Canvas picked from the data and the contract does not name: the end of a scale, a goal of 100%.
+        const isPicked = w[key] === undefined && i[`_auto_${key}`] === true;
+        if (!notCompared(key) && !isPicked) walk(path ? `${path}.${key}` : key, w[key], i[key]);
       }
       return;
     }

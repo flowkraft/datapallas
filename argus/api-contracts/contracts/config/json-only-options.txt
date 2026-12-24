@@ -22,8 +22,10 @@ gauge | currency | String
 gauge | decimals | Integer
 gauge | field | String
 gauge | format | String
+gauge | higherIsWorse | Boolean
 gauge | label | String
 gauge | max | Double
+gauge | maxField | String
 gauge | min | Double
 gauge | prefix | String
 gauge | suffix | String
@@ -49,6 +51,7 @@ progress | decimals | Integer
 progress | field | String
 progress | format | String
 progress | goal | Double
+progress | goalField | String
 progress | label | String
 progress | prefix | String
 progress | suffix | String

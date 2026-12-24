@@ -2,10 +2,13 @@
 
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
-import { isPickedFromData, pickedAgain, tileName } from "@/lib/explore-data/widget-settings";
-import { AROUND, AroundTheNumber, NumberFormatSetting } from "./NumberFormatSetting";
-import { ColumnSetting, NumberSetting, SwitchSetting } from "./parts";
+import { gaugeBands, type GaugeBand } from "@/lib/explore-data/gauge-scale";
+import { isPickedFromData, limitOf, tileName, withNone } from "@/lib/explore-data/widget-settings";
+import { AROUND, AmountSetting, AroundTheNumber, NumberFormatSetting } from "./NumberFormatSetting";
+import { ButtonsSetting, ColumnSetting, SwitchSetting } from "./parts";
 import { MoreSettings, TitleSetting } from "./WidgetHeadingConfig";
+
+const HOW_MANY = [{ value: "0", label: "None" }, { value: "2", label: "2" }, { value: "3", label: "3" }];
 
 interface GaugeConfigProps {
   config: WidgetDisplayConfig;
@@ -14,36 +17,54 @@ interface GaugeConfigProps {
 }
 
 export function GaugeConfig({ config, facts, onChange }: GaugeConfigProps) {
+  const { format } = config;
   const field = config.field as string | undefined;
-  const [min, max] = [config.min, config.max] as (number | undefined)[];
-  const bands = (config.gaugeBands as { to: number; color: string }[] | undefined) ?? [];
-  const isReversed = config.gaugeBandsReverse === true;
   const set = (patch: WidgetDisplayConfig) => onChange({ ...config, ...patch });
+
+  const [min, max] = [config.min as number | undefined, limitOf("max", config, facts)];
+  const own = (part: "min" | "max") => (isPickedFromData(config, part) ? undefined : (config[part] as number | undefined));
+  const others = facts.numbers.filter((c) => c.columnName !== field);
+
+  const bands = (config.bands as GaugeBand[] | undefined) ?? [];
+  const drawn = gaugeBands(bands, { min: min ?? 0, max: max ?? 100 }, config.higherIsWorse === true);
+  /** The end of the nearest range that has one, on one side of a range. */
+  const typedNear = (at: number, step: 1 | -1) => {
+    for (let i = at + step; i >= 0 && i < bands.length - 1; i += step) if (bands[i].to !== undefined) return bands[i].to;
+    return undefined;
+  };
+  const setBand = (at: number, to: number | undefined) =>
+    set({ bands: bands.map(({ to: was, ...band }, i) => { const end = i === at ? to : was; return end === undefined ? band : { ...band, to: end }; }) });
+
   return (
     <div id="configPanel-gauge" className="space-y-1.5">
       <ColumnSetting id="selectGaugeField" label="Value" value={field} columns={facts.numbers} onChange={(v) => set({ field: v })} />
       <TitleSetting config={config} onChange={onChange} placeholder={tileName(config)} />
-      <NumberSetting id="inputGaugeMin" label="Minimum" value={min} rules={{ below: { value: max, name: "the maximum" } }} onChange={(v) => set({ min: v })} />
-      <NumberSetting id="inputGaugeMax" label="Maximum" value={max} rules={{ above: { value: min, name: "the minimum" } }} onChange={(v) => set({ max: v })} />
+      <AmountSetting id="inputGaugeMin" label="Minimum" format={format} value={own("min")} automatic={min}
+        below={{ value: config.maxField ? max : own("max"), name: "the maximum" }} onChange={(v) => set({ min: v })} />
+      {others.length > 0 && (
+        <ColumnSetting id="selectGaugeMaxField" label="Maximum from" value={config.maxField as string | undefined} columns={others} none="A number I type"
+          onChange={(v) => (v ? set({ maxField: v }) : onChange({ ...withNone(config, "maxField"), max }))} />
+      )}
+      {!config.maxField && (
+        <AmountSetting id="inputGaugeMax" label="Maximum" format={format} value={own("max")} automatic={max}
+          above={{ value: own("min"), name: "the minimum" }} onChange={(v) => set({ max: v })} />
+      )}
       <NumberFormatSetting name="Gauge" how={config} numbers={facts.rows.map((r) => r[field ?? ""])} onChange={set} />
-      {bands.map((band, i) => (
-        <NumberSetting
-          key={i} id={`inputGaugeBand-${i}`} value={band.to}
+      <ButtonsSetting id="btnGaugeBands" label="Colored ranges" value={String(bands.length)} options={HOW_MANY}
+        onChange={(n) => set({ bands: n === "0" ? undefined : Array.from({ length: Number(n) }, () => ({})) })} />
+      {bands.slice(0, -1).map((band, i) => (
+        <AmountSetting
+          key={i} id={`inputGaugeBand-${i}`} format={format} value={band.to} automatic={drawn[i].to}
           label={<span className="flex items-center gap-1.5">
-            {/* Reversed, the gauge draws the colors from the other end; the swatches say what is drawn. */}
-            <span className="h-3 w-3 shrink-0 rounded-sm" style={{ backgroundColor: bands[isReversed ? bands.length - 1 - i : i].color }} />up to
+            <span className="h-3 w-3 shrink-0 rounded-sm" style={{ backgroundColor: drawn[i].color }} />up to
           </span>}
-          rules={{ above: { value: bands[i - 1]?.to, name: "the one before" }, below: { value: bands[i + 1]?.to, name: "the next one" } }}
-          onChange={(to) => { if (to !== undefined) set({ gaugeBands: bands.map((b, at) => (at === i ? { ...b, to } : b)) }); }}
+          above={{ value: typedNear(i, -1) ?? min }} below={{ value: typedNear(i, 1) ?? (config.maxField ? undefined : max) }}
+          onChange={(to) => setBand(i, to)}
         />
       ))}
-      {bands.length > 0 && !isPickedFromData(config, "gaugeBands") && (
-        <button id="btnResetGaugeBands" type="button" onClick={() => onChange(pickedAgain(config, "gaugeBands"))}
-          className="ml-auto block text-[11px] text-base-content/60 hover:text-base-content">
-          Even bands again
-        </button>
+      {bands.length > 0 && (
+        <SwitchSetting id="chkGaugeHigherIsWorse" label="Higher is worse" value={config.higherIsWorse === true} onChange={(v) => set({ higherIsWorse: v || undefined })} />
       )}
-      <SwitchSetting id="cbGaugeHigherIsWorse" label="Higher is worse" value={isReversed} onChange={(v) => set({ gaugeBandsReverse: v })} />
       <MoreSettings config={config} onChange={onChange} parts={AROUND}>
         <AroundTheNumber name="Gauge" how={config} onChange={set} />
       </MoreSettings>

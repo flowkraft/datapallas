@@ -117,7 +117,7 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
   // The name, the number and the subtitle stand together in the middle of their tile; only a gauge takes all the room there is.
   const isCompact = drawsItsTitle && type !== "gauge";
   const subtitle = heading.subtitle && (
-    <div id={`widgetSubtitle-${widgetId}`} className={`shrink-0 text-xs text-base-content/60 truncate ${!drawsItsTitle ? "" : isCompact ? "px-2 pt-1.5" : "text-center"}`}>{heading.subtitle}</div>
+    <div id={`widgetSubtitle-${widgetId}`} className={`shrink-0 text-xs text-base-content/60 truncate ${drawsItsTitle ? "px-2 pt-1.5" : ""}`}>{heading.subtitle}</div>
   );
 
   // Divider — minimal chrome: just a line. Selectable for delete.

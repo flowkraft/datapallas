@@ -45,19 +45,14 @@
           "max": 1,
           "widgetTitle": "On-time delivery",
           "format": "percent",
-          "gaugeBands": [
+          "bands": [
             {
-              "to": 0.9,
-              "color": "#ef8c8c"
+              "to": 0.9
             },
             {
-              "to": 0.95,
-              "color": "#f9d45c"
+              "to": 0.95
             },
-            {
-              "to": 1,
-              "color": "#88bf4d"
-            }
+            {}
           ]
         },
         "columns": null,

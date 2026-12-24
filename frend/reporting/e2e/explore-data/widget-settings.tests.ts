@@ -6,8 +6,10 @@ import type { DataSource, VisualQuery, WidgetDisplayConfig, WidgetType } from "@
 import type { ColumnSchema, QueryResult, TableSchema } from "@/lib/explore-data/types";
 import { factsOf, readWidgetData, type WidgetFacts } from "@/lib/explore-data/widget-data";
 import {
-  changesOwnSettings, isPickedFromData, ownSettings, pickedAgain, problemOf, settingsForType, settle, tileDrawnWith, tileTitle, withoutColumns, withPersonsChanges,
+  changesOwnSettings, isPickedFromData, limitOf, ownSettings, pickedAgain, problemOf, settingsForType, settle, tileDrawnWith, tileTitle, withNone, withoutColumns,
+  withPersonsChanges,
 } from "@/lib/explore-data/widget-settings";
+import { bestType } from "@/lib/explore-data/smart-defaults";
 
 const column = (columnName: string, typeName: string): ColumnSchema => ({ columnName, typeName, isNullable: true });
 const SALES: TableSchema = {
@@ -193,7 +195,7 @@ describe("WIDGET SETTINGS — a person's choice stays, the rest follows the data
 
 describe("WIDGET SETTINGS — another type", () => {
   it("keeps the person's column, format and title, and nothing of the type before", () => {
-    const gauge = { widgetTitle: "Sales", field: "quantity_sum", max: 500, gaugeBands: [{ to: 5 }], _auto_format: true } as unknown as WidgetDisplayConfig;
+    const gauge = { widgetTitle: "Sales", field: "quantity_sum", max: 500, bands: [{ to: 5 }, {}], _auto_format: true } as unknown as WidgetDisplayConfig;
     expect(settle("value", settingsForType("value", gauge), byMonth)).toEqual(jasmine.objectContaining({ widgetTitle: "Sales", field: "quantity_sum" }));
     expect(Object.keys(settingsForType("value", gauge)).sort()).toEqual(["field", "widgetTitle"]);
   });
@@ -283,8 +285,8 @@ describe("WIDGET SETTINGS — pivot", () => {
 describe("WIDGET SETTINGS — gauge and progress", () => {
   const of = (name: string, value: number) => facts(bySql, answer({ [name]: value }), null);
   const ends = (config: WidgetDisplayConfig) => [config.min, config.max];
-  const bands = (config: WidgetDisplayConfig) => (config.gaugeBands as { to: number }[]).map((b) => b.to);
-  it("the needle has room on both sides, whatever the size of the number", () => {
+  const both = (sales: number, other: Record<string, number>) => facts(bySql, answer({ sales, ...other }), null);
+  it("the number has room to grow, whatever its size", () => {
     expect(ends(settle("gauge", {}, of("total", 1354458.59)))).toEqual([0, 3000000]);
     expect(ends(settle("gauge", {}, of("total", 30)))).toEqual([0, 60]);
     expect(ends(settle("gauge", {}, of("total", 0)))).toEqual([0, 100]);
@@ -292,16 +294,28 @@ describe("WIDGET SETTINGS — gauge and progress", () => {
     expect(ends(settle("gauge", {}, of("satisfaction_rate", 0.73)))).toEqual([0, 1]);
     expect(ends(settle("gauge", {}, of("discount_percent", 73)))).toEqual([0, 100]);
   });
-  it("its bands share the range, and follow it until the person moves one", () => {
+  it("colored ranges are the person's to ask for, and one that does not fit the scale any more shares it again", () => {
     const start = settle("gauge", {}, of("total", 30));
-    expect(bands(start)).toEqual([20, 40, 60]);
-    const wider = person("gauge", start, { max: 300 }, of("total", 30));
-    expect(bands(wider)).toEqual([100, 200, 300]);
-    const own = person("gauge", wider, { gaugeBands: [{ to: 50 }, { to: 200 }, { to: 300 }] }, of("total", 30));
-    expect(bands(settle("gauge", own, of("total", 60)))).toEqual([50, 200, 300]);
-    expect(bands(settle("gauge", pickedAgain(own, "gaugeBands"), of("total", 60)))).toEqual([100, 200, 300]);
+    expect(start.bands).toBeUndefined();
+    const own = person("gauge", start, { bands: [{ to: 50, color: "red" }, {}] }, of("total", 30));
+    expect(settle("gauge", own, of("total", 40))).withContext("a filter moves the number only").toBe(own);
+    expect(person("gauge", own, { max: 40 }, of("total", 30)).bands).toEqual([{ color: "red" }, {}]);
+    expect(person("gauge", own, { max: 400 }, of("total", 30)).bands).toEqual([{ to: 50, color: "red" }, {}]);
   });
-  it("a filter moves the needle and not the scale, and a number outside the scale moves the scale", () => {
+  it("the maximum is the column whose name says so, until a person takes another one or types it", () => {
+    expect(bestType(both(30, { capacity: 80 }))).toBe("gauge");
+    const f = both(30, { visits: 9, capacity: 80 });
+    const start = settle("gauge", {}, f);
+    expect([start.field, start.maxField, start.max]).toEqual(["sales", "capacity", undefined]);
+    expect(limitOf("max", start, f)).toBe(80);
+    expect(person("gauge", start, { maxField: "visits" }, f).maxField).toBe("visits");
+    const typed = settle("gauge", withPersonsChanges(start, { ...withNone(start, "maxField"), max: 80 }), f);
+    expect([typed.maxField, typed.max]).toEqual([undefined, 80]);
+    const emptied = person("gauge", typed, { max: undefined }, f);
+    expect([emptied.maxField, emptied.max]).withContext("the box stays while a person types another number").toEqual([undefined, 60]);
+    expect(person("gauge", start, { field: "capacity" }, f).maxField).withContext("no number is its own maximum").toBeUndefined();
+  });
+  it("a filter moves the number and not the scale, and a number outside the scale moves the scale", () => {
     const start = settle("gauge", {}, of("total", 30));
     expect(settle("gauge", start, of("total", 50))).toBe(start);
     expect(ends(settle("gauge", start, of("total", 900)))).toEqual([0, 2000]);
@@ -318,8 +332,30 @@ describe("WIDGET SETTINGS — gauge and progress", () => {
   it("a goal is never made up", () => {
     const config = settle("progress", {}, of("total", 30));
     expect(config.goal).toBeUndefined();
-    expect(problemOf("progress", config, of("total", 30))?.says).toBe("How much is 100 %? Type the goal in the panel on the right.");
+    expect(problemOf("progress", config, of("total", 30))?.says).toBe("How much is 100%? Type the goal in the panel on the right.");
     expect(problemOf("progress", { ...config, goal: 50 }, of("total", 30))).toBeNull();
+  });
+  it("all of a percentage is 100%", () => {
+    expect(settle("progress", {}, of("conversion_rate", 0.4)).goal).toBe(1);
+    const whole = settle("progress", {}, of("conversion_rate", 40));
+    expect(whole.goal).toBe(100);
+    expect(person("progress", whole, { format: "number" }, of("conversion_rate", 40)).goal).withContext("40 of what?").toBeUndefined();
+    expect(person("progress", whole, { goal: 60 }, of("conversion_rate", 40)).goal).toBe(60);
+  });
+  it("the goal is the column whose name says so, and a goal of nothing is said", () => {
+    const f = both(30, { sales_target: 80 });
+    expect(bestType(f)).toBe("progress");
+    const start = settle("progress", {}, f);
+    expect([start.field, start.goalField, limitOf("goal", start, f)]).toEqual(["sales", "sales_target", 80]);
+    expect(problemOf("progress", start, both(30, { sales_target: 0 }))?.says).toBe('The goal, "sales_target", is 0 here. It has to be more than zero.');
+    expect(settle("progress", {}, facts(bySql, answer({ sales_target: 80, sales: 30 }), null)).field).withContext("the target is not the value").toBe("sales");
+  });
+  it("a goal belongs to the number it was typed for", () => {
+    const f = both(30, { visits: 9000 });
+    const own = person("progress", settle("progress", {}, f), { goal: 50 }, f);
+    expect(own.goal).toBe(50);
+    expect(person("progress", own, { field: "visits" }, f).goal).toBeUndefined();
+    expect(person("progress", own, { widgetTitle: "Sold" }, f).goal).toBe(50);
   });
 });
 
@@ -365,7 +401,8 @@ describe("WIDGET SETTINGS — another table", () => {
     } as unknown as WidgetDisplayConfig;
     expect(withoutColumns(own) as unknown).toEqual({ widgetTitle: "Sales", dslConfig: { type: "line", options: { palette: "warm" } } });
     expect(withoutColumns({ dslConfig: { field: "region", label: "Where" } } as never) as unknown).withContext("a slicer").toEqual({ dslConfig: { label: "Where" } });
-    expect(withoutColumns({ field: "amount_sum", max: 10, format: "currency", decimals: 2, currency: "EUR" })).toEqual({ max: 10, currency: "EUR" });
+    expect(withoutColumns({ field: "amount_sum", max: 10, format: "currency", decimals: 2, currency: "EUR", bands: [{ to: 5, color: "red" }, {}] } as never) as unknown)
+      .toEqual({ currency: "EUR", bands: [{ color: "red" }, {}] });
   });
 });
 

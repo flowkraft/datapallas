@@ -129,7 +129,7 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
         max: 1,
         widgetTitle: 'Current, not overdue',
         format: 'percent',
-        gaugeBands: [{ to: 0.8, color: '#ef8c8c' }, { to: 0.9, color: '#f9d45c' }, { to: 1, color: '#88bf4d' }],
+        bands: [{ to: 0.8 }, { to: 0.9 }, {}],
       },
       shot: {
         title: 'Set up current not overdue',

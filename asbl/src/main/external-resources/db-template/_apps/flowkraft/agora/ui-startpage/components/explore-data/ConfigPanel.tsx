@@ -5,7 +5,7 @@ import { useCanvasStore } from "@/lib/stores/canvas-store";
 import type { DataSource, WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { ColumnSchema } from "@/lib/explore-data/types";
 import { factsOf, type WidgetFacts } from "@/lib/explore-data/widget-data";
-import { drawsData, hasSettings, isTile, tileName } from "@/lib/explore-data/widget-settings";
+import { drawsData, hasSettings, isTile, problemOf, tileName } from "@/lib/explore-data/widget-settings";
 import type { ComponentType } from "react";
 import type { WidgetType } from "@/lib/stores/canvas-store";
 import { QueryBuilder } from "./query-builder/QueryBuilder";
@@ -63,6 +63,15 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
       : { ...ds, executeVersion: (ds.executeVersion ?? 0) + 1 });
   };
 
+  // A type that still asks for something, as a progress bar for its goal, is answered under Display.
+  const pickType = (type: WidgetType) => {
+    if (!selectedWidget) return;
+    pickWidgetType(selectedWidget.id, type);
+    const now = useCanvasStore.getState().widgets.find((w) => w.id === selectedWidget.id);
+    const problem = now && problemOf(type, now.displayConfig, factsOf(now, result));
+    if (problem && !problem.asks && !problem.instead) setActiveTab("display");
+  };
+
   if (!selectedWidget) {
     return (
       <div className="w-80 shrink-0 border-l border-base-300 bg-base-200/30 overflow-y-auto">
@@ -104,7 +113,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
       </div>
       <div className="p-4 space-y-4 overflow-y-auto flex-1">
         {isDataWidget && (
-          <VisualizeAs type={selectedWidget.type} facts={facts} onPick={(type) => pickWidgetType(selectedWidget.id, type)} />
+          <VisualizeAs type={selectedWidget.type} facts={facts} onPick={pickType} />
         )}
 
         {/* Widget type label (for non-data widgets) */}

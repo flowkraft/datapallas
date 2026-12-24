@@ -579,8 +579,9 @@ async function assertVisualizeAs(
  *             there with two or more)
  *   trend   → trendDateField, trendValueField (#selectTrendDate, #selectTrendValue)
  *   map     → mapType (aria-pressed on #btnMapType-{val})
- *   gauge   → gaugeField (#selectGaugeField), gaugeMin (#inputGaugeMin), gaugeMax (#inputGaugeMax)
- *   progress→ progressField (#selectProgressField), progressGoal (#inputProgressGoal)
+ *   gauge   → gaugeField (as valueField), gaugeMin (#inputGaugeMin), gaugeMax (#inputGaugeMax): the ends picked for it, which
+ *             the empty boxes show
+ *   progress→ progressField (as valueField), progressGoal (#inputProgressGoal)
  *   sankey  → sankeySource (#selectSankeySource), sankeyTarget (#selectSankeyTarget),
  *             sankeyValue (#selectSankeyValue)
  */
@@ -613,8 +614,8 @@ async function assertDefaultConfig(
     value:    `#configPanel-value`,
     trend:    `#selectTrendDate`,
     map:      `#configPanel-map [id^="btnMapType-"]`,
-    gauge:    `#selectGaugeField`,
-    progress: `#selectProgressField`,
+    gauge:    `#inputGaugeMax`,
+    progress: `#inputProgressGoal`,
     sankey:   `#selectSankeySource`,
     pivot:    `#configPanel-pivot`,
   };
@@ -669,21 +670,21 @@ async function assertDefaultConfig(
 
       // ── Gauge widget ───────────────────────────────────────────────────────
       case 'gaugeField': {
-        await expect(page.locator('#selectGaugeField')).toHaveValue(expectedValue, { timeout: 3_000 });
+        await expect(page.locator('#inputWidgetTitle')).toHaveAttribute('placeholder', nameForReader(expectedValue), { timeout: 3_000 });
         break;
       }
       case 'gaugeMin': {
-        await expect(page.locator('#inputGaugeMin')).toHaveValue(expectedValue, { timeout: 3_000 });
+        await expect(page.locator('#inputGaugeMin')).toHaveAttribute('placeholder', expectedValue, { timeout: 3_000 });
         break;
       }
       case 'gaugeMax': {
-        await expect(page.locator('#inputGaugeMax')).toHaveValue(expectedValue, { timeout: 3_000 });
+        await expect(page.locator('#inputGaugeMax')).toHaveAttribute('placeholder', expectedValue, { timeout: 3_000 });
         break;
       }
 
       // ── Progress widget ────────────────────────────────────────────────────
       case 'progressField': {
-        await expect(page.locator('#selectProgressField')).toHaveValue(expectedValue, { timeout: 3_000 });
+        await expect(page.locator('#inputWidgetTitle')).toHaveAttribute('placeholder', nameForReader(expectedValue), { timeout: 3_000 });
         break;
       }
       case 'progressGoal': {

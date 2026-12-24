@@ -2,9 +2,11 @@
 
 // How a widget writes its numbers: the same settings, with the same names and in the same place, for a tile, a chart and a
 // column of a table. Every choice shows a number of the widget's own data as it would read.
+import type { ReactNode } from "react";
 import { writeCellText } from "@/lib/explore-data/cell-format";
 import { CURRENCIES } from "@/lib/explore-data/currencies";
 import { DEFAULT_CURRENCY, numberIn, type NumberFormat } from "@/lib/explore-data/number-format";
+import type { Limit } from "@/lib/explore-data/number-box";
 import { ListSetting, NumberSetting, SwitchSetting, TextSetting } from "./parts";
 
 /** 0.34 as 34 %, and 34 as 34 %: what the number becomes says which of the two it is. */
@@ -40,6 +42,26 @@ export function CurrencySetting({ name, value, onChange }: { name: string; value
   const options = CURRENCIES.map((c) => ({ value: c.code, label: `${c.code} ${c.name}` }));
   if (!options.some((o) => o.value === value)) options.unshift({ value, label: value });
   return <ListSetting id={`select${name}Currency`} label="Currency" value={value} options={options} onChange={onChange} />;
+}
+
+/** A number on the scale of the widget's own, as its goal or the end of its gauge. A percentage is typed as it is read: 80 for 0.8. */
+export function AmountSetting({ format, value, automatic, placeholder, above, below, onChange, ...box }: {
+  id: string; label: ReactNode; format: unknown; value: number | undefined;
+  /** The number in force while none is typed: the empty box shows it. */
+  automatic?: number; placeholder?: string; above?: Limit; below?: Limit;
+  onChange: (value: number | undefined) => void;
+}) {
+  const times = format === "percent" ? 100 : 1;
+  const shown = (n: number | undefined) => (n === undefined ? undefined : Number((n * times).toPrecision(12)));
+  const limit = (to: Limit | undefined) => to && { ...to, value: shown(to.value) };
+  return (
+    <NumberSetting
+      {...box} value={shown(value)} unit={format === "percent" || format === "percent100" ? "%" : undefined}
+      placeholder={shown(automatic)?.toLocaleString("en-US", { maximumFractionDigits: 10 }) ?? placeholder}
+      rules={{ above: limit(above), below: limit(below) }}
+      onChange={(v) => onChange(v === undefined ? undefined : Number((v / times).toPrecision(12)))}
+    />
+  );
 }
 
 /** What stands around the one number of a tile, by their names in the settings. */

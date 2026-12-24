@@ -2412,14 +2412,14 @@ test('(canvas mechanics) M22 Gauge, Trend and Progress settings', async () => {
       const orders = frozenRows('orders');
       const completed = orders.filter((r) => r.status === 'completed').length;
 
-      // Gauge: the share of completed orders, 0..1, in percent, with its own three limits.
+      // Gauge: the share of completed orders, 0..1, in percent, with three colored ranges of its own.
       await addTableToCanvas(page, 'dash_demo.orders');
       const gaugeId = await getLastWidgetId(page);
       await runSqlQuery(page,
         "SELECT AVG(CASE WHEN status = 'completed' THEN 1.0 ELSE 0.0 END) AS completed_rate FROM dash_demo.orders");
       await switchToWidget(page, 'gauge');
       await setGaugeField(page, 'completed_rate');
-      await setGaugeConfig(page, { title: 'Completed orders', min: 0, max: 1, format: 'percent', bands: [0.5, 0.8, 1] });
+      await setGaugeConfig(page, { title: 'Completed orders', min: 0, max: 1, format: 'percent', bands: [0.5, 0.8] });
 
       // Trend: orders per month, labelled and formatted.
       await addTableToCanvas(page, 'dash_demo.orders');
@@ -2446,7 +2446,7 @@ test('(canvas mechanics) M22 Gauge, Trend and Progress settings', async () => {
         return { gauge: read(ids.g), trend: read(ids.t), progress: read(ids.p) };
       }, { g: gaugeId, t: trendId, p: progressId });
       expect(options.gauge).toMatchObject({ min: 0, max: 1, label: 'Completed orders', format: 'percent' });
-      expect((options.gauge.bands as Array<{ to: number }>).map((b) => b.to)).toEqual([0.5, 0.8, 1]);
+      expect(options.gauge.bands, 'the last range goes to the end of the scale').toEqual([{ to: 0.5 }, { to: 0.8 }, {}]);
       expect(options.trend).toMatchObject({ label: 'Orders per month', format: 'number' });
       expect(options.progress).toMatchObject({ goal: orders.length, label: 'Completed against all orders', format: 'number' });
       const trendRows = await eWidgetRows(page, trendId);
@@ -2465,19 +2465,20 @@ test('(canvas mechanics) M22 Gauge, Trend and Progress settings', async () => {
       await expect(trend).toContainText(eNumberPattern(Number(trendRows[trendRows.length - 1].orders)));
       const progress = dashboard.locator(`[id="widgetProgress-${ids.progress[0]}"]`);
       await expect(progress).toContainText('Completed against all orders', { timeout: 60_000 });
-      await expect(progress).toContainText(new RegExp(`${eNumberPattern(completed).source} / ${eNumberPattern(orders.length).source}`));
-      await expect(progress).toContainText(`${((completed / orders.length) * 100).toFixed(1)}%`);
+      await expect(progress).toContainText(eNumberPattern(completed));
+      await expect(progress).toContainText(new RegExp(`of ${eNumberPattern(orders.length).source}`));
+      await expect(progress).toContainText(`${Math.round((completed / orders.length) * 100)}%`);
 
-      // − Reset brings the gauge bands back to the defaults.
+      // − An emptied box shares the scale evenly again, and "None" takes the ranges away.
       await page.goto(`${AGORA_BASE_URL}/explore-data/${canvasId}`);
       await page.locator(`[id="widgetHeader-${gaugeId}"]`).waitFor({ state: 'visible', timeout: 30_000 });
       await page.locator(`[id="widgetHeader-${gaugeId}"]`).click();
       await page.locator('#btnDisplayTab').click();
-      await expect(page.locator('#inputGaugeBand-0')).toHaveValue('0.5', { timeout: 15_000 });
-      await page.locator('#btnResetGaugeBands').click();
-      for (const [i, to] of ['33', '66', '100'].entries()) {
-        await expect(page.locator(`#inputGaugeBand-${i}`), `band ${i + 1} is back to its default`).toHaveValue(to);
-      }
+      await expect(page.locator('#inputGaugeBand-0')).toHaveValue('50', { timeout: 15_000 });
+      await page.locator('#inputGaugeBand-0').fill('');
+      await expect(page.locator('#inputGaugeBand-0'), 'half way to the next one').toHaveAttribute('placeholder', '40');
+      await page.locator('#btnGaugeBands-0').click();
+      await expect(page.locator('#inputGaugeBand-0')).toHaveCount(0);
     });
   } finally {
     if (reportId) await deleteReportAsAdmin(reportId);

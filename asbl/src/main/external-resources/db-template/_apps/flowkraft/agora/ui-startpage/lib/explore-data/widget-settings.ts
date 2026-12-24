@@ -17,7 +17,8 @@ import {
 } from "./smart-defaults";
 import { cellFormatOf, formatOfCells, type CellFormat } from "./cell-format";
 import { titleOfColumn, type ColumnSettingsMap } from "./column-settings";
-import { currencyOfName, DEFAULT_CURRENCY, formatOfColumn, kindOfName, numberIn } from "./number-format";
+import { gaugeEnds, type GaugeBand } from "./gauge-scale";
+import { currencyOfName, DEFAULT_CURRENCY, formatOfColumn, kindOfName, namesGoal, namesLimit, numberIn } from "./number-format";
 
 type Settings = WidgetDisplayConfig;
 type Dsl = Record<string, unknown>;
@@ -41,6 +42,9 @@ function personsOwn(config: Settings, part: string): unknown {
   const value = valueOf(config, part);
   return isEmpty(value) || isPickedFromData(config, part) ? undefined : value;
 }
+
+/** True while a person wants none of what the data suggests for a setting. */
+const isRefused = (config: Settings, part: string) => config[MARK + part] === false && isEmpty(valueOf(config, part));
 
 const dslOf = (config: Settings): Dsl => (config.dslConfig as Dsl | undefined) ?? {};
 const chartDataOf = (dsl: Dsl): ChartData => (dsl.data as ChartData | undefined) ?? {};
@@ -138,8 +142,10 @@ const namesOf = (columns: ColumnSchema[]) => columns.map((c) => c.columnName);
 /** `currency`: the one the canvas is in (`currencyInUse`), for money that names none. */
 type Settle = (config: Settings, facts: WidgetFacts, picker: ColumnPicker, currency?: string) => void;
 
-function settleNumber(config: Settings, facts: WidgetFacts, picker: ColumnPicker, how: { suggested?: string } = {}): void {
-  const { value, fromData } = picker.pick(personsOwn(config, "field"), namesOf(facts.numbers), how);
+function settleNumber(
+  config: Settings, facts: WidgetFacts, picker: ColumnPicker, { columns = facts.numbers, ...how }: { suggested?: string; columns?: ColumnSchema[] } = {},
+): void {
+  const { value, fromData } = picker.pick(personsOwn(config, "field"), namesOf(columns), how);
   write(config, "field", value, fromData);
 }
 
@@ -186,47 +192,72 @@ const settleValue: Settle = (config, facts, picker, currency) => {
   settleFormat(config, facts, currency);
 };
 
-/** The next round number, not far above the value: 18,000 gives 20,000 and 21.2 million gives 25 million. */
-function roundUp(value: number): number {
-  const power = Math.pow(10, Math.floor(Math.log10(value)));
-  return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map((step) => step * power).find((n) => n >= value * 0.999999)!;
+/** The columns of numbers, those that name a goal or a limit last: they say how much it should be, not how much it is. */
+const actualFirst = (facts: WidgetFacts) => {
+  const says = (c: ColumnSchema) => (namesGoal(c.columnName) || namesLimit(c.columnName) ? 1 : 0);
+  return [...facts.numbers].sort((a, b) => says(a) - says(b));
+};
+
+/**
+ * A limit of one number: its goal, or the end of its gauge. It is typed, or it is another column of the same row: the one a
+ * person picked, else, while nothing is typed, the one whose name says so.
+ */
+function settleLimit(config: Settings, facts: WidgetFacts, picker: ColumnPicker, typed: "goal" | "max", names: (column: string) => boolean): void {
+  const part = LIMIT_COLUMN[typed];
+  const own = personsOwn(config, part) as string | undefined;
+  const others = namesOf(facts.numbers).filter((n) => n !== config.field);
+  if (own !== undefined && others.includes(own)) return;
+  const next = own !== undefined && own !== config.field ? picker.successor(others, false) : undefined;
+  const isTyped = isRefused(config, part) || personsOwn(config, typed) !== undefined;
+  if (next === undefined && isTyped) return isRefused(config, part) ? undefined : write(config, part, undefined, false);
+  write(config, part, next ?? others.find(names), next === undefined);
 }
 
-/** The ends of a gauge for a number that says nothing about them: room to grow, with the number half way. A share ends at all
- *  of it, and a number below zero has zero in the middle. */
-export function gaugeRangeFor(value: number, format: unknown): { min: number; max: number } {
-  if ((value > 0 && value < 1) || (format === "percent" && value >= 0 && value <= 1)) return { min: 0, max: 1 };
-  if (value === 0 || (format === "percent100" && value > 0 && value <= 100)) return { min: 0, max: 100 };
-  const end = roundUp(Math.abs(value) * 2);
-  return value < 0 ? { min: -end, max: end } : { min: 0, max: end };
-}
+/** The column that can stand for a typed limit. */
+export const LIMIT_COLUMN = { goal: "goalField", max: "maxField" } as const;
 
-const GAUGE_COLORS = ["#ef8c8c", "#f9d45c", "#88bf4d"];
+/** The limit in force, typed or from its column, or undefined while there is none. */
+export function limitOf(typed: "goal" | "max", config: Settings, facts: WidgetFacts | null): number | undefined {
+  const column = config[LIMIT_COLUMN[typed]];
+  return numberIn(typeof column === "string" ? facts?.rows[0]?.[column] : config[typed]) ?? undefined;
+}
 
 const settleGauge: Settle = (config, facts, picker, currency) => {
   const before = config.field;
-  settleNumber(config, facts, picker);
+  settleNumber(config, facts, picker, { columns: actualFirst(facts) });
   settleFormat(config, facts, currency);
-  const field = config.field as string | undefined;
-  const value = Number(field === undefined ? NaN : facts.rows[0]?.[field] ?? NaN);
-  const [ownMin, ownMax] = [personsOwn(config, "min"), personsOwn(config, "max")] as (number | undefined)[];
-  const [min, max] = [config.min, config.max] as (number | undefined)[];
-  // The same number seen through another filter moves the needle and not the scale.
-  const isFine = before === field && min !== undefined && max !== undefined && value >= min && value <= max;
-  if (Number.isFinite(value) && !isFine) {
-    const range = gaugeRangeFor(value, config.format);
-    write(config, "min", ownMin ?? (ownMax !== undefined && ownMax <= range.min ? undefined : range.min), ownMin === undefined);
-    write(config, "max", ownMax ?? (ownMin !== undefined && ownMin >= range.max ? undefined : range.max), ownMax === undefined);
+  settleLimit(config, facts, picker, "max", namesLimit);
+  const isFromColumn = config.maxField !== undefined;
+  if (isFromColumn) write(config, "max", undefined, false);
+
+  const value = numberIn(facts.rows[0]?.[config.field as string]);
+  const [min, max] = [config.min as number | undefined, limitOf("max", config, facts)];
+  // The same number seen through another filter moves on the scale, and the scale stays.
+  const isFine = before === config.field && min !== undefined && max !== undefined && value !== null && value >= min && value <= max;
+  if (value !== null && !isFine) {
+    const own = { min: personsOwn(config, "min") as number | undefined, max: isFromColumn ? max : (personsOwn(config, "max") as number | undefined) };
+    const ends = gaugeEnds(value, own, config.format as string);
+    write(config, "min", ends.min, own.min === undefined);
+    if (!isFromColumn) write(config, "max", ends.max, own.max === undefined);
   }
-  if (personsOwn(config, "gaugeBands") === undefined && config.min !== undefined && config.max !== undefined) {
-    const [from, to] = [config.min, config.max] as number[];
-    write(config, "gaugeBands", GAUGE_COLORS.map((color, i) => ({ to: Number((from + ((to - from) * (i + 1)) / 3).toPrecision(3)), color })), true);
-  }
+
+  // Ranges that do not fit between the two ends any more share the scale again. An end from a column comes and goes with
+  // the filters, and the ranges wait for it.
+  const bands = config.bands as GaugeBand[] | undefined;
+  const limits = [config.min, ...(bands ?? []).slice(0, -1).map((b) => b.to), config.max].filter((n) => n !== undefined) as number[];
+  if (!isFromColumn && bands && limits.some((n, i) => i > 0 && n <= limits[i - 1])) config.bands = evenBands(bands);
 };
 
+/** The ranges with their colors, and without where they end. */
+const evenBands = (bands: GaugeBand[]): GaugeBand[] => bands.map(({ to: _to, ...rest }) => rest);
+
 const settleProgress: Settle = (config, facts, picker, currency) => {
-  settleNumber(config, facts, picker);
+  settleNumber(config, facts, picker, { columns: actualFirst(facts) });
   settleFormat(config, facts, currency);
+  settleLimit(config, facts, picker, "goal", namesGoal);
+  // All of a share is 100%. For any other number the goal is the person's to say.
+  const all = config.goalField !== undefined ? undefined : config.format === "percent" ? 1 : config.format === "percent100" ? 100 : undefined;
+  if (config.goalField !== undefined || personsOwn(config, "goal") === undefined) write(config, "goal", all, true);
 };
 
 const settleTrend: Settle = (config, facts, picker, currency) => {
@@ -473,17 +504,20 @@ export function withPersonsChanges(before: Settings, after: Settings): Settings 
     for (const part of parts) if (same(before[part], after[part])) write(next, part, undefined, false);
   };
   const picked = (parts: string[]) => parts.filter((part) => isPickedFromData(after, part));
-  // The ends and the decimals picked for one number say nothing about another one, and a format a person set for a price is
+  // The goal, the ends and the decimals of one number say nothing about another one, and a format a person set for a price is
   // none for a quantity.
   if (before.field !== after.field) {
-    forget(picked(["min", "max", "currency", "decimals"]));
+    forget(["min", "max", "goal"]);
+    forget(picked(["currency", "decimals"]));
+    if (Array.isArray(next.bands) && same(before.bands, after.bands)) next.bands = evenBands(next.bands as GaugeBand[]);
     if (kindOfName(String(before.field ?? "")) !== kindOfName(String(after.field ?? ""))) forget(["format", "decimals", "compact", "prefix", "suffix"]);
   }
   if (before.format !== after.format || before.compact !== after.compact) forget(picked(["decimals"]));
+  if (before.format !== after.format) forget(picked(["min", "max", "goal"]));
   for (const key of Object.keys(after)) {
     if (!key.startsWith(MARK)) continue;
     const part = key.slice(MARK.length);
-    if (!same(valueOf(before, part), valueOf(after, part))) delete next[key];
+    if (after[key] === true && !same(valueOf(before, part), valueOf(after, part))) delete next[key];
   }
   return next;
 }
@@ -493,6 +527,11 @@ export function pickedAgain(config: Settings, part: string): Settings {
   return { ...config, [MARK + part]: true };
 }
 
+/** Takes a setting away for good: the data does not pick it again. */
+export function withNone(config: Settings, part: string): Settings {
+  return { ...config, [part]: undefined, [MARK + part]: false };
+}
+
 /** The settings each type has for itself. */
 const CHART_PARTS = ["chartType", "chartX", "chartSeries", "chartY", "bubbleSize", "dslFormat", "dslCurrency"];
 const NUMBER = ["format", "currency", "decimals", "compact"];
@@ -500,8 +539,8 @@ const NUMBER = ["format", "currency", "decimals", "compact"];
 const TILE_NUMBER = [...NUMBER, "prefix", "suffix"];
 const OWN: Partial<Record<WidgetType, string[]>> = {
   value: ["field", ...TILE_NUMBER],
-  gauge: ["field", ...TILE_NUMBER, "min", "max", "gaugeBands", "gaugeBandsReverse"],
-  progress: ["field", ...TILE_NUMBER, "goal", "color"],
+  gauge: ["field", ...TILE_NUMBER, "min", "max", "maxField", "bands", "higherIsWorse"],
+  progress: ["field", ...TILE_NUMBER, "goal", "goalField", "color"],
   trend: ["dateField", "field", ...TILE_NUMBER],
   sankey: ["sourceField", "targetField", "field", "sankeyPalette"],
   map: ["mapType", "region", "regionField", "latitudeField", "longitudeField", "field", "clicksFilter"],
@@ -577,9 +616,10 @@ export function settingsForType(to: WidgetType, config: Settings, remembered: Se
 /** The settings without any column in them: for a widget that asks another table from now on. Its colors and titles stay. */
 export function withoutColumns(config: Settings): Settings {
   const next: Settings = { ...config };
-  for (const part of ["field", "dateField", "sourceField", "targetField", "regionField", "latitudeField", "longitudeField",
+  if (Array.isArray(next.bands)) next.bands = evenBands(next.bands as GaugeBand[]);
+  for (const part of ["field", "min", "max", "maxField", "goal", "goalField", "dateField", "sourceField", "targetField", "regionField", "latitudeField", "longitudeField",
     "hiddenColumns", "columnTitles", "columnFormats", "columnSettings", "format", "decimals", "compact", "prefix", "suffix"]) write(next, part, undefined, false);
-  for (const part of ["min", "max", "gaugeBands", "currency"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
+  for (const part of ["currency"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
   for (const part of ["region", "mapType"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
   for (const part of Object.keys(DSL_PARTS)) if (part !== "chartType") mark(next, part, false);
   const dsl = dslOf(config);
@@ -648,9 +688,25 @@ export function problemOf(type: WidgetType, config: Settings, facts: WidgetFacts
   }
   const missing = (NEEDS[type] ?? []).filter(([part]) => isEmpty(valueOf(config, part))).map(([, name]) => name);
   if (missing.length > 0) return { says: `Pick ${missing.join(" and ")} in the panel on the right.` };
-  // A goal is the person's to say: any number put in its place would tell a story that is not true.
-  if (type === "progress" && !(Number(config.goal) > 0)) return { says: "How much is 100 %? Type the goal in the panel on the right." };
-  return null;
+  if (type === "gauge") return gaugeProblem(config, facts);
+  return type === "progress" ? goalProblem(config, facts) : null;
+}
+
+/** A goal is the person's to say: any number put in its place would tell a story that is not true. */
+function goalProblem(config: Settings, facts: WidgetFacts): Problem | null {
+  const goal = limitOf("goal", config, facts);
+  const column = config.goalField;
+  if (goal === undefined && !column) return { says: "How much is 100%? Type the goal in the panel on the right." };
+  if (goal !== undefined && goal > 0) return null;
+  return { says: `The goal${column ? `, "${column}",` : ""} is ${goal ?? "empty"}${column ? " here" : ""}. It has to be more than zero.` };
+}
+
+/** Only an end that comes from a column can be on the wrong side: the boxes of the panel take none that is. */
+function gaugeProblem(config: Settings, facts: WidgetFacts): Problem | null {
+  const max = limitOf("max", config, facts);
+  const min = config.min as number | undefined;
+  if (!config.maxField || max === undefined || min === undefined || max > min) return null;
+  return { says: `The maximum, "${config.maxField}", is ${max} here. It has to be more than the minimum, ${min}.` };
 }
 
 /** False while there is nothing to set: nobody asked the data anything yet, or it cannot be shown this way at all. */

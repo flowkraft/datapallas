@@ -9,6 +9,7 @@
 
 import type { WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
 import type { ColumnSchema } from "../types";
+import { namesGoal, namesLimit } from "../number-format";
 import type { WidgetFacts } from "../widget-data";
 import { flowEnds, isCoordinate, isCountry, isIdColumn, isLatitude, isLongitude, isState } from "./classification";
 
@@ -80,6 +81,11 @@ export function bestType(f: WidgetFacts): WidgetType {
   if (isPinned(f)) return "map";
   if (names(f).length === 0) {
     if (f.numbers.length === 1) return orTable("value");
+    // A number and its goal, or how much there can be of it, side by side.
+    const beside = (names: (column: string) => boolean) =>
+      f.rowCount === 1 && f.numbers.length === 2 && f.numbers.filter((c) => names(c.columnName)).length === 1;
+    if (beside(namesGoal)) return "progress";
+    if (beside(namesLimit)) return "gauge";
     return f.rowCount === 1 ? "tabulator" : orTable("chart");
   }
   if (isOneCell) return "value";

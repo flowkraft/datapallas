@@ -67,18 +67,11 @@ export const KNOWN_GAPS: ReadonlyArray<{
   },
   {
     widget: 'gauge',
-    key: 'gaugeBands',
-    why: 'the Gauge panel has three bands in fixed colours; only their limits are editable',
-    only: (cfg) => !bandsAreThreeDefaults(cfg.gaugeBands),
+    key: 'bands',
+    why: 'the Gauge panel gives its colored ranges the colors of their place; others are for the code view',
+    only: (cfg) => Array.isArray(cfg.bands) && cfg.bands.some((b) => b?.color !== undefined),
   },
 ];
-
-/** The colours of the Gauge panel's three fixed bands, low to high. */
-const DEFAULT_BAND_COLOURS = ['#ef8c8c', '#f9d45c', '#88bf4d'];
-function bandsAreThreeDefaults(bands: unknown): boolean {
-  return Array.isArray(bands) && bands.length === DEFAULT_BAND_COLOURS.length
-    && bands.every((b, i) => b && b.color === DEFAULT_BAND_COLOURS[i]);
-}
 
 // ── Reading a canvas ──────────────────────────────────────────────────────────
 
@@ -340,11 +333,6 @@ export function canvasDifferences(rebuilt: Json, shipped: Json, options: ParityO
   }
   for (let i = 0; i < Math.min(s.widgets.length, r.widgets.length); i++) {
     const at = `widget ${i + 1} (${s.widgets[i].type})`;
-    // A gauge the shipped file gives no bands: the panel's three default bands are not a difference.
-    if (s.widgets[i].type === 'gauge' && s.widgets[i].display.gaugeBands === undefined
-        && bandsAreThreeDefaults(r.widgets[i].display.gaugeBands)) {
-      delete r.widgets[i].display.gaugeBands;
-    }
     if (s.widgets[i].type !== r.widgets[i].type) {
       out.push(`${at}: shipped type ${s.widgets[i].type} ≠ rebuilt ${r.widgets[i].type}`);
       continue;

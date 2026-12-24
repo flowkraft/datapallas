@@ -709,8 +709,8 @@ test.describe('Data Canvas Visualizations', () => {
   //   value    → #selectValueField has a value
   //   trend    → #selectTrendDate + #selectTrendValue have values
   //   map      → #btnMapType-region has aria-pressed="true" (ShipCountry → region)
-  //   gauge    → #selectGaugeField has a value; #inputGaugeMin/#inputGaugeMax present
-  //   progress → #selectProgressField has a value
+  //   gauge    → #inputGaugeMin/#inputGaugeMax present, and the ends picked for the number in them
+  //   progress → #inputProgressGoal asks for the goal
   //   sankey   → #selectSankeySource, #selectSankeyTarget, #selectSankeyValue have values
   //   pivot    → #configPanel-pivot visible
   //   tabulator→ #configPanel-tabulator visible
@@ -867,9 +867,9 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[D-map] DONE — region/pin toggle works');
   });
 
-  test('D-gauge: scalar → #selectGaugeField has value, min/max inputs present', async () => {
+  test('D-gauge: scalar → no list of one column, min/max inputs present', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    console.log('[D-gauge] START — scalar SQL, assert #selectGaugeField + min/max inputs present');
+    console.log('[D-gauge] START — scalar SQL, assert min/max inputs present');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'D — Gauge | Auto-pick field + min/max');
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
@@ -878,10 +878,7 @@ test.describe('Data Canvas Visualizations', () => {
     await switchToWidget(page, 'gauge');
     await clickDisplayTab(page);
     await expect(page.locator('#configPanel-gauge')).toBeVisible({ timeout: 5_000 });
-    const fieldSelect = page.locator('#selectGaugeField');
-    await fieldSelect.waitFor({ state: 'visible', timeout: 3_000 });
-    const val = await fieldSelect.inputValue();
-    expect(val).toBeTruthy();
+    await expect(page.locator('#selectGaugeField'), 'one number, and nothing to choose').toHaveCount(0);
     // Min/max inputs must be present
     await expect(page.locator('#inputGaugeMin')).toBeVisible({ timeout: 3_000 });
     await expect(page.locator('#inputGaugeMax')).toBeVisible({ timeout: 3_000 });
@@ -889,12 +886,12 @@ test.describe('Data Canvas Visualizations', () => {
     await page.locator('#inputGaugeMax').fill('5000');
     await page.waitForTimeout(300);
     await expect(page.locator('#inputGaugeMax')).toHaveValue('5000');
-    console.log('[D-gauge] DONE — gauge field + min/max inputs present');
+    console.log('[D-gauge] DONE — min/max inputs present');
   });
 
-  test('D-progress: scalar → #selectProgressField has value, goal editable', async () => {
+  test('D-progress: scalar → no list of one column, goal editable', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    console.log('[D-progress] START — scalar SQL, assert #selectProgressField + goal input present');
+    console.log('[D-progress] START — scalar SQL, assert goal input present');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'D — Progress | Auto-pick field + goal');
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
@@ -903,17 +900,14 @@ test.describe('Data Canvas Visualizations', () => {
     await switchToWidget(page, 'progress');
     await clickDisplayTab(page);
     await expect(page.locator('#configPanel-progress')).toBeVisible({ timeout: 5_000 });
-    const fieldSelect = page.locator('#selectProgressField');
-    await fieldSelect.waitFor({ state: 'visible', timeout: 3_000 });
-    const val = await fieldSelect.inputValue();
-    expect(val).toBeTruthy();
+    await expect(page.locator('#selectProgressField'), 'one number, and nothing to choose').toHaveCount(0);
     // Goal input present and editable
     const goalInput = page.locator('#inputProgressGoal');
     await expect(goalInput).toBeVisible({ timeout: 3_000 });
     await goalInput.fill('10000');
     await page.waitForTimeout(300);
     await expect(goalInput).toHaveValue('10000');
-    console.log('[D-progress] DONE — progress field + goal input present');
+    console.log('[D-progress] DONE — goal input present');
   });
 
   test('D-sankey: 2-dim → source/target/value selects have values', async () => {

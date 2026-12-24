@@ -149,6 +149,27 @@ export function kindOfName(name: string): NamedKind {
   return said.length > 1 && ['value', 'total'].includes(said[said.length - 1]) ? 'currency' : '';
 }
 
+const GOALS = new Set(['goal', 'target', 'quota', 'plan', 'budget', 'objective']);
+const LIMITS = new Set(['capacity', 'limit', 'maximum']);
+/** `pct_of_target`, `over_budget` and `goal_attainment` measure against a goal, and are none. */
+const AGAINST = new Set([
+  'of', 'vs', 'versus', 'to', 'from', 'over', 'under', 'above', 'below', 'minus', 'per', 'pct', 'percent', 'rate', 'share', 'gap', 'variance',
+  'difference', 'diff', 'delta', 'remaining', 'left', 'used', 'reached', 'achieved', 'achievement', 'attained', 'attainment', 'progress',
+]);
+
+function namesOne(name: string, of: Set<string>): boolean {
+  const words = wordsOf(name);
+  while (words.length > 1 && AGGREGATES.has(words[words.length - 1])) words.pop();
+  const isFirst = of === GOALS && ['goal', 'target'].includes(words[0]); // `target_revenue`, and not `plan_price`
+  return (isFirst || of.has(words[words.length - 1])) && !words.some((w) => AGAINST.has(w));
+}
+
+/** Is it how much there should be: `target`, `revenue_goal`, `budget_sum`? */
+export const namesGoal = (name: string): boolean => namesOne(name, GOALS);
+
+/** Is it how much there can be: `capacity`, `credit_limit`? */
+export const namesLimit = (name: string): boolean => namesOne(name, LIMITS);
+
 const CURRENCY_CODES = new Set([
   'USD', 'EUR', 'GBP', 'JPY', 'CNY', 'INR', 'AUD', 'CAD', 'CHF', 'SEK', 'NOK', 'DKK', 'BRL', 'RUB', 'KRW', 'SGD', 'HKD', 'MXN', 'ZAR',
   'TRY', 'PLN', 'THB', 'NZD', 'TWD', 'ILS', 'AED', 'SAR', 'CZK', 'HUF', 'RON', 'BGN', 'HRK', 'ISK', 'IDR', 'PHP', 'MYR', 'VND', 'UAH',

@@ -223,7 +223,7 @@ WHERE true
         max: 1,
         widgetTitle: 'SLA met',
         format: 'percent',
-        gaugeBands: [{ to: 0.85, color: '#ef8c8c' }, { to: 0.9, color: '#f9d45c' }, { to: 1, color: '#88bf4d' }],
+        bands: [{ to: 0.85 }, { to: 0.9 }, {}],
       },
       shot: {
         title: 'Set up sla met',

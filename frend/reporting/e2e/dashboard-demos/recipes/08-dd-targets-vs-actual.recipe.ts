@@ -349,7 +349,7 @@ WHERE year(t.month) = year(CAST(\${year} AS DATE))
         max: 1.5,
         widgetTitle: 'YTD attainment',
         format: 'percent',
-        gaugeBands: [{ to: 1, color: '#c62828' }, { to: 1.5, color: '#2e7d32' }],
+        bands: [{ to: 1, color: '#c62828' }, { color: '#2e7d32' }],
       },
       shot: {
         title: 'Set up ytd attainment',

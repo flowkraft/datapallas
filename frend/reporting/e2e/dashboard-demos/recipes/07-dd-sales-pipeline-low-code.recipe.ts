@@ -214,7 +214,7 @@ Referral deals win about twice as often as paid-search deals (51% against 25%), 
         max: 1.5,
         widgetTitle: 'Quota attainment this quarter',
         format: 'percent',
-        gaugeBands: [{ to: 1, color: '#ef8c8c' }, { to: 1, color: '#f9d45c' }, { to: 1.5, color: '#88bf4d' }],
+        bands: [{ to: 1 }, {}],
       },
       shot: {
         title: 'Set up quota attainment',

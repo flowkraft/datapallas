@@ -182,7 +182,7 @@ WHERE c.stage NOT IN ('won', 'lost')
         max: 1.5,
         widgetTitle: 'Quota attainment this quarter',
         format: 'percent',
-        gaugeBands: [{ to: 1, color: '#c62828' }, { to: 1.5, color: '#2e7d32' }],
+        bands: [{ to: 1, color: '#c62828' }, { color: '#2e7d32' }],
       },
       shot: {
         title: 'Set up quota attainment',

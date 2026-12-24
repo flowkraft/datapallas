@@ -1241,9 +1241,17 @@ export async function setValueFormat(
   await page.waitForTimeout(500);
 }
 
-/** Open Display tab, configure the Gauge widget. `higherIsWorse` flips the
- *  band-color order so high values render red — for risk metrics (exposure,
- *  leverage). Storage key in widget config is `gaugeBandsReverse`. */
+/** Types a number of the widget's own scale into its panel: a percentage is typed as it is read, 80 for 0.8. */
+async function fillAmount(page: Page, box: string, amount: number, widget: 'Gauge' | 'Progress'): Promise<void> {
+  const isPercent = (await page.locator(`#select${widget}Format`).inputValue()) === 'percent';
+  const input = page.locator(box);
+  await input.waitFor({ state: 'visible', timeout: 10_000 });
+  await input.fill(String(isPercent ? Number((amount * 100).toPrecision(12)) : amount));
+  await input.press('Enter');
+}
+
+/** Open Display tab, configure the Gauge widget. `higherIsWorse` turns the colors of the
+ *  ranges around, so that high values are red — for risk metrics (exposure, leverage). */
 export async function setGaugeConfig(
   page: Page,
   opts: {
@@ -1251,9 +1259,9 @@ export async function setGaugeConfig(
     min?: number;
     max?: number;
     higherIsWorse?: boolean;
-    /** Three thresholds for the gauge bands (low→mid→high). Array length must
-     *  be 3 — matches the fixed 3-band UI in GaugeConfig.tsx. */
-    bands?: [number, number, number];
+    /** Where the colored ranges end, all but the last one, which goes to the end of the scale: one number for two
+     *  ranges, two for three. */
+    bands?: number[];
   } & NumberFormat,
   captureBeforeReturn?: () => Promise<void>,
 ): Promise<void> {
@@ -1265,32 +1273,15 @@ export async function setGaugeConfig(
     await input.fill(opts.title);
     await page.waitForTimeout(300);
   }
-  if (opts.min !== undefined) {
-    const input = page.locator('#inputGaugeMin');
-    await input.waitFor({ state: 'visible', timeout: 10_000 });
-    await input.click();
-    await input.fill(String(opts.min));
-    await page.waitForTimeout(300);
-  }
-  if (opts.max !== undefined) {
-    const input = page.locator('#inputGaugeMax');
-    await input.waitFor({ state: 'visible', timeout: 10_000 });
-    await input.click();
-    await input.fill(String(opts.max));
-    await page.waitForTimeout(300);
-  }
   await setNumberFormat(page, 'Gauge', opts);
+  if (opts.min !== undefined) await fillAmount(page, '#inputGaugeMin', opts.min, 'Gauge');
+  if (opts.max !== undefined) await fillAmount(page, '#inputGaugeMax', opts.max, 'Gauge');
   if (opts.bands !== undefined) {
-    for (let i = 0; i < opts.bands.length; i++) {
-      const input = page.locator(`#inputGaugeBand-${i}`);
-      await input.waitFor({ state: 'visible', timeout: 10_000 });
-      await input.click();
-      await input.fill(String(opts.bands[i]));
-      await page.waitForTimeout(200);
-    }
+    await page.locator(`#btnGaugeBands-${opts.bands.length + 1}`).click();
+    for (let i = 0; i < opts.bands.length; i++) await fillAmount(page, `#inputGaugeBand-${i}`, opts.bands[i], 'Gauge');
   }
   if (opts.higherIsWorse !== undefined) {
-    const cb = page.locator('#cbGaugeHigherIsWorse');
+    const cb = page.locator('#chkGaugeHigherIsWorse');
     await cb.waitFor({ state: 'visible', timeout: 10_000 });
     const isChecked = await cb.isChecked();
     if (isChecked !== opts.higherIsWorse) {
@@ -1516,8 +1507,8 @@ export async function setProgressConfig(
   await page.locator('#btnDisplayTab').click();
   await page.locator('#configPanel-progress').waitFor({ state: 'visible', timeout: 10_000 });
   if (opts.field !== undefined) await pickOption(page.locator('#selectProgressField'), opts.field);
-  if (opts.goal !== undefined) await page.locator('#inputProgressGoal').fill(String(opts.goal));
   await setNumberFormat(page, 'Progress', opts);
+  if (opts.goal !== undefined) await fillAmount(page, '#inputProgressGoal', opts.goal, 'Progress');
   if (opts.title !== undefined) await page.locator('#inputWidgetTitle').fill(opts.title);
   await page.waitForTimeout(400);
   if (captureBeforeReturn) await captureBeforeReturn();

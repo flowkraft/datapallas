@@ -231,7 +231,7 @@ WHERE o.delivered_ts IS NOT NULL
         max: 1,
         widgetTitle: 'On-time delivery %',
         format: 'percent',
-        gaugeBands: [{ to: 0.925, color: '#c62828' }, { to: 1, color: '#2e7d32' }],
+        bands: [{ to: 0.925, color: '#c62828' }, { color: '#2e7d32' }],
       },
       shot: {
         title: 'Set up on time',
@@ -346,7 +346,7 @@ WHERE year(t.opened_ts) = year(CAST(\${year} AS DATE))`,
         max: 1,
         widgetTitle: 'SLA met %',
         format: 'percent',
-        gaugeBands: [{ to: 0.9, color: '#c62828' }, { to: 1, color: '#2e7d32' }],
+        bands: [{ to: 0.9, color: '#c62828' }, { color: '#2e7d32' }],
       },
       shot: {
         title: 'Set up sla met',

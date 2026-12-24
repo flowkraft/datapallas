@@ -137,11 +137,7 @@ WHERE true
         max: 0.08,
         widgetTitle: 'Conversion rate',
         format: 'percent',
-        gaugeBands: [
-          { to: 0.03, color: '#ef8c8c' },
-          { to: 0.05, color: '#f9d45c' },
-          { to: 0.08, color: '#88bf4d' },
-        ],
+        bands: [{ to: 0.03 }, { to: 0.05 }, {}],
       },
       shot: {
         title: 'Set up conversion rate',

@@ -351,8 +351,8 @@ async function doDisplayConfig(
         min: config.min as number | undefined,
         max: config.max as number | undefined,
         ...numberFormatOf(config),
-        bands: gaugeThresholds(config.gaugeBands),
-        higherIsWorse: config.gaugeBandsReverse === true ? true : undefined,
+        bands: endsOfRanges(config.bands),
+        higherIsWorse: config.higherIsWorse === true ? true : undefined,
       });
       return;
     }
@@ -415,12 +415,9 @@ function numberFormatOf(settings: object): NumberFormat {
   return { format, currency, decimals, compact };
 }
 
-/** The three thresholds the Gauge panel edits: a band count other than three repeats the last. */
-function gaugeThresholds(bands: unknown): [number, number, number] | undefined {
-  if (!Array.isArray(bands) || bands.length === 0) return undefined;
-  const tos = (bands as Array<{ to: number }>).map((b) => b.to);
-  while (tos.length < 3) tos.push(tos[tos.length - 1]);
-  return [tos[0], tos[1], tos[2]];
+/** Where the colored ranges of a gauge end, all but the last one, which goes to the end of the scale. */
+function endsOfRanges(bands: unknown): number[] | undefined {
+  return Array.isArray(bands) ? (bands as Array<{ to: number }>).slice(0, -1).map((b) => b.to) : undefined;
 }
 
 /**

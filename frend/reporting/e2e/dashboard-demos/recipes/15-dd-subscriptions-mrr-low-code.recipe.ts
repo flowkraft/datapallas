@@ -172,12 +172,8 @@ WHERE true
         max: 0.05,
         widgetTitle: 'Churn last month',
         format: 'percent',
-        gaugeBands: [
-          { to: 0.01, color: '#ef8c8c' },
-          { to: 0.02, color: '#f9d45c' },
-          { to: 0.05, color: '#88bf4d' },
-        ],
-        gaugeBandsReverse: true,
+        bands: [{ to: 0.01 }, { to: 0.02 }, {}],
+        higherIsWorse: true,
       },
       shot: {
         title: 'Set up churn last month',

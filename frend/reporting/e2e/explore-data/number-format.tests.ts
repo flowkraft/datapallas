@@ -23,7 +23,7 @@ function change(type: WidgetType, config: WidgetDisplayConfig, by: WidgetDisplay
 }
 
 describe("NUMBER FORMAT — one way to write a number", () => {
-  for (const file of ["number-format.ts", "cell-format.ts", "column-titles.ts"]) {
+  for (const file of ["number-format.ts", "cell-format.ts", "column-titles.ts", "gauge-scale.ts"]) {
     it(`${file} is the same for the Canvas and for the web components`, () => {
       const read = (dir: string) => fs.readFileSync(path.join(dir, file), "utf8").replace(/\r\n/g, "\n").replace(/(from '\.\/[\w-]+)\.ts'/g, "$1'");
       expect(read(UI) === read(COMPONENTS)).withContext("change both").toBeTrue();

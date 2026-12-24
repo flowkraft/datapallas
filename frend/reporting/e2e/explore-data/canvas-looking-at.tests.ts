@@ -112,7 +112,7 @@ describe("WHAT ATHENA IS TOLD — the canvas on the screen", () => {
     expect(line(text, 'k1')).toBe('- k1 (value, sql data source): 1 row; it draws nothing and says: "total_amount_sum" is not in the data any more. Pick another column in the panel on the right.');
     expect(line(text, 'k2')).toBe('- k2 (value, sql data source): 1 row');
     expect(line(text, 'c1')).toContain('"revenue" is not in the data any more.');
-    expect(line(text, 'g1')).toContain('it draws nothing and says: How much is 100 %?');
+    expect(line(text, 'g1')).toContain('it draws nothing and says: How much is 100%?');
     expect(line(text, 'v1')).toContain('it draws nothing and says: A value needs one number, not 2 rows.');
     expect(line(text, 'e1')).toBe('- e1 (value, sql data source): 0 rows');
     for (const value of ['1599136', '2024-01']) expect(text).not.toContain(value);
