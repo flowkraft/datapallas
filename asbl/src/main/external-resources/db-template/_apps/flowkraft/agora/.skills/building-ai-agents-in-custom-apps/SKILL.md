@@ -74,6 +74,16 @@ myself. What usually changes:
   being understood. The app's side (`ui-startpage/src/services/voice/`) keeps the messages in order and gives the agent all
   that wait in one turn. The worker calls the app back at the routes in `ui-startpage/app/api/voice/worker/`: with that
   worker, my app offers them too, as many of them as my case needs.
+- **The Agora's extras, only when one is asked for.** The Agora does more with its agents than an app usually needs. I know
+  these exist, and I read their code when the user asks for something like them; I never add one because the Agora has it.
+  Under `ui-startpage/src/services/`:
+  - `voice/meeting/`: meetings of the user with several agents, with minutes;
+  - `voice/`: the to-do list of a call or a meeting, and several messages given to the agent at once, in one turn;
+  - `agent-board/` and `agent-plans/`: the agents' Kanban boards and plans on the screen (the skills `kanban-board` and
+    `plan-writing` are how the agents keep them);
+  - `a2a/`: agents that write to each other;
+  - `letta-code/`: the queue in front of each agent. Letta Code runs one turn at a time in a conversation, so this one I need
+    as soon as two people, or two pages, can write in the same conversation.
 - **Its own API.** An OpenAI-compatible API like the Agora's suits my agent too: a program in any language can call it and
   get the answer as it comes. Calling the Agora's own API from the app is something else: there Athena herself answers,
   in her one conversation, to administrators only, and only while the Agora runs. That can be just right for a tool its
