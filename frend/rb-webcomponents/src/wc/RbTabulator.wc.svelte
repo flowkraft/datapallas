@@ -8,10 +8,11 @@
 </script>
 
 <script lang="ts">
+  import { colorUnder, onThemeChange } from '../shared/color-under';
   import { columnButton } from '../shared/column-button';
   import { fitColumnsToContent, withColumnFloor } from '../shared/column-widths';
   import { highlighter, tableColumns, type Column, type SaidOfColumns, type TableColumns } from '../shared/table-columns';
-  import { tabulatorSettingsOf, type TabulatorConfig } from '../shared/tabulator-config';
+  import { ownCopy, tabulatorSettingsOf, type TableTheme, type TabulatorConfig } from '../shared/tabulator-config';
   import { failureIn, rbClient } from '../shared/rb-client';
   import {
     onMount,
@@ -202,14 +203,16 @@
 .rb-theme-inherit .tabulator { background: transparent !important; color: inherit !important; border: 1px solid var(--rb-table-border, color-mix(in srgb, currentColor 18%, transparent)) !important; }
 .rb-theme-inherit .tabulator .tabulator-header { background: var(--rb-table-header-bg, color-mix(in srgb, currentColor 7%, transparent)) !important; color: inherit !important; border-bottom: 1px solid var(--rb-table-border, color-mix(in srgb, currentColor 18%, transparent)) !important; }
 .rb-theme-inherit .tabulator .tabulator-header .tabulator-col { background: transparent !important; color: inherit !important; border-right: 1px solid var(--rb-table-border, color-mix(in srgb, currentColor 10%, transparent)) !important; }
-.rb-theme-inherit .tabulator .tabulator-header .tabulator-col.tabulator-sortable:hover { background: color-mix(in srgb, currentColor 10%, transparent) !important; }
+.rb-theme-inherit .tabulator .tabulator-header .tabulator-col.tabulator-frozen { background: var(--rb-table-header-bg, color-mix(in srgb, currentColor 7%, var(--rb-table-surface, transparent))) !important; }
+.rb-theme-inherit .tabulator .tabulator-header .tabulator-col.tabulator-sortable:hover { background: color-mix(in srgb, currentColor 10%, var(--rb-table-surface, transparent)) !important; }
 .rb-theme-inherit .tabulator .tabulator-tableholder { background: transparent !important; }
 .rb-theme-inherit .tabulator .tabulator-tableholder .tabulator-table { background: transparent !important; color: inherit !important; }
-.rb-theme-inherit .tabulator .tabulator-row { background: transparent !important; color: inherit !important; border-bottom: 1px solid var(--rb-table-border, color-mix(in srgb, currentColor 9%, transparent)) !important; }
-.rb-theme-inherit .tabulator .tabulator-row.tabulator-row-even { background: var(--rb-table-row-alt-bg, color-mix(in srgb, currentColor 4%, transparent)) !important; }
-.rb-theme-inherit .tabulator .tabulator-row:hover, .rb-theme-inherit .tabulator .tabulator-row.tabulator-row-even:hover { background: var(--rb-table-row-hover-bg, color-mix(in srgb, currentColor 10%, transparent)) !important; color: inherit !important; }
+.rb-theme-inherit .tabulator .tabulator-row { background: var(--rb-table-surface, transparent) !important; color: inherit !important; border-bottom: 1px solid var(--rb-table-border, color-mix(in srgb, currentColor 9%, transparent)) !important; }
+.rb-theme-inherit .tabulator .tabulator-row.tabulator-row-even { background: var(--rb-table-row-alt-bg, color-mix(in srgb, currentColor 4%, var(--rb-table-surface, transparent))) !important; }
+.rb-theme-inherit .tabulator .tabulator-row:hover, .rb-theme-inherit .tabulator .tabulator-row.tabulator-row-even:hover { background: var(--rb-table-row-hover-bg, color-mix(in srgb, currentColor 10%, var(--rb-table-surface, transparent))) !important; color: inherit !important; }
 .rb-theme-inherit .tabulator .tabulator-row .tabulator-cell { border-right: 1px solid var(--rb-table-border, color-mix(in srgb, currentColor 7%, transparent)) !important; color: inherit !important; }
-.rb-theme-inherit .tabulator .tabulator-row.tabulator-selected, .rb-theme-inherit .tabulator .tabulator-row.tabulator-selected .tabulator-cell { background: var(--rb-table-accent, color-mix(in srgb, currentColor 22%, transparent)) !important; color: var(--rb-table-accent-text, inherit) !important; }
+.rb-theme-inherit .tabulator .tabulator-row .tabulator-cell.tabulator-row-header { background: var(--rb-table-header-bg, color-mix(in srgb, currentColor 7%, var(--rb-table-surface, transparent))) !important; border-bottom: none !important; }
+.rb-theme-inherit .tabulator .tabulator-row.tabulator-selected, .rb-theme-inherit .tabulator .tabulator-row.tabulator-selected .tabulator-cell { background: var(--rb-table-accent, color-mix(in srgb, currentColor 22%, var(--rb-table-surface, transparent))) !important; color: var(--rb-table-accent-text, inherit) !important; }
 .rb-theme-inherit .tabulator .tabulator-footer { background: transparent !important; color: inherit !important; border-top: 1px solid var(--rb-table-border, color-mix(in srgb, currentColor 18%, transparent)) !important; }
 .rb-theme-inherit .tabulator .tabulator-footer .tabulator-page { background: var(--rb-table-header-bg, color-mix(in srgb, currentColor 7%, transparent)) !important; color: inherit !important; border: 1px solid var(--rb-table-border, color-mix(in srgb, currentColor 18%, transparent)) !important; }
 .rb-theme-inherit .tabulator .tabulator-footer .tabulator-page:hover { background: color-mix(in srgb, currentColor 14%, transparent) !important; }
@@ -218,13 +221,13 @@
 /* Where a column can be dragged wider: seen while it is pointed at, one line between two columns otherwise. */
 .rb-theme-inherit .tabulator .tabulator-col-resize-handle { border-right: none !important; }
 .rb-theme-inherit .tabulator .tabulator-col-resize-handle:hover { border-right: 2px solid var(--rb-table-accent, color-mix(in srgb, currentColor 45%, transparent)) !important; }
-.rb-theme-inherit .tabulator .tabulator-calcs-holder, .rb-theme-inherit .tabulator .tabulator-calcs-holder .tabulator-row, .rb-theme-inherit .tabulator .tabulator-row.tabulator-calcs, .rb-theme-inherit .tabulator .tabulator-row.tabulator-calcs:hover { background: var(--rb-table-header-bg, color-mix(in srgb, currentColor 7%, transparent)) !important; color: inherit !important; font-weight: bold; }
+.rb-theme-inherit .tabulator .tabulator-calcs-holder, .rb-theme-inherit .tabulator .tabulator-calcs-holder .tabulator-row, .rb-theme-inherit .tabulator .tabulator-row.tabulator-calcs, .rb-theme-inherit .tabulator .tabulator-row.tabulator-calcs:hover { background: var(--rb-table-header-bg, color-mix(in srgb, currentColor 7%, var(--rb-table-surface, transparent))) !important; color: inherit !important; font-weight: bold; }
 .rb-theme-inherit .tabulator .tabulator-calcs-holder { border-top: 1px solid var(--rb-table-border, color-mix(in srgb, currentColor 18%, transparent)) !important; border-bottom: none !important; }
 `;
 
   // Map theme names → embedded CSS strings
-  const THEME_CSS_MAP: Record<string, string> = {
-    '': lightCSS, 'light': lightCSS, 'default': lightCSS,
+  const THEME_CSS_MAP: Record<TableTheme, string> = {
+    'light': lightCSS, 'default': lightCSS,
     'simple': simpleCSS,
     'midnight': midnightCSS,
     'modern': modernCSS,
@@ -327,7 +330,7 @@
     const cssId = `rb-tabulator-css-${resolvedTheme}`;
     if (document.getElementById(cssId)) return;
 
-    const rawCSS = stripSourceMapComment(THEME_CSS_MAP[resolvedTheme] || lightCSS);
+    const rawCSS = stripSourceMapComment(THEME_CSS_MAP[resolvedTheme as TableTheme] || lightCSS);
     const style = document.createElement('style');
     style.id = cssId;
     style.textContent = scopeCSS(rawCSS, scopeClass);
@@ -547,6 +550,8 @@
     }
   }
 
+  let stopWatchingTheme = () => {};
+
   onMount(async () => {
     await tick();
 
@@ -604,6 +609,7 @@
     await tick();
     build();
     watchForBecomingVisible();
+    stopWatchingTheme = onThemeChange(coverWhatScrolls);
   });
 
   async function fetchRows(params: Record<string, string>) {
@@ -624,7 +630,7 @@
   /** The settings of the table and what it needs beside them, as Tabulator takes them. */
   function tabulatorOptions(): Record<string, any> {
     const { theme: _theme, autoColumnsDefinitions: _said, ...own } = settings;
-    const opts: Record<string, any> = { ...own };
+    const opts: Record<string, any> = ownCopy(own);
     if (opts.pagination === undefined && !opts.paginationMode && !opts.progressiveLoad && !isSheet()) {
       Object.assign(opts, { pagination: true, paginationSize: 50, paginationCounter: 'rows' });
     }
@@ -700,6 +706,14 @@
     return opts;
   }
 
+  /** The columns that stay while the others scroll have the color of the page behind them, so nothing shows through. */
+  function coverWhatScrolls() {
+    const root = container?.parentElement;
+    if (!root) return;
+    if (container.querySelector('.tabulator-frozen')) root.style.setProperty('--rb-table-surface', colorUnder(root));
+    else root.style.removeProperty('--rb-table-surface');
+  }
+
   /** Makes the table, in the place of the one that stands. */
   function build() {
     if (!container) return;
@@ -718,6 +732,7 @@
         isReady = true;
         dispatch('ready', { table });
         updateTable(); // what arrived while it was built
+        coverWhatScrolls();
         tagPagerControls();
         if (fitPending) fitToContent();
       });
@@ -728,6 +743,7 @@
         if (fitPending) requestAnimationFrame(fitToContent);
       });
       made.on('scrollVertical', tagRows);
+      made.on('scrollHorizontal', coverWhatScrolls);
       made.on('columnResized', (column: any) => {
         if (!interactive) { readerSized = true; return; }
         // The author's width from now on: the other columns share what is left, as they will on the published page.
@@ -779,6 +795,7 @@
   afterUpdate(() => { if (isMounted) updateTable(); });
 
   onDestroy(() => {
+    stopWatchingTheme();
     if (sizeObserver) {
       sizeObserver.disconnect();
       sizeObserver = null;

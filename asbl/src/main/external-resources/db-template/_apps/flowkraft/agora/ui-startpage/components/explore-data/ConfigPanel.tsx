@@ -8,6 +8,7 @@ import { factsOf, questionOf, visualQueryOf, type WidgetFacts } from "@/lib/expl
 import { drawsData, hasSettings, isTile, problemOf, tileName } from "@/lib/explore-data/widget-settings";
 import { sqlOf } from "@/lib/explore-data/question-sides";
 import { runEditor } from "@/lib/explore-data/question-run";
+import { hasCode } from "@/lib/explore-data/code-view";
 import type { ComponentType } from "react";
 import type { PanelTab, WidgetType } from "@/lib/stores/canvas-store";
 import { QueryBuilder } from "./query-builder/QueryBuilder";
@@ -23,7 +24,7 @@ import { TrendConfig } from "./config-panels/TrendConfig";
 import { ProgressConfig } from "./config-panels/ProgressConfig";
 import { DetailConfig } from "./config-panels/DetailConfig";
 import { SlicerConfig } from "./config-panels/SlicerConfig";
-import { BidirectionalDslCustomizer } from "./config-panels/BidirectionalDslCustomizer";
+import { DslCustomizer } from "./config-panels/DslCustomizer";
 import { ColumnSettingsPanel } from "./config-panels/ColumnSettingsPanel";
 import { MoreSettings, TitleSetting } from "./config-panels/WidgetHeadingConfig";
 import { FrameConfig } from "./config-panels/FrameConfig";
@@ -227,16 +228,9 @@ export function ConfigPanel() {
           </div>
 
             {/* The code view of the three types that have one, once there is something it can name. */}
-            {!isBroken && columns.length > 0 && (selectedWidget.type === "chart" ||
-              selectedWidget.type === "tabulator" ||
-              selectedWidget.type === "pivot") && (
+            {!isBroken && columns.length > 0 && hasCode(selectedWidget.type) && (
               <div className="pt-1 border-t border-base-300/50">
-                <BidirectionalDslCustomizer
-                  widgetId={selectedWidget.id}
-                  widgetType={selectedWidget.type}
-                  columns={columns}
-                  sampleData={sampleData}
-                />
+                <DslCustomizer key={selectedWidget.id} widget={selectedWidget} sampleData={sampleData} />
               </div>
             )}
           </div>
@@ -257,11 +251,11 @@ export function ConfigPanel() {
           <div className="space-y-4">
             <QueryBuilder widgetId={selectedWidget.id} />
             {facts && facts.columns.length > 0 && (
-              <div className="space-y-2 border-t border-base-300/50 pt-2">
-                <div id="widgetSettings" key={selectedWidget.id}>
+              <div key={selectedWidget.id} className="space-y-2 border-t border-base-300/50 pt-2">
+                <div id="widgetSettings">
                   <SlicerConfig config={selectedWidget.displayConfig} facts={facts} tables={tablesFiltered(selectedWidget)} onChange={handleDisplayChange} />
                 </div>
-                <BidirectionalDslCustomizer widgetId={selectedWidget.id} widgetType="slicer" columns={columns} sampleData={sampleData} />
+                <DslCustomizer widget={selectedWidget} sampleData={sampleData} />
               </div>
             )}
           </div>

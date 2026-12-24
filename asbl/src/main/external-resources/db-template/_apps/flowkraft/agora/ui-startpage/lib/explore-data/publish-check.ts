@@ -3,6 +3,7 @@
  * is an empty tile there, in front of people who cannot do anything about it.
  */
 import { useCanvasStore, type CanvasState, type PanelTab, type Widget } from "@/lib/stores/canvas-store";
+import { leaveCode, saidOf } from "./code-view";
 import { ANSWER_TABLE, type Side } from "./question-sides";
 import { runWhatWasTyped } from "./question-run";
 import { factsOf, visualQueryOf } from "./widget-data";
@@ -11,8 +12,8 @@ import { drawsData, problemOf, tileTitle } from "./widget-settings";
 
 export interface PublishStop {
   widgetId: string;
-  /** Where it is put right: a side of its question, or a half of its panel. */
-  at: Side | PanelTab;
+  /** Where it is put right: a side of its question, a half of its panel, or its code. */
+  at: Side | PanelTab | "code";
   says: string;
 }
 
@@ -47,10 +48,10 @@ function whatIsUnfinished(canvas: CanvasState, widget: Widget): Pick<PublishStop
 
 const firstLine = (error: string) => error.split("\n")[0].trim();
 
-/** Runs what was typed and never run, and says what does not work; null when nothing keeps the canvas from being published. */
+/** Runs what was typed and never run, reads the code nobody has read, and says what does not work; null when nothing keeps the canvas from being published. */
 export async function whatKeepsFromPublishing(): Promise<PublishStop | null> {
   const ids = useCanvasStore.getState().widgets.map((w) => w.id);
-  await Promise.all(ids.map((id) => runWhatWasTyped(id)));
+  const wrongCode = await Promise.all(ids.map(async (id) => { await runWhatWasTyped(id); return (await leaveCode(id))[0]; }));
   const canvas = useCanvasStore.getState(), { widgets, queryResults, trials } = canvas;
   for (const widget of widgets) {
     const { id: widgetId, dataSource } = widget;
@@ -60,6 +61,8 @@ export async function whatKeepsFromPublishing(): Promise<PublishStop | null> {
     const error = draft ? (trial?.text === draft.text ? trial.error : null) : queryResults[widgetId]?.error;
     if (error) return { widgetId, at, says: `${WHAT[at]} of ${nameOfWidget(widget)} does not work: ${firstLine(error)}` };
     if (draft?.text.trim()) return { widgetId, at, says: `${WHAT[at]} of ${nameOfWidget(widget)} was changed and has not run yet. Run it first, then publish.` };
+    const wrong = wrongCode[ids.indexOf(widgetId)];
+    if (wrong) return { widgetId, at: "code", says: `The code of ${nameOfWidget(widget)} does not work: ${saidOf(wrong).replace(/^L/, "l")}` };
     const unfinished = whatIsUnfinished(canvas, widget);
     if (unfinished) return { widgetId, ...unfinished };
   }

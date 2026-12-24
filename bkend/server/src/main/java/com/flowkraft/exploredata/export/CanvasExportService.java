@@ -14,6 +14,8 @@ import com.flowkraft.iam.limits.LimitsService;
 import com.flowkraft.reports.ReportsService;
 import com.sourcekraft.documentburster.common.settings.model.DocumentBursterSettings;
 import com.sourcekraft.documentburster.common.settings.model.ReportingSettings;
+import com.flowkraft.reporting.dsl.common.DslCheck;
+import com.flowkraft.reporting.dsl.common.WidgetCode;
 import com.flowkraft.reporting.dsl.cube.CubeOptions;
 import com.sourcekraft.documentburster.utils.Utils;
 import jakarta.xml.bind.JAXBContext;
@@ -39,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Orchestrates the full "Save to DataPallas" export pipeline for a canvas.
@@ -228,6 +231,50 @@ public class CanvasExportService {
         return String.join(", ", names);
     }
 
+    /** The code view a widget has, by the type of the widget. */
+    private static final Set<String> WITH_CODE = Set.of("chart", "tabulator", "pivot", "slicer");
+
+    /**
+     * The code of every chart, table, pivot and slicer takes the words, the values and the columns its DSL and its data have, in what
+     * its page is written with and in what somebody still has open in its code view. A page with another one draws nothing, or
+     * something else than was asked for, in front of people who cannot do anything about it.
+     */
+    static void assertCodeIsRight(List<Map<String, Object>> widgets) {
+        for (Map<String, Object> widget : widgets) {
+            String type = Objects.toString(widget.get("type"), "");
+            if (!WITH_CODE.contains(type)) continue;
+            List<String> columns = columnsOf(widget);
+            String typed = widget.get("code") instanceof Map<?, ?> code ? Objects.toString(code.get("draft"), "") : "";
+            String question = Objects.toString(widget.get("dataSource"), "");
+            List<DslCheck.Problem> problems = typed.isBlank() ? List.of() : problemsOf(known -> WidgetCode.problemsIn(type, typed, known), columns, question);
+            boolean isTyped = !problems.isEmpty();
+            String written = DashboardFileGenerator.codeOf(widget);
+            if (!isTyped && !written.isEmpty()) problems = problemsOf(known -> WidgetCode.problemsToPublish(type, written, known), columns, question);
+            if (problems.isEmpty()) continue;
+            // The lines of what is written here are nobody's.
+            DslCheck.Problem first = problems.get(0);
+            throw new CanvasExportException("The code of " + DashboardFileGenerator.nameOf(widget) + " does not work: "
+                    + (isTyped && first.line() > 0 ? "line " + first.line() + ": " : "") + first.message(), Objects.toString(widget.get("id"), null), CanvasExportException.At.code);
+        }
+    }
+
+    /**
+     * What is wrong with code, by the columns of the last answer somebody saw. Where the question was changed since, it names the
+     * others itself: a column that stands in it is not said to be missing.
+     */
+    private static List<DslCheck.Problem> problemsOf(Function<List<String>, List<DslCheck.Problem>> check, List<String> columns, String question) {
+        List<DslCheck.Problem> problems = check.apply(columns);
+        if (columns == null || problems.isEmpty()) return problems;
+        List<DslCheck.Problem> anyway = check.apply(null);
+        return problems.stream().filter(problem -> anyway.contains(problem) || !question.contains(problem.word())).toList();
+    }
+
+    /** The names of the columns of a widget's data, null when nobody has seen the data yet. */
+    private static List<String> columnsOf(Map<String, Object> widget) {
+        if (!(widget.get("columns") instanceof List<?> columns) || columns.isEmpty()) return null;
+        return columns.stream().map(column -> column instanceof Map<?, ?> said ? Objects.toString(said.get("columnName"), "") : "").toList();
+    }
+
     // ── Public entry point ────────────────────────────────────────────────────
 
     /**
@@ -310,6 +357,8 @@ public class CanvasExportService {
 
         // ── Step 1: Compile check (before touching disk) ──────────────────────
         ScriptAssembler.AssembledScript assembled = ScriptAssembler.assemble(widgets, parametersList);
+
+        assertCodeIsRight(widgets);
 
         // ── Step 2: Delete existing report (clean-sweep + idempotent) ─────────
         try { reportsService.deleteConfiguration(reportId); } catch (Exception ignored) {}

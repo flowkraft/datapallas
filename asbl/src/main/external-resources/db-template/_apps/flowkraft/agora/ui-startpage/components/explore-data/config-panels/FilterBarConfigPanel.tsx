@@ -1,13 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-// lucide-react removed
-import dynamic from "next/dynamic";
-import { EditorView } from "@codemirror/view";
 import { useCanvasStore, type ParamChoice, type ParamMeta } from "@/lib/stores/canvas-store";
 import { asDayOrMoment, optionsUses } from "@/lib/explore-data/filter-values";
 import { fetchDslExample } from "@/lib/explore-data/ai-prompt-builder";
-import { parseDsl, serializeDsl } from "@/lib/rb-api";
+import { parseDsl, serializeDsl, type CodeProblem } from "@/lib/rb-api";
+import { CodeEditor, CodeToggle } from "./CodeEditor";
 import { DslHelpDialog } from "./DslHelpDialog";
 import { DslExampleDialog } from "./DslExampleDialog";
 
@@ -24,15 +22,6 @@ import { DslExampleDialog } from "./DslExampleDialog";
  * /api/dsl/reportparameters/serialize on open, /parse on save → setParametersConfig.
  * ============================================================================
  */
-
-// The editor's input is #filterDslEditorInput, as the Finetune editors' are #sqlEditorInput / #scriptEditorInput.
-const FILTER_DSL_EDITOR_INPUT = [EditorView.contentAttributes.of({ id: "filterDslEditorInput" })];
-
-const CodeMirror = dynamic(
-  () => import("@uiw/react-codemirror").then((m) => m.default),
-  { ssr: false },
-);
-
 
 /** The parameters DSL's type words. */
 const PARAM_TYPES = ["string", "integer", "decimal", "boolean", "date", "datetime"];
@@ -75,8 +64,6 @@ const emptyParam = (n: number): ParamMeta => {
   };
 };
 
-type SyncStatus = "synced" | "syncing" | "error";
-
 interface FilterBarConfigPanelProps {
   open: boolean;
   onClose: () => void;
@@ -98,8 +85,7 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
 
   const [dslOpen,        setDslOpen]        = useState(false);
   const [dslText,        setDslText]        = useState<string>("");
-  const [dslStatus,      setDslStatus]      = useState<SyncStatus>("synced");
-  const [dslError,       setDslError]       = useState<string | null>(null);
+  const [dslProblems,    setDslProblems]    = useState<CodeProblem[]>([]);
   const [aiOpen,         setAiOpen]         = useState(false);
   const [exampleOpen,    setExampleOpen]    = useState(false);
   const [example,        setExample]        = useState<string | null>(null);
@@ -119,6 +105,9 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
     }
   }, [example]);
 
+  /** What was typed and not read yet, and the parameters the text on screen stands for. */
+  const unread = useRef<string | null>(null);
+  const textStandsFor = useRef<string | null>(null);
   const parseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Close on Escape
@@ -129,49 +118,42 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
     return () => window.removeEventListener("keydown", handler);
   }, [open, onClose]);
 
-  // When the DSL editor pane is opened — derive text by serializing the
-  // canonical Map. Re-derives whenever params change while slicer is open
-  // (so external form edits flow into the visible text).
+  // The text is written from the parameters when it is opened, and again when they are changed in the form above.
+  const paramsJson = JSON.stringify(params);
   useEffect(() => {
-    if (!dslOpen) return;
+    if (!dslOpen || textStandsFor.current === paramsJson) return;
     let cancelled = false;
-    setDslStatus("syncing");
-    (async () => {
-      try {
-        const dslCode = await serializeDsl("reportparameters", { parameters: params });
-        if (!cancelled) {
-          setDslText(dslCode);
-          setDslStatus("synced");
-          setDslError(null);
-        }
-      } catch (e) {
-        if (!cancelled) {
-          setDslStatus("error");
-          setDslError(e instanceof Error ? e.message : String(e));
-        }
-      }
-    })();
+    serializeDsl("reportparameters", { parameters: JSON.parse(paramsJson) }).then(
+      (dslCode) => { if (!cancelled) { textStandsFor.current = paramsJson; unread.current = null; setDslText(dslCode); setDslProblems([]); } },
+      (e) => { if (!cancelled) setDslProblems([{ line: 0, word: "", message: `The code cannot be shown: ${e instanceof Error ? e.message : String(e)}` }]); },
+    );
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dslOpen, JSON.stringify(params)]);
+  }, [dslOpen, paramsJson]);
 
-  // User edited DSL text → debounced parse → setParametersConfig.
+  /** Reads what was typed: the parameters, when it is right. Answers whether it is. */
+  const readDsl = async (): Promise<boolean> => {
+    if (parseTimer.current) clearTimeout(parseTimer.current);
+    const text = unread.current;
+    if (text === null) return dslProblems.length === 0;
+    const { parameters = [], problems } = await parseDsl("reportparameters", text);
+    if (unread.current !== text) return false; // more was typed meanwhile
+    unread.current = null;
+    setDslProblems(problems);
+    if (problems.length > 0) return false;
+    textStandsFor.current = JSON.stringify(parameters);
+    setParametersConfig({ parameters });
+    return true;
+  };
+
   const handleDslChange = (text: string) => {
     setDslText(text);
-    setDslStatus("syncing");
+    unread.current = text;
     if (parseTimer.current) clearTimeout(parseTimer.current);
-    parseTimer.current = setTimeout(async () => {
-      try {
-        const parsed = (await parseDsl("reportparameters", text)).parameters ?? [];
-        setParametersConfig({ parameters: parsed });
-        setDslStatus("synced");
-        setDslError(null);
-      } catch (e) {
-        setDslStatus("error");
-        setDslError(e instanceof Error ? e.message : String(e));
-      }
-    }, 500);
+    parseTimer.current = setTimeout(() => void readDsl(), 750);
   };
+
+  /** Who is done with wrong code still open is told so, instead of finding out on the dashboard. */
+  const done = async () => { if (!dslOpen || await readDsl()) onClose(); };
 
   const updateParam = (idx: number, updated: ParamMeta) => {
     let next = params.map((p, i) => i === idx ? updated : p);
@@ -198,19 +180,6 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
 
   if (!open) return null;
 
-  // Status indicator — only show DSL parse errors (form mutations are sync now).
-  const statusEl =
-    dslStatus === "error" ? (
-      <span className="flex items-center gap-1 text-[10px] text-error" title={dslError ?? "error"}>
-        <span className="w-1.5 h-1.5 rounded-full bg-error" />
-        {dslError ? dslError.slice(0, 60) : "DSL error"}
-      </span>
-    ) : params.length > 0 ? (
-      <span className="text-[10px] text-base-content/60">
-        {params.length} parameter{params.length !== 1 ? "s" : ""}
-      </span>
-    ) : null;
-
   return (
     <>
       {/* Backdrop */}
@@ -228,7 +197,7 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
           <div className="flex items-center justify-between px-5 py-3.5 border-b border-base-300 shrink-0">
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold text-base-content">Dashboard Filters</span>
-              {statusEl}
+              {params.length > 0 && <span className="text-[10px] text-base-content/60">{params.length} parameter{params.length !== 1 ? "s" : ""}</span>}
             </div>
             <button id="btnCloseFilterConfig" onClick={onClose} className="p-1 rounded-md text-base-content/60 hover:bg-base-200 transition-colors">
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
@@ -264,25 +233,10 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
               </button>
             </div>
 
-            {/* DSL editor — collapsible, same pattern as DslCustomizer */}
+            {/* The same filters as code. */}
             <div className="pt-2 border-t border-base-300/50 space-y-2">
               <div className="flex items-center justify-between">
-                <button
-                  id="btnFilterDslToggle"
-                  onClick={() => setDslOpen((v) => !v)}
-                  className="flex items-center gap-1.5 text-xs text-base-content/60 hover:text-base-content transition-colors"
-                >
-                  {dslOpen
-                    ? <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3.5 h-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
-                    : <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3.5 h-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>}
-                  Customize with DSL (Parameters)
-                  {dslStatus === "error" && (
-                    <span className="flex items-center gap-1 text-[10px] text-error">
-                      <span className="w-1.5 h-1.5 rounded-full bg-error" />
-                      DSL error
-                    </span>
-                  )}
-                </button>
+                <CodeToggle id="btnFilterDslToggle" isOpen={dslOpen} onToggle={() => setDslOpen((v) => !v)} isWrong={dslProblems.length > 0}>Customize with DSL (Parameters)</CodeToggle>
                 {dslOpen && (
                   <button
                     id="btnShowFilterDslExample"
@@ -297,18 +251,12 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
 
               {dslOpen && (
                 <>
-                  <div id="filterDslEditorContainer" className="border border-base-300 rounded-md overflow-hidden">
-                    <CodeMirror
-                      value={dslText}
-                      extensions={FILTER_DSL_EDITOR_INPUT}
-                      onChange={handleDslChange}
-                      height="180px"
-                      theme="dark"
-                      basicSetup={{ lineNumbers: true, foldGutter: false, highlightActiveLine: true }}
-                    />
+                  <div id="filterDslEditorContainer" className="space-y-2">
+                    <CodeEditor id="filterDslEditorInput" problemsId="filterDslProblems" label="Parameters DSL" text={dslText} onChange={handleDslChange}
+                      problems={dslProblems} meanwhile="Until this is right, the filters stay as they were." />
                   </div>
 
-                  {/* Hey AI, Help Me — directly below the editor, same pattern as DslCustomizer */}
+                  {/* Heroicon: sparkles */}
                   <button
                     id="btnAiHelpFilters"
                     onClick={() => setAiOpen(true)}
@@ -326,7 +274,7 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
           <div className="flex items-center justify-end px-5 py-3 border-t border-base-300 shrink-0">
             <button
               id="btnDoneFilters"
-              onClick={onClose}
+              onClick={done}
               className="px-4 py-1.5 rounded-md text-sm font-medium bg-primary text-primary-content hover:bg-primary/90 transition-colors"
             >
               I'm Done

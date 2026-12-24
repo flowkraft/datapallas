@@ -24,7 +24,7 @@ import { cellFormatOf, formatOfCells, hasTotal, type CellFormat } from "./cell-f
 import { titleOfColumn, type ColumnSettingsMap } from "./column-settings";
 import { listsOf, pivotOf, withPivotKey, type PivotDslOptions } from "./dsl-sync/pivot-mapping";
 import { gaugeEnds, type GaugeBand } from "./gauge-scale";
-import { addsUp, currencyOfName, DEFAULT_CURRENCY, formatOfColumn, kindOfName, namesBadNews, namesGoal, namesLimit, numberIn } from "./number-format";
+import { addsUp, currencyOfName, DEFAULT_CURRENCY, formatOfColumn, kindOfName, namesBadNews, namesGoal, namesLimit, NUMBER_FORMATS, numberIn } from "./number-format";
 import { type MapRegion, regionsOf } from "./places";
 import { keptLayout, pivotProblem, repairedLayout, suggestedOrder, type PivotProblem } from "./pivot-layout";
 
@@ -173,7 +173,6 @@ function settleNumber(
   write(config, "field", value, fromData);
 }
 
-const NUMBER_FORMATS = ["number", "currency", "percent", "percent100", "raw"];
 
 /** What is said of the numbers of a column elsewhere: the format a cube gives its measure, the one set in a table. */
 function saidOf(config: Settings, field: string | undefined): CellFormat {

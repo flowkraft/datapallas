@@ -27,6 +27,9 @@ export interface NumberFormat {
   suffix?: string;
 }
 
+/** The names `format` takes. */
+export const NUMBER_FORMATS = ['number', 'currency', 'percent', 'percent100', 'raw'];
+
 /** The currency of money nobody named a currency for. */
 export const DEFAULT_CURRENCY = 'USD';
 

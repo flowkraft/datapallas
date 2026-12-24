@@ -1,10 +1,12 @@
 package com.flowkraft.reporting.dsl.slicer;
 
+import com.flowkraft.reporting.dsl.common.DslCheck;
+import com.flowkraft.reporting.dsl.common.Takes;
+
 import groovy.lang.Closure;
 import groovy.lang.Script;
 
 import java.util.*;
-import java.util.Set;
 
 /**
  * Groovy DSL base class for Slicer configuration.
@@ -46,12 +48,6 @@ public abstract class SlicerOptionsScript extends Script {
 
     static { com.flowkraft.reporting.dsl.common.DSLPrinciplesReadme.iAmImportantReadme(); }
 
-    private static final Set<String> VALID_SORT_VALUES = Set.of("asc", "desc", "count_desc", "none");
-
-    /** The two controls a slicer can be, spelled as a parameter's {@code ui(control: ...)} spells them. */
-    private static final Set<String> VALID_CONTROL_VALUES =
-        Set.of(SlicerOptions.CONTROL_MULTISELECT, SlicerOptions.CONTROL_SELECT);
-
     // ── Single source of truth for parsing slicer DSL ──
     // Both the unnamed `slicer { ... }` and named `slicer('id') { ... }` forms
     // dispatch their closure body to a NamedSlicerDelegate — the ONE class that
@@ -65,6 +61,7 @@ public abstract class SlicerOptionsScript extends Script {
     private final Map<String, Map<String, Object>> namedOptions = new LinkedHashMap<>();
 
     // DSL root — unnamed (default)
+    @Takes(block = NamedSlicerDelegate.class)
     public void slicer(Closure<?> body) {
         NamedSlicerDelegate delegate = new NamedSlicerDelegate();
         body.setDelegate(delegate);
@@ -94,18 +91,13 @@ public abstract class SlicerOptionsScript extends Script {
         namedOptions.put(id, options);
     }
 
-    private static void validateSort(String value) {
-        if (value != null && !VALID_SORT_VALUES.contains(value)) {
-            throw new IllegalArgumentException(
-                "Invalid sort value '" + value + "'. Must be one of: " + VALID_SORT_VALUES);
+    /** A setting that is one of a few words. */
+    private static String oneOf(String keyword, String word) {
+        Set<String> words = DslCheck.wordsOf(NamedSlicerDelegate.class, keyword);
+        if (word != null && !words.contains(word)) {
+            throw new IllegalArgumentException(keyword + " is one of '" + String.join("', '", words) + "', not '" + word + "'.");
         }
-    }
-
-    private static void validateControl(String value) {
-        if (value != null && !VALID_CONTROL_VALUES.contains(value)) {
-            throw new IllegalArgumentException(
-                "Invalid control value '" + value + "'. Must be one of: " + VALID_CONTROL_VALUES);
-        }
+        return word;
     }
 
     /** Return final options map for the unnamed (default) block. */
@@ -134,16 +126,21 @@ public abstract class SlicerOptionsScript extends Script {
         private Boolean showCount;
         private final List<String> defaultValue = new ArrayList<>();
         private String control;
-        private String height;
+        private Object height;
 
+        @Takes(columns = true)
         public void field(String value) { this.field = value; }
         public void label(String value) { this.label = value; }
-        public void sort(String value) { validateSort(value); this.sort = value; }
+        @Takes("'asc' 'desc' 'count_desc' 'none'")
+        public void sort(String value) { this.sort = oneOf("sort", value); }
+        @Takes("1..")
         public void maxValues(int value) { this.maxValues = value; }
         public void showSearch(boolean value) { this.showSearch = value; }
         public void showCount(boolean value) { this.showCount = value; }
-        public void control(String value) { validateControl(value); this.control = value; }
-        public void height(String value) { this.height = value; }
+        /** As a parameter's control is spelled. */
+        @Takes("'" + SlicerOptions.CONTROL_MULTISELECT + "' '" + SlicerOptions.CONTROL_SELECT + "'")
+        public void control(String value) { this.control = oneOf("control", value); }
+        public void height(Object value) { this.height = value; }
 
         public void defaultValue(String... values) {
             if (values != null) defaultValue.addAll(Arrays.asList(values));

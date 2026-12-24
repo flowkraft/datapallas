@@ -81,44 +81,38 @@ package com.flowkraft.reporting.dsl.common;
  *       {@code sb.append} DSL generation. Extend the rule taxonomy here when a
  *       genuinely new pattern is needed.</li>
  *
- *   <li><b>UI ↔ DSL round-trip is contractual.</b> The bidirectional sync
- *       (TypeScript mappers in {@code lib/explore-data/dsl-sync/*-mapping.ts}
- *       + {@link DslController}) MUST stay round-trip-clean for all five UI
- *       widget types: Chart, Tabulator, Pivot, Slicer, Parameters. A
- *       breakage anywhere in this loop must fail loud (test) — never be
- *       papered over with a "backward-compat fallback".
+ *   <li><b>The settings of a widget ARE the Map its DSL reads to.</b> A chart, a table, a pivot and a slicer of
+ *       the Canvas save them as {@code displayConfig.dslConfig}; the panel, the code view and the widget read and
+ *       write that one Map, and nothing translates between them. {@link BlockFormEmitter} writes it as text, the
+ *       {@code *OptionsScript} reads the text back to the same Map, for these four and for the parameters. A
+ *       round trip that loses something must fail loud (test), never be papered over with a "backward-compat
+ *       fallback".
  * <pre>
- *   displayConfig
- *     ─uiToXxxDsl────►  Map (canonical shape — see GOOD examples below)
- *     ─BlockFormEmitter.emit─►  Groovy DSL text (block form)
- *     ─XxxOptionsScript / Helper─►  Map (same canonical shape)
- *     ─xxxDslToUi──►  displayConfig
+ *   displayConfig.dslConfig (Map) ─BlockFormEmitter─► DSL text ─*OptionsScript─► the same Map
  * </pre>
  *   </li>
  *
- *   <li><b>The DSL Map IS the canvas's render input — for all five DSL widgets.</b>
- *       The canvas widget for Chart / Tabulator / Pivot / Slicer / Parameters
- *       MUST render from the Map produced by {@code uiToXxxDsl(displayConfig)}.
- *       The same Map that the publisher consumes (after DSL → parse round-trip)
- *       is the same Map that drives {@code <rb-XXX>} on the canvas. Concretely:
- *       each widget has a single {@code mapToXxxRenderConfig(map, data)} function;
- *       the canvas calls it directly on the {@code uiToXxxDsl} output, the
- *       publisher calls it on the parsed-DSL Map. Both arrows of {@code <rb-XXX>}
- *       consume the same Map.
- *       <p>Consequence: a bug in {@code uiToXxxDsl} is visible in the canvas at
- *       the moment of the UI gesture that triggered it — never deferred to
- *       publish-time. Drift between canvas and published is structurally
- *       impossible.
- * <pre>
- *   displayConfig
- *     ─ uiToXxxDsl ───────►  Map  ───────►  &lt;rb-XXX&gt;        (canvas live render)
- *                              │
- *                              └─► BlockFormEmitter ─► DSL text
- *                                                       │
- *                                                       └─► storage / publish
- *                                                            │
- *                                                            └─► XxxOptionsScript ─► Map ─► &lt;rb-XXX&gt;
- * </pre>
+ *   <li><b>One Map, one component, one picture.</b> The Canvas hands that Map to the very web component the
+ *       published page has ({@code <rb-chart>}, {@code <rb-tabulator>}, {@code <rb-pivot-table>},
+ *       {@code <rb-slicer>}), and what nobody set is worked out in the component, for both. So a mistake is seen
+ *       at the click that makes it, never only after publishing.</li>
+ *
+ *   <li><b>A mistake is told loudly, where it is made, in words a report author knows.</b> {@link DslCheck} reads
+ *       the text without running it and names each mistake with its line, its word and what can stand there: a word
+ *       that does not exist, a value it does not take, an axis that ends before it starts, a column the data does
+ *       not have, a brace that is never closed. {@code POST /api/dsl/{type}/parse} answers them as
+ *       {@code problems}, the code view of the Canvas says them beside the text and keeps the last good widget,
+ *       and publishing is refused with the same words ({@code CanvasExportService}).
+ *       <ul>
+ *         <li>What a keyword takes is said once: by the type of its setter, and by {@link Takes} where the type
+ *             does not say it (a list of words, a column).</li>
+ *         <li>A library's own words are not written by hand: {@code dsl/widget-words.txt} is written from the
+ *             libraries by {@code frend/rb-webcomponents/src/shared/widget-words.test.ts} (WRITE=1) and checked by
+ *             the same test.</li>
+ *         <li>Nothing is said of code that is right: what only a run can tell is left alone.</li>
+ *         <li>A number below zero is written in brackets, {@code min(-10)}: Groovy reads {@code min -10} as
+ *             "min minus 10".</li>
+ *       </ul>
  *   </li>
  * </ol>
  *
@@ -208,7 +202,6 @@ package com.flowkraft.reporting.dsl.common;
  *       label('Country')
  *     }
  *
- * Note: this parser is strict (no methodMissing) — typos throw, by design.
  * </pre>
  *
  * <h3>Parameters (reportParameters)</h3>
@@ -296,17 +289,16 @@ package com.flowkraft.reporting.dsl.common;
  *       level).</li>
  *   <li><b>Different indentation / quoting between code paths.</b> All emitted
  *       DSL uses 2-space indent and single-quoted strings, period.</li>
- *   <li><b>Canvas widget reads {@code displayConfig} directly to compute its
- *       {@code <rb-XXX>} config.</b> Every canvas widget for the five DSL widget
- *       types must route through {@code uiToXxxDsl → Map → mapToXxxRenderConfig}.
- *       No parallel column / options / data-builder logic in the React widget.
- *       Per-widget {@code mapToXxxRenderConfig} is the SAME function the
- *       publisher's parser feeds into. (See Principle 4.)</li>
+ *   <li><b>A picture worked out in the Canvas</b> - columns, options or defaults a React widget adds to what its
+ *       component is given. The published page has only the Map and the component. (See Principle 4.)</li>
+ *   <li><b>A mistake that is swallowed</b> - an unknown word ignored, a wrong value replaced by a default, a
+ *       message without its line. (See Principle 5.)</li>
  * </ul>
  *
  * @see BlockFormEmitter
  * @see BlockFormRules
  * @see DslController
+ * @see DslCheck
  */
 public final class DSLPrinciplesReadme {
     private DSLPrinciplesReadme() {}
@@ -381,34 +373,27 @@ public final class DSLPrinciplesReadme {
         //    Extend the rule taxonomy on BlockFormEmitter when a genuinely
         //    new pattern is needed.
         //
-        // 3. UI ↔ DSL ROUND-TRIP IS CONTRACTUAL. The bidirectional sync (TS
-        //    mappers in lib/explore-data/dsl-sync/*-mapping.ts + DslController)
-        //    MUST stay round-trip-clean for all five UI widget types:
-        //    Chart, Tabulator, Pivot, Slicer, Parameters.
+        // 3. THE SETTINGS OF A WIDGET ARE THE MAP ITS DSL READS TO, saved as
+        //    displayConfig.dslConfig (chart, table, pivot, slicer). The panel, the
+        //    code view and the widget share that one Map; nothing translates
+        //    between them.
         //
-        //        displayConfig
-        //          ─ uiToXxxDsl ──────►  Map (canonical shape)
-        //          ─ BlockFormEmitter ►  Groovy DSL text (block form)
-        //          ─ XxxOptionsScript ►  Map (same canonical shape)
-        //          ─ xxxDslToUi ──────►  displayConfig
+        //        dslConfig (Map) ─ BlockFormEmitter ► DSL text ─ *OptionsScript ► the same Map
         //
-        //    A breakage anywhere in this loop must fail loud (test) — never
-        //    be papered over with a "backward-compat fallback".
+        //    A round trip that loses something must fail loud (test), never be
+        //    papered over with a "backward-compat fallback".
         //
-        // 4. THE DSL MAP IS THE CANVAS'S RENDER INPUT — for all five DSL widgets.
-        //    The canvas widget for Chart / Tabulator / Pivot / Slicer /
-        //    Parameters MUST render from the Map produced by uiToXxxDsl(displayConfig).
-        //    The same Map that the publisher consumes (after DSL→parse round-trip)
-        //    is the same Map that drives <rb-XXX> on the canvas. Concretely: each
-        //    widget has a single mapToXxxRenderConfig(map, data) function; the
-        //    canvas calls it directly on the uiToXxxDsl output; the publisher
-        //    calls it on the parsed-DSL Map. Both arrows of <rb-XXX> consume
-        //    the same Map.
+        // 4. ONE MAP, ONE COMPONENT, ONE PICTURE. The Canvas hands that Map to the
+        //    very web component the published page has; what nobody set is worked
+        //    out in the component, for both.
         //
-        //    Consequence: a bug in uiToXxxDsl is visible in the canvas at the
-        //    moment of the UI gesture that triggered it — never deferred to
-        //    publish-time. Drift between canvas and published is structurally
-        //    impossible.
+        // 5. A MISTAKE IS TOLD LOUDLY, WHERE IT IS MADE, in words a report author
+        //    knows: its line, its word and what can stand there (DslCheck), beside
+        //    the text in the code view, and with the same words when publishing.
+        //    What a keyword takes is said once (its setter, @Takes); a library's
+        //    words are written from the library (dsl/widget-words.txt). Nothing is
+        //    said of code that is right. A number below zero stands in brackets:
+        //    min(-10).
         //
         // ─────────────────────────────────────────────────────────────────────
         // ANTI-PATTERNS TO REFUSE IN CODE REVIEW
@@ -439,9 +424,11 @@ public final class DSLPrinciplesReadme {
         //   • Different indentation / quoting between code paths. All emitted
         //     DSL: 2-space indent, single-quoted strings. Period.
         //
-        //   • Canvas widget reads displayConfig directly to compute its
-        //     <rb-XXX> config. Every canvas widget for the five DSL widget
-        //     types must route through uiToXxxDsl → Map → mapToXxxRenderConfig.
+        //   • A picture worked out in the Canvas: columns, options or defaults a
+        //     React widget adds to what its component is given.
+        //
+        //   • A mistake that is swallowed: an unknown word ignored, a wrong value
+        //     replaced by a default, a message without its line.
         //
         // ─────────────────────────────────────────────────────────────────────
         // intentionally no executable code below — this method is a compile pin

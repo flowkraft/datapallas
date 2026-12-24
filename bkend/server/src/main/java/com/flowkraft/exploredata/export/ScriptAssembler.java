@@ -1,13 +1,15 @@
 package com.flowkraft.exploredata.export;
 
 import com.flowkraft.embed.UserVariables;
+import com.flowkraft.reporting.dsl.common.DslCheck;
+import com.flowkraft.reporting.dsl.common.DslErrors;
 import com.sourcekraft.documentburster.common.reportparameters.DateParameters;
 import com.sourcekraft.documentburster.common.reportparameters.SqlParameterLines;
 
 import com.sourcekraft.documentburster.scripting.Scripting;
 
 import groovy.lang.GroovyShell;
-import org.codehaus.groovy.control.CompilationFailedException;
+import org.codehaus.groovy.control.MultipleCompilationErrorsException;
 
 import java.util.*;
 import java.util.regex.Matcher;
@@ -36,7 +38,7 @@ import java.util.stream.Collectors;
  *       Groovy).</li>
  *   <li>Atomic safety net — the assembled text is parsed (not executed) via
  *       {@code GroovyShell.parse()} before being returned; on
- *       {@link CompilationFailedException} a line-to-widget blame map is
+ *       {@link MultipleCompilationErrorsException} a line-to-widget blame map is
  *       consulted and a {@link CanvasExportException} naming the responsible
  *       widget is thrown.  Nothing is written to disk until the check
  *       passes.</li>
@@ -101,7 +103,6 @@ public class ScriptAssembler {
     );
 
     /** Matches "@ line N" in Groovy compilation error messages. */
-    private static final Pattern ERROR_LINE_PATTERN = Pattern.compile("@ line (\\d+)");
 
     // ── Public record ─────────────────────────────────────────────────────────
 
@@ -336,7 +337,7 @@ public class ScriptAssembler {
                     sb.append("// ─── Widget: ").append(compId)
                       .append(" (type=").append(wtype).append(") — no data source configured ───\n");
                 } else {
-                    refuseLinesThatCannotBeSwitchedOff(compId, origId.isBlank() ? compId : origId, sqlOf,
+                    refuseLinesThatCannotBeSwitchedOff(w, origId.isBlank() ? compId : origId, sqlOf,
                             paramNames, requiredParams);
                     sb.append("// ─── Widget: ").append(compId)
                       .append(" (type=").append(wtype)
@@ -359,7 +360,7 @@ public class ScriptAssembler {
 
         // 5. Pre-write compile check — nothing is written until this passes
         String scriptText = sb.toString();
-        compileCheck(scriptText, blame);
+        compileCheck(scriptText, blame, widgets);
 
         return new AssembledScript(scriptText, blame);
     }
@@ -573,7 +574,7 @@ public class ScriptAssembler {
      * {@link SqlParameterLines#offForm}): a line that uses a builtin is always applied, and so is
      * one whose filters are all required.
      */
-    private static void refuseLinesThatCannotBeSwitchedOff(String compId, String widgetId, String sql,
+    private static void refuseLinesThatCannotBeSwitchedOff(Map<String, Object> widget, String widgetId, String sql,
             List<String> paramNames, Set<String> requiredParams) throws CanvasExportException {
         for (SqlParameterLines.Line line : SqlParameterLines.split(sql, paramNames)) {
             List<String> used = line.used();
@@ -581,7 +582,7 @@ public class ScriptAssembler {
             List<String> optional = used.stream().distinct()
                     .filter(name -> !required(requiredParams, name)).toList();
             if (!optional.isEmpty() && SqlParameterLines.offForm(line.text()) == null)
-                throw new CanvasExportException(cannotSwitchOff(compId, optional, line.text()), widgetId);
+                throw new CanvasExportException(cannotSwitchOff(DashboardFileGenerator.nameOf(widget), optional, line.text()), widgetId);
         }
     }
 
@@ -618,10 +619,10 @@ public class ScriptAssembler {
     }
 
     /** Why a line with a filter that may be empty cannot be saved, in words. */
-    private static String cannotSwitchOff(String compId, List<String> optional, String line) {
+    private static String cannotSwitchOff(String widget, List<String> optional, String line) {
         String names = optional.stream().map(n -> "'" + n + "'").collect(Collectors.joining(" and "));
         boolean one = optional.size() == 1;
-        return "Widget '" + compId + "': the filter " + names + (one ? " is" : " are") + " not required, so "
+        return "The SQL of " + widget + ": the filter " + names + (one ? " is" : " are") + " not required, so "
                 + (one ? "it" : "they") + " may be left empty, and then this line has to be switched off: `"
                 + line.strip() + "`. It cannot be, because it is not one whole condition (a line that opens"
                 + " with WHERE, AND, OR or HAVING and closes every bracket it opens) nor a LIMIT on its own."
@@ -664,27 +665,29 @@ public class ScriptAssembler {
      * Nothing has been written to disk at this point, so the previous export
      * state is preserved intact.
      */
-    private static void compileCheck(String scriptText, Map<Integer, String> blame)
+    private static void compileCheck(String scriptText, Map<Integer, String> blame, List<Map<String, Object>> widgets)
             throws CanvasExportException {
-        try {
-            ClassLoader cl = ScriptAssembler.class.getClassLoader();
-            new GroovyShell(cl, Scripting.dataScriptConfiguration()).parse(scriptText);
-        } catch (CompilationFailedException e) {
-            String errMsg   = e.getMessage();
-            int    errLine  = extractErrorLine(errMsg);
-            String widgetId = errLine > 0 ? blame.get(errLine) : null;
-
-            String blame2 = widgetId != null
-                    ? "Widget '" + widgetId + "' has a Groovy compile error: " + errMsg
-                    : "Script assembly compile error: " + errMsg;
-
-            throw new CanvasExportException(blame2, widgetId);
-        }
+        MultipleCompilationErrorsException refused = refusalOf(scriptText);
+        if (refused == null) return;
+        DslCheck.Problem problem = DslErrors.problemOf(refused, scriptText);
+        String widgetId = blame.get(problem.line());
+        Map<String, Object> widget = widgets.stream().filter(w -> str(w, "id").equals(widgetId)).findFirst().orElse(null);
+        if (widget == null) throw new CanvasExportException("The script of this dashboard does not work: " + problem.message(), widgetId);
+        // In the lines of its author, where their script is wrong by itself.
+        String own = dsField(widget, "script");
+        MultipleCompilationErrorsException refusedAlone = refusalOf(own);
+        if (refusedAlone != null) problem = DslErrors.problemOf(refusedAlone, own);
+        throw new CanvasExportException("The script of " + DashboardFileGenerator.nameOf(widget) + " does not work: "
+                + (refusedAlone == null ? "" : "line " + problem.line() + ": ") + problem.message(), widgetId);
     }
 
-    private static int extractErrorLine(String errorMessage) {
-        if (errorMessage == null) return -1;
-        Matcher m = ERROR_LINE_PATTERN.matcher(errorMessage);
-        return m.find() ? Integer.parseInt(m.group(1)) : -1;
+    /** What the compiler says against a data script, null when it takes it. */
+    private static MultipleCompilationErrorsException refusalOf(String script) {
+        try {
+            new GroovyShell(ScriptAssembler.class.getClassLoader(), Scripting.dataScriptConfiguration()).parse(script);
+            return null;
+        } catch (MultipleCompilationErrorsException e) {
+            return e;
+        }
     }
 }

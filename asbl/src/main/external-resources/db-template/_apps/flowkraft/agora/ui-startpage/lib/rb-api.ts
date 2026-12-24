@@ -114,22 +114,32 @@ export async function serializeDsl(kind: string, options: unknown): Promise<stri
   return String(answer?.dslCode ?? "");
 }
 
+/** One mistake in DSL text: the line it stands in (from 1; 0 for one nobody knows), the word it is about, and what to do about it. */
+export interface CodeProblem { line: number; word: string; message: string }
+
 /**
- * DSL text read back (`POST /api/dsl/{kind}/parse`): `options` for a widget, `parameters` for the
- * report parameters. Rejects with the parser's own words when it refused the text.
+ * DSL text read back (`POST /api/dsl/{kind}/parse`): `options` for a widget, `parameters` for the report parameters, and `problems`, what
+ * is wrong with it: empty for text that is right. `columns`: the names the data of the widget has.
  */
 export async function parseDsl<Options = Record<string, unknown>>(
   kind: string,
   dslCode: string,
-): Promise<{ options?: Options; parameters?: ReportParameter[] }> {
-  const res = await fetch(`${RB_BASE}/dsl/${kind}/parse`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ dslCode }),
-  });
+  { columns }: { columns?: string[] } = {},
+): Promise<{ options?: Options; parameters?: ReportParameter[]; problems: CodeProblem[] }> {
+  const refused = (message: string) => ({ problems: [{ line: 0, word: "", message }] });
+  let res: Response;
+  try {
+    res = await fetch(`${RB_BASE}/dsl/${kind}/parse`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dslCode, columns }),
+    });
+  } catch {
+    return refused("The server does not answer, so this code could not be checked.");
+  }
   const answer = await res.json().catch(() => ({}));
-  if (!res.ok || answer?.error) throw new Error(answer?.error || `HTTP ${res.status}`);
-  return answer;
+  if (res.ok) return { ...answer, problems: answer?.problems ?? [] };
+  return answer?.problems?.length ? { problems: answer.problems } : refused(answer?.message || answer?.error || `This code could not be checked (HTTP ${res.status}).`);
 }
 
 // Module-level singleton: fires once per app load, shared by all callers.
@@ -632,8 +642,9 @@ export interface PublishResult {
   /** Where the published dashboard opens, as the server says; empty when it did not publish. */
   dashboardUrl: string;
   error?: string;
-  /** Widget ID blamed when the Groovy compile check fails (HTTP 422). */
+  /** The widget the server did not publish (HTTP 422), and the half of it that has to be put right. */
   widgetId?: string;
+  at?: "question" | "code";
 }
 
 /**
@@ -652,8 +663,9 @@ export async function saveDashboardToDataPallas(canvasId: string): Promise<Publi
     if (!res.ok || !data?.success) {
       return {
         success: false, reportId, dashboardUrl,
-        error: typeof data?.error === "string" && data.error ? data.error : `Export failed (HTTP ${res.status})`,
-        widgetId: typeof data?.widgetId === "string" ? data.widgetId : undefined,
+        error: data?.message || data?.error || `Export failed (HTTP ${res.status})`,
+        widgetId: data?.widgetId ?? undefined,
+        at: data?.at,
       };
     }
     return { success: true, reportId, dashboardUrl };

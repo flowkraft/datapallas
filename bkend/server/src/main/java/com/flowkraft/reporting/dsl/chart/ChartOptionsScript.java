@@ -1,5 +1,8 @@
 package com.flowkraft.reporting.dsl.chart;
 
+import com.flowkraft.reporting.dsl.common.DslCheck;
+import com.flowkraft.reporting.dsl.common.Takes;
+
 import groovy.lang.Script;
 import groovy.lang.Closure;
 
@@ -84,6 +87,8 @@ public abstract class ChartOptionsScript extends Script {
 	private final Map<String, List<Map<String, Object>>> namedWarnings = new LinkedHashMap<>();
 
 	// DSL root — unnamed (default)
+	@Takes(block = NamedChartDelegate.class, instead = { "title: options { plugins { title { display true; text '…' } } }", "xField: data { labelField '…' }", "yField: data { datasets { dataset { field '…' } } }",
+			"yFields: data { datasets { dataset { field '…' } } }" })
 	public void chart(Closure<?> body) {
 		NamedChartDelegate delegate = new NamedChartDelegate();
 		body.setDelegate(delegate);
@@ -206,9 +211,12 @@ public abstract class ChartOptionsScript extends Script {
 		String seriesField;
 		final List<Map<String, Object>> datasets = new ArrayList<>();
 
+		@Takes(columns = true)
 		public void labelField(String f) { this.labelField = f; }
+		@Takes(columns = true)
 		public void seriesField(String f) { this.seriesField = f; }
 
+		@Takes(block = DatasetsContainer.class)
 		public void datasets(Closure<?> body) {
 			DatasetsContainer dc = new DatasetsContainer();
 			body.setDelegate(dc);
@@ -226,6 +234,7 @@ public abstract class ChartOptionsScript extends Script {
 	private static class DatasetsContainer {
 		private final List<Map<String, Object>> datasets = new ArrayList<>();
 
+		@Takes(block = DatasetDelegate.class, listed = "chart.dataset")
 		public void dataset(Closure<?> body) {
 			Map<String, Object> ds = new LinkedHashMap<>();
 			DatasetDelegate d = new DatasetDelegate(ds);
@@ -251,16 +260,19 @@ public abstract class ChartOptionsScript extends Script {
 		DatasetDelegate(Map<String, Object> map) { this.map = map; }
 
 		// The one DSL-specific property: which reportData column to plot
+		@Takes(columns = true)
 		public void field(String f) { map.put("field", f); }
 
 		// Catch-all: any Chart.js dataset property works automatically
 		public void methodMissing(String name, Object args) {
-			if (args instanceof Object[] && ((Object[]) args).length > 0) {
-				map.put(name, ((Object[]) args)[0]);
-			} else {
-				map.put(name, args);
-			}
+			map.put(name, valueOf(args));
 		}
+	}
+
+	/** What stands after a word: one value, or several as a list ({@code borderDash 6, 4}). */
+	private static Object valueOf(Object args) {
+		Object[] all = (Object[]) args;
+		return all.length == 1 ? all[0] : new ArrayList<>(Arrays.asList(all));
 	}
 
 	/**
@@ -273,21 +285,15 @@ public abstract class ChartOptionsScript extends Script {
 		NestedMapDelegate(Map<String, Object> map) { this.map = map; }
 
 		public Object methodMissing(String name, Object args) {
-			if (args instanceof Object[]) {
-				Object[] arr = (Object[]) args;
-				if (arr.length == 1 && arr[0] instanceof Closure) {
-					Map<String, Object> subMap = new LinkedHashMap<>();
-					Closure<?> c = (Closure<?>) arr[0];
-					NestedMapDelegate sub = new NestedMapDelegate(subMap);
-					c.setDelegate(sub);
-					c.setResolveStrategy(Closure.DELEGATE_FIRST);
-					c.call();
-					map.put(name, subMap);
-				} else if (arr.length > 0) {
-					map.put(name, arr[0]);
-				}
+			Object value = valueOf(args);
+			if (value instanceof Closure<?> body) {
+				Map<String, Object> subMap = new LinkedHashMap<>();
+				body.setDelegate(new NestedMapDelegate(subMap));
+				body.setResolveStrategy(Closure.DELEGATE_FIRST);
+				body.call();
+				map.put(name, subMap);
 			} else {
-				map.put(name, args);
+				map.put(name, value);
 			}
 			return null;
 		}
@@ -311,21 +317,28 @@ public abstract class ChartOptionsScript extends Script {
 		private Map<String, Object> options = new LinkedHashMap<>();
 		private final List<Map<String, Object>> datasets = new ArrayList<>();
 
+		@Takes(listed = "chart.type")
 		public void type(String t) { this.type = t; }
 
 		/** A click on a bar selects what its label stands for, as a pick in a slicer does. */
 		public void clicksFilter(boolean on) { settings.put("clicksFilter", on); }
-		/** One of the named color sets: 'warm', 'cool', 'pastel', 'mono'. */
+		/** One of the named color sets. */
+		@Takes(listed = "chart.palette")
 		public void palette(String id) { settings.put("palette", id); }
 
+		@Takes(listed = "chart.format")
 		public void format(String name) { settings.put("format", name); }
+		@Takes("currency")
 		public void currency(String code) { settings.put("currency", code); }
+		@Takes("0..10")
 		public void decimals(int count) { settings.put("decimals", count); }
 		public void compact(boolean on) { settings.put("compact", on); }
 
 		/** The order along the axis; left out, it is the order of the rows. */
-		public void sort(String order) { oneOf("sort", order, "largest", "smallest", "name"); }
+		@Takes("'largest' 'smallest' 'name'")
+		public void sort(String order) { oneOf("sort", order); }
 		/** How many of them are drawn, the first ones in that order. */
+		@Takes("1..")
 		public void topN(int count) { settings.put("topN", count); }
 		/** Adds the ones after {@code topN} up and draws them as one more, "Other". */
 		public void others(boolean on) { settings.put("others", on); }
@@ -333,12 +346,14 @@ public abstract class ChartOptionsScript extends Script {
 		/** The series stand on each other instead of side by side. */
 		public void stacked(boolean on) { settings.put("stacked", on); }
 		/** {@code stacked 'percent'}: on each other, each as its share of the whole. */
-		public void stacked(String how) { oneOf("stacked", how, "percent"); }
+		@Takes("'percent'")
+		public void stacked(String how) { oneOf("stacked", how); }
 
 		/** Writes the numbers on the chart itself, and the names on the points of a scatter or a bubble chart. */
 		public void valueLabels(boolean on) { settings.put("valueLabels", on); }
 		/** What is written on the slices of a pie and on the steps of a funnel. */
-		public void valueLabels(String what) { oneOf("valueLabels", what, "number", "percent", "both"); }
+		@Takes("'number' 'percent' 'both'")
+		public void valueLabels(String what) { oneOf("valueLabels", what); }
 
 		/** The bar at the end of a waterfall where all its steps end: it is there unless this is false. */
 		public void total(boolean on) { settings.put("total", on); }
@@ -351,15 +366,18 @@ public abstract class ChartOptionsScript extends Script {
 		/** The number to reach, drawn as a line across the chart. */
 		public void goal(Number number) { settings.put("goal", number); }
 		/** The column with the number to reach, one for each label. */
+		@Takes(columns = true)
 		public void goalField(String column) { settings.put("goalField", column); }
 		/** What the goal is called in the legend and in the tooltips. */
 		public void goalLabel(String text) { settings.put("goalLabel", text); }
 
 		/** The column that says how large each bubble of a bubble chart is. */
+		@Takes(columns = true)
 		public void bubbleSizeField(String column) { settings.put("bubbleSizeField", column); }
 
 		/** How the values that name the bars or the series are written, by column: {@code order_ts { dateUnit 'day-of-week' }} is Monday
 		 *  for a 1. */
+		@Takes(listed = "cell", columns = true)
 		public void columnFormats(Closure<?> body) {
 			Map<String, Object> formats = new LinkedHashMap<>();
 			body.setDelegate(new NestedMapDelegate(formats));
@@ -370,14 +388,16 @@ public abstract class ChartOptionsScript extends Script {
 		public void columnFormats(Map<String, Object> formats) { settings.put("columnFormats", formats); }
 
 		/** Keeps a setting that is one of a few words; another word is left out, and said. */
-		private void oneOf(String key, String word, String... words) {
-			if (Arrays.asList(words).contains(word))
+		private void oneOf(String key, String word) {
+			Set<String> words = DslCheck.wordsOf(NamedChartDelegate.class, key);
+			if (words.contains(word))
 				settings.put(key, word);
 			else
 				complaints.add(new String[] { key, key + " '" + word + "' is left out: it is one of '"
 						+ String.join("', '", words) + "'." });
 		}
 
+		@Takes(listed = "chart.options")
 		public void options(Closure<?> body) {
 			NestedMapDelegate d = new NestedMapDelegate(options);
 			body.setDelegate(d);
@@ -386,6 +406,7 @@ public abstract class ChartOptionsScript extends Script {
 		}
 
 		// data block (Chart.js aligned)
+		@Takes(block = DataDelegate.class)
 		public void data(Closure<?> body) {
 			DataDelegate dd = new DataDelegate();
 			body.setDelegate(dd);
@@ -400,11 +421,7 @@ public abstract class ChartOptionsScript extends Script {
 			// Kept exactly where it was kept before - a Chart.js property this DSL has never heard of
 			// is still a Chart.js property. What is new is that the author is told (see the class
 			// javadoc, "Unknown chart-level keys are kept, and said out loud").
-			if (args instanceof Object[] && ((Object[]) args).length > 0) {
-				this.options.put(name, ((Object[]) args)[0]);
-			} else {
-				this.options.put(name, args);
-			}
+			this.options.put(name, valueOf(args));
 			this.complaints.add(new String[] { name, unknownKeyMessage(name) });
 			return null;
 		}

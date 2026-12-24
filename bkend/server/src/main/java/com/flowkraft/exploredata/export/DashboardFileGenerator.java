@@ -103,10 +103,10 @@ public class DashboardFileGenerator {
         return new GeneratedFiles(
             generateTemplate(widgets, !safeParams.isEmpty(), reportId, apiBaseUrl,
                     autoRefreshMinutesOf(dashboardSettings), dashboardPaletteOf(dashboardSettings)),
-            generateChartConfig(byType(widgets, "chart")),
-            generateTabulatorConfig(byType(widgets, "tabulator")),
-            generatePivotConfig(byType(widgets, "pivot")),
-            generateSlicerConfig(byType(widgets, "slicer")),
+            codeOfAll(byType(widgets, "chart")),
+            codeOfAll(byType(widgets, "tabulator")),
+            codeOfAll(byType(widgets, "pivot")),
+            codeOfAll(byType(widgets, "slicer")),
             parametersSpec,
             generateValueConfig(byType(widgets, "value")),
             // A map and a sankey have no DSL of their own, so `clicksFilter` - whether a click selects what it lands on, like a
@@ -524,21 +524,43 @@ public class DashboardFileGenerator {
 
     // ── Chart Config (Groovy DSL) ─────────────────────────────────────────────
 
-    private static String generateChartConfig(List<Map<String, Object>> charts) {
-        if (charts.isEmpty()) return "";
-        return charts.stream().map(w -> {
-            String id = componentId(w);
-            Map<String, Object> cfg = displayConfig(w);
-            // Single source of truth: displayConfig.dslConfig (Map). See
-            // Principle 4 in DSLPrinciplesReadme.java.
-            if (cfg.get("dslConfig") instanceof Map<?, ?>) {
-                return BlockFormEmitter.emitNamed("chart", id, chartAsDrawn(w), BlockFormRules.CHART);
-            }
-            // Empty fallback — widget never opened in canvas, so no Map yet.
-            Map<String, Object> opts = new LinkedHashMap<>();
-            opts.put("type", "bar");
-            return BlockFormEmitter.emitNamed("chart", id, opts, BlockFormRules.CHART);
-        }).collect(Collectors.joining("\n\n"));
+    /** The code of the charts, the tables, the pivots or the slicers of a dashboard, one block for each; "" when it has none. */
+    private static String codeOfAll(List<Map<String, Object>> widgets) {
+        return widgets.stream().map(DashboardFileGenerator::codeOf).filter(code -> !code.isEmpty()).collect(Collectors.joining("\n\n"));
+    }
+
+    /**
+     * The code a chart, a table, a pivot or a slicer is published with, written from its one source of truth, {@code displayConfig.dslConfig}
+     * (Principle 4 in DSLPrinciplesReadme.java); "" for a widget of another type and for a slicer of nothing yet, which have no code.
+     */
+    static String codeOf(Map<String, Object> widget) {
+        String id = componentId(widget);
+        boolean isSaid = displayConfig(widget).get("dslConfig") instanceof Map<?, ?>;
+        return switch (str(widget, "type")) {
+            // A chart that was never opened on the Canvas has no settings yet.
+            case "chart" -> BlockFormEmitter.emitNamed("chart", id, isSaid ? chartAsDrawn(widget) : Map.of("type", "bar"), BlockFormRules.CHART);
+            case "tabulator" -> BlockFormEmitter.emitNamed("tabulator", id, tableAsDrawn(widget), BlockFormRules.TABULATOR);
+            case "pivot" -> BlockFormEmitter.emitNamed("pivotTable", id, pivotAsDrawn(widget), BlockFormRules.PIVOT);
+            case "slicer" -> slicerField(widget).isEmpty() ? ""
+                : BlockFormEmitter.emitNamed("slicer", id, asMap(displayConfig(widget).get("dslConfig")), BlockFormRules.SLICER);
+            default -> "";
+        };
+    }
+
+    /** What a person knows a widget by: its title, else what it is and what it is about ({@code nameOfWidget} in {@code publish-check.ts}). */
+    static String nameOf(Map<String, Object> widget) {
+        String title = tileTitle(widget);
+        String field = strOr(displayConfig(widget), "field", "");
+        if (title.isEmpty() && !field.isEmpty()) title = ReaderNames.of(field);
+        if (!title.isEmpty()) return "\"" + title + "\"";
+        String type = str(widget, "type");
+        String table = visualQueryTable(widget);
+        return "the " + switch (type) {
+            case "tabulator" -> "table";
+            case "iframe" -> "web page";
+            case "text" -> "text block";
+            default -> type;
+        } + (table.isEmpty() || table.equals("your_sql") ? "" : " about " + table);
     }
 
     /** The parts of a date that come round again: the data has a number for each. */
@@ -562,14 +584,6 @@ public class DashboardFileGenerator {
     }
 
     // ── Tabulator Config (Groovy DSL) ─────────────────────────────────────────
-
-    private static String generateTabulatorConfig(List<Map<String, Object>> tabulators) {
-        if (tabulators.isEmpty()) return "";
-        return tabulators.stream().map(w -> {
-            String id = componentId(w);
-            return BlockFormEmitter.emitNamed("tabulator", id, tableAsDrawn(w), BlockFormRules.TABULATOR);
-        }).collect(Collectors.joining("\n\n"));
-    }
 
     // ── What is said of a column ─────────────────────────────────────────────
 
@@ -736,13 +750,6 @@ public class DashboardFileGenerator {
 
     // ── Pivot Config (Groovy DSL) ─────────────────────────────────────────────
 
-    private static String generatePivotConfig(List<Map<String, Object>> pivots) {
-        if (pivots.isEmpty()) return "";
-        return pivots.stream().map(w ->
-            BlockFormEmitter.emitNamed("pivotTable", componentId(w), pivotAsDrawn(w), BlockFormRules.PIVOT)
-        ).collect(Collectors.joining("\n\n"));
-    }
-
     /**
      * The pivot's own DSL (Principle 4 in DSLPrinciplesReadme.java) with what is said of its fields written into it, as in
      * {@link #tableAsDrawn}. A dashboard shows the table alone; {@code fieldList true} lets its readers rearrange it. The
@@ -771,29 +778,6 @@ public class DashboardFileGenerator {
         });
         if (!formats.isEmpty()) out.put("columnFormats", formats);
         if (!titles.isEmpty()) out.put("columnTitles", titles);
-    }
-
-    // ── Slicer Config (Groovy DSL) ───────────────────────────────────────
-
-    private static String generateSlicerConfig(List<Map<String, Object>> slicers) {
-        if (slicers.isEmpty()) return "";
-        return slicers.stream().map(w -> {
-            String id = componentId(w);
-            Map<String, Object> cfg = displayConfig(w);
-            // Single source of truth: displayConfig.dslConfig (Map). See
-            // Principle 4 in DSLPrinciplesReadme.java.
-            Object dslConfig = cfg.get("dslConfig");
-            if (dslConfig instanceof Map<?, ?> map) {
-                @SuppressWarnings("unchecked")
-                Map<String, Object> opts = (Map<String, Object>) map;
-                Object field = opts.get("field");
-                if (!(field instanceof String fs) || fs.isBlank()) {
-                    return "// slicer('" + id + "') — no field configured";
-                }
-                return BlockFormEmitter.emitNamed("slicer", id, opts, BlockFormRules.SLICER);
-            }
-            return "// slicer('" + id + "') — no field configured";
-        }).collect(Collectors.joining("\n\n"));
     }
 
     // ── Value Config (JSON) ──────────────────────────────────────────────────

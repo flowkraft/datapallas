@@ -49,14 +49,18 @@ function ofType(widget: Widget, type: WidgetType): Widget {
   const { w, h } = WIDGET_SIZES[widget.type];
   const { gridPosition } = widget;
   const size = WIDGET_SIZES[type];
+  const { code: _ofTheOther, ...bare } = widget;
   return {
-    ...widget,
+    ...bare,
     type,
     gridPosition: gridPosition.w === w && gridPosition.h === h
       ? { ...gridPosition, ...size, x: Math.min(gridPosition.x, GRID_COLUMNS - size.w) } : gridPosition,
     displayConfig: settingsForType(type, widget.displayConfig, stillFits ? had : withoutColumns(had)),
   };
 }
+
+/** What stood in the code view and was not right yet makes room for what the person does by a click, and can be brought back. */
+const withCodeAside = (widget: Widget): Widget => (widget.code?.draft?.trim() ? { ...widget, code: { kept: widget.code.draft } } : widget);
 
 const unlessSame = <T,>(before: T, now: T): T => (JSON.stringify(before) === JSON.stringify(now) ? before : now);
 
@@ -103,17 +107,18 @@ export function asked(widget: Widget, dataSource: DataSource, tableOf: (ds: Data
     return { widget: widget.type === "slicer" && dataSource.mode === "visual" ? settled(same, null, tableOf(dataSource)) : same, isAnother: false };
   }
   forgetFormer(widget.id);
-  const bare = { ...widget, dataSource, columns: null, shape: null, displayConfig: withoutColumns(widget.displayConfig) };
+  const bare = { ...withCodeAside(widget), dataSource, columns: null, shape: null, displayConfig: withoutColumns(widget.displayConfig) };
   return { widget: settled(bare, null, tableOf(dataSource)), isAnother: true };
 }
 
 /** The widget with the settings as a person changed them: what changed is theirs from now on, the rest follows the data. */
 export function setByPerson(widget: Widget, config: WidgetDisplayConfig, result: QueryResult | null, currency?: string): Widget {
   const own = withPersonsChanges(widget.displayConfig, config);
+  const isInCode = JSON.stringify(widget.displayConfig.dslConfig) !== JSON.stringify(config.dslConfig);
   // Who sets up how something is drawn has chosen what it is drawn as. The rows of a table, before any question is
   // asked of them, are only being looked at.
   const isTypeTheirs = changesOwnSettings(widget.type, widget.displayConfig, config) && isAggregated(visualQueryOf(widget.dataSource)) !== false;
-  return { ...widget, displayConfig: settle(widget.type, isTypeTheirs ? chosen(own, TYPE) : own, factsOf(widget, result), null, currency) };
+  return { ...(isInCode ? withCodeAside(widget) : widget), displayConfig: settle(widget.type, isTypeTheirs ? chosen(own, TYPE) : own, factsOf(widget, result), null, currency) };
 }
 
 /** What a widget had as another type is not kept: of this widget, or of all. */

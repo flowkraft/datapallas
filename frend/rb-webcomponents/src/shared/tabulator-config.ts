@@ -11,6 +11,12 @@ export interface ConfigColumn {
   [setting: string]: unknown;
 }
 
+/** The looks a table can have: the `theme` of its `options`. */
+export const TABLE_THEMES = [
+  'light', 'default', 'simple', 'midnight', 'midnight-site', 'modern', 'site-dark', 'bootstrap3', 'bootstrap4', 'bootstrap5', 'semanticui', 'bulma', 'materialize',
+] as const;
+export type TableTheme = (typeof TABLE_THEMES)[number];
+
 /** A table's config: what is its own, and Tabulator's `options` as they are. */
 export interface TabulatorConfig {
   height?: string | number;
@@ -42,4 +48,11 @@ export function tabulatorSettingsOf(config: TabulatorConfig): Record<string, unk
     ...(config.height === undefined ? {} : { height: config.height }),
     ...(config.columns?.length ? { columns: config.columns.map(tabulatorColumn) } : {}),
   };
+}
+
+/** Settings to write on. Tabulator fills in the objects it is given, and those of the page belong to the page: a canvas saves them. */
+export function ownCopy<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(ownCopy) as T;
+  const isPlain = typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
+  return isPlain ? (Object.fromEntries(Object.entries(value as object).map(([key, one]) => [key, ownCopy(one)])) as T) : value;
 }

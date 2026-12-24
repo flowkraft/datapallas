@@ -38,7 +38,7 @@ export interface ContractControl {
 export interface LeftOut {
   what: string;
   why: string;
-  /** The word of the code view that still does it, where there is one. */
+  /** The word that still does it, where there is one: in the code view of a chart, a table, a pivot and a slicer; for the other types only in the file of a published dashboard, or in the saved canvas. */
   code?: string;
 }
 

@@ -1,0 +1,1085 @@
+# The words of a chart, a table and a pivot that are not setters of a DSL class: a library's own, and the lists of the components.
+# One line each: its place, and what it takes: 'words', text, number, a whole number of a range (0..10), a currency, true/false, a list,
+# a block, a function, or anything. A star stands for any name.
+# Written from the libraries by frend/rb-webcomponents/src/shared/widget-words.test.ts (WRITE=1), never by hand.
+
+cell | block
+cell.compact | true/false
+cell.currency | currency
+cell.dateUnit | 'day' 'day-of-week' 'hour' 'hour-of-day' 'minute' 'month' 'month-of-year' 'quarter' 'quarter-of-year' 'week' 'year'
+cell.decimals | 0..10
+cell.format | 'boolean' 'coordinate' 'country' 'currency' 'date' 'duration' 'email' 'image' 'number' 'percent' 'percent100' 'raw' 'url'
+cell.prefix | text
+cell.suffix | text
+chart.dataset | block
+chart.dataset.angle | number
+chart.dataset.animation | block true/false
+chart.dataset.animations | block
+chart.dataset.backgroundColor | function list text
+chart.dataset.barPercentage | number
+chart.dataset.barThickness | 'flex' number
+chart.dataset.base | function list number
+chart.dataset.borderAlign | 'center' 'inner' function list
+chart.dataset.borderCapStyle | 'butt' 'round' 'square' function list
+chart.dataset.borderColor | function list text
+chart.dataset.borderDash | function list
+chart.dataset.borderDashOffset | function list number
+chart.dataset.borderJoinStyle | 'bevel' 'miter' 'round' function list
+chart.dataset.borderRadius | block function list number
+chart.dataset.borderRadius.bottomLeft | number
+chart.dataset.borderRadius.bottomRight | number
+chart.dataset.borderRadius.innerEnd | number
+chart.dataset.borderRadius.innerStart | number
+chart.dataset.borderRadius.outerEnd | number
+chart.dataset.borderRadius.outerStart | number
+chart.dataset.borderRadius.topLeft | number
+chart.dataset.borderRadius.topRight | number
+chart.dataset.borderSkipped | 'bottom' 'end' 'left' 'middle' 'right' 'start' 'top' function list true/false
+chart.dataset.borderWidth | block function list number
+chart.dataset.borderWidth.bottom | number
+chart.dataset.borderWidth.left | number
+chart.dataset.borderWidth.right | number
+chart.dataset.borderWidth.top | number
+chart.dataset.capBezierPoints | function list true/false
+chart.dataset.categoryPercentage | number
+chart.dataset.circular | function list true/false
+chart.dataset.circumference | number
+chart.dataset.clip | block number true/false
+chart.dataset.clip.bottom | number
+chart.dataset.clip.height | number
+chart.dataset.clip.left | number
+chart.dataset.clip.right | number
+chart.dataset.clip.top | number
+chart.dataset.clip.width | number
+chart.dataset.coef | number
+chart.dataset.cubicInterpolationMode | 'default' 'monotone' function list
+chart.dataset.data | list
+chart.dataset.drawActiveElementsOnTop | function list true/false
+chart.dataset.fill | block function number text true/false
+chart.dataset.fill.above | text
+chart.dataset.fill.below | text
+chart.dataset.fill.target | block number text true/false
+chart.dataset.fill.target.value | number
+chart.dataset.fill.value | number
+chart.dataset.grouped | true/false
+chart.dataset.hidden | true/false
+chart.dataset.hitPadding | function list number
+chart.dataset.hitRadius | function list number
+chart.dataset.hoverBackgroundColor | function list text
+chart.dataset.hoverBorderCapStyle | 'butt' 'round' 'square' function list
+chart.dataset.hoverBorderColor | function list text
+chart.dataset.hoverBorderDash | function list
+chart.dataset.hoverBorderDashOffset | function list number
+chart.dataset.hoverBorderJoinStyle | 'bevel' 'miter' 'round' function list
+chart.dataset.hoverBorderWidth | function list number
+chart.dataset.hoverOffset | function list number
+chart.dataset.hoverRadius | function list number
+chart.dataset.indexAxis | 'x' 'y'
+chart.dataset.inflateAmount | 'auto' function list number
+chart.dataset.itemBackgroundColor | function list text
+chart.dataset.itemBorderColor | function list text
+chart.dataset.itemBorderWidth | function list number
+chart.dataset.itemHitRadius | function list number
+chart.dataset.itemRadius | function list number
+chart.dataset.itemStyle | 'circle' 'cross' 'crossRot' 'dash' 'line' 'rect' 'rectRot' 'rectRounded' 'star' 'triangle' function list
+chart.dataset.label | text
+chart.dataset.lowerBackgroundColor | function list text
+chart.dataset.maxBarThickness | number
+chart.dataset.maxStats | 'max' 'q3' 'whiskerMax'
+chart.dataset.meanBackgroundColor | function list text
+chart.dataset.meanBorderColor | function list text
+chart.dataset.meanBorderWidth | function list number
+chart.dataset.meanRadius | function list number
+chart.dataset.meanStyle | 'circle' 'cross' 'crossRot' 'dash' 'line' 'rect' 'rectRot' 'rectRounded' 'star' 'triangle' function list
+chart.dataset.medianColor | function list text
+chart.dataset.minBarLength | number
+chart.dataset.minStats | 'min' 'q1' 'whiskerMin'
+chart.dataset.normalized | true/false
+chart.dataset.offset | list number
+chart.dataset.order | number
+chart.dataset.outlierBackgroundColor | function list text
+chart.dataset.outlierBorderColor | function list text
+chart.dataset.outlierBorderWidth | function list number
+chart.dataset.outlierHitRadius | function list number
+chart.dataset.outlierRadius | function list number
+chart.dataset.outlierStyle | 'circle' 'cross' 'crossRot' 'dash' 'line' 'rect' 'rectRot' 'rectRounded' 'star' 'triangle' function list
+chart.dataset.parsing | block true/false
+chart.dataset.parsing.* | text
+chart.dataset.pointBackgroundColor | function list text
+chart.dataset.pointBorderColor | function list text
+chart.dataset.pointBorderWidth | function list number
+chart.dataset.pointHitRadius | function list number
+chart.dataset.pointHoverBackgroundColor | function list text
+chart.dataset.pointHoverBorderColor | function list text
+chart.dataset.pointHoverBorderWidth | function list number
+chart.dataset.pointHoverRadius | function list number
+chart.dataset.pointRadius | function list number
+chart.dataset.pointRotation | function list number
+chart.dataset.pointStyle | 'circle' 'cross' 'crossRot' 'dash' 'line' 'rect' 'rectRot' 'rectRounded' 'star' 'triangle' function list true/false
+chart.dataset.quantiles | 'fivenum' 'higher' 'hinges' 'linear' 'lower' 'midpoint' 'nearest' 'quantiles' function number
+chart.dataset.radius | function list number
+chart.dataset.rotation | function list number
+chart.dataset.segment | block function list
+chart.dataset.segment.backgroundColor | function text
+chart.dataset.segment.borderCapStyle | 'butt' 'round' 'square' function
+chart.dataset.segment.borderColor | function text
+chart.dataset.segment.borderDash | function list
+chart.dataset.segment.borderDashOffset | function number
+chart.dataset.segment.borderJoinStyle | 'bevel' 'miter' 'round' function
+chart.dataset.segment.borderWidth | function number
+chart.dataset.selfJoin | function list true/false
+chart.dataset.showLine | true/false
+chart.dataset.spacing | number
+chart.dataset.spanGaps | number true/false
+chart.dataset.stack | text
+chart.dataset.stepped | 'after' 'before' 'middle' function list true/false
+chart.dataset.tension | function list number
+chart.dataset.tooltip | block
+chart.dataset.tooltip.callbacks | block
+chart.dataset.tooltip.callbacks.afterLabel | function
+chart.dataset.tooltip.callbacks.beforeLabel | function
+chart.dataset.tooltip.callbacks.label | function
+chart.dataset.tooltip.callbacks.labelColor | function
+chart.dataset.tooltip.callbacks.labelPointStyle | function
+chart.dataset.tooltip.callbacks.labelTextColor | function
+chart.dataset.transitions | block
+chart.dataset.type | 'bar' 'boxplot' 'bubble' 'line' 'pie' 'polarArea' 'radar' 'scatter'
+chart.dataset.weight | number
+chart.dataset.whiskersMode | 'exact' 'nearest'
+chart.dataset.xAxisID | text
+chart.dataset.yAxisID | text
+chart.format | 'currency' 'number' 'percent' 'percent100' 'raw'
+chart.options | block
+chart.options.animation | block true/false
+chart.options.animations | block
+chart.options.aspectRatio | number
+chart.options.backgroundColor | function list text
+chart.options.bar | block
+chart.options.bar.datasets | block
+chart.options.borderColor | function list text
+chart.options.boxplot | block
+chart.options.boxplot.datasets | block
+chart.options.bubble | block
+chart.options.bubble.datasets | block
+chart.options.circumference | number
+chart.options.clip | block number true/false
+chart.options.clip.bottom | number
+chart.options.clip.height | number
+chart.options.clip.left | number
+chart.options.clip.right | number
+chart.options.clip.top | number
+chart.options.clip.width | number
+chart.options.coef | number
+chart.options.color | function text
+chart.options.cutout | function number text
+chart.options.datasets | block
+chart.options.devicePixelRatio | number
+chart.options.elements | block
+chart.options.elements.arc | block
+chart.options.elements.arc.backgroundColor | function list text
+chart.options.elements.arc.borderAlign | 'center' 'inner' function list
+chart.options.elements.arc.borderColor | function list text
+chart.options.elements.arc.borderDash | function list
+chart.options.elements.arc.borderDashOffset | function list number
+chart.options.elements.arc.borderJoinStyle | 'bevel' 'miter' 'round' function list
+chart.options.elements.arc.borderRadius | block function list number
+chart.options.elements.arc.borderRadius.innerEnd | number
+chart.options.elements.arc.borderRadius.innerStart | number
+chart.options.elements.arc.borderRadius.outerEnd | number
+chart.options.elements.arc.borderRadius.outerStart | number
+chart.options.elements.arc.borderWidth | function list number
+chart.options.elements.arc.circular | function list true/false
+chart.options.elements.arc.hoverBackgroundColor | function list text
+chart.options.elements.arc.hoverBorderColor | function list text
+chart.options.elements.arc.hoverBorderDash | function list
+chart.options.elements.arc.hoverBorderDashOffset | function list number
+chart.options.elements.arc.hoverBorderWidth | function list number
+chart.options.elements.arc.hoverOffset | function list number
+chart.options.elements.arc.offset | function list number
+chart.options.elements.arc.selfJoin | function list true/false
+chart.options.elements.arc.spacing | function list number
+chart.options.elements.bar | block
+chart.options.elements.bar.backgroundColor | function list text
+chart.options.elements.bar.base | function list number
+chart.options.elements.bar.borderColor | function list text
+chart.options.elements.bar.borderRadius | block function list number
+chart.options.elements.bar.borderRadius.bottomLeft | number
+chart.options.elements.bar.borderRadius.bottomRight | number
+chart.options.elements.bar.borderRadius.topLeft | number
+chart.options.elements.bar.borderRadius.topRight | number
+chart.options.elements.bar.borderSkipped | 'bottom' 'end' 'left' 'middle' 'right' 'start' 'top' function list true/false
+chart.options.elements.bar.borderWidth | block function list number
+chart.options.elements.bar.borderWidth.bottom | number
+chart.options.elements.bar.borderWidth.left | number
+chart.options.elements.bar.borderWidth.right | number
+chart.options.elements.bar.borderWidth.top | number
+chart.options.elements.bar.hoverBackgroundColor | function list text
+chart.options.elements.bar.hoverBorderColor | function list text
+chart.options.elements.bar.hoverBorderRadius | block function list number
+chart.options.elements.bar.hoverBorderRadius.bottomLeft | number
+chart.options.elements.bar.hoverBorderRadius.bottomRight | number
+chart.options.elements.bar.hoverBorderRadius.topLeft | number
+chart.options.elements.bar.hoverBorderRadius.topRight | number
+chart.options.elements.bar.hoverBorderWidth | function list number
+chart.options.elements.bar.inflateAmount | 'auto' function list number
+chart.options.elements.boxandwhiskers | block
+chart.options.elements.boxandwhiskers.backgroundColor | function list text
+chart.options.elements.boxandwhiskers.borderColor | function list text
+chart.options.elements.boxandwhiskers.borderWidth | function list number
+chart.options.elements.boxandwhiskers.hitPadding | function list number
+chart.options.elements.boxandwhiskers.hoverBackgroundColor | function list text
+chart.options.elements.boxandwhiskers.hoverBorderColor | function list text
+chart.options.elements.boxandwhiskers.hoverBorderWidth | function list number
+chart.options.elements.boxandwhiskers.itemBackgroundColor | function list text
+chart.options.elements.boxandwhiskers.itemBorderColor | function list text
+chart.options.elements.boxandwhiskers.itemBorderWidth | function list number
+chart.options.elements.boxandwhiskers.itemHitRadius | function list number
+chart.options.elements.boxandwhiskers.itemRadius | function list number
+chart.options.elements.boxandwhiskers.itemStyle | 'circle' 'cross' 'crossRot' 'dash' 'line' 'rect' 'rectRot' 'rectRounded' 'star' 'triangle' function list
+chart.options.elements.boxandwhiskers.lowerBackgroundColor | function list text
+chart.options.elements.boxandwhiskers.meanBackgroundColor | function list text
+chart.options.elements.boxandwhiskers.meanBorderColor | function list text
+chart.options.elements.boxandwhiskers.meanBorderWidth | function list number
+chart.options.elements.boxandwhiskers.meanRadius | function list number
+chart.options.elements.boxandwhiskers.meanStyle | 'circle' 'cross' 'crossRot' 'dash' 'line' 'rect' 'rectRot' 'rectRounded' 'star' 'triangle' function list
+chart.options.elements.boxandwhiskers.medianColor | function list text
+chart.options.elements.boxandwhiskers.outlierBackgroundColor | function list text
+chart.options.elements.boxandwhiskers.outlierBorderColor | function list text
+chart.options.elements.boxandwhiskers.outlierBorderWidth | function list number
+chart.options.elements.boxandwhiskers.outlierHitRadius | function list number
+chart.options.elements.boxandwhiskers.outlierRadius | function list number
+chart.options.elements.boxandwhiskers.outlierStyle | 'circle' 'cross' 'crossRot' 'dash' 'line' 'rect' 'rectRot' 'rectRounded' 'star' 'triangle' function list
+chart.options.elements.line | block
+chart.options.elements.line.backgroundColor | function list text
+chart.options.elements.line.borderCapStyle | 'butt' 'round' 'square' function list
+chart.options.elements.line.borderColor | function list text
+chart.options.elements.line.borderDash | function list
+chart.options.elements.line.borderDashOffset | function list number
+chart.options.elements.line.borderJoinStyle | 'bevel' 'miter' 'round' function list
+chart.options.elements.line.borderWidth | function list number
+chart.options.elements.line.capBezierPoints | function list true/false
+chart.options.elements.line.cubicInterpolationMode | 'default' 'monotone' function list
+chart.options.elements.line.fill | block function list number text true/false
+chart.options.elements.line.fill.above | text
+chart.options.elements.line.fill.below | text
+chart.options.elements.line.fill.target | block number text true/false
+chart.options.elements.line.fill.target.value | number
+chart.options.elements.line.fill.value | number
+chart.options.elements.line.hoverBackgroundColor | function list text
+chart.options.elements.line.hoverBorderCapStyle | 'butt' 'round' 'square' function list
+chart.options.elements.line.hoverBorderColor | function list text
+chart.options.elements.line.hoverBorderDash | function list
+chart.options.elements.line.hoverBorderDashOffset | function list number
+chart.options.elements.line.hoverBorderJoinStyle | 'bevel' 'miter' 'round' function list
+chart.options.elements.line.hoverBorderWidth | function list number
+chart.options.elements.line.segment | block function list
+chart.options.elements.line.segment.backgroundColor | function text
+chart.options.elements.line.segment.borderCapStyle | 'butt' 'round' 'square' function
+chart.options.elements.line.segment.borderColor | function text
+chart.options.elements.line.segment.borderDash | function list
+chart.options.elements.line.segment.borderDashOffset | function number
+chart.options.elements.line.segment.borderJoinStyle | 'bevel' 'miter' 'round' function
+chart.options.elements.line.segment.borderWidth | function number
+chart.options.elements.line.spanGaps | function list number true/false
+chart.options.elements.line.stepped | 'after' 'before' 'middle' function list true/false
+chart.options.elements.line.tension | function list number
+chart.options.elements.point | block
+chart.options.elements.point.backgroundColor | function list text
+chart.options.elements.point.borderColor | function list text
+chart.options.elements.point.borderWidth | function list number
+chart.options.elements.point.drawActiveElementsOnTop | function list true/false
+chart.options.elements.point.hitRadius | function list number
+chart.options.elements.point.hoverBackgroundColor | function list text
+chart.options.elements.point.hoverBorderColor | function list text
+chart.options.elements.point.hoverBorderWidth | function list number
+chart.options.elements.point.hoverRadius | function list number
+chart.options.elements.point.pointStyle | 'circle' 'cross' 'crossRot' 'dash' 'line' 'rect' 'rectRot' 'rectRounded' 'star' 'triangle' function list true/false
+chart.options.elements.point.radius | function list number
+chart.options.elements.point.rotation | function list number
+chart.options.elements.violin | block
+chart.options.elements.violin.backgroundColor | function list text
+chart.options.elements.violin.borderColor | function list text
+chart.options.elements.violin.borderWidth | function list number
+chart.options.elements.violin.hitPadding | function list number
+chart.options.elements.violin.hoverBackgroundColor | function list text
+chart.options.elements.violin.hoverBorderColor | function list text
+chart.options.elements.violin.hoverBorderWidth | function list number
+chart.options.elements.violin.itemBackgroundColor | function list text
+chart.options.elements.violin.itemBorderColor | function list text
+chart.options.elements.violin.itemBorderWidth | function list number
+chart.options.elements.violin.itemHitRadius | function list number
+chart.options.elements.violin.itemRadius | function list number
+chart.options.elements.violin.itemStyle | 'circle' 'cross' 'crossRot' 'dash' 'line' 'rect' 'rectRot' 'rectRounded' 'star' 'triangle' function list
+chart.options.elements.violin.meanBackgroundColor | function list text
+chart.options.elements.violin.meanBorderColor | function list text
+chart.options.elements.violin.meanBorderWidth | function list number
+chart.options.elements.violin.meanRadius | function list number
+chart.options.elements.violin.meanStyle | 'circle' 'cross' 'crossRot' 'dash' 'line' 'rect' 'rectRot' 'rectRounded' 'star' 'triangle' function list
+chart.options.elements.violin.outlierBackgroundColor | function list text
+chart.options.elements.violin.outlierBorderColor | function list text
+chart.options.elements.violin.outlierBorderWidth | function list number
+chart.options.elements.violin.outlierHitRadius | function list number
+chart.options.elements.violin.outlierRadius | function list number
+chart.options.elements.violin.outlierStyle | 'circle' 'cross' 'crossRot' 'dash' 'line' 'rect' 'rectRot' 'rectRounded' 'star' 'triangle' function list
+chart.options.events | list
+chart.options.font | block
+chart.options.font.family | text
+chart.options.font.lineHeight | number text
+chart.options.font.size | number
+chart.options.font.style | 'inherit' 'initial' 'italic' 'normal' 'oblique'
+chart.options.font.weight | 'bold' 'bolder' 'lighter' 'normal' number
+chart.options.hover | block
+chart.options.hover.axis | 'r' 'x' 'xy' 'y'
+chart.options.hover.includeInvisible | true/false
+chart.options.hover.intersect | true/false
+chart.options.hover.mode | 'dataset' 'index' 'nearest' 'point' 'x' 'y'
+chart.options.hoverBackgroundColor | function list text
+chart.options.hoverBorderColor | function list text
+chart.options.indexAxis | 'x' 'y'
+chart.options.interaction | block
+chart.options.interaction.axis | 'r' 'x' 'xy' 'y'
+chart.options.interaction.includeInvisible | true/false
+chart.options.interaction.intersect | true/false
+chart.options.interaction.mode | 'dataset' 'index' 'nearest' 'point' 'x' 'y'
+chart.options.layout | block
+chart.options.layout.autoPadding | true/false
+chart.options.layout.padding | block function number
+chart.options.layout.padding.bottom | number
+chart.options.layout.padding.left | number
+chart.options.layout.padding.right | number
+chart.options.layout.padding.top | number
+chart.options.layout.padding.x | number
+chart.options.layout.padding.y | number
+chart.options.line | block
+chart.options.line.datasets | block
+chart.options.locale | text
+chart.options.maintainAspectRatio | true/false
+chart.options.maxStats | 'max' 'q3' 'whiskerMax'
+chart.options.minStats | 'min' 'q1' 'whiskerMin'
+chart.options.normalized | true/false
+chart.options.offset | list number
+chart.options.onClick | function
+chart.options.onHover | function
+chart.options.onResize | function
+chart.options.parsing | block true/false
+chart.options.parsing.* | text
+chart.options.pie | block
+chart.options.pie.datasets | block
+chart.options.plugins | block
+chart.options.plugins.colors | block
+chart.options.plugins.colors.enabled | true/false
+chart.options.plugins.colors.forceOverride | true/false
+chart.options.plugins.decimation | block
+chart.options.plugins.decimation.algorithm | 'lttb' 'min-max'
+chart.options.plugins.decimation.enabled | true/false
+chart.options.plugins.decimation.samples | number
+chart.options.plugins.decimation.threshold | number
+chart.options.plugins.filler | block
+chart.options.plugins.filler.drawTime | 'beforeDatasetDraw' 'beforeDatasetsDraw' 'beforeDraw'
+chart.options.plugins.filler.propagate | true/false
+chart.options.plugins.legend | block
+chart.options.plugins.legend.align | 'center' 'end' 'start'
+chart.options.plugins.legend.display | true/false
+chart.options.plugins.legend.fullSize | true/false
+chart.options.plugins.legend.labels | block
+chart.options.plugins.legend.labels.borderRadius | number
+chart.options.plugins.legend.labels.boxHeight | number
+chart.options.plugins.legend.labels.boxWidth | number
+chart.options.plugins.legend.labels.color | text
+chart.options.plugins.legend.labels.filter | function
+chart.options.plugins.legend.labels.font | block function
+chart.options.plugins.legend.labels.font.family | function text
+chart.options.plugins.legend.labels.font.lineHeight | function number text
+chart.options.plugins.legend.labels.font.size | function number
+chart.options.plugins.legend.labels.font.style | 'inherit' 'initial' 'italic' 'normal' 'oblique' function
+chart.options.plugins.legend.labels.font.weight | 'bold' 'bolder' 'lighter' 'normal' function number
+chart.options.plugins.legend.labels.generateLabels | function
+chart.options.plugins.legend.labels.padding | number
+chart.options.plugins.legend.labels.pointStyle | 'circle' 'cross' 'crossRot' 'dash' 'line' 'rect' 'rectRot' 'rectRounded' 'star' 'triangle' true/false
+chart.options.plugins.legend.labels.pointStyleWidth | number
+chart.options.plugins.legend.labels.sort | function
+chart.options.plugins.legend.labels.textAlign | 'center' 'left' 'right'
+chart.options.plugins.legend.labels.useBorderRadius | true/false
+chart.options.plugins.legend.labels.usePointStyle | true/false
+chart.options.plugins.legend.maxHeight | number
+chart.options.plugins.legend.maxWidth | number
+chart.options.plugins.legend.onClick | function
+chart.options.plugins.legend.onHover | function
+chart.options.plugins.legend.onLeave | function
+chart.options.plugins.legend.position | 'bottom' 'center' 'chartArea' 'left' 'right' 'top' block
+chart.options.plugins.legend.position.* | number
+chart.options.plugins.legend.reverse | true/false
+chart.options.plugins.legend.rtl | true/false
+chart.options.plugins.legend.textDirection | text
+chart.options.plugins.legend.title | block
+chart.options.plugins.legend.title.color | text
+chart.options.plugins.legend.title.display | true/false
+chart.options.plugins.legend.title.font | block function
+chart.options.plugins.legend.title.font.family | function text
+chart.options.plugins.legend.title.font.lineHeight | function number text
+chart.options.plugins.legend.title.font.size | function number
+chart.options.plugins.legend.title.font.style | 'inherit' 'initial' 'italic' 'normal' 'oblique' function
+chart.options.plugins.legend.title.font.weight | 'bold' 'bolder' 'lighter' 'normal' function number
+chart.options.plugins.legend.title.padding | block number
+chart.options.plugins.legend.title.padding.bottom | number
+chart.options.plugins.legend.title.padding.height | number
+chart.options.plugins.legend.title.padding.left | number
+chart.options.plugins.legend.title.padding.right | number
+chart.options.plugins.legend.title.padding.top | number
+chart.options.plugins.legend.title.padding.width | number
+chart.options.plugins.legend.title.position | 'center' 'end' 'start'
+chart.options.plugins.legend.title.text | text
+chart.options.plugins.subtitle | block
+chart.options.plugins.subtitle.align | 'center' 'end' 'start'
+chart.options.plugins.subtitle.color | text
+chart.options.plugins.subtitle.display | true/false
+chart.options.plugins.subtitle.font | block function
+chart.options.plugins.subtitle.font.family | function text
+chart.options.plugins.subtitle.font.lineHeight | function number text
+chart.options.plugins.subtitle.font.size | function number
+chart.options.plugins.subtitle.font.style | 'inherit' 'initial' 'italic' 'normal' 'oblique' function
+chart.options.plugins.subtitle.font.weight | 'bold' 'bolder' 'lighter' 'normal' function number
+chart.options.plugins.subtitle.fullSize | true/false
+chart.options.plugins.subtitle.padding | block number
+chart.options.plugins.subtitle.padding.bottom | number
+chart.options.plugins.subtitle.padding.top | number
+chart.options.plugins.subtitle.position | 'bottom' 'left' 'right' 'top'
+chart.options.plugins.subtitle.text | list text
+chart.options.plugins.title | block
+chart.options.plugins.title.align | 'center' 'end' 'start'
+chart.options.plugins.title.color | text
+chart.options.plugins.title.display | true/false
+chart.options.plugins.title.font | block function
+chart.options.plugins.title.font.family | function text
+chart.options.plugins.title.font.lineHeight | function number text
+chart.options.plugins.title.font.size | function number
+chart.options.plugins.title.font.style | 'inherit' 'initial' 'italic' 'normal' 'oblique' function
+chart.options.plugins.title.font.weight | 'bold' 'bolder' 'lighter' 'normal' function number
+chart.options.plugins.title.fullSize | true/false
+chart.options.plugins.title.padding | block number
+chart.options.plugins.title.padding.bottom | number
+chart.options.plugins.title.padding.top | number
+chart.options.plugins.title.position | 'bottom' 'left' 'right' 'top'
+chart.options.plugins.title.text | list text
+chart.options.plugins.tooltip | block
+chart.options.plugins.tooltip.animation | block true/false
+chart.options.plugins.tooltip.animations | block true/false
+chart.options.plugins.tooltip.axis | 'r' 'x' 'xy' 'y'
+chart.options.plugins.tooltip.backgroundColor | function text
+chart.options.plugins.tooltip.bodyAlign | 'center' 'left' 'right' function
+chart.options.plugins.tooltip.bodyColor | function text
+chart.options.plugins.tooltip.bodyFont | block function
+chart.options.plugins.tooltip.bodyFont.family | function text
+chart.options.plugins.tooltip.bodyFont.lineHeight | function number text
+chart.options.plugins.tooltip.bodyFont.size | function number
+chart.options.plugins.tooltip.bodyFont.style | 'inherit' 'initial' 'italic' 'normal' 'oblique' function
+chart.options.plugins.tooltip.bodyFont.weight | 'bold' 'bolder' 'lighter' 'normal' function number
+chart.options.plugins.tooltip.bodySpacing | function number
+chart.options.plugins.tooltip.borderColor | function text
+chart.options.plugins.tooltip.borderWidth | function number
+chart.options.plugins.tooltip.boxHeight | function number
+chart.options.plugins.tooltip.boxPadding | number
+chart.options.plugins.tooltip.boxWidth | function number
+chart.options.plugins.tooltip.callbacks | block
+chart.options.plugins.tooltip.callbacks.afterBody | function
+chart.options.plugins.tooltip.callbacks.afterFooter | function
+chart.options.plugins.tooltip.callbacks.afterLabel | function
+chart.options.plugins.tooltip.callbacks.afterTitle | function
+chart.options.plugins.tooltip.callbacks.beforeBody | function
+chart.options.plugins.tooltip.callbacks.beforeFooter | function
+chart.options.plugins.tooltip.callbacks.beforeLabel | function
+chart.options.plugins.tooltip.callbacks.beforeTitle | function
+chart.options.plugins.tooltip.callbacks.footer | function
+chart.options.plugins.tooltip.callbacks.label | function
+chart.options.plugins.tooltip.callbacks.labelColor | function
+chart.options.plugins.tooltip.callbacks.labelPointStyle | function
+chart.options.plugins.tooltip.callbacks.labelTextColor | function
+chart.options.plugins.tooltip.callbacks.title | function
+chart.options.plugins.tooltip.caretPadding | function number
+chart.options.plugins.tooltip.caretSize | function number
+chart.options.plugins.tooltip.cornerRadius | block function number
+chart.options.plugins.tooltip.cornerRadius.bottomLeft | number
+chart.options.plugins.tooltip.cornerRadius.bottomRight | number
+chart.options.plugins.tooltip.cornerRadius.topLeft | number
+chart.options.plugins.tooltip.cornerRadius.topRight | number
+chart.options.plugins.tooltip.displayColors | function true/false
+chart.options.plugins.tooltip.enabled | function true/false
+chart.options.plugins.tooltip.external | function
+chart.options.plugins.tooltip.filter | function
+chart.options.plugins.tooltip.footerAlign | 'center' 'left' 'right' function
+chart.options.plugins.tooltip.footerColor | function text
+chart.options.plugins.tooltip.footerFont | block function
+chart.options.plugins.tooltip.footerFont.family | function text
+chart.options.plugins.tooltip.footerFont.lineHeight | function number text
+chart.options.plugins.tooltip.footerFont.size | function number
+chart.options.plugins.tooltip.footerFont.style | 'inherit' 'initial' 'italic' 'normal' 'oblique' function
+chart.options.plugins.tooltip.footerFont.weight | 'bold' 'bolder' 'lighter' 'normal' function number
+chart.options.plugins.tooltip.footerMarginTop | function number
+chart.options.plugins.tooltip.footerSpacing | function number
+chart.options.plugins.tooltip.includeInvisible | true/false
+chart.options.plugins.tooltip.intersect | true/false
+chart.options.plugins.tooltip.itemSort | function
+chart.options.plugins.tooltip.mode | 'dataset' 'index' 'nearest' 'point' 'x' 'y'
+chart.options.plugins.tooltip.multiKeyBackground | function text
+chart.options.plugins.tooltip.padding | block function number
+chart.options.plugins.tooltip.padding.bottom | number
+chart.options.plugins.tooltip.padding.left | number
+chart.options.plugins.tooltip.padding.right | number
+chart.options.plugins.tooltip.padding.top | number
+chart.options.plugins.tooltip.padding.x | number
+chart.options.plugins.tooltip.padding.y | number
+chart.options.plugins.tooltip.position | 'average' 'nearest' function
+chart.options.plugins.tooltip.rtl | function true/false
+chart.options.plugins.tooltip.textDirection | function text
+chart.options.plugins.tooltip.titleAlign | 'center' 'left' 'right' function
+chart.options.plugins.tooltip.titleColor | function text
+chart.options.plugins.tooltip.titleFont | block function
+chart.options.plugins.tooltip.titleFont.family | function text
+chart.options.plugins.tooltip.titleFont.lineHeight | function number text
+chart.options.plugins.tooltip.titleFont.size | function number
+chart.options.plugins.tooltip.titleFont.style | 'inherit' 'initial' 'italic' 'normal' 'oblique' function
+chart.options.plugins.tooltip.titleFont.weight | 'bold' 'bolder' 'lighter' 'normal' function number
+chart.options.plugins.tooltip.titleMarginBottom | function number
+chart.options.plugins.tooltip.titleSpacing | function number
+chart.options.plugins.tooltip.usePointStyle | function true/false
+chart.options.plugins.tooltip.xAlign | 'center' 'left' 'right' function
+chart.options.plugins.tooltip.yAlign | 'bottom' 'center' 'top' function
+chart.options.polarArea | block
+chart.options.polarArea.datasets | block
+chart.options.quantiles | 'fivenum' 'higher' 'hinges' 'linear' 'lower' 'midpoint' 'nearest' 'quantiles' function number
+chart.options.radar | block
+chart.options.radar.datasets | block
+chart.options.radius | function number text
+chart.options.resizeDelay | number
+chart.options.responsive | true/false
+chart.options.rotation | number
+chart.options.scales | block
+chart.options.scales.* | block
+chart.options.scales.*.adapters | block
+chart.options.scales.*.adapters.date | anything
+chart.options.scales.*.afterBuildTicks | function
+chart.options.scales.*.afterCalculateLabelRotation | function
+chart.options.scales.*.afterDataLimits | function
+chart.options.scales.*.afterFit | function
+chart.options.scales.*.afterSetDimensions | function
+chart.options.scales.*.afterTickToLabelConversion | function
+chart.options.scales.*.afterUpdate | function
+chart.options.scales.*.alignToPixels | true/false
+chart.options.scales.*.angleLines | block
+chart.options.scales.*.angleLines.borderDash | function list
+chart.options.scales.*.angleLines.borderDashOffset | function number
+chart.options.scales.*.angleLines.color | function text
+chart.options.scales.*.angleLines.display | true/false
+chart.options.scales.*.angleLines.lineWidth | function number
+chart.options.scales.*.animate | true/false
+chart.options.scales.*.axis | 'r' 'x' 'y'
+chart.options.scales.*.backgroundColor | text
+chart.options.scales.*.beforeBuildTicks | function
+chart.options.scales.*.beforeCalculateLabelRotation | function
+chart.options.scales.*.beforeDataLimits | function
+chart.options.scales.*.beforeFit | function
+chart.options.scales.*.beforeSetDimensions | function
+chart.options.scales.*.beforeTickToLabelConversion | function
+chart.options.scales.*.beforeUpdate | function
+chart.options.scales.*.beginAtZero | true/false
+chart.options.scales.*.border | block
+chart.options.scales.*.border.color | text
+chart.options.scales.*.border.dash | function list
+chart.options.scales.*.border.dashOffset | function number
+chart.options.scales.*.border.display | true/false
+chart.options.scales.*.border.width | number
+chart.options.scales.*.border.z | number
+chart.options.scales.*.bounds | 'data' 'ticks'
+chart.options.scales.*.clip | true/false
+chart.options.scales.*.display | 'auto' true/false
+chart.options.scales.*.grace | number text
+chart.options.scales.*.grid | block
+chart.options.scales.*.grid.circular | true/false
+chart.options.scales.*.grid.color | function list text
+chart.options.scales.*.grid.display | true/false
+chart.options.scales.*.grid.drawOnChartArea | true/false
+chart.options.scales.*.grid.drawTicks | true/false
+chart.options.scales.*.grid.lineWidth | function list number
+chart.options.scales.*.grid.offset | true/false
+chart.options.scales.*.grid.tickBorderDash | function list
+chart.options.scales.*.grid.tickBorderDashOffset | function number
+chart.options.scales.*.grid.tickColor | function list text
+chart.options.scales.*.grid.tickLength | number
+chart.options.scales.*.grid.tickWidth | number
+chart.options.scales.*.grid.z | number
+chart.options.scales.*.labels | list
+chart.options.scales.*.max | number text
+chart.options.scales.*.min | number text
+chart.options.scales.*.offset | true/false
+chart.options.scales.*.offsetAfterAutoskip | true/false
+chart.options.scales.*.pointLabels | block
+chart.options.scales.*.pointLabels.backdropColor | function text
+chart.options.scales.*.pointLabels.backdropPadding | block function number
+chart.options.scales.*.pointLabels.backdropPadding.bottom | number
+chart.options.scales.*.pointLabels.backdropPadding.height | number
+chart.options.scales.*.pointLabels.backdropPadding.left | number
+chart.options.scales.*.pointLabels.backdropPadding.right | number
+chart.options.scales.*.pointLabels.backdropPadding.top | number
+chart.options.scales.*.pointLabels.backdropPadding.width | number
+chart.options.scales.*.pointLabels.borderRadius | block function number
+chart.options.scales.*.pointLabels.borderRadius.bottomLeft | number
+chart.options.scales.*.pointLabels.borderRadius.bottomRight | number
+chart.options.scales.*.pointLabels.borderRadius.topLeft | number
+chart.options.scales.*.pointLabels.borderRadius.topRight | number
+chart.options.scales.*.pointLabels.callback | function
+chart.options.scales.*.pointLabels.centerPointLabels | true/false
+chart.options.scales.*.pointLabels.color | function text
+chart.options.scales.*.pointLabels.display | 'auto' true/false
+chart.options.scales.*.pointLabels.font | block function
+chart.options.scales.*.pointLabels.font.family | function text
+chart.options.scales.*.pointLabels.font.lineHeight | function number text
+chart.options.scales.*.pointLabels.font.size | function number
+chart.options.scales.*.pointLabels.font.style | 'inherit' 'initial' 'italic' 'normal' 'oblique' function
+chart.options.scales.*.pointLabels.font.weight | 'bold' 'bolder' 'lighter' 'normal' function number
+chart.options.scales.*.pointLabels.padding | function number
+chart.options.scales.*.position | 'bottom' 'center' 'left' 'right' 'top' block
+chart.options.scales.*.position.* | number
+chart.options.scales.*.reverse | true/false
+chart.options.scales.*.stack | text
+chart.options.scales.*.stackWeight | number
+chart.options.scales.*.stacked | 'single' true/false
+chart.options.scales.*.startAngle | number
+chart.options.scales.*.suggestedMax | anything number text
+chart.options.scales.*.suggestedMin | anything number text
+chart.options.scales.*.ticks | block
+chart.options.scales.*.ticks.align | 'center' 'end' 'inner' 'start'
+chart.options.scales.*.ticks.autoSkip | true/false
+chart.options.scales.*.ticks.autoSkipPadding | number
+chart.options.scales.*.ticks.backdropColor | function text
+chart.options.scales.*.ticks.backdropPadding | block number
+chart.options.scales.*.ticks.backdropPadding.bottom | number
+chart.options.scales.*.ticks.backdropPadding.height | number
+chart.options.scales.*.ticks.backdropPadding.left | number
+chart.options.scales.*.ticks.backdropPadding.right | number
+chart.options.scales.*.ticks.backdropPadding.top | number
+chart.options.scales.*.ticks.backdropPadding.width | number
+chart.options.scales.*.ticks.callback | function
+chart.options.scales.*.ticks.color | function list text
+chart.options.scales.*.ticks.count | number
+chart.options.scales.*.ticks.crossAlign | 'center' 'far' 'near'
+chart.options.scales.*.ticks.display | true/false
+chart.options.scales.*.ticks.font | block function
+chart.options.scales.*.ticks.font.family | function text
+chart.options.scales.*.ticks.font.lineHeight | function number text
+chart.options.scales.*.ticks.font.size | function number
+chart.options.scales.*.ticks.font.style | 'inherit' 'initial' 'italic' 'normal' 'oblique' function
+chart.options.scales.*.ticks.font.weight | 'bold' 'bolder' 'lighter' 'normal' function number
+chart.options.scales.*.ticks.format | 
+chart.options.scales.*.ticks.includeBounds | true/false
+chart.options.scales.*.ticks.labelOffset | number
+chart.options.scales.*.ticks.major | block
+chart.options.scales.*.ticks.major.enabled | true/false
+chart.options.scales.*.ticks.maxRotation | number
+chart.options.scales.*.ticks.maxTicksLimit | number
+chart.options.scales.*.ticks.minRotation | number
+chart.options.scales.*.ticks.mirror | true/false
+chart.options.scales.*.ticks.padding | number
+chart.options.scales.*.ticks.precision | number
+chart.options.scales.*.ticks.sampleSize | number
+chart.options.scales.*.ticks.showLabelBackdrop | function true/false
+chart.options.scales.*.ticks.source | 'auto' 'data' 'labels'
+chart.options.scales.*.ticks.stepSize | number
+chart.options.scales.*.ticks.textStrokeColor | function text
+chart.options.scales.*.ticks.textStrokeWidth | function number
+chart.options.scales.*.ticks.z | number
+chart.options.scales.*.time | block
+chart.options.scales.*.time.displayFormats | block
+chart.options.scales.*.time.displayFormats.* | text
+chart.options.scales.*.time.isoWeekday | number true/false
+chart.options.scales.*.time.minUnit | 'day' 'hour' 'millisecond' 'minute' 'month' 'quarter' 'second' 'week' 'year'
+chart.options.scales.*.time.parser | function text
+chart.options.scales.*.time.round | 'day' 'hour' 'millisecond' 'minute' 'month' 'quarter' 'second' 'week' 'year' true/false
+chart.options.scales.*.time.tooltipFormat | text
+chart.options.scales.*.time.unit | 'day' 'hour' 'millisecond' 'minute' 'month' 'quarter' 'second' 'week' 'year' true/false
+chart.options.scales.*.title | block
+chart.options.scales.*.title.align | 'center' 'end' 'start'
+chart.options.scales.*.title.color | text
+chart.options.scales.*.title.display | true/false
+chart.options.scales.*.title.font | block function
+chart.options.scales.*.title.font.family | function text
+chart.options.scales.*.title.font.lineHeight | function number text
+chart.options.scales.*.title.font.size | function number
+chart.options.scales.*.title.font.style | 'inherit' 'initial' 'italic' 'normal' 'oblique' function
+chart.options.scales.*.title.font.weight | 'bold' 'bolder' 'lighter' 'normal' function number
+chart.options.scales.*.title.padding | block number
+chart.options.scales.*.title.padding.bottom | number
+chart.options.scales.*.title.padding.top | number
+chart.options.scales.*.title.padding.y | number
+chart.options.scales.*.title.text | list text
+chart.options.scales.*.type | 'category' 'linear' 'logarithmic' 'radialLinear' 'time' 'timeseries'
+chart.options.scales.*.weight | number
+chart.options.scatter | block
+chart.options.scatter.datasets | block
+chart.options.showLine | true/false
+chart.options.skipNull | true/false
+chart.options.spacing | number
+chart.options.spanGaps | number true/false
+chart.options.startAngle | number
+chart.options.transitions | block
+chart.options.whiskersMode | 'exact' 'nearest'
+chart.palette | 'cool' 'default' 'mono' 'pastel' 'warm'
+chart.type | 'area' 'bar' 'boxplot' 'bubble' 'combo' 'doughnut' 'funnel' 'line' 'pie' 'polarArea' 'radar' 'row' 'scatter' 'waterfall'
+column.compact | true/false
+column.currency | currency
+column.dateUnit | 'day' 'day-of-week' 'hour' 'hour-of-day' 'minute' 'month' 'month-of-year' 'quarter' 'quarter-of-year' 'week' 'year'
+column.decimals | 0..10
+column.format | 'boolean' 'coordinate' 'country' 'currency' 'date' 'duration' 'email' 'image' 'number' 'percent' 'percent100' 'raw' 'url'
+column.highlight | block
+column.highlight.color | 'amber' 'blue' 'green' 'red'
+column.highlight.kind | 'above' 'bars' 'below' 'scale'
+column.highlight.value | number
+column.prefix | text
+column.suffix | text
+column.total | 'avg' 'none' 'sum'
+pivot.aggregation | 'average' 'count' 'countAsFractionOfColumns' 'countAsFractionOfRows' 'countAsFractionOfTotal' 'countUnique' 'first' 'integerSum' 'last' 'listUnique' 'maximum' 'median' 'minimum' 'sampleStandardDeviation' 'sampleVariance' 'sum' 'sumAsFractionOfColumns' 'sumAsFractionOfRows' 'sumAsFractionOfTotal' 'sumOverSum'
+pivot.columnTitle | text
+pivot.excluded | list number text true/false
+pivot.options | block
+pivot.options.derivedAttributes | block
+pivot.options.derivedAttributes.* | anything
+pivot.options.hiddenAttributes | list text
+pivot.options.hiddenFromAggregators | list text
+pivot.options.hiddenFromDragDrop | list text
+pivot.options.menuLimit | number
+pivot.options.sorters | block
+pivot.options.sorters.* | anything
+pivot.options.unusedOrientationCutoff | number
+pivot.order | 'as_in_data' 'key_a_to_z' 'key_z_to_a' 'value_a_to_z' 'value_z_to_a'
+pivot.type | 'areaChart' 'columnHeatmap' 'dotChart' 'doughnutChart' 'groupedBarChart' 'groupedColumnChart' 'heatmap' 'lineChart' 'pieChart' 'rowHeatmap' 'scatterChart' 'stackedBarChart' 'stackedColumnChart' 'table'
+table.column | block
+table.column.accessor | anything
+table.column.accessorClipboard | anything
+table.column.accessorClipboardParams | anything
+table.column.accessorData | anything
+table.column.accessorDataParams | anything
+table.column.accessorDownload | anything
+table.column.accessorDownloadParams | anything
+table.column.accessorHtmlOutput | anything
+table.column.accessorHtmlOutputParams | anything
+table.column.accessorParams | anything
+table.column.accessorPrint | anything
+table.column.accessorPrintParams | anything
+table.column.bottomCalc | 'avg' 'concat' 'count' 'max' 'min' 'sum' 'unique'
+table.column.bottomCalcFormatter | 'adaptable' 'array' 'buttonCross' 'buttonTick' 'color' 'datetime' 'datetimediff' 'handle' 'html' 'image' 'json' 'link' 'lookup' 'money' 'plaintext' 'progress' 'rownum' 'star' 'textarea' 'tickCross' 'toggle' 'traffic'
+table.column.bottomCalcFormatterParams | anything
+table.column.bottomCalcParams | anything
+table.column.cellClick | anything
+table.column.cellContext | anything
+table.column.cellDblClick | anything
+table.column.cellDblTap | anything
+table.column.cellEditCancelled | anything
+table.column.cellEdited | anything
+table.column.cellEditing | anything
+table.column.cellMouseDown | anything
+table.column.cellMouseEnter | anything
+table.column.cellMouseLeave | anything
+table.column.cellMouseMove | anything
+table.column.cellMouseOut | anything
+table.column.cellMouseOver | anything
+table.column.cellMouseUp | anything
+table.column.cellTap | anything
+table.column.cellTapHold | anything
+table.column.clickMenu | anything
+table.column.clickPopup | anything
+table.column.clipboard | anything
+table.column.columns | anything
+table.column.contextMenu | anything
+table.column.contextPopup | anything
+table.column.cssClass | anything
+table.column.dblClickMenu | anything
+table.column.dblClickPopup | anything
+table.column.download | anything
+table.column.editable | anything
+table.column.editableTitle | anything
+table.column.editor | 'adaptable' 'date' 'datetime' 'input' 'list' 'number' 'progress' 'range' 'star' 'textarea' 'tickCross' 'time' true/false
+table.column.editorEmptyValue | anything
+table.column.editorEmptyValueFunc | anything
+table.column.editorParams | anything
+table.column.field | anything
+table.column.formatter | 'adaptable' 'array' 'buttonCross' 'buttonTick' 'color' 'datetime' 'datetimediff' 'handle' 'html' 'image' 'json' 'link' 'lookup' 'money' 'plaintext' 'progress' 'rownum' 'star' 'textarea' 'tickCross' 'toggle' 'traffic'
+table.column.formatterClipboard | anything
+table.column.formatterClipboardParams | anything
+table.column.formatterHtmlOutput | anything
+table.column.formatterHtmlOutputParams | anything
+table.column.formatterParams | anything
+table.column.formatterPrint | anything
+table.column.formatterPrintParams | anything
+table.column.frozen | anything
+table.column.headerClick | anything
+table.column.headerClickMenu | anything
+table.column.headerClickPopup | anything
+table.column.headerContext | anything
+table.column.headerContextMenu | anything
+table.column.headerContextPopup | anything
+table.column.headerDblClick | anything
+table.column.headerDblClickMenu | anything
+table.column.headerDblClickPopup | anything
+table.column.headerDblTap | anything
+table.column.headerFilter | 'adaptable' 'date' 'datetime' 'input' 'list' 'number' 'progress' 'range' 'star' 'textarea' 'tickCross' 'time' true/false
+table.column.headerFilterEmptyCheck | anything
+table.column.headerFilterFunc | anything
+table.column.headerFilterFuncParams | anything
+table.column.headerFilterLiveFilter | anything
+table.column.headerFilterParams | anything
+table.column.headerFilterPlaceholder | anything
+table.column.headerHozAlign | 'center' 'left' 'right'
+table.column.headerMenu | anything
+table.column.headerMenuIcon | anything
+table.column.headerMouseDown | anything
+table.column.headerMouseEnter | anything
+table.column.headerMouseLeave | anything
+table.column.headerMouseMove | anything
+table.column.headerMouseOut | anything
+table.column.headerMouseOver | anything
+table.column.headerMouseUp | anything
+table.column.headerPopup | anything
+table.column.headerPopupIcon | anything
+table.column.headerSort | anything
+table.column.headerSortStartingDir | anything
+table.column.headerSortTristate | anything
+table.column.headerTap | anything
+table.column.headerTapHold | anything
+table.column.headerTooltip | anything
+table.column.headerVertical | anything
+table.column.headerWordWrap | anything
+table.column.hozAlign | 'center' 'left' 'right'
+table.column.htmlOutput | anything
+table.column.maxInitialWidth | anything
+table.column.maxWidth | anything
+table.column.minWidth | anything
+table.column.mutateLink | anything
+table.column.mutator | anything
+table.column.mutatorClipboard | anything
+table.column.mutatorClipboardParams | anything
+table.column.mutatorData | anything
+table.column.mutatorDataParams | anything
+table.column.mutatorEdit | anything
+table.column.mutatorEditParams | anything
+table.column.mutatorImport | anything
+table.column.mutatorImportParams | anything
+table.column.mutatorParams | anything
+table.column.print | anything
+table.column.resizable | anything
+table.column.responsive | anything
+table.column.rowHandle | anything
+table.column.sorter | 'alphanum' 'array' 'boolean' 'date' 'datetime' 'exists' 'number' 'string' 'time'
+table.column.sorterParams | anything
+table.column.titleClipboard | anything
+table.column.titleDownload | anything
+table.column.titleFormatter | 'adaptable' 'array' 'buttonCross' 'buttonTick' 'color' 'datetime' 'datetimediff' 'handle' 'html' 'image' 'json' 'link' 'lookup' 'money' 'plaintext' 'progress' 'rownum' 'star' 'textarea' 'tickCross' 'toggle' 'traffic'
+table.column.titleFormatterParams | anything
+table.column.titleHtmlOutput | anything
+table.column.titlePrint | anything
+table.column.tooltip | anything
+table.column.topCalc | 'avg' 'concat' 'count' 'max' 'min' 'sum' 'unique'
+table.column.topCalcFormatter | 'adaptable' 'array' 'buttonCross' 'buttonTick' 'color' 'datetime' 'datetimediff' 'handle' 'html' 'image' 'json' 'link' 'lookup' 'money' 'plaintext' 'progress' 'rownum' 'star' 'textarea' 'tickCross' 'toggle' 'traffic'
+table.column.topCalcFormatterParams | anything
+table.column.topCalcParams | anything
+table.column.validator | anything
+table.column.variableHeight | anything
+table.column.vertAlign | 'bottom' 'middle' 'top'
+table.column.visible | anything
+table.column.width | anything
+table.column.widthGrow | anything
+table.column.widthShrink | anything
+table.options.addRowPos | anything
+table.options.ajaxConfig | anything
+table.options.ajaxContentType | anything
+table.options.ajaxParams | anything
+table.options.ajaxRequestFunc | anything
+table.options.ajaxRequesting | anything
+table.options.ajaxResponse | anything
+table.options.ajaxURL | anything
+table.options.ajaxURLGenerator | anything
+table.options.autoColumns | anything
+table.options.autoColumnsDefinitions | anything
+table.options.autoResize | anything
+table.options.clipboard | anything
+table.options.clipboardCopyConfig | anything
+table.options.clipboardCopyFormatter | anything
+table.options.clipboardCopyRowRange | anything
+table.options.clipboardCopyStyled | anything
+table.options.clipboardPasteAction | anything
+table.options.clipboardPasteParser | anything
+table.options.columnCalcs | anything
+table.options.columnDefaults | anything
+table.options.columnHeaderSortMulti | anything
+table.options.columnHeaderVertAlign | anything
+table.options.columns | anything
+table.options.data | anything
+table.options.dataLoader | anything
+table.options.dataLoaderError | anything
+table.options.dataLoaderErrorTimeout | anything
+table.options.dataLoaderLoading | anything
+table.options.dataReceiveParams | anything
+table.options.dataSendParams | anything
+table.options.dataTree | anything
+table.options.dataTreeBranchElement | anything
+table.options.dataTreeChildColumnCalcs | anything
+table.options.dataTreeChildField | anything
+table.options.dataTreeChildIndent | anything
+table.options.dataTreeCollapseElement | anything
+table.options.dataTreeElementColumn | anything
+table.options.dataTreeExpandElement | anything
+table.options.dataTreeFilter | anything
+table.options.dataTreeSelectPropagate | anything
+table.options.dataTreeSort | anything
+table.options.dataTreeStartExpanded | anything
+table.options.debugDeprecation | anything
+table.options.debugEventsExternal | anything
+table.options.debugEventsInternal | anything
+table.options.debugInitialization | anything
+table.options.debugInvalidComponentFuncs | anything
+table.options.debugInvalidOptions | anything
+table.options.dependencies | anything
+table.options.downloadConfig | anything
+table.options.downloadEncoder | anything
+table.options.downloadRowRange | anything
+table.options.editTriggerEvent | anything
+table.options.editorEmptyValue | anything
+table.options.editorEmptyValueFunc | anything
+table.options.filterMode | anything
+table.options.footerElement | anything
+table.options.frozenRows | anything
+table.options.frozenRowsField | anything
+table.options.groupBy | anything
+table.options.groupClickMenu | anything
+table.options.groupClickPopup | anything
+table.options.groupClosedShowCalcs | anything
+table.options.groupContextMenu | anything
+table.options.groupContextPopup | anything
+table.options.groupDblClickMenu | anything
+table.options.groupDblClickPopup | anything
+table.options.groupHeader | anything
+table.options.groupHeaderClipboard | anything
+table.options.groupHeaderDownload | anything
+table.options.groupHeaderHtmlOutput | anything
+table.options.groupHeaderPrint | anything
+table.options.groupStartOpen | anything
+table.options.groupToggleElement | anything
+table.options.groupUpdateOnCellEdit | anything
+table.options.groupValues | anything
+table.options.headerFilterLiveFilterDelay | anything
+table.options.headerSortClickElement | anything
+table.options.headerSortElement | anything
+table.options.headerVisible | anything
+table.options.height | anything
+table.options.history | anything
+table.options.htmlOutputConfig | anything
+table.options.importDataValidator | anything
+table.options.importFileValidator | anything
+table.options.importFormat | anything
+table.options.importHeaderTransform | anything
+table.options.importReader | anything
+table.options.importValueTransform | anything
+table.options.index | anything
+table.options.initialFilter | anything
+table.options.initialHeaderFilter | anything
+table.options.initialSort | anything
+table.options.keybindings | anything
+table.options.langs | anything
+table.options.layout | 'fitColumns' 'fitData' 'fitDataFill' 'fitDataStretch' 'fitDataTable'
+table.options.layoutColumnsOnNewData | anything
+table.options.locale | anything
+table.options.maxHeight | anything
+table.options.menuContainer | anything
+table.options.minHeight | anything
+table.options.movableColumns | anything
+table.options.movableRows | anything
+table.options.movableRowsConnectedElements | anything
+table.options.movableRowsConnectedTables | anything
+table.options.movableRowsReceiver | anything
+table.options.movableRowsSender | anything
+table.options.nestedFieldSeparator | anything
+table.options.pagination | anything
+table.options.paginationAddRow | anything
+table.options.paginationButtonCount | anything
+table.options.paginationCounter | anything
+table.options.paginationCounterElement | anything
+table.options.paginationDataReceived | anything
+table.options.paginationDataSent | anything
+table.options.paginationElement | anything
+table.options.paginationInitialPage | anything
+table.options.paginationMode | anything
+table.options.paginationOutOfRange | anything
+table.options.paginationSize | anything
+table.options.paginationSizeSelector | anything
+table.options.persistence | anything
+table.options.persistenceID | anything
+table.options.persistenceMode | anything
+table.options.persistenceReaderFunc | anything
+table.options.persistenceWriterFunc | anything
+table.options.placeholder | anything
+table.options.placeholderHeaderFilter | anything
+table.options.popupContainer | anything
+table.options.printAsHtml | anything
+table.options.printConfig | anything
+table.options.printFooter | anything
+table.options.printFormatter | anything
+table.options.printHeader | anything
+table.options.printRowRange | anything
+table.options.printStyled | anything
+table.options.progressiveLoad | anything
+table.options.progressiveLoadDelay | anything
+table.options.progressiveLoadScrollMargin | anything
+table.options.reactiveData | anything
+table.options.renderHorizontal | anything
+table.options.renderVertical | anything
+table.options.renderVerticalBuffer | anything
+table.options.resizableColumnFit | anything
+table.options.resizableColumnGuide | anything
+table.options.resizableRowGuide | anything
+table.options.resizableRows | anything
+table.options.responsiveLayout | anything
+table.options.responsiveLayoutCollapseFormatter | anything
+table.options.responsiveLayoutCollapseStartOpen | anything
+table.options.responsiveLayoutCollapseUseFormatters | anything
+table.options.rowClickMenu | anything
+table.options.rowClickPopup | anything
+table.options.rowContextMenu | anything
+table.options.rowContextPopup | anything
+table.options.rowDblClickMenu | anything
+table.options.rowDblClickPopup | anything
+table.options.rowFormatter | anything
+table.options.rowFormatterClipboard | anything
+table.options.rowFormatterHtmlOutput | anything
+table.options.rowFormatterPrint | anything
+table.options.rowHeader | anything
+table.options.rowHeight | anything
+table.options.scrollToColumnIfVisible | anything
+table.options.scrollToColumnPosition | anything
+table.options.scrollToRowIfVisible | anything
+table.options.scrollToRowPosition | anything
+table.options.selectableRange | anything
+table.options.selectableRangeAutoFocus | anything
+table.options.selectableRangeClearCells | anything
+table.options.selectableRangeClearCellsValue | anything
+table.options.selectableRangeColumns | anything
+table.options.selectableRangeRows | anything
+table.options.selectableRows | anything
+table.options.selectableRowsCheck | anything
+table.options.selectableRowsPersistence | anything
+table.options.selectableRowsRangeMode | anything
+table.options.selectableRowsRollingSelection | anything
+table.options.sortMode | anything
+table.options.sortOrderReverse | anything
+table.options.spreadsheet | anything
+table.options.spreadsheetColumnDefinition | anything
+table.options.spreadsheetColumns | anything
+table.options.spreadsheetData | anything
+table.options.spreadsheetOutputFull | anything
+table.options.spreadsheetRows | anything
+table.options.spreadsheetSheetTabs | anything
+table.options.spreadsheetSheetTabsElement | anything
+table.options.spreadsheetSheets | anything
+table.options.tabEndNewRow | anything
+table.options.textDirection | anything
+table.options.theme | 'bootstrap3' 'bootstrap4' 'bootstrap5' 'bulma' 'default' 'light' 'materialize' 'midnight' 'midnight-site' 'modern' 'semanticui' 'simple' 'site-dark'
+table.options.tooltipDelay | anything
+table.options.tooltipGenerationMode | anything
+table.options.validationMode | anything

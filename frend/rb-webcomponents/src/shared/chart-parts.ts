@@ -8,6 +8,9 @@
 import { numberFormatOf } from './number-settings.ts';
 import { writeNumber, writeTick } from './number-format.ts';
 
+/** The kinds of chart, by the word `type` names them with. */
+export const CHART_TYPES = ['bar', 'row', 'line', 'area', 'combo', 'pie', 'doughnut', 'polarArea', 'radar', 'scatter', 'bubble', 'boxplot', 'waterfall', 'funnel'] as const;
+
 const SLICES = new Set(['pie', 'doughnut', 'polarArea']);
 /** One series whose elements are the parts of a whole. */
 export const isSlices = (type: string | undefined): boolean => SLICES.has(type ?? '');

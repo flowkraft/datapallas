@@ -1,25 +1,26 @@
 package com.flowkraft.exploredata.export;
 
 /**
- * Thrown by {@link ScriptAssembler} when the assembled Groovy dispatcher
- * script fails the pre-write compile check.
- *
- * {@link #widgetId} carries the ID of the responsible widget (when the error
- * line can be mapped back to a specific widget block) so the UI can highlight
- * exactly which widget caused the problem.
+ * A canvas that is not published as it is: a widget of it would draw nothing, or something else than was asked for, and the message says
+ * which one and why. Nothing was written.
  */
 public class CanvasExportException extends RuntimeException {
 
-    /** Widget ID blamed for the compile error, or {@code null} if unknown. */
+    /** The half of a widget that has to be put right. */
+    public enum At { question, code }
+
+    /** The widget it is about, or {@code null} if unknown. */
     public final String widgetId;
 
+    public final At at;
+
     public CanvasExportException(String message, String widgetId) {
-        super(message);
-        this.widgetId = widgetId;
+        this(message, widgetId, At.question);
     }
 
-    public CanvasExportException(String message) {
+    public CanvasExportException(String message, String widgetId, At at) {
         super(message);
-        this.widgetId = null;
+        this.widgetId = widgetId;
+        this.at = at;
     }
 }

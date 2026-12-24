@@ -747,9 +747,10 @@ The components and their APIs:
   `reportParameters` (`bkend/common/.../common/reportparameters/ReportParametersScript.java`, with `ParameterTypes`,
   `ParameterValidator`, `ReportParametersHelper`); in `bkend/server/.../reporting/dsl/`: `chart`, `tabulator`,
   `pivotTable` (`pivottable/`), `slicer` (named: `slicer('id') {...}`) and `cube` (with `CubeRules`). `dsl/common/`:
-  `BlockFormEmitter` and `BlockFormRules` (options -> DSL text), `DslController` (`/api/dsl/{type}/parse|serialize`)
-  and `DSLPrinciplesReadme.java` (today's DSL rules: one block form, the UI <-> DSL round trip, the DSL map as the
-  canvas widget's render input). `dsl/jsononly/`: seven widgets configured by JSON only (value, detail, gauge,
+  `BlockFormEmitter` and `BlockFormRules` (options -> DSL text), `DslController` (`/api/dsl/{type}/parse|serialize`),
+  `DslCheck` (what is wrong with a text, by line; the words from the setters with `Takes`, a library's own from
+  `src/main/resources/dsl/widget-words.txt`) and `DSLPrinciplesReadme.java` (today's DSL rules: one block form, the DSL
+  map as the settings and the render input of a canvas widget, a mistake told where it is made). `dsl/jsononly/`: seven widgets configured by JSON only (value, detail, gauge,
   progress, sankey, trend, map; its `README.md` says why; the canvas config panels write them, exported as
   `<reportId>-<kind>-config.json`). Shipped files under
   `asbl/src/main/external-resources/db-template/config`: `*-report-parameters-spec.groovy`, `*-chart-config.groovy`,
@@ -757,8 +758,8 @@ The components and their APIs:
   prompts (`bkend/server/.../ai/prompts/`: the `*DslConfigure` classes, `DashboardFromCubeDsl`,
   `GroovyScriptFromCubeDsl`, `SqlFromCubeDsl`, `DashboardBuildStepByStep`), the skills
   (`agora/.skills/datapallas-semantic-layer-cubes`, `olap-data-warehouse-analytics`), the Agora
-  (`AGORA/lib/explore-data/dsl-sync/*.ts`, `AGORA/components/explore-data/config-panels/*Dsl*.tsx`,
-  `AGORA/lib/hooks/use-dsl-config.ts`) and the Angular UI (`frend/reporting/src/app/providers/dsl.service.ts`). Tests:
+  (`AGORA/lib/explore-data/dsl-sync/*.ts`, `AGORA/lib/explore-data/code-view.ts`,
+  `AGORA/components/explore-data/config-panels/DslCustomizer.tsx` and `CodeEditor.tsx`) and the Angular UI (`frend/reporting/src/app/providers/dsl.service.ts`). Tests:
   `bkend/server/src/test/java/com/flowkraft/reporting/dsl/` (`ChartOptionsParserTest`, `ChartDslUnknownKeysTest`,
   `TabulatorOptionsParserTest`, `PivotTableOptionsParserTest`, `SlicerOptionsParserTest`, `CubeOptionsParserTest`,
   `DslFullRoundTripTest`, the helper `CubeDslSamples`), `ReportParametersListDefaultTest` (`bkend/common`); tests that

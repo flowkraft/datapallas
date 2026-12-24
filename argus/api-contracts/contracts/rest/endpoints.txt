@@ -140,7 +140,7 @@ POST /api/cubes/{cubeId}/duplicate | path: cubeId | params: - | body: Map | answ
 POST /api/cubes/{cubeId}/filter-options | path: cubeId | params: - | body: Map | answer: Mono<Map<String, Object>>
 POST /api/cubes/{cubeId}/sql | path: cubeId | params: - | body: Map | answer: Mono<Map<String, Object>>
 POST /api/cubes/{cubeId}/query | path: cubeId | params: - | body: Map? | answer: Mono<Map<String, Object>>
-POST /api/dsl/{type}/parse | path: type | params: - | body: DslParseRequest {connectionId, dslCode} | answer: ResponseEntity<Map<String, Object>>
+POST /api/dsl/{type}/parse | path: type | params: - | body: DslParseRequest {columns, connectionId, dslCode} | answer: ResponseEntity<Map<String, Object>>
 POST /api/dsl/{type}/serialize | path: type | params: - | body: DslSerializeRequest {options} | answer: ResponseEntity<Map<String, Object>>
 POST /api/embed/share-link | path: - | params: - | body: ShareLinkRequest {attributes, expiresInDays, lockedParams, reportId} | answer: ResponseEntity<?>
 POST /api/embed/token | path: - | params: - | body: EmbedTokenRequest {attributes, locale, lockedParams, reportId, ttlSeconds, tz} | answer: ResponseEntity<?>

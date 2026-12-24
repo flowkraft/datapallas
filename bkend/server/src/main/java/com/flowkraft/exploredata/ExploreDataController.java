@@ -2,11 +2,14 @@ package com.flowkraft.exploredata;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowkraft.common.ApiAreas;
+import com.flowkraft.common.ErrorAnswer;
+import com.flowkraft.exploredata.export.CanvasExportException;
 import com.flowkraft.exploredata.export.CanvasExportService;
 import com.flowkraft.iam.limits.LimitsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -14,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -157,6 +161,17 @@ public class ExploreDataController {
     @PostMapping("/{canvasId}/export")
     public ResponseEntity<Map<String, Object>> exportCanvas(@PathVariable String canvasId) throws Exception {
         return ResponseEntity.ok(exportService.export(canvasId));
+    }
+
+    /** The canvas has something to put right first: what is wrong, and the widget to open for it. Nobody's failure, so no 500 and no stack. */
+    @ExceptionHandler(CanvasExportException.class)
+    public ResponseEntity<Map<String, Object>> handleNotPublished(CanvasExportException refused) {
+        log.info("Canvas not published: {}", refused.getMessage());
+        ResponseEntity<Map<String, Object>> answer = ErrorAnswer.of(HttpStatus.UNPROCESSABLE_ENTITY, refused.getMessage());
+        Map<String, Object> said = Objects.requireNonNull(answer.getBody());
+        said.put("widgetId", refused.widgetId);
+        said.put("at", refused.at);
+        return answer;
     }
 
 }

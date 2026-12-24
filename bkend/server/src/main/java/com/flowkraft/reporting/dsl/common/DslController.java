@@ -4,7 +4,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.codehaus.groovy.control.CompilerConfiguration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,17 +21,8 @@ import com.flowkraft.iam.limits.LimitsSandbox;
 import com.flowkraft.iam.limits.LimitsService;
 import com.flowkraft.reporting.services.ReportingService;
 
-import com.flowkraft.reporting.dsl.chart.ChartOptionsScript;
-import com.flowkraft.reporting.dsl.cube.CubeOptionsScript;
-import com.flowkraft.reporting.dsl.slicer.SlicerOptionsScript;
-import com.flowkraft.reporting.dsl.pivottable.PivotTableOptionsScript;
-import com.flowkraft.reporting.dsl.tabulator.TabulatorOptionsScript;
 import com.sourcekraft.documentburster.common.reportparameters.ReportParameter;
 import com.sourcekraft.documentburster.common.reportparameters.ReportParametersHelper;
-
-import groovy.lang.Binding;
-import groovy.lang.GroovyShell;
-import groovy.lang.Script;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -48,12 +38,15 @@ import io.swagger.v3.oas.annotations.tags.Tag;
  *
  * <p>Bidirectional DSL round-trip endpoints for data-canvas widgets.
  *
- *   POST /api/dsl/{type}/parse       body: { dslCode }            → { options }
+ *   POST /api/dsl/{type}/parse       body: { dslCode, columns? }  → { options, problems }, or 400 { error, problems }
  *   POST /api/dsl/{type}/serialize   body: { options }            → { dslCode }
  *
  * {type} ∈ {chart, tabulator, pivot, slicer, cube, reportparameters}
  *
- * Parse bypasses the typed DTOs and returns the raw {@code script.getOptions()}
+ * <p>{@code problems} is what is wrong with the code, by line ({@link DslCheck}): code that runs and says something this DSL does
+ * not know is answered with both, and whoever asked decides. The Canvas takes nothing that has a problem.
+ *
+ * <p>Parse bypasses the typed DTOs and returns the raw {@code script.getOptions()}
  * Map directly. This matches the pattern in ReportingService and avoids three
  * classes of Jackson issues:
  *   - Tabulator DTO round-trip through Jackson can snag internal Groovy refs.
@@ -141,15 +134,15 @@ public class DslController {
                 return ResponseEntity.ok(out);
             }
 
-            Map<String, Object> options = parseToOptionsMap(type, dslCode);
+            WidgetCode.Read read = WidgetCode.read(type, dslCode, body.columns());
+            if (read.options() == null)
+                return refused(read.problems());
             Map<String, Object> out = new LinkedHashMap<>();
-            out.put("options", stripEmpties(options));
+            out.put("options", stripEmpties(read.options()));
+            out.put("problems", read.problems());
             return ResponseEntity.ok(out);
         } catch (Exception e) {
-            log.warn("DSL parse failed for type={} — {}", type, e.getMessage());
-            Map<String, Object> err = new LinkedHashMap<>();
-            err.put("error", e.getMessage());
-            return ResponseEntity.badRequest().body(err);
+            return refused(List.of(DslErrors.problemIn(e, dslCode)));
         }
     }
 
@@ -185,39 +178,12 @@ public class DslController {
         }
     }
 
-    /**
-     * Parse DSL and return the raw options map straight from the Groovy script.
-     * Bypasses the typed DTOs (no Jackson convertValue), so the returned keys
-     * match the DSL keywords exactly — which is what the emitter expects.
-     */
-    private Map<String, Object> parseToOptionsMap(String type, String dslCode) throws Exception {
-        if (dslCode == null || dslCode.trim().isEmpty()) {
-            return new LinkedHashMap<>();
-        }
-        Class<? extends Script> base = scriptBaseFor(type);
-
-        CompilerConfiguration config = new CompilerConfiguration();
-        config.setScriptBaseClass(base.getName());
-
-        // Use the base class's classloader as parent — avoids Spring DevTools
-        // ClassCastException with RestartClassLoader (see TabulatorOptionsParser
-        // comment for the full rationale).
-        GroovyShell shell = new GroovyShell(base.getClassLoader(), new Binding(), config);
-        Script script = shell.parse(dslCode);
-        script.run();
-
-        return invokeGetOptions(script);
-    }
-
-    private static Class<? extends Script> scriptBaseFor(String type) {
-        return switch (type) {
-            case "slicer" -> SlicerOptionsScript.class;
-            case "chart"      -> ChartOptionsScript.class;
-            case "tabulator"  -> TabulatorOptionsScript.class;
-            case "pivot"      -> PivotTableOptionsScript.class;
-            case "cube"       -> CubeOptionsScript.class;
-            default -> throw new IllegalArgumentException("Unknown DSL type: " + type);
-        };
+    /** Code that says nothing, because it cannot be read or run: {@code error} is what is wrong as text, {@code problems} by line. */
+    private static ResponseEntity<Map<String, Object>> refused(List<DslCheck.Problem> problems) {
+        Map<String, Object> err = new LinkedHashMap<>();
+        err.put("error", WidgetCode.said(problems));
+        err.put("problems", problems);
+        return ResponseEntity.badRequest().body(err);
     }
 
     private static String rootKeywordFor(String type) {
@@ -230,17 +196,6 @@ public class DslController {
             case "reportparameters"  -> "reportParameters";
             default -> throw new IllegalArgumentException("Unknown DSL type: " + type);
         };
-    }
-
-    /**
-     * Calls the script's {@code getOptions()} method reflectively. Every DSL
-     * base class we support defines it with the same signature returning the
-     * unnamed-block options map.
-     */
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> invokeGetOptions(Script script) throws Exception {
-        Object res = script.getClass().getMethod("getOptions").invoke(script);
-        return res instanceof Map ? (Map<String, Object>) res : new LinkedHashMap<>();
     }
 
     /**

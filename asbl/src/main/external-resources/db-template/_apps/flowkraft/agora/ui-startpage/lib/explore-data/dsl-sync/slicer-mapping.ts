@@ -24,7 +24,8 @@ export type SlicerDslOptions = {
   showCount?: boolean;
   /** 'multiselect' (the default) or 'select' - a parameter's `control` word. */
   control?: "multiselect" | "select";
-  height?: string;
+  /** Of the list: 200 (pixels) or as CSS writes it. */
+  height?: string | number;
   /** Pre-picked values on load - a parameter's word for the same idea. */
   defaultValue?: string[];
   [k: string]: unknown;

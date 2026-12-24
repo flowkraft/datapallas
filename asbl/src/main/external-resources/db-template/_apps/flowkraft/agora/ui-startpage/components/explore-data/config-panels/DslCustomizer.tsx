@@ -1,148 +1,105 @@
 "use client";
 
-import { useCallback, useState } from "react";
-// lucide-react removed
-import dynamic from "next/dynamic";
-import { EditorView } from "@codemirror/view";
-import type { ColumnSchema } from "@/lib/explore-data/types";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useCanvasStore, type Widget } from "@/lib/stores/canvas-store";
 import { fetchDslExample } from "@/lib/explore-data/ai-prompt-builder";
+import { bringCodeBack, codeText, leaveCode, readCode, settingsInCode, typeCode, writeCode } from "@/lib/explore-data/code-view";
+import { LINK } from "../query-builder/step-parts";
+import { WIDGET_NAMES } from "../widget-names";
+import { CodeEditor, CodeToggle } from "./CodeEditor";
 import { DslHelpDialog } from "./DslHelpDialog";
 import { DslExampleDialog } from "./DslExampleDialog";
 
-// The editor's input is #dslEditorInput, as the Finetune editors' are #sqlEditorInput / #scriptEditorInput.
-const DSL_EDITOR_INPUT = [EditorView.contentAttributes.of({ id: "dslEditorInput" })];
+/** The code views open now: React may take one away and put it back at once. */
+const OPEN = new Set<string>();
 
-const CodeMirror = dynamic(() => import("@uiw/react-codemirror").then((m) => m.default), { ssr: false });
-
-const DSL_TYPES_WITH_AI = ["tabulator", "chart", "pivot", "slicer", "filter-bar"];
-
-const DSL_TYPE_LABELS: Record<string, string> = {
-  tabulator:     "Table",
-  chart:         "Chart",
-  pivot:         "Pivot",
-  "slicer": "Filter",
-  "filter-bar":  "Parameters",
-};
-
-interface DslCustomizerProps {
-  dsl: string;
-  onChange: (dsl: string) => void;
-  componentType: string;
-  columns?: ColumnSchema[];
-  sampleData?: Record<string, unknown>[];
-  /** Optional bidirectional-sync status. When omitted, no dot is rendered. */
-  syncStatus?: "synced" | "syncing" | "error";
-  syncError?: string | null;
-}
-
-export function DslCustomizer({ dsl, onChange, componentType, columns = [], sampleData = [], syncStatus, syncError }: DslCustomizerProps) {
-  const [expanded, setExpanded] = useState(false);
-  const [dslHelpOpen, setDslHelpOpen] = useState(false);
-  const [exampleOpen, setExampleOpen] = useState(false);
+/**
+ * ============================================================================
+ * 📖 LLM / AI ASSISTANTS — READ FIRST
+ *
+ *   bkend/server/src/main/java/com/flowkraft/reporting/dsl/common/
+ *     DSLPrinciplesReadme.java
+ *
+ * Per Principle 4, the code is one of three views into a widget's canonical DSL Map
+ * at displayConfig.dslConfig. The other two: the panel above it, and the widget itself.
+ * ============================================================================
+ *
+ * The settings of a chart, a table, a pivot or a slicer as code. What is typed becomes the settings as soon as it is right (`code-view.ts`).
+ */
+export function DslCustomizer({ widget, sampleData }: { widget: Widget; sampleData: Record<string, unknown>[] }) {
+  const { id, type, code } = widget;
+  const read = useCanvasStore((s) => s.codeReads[id]);
+  const isOpen = useCanvasStore((s) => s.openCodes[id] ?? false);
+  const { openCode } = useCanvasStore.getState();
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isExampleOpen, setIsExampleOpen] = useState(false);
   const [example, setExample] = useState<string | null>(null);
-  const [loadingExample, setLoadingExample] = useState(false);
-  const hasExample = DSL_TYPES_WITH_AI.includes(componentType);
+  const [isLoadingExample, setIsLoadingExample] = useState(false);
 
-  const handleShowExample = useCallback(async () => {
-    if (example !== null) {
-      setExampleOpen(true);
-      return;
+  const draft = code?.draft;
+  const text = codeText(widget);
+  // While the text of other settings is on its way, the one before stays.
+  const lastText = useRef("");
+  useEffect(() => { if (text !== null) lastText.current = text; }, [text]);
+  const settings = JSON.stringify(settingsInCode(widget));
+  useEffect(() => { if (isOpen) void writeCode(id); }, [isOpen, id, text === null, settings]);
+
+  // A canvas opened again holds a text nobody has read; whoever goes away has theirs read at once.
+  useEffect(() => { void readCode(id); }, [id]);
+  useEffect(() => {
+    if (!isOpen) return;
+    OPEN.add(id);
+    return () => { OPEN.delete(id); setTimeout(() => { if (!OPEN.has(id)) void leaveCode(id); }); };
+  }, [isOpen, id]);
+
+  const editor = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (isOpen) editor.current?.scrollIntoView({ block: "nearest" }); }, [isOpen]);
+
+  const showExample = useCallback(async () => {
+    if (example === null) {
+      setIsLoadingExample(true);
+      try {
+        setExample(await fetchDslExample(type) || "// No example available for this DSL type");
+      } catch (err) {
+        setExample(`// Failed to load example: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      setIsLoadingExample(false);
     }
-    setLoadingExample(true);
-    try {
-      const text = await fetchDslExample(componentType);
-      setExample(text || "// No example available for this DSL type");
-    } catch (err) {
-      setExample(`// Failed to load example: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setLoadingExample(false);
-      setExampleOpen(true);
-    }
-  }, [componentType, example]);
+    setIsExampleOpen(true);
+  }, [type, example]);
 
-  // Only surface errors — synced/syncing is background plumbing the user doesn't need to see.
-  const statusDot = syncStatus === "error" ? (
-    <span
-      className="flex items-center gap-1 text-[10px]"
-      title={syncError ?? "DSL parse error"}
-    >
-      <span className="w-1.5 h-1.5 rounded-full bg-error" />
-      <span id="dslSyncError" className="text-error">DSL error</span>
-    </span>
-  ) : null;
-
+  const name = WIDGET_NAMES[type];
+  const problems = (draft?.trim() || draft === undefined) && read ? read.problems : [];
   return (
-    <div className="space-y-2">
+    <div ref={editor} className="space-y-2">
       <div className="flex items-center justify-between">
-        <button
-          id="btnDslToggle"
-          onClick={() => setExpanded((v) => !v)}
-          className="flex items-center gap-1.5 text-xs text-base-content/60 hover:text-base-content transition-colors"
-        >
-          {expanded
-            ? <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3.5 h-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
-            : <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3.5 h-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>}
-          Customize with DSL{DSL_TYPE_LABELS[componentType] ? ` (${DSL_TYPE_LABELS[componentType]})` : ""}
-          {statusDot}
-        </button>
-        {expanded && hasExample && (
-          <button
-            id="btnShowDslExample"
-            onClick={handleShowExample}
-            disabled={loadingExample}
-            className="text-[10px] text-primary hover:underline disabled:opacity-50"
-          >
-            {loadingExample ? "Loading…" : "Show Example"}
+        <CodeToggle id="btnDslToggle" isOpen={isOpen} onToggle={() => openCode(id, !isOpen)} isWrong={!!draft?.trim() && problems.length > 0}>{`Customize with DSL (${name})`}</CodeToggle>
+        {isOpen && (
+          <button id="btnShowDslExample" type="button" onClick={showExample} disabled={isLoadingExample} className="text-[10px] text-primary hover:underline disabled:opacity-50">
+            {isLoadingExample ? "Loading…" : "Show Example"}
           </button>
         )}
       </div>
 
-      {expanded && (
-        <>
-          <div id="dslEditorContainer" className="border border-base-300 rounded-md overflow-hidden">
-            {CodeMirror && (
-              <CodeMirror
-                value={dsl}
-                extensions={DSL_EDITOR_INPUT}
-                onChange={onChange}
-                height="140px"
-                theme="dark"
-                basicSetup={{ lineNumbers: true, foldGutter: false, highlightActiveLine: true }}
-              />
-            )}
-          </div>
-
-          {/* Hey AI, Help Me… button — only for DSL-supported component types */}
-          {DSL_TYPES_WITH_AI.includes(componentType) && (
-            <button
-              id="btnAiHelpDsl"
-              onClick={() => setDslHelpOpen(true)}
-              className="flex items-center gap-1.5 px-2 py-1.5 rounded-md text-xs font-medium border border-base-300 bg-base-100 hover:bg-base-200 text-base-content transition-colors w-full justify-center"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3.5 h-3.5 text-violet-500"><path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 1 2.455 2.456ZM16.5 20.25l-.259 1.035a3.375 3.375 0 0 1-2.455 2.456L12.75 24l1.036-.259a3.375 3.375 0 0 0 2.455-2.456l.259-1.035Z" /></svg>
-              Hey AI, Help Me…
-            </button>
+      {isOpen && (
+        <div id="dslEditorContainer" className="space-y-2">
+          <CodeEditor id="dslEditorInput" problemsId="dslSyncError" label={`${name} DSL`} text={text ?? lastText.current} isReadOnly={text === null}
+            onChange={(typed) => typeCode(id, typed)} onLeave={() => void leaveCode(id)} problems={problems}
+            meanwhile={draft === undefined ? "Put it right here, or in the settings above." : `Until this is right, the ${name.toLowerCase()} stays as it was.`} />
+          {code?.kept !== undefined && (
+            <button id="btnBringBackCode" type="button" className={LINK} onClick={() => bringCodeBack(id)}>Bring back the code you wrote</button>
           )}
-        </>
+          <button id="btnAiHelpDsl" type="button" onClick={() => setIsHelpOpen(true)}
+            className="flex w-full items-center justify-center gap-1.5 rounded-md border border-base-300 bg-base-100 px-2 py-1.5 text-xs font-medium text-base-content transition-colors hover:bg-base-200">
+            {/* Heroicon: sparkles */}
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true" className="w-3.5 h-3.5 text-violet-500"><path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 1 2.455 2.456ZM16.5 20.25l-.259 1.035a3.375 3.375 0 0 1-2.455 2.456L12.75 24l1.036-.259a3.375 3.375 0 0 0 2.455-2.456l.259-1.035Z" /></svg>
+            Hey AI, Help Me…
+          </button>
+        </div>
       )}
 
-      <DslHelpDialog
-        open={dslHelpOpen}
-        onClose={() => setDslHelpOpen(false)}
-        componentType={componentType}
-        currentDsl={dsl}
-        columns={columns}
-        sampleData={sampleData}
-      />
-
-      {hasExample && (
-        <DslExampleDialog
-          open={exampleOpen}
-          onClose={() => setExampleOpen(false)}
-          componentType={componentType}
-          example={example ?? ""}
-        />
-      )}
+      <DslHelpDialog open={isHelpOpen} onClose={() => setIsHelpOpen(false)} componentType={type} currentDsl={text ?? ""} columns={widget.columns ?? []} sampleData={sampleData} />
+      <DslExampleDialog open={isExampleOpen} onClose={() => setIsExampleOpen(false)} componentType={type} example={example ?? ""} />
     </div>
   );
 }

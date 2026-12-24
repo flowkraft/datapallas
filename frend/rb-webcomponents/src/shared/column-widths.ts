@@ -90,9 +90,14 @@ export function areLaidOutByAuthor(definitions: Array<Record<string, unknown>>):
   return definitions.some((d) => d && (d.widthGrow !== undefined || d.widthShrink !== undefined || Array.isArray(d.columns)));
 }
 
-/** The floor of each column of a table whose author set none (`columnDefaults.minWidth`). */
+/** Wide enough for the number of a row, or for its checkbox. */
+const ROW_HEADER_PX = 48;
+
+/** The floor of each column of a table whose author set none (`columnDefaults.minWidth`). A column in front of the rows that shows none of the data (their numbers, a checkbox) is as narrow as that, with nothing to sort by. */
 export function withColumnFloor(options: Record<string, any>): void {
-  options.columnDefaults = { minWidth: COLUMN_FLOOR_PX, ...options.columnDefaults };
+  const { columnDefaults, rowHeader } = options;
+  options.columnDefaults = { minWidth: COLUMN_FLOOR_PX, ...columnDefaults };
+  if (rowHeader && typeof rowHeader === 'object' && !rowHeader.field) options.rowHeader = { width: ROW_HEADER_PX, minWidth: 0, headerSort: false, hozAlign: 'center', ...rowHeader };
 }
 
 /** Write a width into a column definition, as this file's own. */

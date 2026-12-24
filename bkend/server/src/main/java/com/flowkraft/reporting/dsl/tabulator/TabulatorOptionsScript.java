@@ -1,5 +1,7 @@
 package com.flowkraft.reporting.dsl.tabulator;
 
+import com.flowkraft.reporting.dsl.common.Takes;
+
 import groovy.lang.Script;
 import groovy.lang.Closure;
 
@@ -56,6 +58,7 @@ public abstract class TabulatorOptionsScript extends Script {
 	private final Map<String, Map<String, Object>> namedOptions = new LinkedHashMap<>();
 
 	// DSL root — unnamed (default)
+	@Takes(block = NamedTabulatorDelegate.class)
 	public void tabulator(Closure<?> body) {
 		NamedTabulatorDelegate delegate = new NamedTabulatorDelegate();
 		runWith(body, delegate);
@@ -99,10 +102,16 @@ public abstract class TabulatorOptionsScript extends Script {
 	// Inner classes
 	// ═══════════════════════════════════════════════════════════════════════════
 
-	/** One column: its {@code label}, and any Tabulator column setting under its own name. */
+	/** One column: the words of this DSL, and any Tabulator column setting under its own name. */
 	private static class ColumnDelegate {
 		private final Map<String, Object> map;
 		ColumnDelegate(Map<String, Object> map) { this.map = map; }
+
+		/** The column of the data it shows. */
+		@Takes(columns = true)
+		public void field(String name) { map.put("field", name); }
+		/** What it is headed. */
+		public void label(String text) { map.put("label", text); }
 
 		public void methodMissing(String name, Object args) {
 			Object[] arr = (Object[]) args;
@@ -115,6 +124,7 @@ public abstract class TabulatorOptionsScript extends Script {
 		private final List<Map<String, Object>> columns;
 		ColumnsDelegate(List<Map<String, Object>> columns) { this.columns = columns; }
 
+		@Takes(block = ColumnDelegate.class, listed = { "column", "table.column" }, instead = "title: label '…'")
 		public void column(Closure<?> body) {
 			Map<String, Object> column = new LinkedHashMap<>();
 			runWith(body, new ColumnDelegate(column));
@@ -152,13 +162,19 @@ public abstract class TabulatorOptionsScript extends Script {
 		private final Map<String, Object> options = new LinkedHashMap<>();
 		private final List<Map<String, Object>> columns = new ArrayList<>();
 
+		@Takes("text number")
 		public void height(Object height) { this.height = height; }
 		public void clicksFilter(boolean on) { this.clicksFilter = on; }
+		@Takes("currency")
 		public void currency(String code) { this.currency = code; }
 		public void totals(boolean on) { this.totals = on; }
+		@Takes(columns = true, mayBeGone = true)
 		public void hiddenColumns(String... fields) { this.hiddenColumns = List.of(fields); }
+		@Takes(columns = true, mayBeGone = true)
 		public void columnOrder(String... fields) { this.columnOrder = List.of(fields); }
+		@Takes(listed = "table.options")
 		public void options(Closure<?> body) { runWith(body, new NestedMapDelegate(options)); }
+		@Takes(block = ColumnsDelegate.class)
 		public void columns(Closure<?> body) { runWith(body, new ColumnsDelegate(columns)); }
 
 		public Map<String, Object> getOptions() {

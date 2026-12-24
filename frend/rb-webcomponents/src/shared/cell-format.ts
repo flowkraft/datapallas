@@ -4,12 +4,12 @@
  *
  * This file stands in two places, as `number-format.ts` does, and for the same reason: change both.
  */
-import { addsUp, currencyOfName, formatOfColumn, namesCount, numberIn, wordsOf, writeNumber, type NumberFormat } from './number-format.ts';
+import { NUMBER_FORMATS, addsUp, currencyOfName, formatOfColumn, namesCount, numberIn, wordsOf, writeNumber, type NumberFormat } from './number-format.ts';
 
-/**
- * The settings of a column. `format` is one of the numbers' own (`number`, `currency`, `percent`, `percent100`, `raw`) or
- * `date`, `duration`, `coordinate`, `boolean`, `url`, `email`, `image`, `country` (`DE` is Germany).
- */
+/** The names `format` takes for a column: `country` writes `DE` as Germany. */
+export const CELL_FORMATS = [...NUMBER_FORMATS, 'date', 'duration', 'coordinate', 'boolean', 'url', 'email', 'image', 'country'];
+
+/** The settings of a column. */
 export interface CellFormat extends NumberFormat {
   /** How fine a date is written, or which part of it its number stands for. */
   dateUnit?: DateUnit;

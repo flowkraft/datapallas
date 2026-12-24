@@ -61,7 +61,7 @@
   //     showCount false           // default: false
   //     defaultValue 'Germany'    // default: [] (nothing)
   //     control 'multiselect'     // 'multiselect' (default) or 'select'
-  //     height 'auto'             // default: 'auto' (grows, max 300px)
+  //     height 200                // 200, '200px' or 'auto' (default: grows, max 300px)
   //   }
   // ============================================================================
   export let field: string = '';                          // required
@@ -114,7 +114,7 @@
 
   // Computed: effective height style
   $: heightStyle = height === 'auto' || height === undefined ? 'max-height: 300px'
-    : `height: ${typeof height === 'number' ? `${height}px` : height}`;
+    : `height: ${Number.isNaN(Number(height)) ? height : `${height}px`}`;
 
   // Read attributes from host element (web component mode)
   onMount(async () => {
@@ -415,6 +415,7 @@
   }
   .slicer-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     padding: 8px 10px;
@@ -425,15 +426,19 @@
     font-weight: 600;
     font-size: 12px;
     color: inherit;
-    flex: 1;
+    flex: 1 1 auto;
   }
+  /* Beside the label where there is room, else under it. */
   .slicer-search {
     font-size: 11px;
     border: 1px solid var(--rb-border, color-mix(in srgb, currentColor 22%, transparent));
     border-radius: 4px;
     padding: 3px 6px;
     outline: none;
-    width: 100px;
+    flex: 1 1 70px;
+    min-width: 0;
+    max-width: 160px;
+    box-sizing: border-box;
     background: transparent;
     color: inherit;
   }

@@ -17,7 +17,7 @@ const MORE: ContractControl[] = [
 ];
 const ONE_COLUMN: LeftOut = { what: "Which column", why: "There is one, and nothing to choose.", code: "field" };
 const LEFT_OUT: LeftOut[] = [
-  { what: "The colors of the ranges", why: "Red, yellow and green are read without a legend. Others are for the code view.", code: "bands { color }" },
+  { what: "The colors of the ranges", why: "Red, yellow and green are read without a legend. Others are for the published file.", code: "bands { color }" },
   { what: "A mark for the goal", why: "That is a Progress, one click away under \"Visualize as\"." },
 ];
 const TOTAL = { table: "dash_demo.orders", summarize: [{ aggregation: "sum", field: "total_amount" }] };

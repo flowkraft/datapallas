@@ -14,7 +14,7 @@ import { asDayOrMoment } from "@/lib/explore-data/filter-values";
 import { askedInClicks, type Side } from "@/lib/explore-data/question-sides";
 import { rowLimitOf } from "@/lib/explore-data/sql-builder";
 import { howToRead } from "@/lib/explore-data/widget-request";
-import { getConnectionType } from "@/lib/rb-api";
+import { getConnectionType, type CodeProblem } from "@/lib/rb-api";
 
 // --- Types ---
 
@@ -235,7 +235,19 @@ export interface Widget {
   /** What the SQL or the script of a person asks, where clicks would get the same answer (`askedInClicks`): written with `columns`, and what
    *  makes the widget look like the one of that question. The published dashboard reads it too. */
   asks?: VisualQuery;
+  /** What the code view of the widget holds that its settings do not say (`code-view.ts`). */
+  code?: WidgetCode;
 }
+
+export interface WidgetCode {
+  /** What was typed and is not right yet: saved with the canvas, and published by nobody. */
+  draft?: string;
+  /** What the person wrote before they changed a setting by a click: one click brings it back. */
+  kept?: string;
+}
+
+/** A text of the code view that was read, and what is wrong with it. `settings`: those it stands for, as JSON, once they are the widget's. */
+export interface CodeRead { text: string; problems: CodeProblem[]; settings?: string }
 
 /** Runtime cache of the latest QueryResult for each widget. Populated by
  *  useWidgetData after it executes the widget's query; read by ConfigPanel
@@ -356,6 +368,9 @@ export interface CanvasState {
   openSides: Record<string, Side | undefined>;
   /** The last run of a text that is not the widget's question yet (`question-run.ts`). */
   trials: Record<string, Trial | undefined>;
+  /** The last text of each code view that was read (`code-view.ts`), and which widgets show theirs. */
+  codeReads: Record<string, CodeRead | undefined>;
+  openCodes: Record<string, boolean | undefined>;
   editMode: boolean;
   /** True while the settings of the filter bar are open. */
   filterSettingsOpen: boolean;
@@ -390,6 +405,8 @@ const DEFAULT_STATE: CanvasState = {
   openColumn: null,
   openSides: {},
   trials: {},
+  codeReads: {},
+  openCodes: {},
   editMode: true,
   filterSettingsOpen: false,
   exportedReportCode: null,
@@ -469,6 +486,10 @@ interface CanvasActions {
   /** Shows a side of a widget's question in the Data tab. A look changes nothing of the question. */
   openSide: (widgetId: string, side: Side) => void;
   setTrial: (widgetId: string, trial: Trial | null) => void;
+  /** Shows or hides the code view of a widget, under its settings. */
+  openCode: (widgetId: string, isOpen: boolean) => void;
+  setCodeRead: (widgetId: string, read: CodeRead) => void;
+  setWidgetCode: (widgetId: string, code: WidgetCode | undefined) => void;
   setEditMode: (editMode: boolean) => void;
   setFilterSettingsOpen: (open: boolean) => void;
   updateLayout: (layouts: { i: string; x: number; y: number; w: number; h: number }[]) => void;
@@ -854,6 +875,18 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
   openSide: (widgetId, side) => set({ openSides: { ...get().openSides, [widgetId]: side }, isPanelOpen: true, panelTab: "data" }),
 
   setTrial: (widgetId, trial) => set({ trials: { ...get().trials, [widgetId]: trial ?? undefined } }),
+
+  openCode: (widgetId, isOpen) =>
+    set({ openCodes: { ...get().openCodes, [widgetId]: isOpen }, ...(isOpen ? { isPanelOpen: true, panelTab: "display", openColumn: null } : {}) }),
+
+  setCodeRead: (widgetId, read) => set({ codeReads: { ...get().codeReads, [widgetId]: read } }),
+
+  setWidgetCode: (widgetId, code) => set({
+    widgets: withWidget(get(), widgetId, ({ code: _, ...bare }) => {
+      const said = Object.entries(code ?? {}).filter(([, text]) => text !== undefined);
+      return said.length > 0 ? { ...bare, code: Object.fromEntries(said) } : bare;
+    }),
+  }),
 
   setEditMode: (editMode) => set({ editMode, ...(editMode ? {} : { filterSettingsOpen: false }) }),
 

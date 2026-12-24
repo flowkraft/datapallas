@@ -186,7 +186,8 @@ public final class BlockFormEmitter {
                     if (i > 0) args.append(", ");
                     args.append(emitScalar(list.get(i)));
                 }
-                sb.append(pad).append(key).append(" ").append(args).append("\n");
+                boolean startsBelowZero = list.get(0) instanceof Number && args.charAt(0) == '-';
+                sb.append(pad).append(key).append(startsBelowZero ? "(" + args + ")" : " " + args).append("\n");
                 return;
             }
 
@@ -196,7 +197,13 @@ public final class BlockFormEmitter {
         }
 
         // Scalar → command-chain (no parens) for Groovy-idiomatic flow.
-        sb.append(pad).append(key).append(" ").append(emitScalar(value)).append("\n");
+        sb.append(pad).append(key).append(emitAfterWord(value)).append("\n");
+    }
+
+    /** A value after its word: {@code topN 10}, and in brackets a number below zero, as {@code min -10} is {@code min} less 10. */
+    private static String emitAfterWord(Object value) {
+        String scalar = emitScalar(value);
+        return value instanceof Number && scalar.startsWith("-") ? "(" + scalar + ")" : " " + scalar;
     }
 
     /** Whether a line of a block can start with it. A block keyed by the columns of the data has names of any kind. */
@@ -261,11 +268,10 @@ public final class BlockFormEmitter {
                     Map<?, ?> choice = (Map<?, ?>) it;
                     Object v = choice.get("value");
                     Object label = choice.get("label");
-                    sb.append(pad(indent + 1)).append(rule.choiceName()).append(" ").append(emitScalar(v));
-                    if (label != null && !String.valueOf(label).equals(String.valueOf(v))) {
-                        sb.append(", ").append(emitScalar(label));
-                    }
-                    sb.append("\n");
+                    boolean hasLabel = label != null && !String.valueOf(label).equals(String.valueOf(v));
+                    String all = emitScalar(v) + (hasLabel ? ", " + emitScalar(label) : "");
+                    sb.append(pad(indent + 1)).append(rule.choiceName())
+                      .append(v instanceof Number && all.startsWith("-") ? "(" + all + ")" : " " + all).append("\n");
                 }
                 sb.append(pad).append("}\n");
                 return;
@@ -274,7 +280,7 @@ public final class BlockFormEmitter {
             sb.append(pad).append(key).append("(").append(emitNamedArgValue(list)).append(")\n");
             return;
         }
-        sb.append(pad).append(key).append(" ").append(emitScalar(value)).append("\n");
+        sb.append(pad).append(key).append(emitAfterWord(value)).append("\n");
     }
 
     /** The {@code x} of a {@code {name: x}} map (a reference to another item), else null. */

@@ -86,4 +86,11 @@ describe('table columns as wide as what they hold', () => {
     withColumnFloor(own);
     assert.deepEqual(own.columnDefaults, { minWidth: 40, headerSort: false });
   });
+
+  test('the numbers of the rows stand in a narrow column of their own; one that shows data is as wide as any', () => {
+    const rowHeader = (said: object) => { const options: Record<string, any> = { rowHeader: said }; withColumnFloor(options); return options.rowHeader; };
+    assert.deepEqual(rowHeader({ formatter: 'rownum' }), { width: 48, minWidth: 0, headerSort: false, hozAlign: 'center', formatter: 'rownum' });
+    assert.equal(rowHeader({ formatter: 'rownum', width: 30 }).width, 30);
+    assert.deepEqual(rowHeader({ field: 'id' }), { field: 'id' });
+  });
 });

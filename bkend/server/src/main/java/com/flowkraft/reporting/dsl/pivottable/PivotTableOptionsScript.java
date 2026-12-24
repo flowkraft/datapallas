@@ -1,5 +1,7 @@
 package com.flowkraft.reporting.dsl.pivottable;
 
+import com.flowkraft.reporting.dsl.common.Takes;
+
 import groovy.lang.Script;
 import groovy.lang.Closure;
 
@@ -67,6 +69,7 @@ public abstract class PivotTableOptionsScript extends Script {
 	private final Map<String, Map<String, Object>> namedOptions = new LinkedHashMap<>();
 
 	// DSL root — unnamed (default)
+	@Takes(block = NamedPivotTableDelegate.class)
 	public void pivotTable(Closure<?> body) {
 		NamedPivotTableDelegate delegate = new NamedPivotTableDelegate();
 		runWith(body, delegate);
@@ -169,25 +172,37 @@ public abstract class PivotTableOptionsScript extends Script {
 		private String table = null;
 		private final Map<String, Object> options = new LinkedHashMap<>();
 
+		@Takes(columns = true)
 		public void rows(String... fields) { rows.addAll(Arrays.asList(fields)); }
+		@Takes(columns = true)
 		public void cols(String... fields) { cols.addAll(Arrays.asList(fields)); }
+		@Takes(columns = true)
 		public void values(String... fields) { values.addAll(Arrays.asList(fields)); }
+		@Takes(listed = "pivot.aggregation")
 		public void aggregation(String word) { this.aggregation = word; }
+		@Takes(listed = "pivot.type")
 		public void type(String word) { this.type = word; }
+		@Takes(listed = "pivot.order")
 		public void rowOrder(String order) { this.rowOrder = order; }
+		@Takes(listed = "pivot.order")
 		public void colOrder(String order) { this.colOrder = order; }
 		public void rowTotals(boolean show) { this.rowTotals = show; }
 		public void colTotals(boolean show) { this.colTotals = show; }
 		public void subtotals(boolean show) { this.subtotals = show; }
 		public void fieldList(boolean show) { this.fieldList = show; }
+		@Takes(listed = "pivot.columnTitle", columns = true)
 		public void columnTitles(Closure<?> body) { runWith(body, new NestedMapDelegate(columnTitles)); }
 		public void columnTitles(Map<String, Object> titles) { columnTitles.putAll(titles); }
+		@Takes(listed = "cell", columns = true)
 		public void columnFormats(Closure<?> body) { runWith(body, new NestedMapDelegate(columnFormats)); }
 		public void columnFormats(Map<String, Object> formats) { columnFormats.putAll(formats); }
+		@Takes("currency")
 		public void currency(String code) { this.currency = code; }
+		@Takes(listed = "pivot.excluded", columns = true)
 		public void exclude(Closure<?> body) { runWith(body, new ExcludeDelegate(exclude)); }
 		public void exclude(Map<String, List<String>> values) { exclude.putAll(values); }
 		public void table(String name) { this.table = name; }
+		@Takes(listed = "pivot.options")
 		public void options(Closure<?> body) { runWith(body, new NestedMapDelegate(options)); }
 
 		public Map<String, Object> getOptions() {
