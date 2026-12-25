@@ -34,6 +34,7 @@ import {
   type BrowserContext,
   type Download,
   expect,
+  type FrameLocator,
   type Locator,
   type Page,
   type Route,
@@ -95,6 +96,7 @@ import {
   visualizeAs,
   waitForAnswer,
   waitForWidgetData,
+  writeOwnHtml,
   writeSqlQuery,
 } from '../../helpers/explore-data-test-helper';
 import {
@@ -9202,6 +9204,769 @@ test('(canvas mechanics) M122 A widget in the hand: a new one is in sight, the o
     expect(await end(), 'it does not grow without end').toBeLessThan(long + shown.height);
     await page.mouse.up();
     await expect.poll(async () => (await places())[0].y, { message: 'the table is below the others', timeout: 5_000 }).toBeGreaterThan(0);
+  });
+});
+
+// ── Linked tables: the columns of the tables a table is linked with ───────────
+
+const lByKey = (rows: Array<Record<string, string>>, key: string) => new Map(rows.map((r) => [r[key], r]));
+const lOrders = lByKey(pOrders, 'order_id');
+const lCustomers = lByKey(frozenRows('customers'), 'customer_id');
+const lProducts = lByKey(cProducts, 'product_id');
+const lLines = frozenRows('order_lines');
+const lTickets = frozenRows('support_tickets');
+/** The segment of the customer of an order, or of a customer. */
+const lSegment = (r: Record<string, string>): string => lCustomers.get(r.customer_id)!.segment;
+const lAmount = (r: Record<string, string>): number => Number(r.total_amount);
+const lCents = (n: number): number => Math.round(n * 100) / 100;
+
+/** A number for each group, worked out by looking each key up in the frozen rows: nothing is joined here. '' is the group of those without one. */
+function lTally(rows: Array<Record<string, string>>, group: (r: Record<string, string>) => string, number: (r: Record<string, string>) => number = () => 1): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const r of rows) out[group(r)] = (out[group(r)] ?? 0) + number(r);
+  return Object.fromEntries(Object.entries(out).map(([name, n]) => [name, lCents(n)]));
+}
+
+/** Waits until a widget has exactly these groups, each with its number. */
+async function lGroupsAre(page: Page, widgetId: string, [by, number]: [string, string], expected: Record<string, number>, message: string): Promise<void> {
+  await expect
+    .poll(async () => Object.fromEntries((await eWidgetRows(page, widgetId)).map((r) => [String(r[by] ?? ''), lCents(Number(r[number]))])),
+      { message, timeout: 30_000, intervals: [500] })
+    .toEqual(expected);
+}
+
+/** A widget with one number of a table, as a value. */
+async function lNumber(page: Page, table: string, func: string, field: string): Promise<string> {
+  const id = await eNewVisualWidget(page, table);
+  await addAggregation(page, 0, func, field);
+  await waitForAnswer(page);
+  await switchToWidget(page, 'value');
+  return id;
+}
+
+test('(canvas mechanics) M123 Linked tables: grouped, filtered and calculated by a column of another table, over one link and over two', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M123 Linked tables', async () => {
+    // − the cities are linked with nothing: their own columns, under no heading, and the cubes are named for whoever misses one.
+    await eNewVisualWidget(page, 'geo_cities');
+    await expect(page.locator('#btnAddLinkedColumn')).toHaveCount(0);
+    await expect(page.locator('#btnHintUseCube')).toBeVisible();
+    expect(Object.keys(await offeredIn(page, 'btnMoreGroupBy')).filter(Boolean), 'no other table is in the list').toEqual([]);
+
+    // + the orders are: the list goes on with their customer, their city and their warehouse.
+    const orders = await eNewVisualWidget(page, 'orders');
+    const offered = await offeredIn(page, 'btnMoreGroupBy');
+    expect(Object.keys(offered)).toEqual(expect.arrayContaining(['Customer', 'City', 'Warehouse']));
+    expect(offered.Customer).toContain('customer.segment');
+
+    // + the total stays the total once it is told per segment: no order is lost, none is counted twice.
+    await addAggregation(page, 0, 'SUM', 'total_amount');
+    await waitForAnswer(page);
+    const total = lCents(pOrders.reduce((sum, o) => sum + lAmount(o), 0));
+    await g4ScalarIs(page, orders, total, 'the amount of all orders');
+    const segment = await addGroupBy(page, 'customer.segment');
+    await waitForAnswer(page);
+    await switchToWidget(page, 'tabulator');
+    const perSegment = lTally(pOrders, lSegment, lAmount);
+    expect(lCents(Object.values(perSegment).reduce((a, b) => a + b, 0))).toBe(total);
+    await lGroupsAre(page, orders, [segment, 'total_amount_sum'], perSegment, 'the amount per segment');
+
+    // + only the customers in one country, by a column that is in the question nowhere else.
+    await addVisualFilter(page, 0, 'customer.country_code', 'equals', 'DE');
+    await waitForAnswer(page);
+    const germans = pOrders.filter((o) => lCustomers.get(o.customer_id)!.country_code === 'DE');
+    expect(germans.length, 'some orders are of customers in another country').toBeLessThan(pOrders.length);
+    await lGroupsAre(page, orders, [segment, 'total_amount_sum'], lTally(germans, lSegment, lAmount), 'per segment, German customers only');
+
+    // + what the sold goods have cost: a quantity of the line times a price of its product. A line has no customer; its order has one.
+    const lines = await eNewVisualWidget(page, 'order_lines');
+    await addComputedColumn(page, 0, 'cost', 'qty', '*', 'product.unit_cost');
+    await addAggregation(page, 0, 'SUM', 'cost');
+    const buyer = await addGroupBy(page, 'customer.segment');
+    await waitForAnswer(page);
+    await switchToWidget(page, 'tabulator');
+    await lGroupsAre(page, lines, [buyer, 'cost_sum'],
+      lTally(lLines, (l) => lSegment(lOrders.get(l.order_id)!), (l) => Number(l.qty) * Number(lProducts.get(l.product_id)!.unit_cost)), 'the cost per segment, over two links');
+
+    // + the same as a formula: the price is picked into it where a person would have to know its name.
+    await addFormula(page, 1, 'same_cost', 'qty *');
+    await pickColumn(page, 'btnFormulaColumn-1', 'product.unit_cost');
+    await expect(page.locator('#inputComputedFormula-1')).toHaveValue('qty * product_unit_cost');
+    await addAggregation(page, 1, 'SUM', 'same_cost');
+    await waitForAnswer(page);
+    await pWaitRows(page, lines, (rows) => rows.length > 0 && rows.every((r) => lCents(Number(r.same_cost_sum)) === lCents(Number(r.cost_sum))), 'both cost the same');
+  });
+});
+
+test('(canvas mechanics) M124 A linked column in a filter alone, and in a list of rows alone; who has no partner stays', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M124 Linked, without Group by', async () => {
+    const own = Object.keys(pOrders[0]);
+    const customerOf = (o: Record<string, unknown>) => lCustomers.get(String(o.customer_id))!;
+    const list = await eNewVisualWidget(page, 'orders');
+
+    // + a filter alone: only the orders of these customers, with the columns of an order and no other.
+    await addVisualFilter(page, 0, 'customer.segment', 'equals', 'Enterprise');
+    await waitForAnswer(page);
+    const filtered = await pWaitRows(page, list, (rows) => rows.every((o) => customerOf(o).segment === 'Enterprise'), 'the orders of enterprises');
+    expect(Object.keys(filtered[0])).toEqual(own);
+
+    // + one more column: each order has the name of its own customer beside it.
+    await pickColumn(page, 'btnAddLinkedColumn', 'customer.name');
+    await waitForAnswer(page);
+    const named = await pWaitRows(page, list, (rows) => 'customer_name' in rows[0], 'the name of the customer beside each order');
+    expect(named.filter((o) => o.customer_name !== customerOf(o).name), 'the name of another customer').toEqual([]);
+    expect(Object.keys(named[0])).toEqual([...own, 'customer_name']);
+
+    // − a click on its name takes it out again, and the filter stays.
+    await page.locator('[id="btnColumn-customer_name"]').click();
+    await waitForAnswer(page);
+    const again = await pWaitRows(page, list, (rows) => !('customer_name' in rows[0]), 'the columns of an order');
+    expect(again.every((o) => customerOf(o).segment === 'Enterprise')).toBe(true);
+
+    // + a ticket about no order is still a ticket: it has a group of its own, and the groups are all tickets together.
+    const tickets = await eNewVisualWidget(page, 'support_tickets');
+    await addAggregation(page, 0, 'COUNT', '*');
+    const channel = await addGroupBy(page, 'order.channel');
+    await waitForAnswer(page);
+    await switchToWidget(page, 'tabulator');
+    const perChannel = lTally(lTickets, (t) => lOrders.get(t.order_id)?.channel ?? '');
+    expect(perChannel[''], 'tickets without an order').toBeGreaterThan(0);
+    await lGroupsAre(page, tickets, [channel, 'count'], perChannel, 'the tickets per channel of their order');
+  });
+});
+
+test('(canvas mechanics) M125 The name instead of an id; and a link that nothing in the database says, told once', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  const kept = `${SERVER_URL}/api/connections/${DASH_DEMO_CONNECTION}/metadata/linked-tables`;
+  const { content: toldBefore = '' } = await (await adminFetch(kept)).json();
+  try {
+    await withFreshCanvas(page, 'E2E mech M125 Names and links', async () => {
+      // + the orders per number of a customer: one click, and they are per name.
+      const orders = await eNewVisualWidget(page, 'orders');
+      await addAggregation(page, 0, 'COUNT', '*');
+      await addGroupBy(page, 'customer_id');
+      await waitForAnswer(page);
+      await page.locator('#btnShowName-customer_id').click();
+      await waitForAnswer(page);
+      await expect(page.locator('#btnRemoveGroupBy-customer_name')).toBeVisible();
+      await expect(page.locator('#btnRemoveGroupBy-customer_id')).toHaveCount(0);
+      await switchToWidget(page, 'tabulator');
+      await lGroupsAre(page, orders, ['customer_name', 'count'], lTally(pOrders, (o) => lCustomers.get(o.customer_id)!.name), 'the orders per name');
+
+      // − that the account manager of a customer is an employee, no name says: the list has the city only.
+      const customers = await eNewVisualWidget(page, 'customers');
+      await addAggregation(page, 0, 'COUNT', '*');
+      expect(Object.keys(await offeredIn(page, 'btnMoreGroupBy'))).not.toContain('Account manager');
+
+      // + a person says it, once, and the list goes on at the employees.
+      await page.locator('#btnMoreGroupBy').click();
+      await page.locator('#itemTellLink').click();
+      // − the wrong column: one step back, and the list is there again.
+      await page.locator('[id="itemTell-company_name"]').click();
+      await page.locator('#btnTellBack').click();
+      await page.locator('[id="itemTell-account_manager_id"]').click();
+      await page.locator('#tellLink input').fill('employees');
+      await page.locator('[id="itemTell-dash_demo.employees.employee_id"]').click();
+      await expect(page.locator('#pickColumn')).toContainText('is a link now, in every canvas on this connection');
+      await page.locator('[id="itemColumn-account_manager.job_title"]').click();
+      await waitForAnswer(page);
+      await switchToWidget(page, 'tabulator');
+      const employees = lByKey(frozenRows('employees'), 'employee_id');
+      const perJob = lTally([...lCustomers.values()], (c) => employees.get(c.account_manager_id)?.job_title ?? '');
+      const byJob: [string, string] = ['account_manager_job_title', 'count'];
+      await lGroupsAre(page, customers, byJob, perJob, 'the customers per job of their account manager');
+
+      // + the next question knows it already.
+      await eNewVisualWidget(page, 'customers');
+      await addAggregation(page, 0, 'COUNT', '*');
+      expect((await offeredIn(page, 'btnMoreGroupBy'))['Account manager']).toContain('account_manager.job_title');
+
+      // − taken back it is offered no more. The question that goes by it keeps its answer.
+      await page.locator('#btnMoreGroupBy').click();
+      await page.locator('#itemTellLink').click();
+      await page.locator('#itemTakeBack-account_manager_id').click();
+      await expect(page.locator('#itemTakeBack-account_manager_id')).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      expect(Object.keys(await offeredIn(page, 'btnMoreGroupBy'))).not.toContain('Account manager');
+      await selectWidget(page, customers);
+      await lGroupsAre(page, customers, byJob, perJob, 'the same answer');
+    });
+  } finally {
+    await adminFetch(kept, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: toldBefore }) });
+  }
+});
+
+test('(canvas mechanics) M126 One filter and one slicer move the widgets of three tables', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M126 Filters across tables', async () => {
+    const orders = await lNumber(page, 'orders', 'COUNT', 'order_id');
+    const sold = await lNumber(page, 'order_lines', 'SUM', 'qty');
+    const customers = await lNumber(page, 'customers', 'COUNT', 'customer_id');
+    const cities = await lNumber(page, 'geo_cities', 'COUNT', 'city_id');
+    const orderOf = (l: Record<string, string>) => lOrders.get(l.order_id)!;
+    const allCities = frozenRows('geo_cities').length;
+    /** The numbers of the four widgets, for the orders that count: the customers are filtered by their segment alone. */
+    const numbersAre = async (counts: (o: Record<string, string>) => boolean, segment: string | undefined, message: string) => {
+      await g4ScalarIs(page, orders, pCount(counts), `${message}: orders`);
+      await g4ScalarIs(page, sold, lLines.filter((l) => counts(orderOf(l))).reduce((sum, l) => sum + Number(l.qty), 0), `${message}: pieces sold`);
+      await g4ScalarIs(page, customers, [...lCustomers.values()].filter((c) => !segment || c.segment === segment).length, `${message}: customers`);
+      await g4ScalarIs(page, cities, allCities, `${message}: cities`);
+    };
+    await numbersAre(() => true, undefined, 'nothing picked');
+
+    // + a filter about a column of the customers: the orders have it by one link, their lines by two. − A city has no customer.
+    await addDashboardFilters(page, [{ label: 'Segment', column: 'dash_demo.customers.segment', startsWith: 'Enterprise' }]);
+    await openFilters(page);
+    await expect(page.locator('#filterUses-segment')).toContainText('It filters 3 of 4 widgets.');
+    await closeFilters(page);
+    const isEnterprise = (o: Record<string, string>) => lSegment(o) === 'Enterprise';
+    await numbersAre(isEnterprise, 'Enterprise', 'enterprises');
+    await selectWidget(page, sold);
+    await openDataTab(page);
+    await expect(page.locator('#selectFilterCol-0'), 'the condition stands in the question, with the way to its column').toContainText('Order › Customer: segment');
+
+    // + a slicer for the channel of an order: the orders and their lines follow. − The customers do not: one of them has many orders.
+    const slicer = await addSlicer(page, 'dash_demo.orders', 'channel');
+    await pClick(page, slicer, 'web');
+    const onTheWeb = (o: Record<string, string>) => isEnterprise(o) && o.channel === 'web';
+    await numbersAre(onTheWeb, 'Enterprise', 'enterprises, on the web');
+    // + a person leaves one widget out of it, and takes it in again.
+    await selectWidget(page, sold);
+    await openDataTab(page);
+    const narrows = page.locator('#selectPicked-channel');
+    await narrows.selectOption({ label: 'does not narrow this' });
+    await g4ScalarIs(page, sold, lLines.filter((l) => isEnterprise(orderOf(l))).reduce((sum, l) => sum + Number(l.qty), 0), 'left out: pieces sold through every channel');
+    await g4ScalarIs(page, orders, pCount(onTheWeb), 'the orders stay on the web');
+    await narrows.selectOption({ index: 0 });
+    await numbersAre(onTheWeb, 'Enterprise', 'enterprises, on the web again');
+    await pClick(page, slicer, 'web');
+    await numbersAre(isEnterprise, 'Enterprise', 'enterprises again');
+  });
+});
+
+test('(canvas mechanics) M127 Finetune has the join, and a join written by hand is shown as clicks', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M127 Joins on both sides', async () => {
+    const by: [string, string] = ['customer_segment', 'total_amount_sum'];
+
+    // + what the clicks write: one join on the keys, that keeps an order without a customer.
+    const clicked = await eNewVisualWidget(page, 'orders');
+    await addAggregation(page, 0, 'SUM', 'total_amount');
+    await addGroupBy(page, 'customer.segment');
+    await waitForAnswer(page);
+    await switchToWidget(page, 'tabulator');
+    const sql = await glanceAtFinetune(page);
+    expect(sql).toContain('LEFT JOIN "dash_demo"."customers" "customer" ON "orders"."customer_id" = "customer"."customer_id"');
+    expect(sql.match(/JOIN/g)).toHaveLength(1);
+    // − a look changes nothing.
+    await expect(page.locator('#btnRemoveGroupBy-customer_segment')).toBeVisible();
+    await lGroupsAre(page, clicked, by, lTally(pOrders, lSegment, lAmount), 'the amount per segment');
+
+    // + a join as people write it, with short names of their own and without the orders nobody bought.
+    const typed = await fAddTabulator(page,
+      "SELECT c.segment, SUM(o.total_amount) AS revenue\nFROM dash_demo.orders o\nJOIN dash_demo.customers c ON o.customer_id = c.customer_id\nWHERE o.status <> 'cancelled'\nGROUP BY c.segment");
+    const kept = pOrders.filter((o) => o.status !== 'cancelled');
+    const revenue: [string, string] = ['segment', 'revenue'];
+    await lGroupsAre(page, typed, revenue, lTally(kept, lSegment, lAmount), 'as the SQL says it');
+    await goToVisualTab(page);
+    await expect(page.locator('#btnPickTableOrCube')).toContainText('orders');
+    await expect(page.locator('#btnRemoveGroupBy-segment')).toBeVisible();
+    await expect(page.locator('#selectAggField-0')).toHaveAttribute('value', 'total_amount');
+    await expect(page.locator('#selectFilterCol-0')).toHaveAttribute('value', 'status');
+    await expect(page.locator('#selectFilterCol-1'), 'only the orders that have a customer').toContainText('Customer: customer_id');
+    await expect(page.locator('#selectFilterOp-1')).toHaveValue('is_not_null');
+
+    // + from there it goes on by clicks: another filter on the customer, and the SQL still has one join.
+    await addVisualFilter(page, 2, 'customer.country_code', 'equals', 'DE');
+    await waitForAnswer(page);
+    await lGroupsAre(page, typed, revenue, lTally(kept.filter((o) => lCustomers.get(o.customer_id)!.country_code === 'DE'), lSegment, lAmount), 'German customers only');
+    const after = await glanceAtFinetune(page);
+    expect(after.match(/JOIN/g)).toHaveLength(1);
+    expect(after).toContain("'DE'");
+  });
+});
+
+test('(canvas mechanics) M128 Published, a linked question says the same, follows a slicer, and opens the rows behind a bar', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  let reportId: string | undefined;
+  try {
+    await withFreshCanvas(page, 'E2E mech M128 Linked, published', async (canvasId) => {
+      const chart = await eNewVisualWidget(page, 'orders');
+      await addAggregation(page, 0, 'COUNT', '*');
+      await addGroupBy(page, 'customer.segment');
+      await waitForAnswer(page);
+      await switchToWidget(page, 'chart');
+      const slicer = await addSlicer(page, 'dash_demo.orders', 'channel');
+      await expect(pValue(page, slicer, 'sales_rep')).toBeVisible();
+
+      const barsAre = async (drawn: Locator, orders: Array<Record<string, string>>, message: string) => {
+        await expect.poll(async () => {
+          const bars = await cBars(drawn);
+          return bars && Object.fromEntries(bars.labels.map((label, i) => [label, bars.values[i]]));
+        }, { message, timeout: 60_000, intervals: [1_000] }).toEqual(lTally(orders, lSegment));
+      };
+      /** A click on a bar opens its orders, as many as a list reads at once, and each of them belongs there. */
+      const opensTheRows = async (drawn: Locator, segment: string, orders: Array<Record<string, string>>, message: string) => {
+        const behind = orders.filter((o) => lSegment(o) === segment);
+        await pClickBar(drawn, segment);
+        await expect(page.locator('#widgetDrillTitle')).toHaveText(`Rows: Customer segment ${segment}`, { timeout: 30_000 });
+        await expect.poll(async () => (await m81Rows(page)).length, { message, timeout: 30_000, intervals: [500] }).toBe(Math.min(behind.length, 500));
+        const ids = new Set(behind.map((o) => o.order_id));
+        expect((await m81Rows(page)).filter((r) => !ids.has(String(r.order_id))), `${message}: a row of another bar`).toEqual([]);
+        await page.locator('#btnWidgetDrillClose').click();
+        await expect(page.locator('#widgetDrillModal')).toHaveCount(0);
+      };
+      const bySalesRep = pOrders.filter((o) => o.channel === 'sales_rep');
+
+      // + on the Canvas.
+      await barsAre(cViz(page, chart), pOrders, 'the orders per segment');
+      await opensTheRows(cViz(page, chart), 'Enterprise', pOrders, 'the orders of enterprises');
+
+      let ids: Record<string, string[]> = {};
+      await expect.poll(async () => {
+        ids = await getCanvasComponentIds(page, canvasId);
+        return (ids.chart ?? []).length === 1 && /^slicer_channel_/.test((ids.slicer ?? [])[0] ?? '');
+      }, { message: 'the canvas is saved', timeout: 30_000, intervals: [1_000] }).toBe(true);
+      const published = await publishDashboard(page);
+      reportId = published.reportId;
+      await openPublished(page, reportId);
+
+      // + and published: the same bars, the same rows, and both follow the slicer.
+      const drawn = page.locator(`[id="widgetChart-${ids.chart[0]}"]`);
+      await barsAre(drawn, pOrders, 'published, the orders per segment');
+      await pClick(page, ids.slicer[0], 'sales_rep');
+      await barsAre(drawn, bySalesRep, 'published, those of the sales reps');
+      await opensTheRows(drawn, 'Enterprise', bySalesRep, 'published, those of enterprises');
+    });
+  } finally {
+    if (reportId) await deleteReportAsAdmin(reportId);
+  }
+});
+
+test('(canvas mechanics) M129 The names of the columns under a grouped question: a click groups or adds up, a second one takes it out', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M129 Names that work', async () => {
+    const id = await eNewVisualWidget(page, 'orders');
+    await addAggregation(page, 0, 'COUNT', '*');
+    await addGroupBy(page, 'channel');
+    await waitForAnswer(page);
+    await switchToWidget(page, 'tabulator');
+    await page.locator('#btnShowColumns').click();
+    const name = (column: string) => page.locator(`[id="btnUseColumn-${column}"]`);
+    const has = async (columns: string[], message: string) => {
+      await expect.poll(async () => Object.keys((await eWidgetRows(page, id))[0]).sort(), { message, timeout: 30_000, intervals: [500] }).toEqual([...columns].sort());
+    };
+
+    // + what is in use is marked, and the tooltip says what a click does.
+    await expect(name('channel')).toHaveAttribute('aria-pressed', 'true');
+    await expect(name('status')).toHaveAttribute('aria-pressed', 'false');
+    await expect(name('status')).toHaveAttribute('title', /^Group by status/);
+
+    // + a name groups, an amount is added up, and an id is never added up.
+    await name('status').click();
+    await waitForAnswer(page);
+    await has(['channel', 'status', 'count'], 'grouped by the status too');
+    await name('subtotal').click();
+    await waitForAnswer(page);
+    await has(['channel', 'status', 'count', 'subtotal_sum'], 'and the subtotals added up');
+    await name('warehouse_id').click();
+    await waitForAnswer(page);
+    await expect(page.locator('#btnRemoveGroupBy-warehouse_id')).toBeVisible();
+    // − the second click takes each of them out again.
+    for (const column of ['warehouse_id', 'status']) {
+      await name(column).click();
+      await waitForAnswer(page);
+      await expect(name(column)).toHaveAttribute('aria-pressed', 'false');
+    }
+    await has(['channel', 'count', 'subtotal_sum'], 'per channel again');
+    const [web] = (await eWidgetRows(page, id)).filter((r) => r.channel === 'web');
+    expect([Number(web.count), lCents(Number(web.subtotal_sum))])
+      .toEqual([pPerChannel().web, lTally(pOrders, (o) => o.channel, (o) => Number(o.subtotal)).web]);
+
+    // + the columns of linked tables are here as well, and once picked they stand among the names.
+    await expect(page.locator('#btnAddLinkedColumn')).toContainText('of Customer, City and Warehouse');
+    await pickColumn(page, 'btnAddLinkedColumn', 'customer.segment');
+    await waitForAnswer(page);
+    await has(['channel', 'customer_segment', 'count', 'subtotal_sum'], 'and per segment of the customer');
+    await expect(name('customer_segment')).toHaveAttribute('aria-pressed', 'true');
+    await name('customer_segment').click();
+    await waitForAnswer(page);
+    await has(['channel', 'count', 'subtotal_sum'], 'without the segment');
+  });
+});
+
+test('(canvas mechanics) M130 More groups than a chart has a place for are said, never drawn wrong; a map asks for each country alone', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M130 Too many groups', async () => {
+    const id = await eNewVisualWidget(page, 'orders');
+    await addAggregation(page, 0, 'COUNT', '*');
+    for (const column of ['channel', 'customer.segment']) await addGroupBy(page, column);
+    await waitForAnswer(page);
+    await switchToWidget(page, 'chart');
+    const needs = page.locator(`[id="widgetNeeds-${id}"]`);
+    // − two groups have a place: one along the axis, one in colors.
+    await expect(cViz(page, id)).toBeVisible({ timeout: 30_000 });
+    await expect(needs).toHaveCount(0);
+
+    // + the third has none: no bar is drawn from a part of its rows, and Publish says it too.
+    await addGroupBy(page, 'status');
+    await waitForAnswer(page);
+    await expect(needs).toContainText('A bar chart has no place for "status": each bar would show only a part.');
+    await expect(page.locator('#groupsNotDrawn')).toHaveText('status is not drawn here.');
+    await page.locator('#btnPublishDashboard').click();
+    await page.locator('#btnPublishConfirm').click();
+    await expect(page.locator('#publishError')).toContainText('has no place for "status"', { timeout: 30_000 });
+    await page.locator('#btnPublishShowWidget').click();
+
+    // + one click makes it a pivot, which has a place for all three.
+    await page.locator(`[id="btnShowAs-${id}"]`).click();
+    const pivot = await cWaitPivot(cViz(page, id), (p) => cSumCells(p) === pOrders.length, 'every order is in one cell');
+    expect([...pivot.state.rows, ...pivot.state.cols].sort()).toEqual(['channel', 'customer_segment', 'status']);
+    // + or a table, with a row for each three that come together.
+    await page.locator('#btnCanvasUndo').click();
+    await page.locator(`[id="btnShowAlsoAs-${id}"]`).click();
+    const three = new Set(pOrders.map((o) => [o.channel, lSegment(o), o.status].join())).size;
+    await pWaitRows(page, id, (rows) => rows.length === three && rows.reduce((sum, r) => sum + Number(r.count), 0) === pOrders.length, 'every order is in one row');
+    // + or the group goes, and the bars are there again.
+    await page.locator('#btnCanvasUndo').click();
+    await openDataTab(page);
+    await page.locator('#btnRemoveGroupBy-status').click();
+    await waitForAnswer(page);
+    await expect(needs).toHaveCount(0);
+
+    // + an order each would be more rows than are read at once: the map asks the database for the total of each country instead.
+    const map = await eNewVisualWidget(page, 'orders');
+    await addAggregation(page, 0, 'SUM', 'total_amount');
+    for (const column of ['country_code', 'order_id']) await addGroupBy(page, column);
+    await waitForAnswer(page);
+    await switchToWidget(page, 'map');
+    await lGroupsAre(page, map, ['country_code', 'total_amount_sum'], lTally(pOrders, (o) => o.country_code, lAmount), 'the whole amount of each country');
+    await expect(page.locator('#groupsNotDrawn')).toHaveText('order_id is not drawn here.');
+  });
+});
+
+test('(canvas mechanics) M131 A number that is added is drawn, or is said not to be; and one click does not draw a pivot over and over', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M131 No silent number', async () => {
+    const id = await eNewVisualWidget(page, 'orders');
+    await addAggregation(page, 0, 'COUNT', '*');
+    await addAggregation(page, 1, 'SUM', 'total_amount');
+    await addGroupBy(page, 'channel');
+    await waitForAnswer(page);
+    await switchToWidget(page, 'chart');
+    /** The numbers a chart draws, each with its value per channel. */
+    const drawn = async () => cViz(page, id).evaluate((el) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const data = (el as any).getChartInstance?.()?.data ?? { labels: [], datasets: [] };
+      return (data.datasets as Array<{ data: unknown[] }>).map((of) => Object.fromEntries((data.labels as unknown[]).map((label, i) => [String(label), Math.round(Number(of.data[i]) * 100) / 100])));
+    });
+    const per = (field: string) => lTally(pOrders, (o) => o.channel, (o) => Number(o[field]));
+    const drawsAre = async (expected: Array<Record<string, number>>, message: string) => expect.poll(drawn, { message, timeout: 30_000, intervals: [500] }).toEqual(expected);
+    const silent = page.locator('#numbersNotDrawn');
+    await drawsAre([pPerChannel(), per('total_amount')], 'the orders per channel, and their amount');
+
+    // + a person takes the amount out of the chart: from here on its numbers are theirs. The question still asks for it, and the panel says so.
+    await setChart(page, { numbers: [{ field: 'count' }] });
+    await drawsAre([pPerChannel()], 'the orders alone');
+    await openDataTab(page);
+    await expect(silent).toHaveText('total_amount is not drawn here.');
+
+    // + bars have room for a second number: a click on its name, and it stands beside the first. − The one that was taken out stays out.
+    await page.locator('#btnShowColumns').click();
+    await page.locator('[id="btnUseColumn-subtotal"]').click();
+    await waitForAnswer(page);
+    await drawsAre([pPerChannel(), per('subtotal')], 'the subtotals beside the orders');
+    await expect(silent).toHaveText('total_amount is not drawn here.');
+
+    // − a pie has room for one number, and the others are named where they were asked for.
+    await setChartType(page, 'pie');
+    await openDataTab(page);
+    await expect(silent).toHaveText('total_amount and subtotal are not drawn here.');
+    await drawsAre([pPerChannel()], 'the slices are the orders');
+
+    // + a pivot shows all three by itself. One click draws it for the question and once more for its answer, not once for each of its settings.
+    await switchToWidget(page, 'pivot');
+    await cWaitPivot(cViz(page, id), (p) => p.state.values.length === 3, 'all three numbers');
+    await openDataTab(page);
+    await expect(silent).toHaveCount(0);
+    await cViz(page, id).evaluate((el) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const seen = window as any;
+      seen.pivotDrawings = 0;
+      const isTable = (node: Node) => node instanceof Element && (node.matches('table') || node.querySelector('table') !== null);
+      new MutationObserver((changes) => {
+        if (changes.some((change) => Array.from(change.addedNodes).some(isTable))) seen.pivotDrawings++;
+      }).observe(el.shadowRoot ?? el, { childList: true, subtree: true });
+    });
+    await page.locator('#btnShowColumns').click();
+    await page.locator('[id="btnUseColumn-status"]').click();
+    await cWaitPivot(cViz(page, id), (p) => [...p.state.rows, ...p.state.cols].includes('status'), 'the status in the pivot');
+    await waitForAnswer(page);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    expect(await page.evaluate(() => (window as any).pivotDrawings)).toBeLessThanOrEqual(2);
+  });
+});
+
+// ── Your own HTML ─────────────────────────────────────────────────────────────
+
+/** The orders per segment of their customer as a list, and whichever channel is picked, in HTML of one's own. */
+const H_LIST = '<ul>\n  <#list rows as r>\n    <li>${r.customer_segment}: ${r.count?string["#,##0"]}</li>\n  </#list>\n</ul>\n<p>Channel: ${params.channel!"all"}</p>';
+/** The same orders per channel, as bars a script draws. The longest is 300 wide. */
+const H_BARS = [
+  '<svg id="bars" width="300" height="100"></svg>',
+  '<script>',
+  '  const most = Math.max(...rows.map((r) => r.count));',
+  '  document.getElementById("bars").innerHTML = rows',
+  '    .map((r, i) => `<rect id="bar-${r.channel}" y="${i * 25}" height="20" width="${300 * r.count / most}"><title>${r.count}</title></rect>`)',
+  '    .join("");',
+  '</script>',
+].join('\n');
+
+/** The locked frame a widget with its own HTML draws in. While it is drawn anew two of them are there for a moment: the last one counts. */
+const hFrame = (page: Page, id: string): FrameLocator => page.frameLocator(`[id="widgetHtml-${id}"] iframe`).last();
+/** Waits until the frame says exactly these lines, in whichever order the rows came. */
+async function hSays(page: Page, id: string, lines: string[], message: string): Promise<void> {
+  await expect
+    .poll(async () => {
+      const text = await hFrame(page, id).locator('body').innerText({ timeout: 5_000 }).catch(() => '');
+      return text.split('\n').map((line) => line.trim()).filter(Boolean).sort();
+    }, { message, timeout: 60_000, intervals: [500] })
+    .toEqual([...lines].sort());
+}
+/** What `H_LIST` says of these orders. */
+const hListOf = (orders: Array<Record<string, string>>, channel = 'all'): string[] =>
+  [...Object.entries(lTally(orders, lSegment)).map(([segment, n]) => `${segment}: ${n.toLocaleString('en-US')}`), `Channel: ${channel}`];
+/** Waits until the frame has the bars of `H_BARS` for these orders: each says its number, and is as long as its share of the longest. */
+async function hBarsAre(page: Page, id: string, orders: Array<Record<string, string>>, message: string): Promise<void> {
+  const counts = lTally(orders, (o) => o.channel);
+  const most = Math.max(...Object.values(counts));
+  await expect
+    .poll(async () => hFrame(page, id).locator('rect').evaluateAll((bars) => Object.fromEntries(
+      bars.map((bar) => [bar.id.slice('bar-'.length), [Number(bar.textContent), Math.round(Number(bar.getAttribute('width')))]]),
+    )).catch(() => ({})), { message, timeout: 60_000, intervals: [500] })
+    .toEqual(Object.fromEntries(Object.entries(counts).map(([channel, n]) => [channel, [n, Math.round((300 * n) / most)]])));
+}
+
+/** A widget that counts the orders per group, drawn with HTML of one's own. */
+async function hWidget(page: Page, by: string, html?: string): Promise<string> {
+  const id = await eNewVisualWidget(page, 'orders');
+  await addAggregation(page, 0, 'COUNT', '*');
+  await addGroupBy(page, by);
+  await waitForAnswer(page);
+  await switchToWidget(page, 'html');
+  if (html) await writeOwnHtml(page, html);
+  return id;
+}
+
+test('(canvas mechanics) M132 Your own HTML: it starts with the rows as a list, and says what is written', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M132 Own HTML, a list', async () => {
+    const id = await hWidget(page, 'customer.segment');
+    // + nobody starts on an empty page: the first text lists the rows, and is there to be changed.
+    const list = hListOf(pOrders).filter((line) => !line.startsWith('Channel'));
+    await hSays(page, id, list, 'the first text');
+    await openDisplayTab(page);
+    expect((await editorLines(page, 'htmlEditorInput')).join('\n')).toContain('<#list rows as');
+
+    // + what a person writes is what stands there, in the words they chose. − Nothing of the first text is left.
+    await writeOwnHtml(page, H_LIST);
+    await hSays(page, id, hListOf(pOrders), 'the list as it was written');
+    await expect(page.locator('#htmlProblems')).toHaveCount(0);
+
+    // + for whoever has not written such HTML before, an example is one click away.
+    await page.locator('#btnShowHtmlExample').click();
+    await expect(page.locator('#dslExampleInput')).toContainText('<#list rows as');
+    await page.locator('#btnCloseDslExample').click();
+    await expect(page.locator('#dslExampleContainer')).toHaveCount(0);
+  });
+});
+
+test('(canvas mechanics) M133 Your own HTML: a script in it draws the rows', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M133 Own HTML, a script', async () => {
+    const id = await hWidget(page, 'channel', H_BARS);
+    await hBarsAre(page, id, pOrders, 'a bar for each channel');
+    // + the script is run again for another answer.
+    await openDataTab(page);
+    await addVisualFilter(page, 0, 'customer.segment', 'equals', 'Enterprise');
+    await waitForAnswer(page);
+    await hBarsAre(page, id, pOrders.filter((o) => lSegment(o) === 'Enterprise'), 'those of enterprises');
+  });
+});
+
+test('(canvas mechanics) M134 Your own HTML: a filter of the dashboard changes its rows, and it can say which one is picked', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M134 Own HTML, a filter', async () => {
+    await addDashboardFilters(page, [B_CHANNEL_FILTER]);
+    const id = await hWidget(page, 'customer.segment', H_LIST);
+    await hSays(page, id, hListOf(pOrders), 'all channels');
+    const channel = page.locator('#formReportParameters #channel');
+    await channel.selectOption(B_CHANNEL);
+    await hSays(page, id, hListOf(pOrders.filter((o) => o.channel === B_CHANNEL), B_CHANNEL), 'one channel');
+    // − and back: nothing of the filter is left.
+    await channel.selectOption('');
+    await hSays(page, id, hListOf(pOrders), 'all channels again');
+  });
+});
+
+test('(canvas mechanics) M135 Your own HTML: a mistake is told in words, the last drawing stays, and it is mended', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M135 Own HTML, a mistake', async () => {
+    const id = await hWidget(page, 'customer.segment', H_LIST);
+    const list = hListOf(pOrders);
+    await hSays(page, id, list, 'the list');
+    const says = page.locator('#htmlProblems');
+
+    // + a name the rows do not have: the line, the name, and the ones there are.
+    await writeOwnHtml(page, H_LIST.replace('r.customer_segment', 'r.custmer_segment'));
+    await expect(says).toContainText('Line 3: The rows have no column "custmer_segment". They have: customer_segment, count.', { timeout: 30_000 });
+    await expect(says).toContainText('The last drawing that worked stays until then.');
+    await hSays(page, id, list, 'the last drawing');
+
+    // + a list without its end: Publish says it as well, and leads back to the text.
+    await writeOwnHtml(page, H_LIST.replace('</#list>', ''));
+    await expect(says).toContainText('You have an unclosed', { timeout: 30_000 });
+    await page.locator('#btnPublishDashboard').click();
+    await page.locator('#btnPublishConfirm').click();
+    await expect(page.locator('#publishError')).toContainText('You have an unclosed', { timeout: 30_000 });
+    await page.locator('#btnPublishShowWidget').click();
+    await expect(page.locator('#htmlEditorInput')).toBeVisible();
+
+    // + a script that calls what is not there: its line in the text a person sees, not one in the frame.
+    await writeOwnHtml(page, `${H_LIST}\n<script>\n  drawIt(rows);\n</script>`);
+    await expect(says).toContainText('Line 8: drawIt is not defined', { timeout: 30_000 });
+
+    // − mended, nothing is said any more.
+    await writeOwnHtml(page, H_LIST);
+    await hSays(page, id, list, 'the list again');
+    await expect(says).toHaveCount(0);
+  });
+});
+
+test('(canvas mechanics) M136 Your own HTML: to a table and back, and nothing that was written is lost', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M136 Own HTML, a table and back', async () => {
+    const id = await hWidget(page, 'customer.segment', H_LIST);
+    await hSays(page, id, hListOf(pOrders), 'the list');
+    // + as a table it is a table like any other: its rows, and none of the HTML.
+    await switchToWidget(page, 'tabulator');
+    await lGroupsAre(page, id, ['customer_segment', 'count'], lTally(pOrders, lSegment), 'the rows');
+    await expect(page.locator(`[id="widgetHtml-${id}"]`)).toHaveCount(0);
+    // + back again the text is there as it was.
+    await switchToWidget(page, 'html');
+    await openDisplayTab(page);
+    expect((await editorLines(page, 'htmlEditorInput')).join('\n')).toBe(H_LIST);
+    await hSays(page, id, hListOf(pOrders), 'the list again');
+  });
+});
+
+test('(canvas mechanics) M137 Your own HTML is locked in: its script reads nothing of the page around it and leads nowhere else', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M137 Own HTML, locked in', async (canvasId) => {
+    const id = await hWidget(page, 'channel', [
+      '<p id="tried"></p>',
+      '<script>',
+      '  const tries = {',
+      '    page: () => parent.document.title,',
+      '    storage: () => localStorage.length,',
+      '    session: () => document.cookie,',
+      '    frame: () => window.frameElement.id,',
+      '    address: () => { top.location.href = "about:blank"; return "gone"; },',
+      '  };',
+      '  const said = Object.entries(tries).map(([what, look]) => { try { return `${what} read ${look()}`; } catch { return `${what} locked`; } });',
+      '  document.getElementById("tried").textContent = `${rows.length} rows, ${said.join(", ")}`;',
+      '</script>',
+    ].join('\n'));
+    // + it has its rows. − and nothing else.
+    await hSays(page, id, [`${pChannels.length} rows, page locked, storage locked, session locked, frame locked, address locked`], 'what the script could read');
+    expect(new URL(page.url()).pathname).toBe(`/explore-data/${canvasId}`);
+    await expect(page.locator(`[id="widgetHtml-${id}"] iframe`).last(), 'scripts, and no right more').toHaveAttribute('sandbox', 'allow-scripts');
+    await expect(cViz(page, id)).toBeVisible();
+  });
+});
+
+test('(canvas mechanics) M138 Your own HTML published, after a filter, and by a share link', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  let reportId: string | undefined;
+  let readerContext: BrowserContext | undefined;
+  try {
+    await withFreshCanvas(page, 'E2E mech M138 Own HTML, published', async (canvasId) => {
+      await addDashboardFilters(page, [B_CHANNEL_FILTER]);
+      const list = await hWidget(page, 'customer.segment', H_LIST);
+      const bars = await hWidget(page, 'channel', H_BARS);
+      await hSays(page, list, hListOf(pOrders), 'on the Canvas, the list');
+      await hBarsAre(page, bars, pOrders, 'on the Canvas, the bars');
+      let ids: string[] = [];
+      await expect.poll(async () => (ids = (await getCanvasComponentIds(page, canvasId)).html ?? []).length, { message: 'the canvas is saved', timeout: 30_000, intervals: [1_000] }).toBe(2);
+      await eStoredWidgets(page, canvasId, (widgets) => widgets.map((w) => w.displayConfig?.html).join() === [H_LIST, H_BARS].join());
+
+      const published = await publishDashboard(page);
+      reportId = published.reportId;
+      const shareUrl = await createPlainShareLink(page);
+
+      /** The same words and bars as on the Canvas, then those of one channel. */
+      const readsIt = async (reader: Page, who: string) => {
+        await hSays(reader, ids[0], hListOf(pOrders), `${who}: the list`);
+        await hBarsAre(reader, ids[1], pOrders, `${who}: the bars`);
+        const dashboard = reader.locator('#publishedDashboard');
+        await dashboard.locator('#channel').selectOption(B_CHANNEL);
+        await reloadDashboard(dashboard);
+        const inChannel = pOrders.filter((o) => o.channel === B_CHANNEL);
+        await hSays(reader, ids[0], hListOf(inChannel, B_CHANNEL), `${who}: the list, one channel`);
+        await hBarsAre(reader, ids[1], inChannel, `${who}: the bar, one channel`);
+      };
+      // + on its own page.
+      await openPublished(page, reportId);
+      await readsIt(page, 'published');
+      // + for somebody who is not signed in and has only the link.
+      readerContext = await page.context().browser()!.newContext();
+      const reader = await readerContext.newPage();
+      await reader.goto(shareUrl);
+      await readsIt(reader, 'by the link');
+    });
+  } finally {
+    await readerContext?.close();
+    if (reportId) await deleteReportAsAdmin(reportId);
+  }
+});
+
+test('(canvas mechanics) M139 "Hey AI" for your own HTML: with the data of the widget, and for one that has none yet', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M139 Own HTML, the AI', async () => {
+    // + a widget with data: the prompt has the wish, the columns, the first rows, the filters, the text so far and what is wrong in it.
+    await addDashboardFilters(page, [B_CHANNEL_FILTER]);
+    const broken = H_LIST.replace('r.customer_segment', 'r.custmer_segment');
+    await hWidget(page, 'customer.segment', broken);
+    await expect(page.locator('#htmlProblems')).toContainText('custmer_segment', { timeout: 30_000 });
+    await page.locator('#btnAiHelpHtml').click();
+    // − it has its data: there are no tables to pick, and no SQL is asked for.
+    await expect(page.locator('#btnAiHelpPickTables')).toHaveCount(0);
+    const prompt = await eBuildAiPrompt(page, 'A card for each segment, the largest first');
+    for (const part of ['A card for each segment, the largest first', 'customer_segment (', '"customer_segment": "Enterprise"', '"name": "channel"', broken, 'What does not work in it: Line 3: The rows have no column "custmer_segment"']) {
+      expect(prompt).toContain(part);
+    }
+    expect(prompt).not.toContain('write the SQL that asks for it');
+    expect(prompt, 'every part is filled in').not.toContain('[INSERT');
+    await page.locator('#btnCopyToClipboard').click();
+    expect(await eClipboardText(page)).toBe(prompt);
+    await page.locator('#btnCloseAiHelp').click();
+    // − asking changes nothing in the widget.
+    expect((await editorLines(page, 'htmlEditorInput')).join('\n')).toBe(broken);
+
+    // + a widget without data: the prompt asks for the SQL too, from the tables a person picks.
+    await addWidgetFromQuery(page);
+    await switchToWidget(page, 'html');
+    await openDisplayTab(page);
+    await page.locator('#btnAiHelpHtml').click();
+    await page.locator('#btnAiHelpPickTables').click();
+    await page.locator('[id="chkPickTable-dash_demo.orders"]').check();
+    await page.locator('#btnPickTables').click();
+    const both = await eBuildAiPrompt(page, 'A Gantt chart of the orders');
+    for (const part of ['A Gantt chart of the orders', 'write the SQL that asks for it', '"name": "promised_date"', 'DuckDB', 'NO HTML YET']) expect(both).toContain(part);
+    expect(both).toMatch(/"tableName":\s*"dash_demo\.orders"/);
+    expect(both).not.toContain('[INSERT');
+    await page.locator('#btnCloseAiHelp').click();
   });
 });
 

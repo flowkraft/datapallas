@@ -31,6 +31,7 @@ import {
   pickColumn,
   runGroovyScript,
   runSqlQuery,
+  savedWidget,
   setTimeBucket,
   setVisualLimit,
   showAggregationAs,
@@ -40,6 +41,7 @@ import {
 import {
   openDslEditor, setDashboardSettings, setGaugeConfig, setProgressGoal, setTabulatorOptions, setValueFormat,
 } from './widget-settings-helper';
+import { frozenRows } from './dashboard-demos/canvas-mechanics-helper';
 import { showSettings, whatIsNotRight } from './just-right-helper';
 
 /** `test.step`, or whatever else tells what a person does next. */
@@ -186,6 +188,58 @@ export const JOURNEYS: Story[] = [
       await step('and looks at everything again', async () => {
         await web.click();
         await expect(total).toContainText('$66,080,882', { timeout: 30_000 });
+      });
+    },
+  },
+  {
+    title: 'Three tables on one page, and not a line of SQL: who buys, what they buy, and how often they ask for help',
+    build: async (page, step) => {
+      const widgets: string[] = [];
+      await step('says once what the amounts are in', () => setDashboardSettings(page, { currency: 'USD' }));
+      await step('the amount of the orders per segment: a column of the customers, in the same list as those of the orders', async () => {
+        await addTableToCanvas(page, ORDERS);
+        await addAggregation(page, 0, 'SUM', 'total_amount');
+        await addGroupBy(page, 'customer.segment');
+        await waitForAnswer(page);
+        widgets.push(await shown(page));
+        await isJustRight(page, 'bar-by-a-linked-column', widgets[0]);
+      });
+      await step('what is bought: the lines of the orders, per category of their product', async () => {
+        await addTableToCanvas(page, 'dash_demo.order_lines');
+        await addAggregation(page, 0, 'SUM', 'line_amount');
+        await addGroupBy(page, 'product.category');
+        await waitForAnswer(page);
+        widgets.push(await shown(page));
+      });
+      await step('and how many tickets there are', async () => {
+        await addTableToCanvas(page, 'dash_demo.support_tickets');
+        await addAggregation(page, 0, 'COUNT', '*');
+        await waitForAnswer(page);
+        widgets.push(await shown(page));
+      });
+      await step('a slicer for the segment, which all three have by their links', () => addSlicer(page, 'dash_demo.customers', 'segment'));
+      await step('nobody wrote any SQL for it', async () => {
+        for (const id of widgets) await expect.poll(async () => (await savedWidget(page, id))?.dataSource?.mode, { timeout: 30_000 }).toBe('visual');
+      });
+    },
+    reads: ['Total amount by customer segment', 'Line amount by product category', 'Number of support tickets', '14,000', 'Consumer', 'Enterprise'],
+    reader: async (page, step) => {
+      const segmentOf = new Map(frozenRows('customers').map((customer) => [customer.customer_id, customer.segment]));
+      const customerOf = new Map(frozenRows('orders').map((order) => [order.order_id, order.customer_id]));
+      const isEnterprise = (customer: string | undefined) => segmentOf.get(customer!) === 'Enterprise';
+      const tickets = frozenRows('support_tickets').filter((ticket) => isEnterprise(ticket.customer_id)).length;
+      const lines = frozenRows('order_lines').filter((line) => isEnterprise(customerOf.get(line.order_id))).reduce((sum, line) => sum + Number(line.line_amount), 0);
+      /** What a chart draws: its names, and all its bars together. */
+      const drawn = (which: number) => page.locator('[id^="widgetChart-"]').nth(which).evaluate((box) => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const data = ((box.getRootNode() as ShadowRoot).host as any).getChartInstance()?.data;
+        return { names: (data?.labels ?? []) as string[], together: Math.round(((data?.datasets[0]?.data ?? []) as number[]).reduce((sum, n) => sum + Number(n), 0)) };
+      });
+      await step('the reader picks the enterprises, and all three follow', async () => {
+        await page.locator('[id^="slicerValue-"][id$="-Enterprise"]').click();
+        await expect(page.locator('[id^="widgetValue-"]')).toContainText(String(tickets), { timeout: 30_000 });
+        await expect.poll(async () => (await drawn(0)).names, { timeout: 30_000 }).toEqual(['Enterprise']);
+        await expect.poll(async () => (await drawn(1)).together, { timeout: 30_000 }).toBe(Math.round(lines));
       });
     },
   },

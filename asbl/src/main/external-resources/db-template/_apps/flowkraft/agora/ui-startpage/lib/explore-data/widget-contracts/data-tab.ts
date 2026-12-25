@@ -19,6 +19,12 @@ const COLUMNS: Step = [
   { id: "btnOneColumn", label: "Only one", why: "With this many columns, two that are wanted are picked faster than nine others are left out." },
   { id: "btnColumn-*", label: "Raw data", why: "A list of rows shows the columns that are wanted: a click leaves one out, or brings it back." },
 ];
+/** The orders are linked with their customers, their cities and their warehouses. */
+const COLUMNS_AND_LINKED: Step = [
+  ...COLUMNS.slice(1),
+  { id: "btnAddLinkedColumn", label: "Raw data", why: "The name of the customer beside the order: one more column, picked from the tables this one is linked with." },
+  { id: "btnShowName-*", label: "customer_id", why: "Nobody knows a customer by a number: one click shows the name in its place." },
+];
 const FILTER: Step = [{ id: "btnAddFilter", label: "Filter", why: "Which rows count: only what was completed, only this year." }];
 const SUMMARIZE: Step = [{ id: "btnAddAggregation", label: "Summarize", why: "How much, how many: the number the widget is about." }];
 const ONE_NUMBER: Step = [
@@ -47,6 +53,8 @@ const NO_LIST: Trap = { what: "An order and a limit", why: "One number is no lis
 export const DATA_TABS: Record<string, PanelContract> = {
   "table-raw-rows": tab([FROM, COLUMNS, FILTER, SUMMARIZE, GROUP, SORT, LIMIT, CALCULATED], [],
     { what: "The rows of a number", why: "Nothing is summed up yet: there is no number to say something about.", control: "selectAggFunc-*" }),
+  "table-very-many-rows": tab([FROM, COLUMNS_AND_LINKED, FILTER, SUMMARIZE, GROUP, SORT, LIMIT, CALCULATED], [],
+    { what: "Use a cube", why: "The columns of the other tables are right here: no cube is needed for them.", control: "btnHintUseCube" }),
   "bar-one-category-one-number": tab([FROM, ITS_COLUMNS, FILTER, ONE_NUMBER, [GROUPED, ...GROUP], SORT, LIMIT, CALCULATED], [],
     { what: "The columns as buttons", why: "The chart shows what is grouped and summed up. Leaving a column out would change nothing.", control: "btnColumn-*" }),
   "trend-over-months": tab([FROM, ITS_COLUMNS, FILTER, ONE_NUMBER, [PART_OF_THE_DATE, GROUPED, OTHER_COLUMNS], CALCULATED], [SORT, LIMIT],

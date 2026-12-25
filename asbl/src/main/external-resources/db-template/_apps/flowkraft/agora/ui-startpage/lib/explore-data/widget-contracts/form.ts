@@ -9,6 +9,7 @@
 //  - the page that shows every state (`/explore-data/feels-just-right`, development only), to look at and to try;
 //  - `canvas-human-interactions-feel-just-right-nomore-noless.spec.ts`, which goes to each state by clicks.
 import type { DashboardSettings, DataSource, TimeBucket, VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
+import type { LinkedColumn } from "@/lib/explore-data/linked-columns";
 
 /** The data of a state, asked the way a person asks for it: a table and what is done with it, or SQL. */
 export type Question =
@@ -18,6 +19,8 @@ export type Question =
       summarize?: { aggregation: string; field: string }[];
       groupBy?: string[];
       groupByBuckets?: Record<string, TimeBucket>;
+      /** Of the columns above, those of tables this one is linked with. */
+      linked?: LinkedColumn[];
     }
   | { sql: string }
   | { cube: string; dimensions: string[]; measures: string[]; granularities?: Record<string, TimeBucket> };
@@ -112,6 +115,7 @@ export function dataSourceOf(question: Question | undefined): DataSource | null 
     kind: "table", table, tableSchema: schema, filters: [],
     summarize: question.summarize ?? [], groupBy: question.groupBy ?? [], sort: [],
     ...(question.groupByBuckets ? { groupByBuckets: question.groupByBuckets } : {}),
+    ...(question.linked ? { linked: question.linked } : {}),
   };
   return { mode: "visual", visualQuery };
 }

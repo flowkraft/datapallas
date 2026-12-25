@@ -40,7 +40,7 @@ import {
 } from '../../helpers/dashboard-demos/canvas-mechanics-helper';
 import { type ErrorWatch, forgive, openPublished, watchForErrors } from '../../helpers/dashboard-demos/published-dashboard-checks';
 import { publishDashboard } from '../../helpers/explore-data-test-helper';
-import { goTo, isRefused, leave, lookAt } from '../../helpers/just-right-helper';
+import { goTo, leave, lookAt, refusedIn } from '../../helpers/just-right-helper';
 import {
   CODE_JOURNEYS, JOURNEYS, ROUND_TRIPS, roundTrip, roundTripOfASlicer, roundTripWithAScript, wordsOnThePage, type Step, type Story,
 } from '../../helpers/just-right-stories';
@@ -127,7 +127,7 @@ test.describe('The Canvas feels just right: no more, no less', () => {
         wrong.push(`it stopped: ${(e as Error).message}`);
         await page.unrouteAll();
       }
-      if (isRefused(state)) forgive(errors, '/api/dp/queries/run-sql');
+      forgive(errors, ...refusedIn(state));
       if (state.noInternet) forgive(errors, 'tile.openstreetmap.org');
       wrong.push(...errors.messages.map((message) => `the browser says: ${message}`));
       expect.soft(wrong, `${state.name}, /explore-data/feels-just-right#${state.id}`).toEqual([]);

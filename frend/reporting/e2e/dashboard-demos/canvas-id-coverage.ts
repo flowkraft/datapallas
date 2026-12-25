@@ -106,6 +106,7 @@ const EXCEPTIONS: Array<{ token: RegExp; why: string }> = [
   { token: /^\.leaflet-[a-z-]+$/, why: 'the map slicer\'s own nodes (Leaflet, no ids)' },
   { token: /^body$/, why: 'the page itself' },
   { token: /^(option|optgroup)$/, why: 'a native select\'s <option> or its group, reached inside the select that has the id' },
+  { token: /^\[cmdk-group\]$/, why: 'a heading of the list of columns with what stands under it (the library\'s node, no id)' },
   { token: /^iframe$/, why: 'the published iframe element, asserted on its attributes' },
 ];
 
@@ -308,12 +309,17 @@ function selectorsIn(code: string): Array<{ shape: string; text: string; offset:
     // a template's `${ … }` (which may hold braces, brackets, calls) is one wildcard
     const text = m[0].slice(1, -1).replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, '*');
     const off = m.index!;
-    for (const h of text.matchAll(/#([A-Za-z*][\w*-]*)/g)) {
+    // `<#list` is a word of Freemarker, in HTML of one's own
+    for (const h of text.matchAll(/(?<!<\/?)#([A-Za-z*][\w*-]*)/g)) {
       out.push({ shape: h[1], text, offset: off });
     }
     for (const h of text.matchAll(/\[id([\^$]?)=["']?([^"'\]]+)["']?\]/g)) {
       out.push({ shape: h[2], text, offset: off, suffix: h[1] === '$' });
     }
+  }
+  // the button or box that opens the list of columns, handed to the helper that picks in it
+  for (const m of code.matchAll(/\b(?:pickColumn|pickInstead|offeredIn)\(\s*page,\s*(["'`])#?([^"'`]+)\1/g)) {
+    out.push({ shape: m[2].replace(/\$\{[^}]*\}/g, '*'), text: m[2], offset: m.index! });
   }
   // `#${id}` has no text to match a control by: it would reach every id.
   return out.filter((o) => /[A-Za-z0-9]/.test(o.shape) && !/^[0-9a-fA-F]{3,8}$/.test(o.shape)); // not a colour

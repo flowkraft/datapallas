@@ -102,8 +102,8 @@ describe("CONTRACTS — each says what a person finds in the panel, and why", ()
     });
   }
 
-  it("each kind of widget that is asked by clicks has a list for its Data tab, a record that of a table", () => {
-    const asked = DATA_TYPES.filter((type) => type !== "detail");
+  it("each kind of widget that is asked by clicks has a list for its Data tab, a record that of a table, and a table one more for linked tables", () => {
+    const asked = [...DATA_TYPES.filter((type) => type !== "detail"), "tabulator"];
     expect(Object.keys(DATA_TABS).map((id): string => stateById(id).widget).sort()).toEqual([...asked, "slicer", "html"].sort());
   });
 

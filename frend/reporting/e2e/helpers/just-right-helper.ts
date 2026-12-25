@@ -31,12 +31,14 @@ import {
   openDisplayTab,
   getLastWidgetId,
   openMoreOptions,
+  pickColumn,
   runSqlQuery,
   selectCubeFields,
   setTimeBucket,
   switchToWidget,
   waitForAnswer,
   type WidgetType,
+  writeOwnHtml,
 } from './explore-data-test-helper';
 import { setChartAxes, setChartType, setDashboardSettings, setGaugeConfig, setProgressGoal, setValueFormat } from './widget-settings-helper';
 
@@ -45,8 +47,11 @@ import { setChartAxes, setChartType, setDashboardSettings, setGaugeConfig, setPr
 /** The states of a question that worked when the canvas was saved. */
 const WAS_SAVED_BEFORE = ['any-wrong-question', 'any-column-gone'];
 
-/** True for a state whose question gets no answer, or not in time: what the browser says of that is meant. */
-export const isRefused = (state: WidgetState): boolean => !!state.answer || WAS_SAVED_BEFORE.includes(state.id);
+/** What the server refuses in a state, or answers too late: what the browser says of that is meant. */
+export function refusedIn(state: WidgetState): string[] {
+  if (state.answer || WAS_SAVED_BEFORE.includes(state.id)) return ['/api/dp/queries/run-sql'];
+  return state.id === 'html-with-a-mistake' ? ['/api/dp/queries/render-html'] : [];
+}
 
 /** Goes to a state the way a person does: the data, what is asked of it, the kind of widget, and what the person then sets. Gives the widget's id. */
 export async function goTo(page: Page, state: WidgetState): Promise<string> {
@@ -91,10 +96,16 @@ async function ask(page: Page, { question, widget, settings }: WidgetState): Pro
   } else {
     await addTableToCanvas(page, question.table);
     for (const [i, { aggregation, field }] of (question.summarize ?? []).entries()) await addAggregation(page, i, aggregation, field);
-    for (const column of question.groupBy ?? []) await addGroupBy(page, column);
+    for (const column of question.groupBy ?? []) await addGroupBy(page, asListed(column, question.linked));
     for (const [column, part] of Object.entries(question.groupByBuckets ?? {})) await setTimeBucket(page, column, part as Parameters<typeof setTimeBucket>[2]);
   }
   await waitForAnswer(page);
+}
+
+/** A column as the lists of the Canvas have it: one of a linked table with that table before it, `customer.segment`. */
+function asListed(column: string, linked: Array<{ name: string; column: string }> = []): string {
+  const link = linked.find(({ name }) => name === column);
+  return link ? `${link.name.slice(0, -link.column.length - 1)}.${link.column}` : column;
 }
 
 type Steps = (page: Page, state: WidgetState) => Promise<void>;
@@ -204,8 +215,7 @@ const THEN: Record<string, (page: Page, widgetId: string, state: WidgetState) =>
 };
 
 async function writesItsHtml(page: Page, _widgetId: string, { settings }: WidgetState): Promise<void> {
-  await openDisplayTab(page);
-  await page.locator('#htmlEditorInput').fill(settings.html as string);
+  await writeOwnHtml(page, settings.html as string);
 }
 
 async function clickInDisplay(page: Page, ...controls: string[]): Promise<void> {
@@ -602,6 +612,8 @@ const OPENS: Array<{ id: string; what: string; isFine: (page: Page, found: Locat
   opensAndCloses('btnShowColumns', '#columnNames', 'the names of the columns do not open and close', withTheSameButton),
   opensAndCloses('btnHintUseCube', '[id^="itemPickCube-"]', 'the cubes do not open and close', withEscape),
   opensAndCloses('btnMoreGroupBy', '#pickColumn', 'the other columns do not open and close', withEscape),
+  opensAndCloses('btnShowHtmlExample', '#dslExampleContainer', 'the example does not open and close', (page) => page.locator('#btnCloseDslExample').click()),
+  opensAndCloses('btnAiHelpHtml', '#txtAiRequirement', 'the help of the AI does not open and close', (page) => page.locator('#btnCloseAiHelp').click()),
   opensAndCloses('btnAggMore-*', '[id^="btnAggWhere-"]', 'what else can be said of a number does not open and close', withTheSameButton),
   {
     id: 'btnCloseColumnSettings', what: 'there is no way back to the widget',
@@ -704,7 +716,8 @@ const MORE_THAN_A_CLICK: Array<{ id: string; steps?: number; does: (page: Page, 
   },
   { id: 'selectSlicerSort', does: async (_page, found) => { await found.selectOption('desc'); return 'the last name put first'; } },
   { id: 'selectMapPlace', does: async (_page, found) => { await found.selectOption('country_code'); return 'the country picked'; } },
-  // The steps of the question, of a list of products.
+  // The steps of the question, of a list of products; a column of a linked table, of a list of orders.
+  { id: 'btnAddLinkedColumn', does: async (page) => { await pickColumn(page, 'btnAddLinkedColumn', 'customer.segment'); return 'the segment of the customer picked'; } },
   { id: 'btnAddFilter', steps: 6, does: async (page) => { await addVisualFilter(page, 0, 'list_price', 'greater_than', '500'); return 'only the expensive ones asked for'; } },
   { id: 'btnAddAggregation', steps: 6, does: async (page) => { await addAggregation(page, 0, 'AVG', 'list_price'); return 'the average price asked for'; } },
   { id: 'btnAddSort', steps: 6, does: async (page) => { await addVisualSort(page, 0, 'list_price', 'DESC'); return 'the most expensive one put first'; } },

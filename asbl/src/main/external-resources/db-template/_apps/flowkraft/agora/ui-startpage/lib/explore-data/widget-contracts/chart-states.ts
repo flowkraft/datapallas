@@ -22,6 +22,23 @@ export const CHART_STATES: WidgetState[] = [
     traps: [{ what: "Stacked", why: "There is one bar per channel and nothing to put on top of it: the switch would do nothing.", control: "btnChartStacked-*" }],
   },
   {
+    id: "bar-by-a-linked-column",
+    name: "Bar chart: by a column of a linked table",
+    widget: "chart",
+    dashboard: IN_DOLLARS,
+    question: {
+      table: ORDERS, summarize: [REVENUE], groupBy: ["customer_segment"],
+      linked: [{ name: "customer_segment", column: "segment", way: [{ from: ["customer_id"], table: "customers", tableSchema: "dash_demo", key: ["customer_id"] }] }],
+    },
+    settings: { dslConfig: { type: "bar", data: by("customer_segment", "total_amount_sum"), sort: "largest" } },
+    shows: "One bar per segment of the customers, with the total amount of their orders. An order has no segment, its customer has one.",
+    widgetSays: ["Total amount by customer segment"],
+    visible: [TYPE, NAME, TITLE, FORMAT, NUMBERS],
+    moreOptions: [ORDER, ...MORE, ...OF_MONEY],
+    leftOut: [{ what: "How the two tables are joined", why: "The Canvas knows it from their keys. Whoever wants to see it finds the SQL in Finetune." }, ONE_COLUMN, NO_TOP, NO_LEGEND, ...LEFT_OUT],
+    traps: [{ what: "Stacked", why: "There is one bar per segment and nothing to put on top of it: the switch would do nothing.", control: "btnChartStacked-*" }],
+  },
+  {
     id: "bar-one-category-two-numbers",
     name: "Bar chart: one category, two numbers",
     widget: "chart",

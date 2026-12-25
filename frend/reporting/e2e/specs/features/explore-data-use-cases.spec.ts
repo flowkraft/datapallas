@@ -6,6 +6,7 @@
 //   D23–D26  the Northwind cube: its answers, and the cube itself on the dashboard
 //   D24, D27–D40  one question each, on the demo data of the shipped `northwind.duckdb`: what the SQL of the clicks says, and what it finds
 //   D41      a cube that follows whoever is looking
+//   D42      a Gantt chart, in HTML of one's own
 //
 // A test is the story of its dashboard, in the words of `dashboard-demos/recipe.ts`: what is picked, what is asked by clicks, and SQL or a script only
 // where the question is more than clicks can say; its look, its place, a short look at the other side now and then. What the Canvas picks well by
@@ -23,11 +24,14 @@ import { ConnectionsTestHelper } from '../../helpers/areas/connections-test-help
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
 import { buildDashboard, publishedFrom, type Row } from '../../helpers/built-dashboard';
 import { reseedCubeDemoData, type AdminFetch } from '../../helpers/cube-stories-test-helper';
-import { setShowSamples, withFreshCanvas } from '../../helpers/dashboard-demos/canvas-mechanics-helper';
+import { frozenRows, setShowSamples, withFreshCanvas } from '../../helpers/dashboard-demos/canvas-mechanics-helper';
+import { reseedDashDemoData } from '../../helpers/dashboard-demos-test-helper';
 import type { VisualFilter } from '../../helpers/dashboard-demos/recipe';
 import { runSteps } from '../../helpers/dashboard-demos/recipe-runner';
 import { assertDashboardRendersCorrectly } from '../../helpers/dashboard-test-helper';
-import { bindVisualFilterToParam, demoShiftDays, glanceAtFinetune, offeredIn, shiftedDay, toConnectionCode } from '../../helpers/explore-data-test-helper';
+import {
+  bindVisualFilterToParam, demoShiftDays, getLastWidgetId, glanceAtFinetune, offeredIn, pickColumn, shiftedDay, switchToWidget, toConnectionCode, waitForAnswer, writeOwnHtml,
+} from '../../helpers/explore-data-test-helper';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const test = electronBeforeAfterAllTest as any;
@@ -2974,6 +2978,84 @@ GROUP BY e.LastName, c.CategoryName`,
       const oneTeam = await tickets({ filters: [{ member: 'Team', operator: 'equals', values: ['Tier 1'] }] });
       expect(oneTeam).toBeGreaterThan(0);
       expect(oneTeam).toBeLessThan(2959);
+    }, 'rbt-sample-northwind-duckdb-4f2');
+  });
+
+  // ── D42 — From the order to the door ───────────────────────────────────────
+  // A Gantt chart is no kind of widget: whoever needs one writes it. The orders of one morning, each a bar from the minute it was made to the minute it
+  // was delivered, red where that was after the day it was promised for. The question is made by clicks, the name of the customer comes from the
+  // table the orders are linked with, and the script is this one, with no library. Each bar is measured against the rows.
+  test('(explore-data) D42 — from the order to the door: a Gantt chart in HTML of one\'s own', async () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const WIDE = 40;
+    const GANTT = [
+      '<style>',
+      '  .lane { position: relative; height: 22px; white-space: nowrap; }',
+      '  .bar { position: absolute; left: 0; top: 3px; height: 14px; border-radius: 3px; background: var(--color-1); }',
+      '  .late { background: var(--color-error); }',
+      '</style>',
+      '<div id="chart"></div>',
+      '<script>',
+      '  const DAY = 24 * 60 * 60 * 1000, WIDE = 40;',
+      '  const at = (day) => new Date(day).getTime();',
+      '  const first = Math.min(...rows.map((r) => at(r.order_ts)));',
+      '  for (const r of [...rows].sort((a, b) => a.order_id - b.order_id)) {',
+      '    const lane = document.createElement("div"), bar = document.createElement("div"), who = document.createElement("span");',
+      '    lane.className = "lane"; lane.id = "order-" + r.order_id; who.textContent = r.customer_name;',
+      '    bar.className = at(r.delivered_ts) > at(r.promised_date) + DAY ? "bar late" : "bar";',
+      '    bar.style.marginLeft = 180 + (at(r.order_ts) - first) / DAY * WIDE + "px";',
+      '    bar.style.width = (at(r.delivered_ts) - at(r.order_ts)) / DAY * WIDE + "px";',
+      '    lane.append(who, bar); document.getElementById("chart").append(lane);',
+      '  }',
+      '</script>',
+    ].join('\n');
+
+    await reseedDashDemoData(adminFetch, SERVER_URL);
+    await page.goto(DATA_CANVAS_URL);
+    await setShowSamples(page, true);
+    await withFreshCanvas(page, 'D42 — from the order to the door', async () => {
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'the way of each order', table: 'dash_demo.orders' },
+        { kind: 'visualQuery', query: { filters: [{ column: 'order_id', operator: 'less_or_equal', value: '100012' }] } },
+      ], 'D42');
+      await pickColumn(page, 'btnAddLinkedColumn', 'customer.name');
+      await waitForAnswer(page);
+      await switchToWidget(page, 'html');
+      await writeOwnHtml(page, GANTT);
+      await runSteps(page, [{ kind: 'place', grid: { x: 0, y: 0, w: 12, h: 6 } }], 'D42');
+
+      // The truth, from the rows as they ship.
+      const names = new Map(frozenRows('customers').map((customer) => [customer.customer_id, customer.name]));
+      const orders = frozenRows('orders').filter((order) => Number(order.order_id) <= 100_012);
+      const at = (day: string): number => new Date(`${day.replace(' ', 'T')}${day.includes(' ') ? '' : 'T00:00:00'}Z`).getTime();
+      const first = Math.min(...orders.map((order) => at(order.order_ts)));
+      const lanes = orders.map((order) => ({
+        id: `order-${order.order_id}`,
+        customer: names.get(order.customer_id),
+        starts: Math.round(180 + ((at(order.order_ts) - first) / DAY) * WIDE),
+        isWide: Math.round(((at(order.delivered_ts) - at(order.order_ts)) / DAY) * WIDE),
+        isLate: at(order.delivered_ts) > at(order.promised_date) + DAY,
+      }));
+      expect(lanes).toHaveLength(12);
+      expect(lanes.filter((lane) => lane.isLate), 'one was late').toHaveLength(1);
+
+      const check = async (componentId: string, where: string) => {
+        const lanesOf = page.frameLocator(`[id="widgetHtml-${componentId}"] iframe`).last().locator('.lane');
+        await expect.poll(async () => lanesOf.evaluateAll((all) => all.map((lane) => {
+          const bar = lane.querySelector('.bar')!;
+          const box = bar.getBoundingClientRect(), its = lane.getBoundingClientRect();
+          if (box.top < its.top || box.bottom > its.bottom) return `the bar of ${lane.id} is not beside its name`;
+          return {
+            id: lane.id, customer: lane.querySelector('span')!.textContent, starts: Math.round(box.left - its.left), isWide: Math.round(box.width),
+            isLate: bar.classList.contains('late'),
+          };
+        })).catch(() => []), { message: where, timeout: 60_000, intervals: [1_000] }).toEqual(lanes);
+      };
+      await check(await getLastWidgetId(page), 'on the canvas');
+
+      const dashboard = await publishedFrom(page, ['the way of each order']);
+      await page.goto(dashboard.url);
+      await check(dashboard.componentIds['the way of each order'], 'published');
     }, 'rbt-sample-northwind-duckdb-4f2');
   });
 });

@@ -300,6 +300,12 @@ export async function enterTextIntoEditor(
   }
 }
 
+/** Writes the HTML of the selected widget, one that is "Your own HTML", in place of what stands there. It is drawn a moment after. */
+export async function writeOwnHtml(page: Page, html: string): Promise<void> {
+  await openDisplayTab(page);
+  await page.locator('#htmlEditorInput').fill(html);
+}
+
 /**
  * The lines of a CodeMirror editor (`#<inputId>`). It draws only the ones in sight, each as one child of its input; the whole of a long
  * text is in the document behind them. The input's text content alone runs the lines together, which a DSL cannot be pasted back from.
