@@ -53,6 +53,13 @@ export function isAggregated(query: VisualQuery | undefined): boolean | undefine
   return query.kind === "cube" || (query.summarize?.length ?? 0) > 0 || (query.groupBy?.length ?? 0) > 0 || (query.from ? undefined : false);
 }
 
+/** True when a question sums everything up: it answers one row, whatever a filter leaves, and nothing in it is a name to draw by. How many
+ *  orders there are and when the last one came is no line over time. */
+function isTotal(query: VisualQuery | undefined): boolean {
+  if (query?.kind === "cube") return (query.cubeSelection?.measures?.length ?? 0) > 0 && (query.cubeSelection?.dimensions?.length ?? 0) === 0;
+  return (query?.summarize?.length ?? 0) > 0 && (query?.groupBy?.length ?? 0) === 0;
+}
+
 /** How fine a question groups its dates, by column. A cube says it in the names it was asked for. */
 function bucketsOf(query: VisualQuery | undefined): Record<string, TimeBucket | undefined> {
   const buckets = query?.kind === "cube" ? query.cubeSelection?.granularities : query && inShownNames(query).groupByBuckets;
@@ -278,6 +285,8 @@ export interface WidgetFacts {
   rows: Record<string, unknown>[];
   /** How many rows the question has; undefined before it ran. */
   rowCount: number | undefined;
+  /** True for a question that sums everything up into one row. */
+  isTotal: boolean;
   /** True for a question that groups or sums, false for the rows of a table that nobody asked anything of yet. Undefined for what a person
    *  wrote and does neither, or more than clicks can say: its rows are what they want drawn. */
   isAggregated: boolean | undefined;
@@ -334,13 +343,15 @@ export function factsOf(
   widget: Asking & Pick<Widget, "shape">,
   result: QueryResult | null,
 ): WidgetFacts | null {
-  const { columns, shape, dataSource } = widget;
-  if (!columns?.length || !shape) return null;
+  const { columns, dataSource } = widget;
+  if (!columns?.length || !widget.shape) return null;
+  const query = questionOf(widget);
+  const isSummedUp = isTotal(query);
+  const shape = isSummedUp ? { ...widget.shape, dims: [] } : widget.shape;
   const isDim = new Set(shape.dims.map((d) => d.name));
   const isNumber = new Set(shape.measures.map((m) => m.name));
   // An answer that does not have these columns belongs to the question before.
   const rows = result?.data?.[0] && answers(result, widget) ? result : null;
-  const query = questionOf(widget);
   const isOwnQuery = dataSource !== null && dataSource.mode !== "visual";
   const aggregated = isAggregated(query) || (isOwnQuery ? undefined : isAggregated(query));
   // The rows of a table: a year or a rating is a number with few values, and names a column of a pivot well.
@@ -355,6 +366,7 @@ export function factsOf(
     buckets: { ...Object.fromEntries(shape.dims.map((d) => [d.name, d.bucket])), ...bucketsOf(query) },
     rows: rows?.data ?? [],
     rowCount: result?.data?.length === 0 ? 0 : rows?.totalRows,
+    isTotal: isSummedUp,
     isAggregated: aggregated,
     isOwnQuery,
     isColumnsNamed: namesColumns(query, dataSource),

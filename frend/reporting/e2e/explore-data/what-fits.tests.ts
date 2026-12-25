@@ -200,6 +200,16 @@ describe("WHAT FITS — the best one", () => {
       expect([bestType(DATA[name]), bestChart(DATA[name])]).withContext(name).toEqual(["chart", "bar"]);
     }
   });
+  it("how many orders there are and when the last one came is one row to read, no line with a single dot", () => {
+    const latest = asked(SALES, { summarize: [{ aggregation: "count", field: "" }, { aggregation: "max", field: "order_date" }] },
+      answer([{ count: 24000, order_date_max: "2026-09-30" }]));
+    expect(bestType(latest)).toBe("tabulator");
+    expect(fitting(latest)).not.toContain("chart");
+    expect(fitting(latest)).not.toContain("trend");
+    expect(bestType(asked(SALES, { summarize: [{ aggregation: "max", field: "order_date" }] }, answer([{ order_date_max: "2026-09-30" }])))).toBe("value");
+    // The same question for each region has names again.
+    expect(bestType(asked(SALES, { groupBy: ["region"], summarize: sums("amount") }, answer([{ region: "N", amount_sum: 5 }])))).toBe("chart");
+  });
   it("SQL that names its rows by a number: a year, a yes or no, a rating", () => {
     const best = (...data: Row[]) => [bestType(sql(...data)), bestChart(sql(...data))];
     expect(best({ year: 2024, revenue: 5.5 }, { year: 2025, revenue: 7.5 })).toEqual(["chart", "line"]);

@@ -70,6 +70,7 @@ export function groupable(f: WidgetFacts): ColumnSchema[] {
 
 /** The columns that name what a chart draws: all that are not the numbers. */
 function names(f: WidgetFacts): ColumnSchema[] {
+  if (f.isTotal) return [];
   return isRaw(f) ? groupable(f) : f.columns.filter((c) => !f.numbers.includes(c) && !(isPinned(f) && isCoordinate(c)));
 }
 
@@ -98,7 +99,7 @@ export function bestType(f: WidgetFacts): WidgetType {
   const isOneCell = f.columns.length === 1 && f.rowCount === 1;
   if (isPinned(f)) return "map";
   if (names(f).length === 0) {
-    if (f.numbers.length === 1) return orTable("value");
+    if (f.columns.length === 1) return orTable("value");
     // A number and its goal, or how much there can be of it, side by side.
     const beside = (names: (column: string) => boolean) =>
       f.rowCount === 1 && f.numbers.length === 2 && f.numbers.filter((c) => names(c.columnName)).length === 1;
