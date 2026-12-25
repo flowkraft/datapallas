@@ -1,6 +1,6 @@
 // Where the tiles of a canvas go while one of them is dragged or resized (`lib/explore-data/tile-places.ts`).
 
-import { placesAround } from '@/lib/explore-data/tile-places';
+import { placesAround, rowsForText } from '@/lib/explore-data/tile-places';
 
 type Tile = [name: string, x: number, y: number, w: number, h: number];
 const layout = (...tiles: Tile[]) => tiles.map(([i, x, y, w, h]) => ({ i, x, y, w, h }));
@@ -60,5 +60,11 @@ describe('The tiles of a canvas around the one that is held', () => {
 
   it('go below a tile that is made larger also where they begin higher than it', () => {
     expect(along(layout(['top', 0, 0, 4, 2], ['held', 0, 2, 4, 2], ['tall', 4, 0, 4, 6]), 'held', { w: 6 })).toBe('top 0,0  held 0,2  tall 4,4');
+  });
+});
+
+describe('The tile of a text', () => {
+  it('has the rows its lines need: a title one, a note of three lines two', () => {
+    expect([24, 36, 3 * 24, 10 * 24].map(rowsForText)).toEqual([1, 1, 2, 4]);
   });
 });

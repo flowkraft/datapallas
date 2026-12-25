@@ -15,8 +15,6 @@ const _TrendingUp = ({ className }: { className?: string }) => <svg xmlns="http:
 const _BarChartH = ({ className }: { className?: string }) => <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z" /></svg>;
 const _FileText = ({ className }: { className?: string }) => <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>;
 const _FrameIcon = ({ className }: { className?: string }) => <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M6 20.25h12m-7.5-3v3m3-3v3m-10.125-3h17.25c.621 0 1.125-.504 1.125-1.125V4.875c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125Z" /></svg>;
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { useState, useEffect, useMemo } from "react";
 import { flushSync } from "react-dom";
 import type { WidgetType } from "@/lib/stores/canvas-store";
@@ -37,6 +35,7 @@ import { TrendWidget } from "./TrendWidget";
 import { ProgressWidget } from "./ProgressWidget";
 import { DetailWidget } from "./DetailWidget";
 import { SlicerWidget } from "./SlicerWidget";
+import { TextWidget } from "./TextWidget";
 import { CubeRendererWidget } from "./CubeRendererWidget";
 import { WidgetErrorBoundary } from "./WidgetErrorBoundary";
 import { widgetHeadingOf } from "../config-panels/WidgetHeadingConfig";
@@ -248,14 +247,7 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
             <SlicerWidget widgetId={widgetId} />
           </WidgetErrorBoundary>
         ) : type === "text" ? (
-          textContent ? (
-            // Its headings in the font of the published page, not in the one of the Agora's own headings.
-            <div className="px-3 py-1 h-full overflow-auto prose prose-sm max-w-none [&_:is(h1,h2,h3)]:font-sans! [&_:is(h1,h2,h3)]:tracking-normal!">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{textContent}</ReactMarkdown>
-            </div>
-          ) : (
-            <p id={`txtTextEmptyHint-${widgetId}`} className="flex h-full items-center justify-center p-2 text-[11px] text-base-content/60">Write its text in the panel on the right</p>
-          )
+          <TextWidget widgetId={widgetId} text={textContent} />
         ) : type === "iframe" ? (
           frameUrl ? (
             <div className="flex h-full flex-col">

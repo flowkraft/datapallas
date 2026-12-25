@@ -2,6 +2,15 @@
 
 import type { Layout, LayoutItem } from "react-grid-layout";
 
+/** A row of the canvas and the room between two of them, in pixels. */
+export const ROW_HEIGHT = 80;
+export const ROW_GAP = 12;
+/** What a tile has around a text: its header, its lines and the room at the edge. */
+const AROUND_TEXT = 43;
+
+/** How many rows a text of this height needs. */
+export const rowsForText = (height: number): number => Math.ceil((height + AROUND_TEXT + ROW_GAP) / (ROW_HEIGHT + ROW_GAP));
+
 type Columns = Pick<LayoutItem, "x" | "w">;
 type Place = Pick<LayoutItem, "x" | "y" | "w" | "h">;
 

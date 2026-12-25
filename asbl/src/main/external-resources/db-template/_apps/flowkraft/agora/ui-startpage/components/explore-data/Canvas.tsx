@@ -2,19 +2,19 @@
 
 import { useCallback, useRef, useEffect, useState, useMemo } from "react";
 import { type Compactor, GridLayout, type Layout, type LayoutItem, verticalCompactor } from "react-grid-layout";
-import { placesAround } from "@/lib/explore-data/tile-places";
+import { placesAround, ROW_GAP, ROW_HEIGHT } from "@/lib/explore-data/tile-places";
 import { useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
 import { useConnectionType } from "@/lib/explore-data/use-connection-type";
 import { useCubes } from "@/lib/explore-data/use-cubes";
 import { useLasting } from "@/lib/explore-data/use-lasting";
 import { asDerivedWrite, useCanvasStore, type WidgetType } from "@/lib/stores/canvas-store";
+import { isTile } from "@/lib/explore-data/widget-settings";
 import { WidgetShell } from "./widgets/WidgetShell";
 
 import "react-grid-layout/css/styles.css";
 
 const GRID_COLS = 12;
-const ROW_HEIGHT = 80;
-const GRID_MARGIN: readonly [number, number] = [12, 12];
+const GRID_MARGIN: readonly [number, number] = [ROW_GAP, ROW_GAP];
 /** How long a tile is on its way to another place (the style sheet of the grid), and a little more. */
 const TILE_MOVES_MS = 250;
 
@@ -83,7 +83,7 @@ export function Canvas() {
         w: w.gridPosition.w,
         h: w.gridPosition.h,
         minW: 2,
-        minH: 1,
+        minH: isTile(w.type) ? 2 : 1, // in one row its number would hide its title
         static: !editMode,
       })),
     [widgets, editMode]
