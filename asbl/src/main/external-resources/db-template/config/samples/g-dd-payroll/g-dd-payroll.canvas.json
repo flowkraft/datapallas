@@ -115,9 +115,11 @@
           ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "average_gross_pay",
           "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "decimals": 0,
           "_auto_decimals": true
         },
@@ -316,10 +318,10 @@
         "id": "w-dd17-chart-warehouse-overtime-hours",
         "type": "chart",
         "gridPosition": {
-          "x": 0,
-          "y": 7,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 0,
+          "y": 7
         },
         "dataSource": {
           "mode": "sql",

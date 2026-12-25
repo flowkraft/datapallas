@@ -83,7 +83,7 @@ Referral deals win about twice as often as paid-search deals (51% against 25%), 
     },
     { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it asks another query inside it'] },
     { kind: 'visualizeAs', widget: 'gauge' },
-    { kind: 'displayConfig', widget: 'gauge', config: { title: 'Quota attainment this quarter', format: 'percent', max: 1.5, bands: [1] } },
+    { kind: 'displayConfig', widget: 'gauge', config: { title: 'Quota attainment this quarter', max: 1.5, bands: [1] } },
     { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 3 } },
 
     // Next quarter's pipeline / its quota (SQL: it reads several tables together)

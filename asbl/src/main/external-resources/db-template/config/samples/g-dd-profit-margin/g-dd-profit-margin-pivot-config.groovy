@@ -16,6 +16,5 @@ pivotTable('pivot_dd16-pivot-margin-by-category-quarter') {
   }
   columnTitles {
     OrderedAt 'Ordered'
-    MarginPct 'Margin %'
   }
 }

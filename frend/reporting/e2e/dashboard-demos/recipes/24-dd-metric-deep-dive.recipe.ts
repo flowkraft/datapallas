@@ -201,7 +201,7 @@ WHERE f.metric = \${metric}
     OR (f.happened_at >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 1 YEAR
       AND f.happened_at <= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 1 YEAR))`,
     },
-    { kind: 'displayConfig', widget: 'value', config: { title: 'vs last year', format: 'percent' } },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'vs last year' } },
     { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 3 } },
 
     // The metric over time (SQL: it reads several tables together)

@@ -55,7 +55,7 @@ WHERE true
     },
     { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it asks another query inside it'] },
     { kind: 'visualizeAs', widget: 'progress' },
-    { kind: 'displayConfig', widget: 'progress', config: { title: 'Team SLA vs target', format: 'percent', goal: 1 } },
+    { kind: 'displayConfig', widget: 'progress', config: { title: 'Team SLA vs target' } },
     { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 3 } },
 
     // Reopened % (SQL: it reads several tables together)

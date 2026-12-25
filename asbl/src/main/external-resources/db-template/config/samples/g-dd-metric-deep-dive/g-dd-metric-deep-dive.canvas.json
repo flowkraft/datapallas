@@ -194,9 +194,11 @@
           ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "vs_last_year",
           "_auto_field": true,
           "format": "percent",
+          "_auto_format": true,
           "widgetTitle": "vs last year"
         },
         "columns": [

@@ -59,7 +59,7 @@ WHERE true
   AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = \${team})`,
     },
     { kind: 'visualizeAs', widget: 'progress' },
-    { kind: 'displayConfig', widget: 'progress', config: { title: 'Team SLA vs target', format: 'percent', goal: 1 } },
+    { kind: 'displayConfig', widget: 'progress', config: { title: 'Team SLA vs target' } },
     { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 3 } },
 
     // Reopened % (SQL: it reads several tables together)

@@ -180,10 +180,10 @@
         "displayConfig": {
           "field": "weighted_sum",
           "_auto_field": true,
+          "widgetTitle": "Weighted pipeline",
           "format": "currency",
           "decimals": 0,
-          "_auto_decimals": true,
-          "widgetTitle": "Weighted pipeline"
+          "_auto_decimals": true
         },
         "columns": [
           {
@@ -205,10 +205,10 @@
         "id": "w-dd07-gauge-quota-attainment",
         "type": "gauge",
         "gridPosition": {
-          "x": 6,
-          "y": 1,
           "w": 3,
-          "h": 3
+          "h": 3,
+          "x": 6,
+          "y": 1
         },
         "dataSource": {
           "mode": "sql",
@@ -223,6 +223,7 @@
           "field": "quota_attainment",
           "_auto_field": true,
           "format": "percent",
+          "_auto_format": true,
           "min": 0,
           "_auto_min": true,
           "max": 1.5,
@@ -505,10 +506,10 @@
         "id": "w-dd07-table-open-deals",
         "type": "tabulator",
         "gridPosition": {
-          "x": 0,
-          "y": 9,
           "w": 12,
-          "h": 4
+          "h": 4,
+          "x": 0,
+          "y": 9
         },
         "dataSource": {
           "mode": "visual",
@@ -550,13 +551,13 @@
         },
         "displayConfig": {
           "_auto_type": true,
+          "widgetTitle": "Open deals closing in the window",
           "dslConfig": {
             "options": {
               "layout": "fitColumns",
               "autoColumns": true
             }
-          },
-          "widgetTitle": "Open deals closing in the window"
+          }
         },
         "columns": [
           {

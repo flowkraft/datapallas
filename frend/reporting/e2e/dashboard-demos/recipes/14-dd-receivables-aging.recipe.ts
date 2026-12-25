@@ -67,7 +67,7 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
   AND c.account_manager_id = \${accountManagerId}`,
     },
     { kind: 'visualizeAs', widget: 'gauge' },
-    { kind: 'displayConfig', widget: 'gauge', config: { title: 'Current, not overdue', format: 'percent', max: 1, bands: [0.8, 0.9] } },
+    { kind: 'displayConfig', widget: 'gauge', config: { title: 'Current, not overdue', bands: [0.8, 0.9] } },
     { kind: 'place', grid: { x: 3, y: 1, w: 3, h: 3 } },
 
     // DSO per month, days (SQL: what was open at the end of each month)

@@ -77,7 +77,7 @@ WHERE true
   AND (s.cancel_date IS NULL OR s.cancel_date >= date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)))`,
     },
     { kind: 'visualizeAs', widget: 'gauge' },
-    { kind: 'displayConfig', widget: 'gauge', config: { format: 'percent', max: 0.05, bands: [0.01, 0.02] } },
+    { kind: 'displayConfig', widget: 'gauge', config: { max: 0.05, bands: [0.01, 0.02] } },
     { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 3 } },
 
     // MRR movement over the last 12 months (SQL: it reads several tables together)

@@ -53,7 +53,7 @@ WHERE year(t.month) = year(CAST(\${year} AS DATE))
     },
     { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
     { kind: 'visualizeAs', widget: 'progress' },
-    { kind: 'displayConfig', widget: 'progress', config: { title: 'EMEA vs target', format: 'percent', goal: 1 } },
+    { kind: 'displayConfig', widget: 'progress', config: { title: 'EMEA vs target' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 2 } },
 
     // NA vs target: the same question about another region

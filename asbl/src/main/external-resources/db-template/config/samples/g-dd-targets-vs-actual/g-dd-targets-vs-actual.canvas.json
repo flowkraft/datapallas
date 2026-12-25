@@ -73,6 +73,7 @@
           "field": "pct_of_target",
           "_auto_field": true,
           "format": "percent",
+          "_auto_format": true,
           "goal": 1,
           "_auto_goal": true,
           "widgetTitle": "EMEA vs target"
@@ -115,6 +116,7 @@
           "field": "pct_of_target",
           "_auto_field": true,
           "format": "percent",
+          "_auto_format": true,
           "goal": 1,
           "_auto_goal": true,
           "widgetTitle": "NA vs target"
@@ -200,6 +202,7 @@
           "field": "pct_of_target",
           "_auto_field": true,
           "format": "percent",
+          "_auto_format": true,
           "goal": 1,
           "_auto_goal": true,
           "widgetTitle": "LATAM vs target"

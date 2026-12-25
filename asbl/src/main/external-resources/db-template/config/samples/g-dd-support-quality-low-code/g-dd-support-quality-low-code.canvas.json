@@ -179,6 +179,7 @@
           "field": "pct_of_target",
           "_auto_field": true,
           "format": "percent",
+          "_auto_format": true,
           "goal": 1,
           "_auto_goal": true,
           "widgetTitle": "Team SLA vs target"
@@ -244,10 +245,10 @@
         "id": "w-dd22-chart-boxplot-resolution-hours-by-channel",
         "type": "chart",
         "gridPosition": {
-          "x": 0,
-          "y": 4,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 0,
+          "y": 4
         },
         "dataSource": {
           "mode": "sql",
@@ -305,10 +306,10 @@
         "id": "w-dd22-chart-csat-by-channel",
         "type": "chart",
         "gridPosition": {
-          "x": 6,
-          "y": 4,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 6,
+          "y": 4
         },
         "dataSource": {
           "mode": "visual",
