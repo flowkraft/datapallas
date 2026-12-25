@@ -19,11 +19,20 @@ export * from "./checks";
 export * from "./data-tab";
 export * from "./settings-chain";
 
+/** The order of a chart and of a pivot and the part of the world a map shows: nobody set them, the Canvas picked them. So they are not
+ *  counted as changed, and a state is right only while the Canvas picks the same again. */
+function withPicks(state: WidgetState): WidgetState {
+  const { settings } = state;
+  const { sort, rowOrder, colOrder } = (settings.dslConfig ?? {}) as Record<string, unknown>;
+  const picked = { chartSort: sort, pivotRowOrder: rowOrder, pivotColOrder: colOrder, region: settings.region };
+  return { ...state, settings: { ...settings, ...Object.fromEntries(Object.entries(picked).filter(([, value]) => value !== undefined).map(([part]) => [`_auto_${part}`, true])) } };
+}
+
 /** Every state, in the order of the page. */
 export const WIDGET_STATES: WidgetState[] = [
   ...VALUE_STATES, ...GAUGE_STATES, ...PROGRESS_STATES, ...TREND_STATES, ...CHART_STATES, ...CHART_KIND_STATES, ...TABLE_STATES, ...TABLE_COLUMN_STATES, ...PIVOT_STATES, ...DETAIL_STATES,
   ...MAP_STATES, ...SANKEY_STATES, ...SLICER_STATES, ...SHARED_STATES,
-];
+].map(withPicks);
 
 /** A state by its id, for the page's address and for the spec. */
 export function stateById(id: string): WidgetState {
