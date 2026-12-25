@@ -3,7 +3,7 @@
 
 import { useCanvasStore, type DataSource, type ExploreSelection, type VisualQuery, type Widget, type WidgetType } from "@/lib/stores/canvas-store";
 import { fetchConnections } from "@/lib/rb-api";
-import { addSlicer, askOfCube, NO_FIELDS } from "@/lib/explore-data/question-clicks";
+import { addSlicer, askOfCube, nameFieldsOf, NO_FIELDS } from "@/lib/explore-data/question-clicks";
 import { chartDrawnWith } from "@/lib/explore-data/dsl-sync/chart-mapping";
 import { problemOf } from "@/lib/explore-data/widget-settings";
 import { factsOf, questionOf } from "@/lib/explore-data/widget-data";
@@ -98,6 +98,15 @@ describe("REQUEST — the server writes the SQL of a cube a moment after the cli
     answers[1]();
     await next;
     expect(now().generatedSql).toBe("Brand,Country");
+  });
+  it("a cube widget an agent wrote gets the names and the money of its cube without a click", async () => {
+    const file = { currency: "EUR", dimensions: [{ name: "Channel", label: "Sales channel" }], measures: [{ name: "Revenue", label: "Revenue", format: "currency" }] };
+    globalThis.fetch = (async (url: string) => ({ ok: true, json: async () => (url.includes("parse-dsl") ? file : { dslCode: "cube {}", cubeName: "sales" }) })) as never;
+    const written = cube("Channel");
+    written.visualQuery!.cubeSelection!.measures = ["Revenue"];
+    useCanvasStore.setState({ widgets: [widget("tabulator", written, { id: "cube" })] });
+    await nameFieldsOf("cube");
+    expect(useCanvasStore.getState().widgets[0].displayConfig.columnSettings).toEqual({ Channel: { columnTitle: "Sales channel" }, Revenue: { format: "currency", currency: "EUR" } });
   });
 });
 

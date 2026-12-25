@@ -12,6 +12,7 @@ import { slicerFieldOf } from "./slicer-filters";
 import { buildSql, extractParamTypes } from "./sql-builder";
 import { refForTable, tableKey } from "./table-ref";
 import type { SchemaInfo, TableSchema } from "./types";
+import { readCubeFile } from "./use-cubes";
 import { visualQueryOf } from "./widget-data";
 import { howToRead, howToWrite } from "./widget-request";
 
@@ -156,4 +157,14 @@ function seedNames(widgetId: string, { cubeName = "", cubeSelection }: VisualQue
   if (!cubeConfig || !config || !cubeSelection) return;
   const columnSettings = seedCubeColumnSettings(cubeConfig, cubeName, cubeSelection, config.columnSettings as ColumnSettingsMap | undefined);
   if (columnSettings) asDerivedWrite(() => useCanvasStore.getState().updateWidgetDisplayConfig(widgetId, { ...config, columnSettings }));
+}
+
+/** A cube widget that was not made here, but by an agent or a script, is named as one made by clicks is: at once, and not at the first
+ *  click on it, which would change what it shows. */
+export async function nameFieldsOf(widgetId: string): Promise<void> {
+  const cubeId = cubeQuestionOf(widgetId)?.cubeId;
+  if (!cubeId) return;
+  const file = await readCubeFile(cubeId);
+  const now = cubeQuestionOf(widgetId);
+  if (now?.cubeId === cubeId) seedNames(widgetId, { ...now, cubeName: now.cubeName || file.name }, file.config);
 }

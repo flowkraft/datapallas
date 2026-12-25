@@ -6,7 +6,7 @@ import { useConnectionType } from "@/lib/explore-data/use-connection-type";
 import { readTablesAgain, useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
 import { useDataToday } from "@/lib/explore-data/use-data-today";
 import { readsDaysAsDeclared } from "@/lib/explore-data/cube-selection";
-import { askOfCube } from "@/lib/explore-data/question-clicks";
+import { askOfCube, nameFieldsOf } from "@/lib/explore-data/question-clicks";
 import { whatIsWrong } from "@/lib/explore-data/question-error";
 import { extractParamTypes } from "@/lib/explore-data/sql-builder";
 import { answers } from "@/lib/explore-data/widget-data";
@@ -65,6 +65,10 @@ export function useWidgetData(widgetId: string) {
   const areDaysRight = !cubeSelection?.paramBindings || !dataSource?.generatedSql
     || readsDaysAsDeclared(dataSource.generatedSql, cubeSelection.paramBindings, extractParamTypes(parametersConfig?.parameters));
   useEffect(() => { if (!areDaysRight) void askOfCube(widgetId, (now) => now); }, [areDaysRight, widgetId]);
+
+  const isNamed = !cubeSelection || widget?.displayConfig.columnSettings !== undefined;
+  // A cube that cannot be read says so where its question is asked.
+  useEffect(() => { if (!isNamed) nameFieldsOf(widgetId).catch(() => {}); }, [isNamed, widgetId]);
 
   // The table's columns say how a value is written in SQL and what the columns of the answer are, so a question about a table
   // waits until the tables are read (once per canvas).
