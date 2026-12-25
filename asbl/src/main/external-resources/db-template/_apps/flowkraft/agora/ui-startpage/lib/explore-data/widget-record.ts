@@ -6,7 +6,7 @@ import type { DashboardNumbers } from "./number-format";
 import { tableKey } from "./table-ref";
 import type { QueryResult, TableSchema } from "./types";
 import { bestType } from "./smart-defaults";
-import { placeOfNew } from "./tile-places";
+import { placeInRow, placeOfNew } from "./tile-places";
 import { factsOf, isAggregated, questionOf, readTable, readWidgetData, visualQueryOf } from "./widget-data";
 import {
   changesOwnSettings, chosen, columnsNotInData, drawsData, isPickedFromData, isTile, ownSettings, settingsForType, settle, withoutColumns, withoutPicks, withPersonsChanges,
@@ -47,12 +47,14 @@ export function placeFor(type: WidgetType, others: readonly Widget[]): Widget["g
 }
 
 /** A widget that became another type. The one made last takes the place a new one of that type has, for as long as nobody gave it a place
- *  or a size of its own. */
+ *  or a size of its own. Any other stays in its row. */
 export function inItsPlace(widgets: readonly Widget[], before: Widget, after: Widget): Widget {
-  if (before.type === after.type || widgets[widgets.length - 1]?.id !== before.id) return after;
-  const others = widgets.slice(0, -1), put = placeFor(before.type, others), { x, y, w, h } = before.gridPosition;
-  const isWherePut = x === put.x && y === put.y && w === put.w && h === put.h;
-  return isWherePut ? { ...after, gridPosition: placeFor(after.type, others) } : after;
+  if (before.type === after.type) return after;
+  const others = widgets.filter((other) => other.id !== before.id), put = placeFor(before.type, others), { x, y, w, h } = before.gridPosition;
+  const isWherePut = widgets[widgets.length - 1]?.id === before.id && x === put.x && y === put.y && w === put.w && h === put.h;
+  if (isWherePut) return { ...after, gridPosition: placeFor(after.type, others) };
+  const { w: wide, h: high } = after.gridPosition;
+  return wide === w && high === h ? after : { ...after, gridPosition: placeInRow(before.gridPosition, { w: wide, h: high }, others.map((other) => other.gridPosition), GRID_COLUMNS) };
 }
 
 /** What a widget had as another type, for the day a person goes back to it. */

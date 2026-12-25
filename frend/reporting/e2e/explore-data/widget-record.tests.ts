@@ -135,6 +135,14 @@ describe("WR-7 — where a new widget stands", () => {
     expect(as(moved, "value")).toEqual({ x: 6, y: 2, w: 3, h: 2 });
     expect(inItsPlace([made, first], made, pickedType(made, "value", null, null)).gridPosition).toEqual({ x: 0, y: 2, w: 3, h: 2 });
   });
+  it("one that becomes a wider type takes the room beside its neighbours, and stays in its row", () => {
+    const beside = (...others: Parameters<typeof standing>) => {
+      const w = { ...pickedType(made, "chart", null, null), gridPosition: { x: 6, y: 2, w: 6, h: 4 } };
+      return inItsPlace([...standing(...others), w], w, pickedType(w, "tabulator", null, null)).gridPosition;
+    };
+    expect([beside(["chart", 0, 2, 6, 4]), beside(["value", 0, 2, 3, 2], ["value", 0, 4, 3, 2])]).toEqual([{ x: 6, y: 2, w: 6, h: 4 }, { x: 3, y: 2, w: 9, h: 4 }]);
+    expect(beside(["value", 0, 0, 3, 2])).withContext("alone in its row").toEqual({ x: 0, y: 2, w: 12, h: 4 });
+  });
 });
 
 describe("WIDGET — SQL that finds nothing says nothing about its columns", () => {

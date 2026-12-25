@@ -30,6 +30,15 @@ export function placeOfNew<S extends Pick<Place, "w" | "h">>(size: S, others: re
   return at(0);
 }
 
+/** A tile that takes another size where it stands: as wide as the room between its neighbours, so it stays in its row and none of them has to go. */
+export function placeInRow<P extends Place>(was: P, size: Pick<Place, "w" | "h">, others: readonly Place[], columns: number): P {
+  const beside = others.filter((tile) => tile.y < was.y + was.h && was.y < tile.y + tile.h);
+  const from = Math.max(0, ...beside.filter((tile) => tile.x < was.x).map((tile) => tile.x + tile.w));
+  const to = Math.min(columns, ...beside.filter((tile) => tile.x > was.x).map((tile) => tile.x));
+  const w = Math.min(size.w, Math.max(to - from, was.w));
+  return { ...was, x: Math.max(0, Math.min(was.x, to - w)), w, h: size.h };
+}
+
 /**
  * The places of all tiles around the one that is held. They are worked out anew from how the tiles stood before it was taken, never from
  * the last step of the way: a tile that made room goes back as soon as it is not in the way any more.
