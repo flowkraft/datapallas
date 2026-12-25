@@ -36,7 +36,6 @@ chart('chart_dd18-chart-boxplot-salary-by-level') {
     }
     labelField 'level_and_side'
   }
-  currency 'EUR'
 }
 
 

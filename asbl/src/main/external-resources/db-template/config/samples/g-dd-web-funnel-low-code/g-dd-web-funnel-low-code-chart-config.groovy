@@ -31,7 +31,7 @@ chart('chart_dd12-chart-mobile-checkout-per-month') {
   data {
     datasets {
       dataset {
-        field 'to_purchase_avg'
+        field 'pct_of_rows_purchased'
         label 'Checkout to purchase %'
       }
     }
@@ -46,7 +46,7 @@ chart('chart_dd12-chart-conversion-by-traffic-source') {
   data {
     datasets {
       dataset {
-        field 'conversion_avg'
+        field 'pct_of_rows_purchased'
         label 'Conversion %'
       }
     }

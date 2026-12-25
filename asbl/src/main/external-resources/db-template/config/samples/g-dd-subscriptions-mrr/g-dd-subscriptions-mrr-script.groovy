@@ -82,8 +82,8 @@ component('chart_dd15-chart-churn-reasons') {
     ctx.reportData = query('''
 SELECT "cancel_reason", COUNT(*) AS "count"
 FROM "dash_demo"."subscriptions"
-WHERE "status" = 'cancelled'
-  AND "plan" IN (:plan)
+WHERE "plan" IN (:plan)
+  AND "status" = 'cancelled'
 GROUP BY "cancel_reason"
 ORDER BY COUNT(*) DESC
 LIMIT 10000
@@ -95,8 +95,8 @@ component('chart_dd15-chart-churn-reasons__rows') {
     ctx.reportData = query('''
 SELECT *
 FROM "dash_demo"."subscriptions"
-WHERE "status" = 'cancelled'
-  AND "plan" IN (:plan)
+WHERE "plan" IN (:plan)
+  AND "status" = 'cancelled'
   AND "cancel_reason" = :__drill_cancel_reason
 LIMIT 500
 ''')

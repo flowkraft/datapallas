@@ -3,7 +3,7 @@
 // Is the canvas somebody built the canvas that ships? (section 9.4)
 //
 // The canvases that ship (`g-<id>.canvas.json`) are what the Canvas saved when the demo was built by its recipe. So a rebuilt one is
-// compared as it was saved, whole: the filters, and of every widget its place, its question, its SQL, its settings, and which of them the
+// compared as it was saved, whole: the filters, what all widgets share, and of every widget its place, its question, its SQL, its settings, and which of them the
 // Canvas picked by itself. Only the ids of the widgets are new each time: the Nth widget of one is the Nth widget of the other.
 //
 // When this fails after a change in the Canvas that is meant to be, the canvases that ship are behind it: the same spec with
@@ -47,11 +47,12 @@ function diffs(a: unknown, b: unknown, at: string, out: string[]): void {
   }
 }
 
-/** What two canvases have to compare: the filters, and the widgets one by one. A widget too many is a difference, and ends it. */
+/** What two canvases have to compare: the filters, what all widgets share, and the widgets one by one. A widget too many is a difference, and ends it. */
 function compared(rebuilt: Json, shipped: Json, out: string[], each: (shipped: Json, rebuilt: Json, at: string) => void): string[] {
   const theirs: Json[] = stateOf(shipped).widgets ?? [];
   const ours = widgetsUnder(theirs.map((w) => w.id), rebuilt);
   diffs(stateOf(shipped).parametersConfig, stateOf(rebuilt).parametersConfig, 'filters', out);
+  diffs(stateOf(shipped).dashboardSettings, stateOf(rebuilt).dashboardSettings, 'settings of the dashboard', out);
   if (theirs.length !== ours.length) {
     const said = (widgets: Json[]) => `${widgets.length} (${widgets.map((w) => w.type).join(', ')})`;
     out.push(`widgets: shipped ${said(theirs)} ≠ rebuilt ${said(ours)}`);

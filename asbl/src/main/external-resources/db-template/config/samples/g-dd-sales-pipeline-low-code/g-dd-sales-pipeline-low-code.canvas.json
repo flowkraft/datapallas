@@ -28,6 +28,9 @@
         }
       ]
     },
+    "dashboardSettings": {
+      "currency": "EUR"
+    },
     "widgets": [
       {
         "id": "w-dd07-text-title",
@@ -93,11 +96,11 @@
           ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "amount_sum",
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "Open pipeline"
@@ -178,8 +181,6 @@
           "field": "weighted_sum",
           "_auto_field": true,
           "format": "currency",
-          "currency": "EUR",
-          "_auto_currency": true,
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "Weighted pipeline"
@@ -421,8 +422,13 @@
             ],
             "summarize": [
               {
-                "aggregation": "AVG",
-                "field": "won"
+                "aggregation": "PERCENT",
+                "field": "*",
+                "where": {
+                  "column": "stage",
+                  "operator": "equals",
+                  "value": "won"
+                }
               }
             ],
             "groupBy": [
@@ -430,22 +436,13 @@
             ],
             "sort": [
               {
-                "column": "won_avg",
+                "column": "pct_of_rows_won",
                 "direction": "DESC"
-              }
-            ],
-            "computed": [
-              {
-                "name": "won",
-                "left": "",
-                "operator": "",
-                "right": "",
-                "formula": "IF(stage = 'won', 100, 0)"
               }
             ]
           },
-          "generatedSql": "SELECT \"lead_source\", CAST(AVG(CAST((CASE WHEN (\"stage\" = 'won') THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"won_avg\"\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" IN ('lost', 'won')\n  AND \"owner_employee_id\" = ${repEmployeeId}\nGROUP BY \"lead_source\"\nORDER BY CASE WHEN CAST(AVG(CAST((CASE WHEN (\"stage\" = 'won') THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST((CASE WHEN (\"stage\" = 'won') THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC\nLIMIT 10000",
-          "rowsSql": "SELECT \"crm_opportunities\".*, (CASE WHEN (\"stage\" = 'won') THEN 100 ELSE 0 END) AS \"won\"\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" IN ('lost', 'won')\n  AND \"owner_employee_id\" = ${repEmployeeId}\n  AND \"lead_source\" = ${__drill_lead_source}\nLIMIT 500",
+          "generatedSql": "SELECT \"lead_source\", CAST(AVG(CAST(CASE WHEN \"stage\" = 'won' THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"pct_of_rows_won\"\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" IN ('lost', 'won')\n  AND \"owner_employee_id\" = ${repEmployeeId}\nGROUP BY \"lead_source\"\nORDER BY CASE WHEN CAST(AVG(CAST(CASE WHEN \"stage\" = 'won' THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST(CASE WHEN \"stage\" = 'won' THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC\nLIMIT 10000",
+          "rowsSql": "SELECT *\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" IN ('lost', 'won')\n  AND \"owner_employee_id\" = ${repEmployeeId}\n  AND \"lead_source\" = ${__drill_lead_source}\nLIMIT 500",
           "rowsFields": [
             "lead_source"
           ],
@@ -462,7 +459,7 @@
             "data": {
               "datasets": [
                 {
-                  "field": "won_avg",
+                  "field": "pct_of_rows_won",
                   "label": "Win rate %"
                 }
               ],
@@ -485,7 +482,7 @@
             "defaultValue": null
           },
           {
-            "columnName": "won_avg",
+            "columnName": "pct_of_rows_won",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -499,7 +496,7 @@
           ],
           "measures": [
             {
-              "name": "won_avg"
+              "name": "pct_of_rows_won"
             }
           ]
         }
@@ -553,13 +550,11 @@
         },
         "displayConfig": {
           "_auto_type": true,
-          "_auto_dslCurrency": true,
           "dslConfig": {
             "options": {
               "layout": "fitColumns",
               "autoColumns": true
-            },
-            "currency": "EUR"
+            }
           },
           "widgetTitle": "Open deals closing in the window"
         },

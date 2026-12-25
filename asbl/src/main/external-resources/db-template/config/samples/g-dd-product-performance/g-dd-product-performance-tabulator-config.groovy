@@ -12,5 +12,4 @@ tabulator('tabulator_products_products') {
       ]
     ])
   }
-  currency 'EUR'
 }

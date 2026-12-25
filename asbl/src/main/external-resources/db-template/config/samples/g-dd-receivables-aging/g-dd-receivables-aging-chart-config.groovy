@@ -8,7 +8,6 @@ chart('chart_dd14-chart-aging-buckets') {
     }
     labelField 'bucket'
   }
-  currency 'EUR'
 }
 
 
@@ -24,7 +23,6 @@ chart('chart_dd14-chart-aging-by-segment') {
     seriesField 'segment'
   }
   stacked true
-  currency 'EUR'
 }
 
 
@@ -38,5 +36,4 @@ chart('chart_dd14-chart-top-10-overdue-customers') {
     }
     labelField 'customer'
   }
-  currency 'EUR'
 }

@@ -15,6 +15,9 @@
         }
       ]
     },
+    "dashboardSettings": {
+      "currency": "EUR"
+    },
     "widgets": [
       {
         "id": "w-dd04-text-title",
@@ -98,8 +101,7 @@
                 }
               ],
               "labelField": "channel"
-            },
-            "currency": "EUR"
+            }
           },
           "widgetTitle": "Revenue mix by channel"
         },
@@ -204,10 +206,8 @@
                 }
               ],
               "labelField": "channel"
-            },
-            "currency": "EUR"
+            }
           },
-          "_auto_dslCurrency": true,
           "widgetTitle": "Average order value per channel"
         },
         "columns": [
@@ -390,8 +390,6 @@
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
-          "_auto_currency": true,
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "Revenue from channel to category",

@@ -18,6 +18,9 @@
         }
       ]
     },
+    "dashboardSettings": {
+      "currency": "EUR"
+    },
     "widgets": [
       {
         "id": "w-dd25-text-title",
@@ -53,11 +56,11 @@
           ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "aov_here",
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "Average order here"
@@ -120,8 +123,6 @@
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
-          "_auto_currency": true,
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "Average order everywhere"

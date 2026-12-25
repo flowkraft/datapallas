@@ -2,7 +2,6 @@
   "value_mrr_mrr" : {
     "field" : "mrr",
     "format" : "currency",
-    "currency" : "EUR",
     "decimals" : 0
   },
   "value_dso_days_dso" : {

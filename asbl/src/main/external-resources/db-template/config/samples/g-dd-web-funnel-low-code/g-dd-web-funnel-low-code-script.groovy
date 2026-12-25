@@ -17,10 +17,10 @@ WHERE true
 ''')
 }
 
-// ─── Widget: gauge_conversion_avg_rate (type=gauge, dataSource=visual) ───
-component('gauge_conversion_avg_rate') {
+// ─── Widget: gauge_pct_of_rows_purchased_rate (type=gauge, dataSource=visual) ───
+component('gauge_pct_of_rows_purchased_rate') {
     ctx.reportData = query('''
-SELECT CAST(AVG(CAST((CASE WHEN ("purchased" = TRUE) THEN 1 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "conversion_avg"
+SELECT CAST(AVG(CAST(CASE WHEN "purchased" = TRUE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "pct_of_rows_purchased"
 FROM "dash_demo"."web_sessions"
 WHERE "started_ts" >= :dateFrom AND "started_ts" < :dateTo__next_day
   AND "device" IN (:device)
@@ -83,7 +83,7 @@ LIMIT 10000
 // ─── Widget: chart_dd12-chart-mobile-checkout-per-month (type=chart, dataSource=visual) ───
 component('chart_dd12-chart-mobile-checkout-per-month') {
     ctx.reportData = query('''
-SELECT strftime("started_ts", '%Y-%m') AS "started_ts", CAST(AVG(CAST((CASE WHEN ("purchased" = TRUE) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "to_purchase_avg"
+SELECT strftime("started_ts", '%Y-%m') AS "started_ts", CAST(AVG(CAST(CASE WHEN "purchased" = TRUE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "pct_of_rows_purchased"
 FROM "dash_demo"."web_sessions"
 WHERE "started_ts" >= :dateFrom AND "started_ts" < :dateTo__next_day
   AND "device" IN (:device)
@@ -108,12 +108,12 @@ LIMIT 10000
 // ─── Widget: chart_dd12-chart-conversion-by-traffic-source (type=chart, dataSource=visual) ───
 component('chart_dd12-chart-conversion-by-traffic-source') {
     ctx.reportData = query('''
-SELECT "traffic_source", CAST(AVG(CAST((CASE WHEN ("purchased" = TRUE) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "conversion_avg"
+SELECT "traffic_source", CAST(AVG(CAST(CASE WHEN "purchased" = TRUE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "pct_of_rows_purchased"
 FROM "dash_demo"."web_sessions"
 WHERE "started_ts" >= :dateFrom AND "started_ts" < :dateTo__next_day
   AND "device" IN (:device)
 GROUP BY "traffic_source"
-ORDER BY CASE WHEN CAST(AVG(CAST((CASE WHEN ("purchased" = TRUE) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST((CASE WHEN ("purchased" = TRUE) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC
+ORDER BY CASE WHEN CAST(AVG(CAST(CASE WHEN "purchased" = TRUE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST(CASE WHEN "purchased" = TRUE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC
 LIMIT 10000
 ''')
 }
@@ -121,7 +121,7 @@ LIMIT 10000
 // ─── Widget: chart_dd12-chart-conversion-by-traffic-source__rows (type=chart, dataSource=sql) ───
 component('chart_dd12-chart-conversion-by-traffic-source__rows') {
     ctx.reportData = query('''
-SELECT "web_sessions".*, (CASE WHEN ("purchased" = TRUE) THEN 100 ELSE 0 END) AS "conversion"
+SELECT *
 FROM "dash_demo"."web_sessions"
 WHERE "started_ts" >= :dateFrom AND "started_ts" < :dateTo__next_day
   AND "device" IN (:device)

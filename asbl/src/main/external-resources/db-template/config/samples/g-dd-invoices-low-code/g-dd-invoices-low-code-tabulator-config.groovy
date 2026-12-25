@@ -30,5 +30,4 @@ tabulator('tabulator_invoices_invoices') {
       ]
     ])
   }
-  currency 'EUR'
 }

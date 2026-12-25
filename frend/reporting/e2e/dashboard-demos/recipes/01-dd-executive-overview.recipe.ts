@@ -6,6 +6,7 @@ export const recipe: Recipe = {
   nn: 1,
   title: 'Executive Overview',
   steps: [
+    { kind: 'settings', settings: { currency: 'EUR' } },
     {
       kind: 'filters',
       filters: [
@@ -48,7 +49,7 @@ ORDER BY 1`,
     },
     { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it asks another query inside it'] },
     { kind: 'visualizeAs', widget: 'trend' },
-    { kind: 'displayConfig', widget: 'trend', config: { title: 'Revenue YTD vs last year', currency: 'EUR' } },
+    { kind: 'displayConfig', widget: 'trend', config: { title: 'Revenue YTD vs last year' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 2 } },
 
     // Revenue vs annual target (SQL: it reads several tables together)

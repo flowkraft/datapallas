@@ -30,5 +30,4 @@ chart('chart_dd19-chart-slow-movers-by-value') {
     }
     labelField 'product'
   }
-  currency 'EUR'
 }

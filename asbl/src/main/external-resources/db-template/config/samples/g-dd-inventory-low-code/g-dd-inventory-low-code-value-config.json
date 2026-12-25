@@ -12,7 +12,6 @@
   "value_slow_mover_value_value" : {
     "field" : "slow_mover_value",
     "format" : "currency",
-    "currency" : "EUR",
     "decimals" : 0
   }
 }

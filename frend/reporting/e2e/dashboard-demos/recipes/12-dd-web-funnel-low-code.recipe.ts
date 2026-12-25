@@ -9,8 +9,7 @@ export const recipe: Recipe = {
     {
       kind: 'filters',
       filters: [
-        { label: 'From', id: 'dateFrom', asks: 'day', startsWith: '{dataToday:minus 11 months, startOf month}', required: true },
-        { label: 'To', id: 'dateTo', asks: 'day', startsWith: '{dataToday}', required: true },
+        { label: 'Period', id: 'dateFrom', column: 'dash_demo.web_sessions.started_ts', startsWith: 'last_12_months', required: true },
         { label: 'Device', column: 'dash_demo.web_sessions.device', pick: 'several' },
       ],
     },
@@ -45,24 +44,10 @@ WHERE true
 
     // Conversion rate
     { kind: 'pickTable', key: 'w-dd12-gauge-conversion-rate', table: 'dash_demo.web_sessions' },
-    {
-      kind: 'visualQuery',
-      query: {
-        computed: [{ name: 'conversion', formula: 'IF(purchased, 1, 0)' }],
-        filters: [
-          { column: 'started_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
-          { column: 'device', operator: 'in', value: '${device}' },
-        ],
-        summarize: [{ aggregation: 'AVG', field: 'conversion' }],
-      },
-    },
-    { kind: 'look', at: 'finetune', sees: ['AS "conversion_avg"', 'WHERE "started_ts"'] },
+    { kind: 'visualQuery', query: { summarize: [{ aggregation: 'PERCENT', where: { column: 'purchased', operator: 'equals', value: 'true' } }] } },
+    { kind: 'look', at: 'finetune', sees: ['AS "pct_of_rows_purchased"', '"started_ts" >='] },
     { kind: 'visualizeAs', widget: 'gauge' },
-    {
-      kind: 'displayConfig',
-      widget: 'gauge',
-      config: { title: 'Conversion rate', format: 'percent', min: 0, max: 0.08, bands: [0.03, 0.05] },
-    },
+    { kind: 'displayConfig', widget: 'gauge', config: { title: 'Conversion rate', max: 8, bands: [3, 5] } },
     { kind: 'place', grid: { x: 4, y: 1, w: 3, h: 3 } },
 
     // Sessions per week (sampled 1 in 8)
@@ -70,10 +55,6 @@ WHERE true
     {
       kind: 'visualQuery',
       query: {
-        filters: [
-          { column: 'started_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
-          { column: 'device', operator: 'in', value: '${device}' },
-        ],
         summarize: [{ aggregation: 'COUNT', field: '*' }],
         groupBy: [{ column: 'started_ts', by: 'week' }],
       },
@@ -118,18 +99,9 @@ ORDER BY ord`,
     { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
 
     // Sessions per week by device (sampled 1 in 8)
-    { kind: 'pickTable', key: 'w-dd12-chart-sessions-per-week-by-device', table: 'dash_demo.web_sessions' },
-    {
-      kind: 'visualQuery',
-      query: {
-        filters: [
-          { column: 'started_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
-          { column: 'device', operator: 'in', value: '${device}' },
-        ],
-        summarize: [{ aggregation: 'COUNT', field: '*' }],
-        groupBy: [{ column: 'started_ts', by: 'week' }, 'device'],
-      },
-    },
+    { kind: 'duplicate', key: 'w-dd12-chart-sessions-per-week-by-device', of: 'Sessions per week (sampled 1 in 8)' },
+    { kind: 'visualQuery', query: { groupBy: ['device'] } },
+    { kind: 'visualizeAs', widget: 'chart' },
     { kind: 'displayConfig', widget: 'chart', config: { title: 'Sessions per week by device (sampled 1 in 8)' } },
     { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 5 } },
 
@@ -138,13 +110,10 @@ ORDER BY ord`,
     {
       kind: 'visualQuery',
       query: {
-        computed: [{ name: 'to_purchase', formula: 'IF(purchased, 100, 0)' }],
         filters: [
-          { column: 'started_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
-          { column: 'device', operator: 'in', value: '${device}' },
           { column: 'reached_checkout', operator: 'equals', value: 'true' },
         ],
-        summarize: [{ aggregation: 'AVG', field: 'to_purchase' }],
+        summarize: [{ aggregation: 'PERCENT', where: { column: 'purchased', operator: 'equals', value: 'true' } }],
         groupBy: [{ column: 'started_ts', by: 'month' }],
       },
     },
@@ -153,7 +122,7 @@ ORDER BY ord`,
       widget: 'chart',
       config: {
         title: 'Checkout to purchase % per month - filter to mobile for the June story',
-        numbers: [{ field: 'to_purchase_avg', name: 'Checkout to purchase %' }],
+        numbers: [{ field: 'pct_of_rows_purchased', name: 'Checkout to purchase %' }],
       },
     },
     { kind: 'place', grid: { x: 0, y: 9, w: 6, h: 4 } },
@@ -163,10 +132,6 @@ ORDER BY ord`,
     {
       kind: 'visualQuery',
       query: {
-        filters: [
-          { column: 'started_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
-          { column: 'device', operator: 'in', value: '${device}' },
-        ],
         summarize: [{ aggregation: 'COUNT', field: '*' }],
         groupBy: [{ column: 'started_ts', by: 'day-of-week' }, { column: 'started_ts', by: 'hour-of-day' }],
       },
@@ -187,24 +152,13 @@ ORDER BY ord`,
     { kind: 'place', grid: { x: 6, y: 9, w: 6, h: 4 } },
 
     // Conversion rate by traffic source
-    { kind: 'pickTable', key: 'w-dd12-chart-conversion-by-traffic-source', table: 'dash_demo.web_sessions' },
-    {
-      kind: 'visualQuery',
-      query: {
-        computed: [{ name: 'conversion', formula: 'IF(purchased, 100, 0)' }],
-        filters: [
-          { column: 'started_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
-          { column: 'device', operator: 'in', value: '${device}' },
-        ],
-        summarize: [{ aggregation: 'AVG', field: 'conversion' }],
-        groupBy: ['traffic_source'],
-        sort: [{ column: 'conversion_avg', direction: 'DESC' }],
-      },
-    },
+    { kind: 'duplicate', key: 'w-dd12-chart-conversion-by-traffic-source', of: 'Conversion rate' },
+    { kind: 'visualQuery', query: { groupBy: ['traffic_source'], sort: [{ column: 'pct_of_rows_purchased', direction: 'DESC' }] } },
+    { kind: 'visualizeAs', widget: 'chart' },
     {
       kind: 'displayConfig',
       widget: 'chart',
-      config: { title: 'Conversion rate by traffic source', numbers: [{ field: 'conversion_avg', name: 'Conversion %' }] },
+      config: { title: 'Conversion rate by traffic source', numbers: [{ field: 'pct_of_rows_purchased', name: 'Conversion %' }] },
     },
     { kind: 'place', grid: { x: 0, y: 13, w: 12, h: 4 } },
 

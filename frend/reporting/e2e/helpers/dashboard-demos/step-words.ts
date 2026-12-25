@@ -7,7 +7,7 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import type { DashboardFilter } from '../dashboard-filters-helper';
-import type { CubeAsk, Look, Recipe, Step, VisualFilter, VisualQuestion } from './recipe';
+import type { CubeAsk, Look, Recipe, Step, VisualAggregate, VisualFilter, VisualQuestion } from './recipe';
 
 export interface StepWords {
   title: string;
@@ -20,6 +20,7 @@ export function wordsOf(recipe: Recipe, index: number): StepWords | undefined {
   const step = recipe.steps[index];
   const widget = inside(titleOfWidget(recipe.steps, index));
   switch (step.kind) {
+    case 'settings': return { title: 'Once for all widgets', caption: `Press the **gear** at the top and set ${listed(Object.entries(step.settings).map(sharedInWords))}: every widget follows it.` };
     case 'filters':
       return { title: "The dashboard's filters", caption: `Press **Configure dashboard filters** at the top and add ${listed(step.filters.map(filterInWords))}.` };
     case 'addElement':
@@ -29,7 +30,8 @@ export function wordsOf(recipe: Recipe, index: number): StepWords | undefined {
     case 'pickTable': return { title: `Start ${widget}`, caption: `In the list on the left, pick **${withoutSchema(step.table)}** and add it.` };
     case 'pickCube': return { title: `Start ${widget}`, caption: `In the list on the left, pick the cube **${step.cubeId}** and add it.` };
     case 'startQuery': return { title: `Start ${widget}`, caption: 'Press **Write SQL or a script**: this one asks more than clicks can say.' };
-    case 'visualQuery': return { title: `Ask for ${widget}`, caption: `On the **Data** tab, ${questionInWords(step.query)}.` };
+    case 'duplicate': return { title: `Start ${widget}`, caption: `In the menu of **${step.of}**, press **Duplicate**: this one asks nearly the same.` };
+    case 'visualQuery': return { title: `Ask for ${widget}`, caption: `On the **Data** tab, ${questionInWords(step.query, recipe.steps[index - 1]?.kind === 'duplicate')}.` };
     case 'cubeFields': return { title: `Ask for ${widget}`, caption: `On the **Data** tab, ${cubeInWords(step.cube)}.` };
     case 'sql': return { title: `The SQL of ${widget}`, caption: 'In **Finetune**, paste the SQL and run it.', code: step.sql };
     case 'script': return { title: `The script of ${widget}`, caption: 'In **Finetune**, choose **Script**, paste the script and run it.', code: step.script };
@@ -69,6 +71,12 @@ function filterInWords({ label, column, asks }: DashboardFilter): string {
   return `**${label}** (${column ? `from the column ${withoutSchema(column)}` : ASKED[asks ?? 'list']})`;
 }
 
+// ── The whole dashboard ───────────────────────────────────────────────────────
+
+const SHARED: Record<string, string> = { currency: 'the currency', decimals: 'the decimals', compact: 'short numbers', locale: 'how numbers are written', palette: 'the colors', autoRefreshMinutes: 'how often it is refreshed' };
+
+const sharedInWords = ([name, value]: [string, unknown]): string => (typeof value === 'boolean' ? SHARED[name] : `${SHARED[name]} to **${value}**`);
+
 // ── A question ────────────────────────────────────────────────────────────────
 
 const NUMBERS: Record<string, string> = { COUNT: 'the count', 'COUNT DISTINCT': 'the distinct count', SUM: 'the sum', AVG: 'the average', MIN: 'the smallest', MAX: 'the largest' };
@@ -78,15 +86,17 @@ const COMPARED: Record<string, string> = {
   less_or_equal: 'is at most', is_null: 'is empty', is_not_null: 'is not empty',
 };
 
-function questionInWords(query: VisualQuestion): string {
+/** `isChange`: the question is there already, as the one of a duplicated tile. */
+function questionInWords(query: VisualQuestion, isChange = false): string {
   const parts: string[] = [];
   for (const column of query.computed ?? []) {
     parts.push(`add the column **${column.name}**, calculated as \`${'formula' in column ? column.formula : `${column.left} ${column.by} ${column.right}`}\``);
   }
+  if (query.without?.length) parts.push(`take away the condition on ${listed(query.without)}`);
   if (query.filters?.length) parts.push(`keep the rows where ${query.filters.map(conditionInWords).join(query.matchAny ? ' or ' : ' and ')}`);
   if (query.summarize?.length) {
-    parts.push(`take ${listed(query.summarize.map(({ aggregation, field, as, only }) =>
-      `${NUMBERS[aggregation]} of ${field === '*' ? 'all rows' : field}${as ? ` ${SHOWN_AS[as]}` : ''}${only ? ` (only where it is ${only.is} ${only.than})` : ''}`))}`);
+    parts.push(`${isChange ? 'change the number to' : 'take'} ${listed(query.summarize.map((number) =>
+      `${numberInWords(number)}${number.as ? ` ${SHOWN_AS[number.as]}` : ''}${number.only ? ` (only where it is ${number.only.is} ${number.only.than})` : ''}`))}`);
   }
   if (query.groupBy?.length) {
     parts.push(`group by ${listed(query.groupBy.map((g) => (typeof g === 'string' ? g : g.by ? `${g.column} by ${g.by.replace(/-/g, ' ')}` : g.column)))}`);
@@ -96,6 +106,10 @@ function questionInWords(query: VisualQuestion): string {
   if (query.columns) parts.push(`show only ${listed(query.columns)}`);
   return parts.length ? parts.join('; ') : 'leave the rows as they are';
 }
+
+const numberInWords = (number: VisualAggregate): string => (number.aggregation === 'PERCENT'
+  ? `the percentage of rows where ${conditionInWords(number.where)}`
+  : `${NUMBERS[number.aggregation]} of ${number.field === '*' ? 'all rows' : number.field}`);
 
 /** A value as it is typed, or the filter of the dashboard it comes from. */
 const valueInWords = (value: string): string => (value.startsWith('${') ? `the filter ${value.slice(2, -1)}` : value);

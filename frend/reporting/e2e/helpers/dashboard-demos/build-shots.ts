@@ -148,7 +148,7 @@ export function createBuildShots(
     },
 
     async capture(step, index) {
-      if (['pickTable', 'pickCube', 'startQuery'].includes(step.kind) || (step.kind === 'addElement' && step.element === 'text')) {
+      if (['pickTable', 'pickCube', 'startQuery', 'duplicate'].includes(step.kind) || (step.kind === 'addElement' && step.element === 'text')) {
         widgetId = await getLastWidgetId(page);
       }
       const words = wordsOf(recipe, index);
@@ -215,6 +215,8 @@ function needsData(step: Step): boolean {
 /** What the step has changed, which the picture rings. */
 function ringOf(page: Page, step: Step, widgetId: string): Locator | undefined {
   switch (step.kind) {
+    case 'settings':
+      return page.locator('#btnDashboardSettings');
     case 'filters':
       return page.locator('#parameterBarContainer');
     case 'publish':

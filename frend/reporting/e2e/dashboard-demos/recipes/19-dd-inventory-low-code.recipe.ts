@@ -6,6 +6,7 @@ export const recipe: Recipe = {
   nn: 19,
   title: 'Inventory & Stock Health (low-code)',
   steps: [
+    { kind: 'settings', settings: { currency: 'EUR' } },
     {
       kind: 'filters',
       filters: [

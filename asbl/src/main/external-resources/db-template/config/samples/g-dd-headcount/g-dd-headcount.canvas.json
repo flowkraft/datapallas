@@ -21,7 +21,16 @@
           "control": "select",
           "choices": "SELECT DISTINCT g.country\nFROM dash_demo.employees e\nJOIN dash_demo.geo_cities g ON g.city_id = e.city_id\nORDER BY g.country"
         }
-      ]
+      ],
+      "columns": {
+        "department": {
+          "table": "dash_demo.departments",
+          "column": "name"
+        }
+      }
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
     },
     "widgets": [
       {
@@ -326,8 +335,7 @@
                 }
               ],
               "labelField": "level_and_side"
-            },
-            "currency": "EUR"
+            }
           },
           "widgetTitle": "Salary by level: Customer Support against everyone else"
         },

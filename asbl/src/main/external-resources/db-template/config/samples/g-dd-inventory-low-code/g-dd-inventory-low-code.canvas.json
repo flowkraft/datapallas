@@ -28,7 +28,20 @@
           "choices": "SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\"",
           "defaultValue": []
         }
-      ]
+      ],
+      "columns": {
+        "warehouse": {
+          "table": "dash_demo.warehouses",
+          "column": "name"
+        },
+        "category": {
+          "table": "dash_demo.products",
+          "column": "category"
+        }
+      }
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
     },
     "widgets": [
       {
@@ -236,8 +249,6 @@
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
-          "_auto_currency": true,
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "Slow-mover value, no sale in 90 days"
@@ -358,10 +369,8 @@
                 }
               ],
               "labelField": "product"
-            },
-            "currency": "EUR"
+            }
           },
-          "_auto_dslCurrency": true,
           "widgetTitle": "Slow movers by value, no sale in 90 days"
         },
         "columns": [

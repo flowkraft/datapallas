@@ -28,7 +28,16 @@
           "control": "select",
           "choices": "SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\""
         }
-      ]
+      ],
+      "columns": {
+        "category": {
+          "table": "dash_demo.products",
+          "column": "category"
+        }
+      }
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
     },
     "widgets": [
       {
@@ -238,8 +247,6 @@
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
-          "_auto_currency": true,
           "decimals": 0,
           "_auto_decimals": true
         },
@@ -294,10 +301,8 @@
                 }
               ],
               "labelField": "month"
-            },
-            "currency": "EUR"
+            }
           },
-          "_auto_dslCurrency": true,
           "widgetTitle": "Revenue and margin % per month",
           "_auto_widgetTitle": true
         },
@@ -365,11 +370,9 @@
                 }
               ],
               "labelField": "step"
-            },
-            "currency": "EUR"
+            }
           },
-          "widgetTitle": "From list price to gross profit: discounts and cost of goods",
-          "_auto_dslCurrency": true
+          "widgetTitle": "From list price to gross profit: discounts and cost of goods"
         },
         "columns": [
           {

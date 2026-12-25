@@ -11,19 +11,25 @@
 //
 // A WIDGET IS A RUN OF STEPS, IN THE ORDER A PERSON TAKES THEM
 //
-// 1. Something is put on the canvas: a table, a cube, a query of one's own, a text (`pickTable`, `pickCube`, `startQuery`, `addElement`).
+// 1. Something is put on the canvas: a table, a cube, a query of one's own, a text (`pickTable`, `pickCube`, `startQuery`, `addElement`), or a tile
+//    that is there already once more (`duplicate`), where the new one asks nearly the same.
 // 2. It is asked: by clicks, or in SQL or a script where the question is more than clicks can say.
 // 3. It gets its look, on the Display tab. What the Canvas has picked well from the data by itself is not said again.
 // 4. It gets its place, before the next one is added.
 //
 // Every step after the first is about the widget the last one put there, as the panel on the right is.
+//
+// WHAT COMES BY ITSELF IS NOT SAID
+//
+// A widget on a table follows the filters of the dashboard made from its columns, and writes its amounts in the dashboard's currency: a
+// recipe names a condition or a currency only where a person has to do something about it.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import type { DashboardFilter } from '../dashboard-filters-helper';
 import type { CubeQuestion, DatePart, Reading } from '../explore-data-test-helper';
 import type { GridPos } from '../widget-place-helper';
 import type {
-  ChartSettings, GaugeSettings, MapSettings, NumberFormat, PivotSettings, ProgressSettings, SankeySettings, TableSettings, TrendSettings, ValueSettings,
+  ChartSettings, DashboardValues, GaugeSettings, MapSettings, NumberFormat, PivotSettings, ProgressSettings, SankeySettings, TableSettings, TrendSettings, ValueSettings,
 } from '../widget-settings-helper';
 
 /** One filter of a question, in the words of the Filter step. */
@@ -40,26 +46,29 @@ export interface VisualFilter {
   onlyWhile?: { filter: string; is: 'on' | 'off' };
 }
 
-/** One number that is asked for. */
-export interface VisualAggregate {
-  aggregation: 'COUNT' | 'COUNT DISTINCT' | 'SUM' | 'AVG' | 'MIN' | 'MAX';
-  /** `*` counts the rows. */
-  field: string;
+/** One number that is asked for: of a column (`*` counts the rows), or how many rows in a hundred meet a condition. */
+export type VisualAggregate = {
   /** Shown as its share of the whole, a running total, … instead of itself. */
   as?: Exclude<Reading, 'plain'>;
   /** Which groups stay: those where this number is over 150, say. */
   only?: { is: '>' | '>=' | '<' | '<=' | '='; than: string };
-}
+} & (
+  | { aggregation: 'COUNT' | 'COUNT DISTINCT' | 'SUM' | 'AVG' | 'MIN' | 'MAX'; field: string }
+  | { aggregation: 'PERCENT'; where: Pick<VisualFilter, 'column' | 'operator' | 'value' | 'than'> }
+);
 
 export interface VisualSort { column: string; direction: 'ASC' | 'DESC' }
 
 /** A column that is worked out from the others: with a formula, `IF(purchased, 1, 0)`, or as one step picked from lists, a price times a quantity. */
 export type VisualComputed = { name: string } & ({ formula: string } | { left: string; by: '+' | '-' | '*' | '/'; right: string });
 
-/** A question made by clicks on a table. */
+/** A question made by clicks on a table, or what is changed of the one a duplicated tile asks. */
 export interface VisualQuestion {
   computed?: VisualComputed[];
+  /** The conditions a person adds. Those on the dashboard's filters made from a column of the table are there already. */
   filters?: VisualFilter[];
+  /** The columns whose condition is taken away again: what is overdue is overdue, whatever status the dashboard shows. */
+  without?: string[];
   /** A row has to pass any one of the filters, not every one. */
   matchAny?: boolean;
   summarize?: VisualAggregate[];
@@ -97,6 +106,8 @@ export type Look =
   | { widget: 'detail'; config: Heading & { columns?: Record<string, ColumnLook> } };
 
 export type Step =
+  /** Behind the gear: what is said once for all widgets, as the currency. */
+  | { kind: 'settings'; settings: DashboardValues }
   /** The filters of the dashboard, each made from a column. */
   | { kind: 'filters'; filters: DashboardFilter[] }
   /** A text or a line that separates, from the UI Elements. */
@@ -107,6 +118,8 @@ export type Step =
   | { kind: 'pickCube'; key: string; cubeId: string }
   /** "Write SQL or a script": a new widget without a table, for a question no table alone can answer. */
   | { kind: 'startQuery'; key: string }
+  /** The tile with this title once more, to change what is different in the new one. */
+  | { kind: 'duplicate'; key: string; of: string }
   /** The question by clicks, on the Data tab. */
   | { kind: 'visualQuery'; query: VisualQuestion }
   | { kind: 'cubeFields'; cube: CubeAsk }

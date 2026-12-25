@@ -23,7 +23,6 @@ chart('chart_dd05-chart-discount-vs-return-rate') {
     labelField 'discount_pct'
   }
   bubbleSizeField 'revenue'
-  currency 'EUR'
 }
 
 
@@ -37,7 +36,6 @@ chart('chart_dd05-chart-top-n-by-margin') {
     }
     labelField 'product'
   }
-  currency 'EUR'
 }
 
 
@@ -51,5 +49,4 @@ chart('chart_dd05-chart-bottom-n-by-margin') {
     }
     labelField 'product'
   }
-  currency 'EUR'
 }

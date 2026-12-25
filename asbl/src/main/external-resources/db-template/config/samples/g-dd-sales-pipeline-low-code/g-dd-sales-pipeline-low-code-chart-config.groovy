@@ -16,7 +16,7 @@ chart('chart_dd07-chart-win-rate-by-lead-source') {
   data {
     datasets {
       dataset {
-        field 'won_avg'
+        field 'pct_of_rows_won'
         label 'Win rate %'
       }
     }

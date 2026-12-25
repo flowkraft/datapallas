@@ -9,7 +9,6 @@ chart('chart_dd17-chart-cost-per-month-by-department') {
     labelField 'month'
     seriesField 'department'
   }
-  currency 'EUR'
   stacked true
 }
 
@@ -24,7 +23,6 @@ chart('chart_dd17-chart-cost-components') {
     }
     labelField 'component'
   }
-  currency 'EUR'
 }
 
 

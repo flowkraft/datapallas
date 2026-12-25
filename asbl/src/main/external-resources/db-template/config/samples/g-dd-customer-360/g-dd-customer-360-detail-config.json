@@ -3,7 +3,6 @@
     "columnFormats" : {
       "credit_limit" : {
         "format" : "currency",
-        "currency" : "EUR",
         "decimals" : 0
       }
     },

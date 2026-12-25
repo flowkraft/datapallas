@@ -9,5 +9,4 @@ tabulator('tabulator_crm_opportunities_deals') {
       ]
     ])
   }
-  currency 'EUR'
 }

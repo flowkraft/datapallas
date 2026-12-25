@@ -31,7 +31,6 @@ tabulator('tabulator_orders_orders') {
       ]
     ])
   }
-  currency 'EUR'
 }
 
 

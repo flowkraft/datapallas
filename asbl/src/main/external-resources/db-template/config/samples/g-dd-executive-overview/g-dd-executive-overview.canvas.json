@@ -18,6 +18,9 @@
         }
       ]
     },
+    "dashboardSettings": {
+      "currency": "EUR"
+    },
     "widgets": [
       {
         "id": "w-dd01-text-title",
@@ -59,7 +62,6 @@
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "Revenue YTD vs last year"
@@ -155,8 +157,6 @@
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
-          "_auto_currency": true,
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "MRR"
@@ -427,10 +427,8 @@
                 }
               ],
               "labelField": "month"
-            },
-            "currency": "EUR"
+            }
           },
-          "_auto_dslCurrency": true,
           "widgetTitle": "Revenue actual vs target per month"
         },
         "columns": [

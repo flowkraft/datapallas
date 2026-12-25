@@ -1,7 +1,8 @@
 reportParameters {
   parameter('dateFrom') {
-    label 'From'
+    label 'Period'
     type 'date'
+    control 'dateRange'
     required true
     defaultValue '{dataToday:minus 11 months, startOf month}'
   }

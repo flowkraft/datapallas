@@ -29,7 +29,13 @@
           "choices": "SELECT DISTINCT \"carrier\" FROM \"dash_demo\".\"orders\" WHERE \"carrier\" IS NOT NULL ORDER BY \"carrier\"",
           "defaultValue": []
         }
-      ]
+      ],
+      "columns": {
+        "carrier": {
+          "table": "dash_demo.orders",
+          "column": "carrier"
+        }
+      }
     },
     "widgets": [
       {
@@ -153,15 +159,15 @@
             "tableSchema": "dash_demo",
             "filters": [
               {
+                "column": "carrier",
+                "operator": "in",
+                "value": "${carrier}"
+              },
+              {
                 "column": "delivered_ts",
                 "operator": "between",
                 "value": "${dateFrom}",
                 "valueTo": "${dateTo}"
-              },
-              {
-                "column": "carrier",
-                "operator": "in",
-                "value": "${carrier}"
               }
             ],
             "summarize": [
@@ -182,7 +188,7 @@
               }
             ]
           },
-          "generatedSql": "SELECT CAST(AVG(CAST(date_diff('day', CAST(\"order_ts\" AS DATE), CAST(\"delivered_ts\" AS DATE)) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"days_to_deliver_avg\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"delivered_ts\" >= ${dateFrom} AND \"delivered_ts\" < ${dateTo__next_day}\n  AND \"carrier\" IN (${carrier})",
+          "generatedSql": "SELECT CAST(AVG(CAST(date_diff('day', CAST(\"order_ts\" AS DATE), CAST(\"delivered_ts\" AS DATE)) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"days_to_deliver_avg\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"carrier\" IN (${carrier})\n  AND \"delivered_ts\" >= ${dateFrom} AND \"delivered_ts\" < ${dateTo__next_day}",
           "tables": [
             "dash_demo.orders"
           ]
@@ -398,21 +404,27 @@
             "tableSchema": "dash_demo",
             "filters": [
               {
+                "column": "carrier",
+                "operator": "in",
+                "value": "${carrier}"
+              },
+              {
                 "column": "delivered_ts",
                 "operator": "between",
                 "value": "${dateFrom}",
                 "valueTo": "${dateTo}"
-              },
-              {
-                "column": "carrier",
-                "operator": "in",
-                "value": "${carrier}"
               }
             ],
             "summarize": [
               {
-                "aggregation": "AVG",
-                "field": "late"
+                "aggregation": "PERCENT",
+                "field": "*",
+                "where": {
+                  "column": "delivered_ts",
+                  "operator": "greater_than",
+                  "value": "",
+                  "valueColumn": "promised_date"
+                }
               }
             ],
             "groupBy": [
@@ -420,22 +432,13 @@
             ],
             "sort": [
               {
-                "column": "late_avg",
+                "column": "pct_of_rows_delivered_ts_after_promised_date",
                 "direction": "DESC"
-              }
-            ],
-            "computed": [
-              {
-                "name": "late",
-                "left": "",
-                "operator": "",
-                "right": "",
-                "formula": "IF(DAYS(promised_date, delivered_ts) > 0, 100, 0)"
               }
             ]
           },
-          "generatedSql": "SELECT \"carrier\", CAST(AVG(CAST((CASE WHEN (date_diff('day', CAST(\"promised_date\" AS DATE), CAST(\"delivered_ts\" AS DATE)) > 0) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"late_avg\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"delivered_ts\" >= ${dateFrom} AND \"delivered_ts\" < ${dateTo__next_day}\n  AND \"carrier\" IN (${carrier})\nGROUP BY \"carrier\"\nORDER BY CASE WHEN CAST(AVG(CAST((CASE WHEN (date_diff('day', CAST(\"promised_date\" AS DATE), CAST(\"delivered_ts\" AS DATE)) > 0) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST((CASE WHEN (date_diff('day', CAST(\"promised_date\" AS DATE), CAST(\"delivered_ts\" AS DATE)) > 0) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC\nLIMIT 10000",
-          "rowsSql": "SELECT \"orders\".*, (CASE WHEN (date_diff('day', CAST(\"promised_date\" AS DATE), CAST(\"delivered_ts\" AS DATE)) > 0) THEN 100 ELSE 0 END) AS \"late\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"delivered_ts\" >= ${dateFrom} AND \"delivered_ts\" < ${dateTo__next_day}\n  AND \"carrier\" IN (${carrier})\n  AND \"carrier\" = ${__drill_carrier}\nLIMIT 500",
+          "generatedSql": "SELECT \"carrier\", CAST(AVG(CAST(CASE WHEN date_diff('day', CAST(\"promised_date\" AS DATE), CAST(\"delivered_ts\" AS DATE)) > 0 THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"pct_of_rows_delivered_ts_after_promised_date\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"carrier\" IN (${carrier})\n  AND \"delivered_ts\" >= ${dateFrom} AND \"delivered_ts\" < ${dateTo__next_day}\nGROUP BY \"carrier\"\nORDER BY CASE WHEN CAST(AVG(CAST(CASE WHEN date_diff('day', CAST(\"promised_date\" AS DATE), CAST(\"delivered_ts\" AS DATE)) > 0 THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST(CASE WHEN date_diff('day', CAST(\"promised_date\" AS DATE), CAST(\"delivered_ts\" AS DATE)) > 0 THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC\nLIMIT 10000",
+          "rowsSql": "SELECT *\nFROM \"dash_demo\".\"orders\"\nWHERE \"carrier\" IN (${carrier})\n  AND \"delivered_ts\" >= ${dateFrom} AND \"delivered_ts\" < ${dateTo__next_day}\n  AND \"carrier\" = ${__drill_carrier}\nLIMIT 500",
           "rowsFields": [
             "carrier"
           ],
@@ -452,7 +455,7 @@
             "data": {
               "datasets": [
                 {
-                  "field": "late_avg",
+                  "field": "pct_of_rows_delivered_ts_after_promised_date",
                   "label": "Late %"
                 }
               ],
@@ -476,7 +479,7 @@
             "defaultValue": null
           },
           {
-            "columnName": "late_avg",
+            "columnName": "pct_of_rows_delivered_ts_after_promised_date",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -490,7 +493,7 @@
           ],
           "measures": [
             {
-              "name": "late_avg"
+              "name": "pct_of_rows_delivered_ts_after_promised_date"
             }
           ]
         }
@@ -512,15 +515,15 @@
             "tableSchema": "dash_demo",
             "filters": [
               {
+                "column": "carrier",
+                "operator": "in",
+                "value": "${carrier}"
+              },
+              {
                 "column": "delivered_ts",
                 "operator": "between",
                 "value": "${dateFrom}",
                 "valueTo": "${dateTo}"
-              },
-              {
-                "column": "carrier",
-                "operator": "in",
-                "value": "${carrier}"
               }
             ],
             "summarize": [],
@@ -537,7 +540,7 @@
             ],
             "limit": 10000
           },
-          "generatedSql": "SELECT \"orders\".*, date_diff('day', CAST(\"order_ts\" AS DATE), CAST(\"delivered_ts\" AS DATE)) AS \"days_to_deliver\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"delivered_ts\" >= ${dateFrom} AND \"delivered_ts\" < ${dateTo__next_day}\n  AND \"carrier\" IN (${carrier})\nLIMIT 10000",
+          "generatedSql": "SELECT \"orders\".*, date_diff('day', CAST(\"order_ts\" AS DATE), CAST(\"delivered_ts\" AS DATE)) AS \"days_to_deliver\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"carrier\" IN (${carrier})\n  AND \"delivered_ts\" >= ${dateFrom} AND \"delivered_ts\" < ${dateTo__next_day}\nLIMIT 10000",
           "tables": [
             "dash_demo.orders"
           ]

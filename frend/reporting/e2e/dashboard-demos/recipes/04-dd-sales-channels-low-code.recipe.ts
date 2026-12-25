@@ -6,6 +6,7 @@ export const recipe: Recipe = {
   nn: 4,
   title: 'Sales Channels (low-code)',
   steps: [
+    { kind: 'settings', settings: { currency: 'EUR' } },
     { kind: 'filters', filters: [{ label: 'Include returns', id: 'includeReturns', asks: 'yesno' }] },
 
     // The words that go with it.
@@ -34,7 +35,7 @@ The mobile app has grown from about 14% to about 28% of orders since 2024 while 
       },
     },
     { kind: 'look', at: 'finetune', sees: ['SUM("total_amount")', 'WHERE "status"', 'GROUP BY "channel"'] },
-    { kind: 'displayConfig', widget: 'chart', config: { title: 'Revenue mix by channel', type: 'pie', currency: 'EUR' } },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Revenue mix by channel', type: 'pie' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 6, h: 4 } },
 
     // Average order value per channel

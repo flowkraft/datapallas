@@ -23,7 +23,16 @@
           "control": "radio",
           "choices": "SELECT DISTINCT \"region\" FROM \"dash_demo\".\"sales_targets\" WHERE \"region\" IS NOT NULL ORDER BY \"region\""
         }
-      ]
+      ],
+      "columns": {
+        "region": {
+          "table": "dash_demo.sales_targets",
+          "column": "region"
+        }
+      }
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
     },
     "widgets": [
       {
@@ -244,8 +253,7 @@
                 }
               ],
               "labelField": "month"
-            },
-            "currency": "EUR"
+            }
           },
           "widgetTitle": "Monthly revenue vs target"
         },

@@ -200,6 +200,7 @@ test.describe('Data Canvas Use Cases', () => {
   test('D1 — Sales Executive Overview', async () => {
     await onNorthwind('D1 — Sales Executive Overview', async () => {
       const dashboard = await buildDashboard(page, [
+        { kind: 'settings', settings: { currency: 'USD' } },
         { kind: 'addElement', element: 'text', key: 'header', text: '## Sales Executive Overview\n\nTotal revenue · Orders placed · Unique customers · Monthly freight trend · Geographic reach.' },
         { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
@@ -822,10 +823,13 @@ ORDER BY stock_value DESC`,
         { kind: 'pickTable', key: 'orders', table: 'Orders' },
         { kind: 'visualQuery', query: { filters: fromThatDay, summarize: [{ aggregation: 'COUNT', field: '*' }] } },
         { kind: 'look', at: 'finetune', sees: ['"OrderDate"', '${startDate}'] },
+        { kind: 'displayConfig', widget: 'value', config: { title: 'Orders' } },
         { kind: 'place', grid: { x: 0, y: 2, w: 6, h: 2 } },
 
-        { kind: 'pickTable', key: 'average freight', table: 'Orders' },
-        { kind: 'visualQuery', query: { filters: fromThatDay, summarize: [{ aggregation: 'AVG', field: 'Freight' }] } },
+        // The same tile once more, from the same day on: only its number is another one.
+        { kind: 'duplicate', key: 'average freight', of: 'Orders' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'AVG', field: 'Freight' }] } },
+        { kind: 'displayConfig', widget: 'value', config: { title: 'Average freight' } },
         { kind: 'place', grid: { x: 6, y: 2, w: 6, h: 2 } },
 
         { kind: 'pickTable', key: 'orders by month', table: 'Orders' },
@@ -1470,10 +1474,10 @@ ORDER BY avg_price DESC`,
   });
 
   // ── D18 — Geographic Sales Dashboard  (Audience: International Sales Manager) ──
-  // One filter made from a column, of which several values can be picked. The number and the map stay as they are, for the whole picture.
+  // One filter made from a column, of which several values can be picked. Every widget on the orders follows it; the number and the map are
+  // taken out of it again, for the whole picture.
   test('D18 — Geographic Sales Dashboard', async () => {
     await onNorthwind('D18 — Geographic Sales Dashboard', async () => {
-      const inTheseCountries: VisualFilter[] = [{ column: 'ShipCountry', operator: 'in', value: '${countries}' }];
       const dashboard = await buildDashboard(page, [
         { kind: 'filters', filters: [{ label: 'Countries', column: 'Orders.ShipCountry', id: 'countries', pick: 'several', startsWith: ['Germany', 'France'] }] },
 
@@ -1484,22 +1488,22 @@ ORDER BY avg_price DESC`,
         { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
         { kind: 'pickTable', key: 'countries served', table: 'Orders' },
-        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT DISTINCT', field: 'ShipCountry' }] } },
+        { kind: 'visualQuery', query: { without: ['ShipCountry'], summarize: [{ aggregation: 'COUNT DISTINCT', field: 'ShipCountry' }] } },
         { kind: 'displayConfig', widget: 'value', config: { title: 'Countries served' } },
         { kind: 'place', grid: { x: 0, y: 2, w: 12, h: 2 } },
 
         { kind: 'pickTable', key: 'freight on the map', table: 'Orders' },
-        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'SUM', field: 'Freight' }], groupBy: ['ShipCountry'] } },
+        { kind: 'visualQuery', query: { without: ['ShipCountry'], summarize: [{ aggregation: 'SUM', field: 'Freight' }], groupBy: ['ShipCountry'] } },
         { kind: 'place', grid: { x: 0, y: 4, w: 12, h: 6 } },
 
         { kind: 'pickTable', key: 'orders by country', table: 'Orders' },
-        { kind: 'visualQuery', query: { filters: inTheseCountries, summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: ['ShipCountry'], sort: [{ column: 'count', direction: 'DESC' }] } },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: ['ShipCountry'], sort: [{ column: 'count', direction: 'DESC' }] } },
         { kind: 'look', at: 'finetune', sees: ['"ShipCountry" IN (${countries})'] },
         { kind: 'visualizeAs', widget: 'chart' },
         { kind: 'place', grid: { x: 0, y: 10, w: 6, h: 4 } },
 
         { kind: 'pickTable', key: 'average freight by country', table: 'Orders' },
-        { kind: 'visualQuery', query: { filters: inTheseCountries, summarize: [{ aggregation: 'AVG', field: 'Freight' }], groupBy: ['ShipCountry'], sort: [{ column: 'Freight_avg', direction: 'DESC' }] } },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'AVG', field: 'Freight' }], groupBy: ['ShipCountry'], sort: [{ column: 'Freight_avg', direction: 'DESC' }] } },
         { kind: 'visualizeAs', widget: 'chart' },
         { kind: 'place', grid: { x: 6, y: 10, w: 6, h: 4 } },
 
@@ -1510,7 +1514,6 @@ ORDER BY avg_price DESC`,
         {
           kind: 'visualQuery',
           query: {
-            filters: inTheseCountries,
             summarize: [{ aggregation: 'COUNT', field: '*' }, { aggregation: 'SUM', field: 'Freight' }, { aggregation: 'AVG', field: 'Freight' }],
             groupBy: ['ShipCountry'], sort: [{ column: 'count', direction: 'DESC' }],
           },
@@ -1700,6 +1703,7 @@ ORDER BY order_month`,
       const dashboard = await buildDashboard(page, [
         // Not required: it starts with every country.
         { kind: 'filters', filters: [{ label: 'Country', column: 'Orders.ShipCountry', id: 'country' }] },
+        { kind: 'settings', settings: { currency: 'USD' } },
 
         { kind: 'addElement', element: 'text', key: 'header', text: '# Northwind Sales Dashboard\n\nWholesale distribution — revenue, customers & product performance.' },
         { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
@@ -1717,7 +1721,7 @@ WHERE o.ShipCountry = \${country}`,
         { kind: 'place', grid: { x: 0, y: 2, w: 3, h: 2 } },
 
         { kind: 'pickTable', key: 'orders', table: 'Orders' },
-        { kind: 'visualQuery', query: { filters: [{ column: 'ShipCountry', operator: 'equals', value: '${country}' }], summarize: [{ aggregation: 'COUNT', field: '*' }] } },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }] } },
         { kind: 'look', at: 'finetune', sees: ['"ShipCountry" = ${country}'] },
         { kind: 'place', grid: { x: 3, y: 2, w: 3, h: 2 } },
 
@@ -1732,7 +1736,7 @@ WHERE o.ShipCountry = \${country}`,
         { kind: 'place', grid: { x: 6, y: 2, w: 3, h: 2 } },
 
         { kind: 'pickTable', key: 'customers', table: 'Orders' },
-        { kind: 'visualQuery', query: { filters: [{ column: 'ShipCountry', operator: 'equals', value: '${country}' }], summarize: [{ aggregation: 'COUNT DISTINCT', field: 'CustomerID' }] } },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT DISTINCT', field: 'CustomerID' }] } },
         { kind: 'place', grid: { x: 9, y: 2, w: 3, h: 2 } },
 
         { kind: 'startQuery', key: 'revenue by month' },

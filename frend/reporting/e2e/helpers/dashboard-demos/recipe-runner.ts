@@ -13,13 +13,13 @@ import type { Page } from '@playwright/test';
 
 import { addDashboardFilters } from '../dashboard-filters-helper';
 import {
-  addAggregation, addComputedColumn, addCubeToCanvas, addFormula, addGroupBy, addTableToCanvas, addUIElement, addVisualFilter, addVisualSort, addWidgetFromQuery, askCube,
-  bindCubeMember, bindVisualFilterToParam, glanceAtFinetune, glanceAtVisual, matchAnyFilter, publishDashboard, runGroovyScript,
+  addAggregation, addComputedColumn, addCubeToCanvas, addFormula, addGroupBy, addPercentageOfRows, addTableToCanvas, addUIElement, addVisualFilter, addVisualSort,
+  addWidgetFromQuery, askCube, bindCubeMember, bindVisualFilterToParam, changeAggregation, conditionColumns, duplicateWidget, glanceAtFinetune, glanceAtVisual, matchAnyFilter, publishDashboard, runGroovyScript,
   runSqlQuery, setAggregationCondition, setConditionValue, setTimeBucket, setVisualLimit, showAggregationAs, showColumns, switchToWidget, waitForAnswer,
 } from '../explore-data-test-helper';
 import { placeWidget } from '../widget-place-helper';
 import {
-  hideColumns, setChart, setColumn, setGaugeConfig, setMapConfig, setPivot, setProgressConfig, setSankeyConfig, setTabulatorOptions, setTrendConfig,
+  hideColumns, setChart, setColumn, setDashboardSettings, setGaugeConfig, setMapConfig, setPivot, setProgressConfig, setSankeyConfig, setTabulatorOptions, setTrendConfig,
   setValueField, setValueFormat, setWidgetDsl, setWidgetSubtitle, setWidgetTitle,
 } from '../widget-settings-helper';
 import { assertUniqueIds } from './published-dashboard-checks';
@@ -71,11 +71,13 @@ export async function runSteps(page: Page, steps: Step[], name: string, options:
 
 async function doStep(page: Page, step: Step): Promise<RecipeResult | undefined> {
   switch (step.kind) {
+    case 'settings': await setDashboardSettings(page, step.settings); return undefined;
     case 'filters': await addDashboardFilters(page, step.filters); return undefined;
     case 'addElement': await addUIElement(page, step.element, step.text === undefined ? undefined : { textContent: step.text }); return undefined;
     case 'pickTable': await addTableToCanvas(page, step.table); return undefined;
     case 'pickCube': await addCubeToCanvas(page, step.cubeId); return undefined;
     case 'startQuery': await addWidgetFromQuery(page); return undefined;
+    case 'duplicate': await duplicateWidget(page, step.of); return undefined;
     case 'visualQuery': await askByClicks(page, step.query); return undefined;
     case 'cubeFields': await askTheCube(page, step.cube); return undefined;
     case 'sql': await runSqlQuery(page, step.sql); return undefined;
@@ -93,15 +95,24 @@ async function doStep(page: Page, step: Step): Promise<RecipeResult | undefined>
 
 // ── What is asked ─────────────────────────────────────────────────────────────
 
-/** The question on the Data tab, from top to bottom: a column that is worked out first, because everything below offers it by its name. */
+/**
+ * The question on the Data tab, from top to bottom: a column that is worked out first, because everything below offers it by its name. What
+ * stands there already, because it follows a filter of the dashboard or came with a duplicated tile, stays unless the recipe says otherwise.
+ */
 async function askByClicks(page: Page, query: VisualQuestion): Promise<void> {
   for (const [i, column] of (query.computed ?? []).entries()) {
     if ('formula' in column) await addFormula(page, i, column.name, column.formula);
     else await addComputedColumn(page, i, column.name, column.left, column.by, column.right);
   }
-  for (const [i, filter] of (query.filters ?? []).entries()) await addFilter(page, i, filter);
+  for (const column of query.without ?? []) await page.locator(`#btnRemoveFilter-${await placeOfCondition(page, column)}`).click();
+  const conditions = (await conditionColumns(page)).length;
+  for (const [i, filter] of (query.filters ?? []).entries()) await addFilter(page, conditions + i, filter);
   if (query.matchAny) await matchAnyFilter(page);
-  for (const [i, { aggregation, field }] of (query.summarize ?? []).entries()) await addAggregation(page, i, aggregation, field);
+  const numbers = await page.locator('[id^="selectAggFunc-"]').count();
+  for (const [i, number] of (query.summarize ?? []).entries()) {
+    if (number.aggregation === 'PERCENT') await addPercentageOfRows(page, i, number.where.column, number.where.operator, number.where.than ? { column: number.where.than } : number.where.value);
+    else await (i < numbers ? changeAggregation : addAggregation)(page, i, number.aggregation, number.field);
+  }
   for (const group of query.groupBy ?? []) {
     const { column, by } = typeof group === 'string' ? { column: group, by: undefined } : group;
     const name = await addGroupBy(page, column);
@@ -116,6 +127,12 @@ async function askByClicks(page: Page, query: VisualQuestion): Promise<void> {
   if (query.limit !== undefined) await setVisualLimit(page, query.limit);
   if (query.columns) await showColumns(page, query.columns);
   await waitForAnswer(page);
+}
+
+async function placeOfCondition(page: Page, column: string): Promise<number> {
+  const columns = await conditionColumns(page);
+  if (!columns.includes(column)) throw new Error(`there is no condition on '${column}' to take away, only on: ${columns.join(', ')}`);
+  return columns.indexOf(column);
 }
 
 /** `${name}`: the value a filter of the dashboard has. */

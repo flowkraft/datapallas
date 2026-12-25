@@ -6,6 +6,7 @@ export const recipe: Recipe = {
   nn: 13,
   title: 'Invoices & Billing (low-code)',
   steps: [
+    { kind: 'settings', settings: { currency: 'EUR' } },
     {
       kind: 'filters',
       filters: [
@@ -20,8 +21,7 @@ FROM dash_demo.customers c
 WHERE EXISTS (SELECT 1 FROM dash_demo.invoices i WHERE i.customer_id = c.customer_id)
 ORDER BY c.name`,
         },
-        { label: 'Issued from', id: 'issuedFrom', asks: 'day', startsWith: '{dataToday:startOf year}', required: true },
-        { label: 'Issued to', id: 'issuedTo', asks: 'day', startsWith: '{dataToday}', required: true },
+        { label: 'Issued', id: 'issuedFrom', column: 'dash_demo.invoices.issue_date', startsWith: 'year_to_date', required: true },
       ],
     },
 
@@ -43,13 +43,14 @@ The four numbers are the position: the first two always read the data's own mont
     {
       kind: 'visualQuery',
       query: {
+        without: ['status', 'issue_date'],
         computed: [{ name: 'billed', formula: 'amount + tax_amount' }],
         filters: [{ column: 'issue_date', operator: 'this_month' }],
         summarize: [{ aggregation: 'SUM', field: 'billed' }],
       },
     },
-    { kind: 'look', at: 'finetune', sees: ['AS "billed_sum"', 'WHERE "issue_date"'] },
-    { kind: 'displayConfig', widget: 'value', config: { title: 'Billed this month', currency: 'EUR' } },
+    { kind: 'look', at: 'finetune', sees: ['AS "billed_sum"', '"issue_date" >='] },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Billed this month' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 2 } },
 
     // Collected this month
@@ -97,8 +98,6 @@ The four numbers are the position: the first two always read the data's own mont
       query: {
         computed: [{ name: 'billed', formula: 'amount + tax_amount' }],
         filters: [
-          { column: 'issue_date', operator: 'between', value: '${issuedFrom}', valueTo: '${issuedTo}' },
-          { column: 'status', operator: 'in', value: '${status}' },
           { column: 'customer_id', operator: 'equals', value: '${customerId}' },
         ],
         summarize: [{ aggregation: 'SUM', field: 'billed', as: 'share' }],
@@ -132,8 +131,6 @@ The four numbers are the position: the first two always read the data's own mont
       kind: 'visualQuery',
       query: {
         filters: [
-          { column: 'issue_date', operator: 'between', value: '${issuedFrom}', valueTo: '${issuedTo}' },
-          { column: 'status', operator: 'in', value: '${status}' },
           { column: 'customer_id', operator: 'equals', value: '${customerId}' },
         ],
         sort: [{ column: 'issue_date', direction: 'DESC' }],

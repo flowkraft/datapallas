@@ -2,7 +2,6 @@
   "value_total_amount_sum_revenue" : {
     "field" : "total_amount_sum",
     "format" : "currency",
-    "currency" : "EUR",
     "decimals" : 0
   },
   "value_count_orders" : {
@@ -12,7 +11,6 @@
   "value_total_amount_avg_value" : {
     "field" : "total_amount_avg",
     "format" : "currency",
-    "currency" : "EUR",
     "decimals" : 0
   },
   "value_customer_id_count_distinct_ordered" : {

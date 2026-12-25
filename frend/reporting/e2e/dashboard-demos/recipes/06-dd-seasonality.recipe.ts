@@ -24,7 +24,6 @@ Orders peak on Monday evenings, 19:00-21:00, with Monday 20:00 the busiest hour 
     {
       kind: 'visualQuery',
       query: {
-        filters: [{ column: 'channel', operator: 'equals', value: '${channel}' }],
         summarize: [{ aggregation: 'COUNT', field: '*' }],
         groupBy: [{ column: 'order_ts', by: 'day-of-week' }, { column: 'order_ts', by: 'hour-of-day' }],
       },
@@ -51,7 +50,6 @@ Orders peak on Monday evenings, 19:00-21:00, with Monday 20:00 the busiest hour 
     {
       kind: 'visualQuery',
       query: {
-        filters: [{ column: 'channel', operator: 'equals', value: '${channel}' }],
         summarize: [{ aggregation: 'COUNT', field: '*' }],
         groupBy: [{ column: 'order_ts', by: 'month-of-year' }],
       },
@@ -96,7 +94,6 @@ ORDER BY 1`,
       query: {
         filters: [
           { column: 'order_ts', operator: 'between', value: '2025-11-01', valueTo: '2025-12-15' },
-          { column: 'channel', operator: 'equals', value: '${channel}' },
         ],
         summarize: [{ aggregation: 'COUNT', field: '*' }],
         groupBy: [{ column: 'order_ts', by: 'day' }],

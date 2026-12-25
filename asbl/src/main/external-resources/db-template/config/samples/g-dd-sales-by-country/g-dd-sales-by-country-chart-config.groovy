@@ -9,5 +9,4 @@ chart('chart_dd03-chart-average-order-value-by-country') {
     }
     labelField 'country'
   }
-  currency 'EUR'
 }

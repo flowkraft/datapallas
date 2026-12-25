@@ -6,6 +6,7 @@ export const recipe: Recipe = {
   nn: 7,
   title: 'Sales Pipeline',
   steps: [
+    { kind: 'settings', settings: { currency: 'EUR' } },
     {
       kind: 'filters',
       filters: [
@@ -49,7 +50,7 @@ Referral deals win about twice as often as paid-search deals (51% against 25%), 
       },
     },
     { kind: 'look', at: 'finetune', sees: ['SUM("amount")', 'WHERE "stage"'] },
-    { kind: 'displayConfig', widget: 'value', config: { title: 'Open pipeline', currency: 'EUR' } },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Open pipeline' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 3 } },
 
     // Weighted pipeline
@@ -66,7 +67,7 @@ Referral deals win about twice as often as paid-search deals (51% against 25%), 
         summarize: [{ aggregation: 'SUM', field: 'weighted' }],
       },
     },
-    { kind: 'displayConfig', widget: 'value', config: { title: 'Weighted pipeline', format: 'currency', currency: 'EUR', decimals: 0 } },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Weighted pipeline', format: 'currency', decimals: 0 } },
     { kind: 'place', grid: { x: 3, y: 1, w: 3, h: 3 } },
 
     // Quota attainment this quarter (SQL: it reads several tables together)
@@ -131,20 +132,19 @@ Referral deals win about twice as often as paid-search deals (51% against 25%), 
     {
       kind: 'visualQuery',
       query: {
-        computed: [{ name: 'won', formula: 'IF(stage = \'won\', 100, 0)' }],
         filters: [
           { column: 'stage', operator: 'in', value: 'won, lost' },
           { column: 'owner_employee_id', operator: 'equals', value: '${repEmployeeId}' },
         ],
-        summarize: [{ aggregation: 'AVG', field: 'won' }],
+        summarize: [{ aggregation: 'PERCENT', where: { column: 'stage', operator: 'equals', value: 'won' } }],
         groupBy: ['lead_source'],
-        sort: [{ column: 'won_avg', direction: 'DESC' }],
+        sort: [{ column: 'pct_of_rows_won', direction: 'DESC' }],
       },
     },
     {
       kind: 'displayConfig',
       widget: 'chart',
-      config: { title: 'Win rate by lead source', numbers: [{ field: 'won_avg', name: 'Win rate %' }] },
+      config: { title: 'Win rate by lead source', numbers: [{ field: 'pct_of_rows_won', name: 'Win rate %' }] },
     },
     { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 5 } },
 

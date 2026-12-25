@@ -89,12 +89,12 @@ LIMIT 500
 // ─── Widget: chart_dd07-chart-win-rate-by-lead-source (type=chart, dataSource=visual) ───
 component('chart_dd07-chart-win-rate-by-lead-source') {
     ctx.reportData = query('''
-SELECT "lead_source", CAST(AVG(CAST((CASE WHEN ("stage" = 'won') THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "won_avg"
+SELECT "lead_source", CAST(AVG(CAST(CASE WHEN "stage" = 'won' THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "pct_of_rows_won"
 FROM "dash_demo"."crm_opportunities"
 WHERE "stage" IN ('lost', 'won')
   AND "owner_employee_id" = :repEmployeeId
 GROUP BY "lead_source"
-ORDER BY CASE WHEN CAST(AVG(CAST((CASE WHEN ("stage" = 'won') THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST((CASE WHEN ("stage" = 'won') THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC
+ORDER BY CASE WHEN CAST(AVG(CAST(CASE WHEN "stage" = 'won' THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST(CASE WHEN "stage" = 'won' THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC
 LIMIT 10000
 ''')
 }
@@ -102,7 +102,7 @@ LIMIT 10000
 // ─── Widget: chart_dd07-chart-win-rate-by-lead-source__rows (type=chart, dataSource=sql) ───
 component('chart_dd07-chart-win-rate-by-lead-source__rows') {
     ctx.reportData = query('''
-SELECT "crm_opportunities".*, (CASE WHEN ("stage" = 'won') THEN 100 ELSE 0 END) AS "won"
+SELECT *
 FROM "dash_demo"."crm_opportunities"
 WHERE "stage" IN ('lost', 'won')
   AND "owner_employee_id" = :repEmployeeId

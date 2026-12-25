@@ -66,8 +66,8 @@ component('chart_dd13-chart-billed-by-source') {
     ctx.reportData = query('''
 SELECT "source", (100.0 * CAST(CAST(SUM(("amount" + "tax_amount")) AS DECIMAL(31,4)) AS DECIMAL(20,4)) / NULLIF(SUM(CAST(SUM(("amount" + "tax_amount")) AS DECIMAL(31,4))) OVER (), 0)) AS "billed_sum_pct"
 FROM "dash_demo"."invoices"
-WHERE "issue_date" >= :issuedFrom AND "issue_date" < :issuedTo__next_day
-  AND "status" IN (:status)
+WHERE "status" IN (:status)
+  AND "issue_date" >= :issuedFrom AND "issue_date" < :issuedTo__next_day
   AND "customer_id" = :customerId
 GROUP BY "source"
 ORDER BY CASE WHEN CAST(SUM(("amount" + "tax_amount")) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(("amount" + "tax_amount")) AS DECIMAL(31,4)) DESC
@@ -80,8 +80,8 @@ component('chart_dd13-chart-billed-by-source__rows') {
     ctx.reportData = query('''
 SELECT "invoices".*, ("amount" + "tax_amount") AS "billed"
 FROM "dash_demo"."invoices"
-WHERE "issue_date" >= :issuedFrom AND "issue_date" < :issuedTo__next_day
-  AND "status" IN (:status)
+WHERE "status" IN (:status)
+  AND "issue_date" >= :issuedFrom AND "issue_date" < :issuedTo__next_day
   AND "customer_id" = :customerId
   AND "source" = :__drill_source
 LIMIT 500
@@ -112,8 +112,8 @@ component('tabulator_invoices_invoices') {
     ctx.reportData = query('''
 SELECT *
 FROM "dash_demo"."invoices"
-WHERE "issue_date" >= :issuedFrom AND "issue_date" < :issuedTo__next_day
-  AND "status" IN (:status)
+WHERE "status" IN (:status)
+  AND "issue_date" >= :issuedFrom AND "issue_date" < :issuedTo__next_day
   AND "customer_id" = :customerId
 ORDER BY CASE WHEN "issue_date" IS NULL THEN 1 ELSE 0 END, "issue_date" DESC
 LIMIT 5000

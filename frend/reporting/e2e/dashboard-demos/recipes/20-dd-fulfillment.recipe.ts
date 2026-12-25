@@ -33,21 +33,15 @@ Are we on time and which way it is going, then whether it is one carrier and how
     {
       kind: 'visualQuery',
       query: {
-        computed: [{ name: 'on_time', formula: 'IF(DAYS(promised_date, delivered_ts) <= 0, 1, 0)' }],
         filters: [
           { column: 'delivered_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
-          { column: 'carrier', operator: 'in', value: '${carrier}' },
         ],
-        summarize: [{ aggregation: 'AVG', field: 'on_time' }],
+        summarize: [{ aggregation: 'PERCENT', where: { column: 'delivered_ts', operator: 'less_or_equal', than: 'promised_date' } }],
       },
     },
-    { kind: 'look', at: 'finetune', sees: ['AS "on_time_avg"', 'WHERE "delivered_ts"'] },
+    { kind: 'look', at: 'finetune', sees: ['AS "pct_of_rows_delivered_ts_until_promised_date"', '"delivered_ts" >='] },
     { kind: 'visualizeAs', widget: 'gauge' },
-    {
-      kind: 'displayConfig',
-      widget: 'gauge',
-      config: { title: 'On-time delivery', format: 'percent', min: 0.8, max: 1, bands: [0.9, 0.95] },
-    },
+    { kind: 'displayConfig', widget: 'gauge', config: { title: 'On-time delivery', min: 80, bands: [90, 95] } },
     { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 3 } },
 
     // Average days to deliver
@@ -58,7 +52,6 @@ Are we on time and which way it is going, then whether it is one carrier and how
         computed: [{ name: 'days_to_deliver', formula: 'DAYS(order_ts, delivered_ts)' }],
         filters: [
           { column: 'delivered_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
-          { column: 'carrier', operator: 'in', value: '${carrier}' },
         ],
         summarize: [{ aggregation: 'AVG', field: 'days_to_deliver' }],
       },
@@ -70,11 +63,9 @@ Are we on time and which way it is going, then whether it is one carrier and how
     {
       kind: 'visualQuery',
       query: {
-        computed: [{ name: 'days_late', formula: 'DAYS(promised_date, delivered_ts)' }],
         filters: [
           { column: 'delivered_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
-          { column: 'carrier', operator: 'in', value: '${carrier}' },
-          { column: 'days_late', operator: 'greater_than', value: '0' },
+          { column: 'delivered_ts', operator: 'greater_than', than: 'promised_date' },
         ],
         summarize: [{ aggregation: 'COUNT', field: '*' }],
       },
@@ -83,21 +74,10 @@ Are we on time and which way it is going, then whether it is one carrier and how
     { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 3 } },
 
     // On-time % per week
-    { kind: 'pickTable', key: 'w-dd20-trend-on-time-per-week', table: 'dash_demo.orders' },
-    {
-      kind: 'visualQuery',
-      query: {
-        computed: [{ name: 'on_time', formula: 'IF(DAYS(promised_date, delivered_ts) <= 0, 1, 0)' }],
-        filters: [
-          { column: 'delivered_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
-          { column: 'carrier', operator: 'in', value: '${carrier}' },
-        ],
-        summarize: [{ aggregation: 'AVG', field: 'on_time' }],
-        groupBy: [{ column: 'delivered_ts', by: 'week' }],
-      },
-    },
+    { kind: 'duplicate', key: 'w-dd20-trend-on-time-per-week', of: 'On-time delivery' },
+    { kind: 'visualQuery', query: { groupBy: [{ column: 'delivered_ts', by: 'week' }] } },
     { kind: 'visualizeAs', widget: 'trend' },
-    { kind: 'displayConfig', widget: 'trend', config: { title: 'On-time % per week', format: 'percent' } },
+    { kind: 'displayConfig', widget: 'trend', config: { title: 'On-time % per week' } },
     { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 3 } },
 
     // Late % by carrier
@@ -105,17 +85,19 @@ Are we on time and which way it is going, then whether it is one carrier and how
     {
       kind: 'visualQuery',
       query: {
-        computed: [{ name: 'late', formula: 'IF(DAYS(promised_date, delivered_ts) > 0, 100, 0)' }],
         filters: [
           { column: 'delivered_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
-          { column: 'carrier', operator: 'in', value: '${carrier}' },
         ],
-        summarize: [{ aggregation: 'AVG', field: 'late' }],
+        summarize: [{ aggregation: 'PERCENT', where: { column: 'delivered_ts', operator: 'greater_than', than: 'promised_date' } }],
         groupBy: ['carrier'],
-        sort: [{ column: 'late_avg', direction: 'DESC' }],
+        sort: [{ column: 'pct_of_rows_delivered_ts_after_promised_date', direction: 'DESC' }],
       },
     },
-    { kind: 'displayConfig', widget: 'chart', config: { title: 'Late % by carrier', numbers: [{ field: 'late_avg', name: 'Late %' }] } },
+    {
+      kind: 'displayConfig',
+      widget: 'chart',
+      config: { title: 'Late % by carrier', numbers: [{ field: 'pct_of_rows_delivered_ts_after_promised_date', name: 'Late %' }] },
+    },
     { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 4 } },
 
     // Delivery days by carrier
@@ -126,7 +108,6 @@ Are we on time and which way it is going, then whether it is one carrier and how
         computed: [{ name: 'days_to_deliver', formula: 'DAYS(order_ts, delivered_ts)' }],
         filters: [
           { column: 'delivered_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
-          { column: 'carrier', operator: 'in', value: '${carrier}' },
         ],
         limit: 10000,
       },

@@ -2,7 +2,6 @@
   "value_stock_value_value" : {
     "field" : "stock_value",
     "format" : "currency",
-    "currency" : "EUR",
     "decimals" : 0
   },
   "value_skus_below_reorder_reorder" : {
@@ -12,7 +11,6 @@
   "value_slow_mover_value_value" : {
     "field" : "slow_mover_value",
     "format" : "currency",
-    "currency" : "EUR",
     "decimals" : 0
   }
 }

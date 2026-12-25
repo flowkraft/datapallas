@@ -6,5 +6,4 @@ tabulator('tabulator_dd02-table-top-products') {
     paginationSize 10
     paginationCounter 'rows'
   }
-  currency 'EUR'
 }

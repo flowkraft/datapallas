@@ -6,5 +6,4 @@ tabulator('tabulator_dd03-table-country-growth') {
     paginationSize 10
     paginationCounter 'rows'
   }
-  currency 'EUR'
 }

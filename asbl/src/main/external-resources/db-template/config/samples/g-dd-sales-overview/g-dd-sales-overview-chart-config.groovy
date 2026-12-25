@@ -10,7 +10,6 @@ chart('chart_dd02-chart-revenue-per-month') {
     labelField 'order_ts'
   }
   sort 'name'
-  currency 'EUR'
 }
 
 
@@ -24,7 +23,6 @@ chart('chart_dd02-chart-revenue-by-category') {
     }
     labelField 'category'
   }
-  currency 'EUR'
 }
 
 
@@ -39,5 +37,4 @@ chart('chart_dd02-chart-revenue-by-channel') {
     }
     labelField 'channel'
   }
-  currency 'EUR'
 }

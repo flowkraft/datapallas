@@ -10,8 +10,7 @@ export const recipe: Recipe = {
       kind: 'filters',
       filters: [
         { label: 'Team', column: 'dash_demo.support_agents.team', pick: 'buttons' },
-        { label: 'From', id: 'dateFrom', asks: 'day', startsWith: '{dataToday:minus 11 months, startOf month}', required: true },
-        { label: 'To', id: 'dateTo', asks: 'day', startsWith: '{dataToday}', required: true },
+        { label: 'Period', id: 'dateFrom', column: 'dash_demo.support_tickets.opened_ts', startsWith: 'last_12_months', required: true },
       ],
     },
 

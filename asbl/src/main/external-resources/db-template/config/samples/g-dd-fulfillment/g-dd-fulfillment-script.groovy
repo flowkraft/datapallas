@@ -5,13 +5,13 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: gauge_on_time_avg_delivery (type=gauge, dataSource=visual) ───
-component('gauge_on_time_avg_delivery') {
+// ─── Widget: gauge_pct_of_rows_delivered_ts_until_promised_date_delivery (type=gauge, dataSource=visual) ───
+component('gauge_pct_of_rows_delivered_ts_until_promised_date_delivery') {
     ctx.reportData = query('''
-SELECT CAST(AVG(CAST((CASE WHEN (date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) <= 0) THEN 1 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "on_time_avg"
+SELECT CAST(AVG(CAST(CASE WHEN date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) <= 0 THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "pct_of_rows_delivered_ts_until_promised_date"
 FROM "dash_demo"."orders"
-WHERE "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
-  AND "carrier" IN (:carrier)
+WHERE "carrier" IN (:carrier)
+  AND "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
 ''')
 }
 
@@ -20,8 +20,8 @@ component('value_days_to_deliver_avg_deliver') {
     ctx.reportData = query('''
 SELECT CAST(AVG(CAST(date_diff('day', CAST("order_ts" AS DATE), CAST("delivered_ts" AS DATE)) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "days_to_deliver_avg"
 FROM "dash_demo"."orders"
-WHERE "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
-  AND "carrier" IN (:carrier)
+WHERE "carrier" IN (:carrier)
+  AND "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
 ''')
 }
 
@@ -30,8 +30,8 @@ component('value_count_orders') {
     ctx.reportData = query('''
 SELECT COUNT(*) AS "count"
 FROM "dash_demo"."orders"
-WHERE "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
-  AND "carrier" IN (:carrier)
+WHERE "carrier" IN (:carrier)
+  AND "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
   AND date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) > 0
 ''')
 }
@@ -39,10 +39,10 @@ WHERE "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
 // ─── Widget: trend_delivered_ts_week (type=trend, dataSource=visual) ───
 component('trend_delivered_ts_week') {
     ctx.reportData = query('''
-SELECT strftime("delivered_ts", '%G-W%V') AS "delivered_ts", CAST(AVG(CAST((CASE WHEN (date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) <= 0) THEN 1 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "on_time_avg"
+SELECT strftime("delivered_ts", '%G-W%V') AS "delivered_ts", CAST(AVG(CAST(CASE WHEN date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) <= 0 THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "pct_of_rows_delivered_ts_until_promised_date"
 FROM "dash_demo"."orders"
-WHERE "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
-  AND "carrier" IN (:carrier)
+WHERE "carrier" IN (:carrier)
+  AND "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
 GROUP BY strftime("delivered_ts", '%G-W%V')
 LIMIT 10000
 ''')
@@ -51,12 +51,12 @@ LIMIT 10000
 // ─── Widget: chart_dd20-chart-late-by-carrier (type=chart, dataSource=visual) ───
 component('chart_dd20-chart-late-by-carrier') {
     ctx.reportData = query('''
-SELECT "carrier", CAST(AVG(CAST((CASE WHEN (date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) > 0) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "late_avg"
+SELECT "carrier", CAST(AVG(CAST(CASE WHEN date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) > 0 THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "pct_of_rows_delivered_ts_after_promised_date"
 FROM "dash_demo"."orders"
-WHERE "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
-  AND "carrier" IN (:carrier)
+WHERE "carrier" IN (:carrier)
+  AND "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
 GROUP BY "carrier"
-ORDER BY CASE WHEN CAST(AVG(CAST((CASE WHEN (date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) > 0) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST((CASE WHEN (date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) > 0) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC
+ORDER BY CASE WHEN CAST(AVG(CAST(CASE WHEN date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) > 0 THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST(CASE WHEN date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) > 0 THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC
 LIMIT 10000
 ''')
 }
@@ -64,10 +64,10 @@ LIMIT 10000
 // ─── Widget: chart_dd20-chart-late-by-carrier__rows (type=chart, dataSource=sql) ───
 component('chart_dd20-chart-late-by-carrier__rows') {
     ctx.reportData = query('''
-SELECT "orders".*, (CASE WHEN (date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) > 0) THEN 100 ELSE 0 END) AS "late"
+SELECT *
 FROM "dash_demo"."orders"
-WHERE "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
-  AND "carrier" IN (:carrier)
+WHERE "carrier" IN (:carrier)
+  AND "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
   AND "carrier" = :__drill_carrier
 LIMIT 500
 ''')
@@ -78,8 +78,8 @@ component('chart_dd20-chart-boxplot-delivery-days-by-carrier') {
     ctx.reportData = query('''
 SELECT "orders".*, date_diff('day', CAST("order_ts" AS DATE), CAST("delivered_ts" AS DATE)) AS "days_to_deliver"
 FROM "dash_demo"."orders"
-WHERE "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
-  AND "carrier" IN (:carrier)
+WHERE "carrier" IN (:carrier)
+  AND "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
 LIMIT 10000
 ''')
 }

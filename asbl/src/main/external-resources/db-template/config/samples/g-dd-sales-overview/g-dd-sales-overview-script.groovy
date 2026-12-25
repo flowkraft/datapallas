@@ -10,10 +10,10 @@ component('value_total_amount_sum_revenue') {
     ctx.reportData = query('''
 SELECT CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
 FROM "dash_demo"."orders"
-WHERE "status" <> 'cancelled'
-  AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
-  AND "country_code" = :country
+WHERE "country_code" = :country
   AND "channel" IN (:channel)
+  AND "status" <> 'cancelled'
+  AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
 ''')
 }
 
@@ -22,10 +22,10 @@ component('value_count_orders') {
     ctx.reportData = query('''
 SELECT COUNT(*) AS "count"
 FROM "dash_demo"."orders"
-WHERE "status" <> 'cancelled'
-  AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
-  AND "country_code" = :country
+WHERE "country_code" = :country
   AND "channel" IN (:channel)
+  AND "status" <> 'cancelled'
+  AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
 ''')
 }
 
@@ -34,10 +34,10 @@ component('value_total_amount_avg_value') {
     ctx.reportData = query('''
 SELECT CAST(AVG(CAST("total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "total_amount_avg"
 FROM "dash_demo"."orders"
-WHERE "status" <> 'cancelled'
-  AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
-  AND "country_code" = :country
+WHERE "country_code" = :country
   AND "channel" IN (:channel)
+  AND "status" <> 'cancelled'
+  AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
 ''')
 }
 
@@ -46,10 +46,10 @@ component('value_customer_id_count_distinct_ordered') {
     ctx.reportData = query('''
 SELECT COUNT(DISTINCT "customer_id") AS "customer_id_count distinct"
 FROM "dash_demo"."orders"
-WHERE "status" <> 'cancelled'
-  AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
-  AND "country_code" = :country
+WHERE "country_code" = :country
   AND "channel" IN (:channel)
+  AND "status" <> 'cancelled'
+  AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
 ''')
 }
 
@@ -58,10 +58,10 @@ component('chart_dd02-chart-revenue-per-month') {
     ctx.reportData = query('''
 SELECT strftime("order_ts", '%Y-%m') AS "order_ts", CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
 FROM "dash_demo"."orders"
-WHERE "status" <> 'cancelled'
-  AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
-  AND "country_code" = :country
+WHERE "country_code" = :country
   AND "channel" IN (:channel)
+  AND "status" <> 'cancelled'
+  AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
 GROUP BY strftime("order_ts", '%Y-%m')
 LIMIT 10000
 ''')
@@ -90,10 +90,10 @@ component('chart_dd02-chart-revenue-by-channel') {
     ctx.reportData = query('''
 SELECT "channel", CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
 FROM "dash_demo"."orders"
-WHERE "status" <> 'cancelled'
-  AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
-  AND "country_code" = :country
+WHERE "country_code" = :country
   AND "channel" IN (:channel)
+  AND "status" <> 'cancelled'
+  AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
 GROUP BY "channel"
 ORDER BY CASE WHEN CAST(SUM("total_amount") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM("total_amount") AS DECIMAL(31,4)) DESC
 LIMIT 10000
@@ -105,10 +105,10 @@ component('chart_dd02-chart-revenue-by-channel__rows') {
     ctx.reportData = query('''
 SELECT *
 FROM "dash_demo"."orders"
-WHERE "status" <> 'cancelled'
-  AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
-  AND "country_code" = :country
+WHERE "country_code" = :country
   AND "channel" IN (:channel)
+  AND "status" <> 'cancelled'
+  AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
   AND "channel" = :__drill_channel
 LIMIT 500
 ''')
@@ -119,10 +119,10 @@ component('map_dd02-map-revenue-by-country') {
     ctx.reportData = query('''
 SELECT "country_code", CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
 FROM "dash_demo"."orders"
-WHERE "status" <> 'cancelled'
-  AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
-  AND "country_code" = :country
+WHERE "country_code" = :country
   AND "channel" IN (:channel)
+  AND "status" <> 'cancelled'
+  AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
 GROUP BY "country_code"
 ORDER BY CASE WHEN CAST(SUM("total_amount") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM("total_amount") AS DECIMAL(31,4)) DESC
 LIMIT 10000

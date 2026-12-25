@@ -14,8 +14,9 @@
 
 import { isDeepStrictEqual } from 'util';
 
+import { entriesOf } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/filter-kinds';
 import { loadCanvas, loadTwinCanvas } from '../helpers/dashboard-demos/demo-catalog';
-import type { Recipe, Step } from '../helpers/dashboard-demos/recipe';
+import type { Recipe, Step, VisualFilter, VisualQuestion } from '../helpers/dashboard-demos/recipe';
 import { LOW_CODE_RECIPES, RECIPES } from './recipes';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -28,17 +29,33 @@ const problems: string[] = [];
 function runsOf(recipe: Recipe): Step[][] {
   const runs: Step[][] = [];
   for (const step of recipe.steps) {
-    if (step.kind === 'filters' || step.kind === 'publish') continue;
+    if (step.kind === 'settings' || step.kind === 'filters' || step.kind === 'publish') continue;
     if ('key' in step) runs.push([step]);
     else runs[runs.length - 1].push(step);
   }
   return runs;
 }
 
+/** The question of a widget: the one of the tile it was made from, with what the recipe changes of it. */
+function questionOf(run: Step[], recipe: Recipe): VisualQuestion | undefined {
+  const query = run.find((s): s is Of<'visualQuery'> => s.kind === 'visualQuery')?.query;
+  const start = run[0];
+  if (start.kind !== 'duplicate') return query;
+  const first = runsOf(recipe).find((r) => r.some((s) => s.kind === 'displayConfig' && s.config.title === start.of));
+  const was = first && questionOf(first, recipe);
+  return { ...was, ...query, filters: [...(was?.filters ?? []), ...(query?.filters ?? [])], groupBy: [...(was?.groupBy ?? []), ...(query?.groupBy ?? [])] };
+}
+
+/** The conditions of a widget without the ones that follow a filter of the dashboard by themselves, which no recipe says. */
+function added(has: Json[], said: VisualFilter[]): Json[] {
+  const isSaid = (f: Json) => said.some((s) => s.column === f.column && s.operator === f.operator);
+  return has.filter((f) => isSaid(f) || !/^\$\{\w+\}$/.test(f.value ?? ''));
+}
+
 /** What the recipe says of a widget and what the canvas has, in the same words. */
-function saidOf(run: Step[], w: Json): Array<[what: string, recipe: unknown, canvas: unknown]> {
+function saidOf(run: Step[], recipe: Recipe, w: Json): Array<[what: string, recipe: unknown, canvas: unknown]> {
   const step = <K extends Step['kind']>(kind: K) => run.find((s): s is Of<K> => s.kind === kind);
-  const [start, look, query] = [run[0], step('displayConfig'), step('visualQuery')?.query];
+  const [start, look, query] = [run[0], step('displayConfig'), questionOf(run, recipe)];
   const type = look?.widget ?? step('visualizeAs')?.widget;
   const vq: Json = w.dataSource?.visualQuery ?? {};
   const said: Array<[string, unknown, unknown]> = [
@@ -54,8 +71,10 @@ function saidOf(run: Step[], w: Json): Array<[what: string, recipe: unknown, can
   if (start.kind === 'pickCube') said.push(['cube', start.cubeId, vq.cubeId]);
   if (start.kind === 'startQuery') said.push(['SQL or script', step('sql')?.sql ?? step('script')?.script, w.dataSource?.sql ?? w.dataSource?.script]);
   if (query) {
-    said.push(['filters', (query.filters ?? []).map((f) => [f.column, f.operator]), (vq.filters ?? []).map((f: Json) => [f.column, f.operator])]);
-    said.push(['numbers', (query.summarize ?? []).map((s) => [s.aggregation, s.field]), (vq.summarize ?? []).map((s: Json) => [s.aggregation, s.field])]);
+    said.push(['filters', (query.filters ?? []).map((f) => [f.column, f.operator]), added(vq.filters ?? [], query.filters ?? []).map((f) => [f.column, f.operator])]);
+    said.push(['columns without a condition', [], (query.without ?? []).filter((column) => (vq.filters ?? []).some((f: Json) => f.column === column && !query.filters?.some((q) => q.column === column)))]);
+    said.push(['numbers', (query.summarize ?? []).map((s) => [s.aggregation, s.aggregation === 'PERCENT' ? s.where.column : s.field]),
+      (vq.summarize ?? []).map((s: Json) => [s.aggregation, s.aggregation === 'PERCENT' ? s.where?.column : s.field])]);
     said.push(['groups', query.groupBy?.length ?? 0, vq.groupBy?.length ?? 0]);
     said.push(['formulas', (query.computed ?? []).map((c) => c.name), (vq.computed ?? []).map((c: Json) => c.name).slice(0, query.computed?.length ?? 0)]);
   }
@@ -65,15 +84,18 @@ function saidOf(run: Step[], w: Json): Array<[what: string, recipe: unknown, can
 function check(recipe: Recipe, canvas: Json | null): void {
   const fail = (what: string) => problems.push(`${recipe.id}: ${what}`);
   if (!canvas) { fail('no canvas ships'); return; }
-  const { widgets, parametersConfig } = canvas.state as Json;
+  const { widgets, parametersConfig, dashboardSettings } = canvas.state as Json;
   const filters = recipe.steps.flatMap((s) => (s.kind === 'filters' ? s.filters.map((f) => f.label) : []));
-  const shown = (parametersConfig?.parameters ?? []).map((p: Json) => p.label);
+  // A period is one filter with two days.
+  const shown = entriesOf(parametersConfig?.parameters ?? []).map(({ param }) => param.label);
+  const shared = Object.assign({}, ...recipe.steps.map((s) => (s.kind === 'settings' ? s.settings : {})));
+  for (const [name, value] of Object.entries(shared)) if (dashboardSettings?.[name] !== value) fail(`its ${name} is ${JSON.stringify(value)} in the recipe, ${JSON.stringify(dashboardSettings?.[name])} in the canvas`);
   if (!isDeepStrictEqual(filters, shown)) fail(`the recipe makes the filters ${filters.join(', ')}, the canvas has ${shown.join(', ')}`);
 
   const runs = runsOf(recipe);
   if (runs.length !== widgets.length) { fail(`the recipe builds ${runs.length} widgets, the canvas has ${widgets.length}`); return; }
   runs.forEach((run, i) => {
-    for (const [what, said, has] of saidOf(run, widgets[i]))
+    for (const [what, said, has] of saidOf(run, recipe, widgets[i]))
       if (!isDeepStrictEqual(said, has)) fail(`${widgets[i].id}: the ${what} is ${JSON.stringify(said)} in the recipe, ${JSON.stringify(has)} in the canvas`);
   });
   if (recipe.steps[recipe.steps.length - 1].kind !== 'publish') fail('the last step is not publish');

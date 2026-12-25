@@ -6,6 +6,7 @@ export const recipe: Recipe = {
   nn: 19,
   title: 'Inventory & Stock Health',
   steps: [
+    { kind: 'settings', settings: { currency: 'EUR' } },
     {
       kind: 'filters',
       filters: [
@@ -41,7 +42,6 @@ WHERE true
   AND pr.category IN (\${category})`,
     },
     { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
-    { kind: 'displayConfig', widget: 'value', config: { currency: 'EUR' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 2 } },
 
     // SKUs below reorder level (SQL: it reads several tables together)

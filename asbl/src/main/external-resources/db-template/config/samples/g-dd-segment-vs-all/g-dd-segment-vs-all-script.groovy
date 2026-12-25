@@ -37,10 +37,10 @@ WHERE true
 ''')
 }
 
-// ─── Widget: value_returned_avg_everywhere (type=value, dataSource=visual) ───
-component('value_returned_avg_everywhere') {
+// ─── Widget: value_pct_of_rows_returned_everywhere (type=value, dataSource=visual) ───
+component('value_pct_of_rows_returned_everywhere') {
     ctx.reportData = query('''
-SELECT CAST(AVG(CAST((CASE WHEN ("status" = 'returned') THEN 1 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "returned_avg"
+SELECT CAST(AVG(CAST(CASE WHEN "status" = 'returned' THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "pct_of_rows_returned"
 FROM "dash_demo"."orders"
 ''')
 }

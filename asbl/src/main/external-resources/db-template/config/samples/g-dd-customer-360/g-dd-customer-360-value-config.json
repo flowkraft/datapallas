@@ -2,7 +2,6 @@
   "value_total_amount_sum_revenue" : {
     "field" : "total_amount_sum",
     "format" : "currency",
-    "currency" : "EUR",
     "decimals" : 0
   },
   "value_count_invoices" : {
@@ -15,7 +14,6 @@
   },
   "value_care_plan_mrr_mrr" : {
     "field" : "care_plan_mrr",
-    "format" : "currency",
-    "currency" : "EUR"
+    "format" : "currency"
   }
 }

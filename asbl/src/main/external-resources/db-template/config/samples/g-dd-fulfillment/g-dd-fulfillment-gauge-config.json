@@ -1,12 +1,12 @@
 {
-  "gauge_on_time_avg_delivery" : {
-    "field" : "on_time_avg",
-    "format" : "percent",
+  "gauge_pct_of_rows_delivered_ts_until_promised_date_delivery" : {
+    "field" : "pct_of_rows_delivered_ts_until_promised_date",
+    "format" : "percent100",
     "label" : "On-time delivery",
-    "min" : 0.8,
-    "max" : 1,
+    "min" : 80,
+    "max" : 100,
     "bands" : [ {
-      "to" : 0.9
+      "to" : 90
     }, { }, { } ]
   }
 }

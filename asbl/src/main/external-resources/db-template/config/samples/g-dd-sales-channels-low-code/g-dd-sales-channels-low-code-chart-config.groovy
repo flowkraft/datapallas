@@ -8,7 +8,6 @@ chart('chart_dd04-chart-revenue-mix-by-channel') {
     }
     labelField 'channel'
   }
-  currency 'EUR'
 }
 
 
@@ -23,7 +22,6 @@ chart('chart_dd04-chart-average-order-value-per-channel') {
     }
     labelField 'channel'
   }
-  currency 'EUR'
 }
 
 

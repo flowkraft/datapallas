@@ -6,6 +6,7 @@ export const recipe: Recipe = {
   nn: 25,
   title: 'Segment vs Everyone (low-code)',
   steps: [
+    { kind: 'settings', settings: { currency: 'EUR' } },
     {
       kind: 'filters',
       filters: [
@@ -48,7 +49,7 @@ WHERE o.status <> 'cancelled'
   AND g.country = \${country}`,
     },
     { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
-    { kind: 'displayConfig', widget: 'value', config: { title: 'Average order here', currency: 'EUR' } },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Average order here' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 3 } },
 
     // Average order everywhere

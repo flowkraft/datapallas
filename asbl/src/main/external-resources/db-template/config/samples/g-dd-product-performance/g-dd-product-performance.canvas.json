@@ -36,7 +36,16 @@
           "defaultValue": 10,
           "required": true
         }
-      ]
+      ],
+      "columns": {
+        "category": {
+          "table": "dash_demo.products",
+          "column": "category"
+        }
+      }
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
     },
     "widgets": [
       {
@@ -156,8 +165,7 @@
               ],
               "labelField": "discount_pct"
             },
-            "bubbleSizeField": "revenue",
-            "currency": "EUR"
+            "bubbleSizeField": "revenue"
           },
           "widgetTitle": "Discount % against return rate, sized by revenue, last six months",
           "_auto_bubbleSize": true
@@ -234,10 +242,8 @@
                 }
               ],
               "labelField": "product"
-            },
-            "currency": "EUR"
+            }
           },
-          "_auto_dslCurrency": true,
           "widgetTitle": "Top by gross margin"
         },
         "columns": [
@@ -296,10 +302,8 @@
                 }
               ],
               "labelField": "product"
-            },
-            "currency": "EUR"
+            }
           },
-          "_auto_dslCurrency": true,
           "widgetTitle": "Bottom by gross margin"
         },
         "columns": [
@@ -377,7 +381,6 @@
         },
         "displayConfig": {
           "_auto_type": true,
-          "_auto_dslCurrency": true,
           "dslConfig": {
             "options": {
               "layout": "fitColumns",
@@ -385,8 +388,7 @@
               "pagination": true,
               "paginationSize": 25,
               "paginationCounter": "rows"
-            },
-            "currency": "EUR"
+            }
           },
           "widgetTitle": "All products"
         },

@@ -6,6 +6,7 @@ export const recipe: Recipe = {
   nn: 17,
   title: 'Payroll Cost',
   steps: [
+    { kind: 'settings', settings: { currency: 'EUR' } },
     {
       kind: 'filters',
       filters: [
@@ -48,7 +49,7 @@ WHERE true
   AND d.name IN (\${department})`,
     },
     { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
-    { kind: 'displayConfig', widget: 'value', config: { title: 'Payroll cost in the period', currency: 'EUR' } },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Payroll cost in the period' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 2 } },
 
     // Average gross pay (SQL: it reads several tables together)
@@ -63,7 +64,7 @@ WHERE true
   AND strftime(pl.period_month, '%Y-%m') = \${period}
   AND d.name IN (\${department})`,
     },
-    { kind: 'displayConfig', widget: 'value', config: { format: 'currency', currency: 'EUR' } },
+    { kind: 'displayConfig', widget: 'value', config: { format: 'currency' } },
     { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 2 } },
 
     // Overtime hours (SQL: it reads several tables together)

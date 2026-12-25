@@ -34,7 +34,20 @@
           "choices": "SELECT DISTINCT \"channel\" FROM \"dash_demo\".\"orders\" WHERE \"channel\" IS NOT NULL ORDER BY \"channel\"",
           "defaultValue": []
         }
-      ]
+      ],
+      "columns": {
+        "country": {
+          "table": "dash_demo.geo_cities",
+          "column": "country_code"
+        },
+        "channel": {
+          "table": "dash_demo.orders",
+          "column": "channel"
+        }
+      }
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
     },
     "widgets": [
       {
@@ -70,6 +83,16 @@
             "tableSchema": "dash_demo",
             "filters": [
               {
+                "column": "country_code",
+                "operator": "equals",
+                "value": "${country}"
+              },
+              {
+                "column": "channel",
+                "operator": "in",
+                "value": "${channel}"
+              },
+              {
                 "column": "status",
                 "operator": "not_equals",
                 "value": "cancelled"
@@ -79,16 +102,6 @@
                 "operator": "between",
                 "value": "${dateFrom}",
                 "valueTo": "${dateTo}"
-              },
-              {
-                "column": "country_code",
-                "operator": "equals",
-                "value": "${country}"
-              },
-              {
-                "column": "channel",
-                "operator": "in",
-                "value": "${channel}"
               }
             ],
             "summarize": [
@@ -100,17 +113,17 @@
             "groupBy": [],
             "sort": []
           },
-          "generatedSql": "SELECT CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})",
+          "generatedSql": "SELECT CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\n  AND \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}",
           "tables": [
             "dash_demo.orders"
           ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "total_amount_sum",
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "Revenue"
@@ -148,6 +161,16 @@
             "tableSchema": "dash_demo",
             "filters": [
               {
+                "column": "country_code",
+                "operator": "equals",
+                "value": "${country}"
+              },
+              {
+                "column": "channel",
+                "operator": "in",
+                "value": "${channel}"
+              },
+              {
                 "column": "status",
                 "operator": "not_equals",
                 "value": "cancelled"
@@ -157,16 +180,6 @@
                 "operator": "between",
                 "value": "${dateFrom}",
                 "valueTo": "${dateTo}"
-              },
-              {
-                "column": "country_code",
-                "operator": "equals",
-                "value": "${country}"
-              },
-              {
-                "column": "channel",
-                "operator": "in",
-                "value": "${channel}"
               }
             ],
             "summarize": [
@@ -178,7 +191,7 @@
             "groupBy": [],
             "sort": []
           },
-          "generatedSql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})",
+          "generatedSql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\n  AND \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}",
           "tables": [
             "dash_demo.orders"
           ]
@@ -224,6 +237,16 @@
             "tableSchema": "dash_demo",
             "filters": [
               {
+                "column": "country_code",
+                "operator": "equals",
+                "value": "${country}"
+              },
+              {
+                "column": "channel",
+                "operator": "in",
+                "value": "${channel}"
+              },
+              {
                 "column": "status",
                 "operator": "not_equals",
                 "value": "cancelled"
@@ -233,16 +256,6 @@
                 "operator": "between",
                 "value": "${dateFrom}",
                 "valueTo": "${dateTo}"
-              },
-              {
-                "column": "country_code",
-                "operator": "equals",
-                "value": "${country}"
-              },
-              {
-                "column": "channel",
-                "operator": "in",
-                "value": "${channel}"
               }
             ],
             "summarize": [
@@ -254,7 +267,7 @@
             "groupBy": [],
             "sort": []
           },
-          "generatedSql": "SELECT CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"total_amount_avg\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})",
+          "generatedSql": "SELECT CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"total_amount_avg\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\n  AND \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}",
           "tables": [
             "dash_demo.orders"
           ]
@@ -265,11 +278,9 @@
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
-          "_auto_currency": true,
+          "widgetTitle": "Average order value",
           "decimals": 0,
-          "_auto_decimals": true,
-          "widgetTitle": "Average order value"
+          "_auto_decimals": true
         },
         "columns": [
           {
@@ -304,6 +315,16 @@
             "tableSchema": "dash_demo",
             "filters": [
               {
+                "column": "country_code",
+                "operator": "equals",
+                "value": "${country}"
+              },
+              {
+                "column": "channel",
+                "operator": "in",
+                "value": "${channel}"
+              },
+              {
                 "column": "status",
                 "operator": "not_equals",
                 "value": "cancelled"
@@ -313,16 +334,6 @@
                 "operator": "between",
                 "value": "${dateFrom}",
                 "valueTo": "${dateTo}"
-              },
-              {
-                "column": "country_code",
-                "operator": "equals",
-                "value": "${country}"
-              },
-              {
-                "column": "channel",
-                "operator": "in",
-                "value": "${channel}"
               }
             ],
             "summarize": [
@@ -334,7 +345,7 @@
             "groupBy": [],
             "sort": []
           },
-          "generatedSql": "SELECT COUNT(DISTINCT \"customer_id\") AS \"customer_id_count distinct\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})",
+          "generatedSql": "SELECT COUNT(DISTINCT \"customer_id\") AS \"customer_id_count distinct\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\n  AND \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}",
           "tables": [
             "dash_demo.orders"
           ]
@@ -380,6 +391,16 @@
             "tableSchema": "dash_demo",
             "filters": [
               {
+                "column": "country_code",
+                "operator": "equals",
+                "value": "${country}"
+              },
+              {
+                "column": "channel",
+                "operator": "in",
+                "value": "${channel}"
+              },
+              {
                 "column": "status",
                 "operator": "not_equals",
                 "value": "cancelled"
@@ -389,16 +410,6 @@
                 "operator": "between",
                 "value": "${dateFrom}",
                 "valueTo": "${dateTo}"
-              },
-              {
-                "column": "country_code",
-                "operator": "equals",
-                "value": "${country}"
-              },
-              {
-                "column": "channel",
-                "operator": "in",
-                "value": "${channel}"
               }
             ],
             "summarize": [
@@ -415,7 +426,7 @@
               "order_ts": "month"
             }
           },
-          "generatedSql": "SELECT strftime(\"order_ts\", '%Y-%m') AS \"order_ts\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nGROUP BY strftime(\"order_ts\", '%Y-%m')\nLIMIT 10000",
+          "generatedSql": "SELECT strftime(\"order_ts\", '%Y-%m') AS \"order_ts\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\n  AND \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\nGROUP BY strftime(\"order_ts\", '%Y-%m')\nLIMIT 10000",
           "tables": [
             "dash_demo.orders"
           ]
@@ -436,10 +447,8 @@
               ],
               "labelField": "order_ts"
             },
-            "sort": "name",
-            "currency": "EUR"
+            "sort": "name"
           },
-          "_auto_dslCurrency": true,
           "widgetTitle": "Revenue per month",
           "_auto_widgetTitle": true
         },
@@ -507,10 +516,8 @@
                 }
               ],
               "labelField": "category"
-            },
-            "currency": "EUR"
+            }
           },
-          "_auto_dslCurrency": true,
           "widgetTitle": "Revenue by category",
           "_auto_widgetTitle": true
         },
@@ -557,6 +564,16 @@
             "tableSchema": "dash_demo",
             "filters": [
               {
+                "column": "country_code",
+                "operator": "equals",
+                "value": "${country}"
+              },
+              {
+                "column": "channel",
+                "operator": "in",
+                "value": "${channel}"
+              },
+              {
                 "column": "status",
                 "operator": "not_equals",
                 "value": "cancelled"
@@ -566,16 +583,6 @@
                 "operator": "between",
                 "value": "${dateFrom}",
                 "valueTo": "${dateTo}"
-              },
-              {
-                "column": "country_code",
-                "operator": "equals",
-                "value": "${country}"
-              },
-              {
-                "column": "channel",
-                "operator": "in",
-                "value": "${channel}"
               }
             ],
             "summarize": [
@@ -594,8 +601,8 @@
               }
             ]
           },
-          "generatedSql": "SELECT \"channel\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nGROUP BY \"channel\"\nORDER BY CASE WHEN CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 10000",
-          "rowsSql": "SELECT *\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\n  AND \"channel\" = ${__drill_channel}\nLIMIT 500",
+          "generatedSql": "SELECT \"channel\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\n  AND \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\nGROUP BY \"channel\"\nORDER BY CASE WHEN CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 10000",
+          "rowsSql": "SELECT *\nFROM \"dash_demo\".\"orders\"\nWHERE \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\n  AND \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"channel\" = ${__drill_channel}\nLIMIT 500",
           "rowsFields": [
             "channel"
           ],
@@ -616,10 +623,8 @@
                 }
               ],
               "labelField": "channel"
-            },
-            "currency": "EUR"
+            }
           },
-          "_auto_dslCurrency": true,
           "widgetTitle": "Revenue by channel",
           "_auto_widgetTitle": true
         },
@@ -673,6 +678,16 @@
             "tableSchema": "dash_demo",
             "filters": [
               {
+                "column": "country_code",
+                "operator": "equals",
+                "value": "${country}"
+              },
+              {
+                "column": "channel",
+                "operator": "in",
+                "value": "${channel}"
+              },
+              {
                 "column": "status",
                 "operator": "not_equals",
                 "value": "cancelled"
@@ -682,16 +697,6 @@
                 "operator": "between",
                 "value": "${dateFrom}",
                 "valueTo": "${dateTo}"
-              },
-              {
-                "column": "country_code",
-                "operator": "equals",
-                "value": "${country}"
-              },
-              {
-                "column": "channel",
-                "operator": "in",
-                "value": "${channel}"
               }
             ],
             "summarize": [
@@ -710,7 +715,7 @@
               }
             ]
           },
-          "generatedSql": "SELECT \"country_code\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nGROUP BY \"country_code\"\nORDER BY CASE WHEN CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 10000",
+          "generatedSql": "SELECT \"country_code\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\n  AND \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\nGROUP BY \"country_code\"\nORDER BY CASE WHEN CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 10000",
           "tables": [
             "dash_demo.orders"
           ]
@@ -727,8 +732,6 @@
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
-          "_auto_currency": true,
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "Revenue by country"
@@ -786,7 +789,6 @@
           ]
         },
         "displayConfig": {
-          "_auto_dslCurrency": true,
           "dslConfig": {
             "options": {
               "layout": "fitColumns",
@@ -794,8 +796,7 @@
               "pagination": true,
               "paginationSize": 10,
               "paginationCounter": "rows"
-            },
-            "currency": "EUR"
+            }
           },
           "widgetTitle": "Top products"
         },

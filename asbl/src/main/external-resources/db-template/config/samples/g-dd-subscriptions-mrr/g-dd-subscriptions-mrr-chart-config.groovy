@@ -8,7 +8,6 @@ chart('chart_dd15-chart-waterfall-mrr-movement') {
     }
     labelField 'movement'
   }
-  currency 'EUR'
 }
 
 
@@ -37,5 +36,4 @@ chart('chart_dd15-chart-mrr-by-plan') {
     labelField 'month'
     seriesField 'plan'
   }
-  currency 'EUR'
 }

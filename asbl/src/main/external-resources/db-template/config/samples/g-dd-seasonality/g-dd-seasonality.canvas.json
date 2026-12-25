@@ -14,7 +14,13 @@
           "control": "select",
           "choices": "SELECT DISTINCT \"channel\" FROM \"dash_demo\".\"orders\" WHERE \"channel\" IS NOT NULL ORDER BY \"channel\""
         }
-      ]
+      ],
+      "columns": {
+        "channel": {
+          "table": "dash_demo.orders",
+          "column": "channel"
+        }
+      }
     },
     "widgets": [
       {
@@ -317,15 +323,15 @@
             "tableSchema": "dash_demo",
             "filters": [
               {
+                "column": "channel",
+                "operator": "equals",
+                "value": "${channel}"
+              },
+              {
                 "column": "order_ts",
                 "operator": "between",
                 "value": "2025-11-01",
                 "valueTo": "2025-12-15"
-              },
-              {
-                "column": "channel",
-                "operator": "equals",
-                "value": "${channel}"
               }
             ],
             "summarize": [
@@ -342,7 +348,7 @@
               "order_ts": "day"
             }
           },
-          "generatedSql": "SELECT strftime(\"order_ts\", '%Y-%m-%d') AS \"order_ts\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"order_ts\" >= DATE '2025-11-01' AND \"order_ts\" < DATE '2025-12-16'\n  AND \"channel\" = ${channel}\nGROUP BY strftime(\"order_ts\", '%Y-%m-%d')\nLIMIT 10000",
+          "generatedSql": "SELECT strftime(\"order_ts\", '%Y-%m-%d') AS \"order_ts\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"channel\" = ${channel}\n  AND \"order_ts\" >= DATE '2025-11-01' AND \"order_ts\" < DATE '2025-12-16'\nGROUP BY strftime(\"order_ts\", '%Y-%m-%d')\nLIMIT 10000",
           "tables": [
             "dash_demo.orders"
           ]

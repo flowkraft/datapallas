@@ -24,19 +24,33 @@
         },
         {
           "id": "issuedFrom",
-          "label": "Issued from",
+          "label": "Issued",
           "type": "date",
+          "control": "dateRange",
           "required": true,
           "defaultValue": "{dataToday:startOf year}"
         },
         {
           "id": "issuedTo",
-          "label": "Issued to",
+          "label": "To",
           "type": "date",
           "required": true,
           "defaultValue": "{dataToday}"
         }
-      ]
+      ],
+      "columns": {
+        "status": {
+          "table": "dash_demo.invoices",
+          "column": "status"
+        },
+        "issuedFrom": {
+          "table": "dash_demo.invoices",
+          "column": "issue_date"
+        }
+      }
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
     },
     "widgets": [
       {
@@ -101,11 +115,11 @@
           ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "billed_sum",
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "Billed this month"
@@ -168,8 +182,6 @@
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
-          "_auto_currency": true,
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "Collected this month"
@@ -312,8 +324,6 @@
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
-          "_auto_currency": true,
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "Overdue amount"
@@ -477,15 +487,15 @@
             "tableSchema": "dash_demo",
             "filters": [
               {
+                "column": "status",
+                "operator": "in",
+                "value": "${status}"
+              },
+              {
                 "column": "issue_date",
                 "operator": "between",
                 "value": "${issuedFrom}",
                 "valueTo": "${issuedTo}"
-              },
-              {
-                "column": "status",
-                "operator": "in",
-                "value": "${status}"
               },
               {
                 "column": "customer_id",
@@ -519,8 +529,8 @@
               }
             ]
           },
-          "generatedSql": "SELECT \"source\", (100.0 * CAST(CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4)) AS DECIMAL(20,4)) / NULLIF(SUM(CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4))) OVER (), 0)) AS \"billed_sum_pct\"\nFROM \"dash_demo\".\"invoices\"\nWHERE \"issue_date\" >= ${issuedFrom} AND \"issue_date\" < ${issuedTo__next_day}\n  AND \"status\" IN (${status})\n  AND \"customer_id\" = ${customerId}\nGROUP BY \"source\"\nORDER BY CASE WHEN CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4)) DESC\nLIMIT 10000",
-          "rowsSql": "SELECT \"invoices\".*, (\"amount\" + \"tax_amount\") AS \"billed\"\nFROM \"dash_demo\".\"invoices\"\nWHERE \"issue_date\" >= ${issuedFrom} AND \"issue_date\" < ${issuedTo__next_day}\n  AND \"status\" IN (${status})\n  AND \"customer_id\" = ${customerId}\n  AND \"source\" = ${__drill_source}\nLIMIT 500",
+          "generatedSql": "SELECT \"source\", (100.0 * CAST(CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4)) AS DECIMAL(20,4)) / NULLIF(SUM(CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4))) OVER (), 0)) AS \"billed_sum_pct\"\nFROM \"dash_demo\".\"invoices\"\nWHERE \"status\" IN (${status})\n  AND \"issue_date\" >= ${issuedFrom} AND \"issue_date\" < ${issuedTo__next_day}\n  AND \"customer_id\" = ${customerId}\nGROUP BY \"source\"\nORDER BY CASE WHEN CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4)) DESC\nLIMIT 10000",
+          "rowsSql": "SELECT \"invoices\".*, (\"amount\" + \"tax_amount\") AS \"billed\"\nFROM \"dash_demo\".\"invoices\"\nWHERE \"status\" IN (${status})\n  AND \"issue_date\" >= ${issuedFrom} AND \"issue_date\" < ${issuedTo__next_day}\n  AND \"customer_id\" = ${customerId}\n  AND \"source\" = ${__drill_source}\nLIMIT 500",
           "rowsFields": [
             "source"
           ],
@@ -700,15 +710,15 @@
             "tableSchema": "dash_demo",
             "filters": [
               {
+                "column": "status",
+                "operator": "in",
+                "value": "${status}"
+              },
+              {
                 "column": "issue_date",
                 "operator": "between",
                 "value": "${issuedFrom}",
                 "valueTo": "${issuedTo}"
-              },
-              {
-                "column": "status",
-                "operator": "in",
-                "value": "${status}"
               },
               {
                 "column": "customer_id",
@@ -726,14 +736,13 @@
             ],
             "limit": 5000
           },
-          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"invoices\"\nWHERE \"issue_date\" >= ${issuedFrom} AND \"issue_date\" < ${issuedTo__next_day}\n  AND \"status\" IN (${status})\n  AND \"customer_id\" = ${customerId}\nORDER BY CASE WHEN \"issue_date\" IS NULL THEN 1 ELSE 0 END, \"issue_date\" DESC\nLIMIT 5000",
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"invoices\"\nWHERE \"status\" IN (${status})\n  AND \"issue_date\" >= ${issuedFrom} AND \"issue_date\" < ${issuedTo__next_day}\n  AND \"customer_id\" = ${customerId}\nORDER BY CASE WHEN \"issue_date\" IS NULL THEN 1 ELSE 0 END, \"issue_date\" DESC\nLIMIT 5000",
           "tables": [
             "dash_demo.invoices"
           ]
         },
         "displayConfig": {
           "_auto_type": true,
-          "_auto_dslCurrency": true,
           "dslConfig": {
             "options": {
               "layout": "fitColumns",
@@ -741,8 +750,7 @@
               "pagination": true,
               "paginationSize": 12,
               "paginationCounter": "rows"
-            },
-            "currency": "EUR"
+            }
           },
           "columnSettings": {
             "invoice_no": {

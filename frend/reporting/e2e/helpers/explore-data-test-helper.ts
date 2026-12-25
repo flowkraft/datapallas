@@ -514,6 +514,12 @@ export async function addAggregation(
 ): Promise<void> {
   await openDataTab(page);
   await (await reach(page, '#btnAddAggregation')).click();
+  await changeAggregation(page, index, func, field);
+}
+
+/** Asks for another number in the place of the one at `index`. */
+export async function changeAggregation(page: Page, index: number, func: string, field: string): Promise<void> {
+  await openDataTab(page);
   await page.locator(`#selectAggFunc-${index}`).selectOption(func);
   await page.locator(`#selectAggField-${index}`).selectOption(field);
   await page.waitForTimeout(300);
@@ -708,6 +714,13 @@ export async function addVisualFilter(
   await page.waitForTimeout(300);
 }
 
+/** The columns of the conditions that stand in the Filter step, from top to bottom: also of those that follow a filter of the dashboard by themselves. */
+export async function conditionColumns(page: Page): Promise<string[]> {
+  await openDataTab(page);
+  await reach(page, '#btnAddFilter');
+  return page.locator('select[id^="selectFilterCol-"]').evaluateAll((lists) => lists.map((list) => (list as HTMLSelectElement).value));
+}
+
 /** Lets the filter row at `index` take its value from a filter of the dashboard, with the small button beside the value.
  *  `between` has two values, so `box` says which one: 'value' is where it starts and 'valueTo' where it ends. A period picked for where it
  *  starts brings its last day along: then there is nothing left to do for 'valueTo'.
@@ -799,6 +812,19 @@ export async function addFilterBarParam(
 export async function selectWidget(page: Page, widgetId: string): Promise<void> {
   await page.locator(`[id="widgetHeader-${widgetId}"]`).click();
   await page.locator(`#widgetActive[data-widget-id="${widgetId}"]`).waitFor({ state: 'attached', timeout: 10_000 });
+}
+
+/** The tile with this title once more, beside it or under it. The new one is selected, and asks and looks the same until it is changed. */
+export async function duplicateWidget(page: Page, title: string): Promise<string> {
+  const tile = page.locator('[id^="widget-"]').filter({ has: page.getByText(title, { exact: true }) });
+  const id = ((await tile.getAttribute('id')) ?? '').slice('widget-'.length);
+  await selectWidget(page, id);
+  await page.locator(`[id="btnWidgetActions-${id}"]`).click();
+  await page.locator(`[id="btnDuplicateWidget-${id}"]`).click();
+  await page.waitForFunction((was) => ![was, null].includes(document.getElementById('canvasGrid')!.getAttribute('data-newest-widget-id')), id, { timeout: 10_000 });
+  const copy = await getLastWidgetId(page);
+  await page.locator(`#widgetActive[data-widget-id="${copy}"]`).waitFor({ state: 'attached', timeout: 10_000 });
+  return copy;
 }
 
 export async function selectLastWidget(page: Page): Promise<void> {

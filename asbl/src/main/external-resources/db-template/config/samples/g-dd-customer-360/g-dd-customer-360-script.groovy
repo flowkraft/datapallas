@@ -32,8 +32,8 @@ component('value_total_amount_sum_revenue') {
     ctx.reportData = query('''
 SELECT CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
 FROM "dash_demo"."orders"
-WHERE "status" <> 'cancelled'
-  AND "customer_id" = :customerId
+WHERE "customer_id" = :customerId
+  AND "status" <> 'cancelled'
 ''')
 }
 
@@ -42,8 +42,8 @@ component('value_count_invoices') {
     ctx.reportData = query('''
 SELECT COUNT(*) AS "count"
 FROM "dash_demo"."invoices"
-WHERE "status" IN ('open', 'overdue', 'partially_paid')
-  AND "customer_id" = :customerId
+WHERE "customer_id" = :customerId
+  AND "status" IN ('open', 'overdue', 'partially_paid')
 ''')
 }
 
@@ -52,8 +52,8 @@ component('value_count_closed') {
     ctx.reportData = query('''
 SELECT COUNT(*) AS "count"
 FROM "dash_demo"."support_tickets"
-WHERE "status" <> 'closed'
-  AND "customer_id" = :customerId
+WHERE "customer_id" = :customerId
+  AND "status" <> 'closed'
 ''')
 }
 
@@ -72,8 +72,8 @@ component('chart_dd11-chart-orders-per-month') {
     ctx.reportData = query('''
 SELECT strftime("order_ts", '%Y-%m') AS "order_ts", COUNT(*) AS "count", CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
 FROM "dash_demo"."orders"
-WHERE "status" <> 'cancelled'
-  AND "customer_id" = :customerId
+WHERE "customer_id" = :customerId
+  AND "status" <> 'cancelled'
 GROUP BY strftime("order_ts", '%Y-%m')
 LIMIT 10000
 ''')

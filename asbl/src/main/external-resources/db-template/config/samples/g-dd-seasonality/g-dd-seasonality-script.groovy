@@ -55,8 +55,8 @@ component('chart_dd06-chart-daily-orders-black-friday') {
     ctx.reportData = query('''
 SELECT strftime("order_ts", '%Y-%m-%d') AS "order_ts", COUNT(*) AS "count"
 FROM "dash_demo"."orders"
-WHERE "order_ts" >= DATE '2025-11-01' AND "order_ts" < DATE '2025-12-16'
-  AND "channel" = :channel
+WHERE "channel" = :channel
+  AND "order_ts" >= DATE '2025-11-01' AND "order_ts" < DATE '2025-12-16'
 GROUP BY strftime("order_ts", '%Y-%m-%d')
 LIMIT 10000
 ''')

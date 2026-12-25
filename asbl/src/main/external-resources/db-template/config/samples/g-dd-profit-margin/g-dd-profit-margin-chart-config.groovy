@@ -12,7 +12,6 @@ chart('chart_dd16-chart-revenue-and-margin-per-month') {
     }
     labelField 'month'
   }
-  currency 'EUR'
 }
 
 
@@ -26,5 +25,4 @@ chart('chart_dd16-chart-waterfall-list-price-to-gross-profit') {
     }
     labelField 'step'
   }
-  currency 'EUR'
 }

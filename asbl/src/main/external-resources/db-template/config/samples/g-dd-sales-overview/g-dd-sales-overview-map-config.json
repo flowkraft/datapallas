@@ -2,7 +2,6 @@
   "map_dd02-map-revenue-by-country" : {
     "field" : "total_amount_sum",
     "format" : "currency",
-    "currency" : "EUR",
     "decimals" : 0,
     "mapType" : "region",
     "region" : "world_countries",

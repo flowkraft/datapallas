@@ -6,6 +6,7 @@ export const recipe: Recipe = {
   nn: 15,
   title: 'Subscriptions: MRR & Churn',
   steps: [
+    { kind: 'settings', settings: { currency: 'EUR' } },
     { kind: 'filters', filters: [{ label: 'Plan', column: 'dash_demo.subscriptions.plan', pick: 'several' }] },
 
     // The words that go with it.
@@ -47,7 +48,7 @@ ORDER BY m.month`,
     },
     { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it starts with WITH'] },
     { kind: 'visualizeAs', widget: 'trend' },
-    { kind: 'displayConfig', widget: 'trend', config: { title: 'MRR per month', currency: 'EUR' } },
+    { kind: 'displayConfig', widget: 'trend', config: { title: 'MRR per month' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 5, h: 3 } },
 
     // Active subscribers
@@ -55,7 +56,7 @@ ORDER BY m.month`,
     {
       kind: 'visualQuery',
       query: {
-        filters: [{ column: 'plan', operator: 'in', value: '${plan}' }, { column: 'cancel_date', operator: 'is_null' }],
+        filters: [{ column: 'cancel_date', operator: 'is_null' }],
         summarize: [{ aggregation: 'COUNT', field: '*' }],
       },
     },
@@ -110,7 +111,7 @@ ORDER BY CASE movement
     {
       kind: 'visualQuery',
       query: {
-        filters: [{ column: 'status', operator: 'equals', value: 'cancelled' }, { column: 'plan', operator: 'in', value: '${plan}' }],
+        filters: [{ column: 'status', operator: 'equals', value: 'cancelled' }],
         summarize: [{ aggregation: 'COUNT', field: '*' }],
         groupBy: ['cancel_reason'],
         sort: [{ column: 'count', direction: 'DESC' }],

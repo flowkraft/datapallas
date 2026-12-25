@@ -24,7 +24,16 @@
           "choices": "SELECT DISTINCT \"name\" FROM \"dash_demo\".\"departments\" WHERE \"name\" IS NOT NULL ORDER BY \"name\"",
           "defaultValue": []
         }
-      ]
+      ],
+      "columns": {
+        "department": {
+          "table": "dash_demo.departments",
+          "column": "name"
+        }
+      }
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
     },
     "widgets": [
       {
@@ -62,11 +71,11 @@
           ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "payroll_cost",
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "Payroll cost in the period"
@@ -109,8 +118,6 @@
           "field": "average_gross_pay",
           "_auto_field": true,
           "format": "currency",
-          "currency": "EUR",
-          "_auto_currency": true,
           "decimals": 0,
           "_auto_decimals": true
         },
@@ -204,10 +211,8 @@
               "labelField": "month",
               "seriesField": "department"
             },
-            "currency": "EUR",
             "stacked": true
           },
-          "_auto_dslCurrency": true,
           "widgetTitle": "Cost per month by department",
           "_auto_chartStacked": true
         },
@@ -277,10 +282,8 @@
                 }
               ],
               "labelField": "component"
-            },
-            "currency": "EUR"
+            }
           },
-          "_auto_dslCurrency": true,
           "widgetTitle": "What the cost is made of"
         },
         "columns": [
@@ -391,13 +394,11 @@
           ]
         },
         "displayConfig": {
-          "_auto_dslCurrency": true,
           "dslConfig": {
             "options": {
               "layout": "fitColumns",
               "autoColumns": true
-            },
-            "currency": "EUR"
+            }
           },
           "columnSettings": {
             "people_change": {

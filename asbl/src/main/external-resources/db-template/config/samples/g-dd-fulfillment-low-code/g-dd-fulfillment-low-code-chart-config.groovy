@@ -3,7 +3,7 @@ chart('chart_dd20-chart-late-by-carrier') {
   data {
     datasets {
       dataset {
-        field 'late_avg'
+        field 'pct_of_rows_delivered_ts_after_promised_date'
         label 'Late %'
       }
     }

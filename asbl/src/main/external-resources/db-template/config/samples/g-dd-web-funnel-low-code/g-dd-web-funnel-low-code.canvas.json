@@ -9,8 +9,9 @@
       "parameters": [
         {
           "id": "dateFrom",
-          "label": "From",
+          "label": "Period",
           "type": "date",
+          "control": "dateRange",
           "required": true,
           "defaultValue": "{dataToday:minus 11 months, startOf month}"
         },
@@ -29,7 +30,17 @@
           "choices": "SELECT DISTINCT \"device\" FROM \"dash_demo\".\"web_sessions\" WHERE \"device\" IS NOT NULL ORDER BY \"device\"",
           "defaultValue": []
         }
-      ]
+      ],
+      "columns": {
+        "dateFrom": {
+          "table": "dash_demo.web_sessions",
+          "column": "started_ts"
+        },
+        "device": {
+          "table": "dash_demo.web_sessions",
+          "column": "device"
+        }
+      }
     },
     "widgets": [
       {
@@ -119,40 +130,37 @@
             ],
             "summarize": [
               {
-                "aggregation": "AVG",
-                "field": "conversion"
+                "aggregation": "PERCENT",
+                "field": "*",
+                "where": {
+                  "column": "purchased",
+                  "operator": "equals",
+                  "value": "true"
+                }
               }
             ],
             "groupBy": [],
-            "sort": [],
-            "computed": [
-              {
-                "name": "conversion",
-                "left": "",
-                "operator": "",
-                "right": "",
-                "formula": "IF(purchased, 1, 0)"
-              }
-            ]
+            "sort": []
           },
-          "generatedSql": "SELECT CAST(AVG(CAST((CASE WHEN (\"purchased\" = TRUE) THEN 1 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"conversion_avg\"\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})",
+          "generatedSql": "SELECT CAST(AVG(CAST(CASE WHEN \"purchased\" = TRUE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"pct_of_rows_purchased\"\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})",
           "tables": [
             "dash_demo.web_sessions"
           ]
         },
         "displayConfig": {
-          "field": "conversion_avg",
+          "field": "pct_of_rows_purchased",
           "_auto_field": true,
-          "format": "percent",
+          "format": "percent100",
+          "_auto_format": true,
           "min": 0,
           "_auto_min": true,
-          "max": 0.08,
+          "max": 8,
           "bands": [
             {
-              "to": 0.03
+              "to": 3
             },
             {
-              "to": 0.05
+              "to": 5
             },
             {}
           ],
@@ -160,7 +168,7 @@
         },
         "columns": [
           {
-            "columnName": "conversion_avg",
+            "columnName": "pct_of_rows_purchased",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -169,7 +177,7 @@
           "dims": [],
           "measures": [
             {
-              "name": "conversion_avg"
+              "name": "pct_of_rows_purchased"
             }
           ]
         }
@@ -379,9 +387,10 @@
           ]
         },
         "displayConfig": {
-          "_auto_type": true,
+          "widgetTitle": "Sessions per week by device (sampled 1 in 8)",
           "_auto_chartType": true,
           "_auto_chartX": true,
+          "_auto_chartSeries": true,
           "_auto_chartY": true,
           "_auto_chartSort": true,
           "dslConfig": {
@@ -396,9 +405,7 @@
               "seriesField": "device"
             },
             "sort": "name"
-          },
-          "widgetTitle": "Sessions per week by device (sampled 1 in 8)",
-          "_auto_chartSeries": true
+          }
         },
         "columns": [
           {
@@ -485,28 +492,24 @@
             ],
             "summarize": [
               {
-                "aggregation": "AVG",
-                "field": "to_purchase"
+                "aggregation": "PERCENT",
+                "field": "*",
+                "where": {
+                  "column": "purchased",
+                  "operator": "equals",
+                  "value": "true"
+                }
               }
             ],
             "groupBy": [
               "started_ts"
             ],
             "sort": [],
-            "computed": [
-              {
-                "name": "to_purchase",
-                "left": "",
-                "operator": "",
-                "right": "",
-                "formula": "IF(purchased, 100, 0)"
-              }
-            ],
             "groupByBuckets": {
               "started_ts": "month"
             }
           },
-          "generatedSql": "SELECT strftime(\"started_ts\", '%Y-%m') AS \"started_ts\", CAST(AVG(CAST((CASE WHEN (\"purchased\" = TRUE) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"to_purchase_avg\"\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})\n  AND \"reached_checkout\" = TRUE\nGROUP BY strftime(\"started_ts\", '%Y-%m')\nLIMIT 10000",
+          "generatedSql": "SELECT strftime(\"started_ts\", '%Y-%m') AS \"started_ts\", CAST(AVG(CAST(CASE WHEN \"purchased\" = TRUE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"pct_of_rows_purchased\"\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})\n  AND \"reached_checkout\" = TRUE\nGROUP BY strftime(\"started_ts\", '%Y-%m')\nLIMIT 10000",
           "tables": [
             "dash_demo.web_sessions"
           ]
@@ -521,7 +524,7 @@
             "data": {
               "datasets": [
                 {
-                  "field": "to_purchase_avg",
+                  "field": "pct_of_rows_purchased",
                   "label": "Checkout to purchase %"
                 }
               ],
@@ -545,7 +548,7 @@
             "defaultValue": null
           },
           {
-            "columnName": "to_purchase_avg",
+            "columnName": "pct_of_rows_purchased",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -560,7 +563,7 @@
           ],
           "measures": [
             {
-              "name": "to_purchase_avg"
+              "name": "pct_of_rows_purchased"
             }
           ]
         }
@@ -712,8 +715,13 @@
             ],
             "summarize": [
               {
-                "aggregation": "AVG",
-                "field": "conversion"
+                "aggregation": "PERCENT",
+                "field": "*",
+                "where": {
+                  "column": "purchased",
+                  "operator": "equals",
+                  "value": "true"
+                }
               }
             ],
             "groupBy": [
@@ -721,22 +729,13 @@
             ],
             "sort": [
               {
-                "column": "conversion_avg",
+                "column": "pct_of_rows_purchased",
                 "direction": "DESC"
-              }
-            ],
-            "computed": [
-              {
-                "name": "conversion",
-                "left": "",
-                "operator": "",
-                "right": "",
-                "formula": "IF(purchased, 100, 0)"
               }
             ]
           },
-          "generatedSql": "SELECT \"traffic_source\", CAST(AVG(CAST((CASE WHEN (\"purchased\" = TRUE) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"conversion_avg\"\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})\nGROUP BY \"traffic_source\"\nORDER BY CASE WHEN CAST(AVG(CAST((CASE WHEN (\"purchased\" = TRUE) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST((CASE WHEN (\"purchased\" = TRUE) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC\nLIMIT 10000",
-          "rowsSql": "SELECT \"web_sessions\".*, (CASE WHEN (\"purchased\" = TRUE) THEN 100 ELSE 0 END) AS \"conversion\"\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})\n  AND \"traffic_source\" = ${__drill_traffic_source}\nLIMIT 500",
+          "generatedSql": "SELECT \"traffic_source\", CAST(AVG(CAST(CASE WHEN \"purchased\" = TRUE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"pct_of_rows_purchased\"\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})\nGROUP BY \"traffic_source\"\nORDER BY CASE WHEN CAST(AVG(CAST(CASE WHEN \"purchased\" = TRUE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST(CASE WHEN \"purchased\" = TRUE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC\nLIMIT 10000",
+          "rowsSql": "SELECT *\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})\n  AND \"traffic_source\" = ${__drill_traffic_source}\nLIMIT 500",
           "rowsFields": [
             "traffic_source"
           ],
@@ -745,6 +744,7 @@
           ]
         },
         "displayConfig": {
+          "widgetTitle": "Conversion rate by traffic source",
           "_auto_chartType": true,
           "_auto_chartX": true,
           "_auto_chartY": true,
@@ -753,14 +753,13 @@
             "data": {
               "datasets": [
                 {
-                  "field": "conversion_avg",
+                  "field": "pct_of_rows_purchased",
                   "label": "Conversion %"
                 }
               ],
               "labelField": "traffic_source"
             }
-          },
-          "widgetTitle": "Conversion rate by traffic source"
+          }
         },
         "columns": [
           {
@@ -776,7 +775,7 @@
             "defaultValue": null
           },
           {
-            "columnName": "conversion_avg",
+            "columnName": "pct_of_rows_purchased",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -790,7 +789,7 @@
           ],
           "measures": [
             {
-              "name": "conversion_avg"
+              "name": "pct_of_rows_purchased"
             }
           ]
         }

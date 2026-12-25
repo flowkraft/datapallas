@@ -6,6 +6,7 @@ export const recipe: Recipe = {
   nn: 5,
   title: 'Product Performance',
   steps: [
+    { kind: 'settings', settings: { currency: 'EUR' } },
     {
       kind: 'filters',
       filters: [
@@ -79,7 +80,6 @@ ORDER BY return_rate_pct DESC`,
         x: 'discount_pct',
         numbers: [{ field: 'return_rate_pct' }],
         bubbleSize: 'revenue',
-        currency: 'EUR',
       },
     },
     { kind: 'place', grid: { x: 6, y: 1, w: 6, h: 4 } },
@@ -125,7 +125,6 @@ LIMIT \${topN}`,
     {
       kind: 'visualQuery',
       query: {
-        filters: [{ column: 'category', operator: 'equals', value: '${category}' }],
         sort: [{ column: 'name', direction: 'ASC' }],
         columns: ['sku', 'name', 'category', 'brand', 'unit_cost', 'list_price', 'launch_date', 'discontinued', 'rating'],
       },

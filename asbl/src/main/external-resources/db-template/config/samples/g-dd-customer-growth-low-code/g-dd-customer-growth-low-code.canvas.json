@@ -22,7 +22,17 @@
           "choices": "SELECT DISTINCT \"acquisition_channel\" FROM \"dash_demo\".\"customers\" WHERE \"acquisition_channel\" IS NOT NULL ORDER BY \"acquisition_channel\"",
           "defaultValue": []
         }
-      ]
+      ],
+      "columns": {
+        "segment": {
+          "table": "dash_demo.customers",
+          "column": "segment"
+        },
+        "acquisitionChannel": {
+          "table": "dash_demo.customers",
+          "column": "acquisition_channel"
+        }
+      }
     },
     "widgets": [
       {

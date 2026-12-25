@@ -122,7 +122,8 @@ class DashboardDemosTwinsTest {
 						continue;
 					List<Map<String, Object>> got = ours.get(DashboardDemos.componentIdOf(twin.twin().widgets().get(i)));
 					tiles++;
-					String difference = got == null ? "the tile was never asked" : difference(want, got);
+					String difference = got == null ? "the tile was never asked"
+							: difference(asShown(widgets.get(i), want), asShown(twin.twin().widgets().get(i), got));
 					if (difference != null)
 						wrong.add(at + widgets.get(i).get("id") + ": " + difference);
 				}
@@ -134,11 +135,16 @@ class DashboardDemosTwinsTest {
 					Map<String, Object> widget = original.widget(key);
 					int place = original.widgets().indexOf(widget);
 					List<Map<String, Object>> want = theirs.get(DashboardDemos.componentIdOf(widget));
-					List<Map<String, Object>> got = ours.get(DashboardDemos.componentIdOf(twin.twin().widgets().get(place)));
+					Map<String, Object> mine = twin.twin().widgets().get(place);
+					List<Map<String, Object>> got = ours.get(DashboardDemos.componentIdOf(mine));
 					if (want == null || got == null)
 						continue;
 					claims++;
-					Object read = DashboardDemos.reading(widget, DashboardDemos.renamed(got, namesOf(want)), kpi);
+					// A claim about the tile's one number is read as the twin's own tile reads it; one that
+					// names a column names the original's.
+					Object read = kpi.get("column") == null && kpi.get("row") == null && kpi.get("labels") == null
+							? DashboardDemos.reading(mine, got, kpi)
+							: DashboardDemos.reading(widget, DashboardDemos.renamed(got, namesOf(want)), kpi);
 					if (!DashboardDemos.shows(kpi.get("value"), read))
 						wrong.add(at + key + ": the claim says " + kpi.get("value") + ", the twin's tile shows " + read);
 				}
@@ -151,6 +157,22 @@ class DashboardDemosTwinsTest {
 				+ " claims differ:\n" + String.join("\n", wrong));
 		if (!DashboardDemos.twins().isEmpty())
 			assertTrue(tiles > 0 && claims > 0, "no tile of a twin was compared, which is not a pass");
+	}
+
+	/**
+	 * The rows as the tile shows their numbers. "On time" may be asked as a fraction (a cube's 0.939)
+	 * or as a percentage of rows (93.9): the tile shows 93.9 % for both.
+	 */
+	static List<Map<String, Object>> asShown(Map<String, Object> widget, List<Map<String, Object>> rows) {
+		if (!"percent".equals(DashboardDemos.displayConfig(widget).get("format")))
+			return rows;
+		List<Map<String, Object>> shown = new ArrayList<>();
+		for (Map<String, Object> row : rows) {
+			Map<String, Object> one = new LinkedHashMap<>(row);
+			one.replaceAll((name, value) -> value instanceof Number number ? 100 * number.doubleValue() : value);
+			shown.add(one);
+		}
+		return shown;
 	}
 
 	/** Where a twin's rows first part from its original's, or null when they are the same. */
@@ -211,6 +233,10 @@ class DashboardDemosTwinsTest {
 		assertEquals(null, difference(share, List.of(Map.of("OnTimePct", 0.93334))));
 		assertEquals("row 1, column 1: the original has 0.9333, the twin 0.9334",
 				difference(share, List.of(Map.of("OnTimePct", 0.9334))));
+		Map<String, Object> fraction = Map.of("displayConfig", Map.of("format", "percent"));
+		assertEquals(null, difference(List.of(Map.of("pct", 93.39)), asShown(fraction, List.of(Map.of("OnTimePct", 0.93391)))));
+		assertEquals("row 1, column 1: the original has 93.39, the twin 93.4",
+				difference(List.of(Map.of("pct", 93.39)), asShown(fraction, List.of(Map.of("OnTimePct", 0.934)))));
 		List<Map<String, Object>> week = List.of(Map.of("delivered_ts", "2026-W27"));
 		assertEquals(null, difference(week, List.of(Map.of("DeliveredAt", LocalDate.of(2026, 6, 29)))));
 		assertEquals("row 1, column 1: the original has 2026-W27, the twin 2026-07-06",

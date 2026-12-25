@@ -6,6 +6,7 @@ export const recipe: Recipe = {
   nn: 14,
   title: 'Receivables Aging & Collections',
   steps: [
+    { kind: 'settings', settings: { currency: 'EUR' } },
     {
       kind: 'filters',
       filters: [
@@ -49,7 +50,7 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
   AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY`,
     },
     { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
-    { kind: 'displayConfig', widget: 'value', config: { title: 'Overdue 90+ days', format: 'currency', currency: 'EUR' } },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Overdue 90+ days', format: 'currency' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 3 } },
 
     // Current, not overdue (SQL: it reads several tables together)

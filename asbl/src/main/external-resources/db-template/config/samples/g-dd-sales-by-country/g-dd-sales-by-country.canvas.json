@@ -22,7 +22,20 @@
           "choices": "SELECT DISTINCT \"country\" FROM \"dash_demo\".\"geo_cities\" WHERE \"country\" IS NOT NULL ORDER BY \"country\"",
           "defaultValue": []
         }
-      ]
+      ],
+      "columns": {
+        "region": {
+          "table": "dash_demo.geo_cities",
+          "column": "region"
+        },
+        "countries": {
+          "table": "dash_demo.geo_cities",
+          "column": "country"
+        }
+      }
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
     },
     "widgets": [
       {
@@ -59,6 +72,7 @@
           ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "mapType": "region",
           "_auto_mapType": true,
           "regionField": "country",
@@ -69,7 +83,6 @@
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "Revenue by country",
@@ -132,10 +145,8 @@
                 }
               ],
               "labelField": "country"
-            },
-            "currency": "EUR"
+            }
           },
-          "_auto_dslCurrency": true,
           "widgetTitle": "Average order value by country, top 10"
         },
         "columns": [
@@ -264,7 +275,6 @@
           ]
         },
         "displayConfig": {
-          "_auto_dslCurrency": true,
           "dslConfig": {
             "options": {
               "layout": "fitColumns",
@@ -272,8 +282,7 @@
               "pagination": true,
               "paginationSize": 10,
               "paginationCounter": "rows"
-            },
-            "currency": "EUR"
+            }
           },
           "widgetTitle": "Growth by country"
         },

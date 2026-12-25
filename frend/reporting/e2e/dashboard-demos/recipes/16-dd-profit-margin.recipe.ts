@@ -6,6 +6,7 @@ export const recipe: Recipe = {
   nn: 16,
   title: 'Profit & Margin',
   steps: [
+    { kind: 'settings', settings: { currency: 'EUR' } },
     {
       kind: 'filters',
       filters: [

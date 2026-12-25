@@ -12,7 +12,6 @@
   "value_discounts_given_given" : {
     "field" : "discounts_given",
     "format" : "currency",
-    "currency" : "EUR",
     "decimals" : 0
   }
 }

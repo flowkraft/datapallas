@@ -516,7 +516,7 @@ final class DashboardDemos {
 	}
 
 	@SuppressWarnings("unchecked")
-	private static Map<String, Object> displayConfig(Map<String, Object> widget) {
+	static Map<String, Object> displayConfig(Map<String, Object> widget) {
 		Object display = widget.get("displayConfig");
 		return display instanceof Map<?, ?> map ? (Map<String, Object>) map : Map.of();
 	}

@@ -12,5 +12,4 @@ chart('chart_dd08-chart-monthly-revenue-vs-target') {
     }
     labelField 'month'
   }
-  currency 'EUR'
 }

@@ -16,7 +16,16 @@
           "required": true,
           "defaultValue": 1017
         }
-      ]
+      ],
+      "columns": {
+        "customerId": {
+          "table": "dash_demo.customers",
+          "column": "customer_id"
+        }
+      }
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
     },
     "widgets": [
       {
@@ -58,7 +67,6 @@
           "columnSettings": {
             "credit_limit": {
               "format": "currency",
-              "currency": "EUR",
               "decimals": 0
             },
             "payment_terms_days": {
@@ -199,14 +207,14 @@
             "tableSchema": "dash_demo",
             "filters": [
               {
-                "column": "status",
-                "operator": "not_equals",
-                "value": "cancelled"
-              },
-              {
                 "column": "customer_id",
                 "operator": "equals",
                 "value": "${customerId}"
+              },
+              {
+                "column": "status",
+                "operator": "not_equals",
+                "value": "cancelled"
               }
             ],
             "summarize": [
@@ -218,7 +226,7 @@
             "groupBy": [],
             "sort": []
           },
-          "generatedSql": "SELECT CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"customer_id\" = ${customerId}",
+          "generatedSql": "SELECT CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"customer_id\" = ${customerId}\n  AND \"status\" <> 'cancelled'",
           "tables": [
             "dash_demo.orders"
           ]
@@ -229,8 +237,6 @@
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
-          "_auto_currency": true,
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "Lifetime revenue"
@@ -268,14 +274,14 @@
             "tableSchema": "dash_demo",
             "filters": [
               {
-                "column": "status",
-                "operator": "in",
-                "value": "open, overdue, partially_paid"
-              },
-              {
                 "column": "customer_id",
                 "operator": "equals",
                 "value": "${customerId}"
+              },
+              {
+                "column": "status",
+                "operator": "in",
+                "value": "open, overdue, partially_paid"
               }
             ],
             "summarize": [
@@ -287,7 +293,7 @@
             "groupBy": [],
             "sort": []
           },
-          "generatedSql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"invoices\"\nWHERE \"status\" IN ('open', 'overdue', 'partially_paid')\n  AND \"customer_id\" = ${customerId}",
+          "generatedSql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"invoices\"\nWHERE \"customer_id\" = ${customerId}\n  AND \"status\" IN ('open', 'overdue', 'partially_paid')",
           "tables": [
             "dash_demo.invoices"
           ]
@@ -333,14 +339,14 @@
             "tableSchema": "dash_demo",
             "filters": [
               {
-                "column": "status",
-                "operator": "not_equals",
-                "value": "closed"
-              },
-              {
                 "column": "customer_id",
                 "operator": "equals",
                 "value": "${customerId}"
+              },
+              {
+                "column": "status",
+                "operator": "not_equals",
+                "value": "closed"
               }
             ],
             "summarize": [
@@ -352,7 +358,7 @@
             "groupBy": [],
             "sort": []
           },
-          "generatedSql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"support_tickets\"\nWHERE \"status\" <> 'closed'\n  AND \"customer_id\" = ${customerId}",
+          "generatedSql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"support_tickets\"\nWHERE \"customer_id\" = ${customerId}\n  AND \"status\" <> 'closed'",
           "tables": [
             "dash_demo.support_tickets"
           ]
@@ -403,8 +409,6 @@
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
-          "_auto_currency": true,
           "widgetTitle": "Care plan MRR"
         },
         "columns": [
@@ -440,14 +444,14 @@
             "tableSchema": "dash_demo",
             "filters": [
               {
-                "column": "status",
-                "operator": "not_equals",
-                "value": "cancelled"
-              },
-              {
                 "column": "customer_id",
                 "operator": "equals",
                 "value": "${customerId}"
+              },
+              {
+                "column": "status",
+                "operator": "not_equals",
+                "value": "cancelled"
               }
             ],
             "summarize": [
@@ -468,7 +472,7 @@
               "order_ts": "month"
             }
           },
-          "generatedSql": "SELECT strftime(\"order_ts\", '%Y-%m') AS \"order_ts\", COUNT(*) AS \"count\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"customer_id\" = ${customerId}\nGROUP BY strftime(\"order_ts\", '%Y-%m')\nLIMIT 10000",
+          "generatedSql": "SELECT strftime(\"order_ts\", '%Y-%m') AS \"order_ts\", COUNT(*) AS \"count\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"customer_id\" = ${customerId}\n  AND \"status\" <> 'cancelled'\nGROUP BY strftime(\"order_ts\", '%Y-%m')\nLIMIT 10000",
           "tables": [
             "dash_demo.orders"
           ]
@@ -494,10 +498,8 @@
               ],
               "labelField": "order_ts"
             },
-            "sort": "name",
-            "currency": "EUR"
+            "sort": "name"
           },
-          "_auto_dslCurrency": true,
           "widgetTitle": "Orders per month"
         },
         "columns": [
@@ -572,10 +574,8 @@
                 }
               ],
               "labelField": "category"
-            },
-            "currency": "EUR"
+            }
           },
-          "_auto_dslCurrency": true,
           "widgetTitle": "Spend by category",
           "_auto_widgetTitle": true
         },
@@ -658,10 +658,8 @@
             "options": {
               "layout": "fitColumns",
               "autoColumns": true
-            },
-            "currency": "EUR"
+            }
           },
-          "_auto_dslCurrency": true,
           "columnSettings": {
             "order_ts": {
               "columnTitle": "Ordered",

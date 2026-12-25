@@ -6,6 +6,7 @@ export const recipe: Recipe = {
   nn: 25,
   title: 'Segment vs Everyone',
   steps: [
+    { kind: 'settings', settings: { currency: 'EUR' } },
     {
       kind: 'filters',
       filters: [
@@ -48,7 +49,7 @@ WHERE o.status <> 'cancelled'
   AND g.country = \${country}`,
     },
     { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
-    { kind: 'displayConfig', widget: 'value', config: { title: 'Average order here', currency: 'EUR' } },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Average order here' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 3 } },
 
     // Average order everywhere
@@ -79,14 +80,8 @@ WHERE true
 
     // Return rate everywhere
     { kind: 'pickTable', key: 'w-dd25-kpi-return-rate-everywhere', table: 'dash_demo.orders' },
-    {
-      kind: 'visualQuery',
-      query: {
-        computed: [{ name: 'returned', formula: 'IF(status = \'returned\', 1, 0)' }],
-        summarize: [{ aggregation: 'AVG', field: 'returned' }],
-      },
-    },
-    { kind: 'displayConfig', widget: 'value', config: { title: 'Return rate everywhere', format: 'percent' } },
+    { kind: 'visualQuery', query: { summarize: [{ aggregation: 'PERCENT', where: { column: 'status', operator: 'equals', value: 'returned' } }] } },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Return rate everywhere' } },
     { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 3 } },
 
     // Category share: here vs everyone (SQL: it reads several tables together)

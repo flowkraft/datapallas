@@ -6,6 +6,7 @@ export const recipe: Recipe = {
   nn: 3,
   title: 'Sales by Country',
   steps: [
+    { kind: 'settings', settings: { currency: 'EUR' } },
     {
       kind: 'filters',
       filters: [
@@ -40,7 +41,6 @@ GROUP BY 1
 ORDER BY revenue DESC`,
     },
     { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
-    { kind: 'displayConfig', widget: 'map', config: { currency: 'EUR' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 8, h: 5 } },
 
     // Average order value by country, top 10 (SQL: it reads several tables together)

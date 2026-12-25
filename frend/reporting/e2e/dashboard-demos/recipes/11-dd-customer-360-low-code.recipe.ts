@@ -6,6 +6,7 @@ export const recipe: Recipe = {
   nn: 11,
   title: 'Customer 360 (low-code)',
   steps: [
+    { kind: 'settings', settings: { currency: 'EUR' } },
     {
       kind: 'filters',
       filters: [{ label: 'Customer', id: 'customerId', column: 'dash_demo.customers.customer_id', required: true, startsWith: 1017 }],
@@ -53,7 +54,7 @@ WHERE c.customer_id = \${customerId}`,
       config: {
         title: 'Customer profile',
         columns: {
-          credit_limit: { title: 'Credit limit', format: 'currency', currency: 'EUR', decimals: 0 },
+          credit_limit: { title: 'Credit limit', format: 'currency', decimals: 0 },
           payment_terms_days: { title: 'Payment terms (days)' },
         },
       },
@@ -67,12 +68,11 @@ WHERE c.customer_id = \${customerId}`,
       query: {
         filters: [
           { column: 'status', operator: 'not_equals', value: 'cancelled' },
-          { column: 'customer_id', operator: 'equals', value: '${customerId}' },
         ],
         summarize: [{ aggregation: 'SUM', field: 'total_amount' }],
       },
     },
-    { kind: 'look', at: 'finetune', sees: ['SUM("total_amount")', 'WHERE "status"'] },
+    { kind: 'look', at: 'finetune', sees: ['SUM("total_amount")', '"status" <>'] },
     { kind: 'displayConfig', widget: 'value', config: { title: 'Lifetime revenue' } },
     { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 2 } },
 
@@ -83,7 +83,6 @@ WHERE c.customer_id = \${customerId}`,
       query: {
         filters: [
           { column: 'status', operator: 'in', value: 'open, overdue, partially_paid' },
-          { column: 'customer_id', operator: 'equals', value: '${customerId}' },
         ],
         summarize: [{ aggregation: 'COUNT', field: '*' }],
       },
@@ -98,7 +97,6 @@ WHERE c.customer_id = \${customerId}`,
       query: {
         filters: [
           { column: 'status', operator: 'not_equals', value: 'closed' },
-          { column: 'customer_id', operator: 'equals', value: '${customerId}' },
         ],
         summarize: [{ aggregation: 'COUNT', field: '*' }],
       },
@@ -125,7 +123,6 @@ WHERE cancel_date IS NULL
       query: {
         filters: [
           { column: 'status', operator: 'not_equals', value: 'cancelled' },
-          { column: 'customer_id', operator: 'equals', value: '${customerId}' },
         ],
         summarize: [{ aggregation: 'COUNT', field: '*' }, { aggregation: 'SUM', field: 'total_amount' }],
         groupBy: [{ column: 'order_ts', by: 'month' }],
@@ -164,7 +161,6 @@ ORDER BY spend DESC`,
     {
       kind: 'visualQuery',
       query: {
-        filters: [{ column: 'customer_id', operator: 'equals', value: '${customerId}' }],
         sort: [{ column: 'order_ts', direction: 'DESC' }],
         limit: 20,
         columns: ['order_id', 'order_ts', 'channel', 'status', 'total_amount', 'carrier', 'promised_date', 'delivered_ts'],
@@ -190,7 +186,6 @@ ORDER BY spend DESC`,
     {
       kind: 'visualQuery',
       query: {
-        filters: [{ column: 'customer_id', operator: 'equals', value: '${customerId}' }],
         sort: [{ column: 'opened_ts', direction: 'DESC' }],
         columns: ['ticket_id', 'opened_ts', 'channel', 'category', 'priority', 'status', 'sla_breached', 'csat_score'],
       },

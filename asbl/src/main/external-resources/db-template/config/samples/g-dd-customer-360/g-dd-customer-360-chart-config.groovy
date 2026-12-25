@@ -15,7 +15,6 @@ chart('chart_dd11-chart-orders-per-month') {
     labelField 'order_ts'
   }
   sort 'name'
-  currency 'EUR'
 }
 
 
@@ -29,5 +28,4 @@ chart('chart_dd11-chart-spend-by-category') {
     }
     labelField 'category'
   }
-  currency 'EUR'
 }

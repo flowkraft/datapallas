@@ -30,10 +30,6 @@ Referral signups more than doubled after the loyalty programme of March 2025, fr
     {
       kind: 'visualQuery',
       query: {
-        filters: [
-          { column: 'segment', operator: 'equals', value: '${segment}' },
-          { column: 'acquisition_channel', operator: 'in', value: '${acquisitionChannel}' },
-        ],
         summarize: [{ aggregation: 'COUNT', field: '*' }],
       },
     },
@@ -47,8 +43,6 @@ Referral signups more than doubled after the loyalty programme of March 2025, fr
       kind: 'visualQuery',
       query: {
         filters: [
-          { column: 'segment', operator: 'equals', value: '${segment}' },
-          { column: 'acquisition_channel', operator: 'in', value: '${acquisitionChannel}' },
           { column: 'signup_date', operator: 'last_n_days', value: '30' },
         ],
         summarize: [{ aggregation: 'COUNT', field: '*' }],
@@ -62,10 +56,6 @@ Referral signups more than doubled after the loyalty programme of March 2025, fr
     {
       kind: 'visualQuery',
       query: {
-        filters: [
-          { column: 'segment', operator: 'equals', value: '${segment}' },
-          { column: 'acquisition_channel', operator: 'in', value: '${acquisitionChannel}' },
-        ],
         summarize: [{ aggregation: 'COUNT', field: '*' }],
         groupBy: [{ column: 'signup_date', by: 'month' }],
       },
@@ -104,8 +94,6 @@ FROM (SELECT (SELECT count(*) FROM dash_demo.orders o
           },
         ],
         filters: [
-          { column: 'segment', operator: 'equals', value: '${segment}' },
-          { column: 'acquisition_channel', operator: 'in', value: '${acquisitionChannel}' },
           { column: 'signup_date', operator: 'greater_or_equal', value: '2024-01-01' },
         ],
         summarize: [{ aggregation: 'COUNT', field: '*' }],
@@ -120,10 +108,6 @@ FROM (SELECT (SELECT count(*) FROM dash_demo.orders o
     {
       kind: 'visualQuery',
       query: {
-        filters: [
-          { column: 'segment', operator: 'equals', value: '${segment}' },
-          { column: 'acquisition_channel', operator: 'in', value: '${acquisitionChannel}' },
-        ],
         summarize: [{ aggregation: 'COUNT', field: '*' }],
         groupBy: ['segment'],
         sort: [{ column: 'count', direction: 'DESC' }],
@@ -137,10 +121,6 @@ FROM (SELECT (SELECT count(*) FROM dash_demo.orders o
     {
       kind: 'visualQuery',
       query: {
-        filters: [
-          { column: 'segment', operator: 'equals', value: '${segment}' },
-          { column: 'acquisition_channel', operator: 'in', value: '${acquisitionChannel}' },
-        ],
         summarize: [{ aggregation: 'COUNT', field: '*' }],
         groupBy: ['country_code'],
         sort: [{ column: 'count', direction: 'DESC' }],

@@ -17,5 +17,4 @@ tabulator('tabulator_dd17-table-cost-change-by-department') {
       ]
     ])
   }
-  currency 'EUR'
 }

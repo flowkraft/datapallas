@@ -18,6 +18,9 @@
         }
       ]
     },
+    "dashboardSettings": {
+      "currency": "EUR"
+    },
     "widgets": [
       {
         "id": "w-dd25-text-title",
@@ -53,11 +56,11 @@
           ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "aov_here",
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "Average order here"
@@ -120,8 +123,6 @@
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
-          "_auto_currency": true,
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "Average order everywhere"
@@ -200,36 +201,34 @@
             "filters": [],
             "summarize": [
               {
-                "aggregation": "AVG",
-                "field": "returned"
+                "aggregation": "PERCENT",
+                "field": "*",
+                "where": {
+                  "column": "status",
+                  "operator": "equals",
+                  "value": "returned"
+                }
               }
             ],
             "groupBy": [],
-            "sort": [],
-            "computed": [
-              {
-                "name": "returned",
-                "left": "",
-                "operator": "",
-                "right": "",
-                "formula": "IF(status = 'returned', 1, 0)"
-              }
-            ]
+            "sort": []
           },
-          "generatedSql": "SELECT CAST(AVG(CAST((CASE WHEN (\"status\" = 'returned') THEN 1 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"returned_avg\"\nFROM \"dash_demo\".\"orders\"",
+          "generatedSql": "SELECT CAST(AVG(CAST(CASE WHEN \"status\" = 'returned' THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"pct_of_rows_returned\"\nFROM \"dash_demo\".\"orders\"",
           "tables": [
             "dash_demo.orders"
           ]
         },
         "displayConfig": {
-          "field": "returned_avg",
+          "_auto_type": true,
+          "field": "pct_of_rows_returned",
           "_auto_field": true,
-          "format": "percent",
+          "format": "percent100",
+          "_auto_format": true,
           "widgetTitle": "Return rate everywhere"
         },
         "columns": [
           {
-            "columnName": "returned_avg",
+            "columnName": "pct_of_rows_returned",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -238,7 +237,7 @@
           "dims": [],
           "measures": [
             {
-              "name": "returned_avg"
+              "name": "pct_of_rows_returned"
             }
           ]
         }

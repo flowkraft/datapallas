@@ -15,7 +15,16 @@
           "choices": "SELECT DISTINCT \"plan\" FROM \"dash_demo\".\"subscriptions\" WHERE \"plan\" IS NOT NULL ORDER BY \"plan\"",
           "defaultValue": []
         }
-      ]
+      ],
+      "columns": {
+        "plan": {
+          "table": "dash_demo.subscriptions",
+          "column": "plan"
+        }
+      }
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
     },
     "widgets": [
       {
@@ -58,7 +67,6 @@
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "MRR per month"
@@ -236,10 +244,8 @@
                 }
               ],
               "labelField": "movement"
-            },
-            "currency": "EUR"
+            }
           },
-          "_auto_dslCurrency": true,
           "widgetTitle": "MRR movement over the last 12 months"
         },
         "columns": [
@@ -285,14 +291,14 @@
             "tableSchema": "dash_demo",
             "filters": [
               {
-                "column": "status",
-                "operator": "equals",
-                "value": "cancelled"
-              },
-              {
                 "column": "plan",
                 "operator": "in",
                 "value": "${plan}"
+              },
+              {
+                "column": "status",
+                "operator": "equals",
+                "value": "cancelled"
               }
             ],
             "summarize": [
@@ -311,8 +317,8 @@
               }
             ]
           },
-          "generatedSql": "SELECT \"cancel_reason\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"subscriptions\"\nWHERE \"status\" = 'cancelled'\n  AND \"plan\" IN (${plan})\nGROUP BY \"cancel_reason\"\nORDER BY COUNT(*) DESC\nLIMIT 10000",
-          "rowsSql": "SELECT *\nFROM \"dash_demo\".\"subscriptions\"\nWHERE \"status\" = 'cancelled'\n  AND \"plan\" IN (${plan})\n  AND \"cancel_reason\" = ${__drill_cancel_reason}\nLIMIT 500",
+          "generatedSql": "SELECT \"cancel_reason\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"subscriptions\"\nWHERE \"plan\" IN (${plan})\n  AND \"status\" = 'cancelled'\nGROUP BY \"cancel_reason\"\nORDER BY COUNT(*) DESC\nLIMIT 10000",
+          "rowsSql": "SELECT *\nFROM \"dash_demo\".\"subscriptions\"\nWHERE \"plan\" IN (${plan})\n  AND \"status\" = 'cancelled'\n  AND \"cancel_reason\" = ${__drill_cancel_reason}\nLIMIT 500",
           "rowsFields": [
             "cancel_reason"
           ],
@@ -402,10 +408,8 @@
               ],
               "labelField": "month",
               "seriesField": "plan"
-            },
-            "currency": "EUR"
+            }
           },
-          "_auto_dslCurrency": true,
           "widgetTitle": "MRR by plan"
         },
         "columns": [

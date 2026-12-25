@@ -2,13 +2,11 @@
   "value_payroll_cost_cost" : {
     "field" : "payroll_cost",
     "format" : "currency",
-    "currency" : "EUR",
     "decimals" : 0
   },
   "value_average_gross_pay_pay" : {
     "field" : "average_gross_pay",
     "format" : "currency",
-    "currency" : "EUR",
     "decimals" : 0
   },
   "value_overtime_hours_hours" : {

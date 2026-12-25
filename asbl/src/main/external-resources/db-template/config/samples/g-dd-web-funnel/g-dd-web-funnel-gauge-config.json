@@ -1,14 +1,14 @@
 {
-  "gauge_conversion_avg_rate" : {
-    "field" : "conversion_avg",
-    "format" : "percent",
+  "gauge_pct_of_rows_purchased_rate" : {
+    "field" : "pct_of_rows_purchased",
+    "format" : "percent100",
     "label" : "Conversion rate",
     "min" : 0,
-    "max" : 0.08,
+    "max" : 8,
     "bands" : [ {
-      "to" : 0.03
+      "to" : 3
     }, {
-      "to" : 0.05
+      "to" : 5
     }, { } ]
   }
 }
