@@ -13,12 +13,21 @@ const restIn = (columns: Columns, tiles: readonly Place[]) => Math.max(0, ...til
 
 /**
  * Where a new tile of this size goes: to the left, below the others. `beside`: next to this one, while its row has room. It has when the tile
- * rests right there: nothing below has to make way for it, and there is no hole above it to slide up to.
+ * rests right there: nothing below has to make way for it, and there is no hole above it to slide up to. When the row is full, a taller tile
+ * at its left leaves room under the others: four numbers stand two by two beside a chart.
  */
 export function placeOfNew<S extends Pick<Place, "w" | "h">>(size: S, others: readonly Place[], columns: number, beside?: Place): S & Place {
-  const x = beside ? beside.x + beside.w : 0;
-  if (beside && x + size.w <= columns && restIn({ x, w: size.w }, others) === beside.y) return { ...size, x, y: beside.y };
-  return { ...size, x: 0, y: restIn({ x: 0, w: size.w }, others) };
+  const at = (x: number) => ({ ...size, x, y: restIn({ x, w: size.w }, others) });
+  const fits = (place: Place) => place.x + place.w <= columns;
+  if (beside) {
+    const next = at(beside.x + beside.w);
+    if (fits(next) && next.y === beside.y) return next;
+    const corners = others.filter((tile) => tile.y <= beside.y && tile.x + tile.w <= beside.x)
+      .map((tile) => ({ place: at(tile.x + tile.w), bottom: tile.y + tile.h }))
+      .filter(({ place, bottom }) => fits(place) && place.y > beside.y && place.y + size.h <= bottom);
+    if (corners.length > 0) return corners.reduce((a, b) => (b.place.x > a.place.x ? b : a)).place;
+  }
+  return at(0);
 }
 
 /**
@@ -26,12 +35,19 @@ export function placeOfNew<S extends Pick<Place, "w" | "h">>(size: S, others: re
  * the last step of the way: a tile that made room goes back as soon as it is not in the way any more.
  *
  * A dragged tile changes places with another one once its edge is past the other's middle: the upper edge on the way up, the lower one on the
- * way down. One that is resized stays, and what it covers goes below it.
+ * way down. Over a tile of its own size that stands beside it, in its row or in another one, it trades places with that one, and lands exactly
+ * on it: no hole is left behind. One that is resized stays, and what it covers goes below it.
  */
 export function placesAround(before: Layout, held: LayoutItem): LayoutItem[] {
   const was = before.find((tile) => tile.i === held.i);
   if (!was) return before.map((tile) => ({ ...tile }));
   const isResized = held.w !== was.w || held.h !== was.h;
+  const isOver = (tile: LayoutItem) => 2 * Math.abs(tile.x - held.x) <= tile.w && 2 * Math.abs(tile.y - held.y) <= tile.h;
+  const other = isResized || isOver(was) ? undefined : before.find((tile) => !share(tile, was) && tile.w === was.w && tile.h === was.h && isOver(tile));
+  if (other) {
+    const traded = { ...held, x: other.x, y: other.y };
+    return placesAround(before.map((tile) => (tile === was ? traded : tile === other ? { ...tile, x: was.x, y: was.y } : tile)), traded);
+  }
   const own = isResized ? was.y : held.y > was.y ? held.y + held.h - 0.25 : held.y + 0.25;
   const rank = (tile: LayoutItem) => {
     if (tile === held) return own;

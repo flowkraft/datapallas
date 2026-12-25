@@ -7,7 +7,7 @@ import { useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
 import { useConnectionType } from "@/lib/explore-data/use-connection-type";
 import { useCubes } from "@/lib/explore-data/use-cubes";
 import { useLasting } from "@/lib/explore-data/use-lasting";
-import { asDerivedWrite, useCanvasStore } from "@/lib/stores/canvas-store";
+import { asDerivedWrite, useCanvasStore, type WidgetType } from "@/lib/stores/canvas-store";
 import { WidgetShell } from "./widgets/WidgetShell";
 
 import "react-grid-layout/css/styles.css";
@@ -15,6 +15,8 @@ import "react-grid-layout/css/styles.css";
 const GRID_COLS = 12;
 const ROW_HEIGHT = 80;
 const GRID_MARGIN: readonly [number, number] = [12, 12];
+/** How long a tile is on its way to another place (the style sheet of the grid), and a little more. */
+const TILE_MOVES_MS = 250;
 
 /** What there is on the left to start from: only what is really there. It speaks once that is known, and says the same until something else is. */
 function FirstStep() {
@@ -52,23 +54,25 @@ export function Canvas() {
     return () => observer.disconnect();
   }, []);
 
-  // A widget is added below all the others: the canvas goes there. So it does for one that is selected from elsewhere, like the one that
-  // keeps the canvas from being published. A widget in sight stays where it is.
-  const knownIdsRef = useRef<string[] | null>(null);
+  // A new widget may stand below all the others, and one that becomes another type takes the place of that type: the canvas goes there. So it
+  // does for one that is selected from elsewhere, like the one that keeps the canvas from being published. A widget in sight stays where it is.
+  const knownRef = useRef<Map<string, WidgetType> | null>(null);
+  const selectedType = widgets.find((w) => w.id === selectedWidgetId)?.type;
   useEffect(() => {
     if (!selectedWidgetId) return;
-    const isAdded = knownIdsRef.current !== null && !knownIdsRef.current.includes(selectedWidgetId);
-    // The grid gives a new widget its place a moment after it is in the canvas.
-    const frame = requestAnimationFrame(() => {
+    const isAdded = knownRef.current !== null && !knownRef.current.has(selectedWidgetId);
+    const isOther = !isAdded && knownRef.current !== null && knownRef.current.get(selectedWidgetId) !== selectedType;
+    // The grid gives a new widget its place a moment after it is in the canvas, and moves one that is there already.
+    const timer = setTimeout(() => {
       const area = containerRef.current?.getBoundingClientRect();
       const tile = document.getElementById(`widgetDragHandle-${selectedWidgetId}`);
       if (!area || !tile) return;
       const { top, bottom } = tile.getBoundingClientRect();
-      if (isAdded || bottom < area.top || top > area.bottom) tile.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [selectedWidgetId]);
-  useEffect(() => { knownIdsRef.current = widgets.map((w) => w.id); }, [widgets]);
+      if (isAdded || isOther || bottom < area.top || top > area.bottom) tile.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, isOther ? TILE_MOVES_MS : 16);
+    return () => clearTimeout(timer);
+  }, [selectedWidgetId, selectedType]);
+  useEffect(() => { knownRef.current = new Map(widgets.map((w) => [w.id, w.type])); }, [widgets]);
 
   const layout: Layout = useMemo(
     () =>
@@ -171,6 +175,8 @@ export function Canvas() {
           dragConfig={{
             enabled: editMode,
             handle: ".react-grid-drag-handle",
+            // A button or a link in a widget is pressed, not dragged.
+            cancel: "button, a, input, select",
           }}
           resizeConfig={{
             enabled: editMode,

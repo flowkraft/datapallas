@@ -25,7 +25,7 @@ export const WIDGET_SIZES: Record<WidgetType, { w: number; h: number }> = {
   tabulator: { w: 12, h: 4 },
   pivot: { w: 12, h: 5 },
   value: { w: 3, h: 2 },
-  map: { w: 6, h: 5 },
+  map: { w: 6, h: 4 },
   sankey: { w: 8, h: 5 },
   gauge: { w: 3, h: 3 },
   trend: { w: 3, h: 2 },
@@ -38,11 +38,12 @@ export const WIDGET_SIZES: Record<WidgetType, { w: number; h: number }> = {
   "slicer": { w: 3, h: 4 },
 };
 
-/** Where a new widget of this type stands: below the others, and one with a single number beside the widget made before it, while there is
- *  room. A heading, a slicer or a web page stands for itself. */
+/** Where a new widget of this type stands: beside the widget made before it while there is room, else below the others. A chart does not
+ *  squeeze in next to a single number; a heading, a slicer or a web page stands for itself. */
 export function placeFor(type: WidgetType, others: readonly Widget[]): Widget["gridPosition"] {
   const last = others[others.length - 1];
-  return placeOfNew(WIDGET_SIZES[type], others.map((w) => w.gridPosition), GRID_COLUMNS, isTile(type) && last && drawsData(last.type) ? last.gridPosition : undefined);
+  const isPair = last && drawsData(type) && drawsData(last.type) && (isTile(type) || !isTile(last.type));
+  return placeOfNew(WIDGET_SIZES[type], others.map((w) => w.gridPosition), GRID_COLUMNS, isPair ? last.gridPosition : undefined);
 }
 
 /** A widget that became another type. The one made last takes the place a new one of that type has, for as long as nobody gave it a place

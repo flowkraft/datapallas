@@ -21,7 +21,7 @@ import { useState, useEffect, useMemo } from "react";
 import { flushSync } from "react-dom";
 import type { WidgetType } from "@/lib/stores/canvas-store";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
-import { notFilteredNote } from "@/lib/explore-data/slicer-filters";
+import { clicksFilterOf, notFilteredNote } from "@/lib/explore-data/slicer-filters";
 import { slicerPlanOf } from "@/lib/explore-data/widget-request";
 import { visualQueryOf } from "@/lib/explore-data/widget-data";
 import { ANSWER_TABLE } from "@/lib/explore-data/question-sides";
@@ -100,7 +100,10 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
     //    frame do we fire the heavy Zustand update (which triggers ConfigPanel
     //    re-render, schema fetch, etc.). Paint and data-load now run in parallel
     //    instead of the visual waiting for the data.
-    requestAnimationFrame(() => { selectWidget(widgetId); });
+    const select = () => requestAnimationFrame(() => { selectWidget(widgetId); });
+    // With nothing selected the panel is about to open, and every widget gets narrower: not under the hand of somebody who drags this one.
+    if (selectedWidgetId === null) window.addEventListener("mouseup", select, { once: true });
+    else select();
   };
 
   const meta = WIDGET_META[type];
@@ -122,6 +125,8 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
   // A tile writes its title itself, and its subtitle stands under the number. Without a row there is no number: the title
   // says what is missing.
   const drawsItsTitle = isTile(type) && !showsCube;
+  // What has no use of its own for the mouse is taken hold of anywhere, not only at its header.
+  const isHandle = editMode && !showsCube && (isTile(type) || type === "text" || (type === "chart" && !!widget && !clicksFilterOf(widget)));
   const title = drawsItsTitle ? "" : heading.title;
   // The name, the number and the subtitle stand together in the middle of their tile; a gauge and the line of a trend take all the
   // room there is.
@@ -170,7 +175,7 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
       {/* Header bar */}
       <div
         id={`widgetHeader-${widgetId}`}
-        className={`flex items-center justify-between px-3 py-1.5 border-b cursor-pointer ${
+        className={`flex items-center justify-between px-3 py-1.5 border-b ${editMode ? "cursor-grab active:cursor-grabbing" : ""} ${
           showSelected
             ? "border-primary/50 bg-primary/20"
             : "border-base-300/50 bg-base-200/30"
@@ -204,6 +209,9 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
             </button>
             <button
               id={`btnDeleteWidget-${widgetId}`}
+              type="button"
+              title="Delete"
+              aria-label="Delete"
               onClick={(e) => {
                 e.stopPropagation();
                 removeWidget(widgetId);
@@ -234,7 +242,7 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
       )}
 
       {/* Content. What does not fit never lies over the header, which is where the widget is taken hold of. */}
-      <div className="h-[calc(100%-33px)] overflow-hidden">
+      <div className={`h-[calc(100%-33px)] overflow-hidden${isHandle ? " react-grid-drag-handle" : ""}`}>
         {type === "slicer" ? (
           <WidgetErrorBoundary resetKey={`slicer:${widgetId}`} widgetId={widgetId}>
             <SlicerWidget widgetId={widgetId} />

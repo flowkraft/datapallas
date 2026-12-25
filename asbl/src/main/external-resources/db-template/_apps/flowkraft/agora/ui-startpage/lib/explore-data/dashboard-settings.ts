@@ -32,6 +32,15 @@ export function rememberDashboard(before: DashboardSettings, now: DashboardSetti
   } catch { /* storage not available */ }
 }
 
+const CONNECTION = "rb-last-connection";
+/** The connection a person at this browser picked last: the next dashboard asks it too. */
+export function lastConnection(): string | null {
+  try { return localStorage.getItem(CONNECTION); } catch { return null; }
+}
+export function rememberConnection(code: string): void {
+  try { if (code) localStorage.setItem(CONNECTION, code); } catch { /* storage not available */ }
+}
+
 /** The languages a dashboard can be written in: those most readers of one are at home in. Any other one can stand in the canvas. */
 const LANGUAGES = ["en-US", "en-GB", "de-DE", "de-CH", "fr-FR", "es-ES", "it-IT", "pt-BR", "nl-NL", "pl-PL", "sv-SE", "ja-JP", "en-IN"];
 

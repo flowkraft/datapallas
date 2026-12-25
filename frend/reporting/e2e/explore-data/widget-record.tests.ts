@@ -51,9 +51,9 @@ describe("WIDGET — its type follows the data until a person picks one", () => 
   it("a title is not a choice of type, and neither is a look at the rows of a table", () => {
     let w = with_(widget("tabulator", null), ask("sales"), RAW);
     w = setByPerson(w, { ...w.displayConfig, dslConfig: { options: { layout: "fitData", autoColumns: true } } }, RAW);
-    w = setByPerson(w, { ...w.displayConfig, widgetTitle: "Sales" }, RAW);
+    w = setByPerson(w, { ...w.displayConfig, widgetTitle: "Our sales" }, RAW);
     w = with_(w, ask("sales", [], "amount"), TOTAL);
-    expect([w.type, w.displayConfig.widgetTitle]).toEqual(["value", "Sales"]);
+    expect([w.type, w.displayConfig.widgetTitle]).toEqual(["value", "Our sales"]);
   });
   it("a widget near the right edge does not grow out of the canvas", () => {
     const w = { ...with_(widget("tabulator", null), ask("sales", [], "amount"), TOTAL), gridPosition: { x: 9, y: 0, w: 3, h: 2 } };
@@ -102,6 +102,11 @@ describe("WR-7 — where a new widget stands", () => {
     expect(at("progress", ["value", 0, 0, 3, 2], ["value", 3, 0, 3, 2], ["value", 6, 0, 3, 2])).withContext("four columns, three are free").toBe("0,2");
     expect(at("value", ["chart", 0, 0, 6, 4])).toBe("6,0");
   });
+  it("numbers beside a chart fill the room next to it, two by two, before a new row begins", () => {
+    const chart: Tile = ["chart", 0, 0, 6, 4], [a, b, c, d]: Tile[] = [["value", 6, 0, 3, 2], ["value", 9, 0, 3, 2], ["value", 6, 2, 3, 2], ["value", 9, 2, 3, 2]];
+    expect([at("value", chart, a), at("value", chart, a, b), at("trend", chart, a, b, c), at("value", chart, a, b, c, d)]).toEqual(["9,0", "6,2", "9,2", "0,4"]);
+    expect(at("gauge", chart, a, b)).withContext("three rows, two are left").toBe("0,4");
+  });
   it("it moves no other widget, slides into no hole, and leaves a heading and a slicer alone", () => {
     expect(at("gauge", ["chart", 0, 2, 12, 4], ["value", 0, 0, 3, 2])).withContext("the chart is in the way").toBe("0,6");
     expect(at("value", ["value", 0, 0, 3, 2], ["chart", 0, 2, 6, 4])).withContext("nothing holds it up there").toBe("0,6");
@@ -109,8 +114,12 @@ describe("WR-7 — where a new widget stands", () => {
     expect(at("value", ["text", 0, 0, 12, 1], ["value", 0, 1, 3, 2])).toBe("3,1");
     expect(at("value", ["slicer", 0, 0, 3, 4])).toBe("0,4");
   });
-  it("anything larger gets a row of its own", () => {
-    expect([at("chart", ["value", 0, 0, 3, 2]), at("tabulator", ["chart", 0, 0, 6, 4]), at("text", ["value", 0, 0, 3, 2])]).toEqual(["0,2", "0,4", "0,2"]);
+  it("a chart stands beside the chart or the map before it, not beside a single number", () => {
+    expect([at("chart", ["chart", 0, 0, 6, 4]), at("map", ["text", 0, 0, 12, 1], ["chart", 0, 1, 6, 4])]).toEqual(["6,0", "6,1"]);
+    expect([at("chart", ["chart", 0, 0, 6, 4], ["map", 6, 0, 6, 4]), at("chart", ["value", 0, 0, 3, 2]), at("sankey", ["chart", 0, 0, 6, 4])]).toEqual(["0,4", "0,2", "0,4"]);
+  });
+  it("a table, and a heading, get a row of their own", () => {
+    expect([at("tabulator", ["chart", 0, 0, 6, 4]), at("text", ["value", 0, 0, 3, 2])]).toEqual(["0,4", "0,2"]);
   });
 
   const [first, made] = standing(["value", 0, 0, 3, 2], ["tabulator", 0, 2, 12, 4]);

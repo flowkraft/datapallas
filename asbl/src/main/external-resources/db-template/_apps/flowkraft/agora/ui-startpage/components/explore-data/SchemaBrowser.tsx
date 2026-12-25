@@ -8,13 +8,14 @@ const _TypeIcon = ({ className }: { className?: string }) => <svg xmlns="http://
 const _MinusIcon = ({ className }: { className?: string }) => <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14" /></svg>;
 const _FrameIcon = ({ className }: { className?: string }) => <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M6 20.25h12m-7.5-3v3m3-3v3m-10.125-3h17.25c.621 0 1.125-.504 1.125-1.125V4.875c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125Z" /></svg>;
 const _ListFilter = ({ className }: { className?: string }) => <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" /></svg>;
-import { useCanvasStore } from "@/lib/stores/canvas-store";
+import { asDerivedWrite, useCanvasStore } from "@/lib/stores/canvas-store";
 import type { WidgetType } from "@/lib/stores/canvas-store";
 import { fetchConnections, type CubeInfo } from "@/lib/rb-api";
 import { readTables, useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
 import { readCubes, useCubes } from "@/lib/explore-data/use-cubes";
 import type { ConnectionInfo, TableSchema } from "@/lib/explore-data/types";
 import { refForTable, tableKey } from "@/lib/explore-data/table-ref";
+import { lastConnection, rememberConnection } from "@/lib/explore-data/dashboard-settings";
 import { getFieldKind } from "@/lib/explore-data/field-utils";
 import { WIDGET_NAMES } from "./widget-names";
 
@@ -80,11 +81,6 @@ export function SchemaBrowser({
   const [tablesOpen, setTablesOpen] = useState(true);
   const [search, setSearch] = useState("");
 
-  // ── Inline add confirmation (left-panel mode) ──
-  // Tracks which item is showing "Add? Yes / No"
-  // key: "table:tableName" or "cube:cubeId"
-  const [pendingAdd, setPendingAdd] = useState<string | null>(null);
-
   // ── Selection state (ai-prompt mode) ──
   const [selectedTables, setSelectedTables] = useState<Set<string>>(
     () => new Set(preselectedTableNames || []),
@@ -105,8 +101,8 @@ export function SchemaBrowser({
     [cubes, searchTerm],
   );
   const filteredTables = useMemo(() => {
-    const all = schema?.tables ?? [];
-    return searchTerm ? all.filter((t) => t.tableName.toLowerCase().includes(searchTerm)) : all;
+    const all = (schema?.tables ?? []).map((table) => ({ table, ref: refForTable(table, schema!) }));
+    return searchTerm ? all.filter(({ ref }) => tableKey(ref).toLowerCase().includes(searchTerm)) : all;
   }, [schema, searchTerm]);
 
   // ── Data fetching (same for both modes) ──
@@ -114,13 +110,12 @@ export function SchemaBrowser({
     fetchConnections()
       .then((list) => {
         setConnections(list);
-        // Auto-select default connection only in left-panel mode
-        if (!isPicker) {
-          const current = useCanvasStore.getState().connectionId;
-          if (!current) {
-            const def = list.find((c) => c.defaultConnection);
-            if (def) setConnectionId(def.connectionCode);
-          }
+        // A new canvas asks the connection this person picked last, else the default one, else the only one.
+        if (!isPicker && !useCanvasStore.getState().connectionId) {
+          const last = lastConnection();
+          const first = list.find((c) => c.connectionCode === last) ?? list.find((c) => c.defaultConnection) ?? (list.length === 1 ? list[0] : undefined);
+          // Nobody did this: there is nothing to undo.
+          if (first) asDerivedWrite(() => setConnectionId(first.connectionCode));
         }
       })
       .catch(() => setConnections([]));
@@ -155,6 +150,9 @@ export function SchemaBrowser({
       return next;
     });
   };
+
+  /** One widget, also for who clicks twice. */
+  const addOnce = (clicks: number, add: () => void) => { if (clicks < 2) add(); };
 
   const totalSelected = selectedTables.size + selectedCubes.size;
 
@@ -241,7 +239,7 @@ export function SchemaBrowser({
             <select
               id="selectConnection"
               value={connectionId || ""}
-              onChange={(e) => setConnectionId(e.target.value || null)}
+              onChange={(e) => { setConnectionId(e.target.value || null); rememberConnection(e.target.value); }}
               className="w-full text-xs bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
             >
               <option id="option-conn-none" value="">Select connection…</option>
@@ -341,49 +339,19 @@ export function SchemaBrowser({
                           </label>
                         );
                       }
-                      // left-panel mode: inline Add? Yes / No
-                      const isPending = pendingAdd === cubeKey;
                       return (
-                        <div key={cube.id}>
-                          <button
-                            id={`btnCube-${cube.id}`}
-                            type="button"
-                            onClick={() => {
-                              if (isPending) setPendingAdd(null);
-                              else setPendingAdd(cubeKey);
-                            }}
-                            title={cube.description}
-                            className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left text-xs hover:bg-base-200 transition-colors group"
-                          >
-                            {/* Heroicon: cube */}
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3.5 h-3.5 text-amber-500 shrink-0"><path strokeLinecap="round" strokeLinejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" /></svg>
-                            <span className="truncate text-base-content">{cube.name}</span>
-                          </button>
-                          {isPending && (
-                            <div className="ml-7 px-1 py-0.5 text-[11px] flex items-center gap-2">
-                              <span className="text-base-content/60">Add to canvas?</span>
-                              <button
-                                id={`btnConfirmAddCube-${cube.id}`}
-                                type="button"
-                                onClick={() => {
-                                  addWidgetFromCube(cube.id);
-                                  setPendingAdd(null);
-                                }}
-                                className="font-bold text-primary hover:underline"
-                              >
-                                Yes
-                              </button>
-                              <button
-                                id={`btnCancelAddCube-${cube.id}`}
-                                type="button"
-                                onClick={() => setPendingAdd(null)}
-                                className="text-base-content hover:underline"
-                              >
-                                No
-                              </button>
-                            </div>
-                          )}
-                        </div>
+                        <button
+                          key={cube.id}
+                          id={`btnCube-${cube.id}`}
+                          type="button"
+                          onClick={(e) => addOnce(e.detail, () => addWidgetFromCube(cube.id))}
+                          title={cube.description}
+                          className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-left text-xs hover:bg-base-200 transition-colors"
+                        >
+                          {/* Heroicon: cube */}
+                          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3.5 h-3.5 text-amber-500 shrink-0"><path strokeLinecap="round" strokeLinejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" /></svg>
+                          <span className="truncate text-base-content">{cube.name}</span>
+                        </button>
                       );
                     })}
                   </div>
@@ -406,30 +374,19 @@ export function SchemaBrowser({
                 </button>
                 {tablesOpen && (
                   <div id={pickerId(isPicker, "schemaBrowserTablesList")} className="space-y-0.5">
-                    {filteredTables.map((table) => {
-                      // The reference this table is keyed and quoted by: its schema
-                      // only when that schema is not the connection's default one, so
-                      // every `main` / `public` / `dbo` table keeps the element id and
-                      // the generated SQL it has today.
-                      const ref = schema ? refForTable(table, schema) : { name: table.tableName };
+                    {filteredTables.map(({ table, ref }) => {
                       const key = tableKey(ref);
                       return (
                       <TableNode
                         key={key}
                         refKey={key}
+                        schemaName={ref.schema}
                         table={table}
                         expanded={expandedTables.has(key)}
                         onToggleExpand={() => toggleExpand(key)}
-                        onPickTable={isPicker ? () => toggleTableCheck(key) : () => {
-                          const pendingKey = `table:${key}`;
-                          if (pendingAdd === pendingKey) setPendingAdd(null);
-                          else setPendingAdd(pendingKey);
-                        }}
+                        onPickTable={isPicker ? () => toggleTableCheck(key) : (clicks) => addOnce(clicks, () => addWidgetFromTable(table.tableName, ref.schema))}
                         mode={mode}
                         checked={isPicker ? selectedTables.has(key) : undefined}
-                        isPending={!isPicker && pendingAdd === `table:${key}`}
-                        onConfirmAdd={() => { addWidgetFromTable(table.tableName, ref.schema); setPendingAdd(null); }}
-                        onCancelAdd={() => setPendingAdd(null)}
                       />
                       );
                     })}
@@ -519,14 +476,12 @@ export function SchemaBrowser({
 function TableNode({
   table,
   refKey,
+  schemaName,
   expanded,
   onToggleExpand,
   onPickTable,
   mode = "left-panel",
   checked,
-  isPending,
-  onConfirmAdd,
-  onCancelAdd,
 }: {
   table: TableSchema;
   /** `tableKey(ref)` — the bare table name for a table in the connection's
@@ -534,17 +489,13 @@ function TableNode({
    *  this, so an existing `btnTable-Customers` id is unchanged and a second
    *  `Customers` in another schema gets its own id instead of a duplicate. */
   refKey: string;
+  /** The schema it stands in, when that is not the default one: tables of several schemas can have the same name. */
+  schemaName?: string;
   expanded: boolean;
   onToggleExpand: () => void;
-  onPickTable: () => void;
+  onPickTable: (clicks: number) => void;
   mode?: "left-panel" | "ai-prompt";
   checked?: boolean;
-  /** left-panel: whether this table is showing the inline "Add? Yes/No" */
-  isPending?: boolean;
-  /** Confirm add — actually add the table to canvas */
-  onConfirmAdd?: () => void;
-  /** Cancel — remove inline messages */
-  onCancelAdd?: () => void;
 }) {
   const isPicker = mode === "ai-prompt";
 
@@ -556,7 +507,7 @@ function TableNode({
             id={`chkPickTable-${refKey}`}
             type="checkbox"
             checked={checked ?? false}
-            onChange={onPickTable}
+            onChange={() => onPickTable(1)}
             className="shrink-0 accent-primary"
           />
         )}
@@ -572,38 +523,17 @@ function TableNode({
         <button
           type="button"
           id={pickerId(isPicker, `btnTable-${refKey}`)}
-          onClick={onPickTable}
-          className="flex-1 flex items-center gap-1.5 text-left text-xs text-base-content"
-          title={isPicker ? "Toggle selection" : "Click to add this table to the canvas"}
+          onClick={(e) => onPickTable(e.detail)}
+          className="min-w-0 flex-1 flex items-center gap-1.5 text-left text-xs text-base-content"
+          title={isPicker ? refKey : `Add ${refKey} to the canvas`}
         >
           {/* Heroicon: table-cells */}
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3.5 h-3.5 text-emerald-500 shrink-0"><path strokeLinecap="round" strokeLinejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 0 1-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0 1 12 19.5m9.75-14.25c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125m19.5 0v1.5c0 .621-.504 1.125-1.125 1.125M2.25 5.625v1.5c0 .621.504 1.125 1.125 1.125m0 0h17.25m-17.25 0c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125m17.25-3.75h.008v.008h-.008v-.008Zm0 3.75h.008v.008h-.008v-.008Zm-3 3.75h.008v.008h-.008v-.008Z" /></svg>
           <span className="truncate">{table.tableName}</span>
+          {schemaName && <span className="min-w-6 shrink-[9] truncate text-[10px] text-base-content/50">{schemaName}</span>}
           <span className="text-[10px] text-base-content/60 ml-auto shrink-0">({table.columns.length})</span>
         </button>
       </div>
-      {/* Inline "Add to canvas?" Yes/No — left-panel mode only */}
-      {isPending && (
-        <div className="ml-7 px-1 py-0.5 text-[11px] flex items-center gap-2">
-          <span className="text-base-content/60">Add to canvas?</span>
-          <button
-            type="button"
-            id={`btnConfirmAdd-${refKey}`}
-            onClick={onConfirmAdd}
-            className="font-bold text-primary hover:underline"
-          >
-            Yes
-          </button>
-          <button
-            type="button"
-            id={`btnCancelAdd-${refKey}`}
-            onClick={onCancelAdd}
-            className="text-base-content hover:underline"
-          >
-            No
-          </button>
-        </div>
-      )}
       {expanded && (
         <div className={`${isPicker ? "ml-8" : "ml-5"} pl-2 border-l border-base-300/50 space-y-0.5 py-0.5`}>
           {table.columns.map((col) => {

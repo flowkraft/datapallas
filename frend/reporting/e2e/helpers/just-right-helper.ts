@@ -145,7 +145,6 @@ const OWN_WAY: Record<string, Steps> = {
     const { table } = question as { table: string };
     await page.route(ITS_QUERY, () => undefined);
     await page.locator(`[id="btnTable-${table}"]`).click();
-    await page.locator(`[id="btnConfirmAdd-${table}"]`).click();
     await page.locator('#visualizeAsSection').waitFor({ state: 'visible', timeout: 45_000 });
   },
 };

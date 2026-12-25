@@ -36,6 +36,18 @@ describe('The tiles of a canvas around the one that is held', () => {
     expect(along(two, 'b', { y: 0 })).toBe('a 0,2  b 0,0');
   });
 
+  it('trade places when they are of one size and stand beside each other', () => {
+    expect(along(KPIS, 'd', { x: 0 })).toBe('words 0,0  a 9,1  b 3,1  c 6,1  d 0,1  chart 0,3  gauge 0,7');
+    expect(along(KPIS, 'b', { x: 4 })).withContext('not over the next one yet').toContain('b 4,1');
+    expect(along(KPIS, 'b', { x: 5, y: 2 })).withContext('nearly there is there').toBe('words 0,0  a 0,1  b 6,1  c 3,1  d 9,1  chart 0,3  gauge 0,7');
+    expect(along(KPIS, 'b', { x: 6 }, { x: 9 }, { x: 3 })).withContext('and back').toBe(said(KPIS));
+    expect(along(layout(['chart', 0, 0, 6, 4], ['map', 6, 0, 6, 4]), 'map', { x: 0 })).toBe('chart 6,0  map 0,0');
+    const corner = layout(['chart', 0, 0, 6, 4], ['a', 6, 0, 3, 2], ['b', 9, 0, 3, 2], ['c', 6, 2, 3, 2], ['d', 9, 2, 3, 2]);
+    expect(along(corner, 'b', { x: 6, y: 2 })).withContext('from one row to another').toBe('chart 0,0  a 6,0  b 6,2  c 9,0  d 9,2');
+    const list = layout(['a', 0, 0, 6, 2], ['b', 0, 2, 6, 2], ['c', 0, 4, 6, 2]);
+    expect(along(list, 'c', { y: 0 })).withContext('above each other they stay in order').toBe('a 0,2  b 0,4  c 0,0');
+  });
+
   it('make room at the top for a tile that is taller than they are', () => {
     expect(along(layout(['low', 0, 0, 6, 1], ['tall', 6, 0, 6, 5]), 'tall', { x: 0 })).toBe('low 0,5  tall 0,0');
   });

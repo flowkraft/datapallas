@@ -574,15 +574,8 @@ electronBeforeAfterAllTest(
       await canvas.waitForTimeout(1_500);
       await shotCanvas('280_11_title-canvas');
 
-      // 2 · KPI — Total Revenue (Number, Visual, warehouse cube NetRevenue). First cube add →
-      // capture the Yes/No confirm ONCE.
+      // 2 · KPI — Total Revenue (Number, Visual, warehouse cube NetRevenue).
       await askQA('280_20_kpi-revenue-ask', "Let's start with total net revenue as one big number — how do I build that?", 'text');
-      // Clicking a cube asks Yes or No beneath it: the same for every widget, so its picture is taken once.
-      await canvas.locator(`#btnCube-${CUBE}`).click();
-      await canvas.locator(`#btnConfirmAddCube-${CUBE}`).waitFor({ state: 'visible', timeout: 8_000 });
-      await canvas.waitForTimeout(400);
-      await shotCanvas('280_15_add-cube-confirm');
-      await canvas.locator(`#btnCancelAddCube-${CUBE}`).click();
       await addCubeToCanvas(canvas, CUBE);
       await askCube(canvas, { dimensions: [], measures: ['NetRevenue'] });
       await switchToWidget(canvas, 'value');
