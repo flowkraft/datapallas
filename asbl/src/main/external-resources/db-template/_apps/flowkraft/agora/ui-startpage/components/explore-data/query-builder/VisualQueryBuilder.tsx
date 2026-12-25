@@ -6,7 +6,7 @@ import type { CubeInfo } from "@/lib/rb-api";
 import { askAsBefore, askCube, askTable, goneOf, takeOut, type Change } from "@/lib/explore-data/question-clicks";
 import { runWhatWasTyped } from "@/lib/explore-data/question-run";
 import { ANSWER_TABLE, hasClicksBefore, runsByItself, tablesInUse, visualSideOf, type VisualSide } from "@/lib/explore-data/question-sides";
-import { columnsFor, partOf, saysGone, stepsOf, stepsUsed, type Step } from "@/lib/explore-data/question-steps";
+import { clickOnName, columnsFor, partOf, saysGone, stepsOf, stepsUsed, withoutName, withSum, type Step } from "@/lib/explore-data/question-steps";
 import { drawsRows } from "@/lib/explore-data/smart-defaults";
 import { hasValueTwice } from "@/lib/explore-data/smart-defaults/probes";
 import { chosenColumns, withHidden } from "@/lib/explore-data/shown-columns";
@@ -22,7 +22,7 @@ import { useLasting } from "@/lib/explore-data/use-lasting";
 import { useSlicerPlan } from "@/lib/explore-data/use-slicer-plan";
 import type { FarPick } from "@/lib/explore-data/slicer-filters";
 import { howToRead } from "@/lib/explore-data/widget-request";
-import { isPickedFromData } from "@/lib/explore-data/widget-settings";
+import { groupsNotDrawn, isPickedFromData } from "@/lib/explore-data/widget-settings";
 import { MoreOptions } from "../config-panels/parts";
 import { ComputeStep } from "./ComputeStep";
 import { CubeQuestion } from "./CubeQuestion";
@@ -35,6 +35,7 @@ import { LinkingContext, useLinking } from "./linking";
 import { SortStep } from "./SortStep";
 import { LINK } from "./step-parts";
 import { SummarizeStep } from "./SummarizeStep";
+import { useGroupClick } from "./use-group-click";
 
 const OWN: Record<"sql" | "script", string> = { sql: "SQL query result", script: "Script result" };
 
@@ -69,6 +70,7 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
   const query = "query" in side ? side.query : null;
   const { linking, ask, guess } = useLinking(widgetId, { connectionId, connectionType, schema, query });
   const far = useSlicerPlan(widgetId)?.far ?? [];
+  const { group, asked } = useGroupClick({ connectionId, ask, guess, placeOf: (column) => linking?.placeOf(column) ?? { table: refForQuery(query!), column } });
   if (!widget) return null;
 
   const { type, dataSource } = widget;
@@ -94,6 +96,12 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
     }
   };
 
+  /** Elsewhere a click on a name does what the steps below do: one more group, one more sum, or out again. */
+  const clickName = (column: ColumnSchema) => {
+    const { does } = clickOnName(query!, column, table!), name = column.columnName;
+    if (does === "group") group(column, table!); else ask((now) => (does === "out" ? withoutName(now, name) : withSum(now, name, does === "largest" ? "MAX" : "SUM")));
+  };
+
   return (
     <LinkingContext.Provider value={linking}>
     <div id="widgetQuestion" className="space-y-3">
@@ -102,7 +110,7 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
         inUse={() => tablesInUse(useCanvasStore.getState().widgets.filter((w) => w.id !== widgetId), schema, connectionType)}
         onPickCube={type === "slicer" ? undefined : (cubeId) => askCube(widgetId, cubeId)}>
         {(joins) => (query && table && type !== "slicer" ? <ColumnNames key={source?.kind === "table" ? source.key : ""} table={linking?.table ?? table} chosen={chosen ?? undefined}
-            linked={table.columns.filter((c) => c.linked && chosen?.includes(c.columnName))} onChoose={chosen ? choose : undefined} joins={joins} />
+            linked={table.columns.filter((c) => c.linked && (chosen ? chosen.includes(c.columnName) : clickOnName(query, c, table).isIn))} onChoose={chosen ? choose : undefined} clickOf={(c) => clickOnName(query, c, table)} onUse={clickName} joins={joins} />
           : side.kind === "script" && widget.columns ? <ColumnNames table={asTable(widget.columns)} /> : null)}
       </DataStep>
       {isGone && <Line id="tableIsGone" isProblem>This table is not there any more. Pick another one.</Line>}
@@ -113,7 +121,7 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
       )}
       {query?.kind === "cube" && query.cubeId && <CubeQuestion key={query.cubeId} widgetId={widgetId} query={query} connectionId={connectionId} bindings={bindings} />}
       {query && table && (
-        <Steps key={source?.kind === "table" ? source.key : ""} type={type} isFromData={isPickedFromData(widget.displayConfig, "type")} isRowByRow={drawsRows(type, widget.displayConfig)} {...{ connectionId, table, query, far, bindings, ask, guess }}
+        <Steps key={source?.kind === "table" ? source.key : ""} type={type} isFromData={isPickedFromData(widget.displayConfig, "type")} isRowByRow={drawsRows(type, widget.displayConfig)} notDrawn={groupsNotDrawn(type, widget.displayConfig, query)} {...{ connectionId, table, query, far, bindings, ask, group, asked }}
           hasMedian={hasMedian(dialectFor(connectionType))} />
       )}
     </div>
@@ -123,10 +131,12 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
 
 const asTable = (columns: ColumnSchema[]): TableSchema => ({ tableName: "", tableType: "VIEW", columns, primaryKeyColumns: [] });
 
-function Steps({ type, isFromData, connectionId, table, query, far, isRowByRow, hasMedian: canMedian, bindings, ask, guess }: {
+function Steps({ notDrawn, type, isFromData, connectionId, table, query, far, isRowByRow, hasMedian: canMedian, bindings, ask, group, asked }: {
+  group: (column: ColumnSchema, table: TableSchema) => void; asked?: string;
+  notDrawn: readonly string[];
   /** What is picked on other tables and can narrow it. */
   far: readonly FarPick[];
-  ask: (change: Change) => void; guess: (change: Change) => void; type: WidgetType; isFromData: boolean; connectionId: string | null; table: TableSchema; query: VisualQuery; isRowByRow: boolean; hasMedian: boolean; bindings: DashboardBindings;
+  ask: (change: Change) => void; type: WidgetType; isFromData: boolean; connectionId: string | null; table: TableSchema; query: VisualQuery; isRowByRow: boolean; hasMedian: boolean; bindings: DashboardBindings;
 }) {
   const { first, more } = stepsOf(type, isFromData);
   // The second part of a date stands under Group by, and is no column to filter or to sum.
@@ -148,7 +158,7 @@ function Steps({ type, isFromData, connectionId, table, query, far, isRowByRow, 
       case "summarize":
         return <SummarizeStep key={step} {...{ connectionId, table, columns, query }} source={from} hasMedian={canMedian} onChange={(summarize) => ask({ summarize })} />;
       case "group":
-        return <GroupByStep key={step} {...{ connectionId, type, table, columns, query }} source={from} onChange={ask} onGuess={guess} />;
+        return <GroupByStep key={step} {...{ connectionId, type, table, columns, query, asked, notDrawn }} onChange={ask} onAdd={(column) => group(column, table)} />;
       case "sort":
         return <SortStep key={step} {...{ query, table }} columns={all} onChange={(sort) => ask({ sort })} />;
       case "limit":

@@ -134,7 +134,7 @@ const WAY_OUT = "rounded-md border border-base-300 bg-base-100 px-2 py-1 text-xs
 
 /** Why the widget draws nothing, and the way out of it one click away: the setting that is missing, or the type that would show
  *  its data. What a person picked is never changed behind their back. */
-function Needs({ widget, why: { says, instead, fix } }: { widget: Widget; why: Problem }) {
+function Needs({ widget, why: { says, instead, or, fix } }: { widget: Widget; why: Problem }) {
   const { pickWidgetType, updateWidgetDisplayConfig } = useCanvasStore.getState();
   return (
     <Note id={`widgetNeeds-${widget.id}`}>
@@ -155,6 +155,11 @@ function Needs({ widget, why: { says, instead, fix } }: { widget: Widget; why: P
             className={WAY_OUT}
           >
             Show it as a {instead.called}
+          </button>
+        )}
+        {or && (
+          <button id={`btnShowAlsoAs-${widget.id}`} type="button" onClick={() => pickWidgetType(widget.id, or.type)} className={`ml-2 ${WAY_OUT}`}>
+            Show it as a {or.called}
           </button>
         )}
       </div>

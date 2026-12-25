@@ -8,7 +8,8 @@ import { boxPlotFromRows, medianOf } from './box-plot.ts';
 import { cellFormatOf, writeCellText, type CellFormat } from './cell-format.ts';
 import { pointsOf, type PointColumns } from './chart-points.ts';
 import { nameForReader } from './column-titles.ts';
-import { numberIn } from './number-format.ts';
+import { isCut, onlyAPart, severalRows } from './first-rows.ts';
+import { addsUp, numberIn, wordsOf } from './number-format.ts';
 
 type Row = Record<string, unknown>;
 
@@ -33,6 +34,8 @@ export interface DataSettings {
   bubbleSizeField?: string;
   /** How the values of a column that names bars or series are written: `{ order_ts: { dateUnit: 'day-of-week' } }` is Monday for a 1. */
   columnFormats?: Record<string, CellFormat>;
+  /** The most rows its question reads, when it does not read all of them. */
+  rowLimit?: number;
 }
 
 export interface DrawnRows {
@@ -46,6 +49,8 @@ export interface DrawnRows {
   otherIndex?: number;
   /** What a reader has to know of what is not drawn. */
   note?: string;
+  /** Why nothing is drawn: its numbers would be wrong ones. */
+  problem?: string;
   /** In a chart of points: which column each part of a point comes from. */
   points?: PointColumns;
 }
@@ -103,8 +108,8 @@ const TIME_TYPES = new Set(['line', 'area', 'waterfall']);
 const POINTS = new Set(['scatter', 'bubble']);
 /** A whole and its parts. The parts that are too many are drawn as one: a whole without them is none. */
 const WHOLES = new Set(['pie', 'doughnut', 'polarArea', 'waterfall']);
-/** The charts with one part or one step for each name, however many rows it has. */
-const ONE_PER_NAME = new Set([...WHOLES, 'funnel']);
+/** The charts with one part or one step for each name, however many rows it has, and what that is called. */
+const ONE_PER_NAME: Record<string, string> = { pie: 'slice', doughnut: 'slice', polarArea: 'slice', waterfall: 'step', funnel: 'step' };
 
 function orderOf(settings: DataSettings, labels: string[], sizes: () => (number | null)[]): number[] {
   const places = labels.map((_, i) => i);
@@ -151,8 +156,9 @@ function orderGiven(called: string[], next: Map<string, Set<string>>): number[] 
 }
 
 /** One line of numbers for each value of the column that splits the chart, all of them over the same names. A chart that puts its
- *  bars in order has its lines by name, and so has one whose rows say no order of the lines: each keeps its color. */
-function split(rows: Row[], names: string, by: string, series: { field?: string; label?: string }, settings: DataSettings): { labels: string[]; datasets: any[] } {
+ *  bars in order has its lines by name, and so has one whose rows say no order of the lines: each keeps its color. Of several rows for one
+ *  place on one line only the last would be seen: then nothing is. */
+function split(rows: Row[], names: string, by: string, series: { field?: string; label?: string }, settings: DataSettings): DrawnRows {
   const field = series.field!;
   const labels = new Map<string, number>();
   const lines = new Map<string, Map<string, number | null>>();
@@ -162,6 +168,7 @@ function split(rows: Row[], names: string, by: string, series: { field?: string;
     const [label, line] = [textOf(row[names]), textOf(row[by])];
     if (!labels.has(label)) labels.set(label, labels.size);
     if (!lines.has(line)) lines.set(line, new Map());
+    if (lines.get(line)!.has(label)) return nothing(`${severalRows([names, by])}, and this chart can show only one of them.`);
     lines.get(line)!.set(label, numberIn(row[field]));
     const previous = last.get(label);
     if (previous !== undefined && previous !== line) next.set(previous, (next.get(previous) ?? new Set()).add(line));
@@ -179,11 +186,19 @@ function split(rows: Row[], names: string, by: string, series: { field?: string;
 
 const sumOf = (values: (number | null)[]) => values.reduce<number>((sum, v) => sum + (v ?? 0), 0);
 
-/** Every name once, with the numbers of all its rows added up. */
-function addedUp({ labels, datasets }: DrawnRows): DrawnRows {
+const nothing = (problem: string): DrawnRows => ({ labels: [], datasets: [], problem });
+
+/** The steps of a waterfall are changes, and all of them together are the change from its start to its end. */
+const addsUpIn = (type: string, field: string | undefined) => field === undefined || addsUp(field) || (type === 'waterfall' && wordsOf(field).includes('change'));
+
+/** Every name once, with the numbers of all its rows added up: of all of them, or it is not their sum. */
+function addedUp({ labels, datasets }: DrawnRows, names: string, { type = '', rowLimit = 0 }: DataSettings): DrawnRows {
   const places = new Map<string, number>();
   for (const label of labels) if (!places.has(label)) places.set(label, places.size);
   if (places.size === labels.length) return { labels, datasets };
+  const [{ field }] = datasets;
+  if (isCut(labels.length, rowLimit)) return nothing(onlyAPart(labels.length, ONE_PER_NAME[type]));
+  if (!addsUpIn(type, field)) return nothing(`${severalRows([names])}, and their ${nameForReader(field)} does not add up.`);
   return { labels: [...places.keys()], datasets: datasets.map((ds) => {
     if (!Array.isArray(ds.data)) return ds;
     const data = new Array(places.size).fill(null);
@@ -202,7 +217,7 @@ export const OTHER_COLOR = '#9ca3af';
 export function chartRows(settings: DataSettings, rows: Row[]): DrawnRows {
   if (!Array.isArray(rows) || rows.length === 0) return { labels: [], datasets: [] };
   const drawn = named(settings, rows, rowsAsDrawn(settings, rows));
-  return rows.length < MOST_ROWS || drawn.note ? drawn : { ...drawn, note: `The first ${count(rows.length)} rows` };
+  return rows.length < MOST_ROWS || drawn.note || drawn.problem ? drawn : { ...drawn, note: `The first ${count(rows.length)} rows` };
 }
 
 /** With its names as they are written. They were put in order as the data has them, and a click still says those. */
@@ -217,7 +232,7 @@ function rowsAsDrawn(settings: DataSettings, rows: Row[]): DrawnRows {
   if (POINTS.has(type)) return { labels: [], ...pointsOf(settings, rows, (lines) => lines.map((_, i) => i).sort(byName(lines))) };
   const names = settings.labelField || namesColumn(rows[0]);
   const said = settings.datasets?.length ? settings.datasets : numberColumns(rows, names).map((field): { field?: string; label?: string } => ({ field }));
-  const [isBox, hasParts] = [type === 'boxplot', ONE_PER_NAME.has(type) && said[0]?.field !== undefined];
+  const [isBox, hasParts] = [type === 'boxplot', type in ONE_PER_NAME && said[0]?.field !== undefined];
   // The parts are those of one number, and no color tells them apart but their own.
   const series = hasParts ? said.slice(0, 1) : said;
   const isSplit = !isBox && !hasParts && Boolean(settings.seriesField && series[0]?.field);
@@ -228,7 +243,8 @@ function rowsAsDrawn(settings: DataSettings, rows: Row[]): DrawnRows {
       ? { ...one, label: one.label && one.label !== one.field ? one.label : nameForReader(one.field), data: rows.map((row) => numberIn(row[one.field!])) }
       : one)),
   };
-  const read = hasParts ? addedUp(each) : each;
+  const read = hasParts ? addedUp(each, names, settings) : each;
+  if (read.problem) return read;
   let goals: (number | null)[] | undefined;
   if (settings.goalField) {
     const goalOf = new Map<string, number>();
@@ -248,7 +264,8 @@ function rowsAsDrawn(settings: DataSettings, rows: Row[]): DrawnRows {
   });
   const order = orderOf(settings, read.labels, sizes);
   const n = settings.topN;
-  const isOther = settings.others ?? WHOLES.has(type);
+  // Twenty average prices added up are nobody's price: what is left out is only said.
+  const isOther = (settings.others ?? WHOLES.has(type)) && read.datasets.every((ds) => addsUpIn(type, ds.field));
   // One bar less is no gain when "Other" takes its place.
   const isCut = n !== undefined && n >= 1 && all > (isOther ? n + 1 : n);
   if (!isCut && order.every((place, i) => place === i)) return { ...read, goals };

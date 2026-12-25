@@ -6,14 +6,22 @@ import { isProven, whyNot } from "@/lib/explore-data/link-proof";
 import { linkedColumn, withLinkedColumns, type Link, type LinkedColumn } from "@/lib/explore-data/linked-columns";
 import { isOwnKeyOf, linksOf, waysFrom, type LinkRules, type ToldLink } from "@/lib/explore-data/linked-tables";
 import { nameInstead } from "@/lib/explore-data/name-instead";
+import { suggestedLayout } from "@/lib/explore-data/pivot-layout";
+import { whatKeepsFromPublishing } from "@/lib/explore-data/publish-check";
+import { ask, goneOf, takeOut } from "@/lib/explore-data/question-clicks";
 import { columnsToTell, linksIn, linkTo, targetsOf, toldOf, whyNoLink, withoutTold, withTold } from "@/lib/explore-data/told-links";
 import type { ComputedColumn } from "@/lib/explore-data/computed-columns";
-import { columnsFor, fieldsOf, nextMeasure, withAggregation, type Measure } from "@/lib/explore-data/question-steps";
-import { wrongSumIn } from "@/lib/explore-data/repeated-numbers";
+import { clickOnName, columnsFor, fieldsOf, nextMeasure, saysGone, withAggregation, withoutName, withSum, type Measure } from "@/lib/explore-data/question-steps";
+import { repeatedNumbersOf, wrongSumIn } from "@/lib/explore-data/repeated-numbers";
+import { firstQuestion, whatNumberLacks, type ChartKind } from "@/lib/explore-data/smart-defaults";
 import { hasValueTwice, saidValueTwice, valueTwiceSql } from "@/lib/explore-data/smart-defaults/probes";
 import { keysAreUnique } from "@/lib/explore-data/sql-dialects";
 import type { ForeignKeySchema, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
-import type { VisualQuery } from "@/lib/stores/canvas-store";
+import { factsOf, readWidgetData } from "@/lib/explore-data/widget-data";
+import { requestOf } from "@/lib/explore-data/widget-request";
+import { columnsWithTotal, problemOf, settle } from "@/lib/explore-data/widget-settings";
+import { useCanvasStore, type VisualQuery, type Widget, type WidgetDisplayConfig, type WidgetType } from "@/lib/stores/canvas-store";
+import { answer, rowsFor } from "./helpers/data-of";
 import { CUBE_DEMO, DASH_DEMO, NORTHWIND, NORTHWIND_DUCKDB, tableNamed, tablesOf, withoutKeys } from "./fixtures/sample-schemas";
 
 const KEYS: LinkRules = { keysAreUnique: true };
@@ -618,5 +626,194 @@ describe("LINKED TABLES — the name instead of an id", () => {
     const sorted = shop("orders (region_id): order_id INTEGER, region_id INTEGER, order_name VARCHAR");
     expect([isOwnKeyOf(sorted.tables[0], "region_id", NO_PROMISE), isOwnKeyOf(sorted.tables[0], "order_id", NO_PROMISE), isOwnKeyOf(sorted.tables[0], "region_id", KEYS)]).toEqual([false, true, true]);
     expect(instead(sorted, "orders", "region_id", { rules: NO_PROMISE })).toBeUndefined();
+  });
+});
+
+describe("LINKED TABLES — a click on the name of a linked column", () => {
+  const orders = tableNamed(DASH_DEMO, "orders"), toCustomer: Link = { from: ["customer_id"], table: "customers", tableSchema: orders.schemaName, key: ["customer_id"] };
+  const toCity: Link = { from: ["city_id"], table: "geo_cities", tableSchema: orders.schemaName, key: ["city_id"] };
+  const linked: LinkedColumn[] = [
+    { name: "customer_segment", column: "segment", way: [toCustomer] }, { name: "customer_id_2", column: "customer_id", way: [toCustomer] },
+    { name: "credit_limit", column: "credit_limit", way: [toCustomer] }, { name: "city_latitude", column: "latitude", way: [toCity] },
+  ];
+  const table = withLinkedColumns(orders, linked, DASH_DEMO), column = (name: string) => table.columns.find((c) => c.columnName === name)!;
+  const query: VisualQuery = { table: "orders", tableSchema: orders.schemaName, filters: [], summarize: [{ aggregation: "COUNT", field: "*" }], groupBy: ["channel"], sort: [], linked };
+
+  it("does what a click on one of the table does, and its number is never added up", () => {
+    expect(linked.map(({ name }) => { const { does, says } = clickOnName(query, column(name), table); return [does, says]; })).toEqual([
+      ["group", "Group by Customer: segment"], ["group", "Group by Customer: customer_id"], ["largest", "Add the maximum of Customer: credit_limit"], ["group", "Group by City: latitude"],
+    ]);
+    const added = { ...query, ...withSum(query, "credit_limit", "MAX") };
+    expect([added.summarize[1], wrongSumIn(added), wrongSumIn({ ...query, ...withSum(query, "credit_limit") }) !== null]).toEqual([{ aggregation: "MAX", field: "credit_limit" }, null, true]);
+    expect(clickOnName(added, column("credit_limit"), table)).toEqual({ isIn: true, does: "out", says: "Take Customer: credit_limit out of Summarize" });
+    expect({ ...added, ...withoutName(added, "credit_limit") }).toEqual(query);
+  });
+});
+
+describe("LINKED TABLES — wherever else a question is used", () => {
+  const lines = tableNamed(CUBE_DEMO, "shop_order_lines"), ways = waysFrom(lines, CUBE_DEMO, KEYS), before = useCanvasStore.getState(), real = globalThis.fetch;
+  const take = (title: string, column: string): LinkedColumn => {
+    const way = ways.find((w) => w.title === title)!;
+    return linkedColumn(way.links, way.name, column, lines.columns.map((c) => c.columnName));
+  };
+  const [FEE, STATUS, NAME] = [take("Order", "shipping_fee"), take("Order", "status"), take("Product", "name")];
+  const question = (more: Partial<VisualQuery> = {}): VisualQuery => ({ kind: "table", table: "shop_order_lines", linked: [FEE, STATUS, NAME], filters: [], summarize: [], groupBy: [], sort: [], ...more });
+  let made = 0;
+  const widget = (type: WidgetType, visualQuery: VisualQuery, displayConfig: WidgetDisplayConfig = {}): Widget =>
+    ({ id: `l${++made}`, type, gridPosition: { x: 0, y: 0, w: 6, h: 4 }, dataSource: { mode: "visual", visualQuery }, displayConfig, columns: null, shape: null });
+  const canvas = (widgets: Widget[], schema: SchemaInfo = CUBE_DEMO, connectionId = "sample") => ({
+    connectionId, schema: { connectionId, info: schema }, widgets, exploreSelections: [], filterValues: {}, parametersConfig: { parameters: [] }, dashboardSettings: {},
+  });
+  const load = (widgets: Widget[], schema?: SchemaInfo, connectionId?: string) => useCanvasStore.setState({ ...before, ...canvas(widgets, schema, connectionId) } as typeof before, true);
+  const queryOf = (id: string) => useCanvasStore.getState().widgets.find((w) => w.id === id)!.dataSource!.visualQuery!;
+  const seen = (query: VisualQuery) => withLinkedColumns(lines, query.linked, CUBE_DEMO);
+  /** What is known of the rows of a list with these columns. `isSql`: a person wrote the same question as SQL. */
+  const facts = (query: VisualQuery, rows: Record<string, unknown>[], isSql = false) => {
+    const result = answer(rows), data = readWidgetData(result, query, seen(query))!;
+    return factsOf({ ...data, dataSource: isSql ? { mode: "sql", sql: "SELECT" } : { mode: "visual", visualQuery: query }, ...(isSql ? { asks: query } : {}) }, result)!;
+  };
+  const flat = (sql: string | undefined) => (sql ?? "").replace(/\s+/g, " ").trim();
+  const listed = question({ columns: ["order_id", "qty", "order_shipping_fee", "product_name"], computed: [{ name: "with_fee", left: "unit_price", operator: "+", right: "order_shipping_fee" }] });
+  const ROWS = Array.from({ length: 40 }, (_, i) => ({ order_id: 1 + (i >> 2), qty: i % 5, order_shipping_fee: 4.5 + (i >> 2), product_name: `Product ${i % 6}`, with_fee: 20 + i }));
+  afterEach(() => { useCanvasStore.setState(before, true); globalThis.fetch = real; });
+
+  it("the rows behind a click: those of the question's own table, for the name of the linked one that was clicked", () => {
+    const bars = widget("chart", question({ summarize: [{ aggregation: "SUM", field: "qty" }], groupBy: ["product_name", "order_status"], filters: [{ column: "qty", operator: "greater_than", value: "1" }] }));
+    const { rowsSql, rowsFields } = requestOf(canvas([bars]), bars)!.written, sql = flat(rowsSql);
+    expect(rowsFields).toEqual(["product_name", "order_status"]);
+    expect(sql.slice(0, sql.indexOf(" FROM "))).withContext("each line once, with its own columns").not.toMatch(/product_name|status|\*$/);
+    expect(sql).toMatch(/ FROM "shop_order_lines" LEFT JOIN .*"shop_products".* WHERE .*"qty" > 1 AND "product"\."name" = \$\{__drill_product_name\} AND "order"\."status" = \$\{__drill_order_status\}/);
+  });
+
+  it("the largest ones and the rest as Other: what adds up does, the largest fee of each does not", () => {
+    const by = (aggregation: string, field: string, name: string) => {
+      const query = question({ summarize: [{ aggregation, field }], groupBy: ["product_name"] });
+      const f = facts(query, Array.from({ length: 60 }, (_, i) => ({ product_name: `Product ${i}`, [name]: i })));
+      return [((settle("chart", { dslConfig: { type: "bar" } }, f).dslConfig as { topN?: number }).topN ?? 0) > 0, whatNumberLacks("pie", f, name)];
+    };
+    expect(by("SUM", "qty", "qty_sum")).toEqual([true, null]);
+    expect(by("MAX", "order_shipping_fee", "order_shipping_fee_max")).toEqual([true, "sums or counts, not averages"]);
+  });
+
+  it("the totals of a list leave out a number that several rows share, and the published table is told so", () => {
+    const f = facts(listed, ROWS);
+    expect([...f.repeated]).toEqual(["order_shipping_fee", "with_fee"]);
+    expect(columnsWithTotal({}, f)).toEqual(["qty"]);
+    const plain = settle("tabulator", {}, f), totals = settle("tabulator", { ...plain, dslConfig: { ...(plain.dslConfig as object), totals: true }, columnSettings: { with_fee: { columnTitle: "With the fee" } } }, f);
+    expect(plain.columnSettings).withContext("a table without totals has nothing to say of them").toBeUndefined();
+    expect(totals.columnSettings).toEqual({ with_fee: { columnTitle: "With the fee", total: "none" }, order_shipping_fee: { total: "none" } });
+    expect(settle("tabulator", totals, f)).withContext("said once").toBe(totals);
+    const grouped = facts(question({ summarize: [{ aggregation: "MAX", field: "order_shipping_fee" }, { aggregation: "SUM", field: "qty" }], groupBy: ["product_name"] }), [{ product_name: "Pen", order_shipping_fee_max: 5, qty_sum: 9 }]);
+    expect([[...grouped.repeated], columnsWithTotal({}, grouped)]).toEqual([[], ["qty_sum"]]);
+    expect(repeatedNumbersOf({ ...listed, groupBy: ["order_shipping_fee"] })).withContext("each fee once").toEqual([]);
+  });
+
+  it("the same rows by a person's own SQL: no pie and no pivot counts the fee once for each line", () => {
+    const f = facts(listed, ROWS, true), OWN = "a number that each row has for itself";
+    expect((["pie", "waterfall", "bar"] as ChartKind[]).map((kind) => whatNumberLacks(kind, f, "order_shipping_fee"))).toEqual([OWN, OWN, null]);
+    expect(whatNumberLacks("pie", f, "qty")).toBeNull();
+    const laidOut = suggestedLayout(f);
+    expect(laidOut.values).toEqual(["qty"]);
+    const problem = problemOf("pivot", { dslConfig: { ...laidOut, values: ["qty", "order_shipping_fee"] } }, f)!;
+    expect(problem.says).toBe("Several rows share “Order shipping fee”, a number of a linked table, and a pivot would count it again for each of them.");
+    expect((problem.fix as unknown as { called: string }).called).toBe("Take “Order shipping fee” out");
+    expect(problemOf("pivot", { dslConfig: { ...laidOut, values: ["order_shipping_fee"], aggregation: "maximum" } }, f)).withContext("the largest is right").toBeNull();
+  });
+
+  it("a copy asks the same, and what is changed in it stays in it", () => {
+    const table = widget("tabulator", question({ columns: ["qty", "product_name", "order_status"] }));
+    load([table]);
+    const copy = useCanvasStore.getState().duplicateWidget(table.id);
+    expect(queryOf(copy)).toEqual(queryOf(table.id));
+    ask(copy, { columns: ["qty", "product_name"] });
+    expect([copy, table.id].map((id) => queryOf(id).linked!.map((one) => one.name))).toEqual([["product_name"], ["order_shipping_fee", "order_status", "product_name"]]);
+  });
+
+  describe("shown as something else, a list starts with a question that is right", () => {
+    let sent: string[];
+    beforeEach(() => {
+      sent = [];
+      globalThis.fetch = ((_: string, init: { body: string }) => {
+        const { sql } = JSON.parse(init.body); sent.push(sql);
+        const row = /minv/.test(sql) ? { minv: "2024-01-01", maxv: "2024-01-20" } : { status: 4, name: 30, order_id: 900 };
+        return Promise.resolve({ ok: true, json: async () => ({ data: [row] }) });
+      }) as unknown as typeof fetch;
+    });
+    const first = (type: WidgetType, query: VisualQuery, rows: Record<string, unknown>[], connection: string, chart?: ChartKind) => firstQuestion(type, connection, query, facts(query, rows), chart);
+    it("the different names are counted where they are, and the fewest are taken", async () => {
+      const query = question({ columns: ["order_id", "product_name", "order_status"] });
+      const asked = await first("chart", query, ROWS.map((r, i) => ({ order_id: r.order_id, product_name: r.product_name, order_status: ["Delivered", "Open"][i % 2] })), "first-1", "bar");
+      expect([asked.groupBy, asked.summarize, asked.linked]).toEqual([["order_status"], [{ aggregation: "count", field: "*" }], query.linked]);
+      expect(sent.map((sql) => /FROM "cube_demo"\."(\w+)"/.exec(sql)![1]).sort()).toEqual(["shop_orders", "shop_products"]);
+      expect(sent.map((sql) => ["order_status", "status", "product_name", "name"].filter((column) => sql.includes(`"${column}"`)).join()).sort()).withContext("each by the name it has there, and no other").toEqual(["name", "status"]);
+    });
+    it("a date of the linked table is asked there how far it reaches", async () => {
+      const DATE = take("Order", "order_date"), query = question({ linked: [DATE], columns: ["qty", "order_date"] });
+      const asked = await first("trend", query, ROWS.map((r, i) => ({ qty: r.qty, order_date: `2024-01-${String(1 + (i % 20)).padStart(2, "0")}` })), "first-2");
+      expect([asked.groupBy, asked.groupByBuckets]).toEqual([["order_date"], { order_date: "day" }]);
+      expect(sent.length).toBe(1);
+      expect(sent[0]).toMatch(/ FROM "cube_demo"\."shop_orders" WHERE "order_date" IS NOT NULL$/);
+    });
+    it("a second number is one that adds up, else the largest of what several rows share", async () => {
+      const second = async (query: VisualQuery, connection: string) => (await first("chart", query, ROWS, connection, "combo")).summarize[1];
+      expect(await second(question({ columns: ["order_shipping_fee", "qty", "product_name"] }), "first-3")).toEqual({ aggregation: "sum", field: "qty" });
+      const rows = ROWS.map(({ product_name, order_shipping_fee }) => ({ product_name, order_shipping_fee })), only = question({ columns: ["product_name", "order_shipping_fee"] });
+      const [, largest] = (await first("chart", only, rows, "first-4", "combo")).summarize;
+      expect(largest).toEqual({ aggregation: "max", field: "order_shipping_fee" });
+      expect(wrongSumIn({ ...only, summarize: [largest] })).toBeNull();
+    });
+  });
+
+  describe("gone from the database", () => {
+    const asks = question({ columns: ["qty", "product_name", "order_status"], filters: [{ column: "order_status", operator: "equals", value: "Open" }] });
+    /** The tables of the shop after somebody changed one of them; `null`: it is gone. */
+    const after = (name: string, change: ((table: TableSchema) => TableSchema) | null): SchemaInfo =>
+      ({ ...CUBE_DEMO, tables: CUBE_DEMO.tables.flatMap((t) => (t.tableName !== name ? [t] : change ? [change(t)] : [])) });
+    const without = (...columns: string[]) => (t: TableSchema): TableSchema => ({ ...t, columns: t.columns.filter((c) => !columns.includes(c.columnName)) });
+    const said = (schema: SchemaInfo, query = asks) => { const gone = goneOf(canvas([], schema), widget("tabulator", query)); return gone && [gone.columns, saysGone(gone)]; };
+
+    it("it is said of the table that lacks it, with what cannot be read without it", () => {
+      expect(said(CUBE_DEMO)).toBeNull();
+      expect(said(after("shop_orders", without("status")))).toEqual([["order_status"], "The table “shop_orders” has no column “status” any more."]);
+      expect(said(after("shop_orders", null))).toEqual([["order_status"], "There is no table “shop_orders” any more."]);
+      expect(said(after("shop_products", without("product_id")))).toEqual([["product_name"], "The table “shop_products” has no column “product_id” any more."]);
+      expect(said(after("shop_order_lines", without("order_id")))).toEqual([["order_status"], "The table “shop_order_lines” has no column “order_id” any more."]);
+      expect(said(after("shop_order_lines", without("order_id", "qty")), { ...asks, columns: ["qty", "order_status", "order_shipping_fee"] }))
+        .toEqual([["qty", "order_shipping_fee", "order_status"], "The table “shop_order_lines” has no column “qty” any more. The table “shop_order_lines” has no column “order_id” any more."]);
+      expect(said(after("shop_orders", without("shipping_fee")))).withContext("nobody asks for the fee").toBeNull();
+    });
+    it("one click takes out what cannot be read, and the join with it", () => {
+      const table = widget("tabulator", asks);
+      load([table], after("shop_orders", null));
+      takeOut(table.id, goneOf(useCanvasStore.getState(), table)!.columns);
+      expect([queryOf(table.id).columns, queryOf(table.id).filters, queryOf(table.id).linked!.map((one) => one.name)]).toEqual([["qty", "product_name"], [], ["product_name"]]);
+      expect(goneOf(useCanvasStore.getState(), useCanvasStore.getState().widgets[0])).toBeNull();
+    });
+    it("Publish names it the same way", async () => {
+      const table = widget("tabulator", asks);
+      load([table], after("shop_orders", null));
+      useCanvasStore.setState({ queryResults: { [table.id]: { result: null, loading: false, error: "no such table: shop_orders" } } });
+      expect((await whatKeepsFromPublishing())!.says).toBe("The question of the table about shop_order_lines does not work: There is no table “shop_orders” any more.");
+    });
+  });
+
+  it("Publish asks again whether a key that nobody promises is there once, and only then", async () => {
+    const free = withoutKeys(CUBE_DEMO), sent: string[] = [];
+    let twice = true;
+    globalThis.fetch = ((_: string, init: { body: string }) => { sent.push(JSON.parse(init.body).sql); return Promise.resolve({ ok: true, json: async () => ({ data: twice ? [{ product_id: 7 }] : [] }) }); }) as unknown as typeof fetch;
+    const table = widget("tabulator", question({ columns: ["qty", "product_name"], linked: [NAME] }));
+    const stop = async (schema: SchemaInfo, connection: string, one = table) => {
+      load([one], schema, connection);
+      useCanvasStore.setState({ queryResults: { [one.id]: { result: answer(rowsFor(lines, 3)), loading: false, error: null } } });
+      return (await whatKeepsFromPublishing())?.says ?? null;
+    };
+    expect([await stop(CUBE_DEMO, "publish-1"), sent.length]).withContext("a key of the database needs no question").toEqual([null, 0]);
+    expect(await stop(free, "publish-2")).toBe("The numbers of the table about shop_order_lines would be wrong. Several rows of shop_products have the same product_id, so its columns cannot stand beside one row of shop_order_lines.");
+    const sliced = widget("tabulator", question({ linked: undefined, columns: ["qty"], slicedBy: { status: { column: "status", way: STATUS.way } } }));
+    expect(await stop(free, "publish-3", sliced)).withContext("by a slicer on a linked table").toContain("Several rows of shop_orders have the same order_id");
+    twice = false;
+    expect(await stop(free, "publish-4")).toBeNull();
+    globalThis.fetch = (() => Promise.reject(new Error("gone"))) as unknown as typeof fetch;
+    expect(await stop(free, "publish-5")).withContext("a database that does not say it is no reason to stop").toBeNull();
   });
 });

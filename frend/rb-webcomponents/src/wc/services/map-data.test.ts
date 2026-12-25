@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cellsOf, frameOf, noteOfPoints, noteOfUnknown, type Outline, placeOfOutline, placesOf, pointsOf, radiusOf, shadesFor, withInsets } from './map-data.ts';
+import { cellsOf, frameOf, noteOfAverages, noteOfPoints, noteOfUnknown, onlySome, type Outline, placeOfOutline, placesOf, pointsOf, radiusOf, shadesFor, withInsets } from './map-data.ts';
 
 const drawn = (rows: Record<string, unknown>[], field: string) => placesOf(rows, 'world_countries', 'country', field);
 const box = (west: number, south: number, east: number, north: number) => [[[west, south], [east, south], [east, north], [west, north], [west, south]]];
@@ -21,6 +21,21 @@ test('what is not on the map is said, with how much of all it is', () => {
   const many = drawn(['a1', 'b2', 'c3', 'd4', 'e5', null].map((country) => ({ country, orders: 1 })), 'orders');
   assert.equal(noteOfUnknown(many.places, many.unknown, 'orders', {}), 'Not on the map: a1, b2, c3 and 3 more (6 of 6)');
   assert.equal(noteOfUnknown(places, new Map(), 'orders', {}), undefined);
+});
+
+test('an average of several rows is said, a sum is not', () => {
+  const rows = [['UK', 4], ['United Kingdom', 8], ['France', 3], ['Spain', 1], ['Spain', 2]].map(([country, n]) => ({ country, revenue: n, price: n }));
+  const said = (field: string) => noteOfAverages(drawn(rows, field).places.values(), field);
+  assert.deepEqual([said('price'), said('revenue'), said('')], ['The average of several rows: UK and Spain', undefined, undefined]);
+  const all = ['Spain', 'Italy', 'France', 'Peru', 'Chile'].flatMap((country) => [{ country, price: 1 }, { country, price: 3 }]);
+  assert.equal(noteOfAverages(drawn(all, 'price').places.values(), 'price'), 'The average of several rows: Spain, Italy, France and 2 more');
+  assert.equal(noteOfAverages(drawn(all.slice(0, 1), 'price').places.values(), 'price'), undefined);
+});
+
+test('an answer that stops after its first rows has no total of a place', () => {
+  assert.equal(onlySome(10_000, 10_000, 21), 'Only the first 10,000 rows are read, so each place would show only a part.');
+  assert.deepEqual([onlySome(9_999, 10_000, 21), onlySome(24_000, 0, 21), onlySome(20, 20, 20)], [undefined, undefined, undefined], 'all of them, no limit, one row for each place');
+  assert.notEqual(onlySome(20, 20, 0), undefined, 'a square is larger than the places in it');
 });
 
 test('points: no position, half of one and 0, 0 are counted and not drawn', () => {

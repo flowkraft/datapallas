@@ -4,6 +4,7 @@
  *
  * Pure, so `npm test` asks it directly - see map-data.test.ts.
  */
+import { isCut, onlyAPart } from '../../shared/first-rows.ts';
 import { addsUp, numberIn, writeNumber, type NumberFormat } from '../../shared/number-format.ts';
 import { placeOf, type MapRegion } from '../../shared/places.ts';
 import { paletteOf, seenThrough } from '../../shared/chart-colors.ts';
@@ -66,6 +67,19 @@ export function noteOfUnknown(places: Map<string, Place>, unknown: Map<string, n
   const all = together([...[...places.values()].map((p) => p.value), ...unknown.values()], field);
   const share = addsUp(field) && left !== null && all !== null ? ` (${writeNumber(left, how)} of ${writeNumber(all, how)})` : '';
   return `Not on the map: ${listed(said)}${share}`;
+}
+
+/** Why the places are not drawn: the answer stops after its first rows, and places with several rows would have only a part of them.
+ *  `places`: how many have a row, or 0 for squares, which are larger than the places in them. */
+export const onlySome = (rows: number, limit: number, places: number): string | undefined =>
+  (isCut(rows, limit) && rows > places ? onlyAPart(rows, 'place') : undefined);
+
+/** Which places show an average of several rows, for their reader: nobody sees it on the map. */
+export function noteOfAverages(places: Iterable<Place>, field: string): string | undefined {
+  if (addsUp(field)) return undefined;
+  const names = [...places].filter((place) => place.rows.length > 1).map((place) => place.name);
+  if (names.length === 0) return undefined;
+  return `The average of several rows: ${listed(names.length > NAMED + 1 ? [...names.slice(0, NAMED), `${names.length - NAMED} more`] : names)}`;
 }
 
 // ── Points ──────────────────────────────────────────────────────────────────

@@ -6,7 +6,8 @@ import { fetchConnections } from "@/lib/rb-api";
 import { addSlicer, askOfCube, nameFieldsOf, NO_FIELDS } from "@/lib/explore-data/question-clicks";
 import { chartDrawnWith } from "@/lib/explore-data/dsl-sync/chart-mapping";
 import { problemOf } from "@/lib/explore-data/widget-settings";
-import { factsOf, questionOf } from "@/lib/explore-data/widget-data";
+import { firstQuestion } from "@/lib/explore-data/smart-defaults";
+import { answers, factsOf, questionOf } from "@/lib/explore-data/widget-data";
 import { asPublished, columnListedBy, howToRead, requestOf, withWritten } from "@/lib/explore-data/widget-request";
 import { startPicksOf, startValuesOf } from "@/lib/explore-data/slicer-filters";
 import type { ColumnSchema, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
@@ -161,6 +162,100 @@ describe("REQUEST — SQL that asks what clicks could ask is drawn as if clicks 
     expect(listed.asks?.columns).toEqual(["channel"]);
     useCanvasStore.getState().updateWidgetDataSource(listed.id, byClicks());
     expect(questionOf(useCanvasStore.getState().widgets[0])?.groupBy).toEqual(["channel"]);
+  });
+});
+
+describe("REQUEST — a map asks for the total of each place, however many groups its question has", () => {
+  const before = useCanvasStore.getState(), store = () => useCanvasStore.getState();
+  const SHIPPED: TableSchema = { ...ORDERS, columns: [...ORDERS.columns, ...["country", "state"].map((c) => column(c, "VARCHAR")), ...["latitude", "longitude"].map((c) => column(c, "DOUBLE"))] };
+  // 60 orders over three countries: what each country has is added up here by hand.
+  const LINES = Array.from({ length: 60 }, (_, i) => ({ order_id: i + 1, country: ["Germany", "France", "Spain"][i % 3], state: `S${i % 5}`, latitude: 40 + (i % 4), longitude: 5 + (i % 2), total_amount: i + 1 }));
+  const TOTALS = { Germany: 590, France: 610, Spain: 630 };
+  const of = (groups: string[], limit = Infinity) => {
+    const rows = new Map<string, Record<string, unknown>>();
+    for (const line of LINES) {
+      const own = Object.fromEntries(groups.map((g) => [g, line[g as keyof typeof line]])), key = JSON.stringify(own), row = rows.get(key) ?? { ...own, total_amount_sum: 0 };
+      rows.set(key, { ...row, total_amount_sum: (row.total_amount_sum as number) + line.total_amount });
+    }
+    return [...rows.values()].slice(0, limit);
+  };
+  const now = () => store().widgets[0], plain = (sql: string | undefined) => flat(sql).replace(/"/g, ""), sqlNow = () => plain(requestOf(store(), now())!.exec.sql);
+  /** What the database answers to the question as it is asked now. */
+  const arrive = (rows: Record<string, unknown>[]) => store().setWidgetQueryResult(now().id, { data: rows, totalRows: rows.length } as never);
+  const problem = () => problemOf(now().type, now().displayConfig, factsOf(now(), store().queryResults[now().id]?.result ?? null));
+  const isAnswered = () => answers(store().queryResults[now().id]!.result!, now());
+  const start = (more: Partial<VisualQuery>, displayConfig: Widget["displayConfig"] = {}, type: WidgetType = "tabulator") => {
+    const own = widget(type, byClicks(more), { displayConfig });
+    useCanvasStore.setState({ connectionId: "sample", schema: { connectionId: "sample", info: { defaultSchema: "main", tables: [SHIPPED], notes: null } as unknown as SchemaInfo }, widgets: [own], queryResults: {}, exploreSelections: [], filterValues: {} });
+  };
+  afterAll(() => useCanvasStore.setState(before, true));
+
+  it("a table of orders by country becomes a map of countries: not added up here from the first orders, but asked for", () => {
+    start({ groupBy: ["country", "order_id"], sort: [{ column: "order_id", direction: "ASC" }], limit: 20 });
+    arrive(of(["country", "order_id"], 20));
+    expect(sqlNow()).toMatch(/GROUP BY country, order_id ORDER BY .*order_id ASC LIMIT 20$/);
+    store().pickWidgetType(now().id, "map");
+    expect(sqlNow()).toMatch(/^SELECT country, [^,]*SUM\(total_amount\)[^,]*,4\)\) AS total_amount_sum FROM orders GROUP BY country LIMIT 20$/);
+    expect(isAnswered()).withContext("the first 20 orders are no answer to it").toBe(false);
+    arrive(of(["country"]));
+    expect([isAnswered(), problem(), now().displayConfig.widgetTitle]).toEqual([true, null, "Total amount by country"]);
+    expect(Object.fromEntries(store().queryResults[now().id]!.result!.data.map((r) => [r.country, r.total_amount_sum]))).toEqual(TOTALS);
+    expect(now().dataSource!.visualQuery!.groupBy).withContext("the question of the person is as they made it").toEqual(["country", "order_id"]);
+    expect(plain(asPublished(store(), now()).dataSource!.generatedSql)).withContext("the page asks the same").toBe(sqlNow());
+    store().pickWidgetType(now().id, "tabulator");
+    expect(sqlNow()).withContext("a table shows them all").toContain("GROUP BY country, order_id");
+  });
+  it("one more group changes nothing on the map, and another place of the question can be picked", () => {
+    start({ groupBy: ["country"] }, {}, "map");
+    arrive(of(["country"]));
+    const asked = sqlNow();
+    store().updateWidgetDataSource(now().id, byClicks({ groupBy: ["country", "status", "state"] }));
+    expect([sqlNow(), isAnswered(), problem()]).toEqual([asked, true, null]);
+    const facts = factsOf(now(), store().queryResults[now().id]!.result)!;
+    expect(facts.groups).toEqual(["country", "status", "state"]);
+    store().updateWidgetDisplayConfig(now().id, { ...now().displayConfig, regionField: "state" });
+    expect([now().displayConfig.regionField, isAnswered(), problem()]).withContext("the totals by country are no answer to it").toEqual(["state", false, null]);
+    expect(sqlNow()).toContain("GROUP BY state LIMIT");
+    arrive(of(["state"]));
+    expect([now().displayConfig.regionField, isAnswered(), now().columns?.map((c) => c.columnName)]).toEqual(["state", true, ["state", "total_amount_sum"]]);
+  });
+  it("an average per country is one of all its orders", () => {
+    start({ groupBy: ["country", "order_id"], summarize: [{ aggregation: "AVG", field: "total_amount" }] }, { mapType: "region", regionField: "country" }, "map");
+    expect(sqlNow()).toMatch(/^SELECT country, .*AVG\(.*GROUP BY country LIMIT/);
+    arrive(Object.entries(TOTALS).map(([country, sum]) => ({ country, total_amount_avg: sum / 20 })));
+    expect(problem()).toBeNull();
+  });
+  it("the squares of a heat map are asked for, points are not", () => {
+    const groupBy = ["latitude", "longitude", "order_id"], at = { latitudeField: "latitude", longitudeField: "longitude" };
+    start({ groupBy }, { mapType: "grid", ...at }, "map");
+    expect(sqlNow()).toContain("GROUP BY latitude, longitude LIMIT");
+    arrive(of(["latitude", "longitude"]));
+    expect([isAnswered(), problem()]).toEqual([true, null]);
+    start({ groupBy }, { mapType: "pin", ...at }, "map");
+    expect(sqlNow()).toContain("GROUP BY latitude, longitude, order_id LIMIT");
+  });
+  it("where the groups themselves are what counts, all of them are asked for, and a cut answer is not added up", () => {
+    const large = [{ aggregation: "SUM", field: "total_amount", having: { operator: ">", value: "10" } }] as VisualQuery["summarize"];
+    start({ groupBy: ["country", "order_id"], summarize: large, limit: 30 }, { mapType: "region", regionField: "country" }, "map");
+    expect(sqlNow()).toContain("GROUP BY country, order_id HAVING");
+    arrive(of(["country", "order_id"], 29));
+    expect(problem()).toBeNull();
+    arrive(of(["country", "order_id"], 30));
+    expect(problem()?.says).toBe('Only the first 30 rows are read, so each place would show only a part. Take "order_id" out of Group by to have all of them.');
+    start({ groupBy: ["country", "order_id"], summarize: [], limit: 30 }, { mapType: "region", regionField: "country" }, "map");
+    expect(sqlNow()).withContext("it counts the orders it gets").toContain("country, order_id");
+    start({ groupBy: ["country", "order_id"] }, { mapType: "region", regionField: "country", _auto_type: true }, "map");
+    expect(sqlNow()).withContext("a map only until the data says otherwise").toContain("GROUP BY country, order_id");
+  });
+  it("a heat map of more rows than are read asks a first question by place", async () => {
+    const rows = LINES.map(({ country: _country, state: _state, ...line }) => line);
+    start({ groupBy: [], summarize: [], limit: 60 }, { mapType: "grid", latitudeField: "latitude", longitudeField: "longitude" }, "map");
+    arrive(rows);
+    expect(problem()?.asks).toBe(true);
+    const facts = factsOf(now(), store().queryResults[now().id]!.result)!;
+    expect((await firstQuestion("map", "sample", now().dataSource!.visualQuery!, facts, undefined, "grid")).groupBy).toEqual(["latitude", "longitude"]);
+    arrive(rows.slice(1));
+    expect(problem()).withContext("it has them all").toBeNull();
   });
 });
 

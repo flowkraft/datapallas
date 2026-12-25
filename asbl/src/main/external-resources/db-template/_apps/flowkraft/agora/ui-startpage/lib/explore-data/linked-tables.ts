@@ -48,6 +48,12 @@ export interface Way {
   toAsk: Link[];
 }
 
+/** Those of the links a question goes by whose key nobody promises to be there only once. */
+export const unpromised = (links: readonly Link[], schema: SchemaInfo, rules: LinkRules): Link[] => links.filter((link) => {
+  const table = findTable(schema, { schema: link.tableSchema, name: link.table });
+  return table !== undefined && !isItsKey(table, link.key, rules);
+});
+
 /** How well the name of a table fits what a key stands for: the words it has more, 0 for the very same. -1: it does not. */
 const extraWords = (table: TableSchema, stem: readonly string[]): number => {
   const words = tableWords(table.tableName);

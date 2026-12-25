@@ -342,7 +342,14 @@ export function rowLimitOf(query: VisualQuery, drawsRows = false): number {
   return query.summarize.length > 0 ? 0 : drawsRows || query.from ? ROWS_READ : ROWS_LISTED;
 }
 
+/** The question with only these of its groups; the same one when it has no other. */
+export function withGroups(query: VisualQuery, groups: readonly string[] | null | undefined): VisualQuery {
+  return !groups || query.groupBy.every((group) => groups.includes(group)) ? query : { ...query, groupBy: query.groupBy.filter((group) => groups.includes(group)) };
+}
+
 export interface BuildSqlOptions {
+  /** The only groups of the question that are drawn (`smart-defaults/what-fits.ts`): the database adds up the others. */
+  groups?: readonly string[] | null;
   /** The widget draws each row of a table (`smart-defaults/what-fits.ts`). */
   drawsRows?: boolean;
   /** Optional connection type (from `dbserver.type`) to drive dialect choice.
@@ -374,7 +381,8 @@ export interface BuildSqlOptions {
   slicerFilters?: readonly { column: string; operator: string; value: string }[];
 }
 
-export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): string {
+export function buildSql(asked: VisualQuery, options: BuildSqlOptions = {}): string {
+  const query = withGroups(asked, options.groups);
   // Cube-bound widgets do not generate SQL here — the cube renderer
   // (rb-cube-renderer) drives its own SQL via /api/cubes/{id}/sql.
   if (query.kind === "cube") return "";

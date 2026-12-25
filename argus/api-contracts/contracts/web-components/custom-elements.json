@@ -121,6 +121,14 @@
               "fieldName": "responsive"
             },
             {
+              "name": "row-limit",
+              "fieldName": "rowLimit"
+            },
+            {
+              "name": "rowlimit",
+              "fieldName": "rowLimit"
+            },
+            {
               "name": "test-mode",
               "fieldName": "testMode"
             },
@@ -307,6 +315,14 @@
                 "text": "boolean"
               },
               "default": "true"
+            },
+            {
+              "kind": "field",
+              "name": "rowLimit",
+              "type": {
+                "text": "number"
+              },
+              "default": "0"
             },
             {
               "kind": "field",
@@ -1465,6 +1481,14 @@
               "fieldName": "reportParams"
             },
             {
+              "name": "row-limit",
+              "fieldName": "rowLimit"
+            },
+            {
+              "name": "rowlimit",
+              "fieldName": "rowLimit"
+            },
+            {
               "name": "test-mode",
               "fieldName": "testMode"
             },
@@ -1567,6 +1591,14 @@
                 "text": "Record<string, string>"
               },
               "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "rowLimit",
+              "type": {
+                "text": "number"
+              },
+              "default": "0"
             },
             {
               "kind": "field",
@@ -2995,6 +3027,14 @@
               "fieldName": "reportParams"
             },
             {
+              "name": "row-limit",
+              "fieldName": "rowLimit"
+            },
+            {
+              "name": "rowlimit",
+              "fieldName": "rowLimit"
+            },
+            {
               "name": "test-mode",
               "fieldName": "testMode"
             },
@@ -3092,6 +3132,14 @@
                 "text": "Record<string, string>"
               },
               "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "rowLimit",
+              "type": {
+                "text": "number"
+              },
+              "default": "0"
             },
             {
               "kind": "field",

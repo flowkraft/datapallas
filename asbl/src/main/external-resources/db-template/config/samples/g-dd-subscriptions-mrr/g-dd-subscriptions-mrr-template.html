@@ -182,7 +182,7 @@
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 9 / span 4; grid-row: 5 / span 5; min-height: 400px;">
       <div class="rb-tile-title" id="tileTitle-chart_dd15-chart-churn-reasons" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Churn reasons</div>
-      <rb-chart fill-height report-id="g-dd-subscriptions-mrr" api-base-url="http://localhost:9090/api" component-id="chart_dd15-chart-churn-reasons" drill-fields="cancel_reason"></rb-chart>
+      <rb-chart fill-height report-id="g-dd-subscriptions-mrr" api-base-url="http://localhost:9090/api" component-id="chart_dd15-chart-churn-reasons" row-limit="10000" drill-fields="cancel_reason"></rb-chart>
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 1 / span 6; grid-row: 10 / span 4; min-height: 320px;">
       <div class="rb-tile-title" id="tileTitle-chart_dd15-chart-mrr-by-plan" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">MRR by plan</div>

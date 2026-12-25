@@ -58,6 +58,8 @@
   export let currency: string = '';
   export let decimals: number | string | undefined = undefined;
   export let compact: boolean | string | undefined = undefined;
+  /** The most rows its question reads. With so many there are more, and a slice of several rows would be only a part of itself. */
+  export let rowLimit: number = 0;
 
   // Fill the box it sits in (`fill-height`), as the Canvas draws a chart in its tile: a published
   // dashboard's tile has the height its author gave it, and a chart that kept a shape of its own
@@ -83,7 +85,7 @@
 
   /** The settings the chart came with; what the element says itself stands over them. */
   $: own = (data?.chartConfig ?? { type, options }) as ChartSettings & { clicksFilter?: boolean; warnings?: { message?: string }[] };
-  $: settings = { ...own, type: own.type || type, ...numberSettings({ format, currency, decimals, compact }, own), palette: palette || own.palette };
+  $: settings = { ...own, type: own.type || type, ...numberSettings({ format, currency, decimals, compact }, own), palette: palette || own.palette, rowLimit };
   $: clicks = clicksFilter || own.clicksFilter === true;
   $: clickedField = crossFilterField || own.labelField || '';
   /** Everything a drawing is made of: another one of these is another drawing. */
@@ -333,6 +335,7 @@
       if (hostEl.getAttribute('clicks-filter') === 'true') clicksFilter = true;
       if (hostEl.hasAttribute('fill-height') && hostEl.getAttribute('fill-height') !== 'false') fillHeight = true;
       if (!palette) palette = hostEl.getAttribute('palette') || '';
+      if (!rowLimit) rowLimit = Number(hostEl.getAttribute('row-limit')) || 0;
       if (!crossFilterField) crossFilterField = hostEl.getAttribute('cross-filter-field') || '';
       if (!Object.keys(reportParams).length) {
         const rp = hostEl.getAttribute('report-params');

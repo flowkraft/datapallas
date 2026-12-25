@@ -15,7 +15,7 @@ import {
   selectableFieldsForTables, slicerFieldOf, slicerFilterPlanFor, slicerNarrowingLines, slicerParamValues, tablesReadBy, wrapWithSlicerFilters, type SlicerFilterPlan,
 } from "./slicer-filters";
 import { wrongSumIn } from "./repeated-numbers";
-import { drawsRows } from "./smart-defaults";
+import { drawsRows, groupsDrawn } from "./smart-defaults";
 import { saidValueTwice } from "./smart-defaults/probes";
 import { buildDistinctValuesSql, buildSql, columnKindsOf, extractParamTypes, sqlForDataSource, type BuildSqlOptions } from "./sql-builder";
 import { dialectFor } from "./sql-dialects";
@@ -40,6 +40,7 @@ export function howToWrite(canvas: Canvas, widget: Widget, dataSource = widget.d
     paramTypes: extractParamTypes(canvas.parametersConfig?.parameters),
     today: getDataToday(canvas.connectionId),
     drawsRows: drawsRows(widget.type, widget.displayConfig),
+    groups: groupsDrawn(widget.type, widget.displayConfig, visualQueryOf(dataSource)),
   };
 }
 

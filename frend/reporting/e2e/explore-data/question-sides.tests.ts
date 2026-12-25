@@ -8,7 +8,7 @@ import { scriptOf, sqlOfScript } from "@/lib/explore-data/question-script";
 import {
   askedInClicks, changedByClicks, editorText, hasClicksBefore, runsByItself, sqlOf, tablesOf, toRun, typed, visualSideOf, withText, writtenAs, type VisualSide,
 } from "@/lib/explore-data/question-sides";
-import { changed, columnsFor, datesToSplit, goneFrom, groupColumns, kindsOfType, needsOrder, nextFilter, nextMeasure, nextSort, partOf, readingsOf, stepsOf, stepsUsed, takingFilter, thatFit, withAggregation, withChange, withColumn, withoutGone, withPart, withSecondPart } from "@/lib/explore-data/question-steps";
+import { changed, clickOnName, columnsFor, datesToSplit, goneFrom, groupColumns, kindsOfType, needsOrder, nextFilter, nextMeasure, nextSort, partOf, readingsOf, stepsOf, stepsUsed, takingFilter, thatFit, withAggregation, withChange, withColumn, withGroup, withoutGone, withoutName, withPart, withSecondPart, withSum } from "@/lib/explore-data/question-steps";
 import { withLinkedColumns } from "@/lib/explore-data/linked-columns";
 import { buildSql, columnKindsOf } from "@/lib/explore-data/sql-builder";
 import { chosenColumns } from "@/lib/explore-data/shown-columns";
@@ -265,6 +265,38 @@ describe("STEPS — every click makes a question that can be answered", () => {
     const others = ORDERS.columns.filter((c) => c !== date);
     expect(goneFrom(heat, others)).toEqual(["order_ts"]);
     expect([withoutGone(heat, ["order_ts"]).groupBy, withoutGone(heat, ["order_ts"]).computed]).toEqual([[], []]);
+  });
+  it("a click on a name of the table groups by it or adds its sum, an id is never added up, and a second click takes it out", () => {
+    const table = { ...ORDERS, columns: [...ORDERS.columns, column("customer_id", "BIGINT"), column("subtotal", "DECIMAL"), column("fiscal_year", "INTEGER"), column("transit_days", "INTEGER"), column("latitude", "DOUBLE")] };
+    const of = (name: string) => table.columns.find((c) => c.columnName === name)!, does = (query: VisualQuery) => Object.fromEntries(table.columns.map((c) => [c.columnName, clickOnName(query, c, table).does]));
+    /** The question after a click, as the canvas keeps it. */
+    const clicked = (query: VisualQuery, name: string) => {
+      const { does: what } = clickOnName(query, of(name), table);
+      return withChange(query, what === "group" ? withGroup(query, of(name)) : what === "sum" ? withSum(query, name) : withoutName(query, name), table.columns);
+    };
+    const now = question();
+    expect(does(now)).toEqual({
+      order_id: "group", order_ts: "group", channel: "out", status: "group", total_amount: "out", is_gift: "group", customer_id: "group", subtotal: "sum", fiscal_year: "group", transit_days: "sum", latitude: "group",
+    });
+    expect(["status", "subtotal", "customer_id", "channel", "total_amount"].map((name) => { const { says, isIn } = clickOnName(now, of(name), table); return [says, isIn]; })).toEqual([
+      ["Group by status", false], ["Add the sum of subtotal", false], ["Group by customer_id", false], ["Take channel out of Group by", true], ["Take total_amount out of Summarize", true],
+    ]);
+    expect(clicked(now, "status").groupBy).toEqual(["channel", "status"]);
+    expect(clicked(now, "subtotal").summarize).toEqual([...now.summarize, { aggregation: "SUM", field: "subtotal" }]);
+    expect(clicked(now, "order_ts").groupByBuckets).withContext("a date by month, as in Group by").toEqual({ order_ts: "month" });
+    for (const name of ["status", "subtotal", "order_ts", "customer_id"]) expect(write(clicked(clicked(now, name), name))).withContext(`${name}, twice`).toBe(write(now));
+    // In both steps, and as two parts of a date: one click takes all of it out, and what was sorted by it.
+    const both = question({ groupBy: ["channel", "status"], summarize: [{ aggregation: "COUNT", field: "*" }, { aggregation: "COUNT DISTINCT", field: "status" }, { aggregation: "MAX", field: "status" }], sort: [{ column: "status", direction: "ASC" }] });
+    expect(clickOnName(both, of("status"), table).says).toBe("Take status out of Group by and Summarize");
+    const { groupBy, summarize, sort } = clicked(both, "status");
+    expect({ groupBy, summarize, sort }).toEqual({ groupBy: ["channel"], summarize: [{ aggregation: "COUNT", field: "*" }], sort: [] });
+    const weekdays = question({ groupBy: ["channel", "order_ts"], groupByBuckets: { order_ts: "day-of-week" } }), heat = withChange(weekdays, withSecondPart(weekdays, of("order_ts"), table.columns), table.columns);
+    expect(heat.groupBy).toHaveSize(3);
+    expect([write(clicked(heat, "order_ts")), columnsFor(clicked(heat, "order_ts"), table.columns).length]).withContext("no part stays in the lists").toEqual([write(now), table.columns.length]);
+    // Grouped by the second part alone it is in use as well, and a price grouped in steps is.
+    const hours = withChange(heat, { groupBy: ["channel", "order_hour"], groupByBuckets: { order_hour: "hour-of-day" } }, table.columns), steps = question({ groupBy: ["subtotal"], groupByNumericBuckets: { subtotal: { width: 10 } } });
+    expect([clickOnName(hours, of("order_ts"), table).says, clicked(hours, "order_ts").groupBy] as unknown[]).toEqual(["Take order_ts out of Group by", ["channel"]]);
+    expect([clickOnName(steps, of("subtotal"), table).does, clicked(steps, "subtotal").groupByNumericBuckets]).toEqual(["out", undefined]);
   });
   it("a column of a list is left out and comes back at its place, and the last one stays", () => {
     const all = ["a", "b", "c"];

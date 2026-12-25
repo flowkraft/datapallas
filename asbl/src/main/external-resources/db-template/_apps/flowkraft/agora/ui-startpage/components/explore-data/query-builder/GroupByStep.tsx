@@ -1,12 +1,11 @@
 "use client";
 
-import { useContext, useState } from "react";
+import { useContext } from "react";
 import type { ColumnSchema, TableSchema } from "@/lib/explore-data/types";
-import type { TableRef } from "@/lib/explore-data/table-ref";
 import type { TimeBucket, VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
 import { getConnectionType } from "@/lib/rb-api";
-import { datesToSplit, groupColumns, hasEnoughGroups, isMeasure, partOf, stepFor, withPart, withSecondPart } from "@/lib/explore-data/question-steps";
-import { guessTimeBucket, isTemporal, probeDateRange, probeNumericRange } from "@/lib/explore-data/smart-defaults";
+import { datesToSplit, groupColumns, hasEnoughGroups, isMeasure, partOf, withoutGroup, withoutParts, withPart, withSecondPart } from "@/lib/explore-data/question-steps";
+import { isTemporal } from "@/lib/explore-data/smart-defaults";
 import { ColumnPicker, nameOf } from "./ColumnPicker";
 import { LinkingContext, namesOfLinked } from "./linking";
 import { ShowName } from "./ShowName";
@@ -21,24 +20,26 @@ const PARTS: Option[] = [
   { value: "quarter-of-year", label: "by quarter of the year" }, { value: "hour-of-day", label: "by hour of the day" },
 ];
 
-type Grouping = Pick<VisualQuery, "groupBy" | "groupByBuckets" | "groupByNumericBuckets">;
+const listOf = (names: string[]) => (names.length < 2 ? names.join() : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 interface GroupByStepProps {
   connectionId: string | null;
   type: WidgetType;
   table: TableSchema;
-  source: TableRef;
   /** The columns of the table and the calculated ones. */
   columns: ColumnSchema[];
   query: VisualQuery;
   onChange: (change: Partial<VisualQuery>) => void;
-  /** A better step or part of the date, once the data has said what it spans: worked out from the question as it is by then. */
-  onGuess: (change: (now: VisualQuery) => Partial<VisualQuery> | null) => void;
+  /** One more column (`use-group-click.ts`). */
+  onAdd: (column: ColumnSchema) => void;
+  /** The date whose range the data is asked for. */
+  asked?: string;
+  /** The groups that the widget does not draw. */
+  notDrawn: readonly string[];
 }
 
-export function GroupByStep({ connectionId, type, table, source, columns, query, onChange, onGuess }: GroupByStepProps) {
+export function GroupByStep({ connectionId, type, table, columns, query, onChange, onAdd, asked, notDrawn }: GroupByStepProps) {
   const linking = useContext(LinkingContext), linkedTables = namesOfLinked(linking);
-  const [asked, setAsked] = useState<string>();
   const { groupBy, groupByBuckets = {}, groupByNumericBuckets = {} } = query;
   const own = (name: string) => table.columns.find((c) => c.columnName === name);
   const free = groupColumns(columns.filter((c) => !groupBy.includes(c.columnName)), table, type, groupBy.length);
@@ -51,45 +52,16 @@ export function GroupByStep({ connectionId, type, table, source, columns, query,
   // A date column without a time of the day has no hour. Oracle's DATE has one.
   const hasNoHour = (column: ColumnSchema) => /^date$/i.test(column.typeName) && getConnectionType(connectionId) !== "oracle";
 
-  const add = (column: ColumnSchema) => {
-    const name = column.columnName, isRead = own(name) !== undefined || column.linked !== undefined;
-    if (isAgain(column)) return onChange(withSecondPart(query, column, table.columns));
-    const isDate = isRead && isTemporal(column), place = linking?.placeOf(name) ?? { table: source, column: name };
-    onChange({ groupBy: [...groupBy, name], ...(isDate ? { groupByBuckets: { ...groupByBuckets, [name]: "month" } } : {}) });
-    if (!connectionId || !isRead) return;
-    if (isDate) {
-      // By month until the data says how many years or days there are.
-      setAsked(name);
-      void probeDateRange(connectionId, place.table, place.column).catch(() => null).then((range) => {
-        setAsked((now) => (now === name ? undefined : now));
-        const bucket = range && guessTimeBucket(range.min, range.max);
-        if (bucket && bucket !== "month") {
-          onGuess((now) => (now.groupBy.includes(name) && now.groupByBuckets?.[name] === "month" ? { groupByBuckets: { ...now.groupByBuckets, [name]: bucket } } : null));
-        }
-      });
-    } else if (isMeasure(column, table)) {
-      // Each price for itself is no group: a number with many values goes by steps.
-      void probeNumericRange(connectionId, place.table, place.column).catch(() => null).then((range) => {
-        const width = range && stepFor(range);
-        if (width) {
-          onGuess((now) => (now.groupBy.includes(name) && !now.groupByNumericBuckets?.[name]
-            ? { groupByNumericBuckets: { ...now.groupByNumericBuckets, [name]: { width } } } : null));
-        }
-      });
-    }
-  };
+  const add = (column: ColumnSchema) => (isAgain(column) ? onChange(withSecondPart(query, column, table.columns)) : onAdd(column));
 
   /** The column behind a second part, by the name of that part. */
   const dateOf = (name: string) => { const one = query.computed?.find((c) => c.name === name); return one ? partOf(query, one) : null; };
-  const remove = (name: string) => onChange({
-    groupBy: groupBy.filter((g) => g !== name), ...without({ groupByBuckets, groupByNumericBuckets }, name),
-    ...(dateOf(name) ? { computed: query.computed!.filter((c) => c.name !== name) } : {}),
-  });
+  const remove = (name: string) => onChange(withoutGroup(query, name));
 
   /** The name of what an id means, in its place; the order goes on by it. */
   const showName = (id: string, name: string) => onChange({
     groupBy: groupBy.map((g) => (g === id ? name : g)), sort: query.sort.map((s) => (s.column === id ? { ...s, column: name } : s)),
-    ...without({ groupByBuckets, groupByNumericBuckets }, id),
+    ...withoutParts({ groupByBuckets, groupByNumericBuckets }, id),
   });
 
   return (
@@ -107,20 +79,25 @@ export function GroupByStep({ connectionId, type, table, source, columns, query,
               <List id={`selectTimeBucket-${name}`} label="Which part of the date" isBusy={asked === name} value={groupByBuckets[name] ?? ""} options={LINE.filter(isOffered)} className="max-w-[60%]"
                 others={PARTS.filter((p) => isOffered(p) && (p.value !== "hour-of-day" || !hasNoHour(column)))} othersLabel="One part of the date"
                 onChange={(bucket) => onChange(second ? withPart(query, name, bucket as TimeBucket, table.columns)
-                  : bucket ? { groupByBuckets: { ...groupByBuckets, [name]: bucket as TimeBucket } } : without({ groupByBuckets }, name))} />
+                  : bucket ? { groupByBuckets: { ...groupByBuckets, [name]: bucket as TimeBucket } } : withoutParts({ groupByBuckets }, name))} />
             ) : column && isMeasure(column, table) ? (
               <>
                 <span className="shrink-0 text-[11px] text-base-content/60">in steps of</span>
                 <span className="w-16 shrink-0">
                   <TypedValue id={`inputGroupStep-${name}`} label="In steps of" value={groupByNumericBuckets[name] ? String(groupByNumericBuckets[name].width) : ""} type="number"
                     rules={{ above: { value: 0 } }} placeholder="none"
-                    onChange={(width) => onChange(width ? { groupByNumericBuckets: { ...groupByNumericBuckets, [name]: { width: Number(width) } } } : without({ groupByNumericBuckets }, name))} />
+                    onChange={(width) => onChange(width ? { groupByNumericBuckets: { ...groupByNumericBuckets, [name]: { width: Number(width) } } } : withoutParts({ groupByNumericBuckets }, name))} />
                 </span>
               </>
             ) : null}
           </Row>
         );
       })}
+      {notDrawn.length > 0 && (
+        <p id="groupsNotDrawn" className="text-[11px] text-base-content/60">
+          {listOf(notDrawn.map((name) => { const column = own(dateOf(name) ?? name); return column ? nameOf(column) : name; }))} {notDrawn.length > 1 ? "are" : "is"} not drawn here.
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-1">
         {first.map((c) => (
           <button key={c.columnName} id={`btnGroupBy-${c.columnName}`} type="button" title={`Group by ${nameOf(c)}`} onClick={() => add(c)}
@@ -138,12 +115,4 @@ export function GroupByStep({ connectionId, type, table, source, columns, query,
       </div>
     </Step>
   );
-}
-
-/** The groupings without what they say of a column. */
-function without<G extends Partial<Grouping>>(grouping: G, name: string): G {
-  return Object.fromEntries(Object.entries(grouping).map(([key, map]) => {
-    const { [name]: _, ...rest } = map as Record<string, unknown>;
-    return [key, Object.keys(rest).length > 0 ? rest : undefined];
-  })) as unknown as G;
 }

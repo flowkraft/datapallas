@@ -113,7 +113,7 @@ export function buildChart(settings: ChartSettings, given: ChartGiven, host: Cha
   applyBubbleRoom(config);
   applyColors(config, type, host);
   applyLegend(config, host);
-  return { config, note: drawn.note, problem: isSlices(type) ? noWhole(drawn, config) : undefined };
+  return { config, note: drawn.note, problem: drawn.problem ?? (isSlices(type) ? noWhole(drawn, config) : undefined) };
 }
 
 /** What is written on the drawing when nobody said: a pie is read by its shares, a funnel has no axis to read a number from, and a

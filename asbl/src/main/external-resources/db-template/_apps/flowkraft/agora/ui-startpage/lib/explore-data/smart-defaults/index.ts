@@ -71,6 +71,7 @@ export {
 } from "./auto-pick";
 
 export {
+  addsUpIn,
   bestChart,
   bestType,
   CHART_KINDS,
@@ -83,6 +84,7 @@ export {
   endsOf,
   flowNumbers,
   groupable,
+  groupsDrawn,
   isPinned,
   isPlace,
   MAX_COLORS,

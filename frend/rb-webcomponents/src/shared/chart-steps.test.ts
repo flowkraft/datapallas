@@ -91,6 +91,17 @@ describe('a pie', () => {
     assert.deepEqual([data.labels, data.datasets[0].data], [['a', 'b', 'c'], [3, 5, null]]);
   });
 
+  test('adds up only what adds up, and only when all of it is there', () => {
+    const rows = [{ step: 'a', revenue: 1, avg_price: 4 }, { step: 'b', revenue: 5, avg_price: 4 }, { step: 'a', revenue: 2, avg_price: 8 }];
+    const average = pie(rows, { datasets: [{ field: 'avg_price' }] });
+    assert.deepEqual([average.problem, average.config.data.labels], ['Several rows have the same Step, and their Avg price does not add up.', []]);
+    assert.equal(pie(rows.slice(1), { datasets: [{ field: 'avg_price' }] }).problem, undefined);
+    assert.equal(pie(rows, { rowLimit: 3 }).problem, 'Only the first 3 rows are read, so each slice would show only a part.');
+    assert.equal(build({ type: 'funnel', rowLimit: 3 }, rows).problem, 'Only the first 3 rows are read, so each step would show only a part.');
+    assert.equal(pie(rows, { rowLimit: 4 }).problem, undefined);
+    assert.equal(pie(rows.slice(1), { rowLimit: 2 }).problem, undefined, 'one row for each slice: each is whole');
+  });
+
   test('is a whole: the slices that are too many are one, in grey', () => {
     const { data } = pie(steps(5, 4, 3, 2), { topN: 2 }).config;
     assert.deepEqual([data.labels, data.datasets[0].data], [['a', 'b', 'Other (2)'], [5, 4, 5]]);

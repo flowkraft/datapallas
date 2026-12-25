@@ -58,6 +58,14 @@ export function repeatedIn(one: ComputedColumn, linked: ReadonlySet<string>, col
   return !repeated ? undefined : own ? "part" : "all";
 }
 
+/** The columns of a list of rows, as the question names them, that hold such a number: whoever adds them up counts it again on each row. A
+ *  question that groups or sums has none left. */
+export function repeatedNumbersOf(query: Pick<VisualQuery, "linked" | "computed" | "groupBy" | "summarize"> | undefined): string[] {
+  if (!query?.linked?.length || query.groupBy.length > 0 || query.summarize.length > 0) return [];
+  const linked = new Set(query.linked.map((one) => one.name));
+  return [...linked, ...computedColumnsOf(query.computed).filter((c) => repeatedIn(c, linked)).map((c) => c.name)];
+}
+
 /** The aggregations that a number repeated on several rows makes wrong. What a column of the row itself takes part in has an average of its own. */
 export const isWrongOf = (aggregation: string, repeated: Repeated | undefined): boolean =>
   repeated !== undefined && (repeated === "all" ? ["SUM", "AVG", "MEDIAN"] : ["SUM"]).includes(aggregation.toUpperCase());

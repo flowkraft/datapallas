@@ -8,24 +8,25 @@
 //
 // Pure: no React, no store. The same data and the same picks always give the same settings, so selecting another type and
 // coming back, undo and a page reload all end where they should.
-import type { WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
+import type { VisualQuery, WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
 import type { ColumnSchema } from "./types";
 import type { WidgetFacts } from "./widget-data";
 import {
-  bestChart, type ChartKind, colorColumns, datesOf, endsOf, flowEnds, flowNumbers, isCountry, isIdColumn, isLatitude, isLongitude, isPinned, isPlace, isState,
+  addsUpIn, bestChart, type ChartKind, colorColumns, datesOf, endsOf, flowEnds, flowNumbers, isCountry, isIdColumn, isLatitude, isLongitude, isPinned, isPlace, isState,
   misfitOf, namesOfBoxes, needsQuestion, placeNumbers, whatItLacks, whatNumberLacks, type Misfit,
 } from "./smart-defaults";
 import {
   actualNumbers, axisEndOf, axisTitleOf, canSort, canStack, type ChartMap, type ChartSeries, endsOfNumbers, hasParts, innerTitleOf, inTitle, isInOrder, isNamed, isPie, isPoints,
-  numbersOf, onAnotherScale, optionAt, rightOf, saidAbout, seriesOf, stackingOf, titleOfChart, titleOfNumbers, withAxisEnd, withAxisTitle, withColumns, withKey, withoutSaid, withRight, withSeries,
+  numbersOf, onAnotherScale, optionAt, rightOf, saidAbout, seriesOf, stackingOf, titleOfChart, splitOf, titleOfNumbers, withAxisEnd, withAxisTitle, withColumns, withKey, withoutSaid, withRight, withSeries,
   withSeriesKey, withType, xOf,
 } from "./chart-settings";
 import { cellFormatOf, formatOfCells, hasTotal, type CellFormat } from "./cell-format";
+import { columnShownAs } from "./sql-builder";
 import { inText, titleOfColumn, type ColumnSettingsMap } from "./column-settings";
 import { listsOf, pivotOf, withPivotKey, type PivotDslOptions } from "./dsl-sync/pivot-mapping";
 import { gaugeEnds, type GaugeBand } from "./gauge-scale";
 import {
-  addsUp, currencyOfName, type DashboardNumbers, formatOfColumn, kindOfName, namesBadNews, namesGoal, namesLimit, NUMBER_FORMATS, type NumberFormat, numberIn,
+  currencyOfName, type DashboardNumbers, formatOfColumn, kindOfName, namesBadNews, namesGoal, namesLimit, NUMBER_FORMATS, type NumberFormat, numberIn,
 } from "./number-format";
 import { type MapRegion, regionsOf } from "./places";
 import { keptLayout, pivotProblem, repairedLayout, suggestedOrder, type PivotProblem } from "./pivot-layout";
@@ -112,7 +113,7 @@ class ColumnPicker {
   private readonly before: Set<string> | null;
 
   constructor(facts: WidgetFacts, before: ColumnSchema[] | null) {
-    this.names = new Set(facts.columns.map((c) => c.columnName));
+    this.names = new Set([...facts.columns.map((c) => c.columnName), ...facts.groups]);
     this.before = before ? new Set(before.map((c) => c.columnName)) : null;
   }
 
@@ -445,6 +446,7 @@ export function openMoney(config: Settings, facts: WidgetFacts): string[] {
 export function columnsWithTotal(config: Settings, facts: WidgetFacts): string[] {
   const said = (config.columnSettings as ColumnSettingsMap | undefined) ?? {};
   return namesOf(facts.numbers).filter((name) => {
+    if (facts.repeated.has(name)) return false;
     const { total } = said[name] ?? {};
     return total !== undefined ? total !== "none" : hasTotal(name, cellFormatOf(name, facts.rows.map((r) => r[name]), said[name]));
   });
@@ -469,7 +471,14 @@ function suggest(config: Settings, dsl: Dsl, part: "dslFormat" | "dslCurrency", 
 const settleTable: Settle = (config, facts) => {
   settleTitle(config, facts, titleOfRows(config, facts));
   if (!isTableDsl(dslOf(config))) config.dslConfig = { options: { layout: "fitColumns", autoColumns: true } };
+  if (dslOf(config).totals === true) settleTotals(config, facts);
 };
+
+/** Which numbers several rows share only the question knows: `<rb-tabulator>` goes by the name of a column, and is told that these have no total. */
+function settleTotals(config: Settings, facts: WidgetFacts): void {
+  const said = (config.columnSettings as ColumnSettingsMap | undefined) ?? {}, shared = namesOf(facts.numbers).filter((name) => facts.repeated.has(name));
+  if (shared.length > 0) config.columnSettings = { ...said, ...Object.fromEntries(shared.map((name) => [name, { ...said[name], total: "none" }])) };
+}
 
 /** More bars than this nobody reads: the first ones of their order are drawn, and the chart says of how many. */
 export const TOP_N = 20;
@@ -635,7 +644,7 @@ function settleLook(config: Settings, facts: WidgetFacts, chart: ChartMap): void
 
   // The parts of one number add up to something. Two numbers seldom do (revenue and cost), averages never, and what is below zero
   // stands on nothing.
-  const isWhole = numbers.every(addsUp) && (endsOfNumbers(facts, numbers)?.min ?? 0) >= 0;
+  const isWhole = numbers.every((name) => addsUpIn(facts, name)) && (endsOfNumbers(facts, numbers)?.min ?? 0) >= 0;
   const stacked = !canStack(type) ? undefined : type === "area" ? (isSeveral || (isSplit && !isWhole) ? false : undefined) : isSplit && isWhole ? true : undefined;
   settle("chartStacked", stacked, (on) => withKey(map, "stacked", on));
 
@@ -916,11 +925,31 @@ export function columnsNotInData(type: WidgetType, config: Settings, columns: Co
   return Array.from(new Set(picked.filter((n) => !names.has(n))));
 }
 
+/** The names a type draws by; undefined for one that shows every column of the data. */
+function namesDrawn(type: WidgetType, config: Settings): unknown[] | undefined {
+  switch (type) {
+    case "chart": { const map = chartOf(config); return hasParts(map.type) ? [xOf(map)] : isNamed(map.type) ? [xOf(map), splitOf(map)] : undefined; }
+    case "map": return config.mapType === "region" ? [config.regionField] : config.mapType === "grid" ? [config.latitudeField, config.longitudeField] : undefined;
+    case "sankey": return [config.sourceField, config.targetField];
+    case "trend": return [config.dateField];
+    default: return undefined;
+  }
+}
+/** The groups of a question that stand nowhere in what the widget draws: whoever put them there would look for them. */
+export function groupsNotDrawn(type: WidgetType, config: Settings, query: VisualQuery): string[] {
+  const drawn = query.kind === "cube" ? undefined : namesDrawn(type, config);
+  const isDrawn = (group: string) => drawn!.includes(columnShownAs(query, group));
+  // Nothing of it is drawn: that is a widget which waits for its data, or one that says what it lacks.
+  return drawn && query.groupBy.some(isDrawn) ? query.groupBy.filter((group) => !isDrawn(group)) : [];
+}
+
 /** Why a widget draws nothing, in words for the person who builds it. */
 export interface Problem {
   says: string;
   /** What shows this data instead, when it is the data that does not fit and no setting would help. */
   instead?: Misfit["instead"];
+  or?: Misfit["or"];
+  leavesOut?: Misfit["leavesOut"];
   /** True while the widget lists the rows of a table and is to show an answer: it offers to ask a first question. */
   asks?: true;
   /** The settings that would draw it, and what to call the step to them: "Put “Status” in the rows". */
@@ -935,7 +964,7 @@ export function problemOf(type: WidgetType, config: Settings, facts: WidgetFacts
   const misfit = misfitOf(type, config, facts);
   if (misfit) return misfit;
   if (needsQuestion(type, config, facts)) return { says: "The rows of the table are not summarized yet.", asks: true };
-  const gone = columnsNotInData(type, config, facts.columns);
+  const gone = columnsNotInData(type, config, facts.columns).filter((name) => !facts.groups.includes(name));
   if (gone.length > 0) {
     const list = gone.map((n) => `"${n}"`).join(" and ");
     return { says: `${list} ${gone.length === 1 ? "is" : "are"} not in the data any more. Pick another column in the panel on the right.` };
@@ -995,5 +1024,5 @@ export function hasSettings(type: WidgetType, config: Settings, facts: WidgetFac
   const problem = problemOf(type, config, facts);
   // A map of countries that waits for a question can still be one of points.
   if (problem?.asks) return type === "map" && isPinned(facts);
-  return type === "chart" ? !problem?.instead : whatItLacks(type, facts) === null;
+  return type === "chart" ? !problem?.instead || problem.leavesOut !== undefined : whatItLacks(type, facts) === null;
 }

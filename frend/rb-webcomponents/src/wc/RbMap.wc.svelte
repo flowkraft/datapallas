@@ -68,6 +68,7 @@
 <script lang="ts">
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from "svelte";
   import { cellFormatOf, writeCellText } from '../shared/cell-format';
+  import { firstRows, isCut } from '../shared/first-rows';
   import { PALETTES, paletteOf } from '../shared/chart-colors';
   import { nameForReader } from '../shared/column-titles';
   import { findLatitudeColumn, findLongitudeColumn, isStateColumnName } from "../shared/map-column-names";
@@ -79,7 +80,7 @@
   import { reportQuery } from '../shared/report-query';
   import { CROSS_FILTER_EVENT } from '../shared/slicer-selections';
   import {
-    cellsOf, frameOf, noteOfPoints, noteOfUnknown, placeOfOutline, placesOf, pointsOf, radiusOf, shadesFor, withInsets,
+    cellsOf, frameOf, noteOfAverages, noteOfPoints, noteOfUnknown, onlySome, placeOfOutline, placesOf, pointsOf, radiusOf, shadesFor, withInsets,
     type Bounds, type Shades,
   } from './services/map-data';
 
@@ -97,6 +98,8 @@
 
   /** A click on a country, a state or a point selects its value for the whole dashboard, the way a slicer pick does. */
   export let clicksFilter: boolean = false;
+  /** The most rows its question reads. With so many there are more, and the total of a place would be only a part of it. */
+  export let rowLimit: number = 0;
 
   export let data: Record<string, any>[] = [];
   export let options: {
@@ -156,7 +159,7 @@
 
   $: clicks = clicksFilter || options?.clicksFilter === true;
   /** Everything a drawing is made of: another one of these is another drawing. */
-  $: wanted = { data, options, dashboard };
+  $: wanted = { data, options, rowLimit, dashboard };
 
   let L: any = null;
   let map: any = null;
@@ -349,10 +352,15 @@
   const labelOf = ({ field }: Columns) => options.label || (field ? nameForReader(field) : "Rows");
   const written = (value: number | null) => (value === null ? "No data" : writeNumber(value, how));
 
+  const noteOf = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(". ");
+  const cutNote = (rows: Row[]) => (isCut(rows.length, rowLimit) ? firstRows(rows.length) : undefined);
+
   function drawRegions(rows: Row[], columns: Columns, region: MapRegion, outlines: Outline[]) {
     everything = frameOf(outlines);
     const { places, unknown } = placesOf(rows, region, columns.place, columns.field);
-    note = noteOfUnknown(places, unknown, columns.field, how) ?? "";
+    problem = onlySome(rows.length, rowLimit, places.size + unknown.size) ?? "";
+    if (problem) return;
+    note = noteOf(cutNote(rows), noteOfUnknown(places, unknown, columns.field, how), noteOfAverages(places.values(), columns.field));
     if (rows.length > 0 && places.size === 0) problem = `None of these is ${region === "us_states" ? "a US state" : "a country"} the map knows.`;
     const shades = shadesFor([...places.values()].map((p) => p.value), color(), options.colorScale);
     legendOf(columns, shades);
@@ -388,7 +396,9 @@
     everything = null;
     if (!columns.latitude || !columns.longitude) { problem = "A map of points needs a latitude and a longitude."; return; }
     const { points, without } = pointsOf(rows, columns.latitude, columns.longitude, columns.field);
-    note = noteOfPoints(without, rows.length) ?? "";
+    problem = (asCells && onlySome(rows.length, rowLimit, 0)) || "";
+    if (problem) return;
+    note = noteOf(cutNote(rows), noteOfPoints(without, rows.length));
     if (points.length === 0) return;
     const numbers = points.map((p) => p.value).filter((v): v is number => v !== null);
     const drawn = color();
@@ -475,6 +485,7 @@
       if (!reportId) reportId = hostEl.getAttribute("report-id") || "";
       if (!apiBaseUrl) apiBaseUrl = hostEl.getAttribute("api-base-url") || "";
       if (!embedToken) embedToken = hostEl.getAttribute('embed-token') || '';
+      if (!rowLimit) rowLimit = Number(hostEl.getAttribute('row-limit')) || 0;
       if (!componentId) componentId = hostEl.getAttribute("component-id") || "";
       if (!Object.keys(reportParams).length) {
         const rp = hostEl.getAttribute('report-params');

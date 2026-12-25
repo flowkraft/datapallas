@@ -71,6 +71,53 @@ def check_state(state):
         return "two widgets have the same id"
     if not isinstance((state.get("parametersConfig") or {}).get("parameters", []), list):
         return "state.parametersConfig.parameters must be a list"
+    for widget in widgets:
+        problem = check_linked((widget.get("dataSource") or {}).get("visualQuery") or {})
+        if problem:
+            return f"widget {widget['id']}: {problem}"
+    return None
+
+
+def is_text(value):
+    return isinstance(value, str) and value.strip() != ""
+
+
+def check_way(way):
+    """What is wrong with the way from a question's table to a linked one: a list of steps, each {from, table, key}."""
+    if not isinstance(way, list) or not way:
+        return "it needs its way: the tables from the question's own to the one that has the column, each {from, table, key}"
+    for step in way:
+        if not isinstance(step, dict) or not is_text(step.get("table")):
+            return "each step of its way needs the table it leads to"
+        pair = (step.get("from"), step.get("key"))
+        if not all(isinstance(names, list) and names and all(is_text(n) for n in names) for names in pair) or len(pair[0]) != len(pair[1]):
+            return f"the step to {step['table']} needs from and key: two lists of columns, as many in one as in the other"
+    return None
+
+
+def check_linked(query):
+    """What is wrong with the columns of linked tables in a question of the Data tab (LinkedColumn in the canvas's own
+    source, lib/explore-data/linked-columns.ts)."""
+    linked = query.get("linked")
+    if linked is None:
+        return None
+    if not isinstance(linked, list):
+        return "visualQuery.linked must be a list"
+    tables = {}
+    for one in linked:
+        if not isinstance(one, dict) or not is_text(one.get("name")) or not is_text(one.get("column")):
+            return "each linked column needs a name (what the question calls it) and a column (what its own table calls it)"
+        problem = check_way(one.get("way"))
+        if problem:
+            return f"the linked column {one['name']}: {problem}"
+        if one["name"] in tables:
+            return f"two linked columns are called {one['name']}"
+        tables[one["name"]] = one["way"][-1]["table"]
+    for calculated in query.get("summarize") or []:
+        function, field = str(calculated.get("aggregation") or "").upper(), calculated.get("field")
+        if function in ("SUM", "AVG", "MEDIAN") and field in tables:
+            return (f"{function} of {field} would be wrong: several rows of {query.get('table')} share one row of {tables[field]}, "
+                    f"and each would count it again. Ask {tables[field]} for it, or take MAX or MIN")
     return None
 
 

@@ -243,6 +243,35 @@ class ScriptAssemblerTest {
         assertEquals(2, run(script, Map.of(), List.of()).size());
     }
 
+    /** As the Canvas saves bars by product and status, two columns of tables linked to the lines, with a filter and a slicer on them. */
+    @Test
+    @DisplayName("Run: columns of linked tables are read in the published dashboard as on the canvas, also for the rows behind a click")
+    void runColumnsOfLinkedTables() throws Exception {
+        String joined = "FROM \"lines\"\n"
+            + "LEFT JOIN \"shop\".\"orders\" \"order\" ON \"lines\".\"order_id\" = \"order\".\"order_id\"\n"
+            + "LEFT JOIN \"shop\".\"products\" \"product\" ON \"lines\".\"product_id\" = \"product\".\"product_id\"\n"
+            + "WHERE \"product\".\"category\" = %s\n";
+        String bars = "SELECT \"product\".\"name\" AS \"product_name\", SUM(\"lines\".\"qty\") AS \"qty_sum\"\n" + joined;
+        String rows = "SELECT \"lines\".\"line_no\" AS \"line_no\", \"lines\".\"qty\" AS \"qty\"\n" + joined;
+        String grouped = "GROUP BY \"product\".\"name\"\nLIMIT 10000";
+        Map<String, Object> ds = new LinkedHashMap<>();
+        ds.put("mode", "visual");
+        ds.put("generatedSql", bars.formatted("${category}") + grouped);
+        ds.put("slicerSql", bars.formatted("${category}") + "  AND \"order\".\"status\" IN (${__slicer_order_status})\n" + grouped);
+        ds.put("rowsSql", rows.formatted("${category}") + "  AND \"product\".\"name\" = ${__drill_product_name}\nLIMIT 500");
+        ds.put("rowsFields", List.of("product_name"));
+        String script = ScriptAssembler.assemble(List.of(widget("w-a", ds)), declare("category")).text();
+
+        String ofBars = bars.formatted("?") + "AND \"order\".\"status\" IN (?, ?)\n" + grouped;
+        assertEquals(List.of(List.of(ofBars, List.of("Toys", "paid", "late"))),
+            run(script, Map.of("category", "Toys", "__slicer_order_status", "paid,late"), declare("category"), "tabulator_a"));
+        assertEquals(List.of(List.of(rows.formatted("?") + "  AND \"product\".\"name\" = ?\nLIMIT 500", List.of("Toys", "Kite"))),
+            run(script, Map.of("category", "Toys", "__drill_product_name", "Kite"), declare("category"), "tabulator_a__rows"));
+        // Nothing filtered and nothing picked: the joins stay, the lines with the conditions do not.
+        assertEquals(List.of(Arrays.asList(bars.replace("\"product\".\"category\" = %s", "1=1") + "  AND 1=1\n" + grouped, null)),
+            run(script, Map.of(), declare("category"), "tabulator_a"));
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private static Map<String, Object> widget(String id, Map<String, Object> dataSource) {

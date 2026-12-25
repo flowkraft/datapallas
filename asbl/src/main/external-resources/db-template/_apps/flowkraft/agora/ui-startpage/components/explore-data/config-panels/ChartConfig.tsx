@@ -9,8 +9,8 @@ import {
 } from "@/lib/explore-data/chart-settings";
 import type { ColumnSettingsMap } from "@/lib/explore-data/column-settings";
 import { titleOfColumn } from "@/lib/explore-data/column-settings";
-import { addsUp, formatOfColumn, type NumberFormat } from "@/lib/explore-data/number-format";
-import { colorColumns, datesOf, namesOfBoxes, whatChartLacks, whatNumberLacks, type ChartKind } from "@/lib/explore-data/smart-defaults";
+import { formatOfColumn, type NumberFormat } from "@/lib/explore-data/number-format";
+import { addsUpIn, colorColumns, datesOf, misfitOf, namesOfBoxes, whatChartLacks, whatNumberLacks, type ChartKind } from "@/lib/explore-data/smart-defaults";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 import { bestChartFor, hasSettings, isPickedFromData, pickedAgain, TOP_N, withNone } from "@/lib/explore-data/widget-settings";
 import { CHART_ICONS } from "./chart-icons";
@@ -114,7 +114,9 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
   const writeNone = (part: string, next: ChartMap) => onChange(withNone({ ...config, dslConfig: next }, part));
 
   const type = map.type ?? "bar";
-  const best = bestChartFor(config, facts);
+  // No kind is the best one for a name that none of them has a place for.
+  const suggested = bestChartFor(config, facts);
+  const best = misfitOf("chart", { ...config, dslConfig: withType(map, suggested) }, facts)?.leavesOut ? undefined : suggested;
   const choices = CHART_TYPES.map(({ type: value, label }) => ({ value, label, Icon: CHART_ICONS[value], needs: whatChartLacks(value, facts) ?? undefined, best: value === best }));
   const grid = <ChoiceGrid id="btnChartType" label="Chart type" value={type} choices={choices} columns={6} onPick={(next) => write(withType(map, next as ChartKind))} />;
   const title = <TitleSetting config={config} onChange={onChange} />;
@@ -148,7 +150,7 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
   const ends = endsOfNumbers(facts, numbers);
   const isBelowZero = (ends?.min ?? 0) < 0;
   const [stacking, right] = [stackingOf(map), rightOf(map)];
-  const hasStack = canStack(type) && (split !== undefined || isSeveral) && (stacking !== "off" || (right.length === 0 && !isBelowZero && numbers.every(addsUp)));
+  const hasStack = canStack(type) && (split !== undefined || isSeveral) && (stacking !== "off" || (right.length === 0 && !isBelowZero && numbers.every((name) => addsUpIn(facts, name))));
   const isApart = isNamed(type) && isSeveral && (right.length > 0 || !(canStack(type) && stacking !== "off"));
 
   const [axes, second] = [axesOf(type), secondAxisOf(type)];
@@ -257,7 +259,7 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
           <ListSetting id="selectChartOrder" label="Order" value={map.sort ?? ""} options={orders}
             onChange={(v) => { const next = withKey(map, "sort", (v || undefined) as ChartSort | undefined); if (v) write(next); else writeNone("chartSort", next); }} />
         )}
-        {hasOrder && isNamed(type) && (map.others === true || (isCut && numbers.every(addsUp))) && (
+        {hasOrder && isNamed(type) && (map.others === true || (isCut && numbers.every((name) => addsUpIn(facts, name)))) && (
           <SwitchSetting id="chkChartOthers" label="Add up the rest as Other" value={map.others === true} onChange={(on) => write(withKey(map, "others", on || undefined))} />
         )}
         {hasPoints && facts.dims.length > 0 && onChart("names")}

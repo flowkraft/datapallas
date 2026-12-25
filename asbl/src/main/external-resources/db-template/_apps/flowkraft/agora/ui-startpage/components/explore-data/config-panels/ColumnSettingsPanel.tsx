@@ -79,6 +79,9 @@ export function ColumnSettingsPanel({ type, field, config, facts, query, onChang
 
   const writing: Numbers = { name: "Column", how: own, numbers: values, automatic, others, onChange: set };
 
+  // Nobody adds up a number that several rows share, so there is nothing to choose or to reset (`settleTotals`).
+  const isShared = facts.repeated.has(field), isSaid = Object.keys(own).some((key) => !(isShared && key === "total"));
+
   const { highlight } = own;
   const isLimit = highlight?.kind === "above" || highlight?.kind === "below";
   const numbers = isTable && isNumber && isLimit ? (values.map(numberIn) as number[]) : [];
@@ -93,7 +96,7 @@ export function ColumnSettingsPanel({ type, field, config, facts, query, onChang
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" aria-hidden="true" className="h-4 w-4"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg>
         </button>
         <div role="heading" aria-level={2} className="min-w-0 flex-1 truncate text-sm font-semibold text-base-content" title={field}>{own.columnTitle || nameForReader(field)}</div>
-        {Object.keys(own).length > 0 && (
+        {isSaid && (
           <button id="btnResetColumnSettings" type="button" onClick={() => onChange(withColumnSettings(config, field, undefined))} title="As it comes, without a setting of its own"
             className="shrink-0 rounded px-1 text-[11px] text-base-content/60 hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary/60">
             Reset
@@ -128,7 +131,7 @@ export function ColumnSettingsPanel({ type, field, config, facts, query, onChang
             <SwatchesSetting id="btnColumnHighlightColor" label="Color" value={highlight.color ?? (isLimit ? "red" : "blue")} sets={HIGHLIGHT_COLORS}
               onChange={(color) => set({ highlight: { ...highlight, color } })} />
           )}
-          {table.totals && (
+          {table.totals && !isShared && (
             <ButtonsSetting id="btnColumnTotal" label="Total" value={own.total ?? (hasTotal(field, inForce) ? "sum" : "none")} options={TOTALS} onChange={(total) => set({ total })} />
           )}
         </>

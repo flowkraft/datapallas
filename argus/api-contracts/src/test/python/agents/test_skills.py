@@ -219,6 +219,53 @@ class TestTheCanvasesSkillAgainstTheStartedServer:
         )
 
 
+# Columns of linked tables, as a question about order_items has them: the country of the customer, the shipping fee of the order.
+WAY = [{"from": ["order_id"], "table": "orders", "key": ["id"]}, {"from": ["customer_id"], "table": "customers", "key": ["id"]}]
+COUNTRY = {"name": "customer_country", "column": "country", "way": WAY}
+FEE = {"name": "order_shipping_fee", "column": "shipping_fee", "way": WAY[:1]}
+
+
+class TestTheCanvasesSkillAndLinkedColumns:
+    """A column of a linked table in a question of the Data tab: what the script sends, and what it refuses with the reason."""
+
+    def state(self, linked, summarize=()):
+        question = {"table": "order_items", "linked": linked, "filters": [], "groupBy": ["customer_country"],
+                    "summarize": list(summarize), "sort": [], "limit": 100}
+        return {"widgets": [{"id": "w1", "type": "chart", "dataSource": {"mode": "visual", "visualQuery": question}}],
+                "parametersConfig": {"parameters": []}}
+
+    def test_a_linked_column_is_accepted(self):
+        canvases = skill("explore-data-canvases", "canvases")
+        sums = [{"aggregation": "SUM", "field": "quantity"}, {"aggregation": "MAX", "field": "order_shipping_fee"},
+                {"aggregation": "COUNT_DISTINCT", "field": "customer_country"}, {"aggregation": "COUNT", "field": ""}]
+        assert canvases.check_state(self.state([COUNTRY, FEE], sums)) is None
+        own_sql = {"widgets": [{"id": "w1", "type": "chart", "dataSource": {"mode": "sql", "sql": "SELECT 1"}}, {"id": "w2", "type": "divider"}]}
+        assert canvases.check_state(own_sql) is None
+
+    @pytest.mark.parametrize("linked, summarize, reason", [
+        ("customer_country", [], "visualQuery.linked must be a list"),
+        (["customer_country"], [], "each linked column needs a name"),
+        ([{**COUNTRY, "column": " "}], [], "each linked column needs a name"),
+        ([{"name": "customer_country", "column": "country"}], [], "customer_country: it needs its way"),
+        ([{**COUNTRY, "way": []}], [], "customer_country: it needs its way"),
+        ([{**COUNTRY, "way": ["orders"]}], [], "needs the table it leads to"),
+        ([{**COUNTRY, "way": [{**WAY[0], "from": "id", "key": ["id", "line"]}]}], [], "the step to orders needs from and key"),
+        ([{**COUNTRY, "way": [WAY[0], {**WAY[1], "key": []}]}], [], "the step to customers needs from and key"),
+        ([{**COUNTRY, "way": [{**WAY[0], "key": ["id", "line"]}]}], [], "as many in one as in the other"),
+        ([COUNTRY, {**FEE, "name": "customer_country"}], [], "two linked columns are called customer_country"),
+        ([FEE], [{"aggregation": "sum", "field": "order_shipping_fee"}],
+         "SUM of order_shipping_fee would be wrong: several rows of order_items share one row of orders"),
+        ([FEE], [{"aggregation": "AVG", "field": "order_shipping_fee"}], "Ask orders for it, or take MAX or MIN"),
+    ])
+    def test_a_broken_one_is_refused_with_the_reason_and_nothing_is_sent(self, linked, summarize, reason, sent, tmp_path, capsys):
+        canvases = skill("explore-data-canvases", "canvases")
+        (tmp_path / "canvas.json").write_text(json.dumps({"state": self.state(linked, summarize)}))
+        assert canvases.main(["update", "some-canvas", "--from", str(tmp_path / "canvas.json")]) == 2
+        said = capsys.readouterr().err
+        assert said.startswith("Not sent: widget w1: ") and reason in said, said
+        assert sent == []
+
+
 class TestTheAgentToAgentSkillAgainstTheKeyProxy:
     def test_it_sends_a_message_and_asks_how_it_is_going_through_doors_the_key_proxy_has(self, sent, stub, monkeypatch, capsys):
         # given

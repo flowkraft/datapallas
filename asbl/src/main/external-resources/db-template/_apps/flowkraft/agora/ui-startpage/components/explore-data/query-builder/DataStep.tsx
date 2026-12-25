@@ -3,7 +3,7 @@
 import { useContext, useState, type ReactNode } from "react";
 import type { ColumnSchema, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
 import type { CubeInfo } from "@/lib/rb-api";
-import { isMeasure, withColumn } from "@/lib/explore-data/question-steps";
+import { isMeasure, type NameClick, withColumn } from "@/lib/explore-data/question-steps";
 import { refForTable, tableKey } from "@/lib/explore-data/table-ref";
 import { getColumnIcon, getColumnIconLabel } from "@/lib/explore-data/column-icons";
 import { defaultFilter } from "cmdk";
@@ -142,12 +142,14 @@ const NAMES_FIRST = 20;
 
 /**
  * The columns of the table, by name and kind. Where the widget lists rows a name is a button: it takes the column out of the question,
- * and back in; the line above says that these are the rows as they are. Elsewhere the names only tell what there is, for who asks.
+ * and back in; the line above says that these are the rows as they are. Elsewhere the names wait behind their number, and a click on one
+ * does what the steps below do (`clickOf` says what, `onUse` does it). The names of what a script answers can only be read.
  * `joins`: the way to the columns of several tables where this one is linked with none, right under the table in both. `linked`: the columns
- * of linked tables among the chosen ones.
+ * of linked tables that are in use, which stand behind the others.
  */
-export function ColumnNames({ table, chosen, linked = [], onChoose, joins }: {
+export function ColumnNames({ table, chosen, linked = [], onChoose, clickOf, onUse, joins }: {
   table: TableSchema; chosen?: string[]; linked?: ColumnSchema[]; onChoose?: (columns: string[] | undefined) => void; joins?: ReactNode;
+  clickOf?: (column: ColumnSchema) => NameClick; onUse?: (column: ColumnSchema) => void;
 }) {
   const [showsAll, setShowsAll] = useState(false);
   const [isOpen, setOpen] = useState(false);
@@ -177,7 +179,28 @@ export function ColumnNames({ table, chosen, linked = [], onChoose, joins }: {
     );
   };
   const tint = (c: ColumnSchema) => (isMeasure(c, table) ? "text-emerald-600" : "text-blue-600");
+  const NAME = "inline-flex max-w-full items-center gap-1 text-[11px]", BUTTON = `group ${NAME} rounded border px-1.5 py-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-primary/60`;
+  /** One more, of a linked table. */
+  const add = (title: string, isFree: (column: ColumnSchema) => boolean, onPick: (column: ColumnSchema) => void) => (linking?.near.length ?? 0) > 0 && (
+    <ColumnPicker ask="Which column of a linked table?" own={[]} linked={isFree} onPick={onPick}>
+      <button id="btnAddLinkedColumn" type="button" title={title}
+        className="inline-flex max-w-full items-center gap-1 rounded border border-dashed border-base-300 px-1.5 py-0.5 text-[11px] text-base-content/60 hover:border-base-content/40 hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary/60">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" aria-hidden="true" className="h-3 w-3 shrink-0"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
+        <span className="truncate">of {linkedTables || "a linked table"}</span>
+      </button>
+    </ColumnPicker>
+  );
   if (!onChoose) {
+    const name = (c: ColumnSchema) => {
+      const click = clickOf?.(c);
+      if (!click) return <span title={says(c)} className={`${NAME} text-base-content/60`}>{inside(c)}</span>;
+      const color = click.isIn ? "border-current/30 bg-current/5 hover:bg-current/10" : "border-base-300 hover:border-base-content/40";
+      return (
+        <button id={`btnUseColumn-${c.columnName}`} type="button" aria-pressed={click.isIn} title={`${click.says}\n${says(c)}`} onClick={() => onUse?.(c)} className={`${BUTTON} ${color} ${tint(c)}`}>
+          {inside(c, click.isIn ? "out" : "in")}
+        </button>
+      );
+    };
     return (
       <div>
         <p className="flex flex-wrap items-center justify-between gap-x-2 text-[11px] text-base-content/60">
@@ -190,9 +213,11 @@ export function ColumnNames({ table, chosen, linked = [], onChoose, joins }: {
           {linkedTables ? <span id="linkedTables">linked with {linkedTables}</span> : joins}
         </p>
         {isOpen && (
-          <ul id="columnNames" aria-label="Columns of the table" className="mt-1 flex flex-wrap gap-x-2.5 gap-y-1">
-            {shown.map((c) => <li key={c.columnName} title={says(c)} className={`inline-flex max-w-full items-center gap-1 text-[11px] ${tint(c)}`}>{inside(c)}</li>)}
+          <ul id="columnNames" aria-label="Columns of the table" className={`mt-1 flex flex-wrap items-center ${clickOf ? "gap-1" : "gap-x-2.5 gap-y-1"}`}>
+            {shown.map((c) => <li key={c.columnName} className="flex max-w-full">{name(c)}</li>)}
             {more && <li>{more}</li>}
+            {linked.map((c) => <li key={c.columnName} className="flex max-w-full">{name(c)}</li>)}
+            {clickOf && onUse && <li className="flex max-w-full">{add("Use a column of a linked table", (c) => !clickOf(c).isIn, onUse)}</li>}
           </ul>
         )}
       </div>
@@ -203,7 +228,7 @@ export function ColumnNames({ table, chosen, linked = [], onChoose, joins }: {
     <button key={c.columnName} id={`btnColumn-${c.columnName}`} type="button" aria-pressed={isIn(c.columnName)}
       title={`${says(c)}. ${isLast(c.columnName) ? "The last one stays." : `Click to ${isIn(c.columnName) ? "leave it out" : "show it"}.`}`}
       onClick={() => { if (!isLast(c.columnName)) onChoose(withColumn(chosen, all, c.columnName)); }}
-      className={`group inline-flex max-w-full items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-primary/60 ${
+      className={`${BUTTON} ${
         isIn(c.columnName) ? `border-current/30 bg-current/5 hover:bg-current/10 ${tint(c)}` : "border-base-300 text-base-content/40 hover:text-base-content/70"}`}>
       {inside(c, isLast(c.columnName) ? undefined : isIn(c.columnName) ? "out" : "in")}
     </button>
@@ -223,15 +248,7 @@ export function ColumnNames({ table, chosen, linked = [], onChoose, joins }: {
           {shown.map(choice)}
           {more}
           {linked.map(choice)}
-          {(linking?.near.length ?? 0) > 0 && (
-            <ColumnPicker ask="Which column of a linked table?" own={[]} linked={(c) => !isIn(c.columnName)} onPick={(c) => onChoose([...(chosen ?? all), c.columnName])}>
-              <button id="btnAddLinkedColumn" type="button" title="Show a column of a linked table"
-                className="inline-flex max-w-full items-center gap-1 rounded border border-dashed border-base-300 px-1.5 py-0.5 text-[11px] text-base-content/60 hover:border-base-content/40 hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary/60">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" aria-hidden="true" className="h-3 w-3 shrink-0"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-                <span className="truncate">of {linkedTables || "a linked table"}</span>
-              </button>
-            </ColumnPicker>
-          )}
+          {add("Show a column of a linked table", (c) => !isIn(c.columnName), (c) => onChoose([...(chosen ?? all), c.columnName]))}
         </div>
         <ShowName ids={[...table.columns, ...linked].filter((c) => isIn(c.columnName))} there={chosen ?? all} onPick={(id, name) => onChoose((chosen ?? all).map((c) => (c === id ? name : c)))} />
       </div>

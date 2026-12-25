@@ -47,6 +47,17 @@ test('what is below zero is said, what is zero needs no word, and a row without 
   assert.equal(drawn.note, 'Below zero and not drawn: Web → Books (-€300)');
 });
 
+test('a flow is drawn only when it is all of its rows, and when they add up', () => {
+  const twice = rows(['web', 'paid', 5], ['web', 'paid', 7], ['web', 'late', 1]);
+  const asked = (limit: number, field = 'n', list = twice) => { const { problem, note, flows } = flowsOf(list, { ...columns, field }, 10, {}, limit); return [problem, note, flows.length]; };
+  assert.deepEqual(asked(3), ['Only the first 3 rows are read, so each flow would show only a part.', undefined, 0]);
+  assert.deepEqual([asked(4), asked(0)], [[undefined, undefined, 2], [undefined, undefined, 2]]);
+  assert.deepEqual(asked(2, 'n', twice.slice(1)), [undefined, 'The first 2 rows', 2], 'one row for each flow: each is whole');
+  const prices = twice.map((row) => ({ ...row, avg_price: row.n }));
+  assert.deepEqual(asked(0, 'avg_price', prices), ['Several rows have the same A and B, and their Avg price does not add up.', undefined, 0]);
+  assert.deepEqual(asked(0, 'avg_price', prices.slice(1)), [undefined, undefined, 2]);
+});
+
 test('without a number each row counts', () => {
   assert.deepEqual(said(flowsOf(rows(['a', 'b', 1], ['a', 'b', 9]), { ...columns, field: '' }, 10)), ['a>b 2']);
 });

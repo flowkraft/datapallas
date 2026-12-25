@@ -13,11 +13,13 @@ import {
   BOOLEAN_OPS, COLUMN_COMPARISON_OPS, DATE_OPS, NO_VALUE_OPS, NUMBER_OPS, PARAM_BINDABLE_OPS, RELATIVE_DATE_N_OPS, STRING_OPS, type OperatorDef,
 } from "./filter-operators";
 import { wordsOf } from "./number-format";
-import { classifyColumn, isIdColumn, isPlace, nicerBinWidth } from "./smart-defaults";
+import { classifyColumn, isCoordinate, isDatePart, isIdColumn, isPlace, isTemporal, nicerBinWidth } from "./smart-defaults";
 import { aggregateColumnName, columnClassOf, columnKindsOf, isParamRef, paramRefOf, sortableColumns } from "./sql-builder";
 import { computedColumnSchemas, isFormulaColumn, isNumberOperand, sameAs, secondPartOf, type ComputedColumn } from "./computed-columns";
+import { saidOfLinked } from "./link-names";
+import { goneOnTheWay, type Gone } from "./linked-columns";
 import { isWrongOf, repeatedIn } from "./repeated-numbers";
-import type { ColumnSchema, TableSchema } from "./types";
+import type { ColumnSchema, SchemaInfo, TableSchema } from "./types";
 
 export type Filter = VisualQuery["filters"][number];
 export type Measure = VisualQuery["summarize"][number];
@@ -76,7 +78,8 @@ export function columnsFor({ computed }: Pick<VisualQuery, "computed">, table: C
 const named = (columns: ColumnSchema[], name: string) => columns.find((c) => c.columnName === name);
 
 /** True for a number that is a number, and not the number of an order or a customer: nobody adds those up. */
-export const isMeasure = (column: ColumnSchema, table?: TableSchema): boolean => kindOf(column) === "number" && !isIdColumn(column.columnName, table);
+export const isMeasure = (column: ColumnSchema, table?: TableSchema): boolean =>
+  kindOf(column) === "number" && !(column.linked ? isIdColumn(column.linked.column) : isIdColumn(column.columnName, table));
 
 const PARTS = new Set(["sub", "discount", "tax", "taxes", "vat", "fee", "fees", "shipping", "freight"]);
 /** The numbers of a table, the one people mean first: what a row comes to in all, `total_amount`, before the parts it is made of. */
@@ -155,6 +158,48 @@ export function withPart(query: VisualQuery, name: string, bucket: TimeBucket, t
   const next = secondPartOf(sameAs(one)!, bucket, [...table.map((c) => c.columnName), ...computed.filter((c) => c !== one).map((c) => c.name)]);
   const { [name]: _, ...others } = query.groupByBuckets ?? {};
   return { computed: computed.map((c) => (c === one ? next : c)), groupByBuckets: { ...others, [next.name]: bucket } };
+}
+
+/* ---- into Group by and Summarize, and out again ---- */
+
+type Grouping = Pick<VisualQuery, "groupByBuckets" | "groupByNumericBuckets">;
+/** Without what they say of a column. */
+export function withoutParts<G extends Partial<Grouping>>(grouping: G, name: string): G {
+  return Object.fromEntries(Object.entries(grouping).map(([key, map]) => {
+    const { [name]: _, ...rest } = (map ?? {}) as Record<string, unknown>;
+    return [key, Object.keys(rest).length > 0 ? rest : undefined];
+  })) as unknown as G;
+}
+
+/** Grouped by one more column: a date by month, until the data says how many years or days there are. */
+export const withGroup = ({ groupBy, groupByBuckets }: VisualQuery, column: ColumnSchema, isRead = true): Partial<VisualQuery> =>
+  ({ groupBy: [...groupBy, column.columnName], ...(isRead && isTemporal(column) ? { groupByBuckets: { ...groupByBuckets, [column.columnName]: "month" } } : {}) });
+
+/** Grouped by one less. The second part of a date was made for that and goes with it. */
+export function withoutGroup(query: VisualQuery, name: string): Partial<VisualQuery> {
+  const { groupByBuckets, groupByNumericBuckets, computed = [] } = query, isPart = (c: ComputedColumn) => c.name === name && partOf(query, c) !== null;
+  return { groupBy: query.groupBy.filter((g) => g !== name), ...withoutParts({ groupByBuckets, groupByNumericBuckets }, name), ...(computed.some(isPart) ? { computed: computed.filter((c) => !isPart(c)) } : {}) };
+}
+
+/** What a click on a name does while the rows are grouped or summed up. */
+export interface NameClick { isIn: boolean; says: string; does: "group" | "sum" | "largest" | "out" }
+/** A number is summed up; one of a linked table, which several rows share, is not: its largest is a true number. Everything else is grouped by, and so are
+ *  an id, a year and a place on the map: nobody adds those up. A name that is there already, in either step, goes out of both. */
+export function clickOnName(query: VisualQuery, column: ColumnSchema, table: TableSchema): NameClick {
+  const { columnName: name } = column, said = column.linked ? saidOfLinked(column.linked) : name;
+  const isGrouped = query.groupBy.some((g) => isGroupOf(query, g, name)), isSummed = query.summarize.some((m) => m.field === name);
+  if (isGrouped || isSummed) return { isIn: true, does: "out", says: `Take ${said} out of ${[isGrouped && "Group by", isSummed && "Summarize"].filter(Boolean).join(" and ")}` };
+  const isAmount = isMeasure(column, table) && !isDatePart(name, []) && !isCoordinate(column);
+  if (!isAmount) return { isIn: false, does: "group", says: `Group by ${said}` };
+  return column.linked ? { isIn: false, does: "largest", says: `Add the maximum of ${said}` } : { isIn: false, does: "sum", says: `Add the sum of ${said}` };
+}
+const isGroupOf = (query: VisualQuery, group: string, name: string) => group === name || (query.computed ?? []).some((c) => c.name === group && partOf(query, c) === name);
+
+/** The question with this number summed up, and without a column in Group by and in Summarize. */
+export const withSum = ({ summarize }: VisualQuery, name: string, aggregation = "SUM"): Partial<VisualQuery> => ({ summarize: [...summarize, { aggregation, field: name }] });
+export function withoutName(query: VisualQuery, name: string): Partial<VisualQuery> {
+  const left = query.groupBy.filter((g) => isGroupOf(query, g, name)).reduce<Partial<VisualQuery>>((patch, g) => ({ ...patch, ...withoutGroup({ ...query, ...patch }, g) }), {});
+  return { ...left, summarize: query.summarize.filter((m) => m.field !== name) };
 }
 
 /* ---- conditions ---- */
@@ -393,6 +438,11 @@ export function goneFrom(query: VisualQuery, table: ColumnSchema[]): string[] {
   const there = new Set([...table.map((c) => c.columnName), ...(query.computed ?? []).map((c) => c.name)].map((name) => name.toLowerCase()));
   return namesIn(query).filter((name) => !there.has(name.toLowerCase()));
 }
+/** Those of its columns of linked tables that cannot be read any more, each with what is missing. */
+export function goneBehind(query: VisualQuery, own: TableSchema, schema: SchemaInfo): Record<string, Gone> {
+  const names = namesIn(query);
+  return Object.fromEntries((query.linked ?? []).filter(({ name }) => names.includes(name)).flatMap((one) => { const gone = goneOnTheWay(one, own, schema); return gone ? [[one.name, gone]] : []; }));
+}
 
 /** The question with only those columns of linked tables that it still says somewhere. */
 export function withLinkedInUse(query: VisualQuery): VisualQuery {
@@ -403,8 +453,15 @@ export function withLinkedInUse(query: VisualQuery): VisualQuery {
   return used.length === linked.length ? query : used.length > 0 ? { ...rest, linked: used } : rest;
 }
 
-/** What is gone, in words. */
-export function saysGone({ table, columns }: { table: string; columns: string[] }): string {
+/** What is gone, in words. `linked`: behind which of these columns of linked tables what is missing. */
+export function saysGone({ table, columns, linked = {} }: { table: string; columns: string[]; linked?: Record<string, Gone> }): string {
+  const own = columns.filter((name) => !linked[name]), others = new Map<string, Set<string>>();
+  for (const gone of columns.flatMap((name) => linked[name] ?? [])) others.set(gone.table, new Set([...(others.get(gone.table) ?? []), ...gone.columns]));
+  return [
+    ...(own.length > 0 || columns.length === 0 ? [saysOne(table, own)] : []), ...[...others].map(([name, gone]) => saysOne(name, [...gone])),
+  ].join(" ");
+}
+function saysOne(table: string, columns: string[]): string {
   if (columns.length === 0) return `There is no table “${table}” any more.`;
   const names = columns.map((c) => `“${c}”`);
   return `The table “${table}” has no column${names.length > 1 ? "s" : ""} ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]} any more.`;

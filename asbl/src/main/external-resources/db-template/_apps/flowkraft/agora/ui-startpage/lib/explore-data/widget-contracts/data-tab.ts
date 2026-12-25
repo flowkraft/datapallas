@@ -11,7 +11,7 @@ const FROM: Step = [{ id: "btnPickTableOrCube", label: "Table or cube", why: "Wh
 /** What the table holds, by name. All states below but the first read the orders, which have 18, and lists of columns that go on in the tables they
  *  are linked with. */
 const ITS_COLUMNS: Step = [
-  { id: "btnShowColumns", label: "18 columns", why: "What the table holds, for whoever forgot a name. Closed: the lists of the steps have the columns too." },
+  { id: "btnShowColumns", label: "18 columns", why: "What the table holds. A click on a name groups by it or adds its sum, and a second one takes it out. Closed: the lists of the steps have the columns too." },
 ];
 /** The products are linked with no other table. */
 const COLUMNS: Step = [

@@ -466,7 +466,7 @@ public class DashboardFileGenerator {
 
         return switch (type) {
             case "chart" ->
-                String.format("    <div class=\"grid-item rb-chart-tile\" style=\"%s\">\n      <rb-chart fill-height %s%s></rb-chart>\n    </div>", chartStyle, attrs, drillFieldsAttr(w));
+                String.format("    <div class=\"grid-item rb-chart-tile\" style=\"%s\">\n      <rb-chart fill-height %s%s%s></rb-chart>\n    </div>", chartStyle, attrs, rowLimitAttr(w), drillFieldsAttr(w));
             case "tabulator" ->
                 String.format("    <div class=\"grid-item rb-table-tile\" style=\"%s\">\n      <rb-tabulator fill-height %s%s%s></rb-tabulator>\n    </div>", chartStyle, attrs, rowLimitAttr(w), drillFieldsAttr(w));
             case "pivot" ->
@@ -482,9 +482,9 @@ public class DashboardFileGenerator {
                     escapeHtml(title.isEmpty() ? ReaderNames.of(strOr(displayConfig(w), "field", "")) : title), attrs);
             }
             case "map" ->
-                String.format("    <div class=\"grid-item rb-map-tile\" style=\"%s\">\n      <rb-map %s></rb-map>\n    </div>", chartStyle, attrs);
+                String.format("    <div class=\"grid-item rb-map-tile\" style=\"%s\">\n      <rb-map %s%s></rb-map>\n    </div>", chartStyle, attrs, rowLimitAttr(w));
             case "sankey" ->
-                String.format("    <div class=\"grid-item rb-sankey-tile\" style=\"%s\">\n      <rb-sankey %s></rb-sankey>\n    </div>", chartStyle, attrs);
+                String.format("    <div class=\"grid-item rb-sankey-tile\" style=\"%s\">\n      <rb-sankey %s%s></rb-sankey>\n    </div>", chartStyle, attrs, rowLimitAttr(w));
             case "gauge" ->
                 String.format("    <div class=\"grid-item kpi-card\" style=\"%s\">\n      <rb-gauge %s></rb-gauge>\n    </div>", style, attrs);
             case "trend" ->

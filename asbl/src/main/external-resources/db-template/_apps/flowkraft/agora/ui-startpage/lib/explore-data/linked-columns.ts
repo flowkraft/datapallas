@@ -5,8 +5,8 @@
 // a table came to the database meanwhile and a guess would come out differently.
 import { isSame, shortNames, titleOfWay } from "./link-names";
 import { wordsOf } from "./number-format";
-import { quoteIdent, quoteTableRef, type ColumnRef, type SqlDialect } from "./sql-dialects";
-import { asTableRef, findTable } from "./table-ref";
+import { quoteIdent, quoteTableRef, type ColumnRef, type SqlDialect, type TableRef } from "./sql-dialects";
+import { asTableRef, findTable, refForQuery } from "./table-ref";
 import type { ColumnSchema, SchemaInfo, TableSchema } from "./types";
 
 /** One step from a table to another: the columns `from` of the table before are the `key` of the other, pair by pair. */
@@ -57,6 +57,34 @@ export const takenAs = (linked: readonly LinkedColumn[], way: Link[], short: str
 /** A key of two columns is the same one in either order. */
 const wayKey = (way: readonly Link[]): string => JSON.stringify(way.map((l) => [l.tableSchema ?? null, l.table, l.key.map((key, i) => [key, l.from[i]]).sort()]));
 export const isSameWay = (a: readonly Link[], b: readonly Link[]): boolean => wayKey(a) === wayKey(b);
+
+/** Where the values of a column are read. */
+export interface Place { table: TableRef; column: string }
+
+/** The table a column of a question comes from, and its name there: its own, or the last one on the way to it. */
+export function placeOf(query: Parameters<typeof refForQuery>[0] & { linked?: readonly LinkedColumn[] }, name: string): Place {
+  const one = query.linked?.find((l) => l.name === name), last = one?.way[one.way.length - 1];
+  return one && last ? { table: asTableRef(last.table, last.tableSchema), column: one.column } : { table: refForQuery(query), column: name };
+}
+
+/** What the database does not have any more: a table, or columns of one. */
+export interface Gone { table: string; columns: string[] }
+
+/** Why a linked column cannot be read any more: one of the tables on the way to it is gone, a column that links them, or the column itself. */
+export function goneOnTheWay({ column, way }: LinkedColumn, own: TableSchema, schema: SchemaInfo): Gone | null {
+  const goneOf = (table: TableSchema, columns: string[]): Gone | null => {
+    const gone = columns.filter((name) => !table.columns.some((c) => c.columnName.toLowerCase() === name.toLowerCase()));
+    return gone.length > 0 ? { table: table.tableName, columns: gone } : null;
+  };
+  let at = own;
+  for (const link of way) {
+    const next = findTable(schema, asTableRef(link.table, link.tableSchema));
+    const gone = goneOf(at, link.from) ?? (next ? goneOf(next, link.key) : { table: link.table, columns: [] });
+    if (gone) return gone;
+    at = next!;
+  }
+  return goneOf(at, [column]);
+}
 
 /** The columns a question takes from linked tables, described as its own are. One whose table or column is gone from the database is left out,
  *  as a column of its own that is gone. */

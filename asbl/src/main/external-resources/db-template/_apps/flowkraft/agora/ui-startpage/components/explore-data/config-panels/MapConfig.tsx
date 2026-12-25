@@ -37,7 +37,9 @@ export function MapConfig({ config, facts, onChange }: MapConfigProps) {
   const set = (patch: WidgetDisplayConfig) => onChange({ ...config, ...patch });
 
   const isRegion = mapType === "region";
-  const places = facts.dims.filter((c) => isPlace(c) || c.columnName === place);
+  // A place among the groups that this map does not ask for can be the one it is drawn by.
+  const others = facts.groups.filter((name) => !facts.columns.some((c) => c.columnName === name)).map((columnName) => ({ columnName, typeName: "VARCHAR", isNullable: true }));
+  const places = [...facts.dims, ...others].filter((c) => isPlace(c) || c.columnName === place);
   const types = MAP_TYPES.filter(({ value }) => value === mapType || (value === "region" ? facts.columns.some(isPlace) : isPinned(facts)));
 
   const kinds = types.length > 1 && <ButtonsSetting id="btnMapType" label="Show" value={mapType} options={types} onChange={(v) => set({ mapType: v })} />;

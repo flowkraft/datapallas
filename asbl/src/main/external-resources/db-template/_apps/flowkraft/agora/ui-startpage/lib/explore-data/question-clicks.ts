@@ -11,12 +11,13 @@ import { entriesOf } from "./filter-kinds";
 import { isSameReach } from "./filter-reach";
 import { columnOf, following, widgetsToFilter, type Follows } from "./filter-uses";
 import { isProven, whyNot } from "./link-proof";
+import type { Gone } from "./linked-columns";
 import { changedByClicks, tablesInUse, visualSideOf } from "./question-sides";
-import { goneFrom, withChange, withLinkedInUse, withoutGone } from "./question-steps";
+import { goneBehind, goneFrom, withChange, withLinkedInUse, withoutGone } from "./question-steps";
 import { slicerFieldOf } from "./slicer-filters";
 import { buildSql, extractParamTypes } from "./sql-builder";
 import { dialectFor } from "./sql-dialects";
-import { refForQuery, refForTable, tableKey } from "./table-ref";
+import { findTable, refForQuery, refForTable, tableKey } from "./table-ref";
 import type { SchemaInfo, TableSchema } from "./types";
 import { readCubeFile } from "./use-cubes";
 import { visualQueryOf } from "./widget-data";
@@ -49,10 +50,10 @@ export function ask(widgetId: string, change: Change): void {
 export const guess = (widgetId: string, change: Change): void => asDerivedWrite(() => ask(widgetId, change));
 
 /**
- * What the question by clicks names and the database does not have: its table, or only some of its columns. null when all of it is there,
- * or nobody knows what is there.
+ * What the question by clicks names and the database does not have: its table, or only some of its columns, those of linked tables among them
+ * (`linked`: what is missing there). null when all of it is there, or nobody knows what is there.
  */
-export function goneOf(canvas: Pick<CanvasState, "connectionId" | "schema">, widget: Widget): { table: string; columns: string[]; canGo: boolean } | null {
+export function goneOf(canvas: Pick<CanvasState, "connectionId" | "schema">, widget: Widget): { table: string; columns: string[]; canGo: boolean; linked?: Record<string, Gone> } | null {
   const query = visualQueryOf(widget.dataSource);
   if (!query?.table || query.kind === "cube" || query.from || !canvas.schema?.info || canvas.schema.connectionId !== canvas.connectionId) return null;
   const table = tableOf(canvas, widget.dataSource)?.columns;
@@ -60,8 +61,9 @@ export function goneOf(canvas: Pick<CanvasState, "connectionId" | "schema">, wid
   // A slicer lists one column: without it there is nothing left to ask.
   const listed = widget.type === "slicer" ? slicerFieldOf(widget) : "";
   if (listed && !table.some((c) => c.columnName.toLowerCase() === listed.toLowerCase())) return { table: query.table, columns: [listed], canGo: false };
-  const columns = goneFrom(query, table);
-  return columns.length > 0 ? { table: query.table, columns, canGo: true } : null;
+  const own = findTable(canvas.schema.info, refForQuery(query)), linked = query.linked && own ? goneBehind(query, own, canvas.schema.info) : {};
+  const columns = [...new Set([...goneFrom(query, table), ...Object.keys(linked)])];
+  return columns.length > 0 ? { table: query.table, columns, canGo: true, ...(Object.keys(linked).length > 0 ? { linked } : {}) } : null;
 }
 
 /** Takes what the table does not have any more out of the question. */

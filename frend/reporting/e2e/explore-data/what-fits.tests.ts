@@ -8,7 +8,7 @@ import { factsOf, type WidgetFacts } from "@/lib/explore-data/widget-data";
 import {
   bestChart, bestType, CHART_KINDS, DATA_TYPES, drawsRows, misfitOf, namesOfBoxes, needsQuestion, numbersFor, whatChartLacks, whatItLacks,
 } from "@/lib/explore-data/smart-defaults";
-import { hasSettings, pickedAgain, problemOf, settingsForType, settle } from "@/lib/explore-data/widget-settings";
+import { groupsNotDrawn, hasSettings, pickedAgain, problemOf, settingsForType, settle } from "@/lib/explore-data/widget-settings";
 import { answer, asked, bySql, fitting, fittingCharts, opened, rowsFor } from "./helpers/data-of";
 import * as northwind from "./fixtures/northwind.fixture";
 import type { VisualizeAs } from "./fixtures/northwind.fixture";
@@ -297,14 +297,111 @@ describe("WHAT FITS — the data changes under a type a person picked", () => {
     expect(hasSettings("map", regions, DATA.places)).toBe(true);
   });
   it("a picture of a hundred colors tells nothing: it says so and what to do", () => {
-    const facts = sql(...Array.from({ length: 240 }, (_, i) => ({ month: `2026-0${1 + (i % 2)}-01`, product: `Product ${i % 120}`, channel: `Channel ${i % 3}`, revenue: i })));
-    const by = (seriesField: string) => ({ dslConfig: { type: "line", data: { labelField: "month", seriesField, datasets: [{ field: "revenue" }] } } }) as unknown as WidgetDisplayConfig;
+    const facts = sql(...Array.from({ length: 240 }, (_, i) => ({ invoice: `No ${i}`, month: `2026-0${1 + (i % 2)}-01`, product: `Product ${i % 120}`, channel: `Channel ${i % 3}`, revenue: i })));
+    const by = (seriesField: string, labelField = "invoice") => ({ dslConfig: { type: "line", data: { labelField, seriesField, datasets: [{ field: "revenue" }] } } }) as unknown as WidgetDisplayConfig;
     expect(says("chart", facts, by("product"))?.says).toBe('"product" has 120 values, too many colors to tell apart. Pick another column for the colors in the panel on the right.');
     expect(says("chart", facts, by("channel"))).toBeNull();
+    expect(says("chart", facts, by("product", "month"))).withContext("by month every other column would leave some of it out")
+      .toEqual({ says: '"product" has 120 values, too many colors to tell apart.', instead: { type: "tabulator", called: "table" } });
   });
   it("a chart written in code is its author's business", () => {
     const coded = { dslConfig: { type: "bar", data: { labels: ["a"], datasets: [{ label: "x", data: [1] }] } } } as unknown as WidgetDisplayConfig;
     expect(problemOf("chart", coded, total)).toBeNull();
+  });
+});
+
+describe("WHAT FITS — no drawing shows only a part of its numbers without a word", () => {
+  // The lines of the sales, and what a question with these groups answers, added up here by hand.
+  const LINES = rowsFor(SALES, 420, { region: 3, category: 4, channel: 5, country: 6, amount: 90 });
+  const add = (values: unknown[]) => values.reduce<number>((all, v) => all + Number(v), 0);
+  const answered = (groupBy: string[], limit = 1000): WidgetFacts => {
+    const groups = new Map<string, Row[]>();
+    for (const line of LINES) { const key = JSON.stringify(groupBy.map((g) => line[g])); groups.set(key, [...(groups.get(key) ?? []), line]); }
+    const rows = [...groups.values()].map((lines) => ({ ...Object.fromEntries(groupBy.map((g) => [g, lines[0][g]])), amount_sum: add(lines.map((l) => l.amount)) }));
+    return asked(SALES, { groupBy, summarize: sums("amount"), limit }, answer(rows.slice(0, limit)));
+  };
+  const all = add(LINES.map((l) => l.amount));
+  const kind = (type: string) => ({ dslConfig: { type } }) as unknown as WidgetDisplayConfig;
+  const drawnBy = (type: WidgetType, config: WidgetDisplayConfig, facts: WidgetFacts) => { const settled = settle(type, config, facts); return { settled, problem: problemOf(type, settled, facts) }; };
+  /** The numbers as such a chart puts them on the page: one for each name of each color, the last row of it, or, for parts, all of them. */
+  const seen = (config: WidgetDisplayConfig, facts: WidgetFacts, isAdded: boolean) => {
+    const { data } = config.dslConfig as { data: { labelField: string; seriesField?: string; datasets: { field: string }[] } }, marks = new Map<string, unknown[]>();
+    for (const row of facts.rows) {
+      const at = JSON.stringify([row[data.labelField], isAdded || data.seriesField === undefined ? null : row[data.seriesField]]), value = row[data.datasets[0].field];
+      marks.set(at, isAdded ? [...(marks.get(at) ?? []), value] : [value]);
+    }
+    return add([...marks.values()].flat());
+  };
+  const GROUPS = [["region"], ["region", "category"], ["region", "category", "channel"], ["category", "country", "region", "channel"]];
+
+  for (const type of ["bar", "row", "line", "area", "pie", "doughnut", "waterfall", "funnel"]) {
+    it(`a ${type} that is drawn has all of it, and one that would not says so`, () => {
+      const isAdded = !["bar", "row", "line", "area"].includes(type);
+      for (const limit of [1000, 40]) for (const groupBy of GROUPS) {
+        const facts = answered(groupBy, limit), { settled, problem } = drawnBy("chart", kind(type), facts), isAll = seen(settled, facts, isAdded) === all;
+        expect(problem === null).withContext(`${groupBy.join()}, ${limit} rows at most`).toBe(isAll);
+        if (problem) expect([problem.instead?.type, hasSettings("chart", settled, facts)]).toEqual([isAdded ? "tabulator" : "pivot", true]);
+      }
+    });
+  }
+  it("it says which names it has no place for, with a pivot or a table one click away, and both of them show all", () => {
+    const facts = answered(["region", "category", "channel"]), { settled, problem } = drawnBy("chart", kind("bar"), facts);
+    expect((settled.dslConfig as { data: unknown }).data).toEqual(jasmine.objectContaining({ labelField: "region", seriesField: "category" }));
+    expect(problem).toEqual({
+      says: 'A bar chart has no place for "channel": each bar would show only a part.',
+      instead: { type: "pivot", called: "pivot" }, or: { type: "tabulator", called: "table" }, leavesOut: ["channel"],
+    });
+    for (const { type } of [problem!.instead!, problem!.or!]) expect(drawnBy(type, settled, facts).problem).withContext(type).toBeNull();
+    expect(drawnBy("chart", kind("line"), answered(["region", "category", "channel", "country"])).problem?.says)
+      .toBe('A line chart has no place for "channel" and "country": each point would show only a part.');
+  });
+  it("the groups that are not drawn are named where the question is asked", () => {
+    const groupBy = ["region", "category", "channel"], query: VisualQuery = { table: "sales", filters: [], summarize: sums("amount"), groupBy, sort: [], names: { category: "kind" } };
+    const at = (x: string, split?: string, type = "bar") => ({ dslConfig: { type, data: { labelField: x, seriesField: split } } }) as unknown as WidgetDisplayConfig;
+    const said = (type: WidgetType, config: WidgetDisplayConfig, more: Partial<VisualQuery> = {}) => groupsNotDrawn(type, config, { ...query, ...more });
+    expect([said("chart", at("region", "kind")), said("chart", at("kind", undefined, "pie")), said("chart", at("region"))]).toEqual([["channel"], ["region", "channel"], ["category", "channel"]]);
+    expect([said("map", { mapType: "region", regionField: "region" }), said("sankey", { sourceField: "region", targetField: "kind" }), said("trend", { dateField: "channel" })])
+      .toEqual([["category", "channel"], ["channel"], ["region", "category"]]);
+    // What shows every column, and what has nothing to draw yet.
+    for (const [type, config] of [["tabulator", {}], ["pivot", {}], ["map", { mapType: "pin" }], ["chart", { dslConfig: { type: "scatter" } }], ["chart", {}], ["map", {}],
+      ["map", { mapType: "region" }], ["chart", { dslConfig: { type: "bar" } }]] as [WidgetType, WidgetDisplayConfig][]) {
+      expect(said(type, config)).withContext(JSON.stringify([type, config])).toEqual([]);
+    }
+    expect(said("chart", at("region", "kind"), { groupBy: ["region", "category"] })).toEqual([]);
+  });
+  it("two numbers have no color for a second name: each bar would stand there several times", () => {
+    const rows = [["N", "a"], ["N", "b"], ["S", "a"], ["S", "b"], ["W", "a"], ["W", "b"]].map(([region, category], i) => ({ region, category, amount_sum: i, cost_sum: i }));
+    const facts = asked(SALES, { groupBy: ["region", "category"], summarize: sums("amount", "cost") }, answer(rows));
+    const both = { dslConfig: { type: "bar", data: { labelField: "region", datasets: [{ field: "amount_sum" }, { field: "cost_sum" }] } } } as unknown as WidgetDisplayConfig;
+    expect(misfitOf("chart", both, facts)?.leavesOut).toEqual(["category"]);
+    expect(drawnBy("chart", { ...both, _auto_chartY: false }, facts).problem?.leavesOut).toEqual(["category"]);
+  });
+  it("two orders of one name are two bars: an id says no more than that", () => {
+    const people = ["Ann", "Ben", "Ann", "Cem", "Dora", "Eva"].map((region, i) => ({ order_id: i + 1, region, amount_sum: i + 1 }));
+    const byPerson = { dslConfig: { type: "bar", data: { labelField: "region", datasets: [{ field: "amount_sum" }] } } } as unknown as WidgetDisplayConfig;
+    const facts = asked(SALES, { groupBy: ["order_id", "region"], summarize: sums("amount") }, answer(people));
+    expect(misfitOf("chart", byPerson, facts)).toBeNull();
+    const many = asked(SALES, { groupBy: ["order_id", "region"], summarize: sums("amount") }, answer(people.map((p, i) => ({ ...p, region: `R${i % 2}` }))));
+    expect(misfitOf("chart", byPerson, many)?.leavesOut).withContext("the orders of a region are no bars of it").toEqual(["order_id"]);
+  });
+  it("the rows of a person's own SQL: bars as they come, and never one over the other", () => {
+    const lines = sql(...LINES.slice(0, 60).map(({ region, category, amount }) => ({ region, category, amount })));
+    expect(bestType(lines)).withContext("a pivot adds them up").toBe("pivot");
+    expect(bestType(sql(...LINES.slice(0, 60).map(({ region, category, amount }) => ({ region, category, avg_price: amount }))))).toBe("tabulator");
+    expect(drawnBy("chart", kind("bar"), lines).problem?.says)
+      .toBe('A bar chart draws one row for each, and several rows have the same "region" and "category": each bar would show only a part.');
+    expect(drawnBy("chart", kind("bar"), sql(...LINES.slice(0, 60).map(({ region, amount }) => ({ region, amount })))).problem).toBeNull();
+  });
+  it("parts, flows and places are not added up from an answer that stops: it says so, and which name to take out", () => {
+    const says = 'Only the first 40 rows are read, so each slice would show only a part. Take "category" and "channel" out of Group by to have all of them.';
+    expect(drawnBy("chart", kind("pie"), answered(["region", "category", "channel"], 40)).problem).toEqual({ says, instead: { type: "tabulator", called: "table" }, leavesOut: ["category", "channel"] });
+    const flow: WidgetDisplayConfig = { sourceField: "region", targetField: "category" };
+    expect(misfitOf("sankey", flow, answered(["region", "category", "channel"], 40))?.says).toContain("so each flow would show only a part. Take \"channel\" out");
+    expect(misfitOf("sankey", flow, answered(["region", "category", "channel"]))).toBeNull();
+    expect(misfitOf("sankey", flow, answered(["region", "category"], 12))).withContext("each flow has a row of its own").toBeNull();
+    // Nobody can tell how many a filter of the dashboard asks for.
+    const bound = asked(SALES, { groupBy: ["region", "category"], summarize: sums("amount"), limitParam: "howMany" }, answer(answered(["region", "category"]).rows));
+    expect(misfitOf("chart", { dslConfig: { type: "pie", data: { labelField: "region", datasets: [{ field: "amount_sum" }] } } } as unknown as WidgetDisplayConfig, bound)?.leavesOut).toEqual(["category"]);
   });
 });
 

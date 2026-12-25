@@ -7,10 +7,12 @@
 //
 // Pure: no React, no store, no request.
 
-import type { WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
+import type { VisualQuery, WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
 import type { ColumnSchema } from "../types";
-import { actualNumbers, endsOfNumbers, isChange, isInOrder, isPie, onAnotherScale } from "../chart-settings";
+import { actualNumbers, type ChartMap, endsOfNumbers, isChange, isInOrder, isPie, onAnotherScale, splitOf, xOf } from "../chart-settings";
 import { addsUp, namesGoal, namesLimit } from "../number-format";
+import { isCompleteCondition } from "../aggregations";
+import { columnShownAs } from "../sql-builder";
 import type { WidgetFacts } from "../widget-data";
 import { flowEnds, isCoordinate, isCountry, isIdColumn, isLatitude, isLongitude, isState } from "./classification";
 
@@ -35,6 +37,8 @@ export const MAX_COLORS = 50;
 
 /** The parts of one whole add up to it, and so do the rows of one place: an average of averages would be no true number. */
 const PARTS = "sums or counts, not averages";
+/** The shipping fee of an order, on each of its lines: added up it counts once per line. */
+const OWN = "a number that each row has for itself";
 
 /** A box of fewer numbers is made of single ones: its quarters say nothing. */
 const LEAST_IN_A_BOX = 5;
@@ -44,6 +48,15 @@ const LEAST_IN_A_BOX = 5;
 /** True while a widget lists the rows of a table and asks nothing of them yet. */
 const isRaw = (f: WidgetFacts) => f.isAggregated === false;
 const count = (f: WidgetFacts, column: string) => f.cardinality[column] ?? 0;
+const DIFFERENT = new WeakMap<object, Record<string, number>>();
+/** How many different values these columns have together, as a drawing tells them apart. */
+function different(f: WidgetFacts, columns: string[]): number {
+  let counted = DIFFERENT.get(f.rows);
+  if (!counted) DIFFERENT.set(f.rows, (counted = {}));
+  return (counted[JSON.stringify(columns)] ??= new Set(f.rows.map((row) => columns.map((c) => String(row[c] ?? "").trim()).join("\u0000"))).size);
+}
+/** True when several rows have the same values in all of these columns. */
+const isShared = (f: WidgetFacts, columns: string[]) => different(f, columns) < f.rows.length;
 /** True when a column has the same value in several rows. */
 const repeats = (f: WidgetFacts, column: string) => f.cardinality[column] !== undefined && f.cardinality[column] < (f.rowCount ?? 0);
 export const isPlace = (c: ColumnSchema): boolean => isState(c) || isCountry(c);
@@ -73,6 +86,10 @@ function names(f: WidgetFacts): ColumnSchema[] {
   if (f.isTotal) return [];
   return isRaw(f) ? groupable(f) : f.columns.filter((c) => !f.numbers.includes(c) && !(isPinned(f) && isCoordinate(c)));
 }
+
+/** Do the numbers of a column add up in these rows? */
+export const addsUpIn = (f: Pick<WidgetFacts, "repeated">, column: string): boolean => addsUp(column) && !f.repeated.has(column);
+const whyNoPart = (f: WidgetFacts, column: string): string => (f.repeated.has(column) ? OWN : PARTS);
 
 /** The two ends of a flow, or fewer when the data has not two. */
 export function endsOf(f: WidgetFacts): ColumnSchema[] {
@@ -113,6 +130,8 @@ export function bestType(f: WidgetFacts): WidgetType {
   if (f.dims.length > 2 || (f.dims.length === 2 && colorColumns(f).length === 0)) return "tabulator";
   // The colors of a chart are taken by the second name: it would leave out every number but one.
   if (f.dims.length === 2 && f.numbers.length > 1) return "pivot";
+  // Rows that somebody's SQL lists, several of them for one bar of one color: a pivot adds them up.
+  if (f.dims.length === 2 && isShared(f, f.dims.map((c) => c.columnName))) return addsUpIn(f, f.numbers[0].columnName) ? "pivot" : "tabulator";
   if (datesOf(f).length > 0) return "chart";
   if (flowEnds(f.dims)) return orTable("sankey");
   if (f.dims.length === 1 && isPlace(f.dims[0]) && whatItLacks("map", f) === null) return "map";
@@ -130,7 +149,7 @@ export function whatNumberLacks(kind: ChartKind, f: WidgetFacts, column: string)
   if (!isWhole && kind !== "waterfall" && kind !== "funnel") return null;
   // A name in several rows is one step with all of them.
   const isAdded = kind !== "funnel" || (f.dims.length > 0 && f.dims.every((c) => repeats(f, c.columnName)));
-  if (isAdded && !addsUp(column) && !(kind === "waterfall" && isChange(column))) return PARTS;
+  if (isAdded && !addsUpIn(f, column) && !(kind === "waterfall" && isChange(column) && !f.repeated.has(column))) return whyNoPart(f, column);
   return kind !== "waterfall" && (endsOfNumbers(f, [column])?.min ?? 0) < 0 ? "numbers of zero and more" : null;
 }
 /** The numbers this kind of chart can show. */
@@ -138,10 +157,10 @@ export const numbersFor = (kind: ChartKind, f: WidgetFacts): string[] =>
   f.numbers.map((c) => c.columnName).filter((n) => whatNumberLacks(kind, f, n) === null);
 
 /** The numbers a flow can be as wide as. */
-export const flowNumbers = (f: WidgetFacts): ColumnSchema[] => f.numbers.filter((c) => addsUp(c.columnName));
+export const flowNumbers = (f: WidgetFacts): ColumnSchema[] => f.numbers.filter((c) => addsUpIn(f, c.columnName));
 /** The numbers a map can color these places by. */
 export const placeNumbers = (f: WidgetFacts, place: string | undefined): ColumnSchema[] =>
-  (!isRaw(f) && place !== undefined && repeats(f, place) ? f.numbers.filter((c) => addsUp(c.columnName)) : f.numbers);
+  (!isRaw(f) && place !== undefined && repeats(f, place) ? f.numbers.filter((c) => addsUpIn(f, c.columnName)) : f.numbers);
 
 /** So many bars are drawn, and so many letters have room side by side under a chart that is half as wide as the page. */
 const BARS = 20;
@@ -224,8 +243,8 @@ export function whatItLacks(type: WidgetType, f: WidgetFacts, config: WidgetDisp
       // The rows of a query without a number are counted.
       if (endsOf(f).length < 2 || (f.isAggregated === true && f.numbers.length === 0)) return isAsked ? "two names, from and to, and a number" : "two names, from and to";
       const field = own(f, config.field);
-      const fits = f.numbers.length === 0 || (field === undefined ? flowNumbers(f).length > 0 : addsUp(field));
-      return isAsked && !fits ? PARTS : null;
+      const fits = f.numbers.length === 0 || (field === undefined ? flowNumbers(f).length > 0 : addsUpIn(f, field));
+      return isAsked && !fits ? whyNoPart(f, field ?? f.numbers[0].columnName) : null;
     }
     case "map": {
       if (!isRegionMap(f, config)) return isPinned(f) ? null : "a latitude and a longitude";
@@ -234,7 +253,7 @@ export function whatItLacks(type: WidgetType, f: WidgetFacts, config: WidgetDisp
       if (!isAsked) return null;
       if (f.numbers.length === 0) return repeats(f, place.columnName) ? null : "a number per place";
       const [field, fitting] = [own(f, config.field), placeNumbers(f, place.columnName)];
-      return (field === undefined ? fitting.length > 0 : fitting.some((c) => c.columnName === field)) ? null : `${PARTS}, or one row per place`;
+      return (field === undefined ? fitting.length > 0 : fitting.some((c) => c.columnName === field)) ? null : `${whyNoPart(f, field ?? f.numbers[0].columnName)}, or one row per place`;
     }
     default: return null;
   }
@@ -253,12 +272,28 @@ const FROM_ROWS = new Set<string | undefined>(["scatter", "bubble", "boxplot"]);
 export const drawsRows = (type: WidgetType, config: WidgetDisplayConfig): boolean =>
   type === "map" || (type === "chart" && FROM_ROWS.has(chartTypeOf(config)));
 
+/** What a map asks the groups of a question for: a place for each, or a square of a heat map. Points are the rows themselves. */
+const placeOfMap = ({ mapType, regionField, latitudeField, longitudeField }: WidgetDisplayConfig): unknown[] =>
+  (mapType === "region" ? [regionField] : mapType === "grid" ? [latitudeField, longitudeField] : []);
+
+/** The groups a map asks the database for, when its question has more than it draws: the total of a country comes from the database, and so
+ *  it is a true one, however many rows there are, and also for an average. Null: all of them. A question that keeps only some of its groups by
+ *  their number ("customers with more than 5 orders") needs all, and so does a widget that is a map only until its data says otherwise. */
+export function groupsDrawn(type: WidgetType | undefined, config: WidgetDisplayConfig = {}, query: VisualQuery | undefined): string[] | null {
+  if (type !== "map" || !query || query.kind === "cube" || config._auto_type === true) return null;
+  if (query.summarize.length === 0 || query.summarize.some((sum) => sum.having && isCompleteCondition(sum.having))) return null;
+  const drawn = placeOfMap(config).map((shown) => query.groupBy.find((group) => columnShownAs(query, group) === shown));
+  const isAll = drawn.length === 0 || drawn.includes(undefined) || query.groupBy.every((group) => drawn.includes(group));
+  return isAll ? null : drawn as string[];
+}
+
 /** True for a type that shows the answer to a question while the widget only lists the rows of a table: it offers to ask a
  *  first one (`firstQuestion`). */
 export function needsQuestion(type: WidgetType, config: WidgetDisplayConfig, f: WidgetFacts): boolean {
   if (!isRaw(f)) return false;
   if (type === "chart") return !FROM_ROWS.has(chartOf(f, config));
-  if (type === "map") return isRegionMap(f, config);
+  // A heat map counts the rows itself while it has all of them.
+  if (type === "map") return isRegionMap(f, config) || (config.mapType === "grid" && f.isCut);
   return ["value", "gauge", "progress", "trend", "sankey", "pivot"].includes(type);
 }
 
@@ -268,18 +303,68 @@ export interface Misfit {
   says: string;
   /** The type that does show this data, and what to call it: "line chart". None when the way out is a setting of the type. */
   instead?: { type: WidgetType; called: string };
+  /** A second one that does. */
+  or?: { type: WidgetType; called: string };
+  /** The names of the data that it has no place for. Its settings stay in reach: another kind, or another column, may be what is wanted. */
+  leavesOut?: string[];
 }
 
+const withArticle = (what: string) => `${/^[aeiou]/.test(what) ? "An" : "A"} ${what}`;
 const called = (type: WidgetType, chart: ChartKind) =>
   type === "tabulator" ? "table" : type === "chart" ? CHARTS_CALLED[chart] : type;
 
 /** Colors nobody tells apart: another column gives them, or a table shows what no picture can. */
 function tooManyColors(config: WidgetDisplayConfig, f: WidgetFacts): Misfit | null {
-  const by = own(f, (config.dslConfig as { data?: { seriesField?: string } } | undefined)?.data?.seriesField);
+  const map = (config.dslConfig ?? {}) as ChartMap, [x, by] = [own(f, xOf(map)), own(f, splitOf(map))];
   if (by === undefined || isRaw(f) || count(f, by) <= MAX_COLORS) return null;
+  const isWayOut = (column: string) => column !== x && !(x !== undefined && isShared(f, [x, column]));
   const says = `"${by}" has ${count(f, by).toLocaleString("en-US")} values, too many colors to tell apart.`;
-  return colorColumns(f).length > 0 ? { says: `${says} Pick another column for the colors in the panel on the right.` }
+  return colorColumns(f).some(isWayOut) ? { says: `${says} Pick another column for the colors in the panel on the right.` }
     : { says, instead: { type: "tabulator", called: "table" } };
+}
+
+const TABLE = { type: "tabulator", called: "table" } as const;
+const PIVOT = { type: "pivot", called: "pivot" } as const;
+const listed = (names: string[]) => names.map((n) => `"${n}"`).join(", ").replace(/, ([^,]*)$/, " and $1");
+const namesBut = (f: WidgetFacts, drawn: string[]) => f.dims.map((c) => c.columnName).filter((n) => !drawn.includes(n));
+
+/** What stands for one row in each kind of chart that adds nothing up. */
+const MARKS: Partial<Record<ChartKind, string>> = { bar: "bar", row: "bar", combo: "bar", line: "point", area: "point" };
+/** What several rows are added up to, where they are. */
+const SUMS: Partial<Record<ChartKind | "map" | "sankey", string>> = { pie: "slice", doughnut: "slice", waterfall: "step", funnel: "step", sankey: "flow" };
+
+/** Several rows for one bar, or for one point of a line: the last one would hide the others, or they would stand side by side and nobody could
+ *  tell which is which. */
+function moreThanItDraws(chart: ChartKind, config: WidgetDisplayConfig, f: WidgetFacts): Misfit | null {
+  const map = (config.dslConfig ?? {}) as ChartMap, mark = MARKS[chart];
+  const [x, split] = [own(f, xOf(map)), own(f, splitOf(map))];
+  if (!mark || x === undefined) return null;
+  // What a person's own SQL lists is drawn row by row, as long as no color says that some of it belongs together.
+  if (split === undefined && f.isAggregated !== true) return null;
+  const drawn = split === undefined ? [x] : [x, split], leavesOut = namesBut(f, drawn);
+  if (!isShared(f, drawn)) return null;
+  // Two customers of the same name are two bars: their ids say no more.
+  if (split === undefined && leavesOut.every((n) => isIdColumn(n)) && different(f, drawn) * 2 > f.rows.length) return null;
+  const why = leavesOut.length > 0 ? `has no place for ${listed(leavesOut)}` : "draws one row for each";
+  const [says, one] = [CHARTS_CALLED[chart], leavesOut.length > 0 ? "" : `, and several rows have the same ${listed(drawn)}`];
+  return { says: `${withArticle(says)} ${why}${one}: each ${mark} would show only a part.`, instead: PIVOT, or: TABLE, leavesOut };
+}
+
+/** Rows that would be added up although the answer stops after the first ones: no sum of them is a true one. */
+function sumsOfSome(what: ChartKind | "map" | "sankey", drawn: (string | undefined)[], f: WidgetFacts, isAdded = false): Misfit | null {
+  const by = drawn.filter((name): name is string => name !== undefined), leavesOut = namesBut(f, by);
+  if (!f.isCut || by.length === 0 || !(isAdded || isShared(f, by))) return null;
+  const way = f.isAggregated === true && leavesOut.length > 0 ? ` Take ${listed(leavesOut)} out of Group by to have all of them.` : "";
+  return { says: `Only the first ${f.rows.length.toLocaleString("en-US")} rows are read, so each ${SUMS[what] ?? "place"} would show only a part.${way}`, instead: TABLE, leavesOut };
+}
+
+/** What the drawing would leave out without a word, so that its numbers would be too low. */
+function onlyAPart(type: WidgetType, chart: ChartKind, config: WidgetDisplayConfig, f: WidgetFacts): Misfit | null {
+  if (isRaw(f)) return null;
+  if (type === "chart") return moreThanItDraws(chart, config, f) ?? (SUMS[chart] ? sumsOfSome(chart, [own(f, xOf((config.dslConfig ?? {}) as ChartMap))], f) : null);
+  if (type === "sankey") return sumsOfSome("sankey", [own(f, config.sourceField), own(f, config.targetField)], f);
+  // The squares of a heat map are larger than the places in them.
+  return type === "map" ? sumsOfSome("map", placeOfMap(config).map((name) => own(f, name)), f, config.mapType === "grid") : null;
 }
 
 /** What the number a chart is set to lacks: another one of the data may fit. */
@@ -294,9 +379,9 @@ export function misfitOf(type: WidgetType, config: WidgetDisplayConfig, f: Widge
   const chart = chartOf(f, config);
   const lacksAll = whatItLacks(type, f, config);
   const lacks = lacksAll ?? (type === "chart" && CHARTS_CALLED[chart] ? whatChartLacks(chart, f) ?? whatItsNumberLacks(chart, config, f) : null);
-  if (lacks === null) return type === "chart" ? tooManyColors(config, f) : null;
+  if (lacks === null) return (type === "chart" ? tooManyColors(config, f) : null) ?? onlyAPart(type, chart, config, f);
   const what = lacksAll === null ? CHARTS_CALLED[chart] : called(type, chart);
   const best = lacksAll === null ? type : bestType(f);
-  const says = `${/^[aeiou]/.test(what) ? "An" : "A"} ${what} needs ${lacks}.`;
+  const says = `${withArticle(what)} needs ${lacks}.`;
   return best === type && type !== "chart" ? { says } : { says, instead: { type: best, called: called(best, bestChart(f)) } };
 }

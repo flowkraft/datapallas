@@ -130,7 +130,7 @@ class TableExportTest {
 	void it_knows_how_many_rows_its_question_reads_at_most() throws Exception {
 		Map<String, Object> question = Map.of("table", "orders");
 		for (String sql : List.of("SELECT *\nFROM orders\nLIMIT 500", "SELECT *\nFROM orders\nFETCH FIRST 500 ROWS ONLY", "SELECT DISTINCT TOP 500 *\nFROM orders"))
-			for (String type : List.of("tabulator", "detail", "pivot"))
+			for (String type : List.of("tabulator", "detail", "pivot", "chart", "map", "sankey"))
 				assertTrue(filesOf(widget(type, sql, question, Map.of())).templateHtml().contains(" row-limit=\"500\""), type + ": " + sql);
 		for (String sql : List.of("SELECT * FROM orders", "SELECT *\nFROM orders\nLIMIT :limit"))
 			assertFalse(filesOf(widget("tabulator", sql, question, Map.of())).templateHtml().contains("row-limit"), sql);

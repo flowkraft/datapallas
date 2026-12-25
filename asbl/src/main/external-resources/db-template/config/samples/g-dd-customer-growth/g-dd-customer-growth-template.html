@@ -182,15 +182,15 @@
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 1 / span 8; grid-row: 5 / span 4; min-height: 320px;">
       <div class="rb-tile-title" id="tileTitle-chart_dd09-chart-new-customers-per-month-by-channel" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">New customers per month by channel</div>
-      <rb-chart fill-height report-id="g-dd-customer-growth" api-base-url="http://localhost:9090/api" component-id="chart_dd09-chart-new-customers-per-month-by-channel"></rb-chart>
+      <rb-chart fill-height report-id="g-dd-customer-growth" api-base-url="http://localhost:9090/api" component-id="chart_dd09-chart-new-customers-per-month-by-channel" row-limit="10000"></rb-chart>
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 9 / span 4; grid-row: 5 / span 4; min-height: 320px;">
       <div class="rb-tile-title" id="tileTitle-chart_dd09-chart-segment-mix" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Segment mix</div>
-      <rb-chart fill-height report-id="g-dd-customer-growth" api-base-url="http://localhost:9090/api" component-id="chart_dd09-chart-segment-mix" drill-fields="segment"></rb-chart>
+      <rb-chart fill-height report-id="g-dd-customer-growth" api-base-url="http://localhost:9090/api" component-id="chart_dd09-chart-segment-mix" row-limit="10000" drill-fields="segment"></rb-chart>
     </div>
     <div class="grid-item rb-map-tile" style="grid-column: 1 / span 6; grid-row: 9 / span 5; min-height: 400px;">
       <div class="rb-tile-title" id="tileTitle-map_dd09-map-customers-by-country" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Customers by country</div>
-      <rb-map report-id="g-dd-customer-growth" api-base-url="http://localhost:9090/api" component-id="map_dd09-map-customers-by-country"></rb-map>
+      <rb-map report-id="g-dd-customer-growth" api-base-url="http://localhost:9090/api" component-id="map_dd09-map-customers-by-country" row-limit="10000"></rb-map>
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 7 / span 6; grid-row: 9 / span 5; min-height: 400px;">
       <div class="rb-tile-title" id="tileTitle-chart_dd09-chart-customers-by-lifetime-orders" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Customers by lifetime orders</div>

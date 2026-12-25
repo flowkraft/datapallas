@@ -13,9 +13,10 @@ import { nameForReader } from "./column-titles";
 import { kindOfName, namesCount } from "./number-format";
 import { percentOfRowsName } from "./percent-of-rows";
 import { columnsFor } from "./question-steps";
-import { aggregateColumnName, columnShownAs, columnShownBy, inShownNames } from "./sql-builder";
+import { repeatedNumbersOf } from "./repeated-numbers";
+import { aggregateColumnName, columnShownAs, columnShownBy, inShownNames, rowLimitOf, withGroups } from "./sql-builder";
 import {
-  classifyColumn, hasLatLonColumns, hintOf, isCoordinate, isDatePart, isIdColumn, isTemporalExtraction, splitDimsAndMeasures,
+  classifyColumn, drawsRows, groupsDrawn, hasLatLonColumns, hintOf, isCoordinate, isDatePart, isIdColumn, isTemporalExtraction, splitDimsAndMeasures,
   type CardinalityMap, type ColumnKind,
 } from "./smart-defaults";
 
@@ -40,10 +41,18 @@ export function visualQueryOf(dataSource: DataSource | null | undefined): Visual
   return dataSource?.mode === "visual" ? dataSource.visualQuery : undefined;
 }
 
-/** What a widget asks, as far as clicks can say it, whichever way it is asked; undefined for SQL and scripts that do more. */
-export function questionOf(widget: Partial<Pick<Widget, "dataSource" | "asks">> | null | undefined): VisualQuery | undefined {
-  const { dataSource, asks } = widget ?? {};
-  return dataSource?.mode === "visual" ? dataSource.visualQuery : dataSource ? asks : undefined;
+/** What a widget asks, as far as clicks can say it, whichever way it is asked; undefined for SQL and scripts that do more. A map asks only
+ *  for the groups it draws. */
+export function questionOf(widget: Partial<Pick<Widget, "type" | "displayConfig" | "dataSource" | "asks">> | null | undefined): VisualQuery | undefined {
+  const { type, displayConfig, dataSource, asks } = widget ?? {};
+  const query = visualQueryOf(dataSource);
+  return query ? withGroups(query, groupsDrawn(type, displayConfig, query)) : dataSource?.mode === "visual" || !dataSource ? undefined : asks;
+}
+
+/** The groups of a question that a widget does not ask all for, under the names they come back with; else none. */
+function groupsToDraw(widget: Parameters<typeof questionOf>[0]): { name: string; isAsked: boolean }[] {
+  const query = visualQueryOf(widget?.dataSource), asked = questionOf(widget);
+  return query && asked && query !== asked ? query.groupBy.map((group) => ({ name: columnShownAs(query, group), isAsked: asked.groupBy.includes(group) })) : [];
 }
 
 /** True when the question groups or sums, false when it lists the rows of a table, undefined when nobody can tell (SQL and scripts that
@@ -275,6 +284,9 @@ export interface WidgetFacts {
   dims: ColumnSchema[];
   numbers: ColumnSchema[];
   shape: DataShape;
+  /** The numbers of linked tables that several of its rows share, as the shipping fee of an order stands on each of its lines: nobody adds
+   *  them up. Only a list of rows has some. */
+  repeated: ReadonlySet<string>;
   /** How many different values each column that names something has, in the rows the widget has. No value is one of them, unless there
    *  is nothing else in the column: 0. */
   cardinality: CardinalityMap;
@@ -286,6 +298,10 @@ export interface WidgetFacts {
   rows: Record<string, unknown>[];
   /** How many rows the question has; undefined before it ran. */
   rowCount: number | undefined;
+  /** True when there may be more rows than these: the question stops after so many. */
+  isCut: boolean;
+  /** All the groups of the question of a map that asks only for the ones it draws: any of them can be drawn instead. */
+  groups: string[];
   /** True for a question that sums everything up into one row. */
   isTotal: boolean;
   /** True for a question that groups or sums, false for the rows of a table that nobody asked anything of yet. Undefined for what a person
@@ -311,9 +327,12 @@ type Asking = Pick<Widget, "columns" | "dataSource"> & Partial<Pick<Widget, "typ
 
 /** False when these rows answer another question than the one the widget has its columns from. A slicer has the columns of its table to
  *  choose from, and asks for the values of one. */
-export function answers(result: QueryResult, { type, columns, dataSource, displayConfig }: Asking): boolean {
+export function answers(result: QueryResult, widget: Asking): boolean {
+  const { type, columns, dataSource, displayConfig } = widget;
   const row = result.data?.[0];
   if (!row || !columns) return true;
+  // By more groups than a map draws: before it was a map, or one of other places.
+  if (groupsToDraw(widget).some(({ name, isAsked }) => !isAsked && name in row)) return false;
   if (type === "slicer" && dataSource?.mode === "visual") return String((displayConfig?.dslConfig as { field?: string } | undefined)?.field) in row;
   return columns.every((c) => c.columnName in row);
 }
@@ -340,6 +359,14 @@ function namesColumns(query: VisualQuery | undefined, dataSource: DataSource | n
   return dataSource?.mode === "sql" && Boolean(dataSource.generatedSql) && !EVERYTHING.test(dataSource.generatedSql!);
 }
 
+/** True when the question stops before its rows may have ended. How many a filter of the dashboard asks for, nobody knows here. */
+function isCut({ type, displayConfig }: Asking, query: VisualQuery | undefined, result: QueryResult | null): boolean {
+  const read = result?.data.length ?? 0;
+  if (!query || query.kind === "cube" || read === 0) return false;
+  const limit = rowLimitOf(query, type !== undefined && drawsRows(type, displayConfig ?? {}));
+  return query.limitParam !== undefined || (limit > 0 && read >= limit);
+}
+
 export function factsOf(
   widget: Asking & Pick<Widget, "shape">,
   result: QueryResult | null,
@@ -362,11 +389,14 @@ export function factsOf(
     dims: columns.filter((c) => isDim.has(c.columnName)),
     numbers: columns.filter((c) => isNumber.has(c.columnName)),
     shape,
+    repeated: new Set(repeatedNumbersOf(query).map((name) => columnShownAs(query!, name)).filter((name) => isNumber.has(name))),
     cardinality: countValues(rows, counted),
     extractions: new Set(shape.dims.filter((d) => d.isExtraction).map((d) => d.name)),
     buckets: { ...Object.fromEntries(shape.dims.map((d) => [d.name, d.bucket])), ...bucketsOf(query) },
     rows: rows?.data ?? [],
     rowCount: result?.data?.length === 0 ? 0 : rows?.totalRows,
+    isCut: isCut(widget, query, rows),
+    groups: groupsToDraw(widget).map(({ name }) => name),
     isTotal: isSummedUp,
     isAggregated: aggregated,
     isOwnQuery,

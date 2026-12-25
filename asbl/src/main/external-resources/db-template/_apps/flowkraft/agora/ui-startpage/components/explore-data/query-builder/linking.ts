@@ -4,18 +4,14 @@
 import { createContext, useMemo, useRef } from "react";
 import { useCanvasStore, type VisualQuery } from "@/lib/stores/canvas-store";
 import { ask, guess, type Change } from "@/lib/explore-data/question-clicks";
-import { linkedColumnSchemas, takenAs, type Link, type LinkedColumn } from "@/lib/explore-data/linked-columns";
+import { linkedColumnSchemas, placeOf, takenAs, type Link, type LinkedColumn, type Place } from "@/lib/explore-data/linked-columns";
 import { isProven } from "@/lib/explore-data/link-proof";
 import { saidOfTables } from "@/lib/explore-data/link-names";
 import { linksOf, waysFrom, type LinkRules, type ToldLink, type Way } from "@/lib/explore-data/linked-tables";
 import { nameInstead, type NameInstead } from "@/lib/explore-data/name-instead";
-import type { TableRef } from "@/lib/explore-data/sql-dialects";
-import { asTableRef, findTable, refForQuery } from "@/lib/explore-data/table-ref";
+import { findTable, refForQuery } from "@/lib/explore-data/table-ref";
 import { linkRulesOf } from "@/lib/explore-data/told-links";
 import type { ColumnSchema, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
-
-/** Where the values of a column are read. */
-export interface Place { table: TableRef; column: string }
 
 export interface Linking {
   connectionId: string | null;
@@ -76,10 +72,7 @@ export function useLinking(widgetId: string, { connectionId, connectionType, sch
       picked.current = [one];
       return linkedColumnSchemas([one], schema)[0];
     },
-    placeOf: (name: string): Place => {
-      const one = [...picked.current, ...linked].find((l) => l.name === name), last = one?.way[one.way.length - 1];
-      return one && last ? { table: asTableRef(last.table, last.tableSchema), column: one.column } : { table: refForQuery(query), column: name };
-    },
+    placeOf: (name) => placeOf({ ...query, linked: [...picked.current, ...linked] }, name),
   };
   const withPicked = (change: Change): Change => {
     const [one] = picked.current;

@@ -3,10 +3,11 @@
 import type { TableSchema } from "../types";
 import type { VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
 import type { WidgetFacts } from "../widget-data";
-import { classifyColumn, flowEnds, isCountry, isState, type CardinalityMap } from "./classification";
+import { classifyColumn, flowEnds, isCountry, isLatitude, isLongitude, isState, type CardinalityMap } from "./classification";
 import { datesOf, endsOf, groupable, type ChartKind } from "./what-fits";
 import { probeCardinality, probeDateRange } from "./probes";
-import { refForQuery } from "../table-ref";
+import { placeOf } from "../linked-columns";
+import { tableKey } from "../table-ref";
 import { columnShownBy } from "../sql-builder";
 import { guessTimeBucket } from "./buckets";
 
@@ -17,22 +18,28 @@ import { guessTimeBucket } from "./buckets";
  * pivot a second name, or the date, for its other side.
  */
 export async function firstQuestion(
-  type: WidgetType, connectionId: string, query: VisualQuery, facts: WidgetFacts, chartType?: ChartKind,
+  type: WidgetType, connectionId: string, query: VisualQuery, facts: WidgetFacts, chartType?: ChartKind, mapType?: string,
 ): Promise<VisualQuery> {
   const count = { aggregation: "count", field: "*" };
   const asked = (name: string) => columnShownBy(query, name);
-  const second = type === "chart" && chartType === "combo" ? [{ aggregation: "sum", field: asked(facts.numbers[0].columnName) }] : [];
+  // A number that several rows share is not added up: its largest is as good a second one.
+  const added = facts.numbers.find((c) => !facts.repeated.has(c.columnName));
+  const second = type === "chart" && chartType === "combo" ? [{ aggregation: added ? "sum" : "max", field: asked((added ?? facts.numbers[0]).columnName) }] : [];
   const base: VisualQuery = { ...query, summarize: [count, ...second], groupBy: [], sort: [] };
   if (type === "value" || type === "gauge" || type === "progress") return base;
 
-  if (type === "map") return { ...base, groupBy: [asked((facts.columns.find(isState) ?? facts.columns.find(isCountry))!.columnName)] };
+  if (type === "map") {
+    const [lat, lon] = [facts.columns.find(isLatitude), facts.columns.find(isLongitude)];
+    const places = mapType === "grid" && lat && lon ? [lat, lon] : [(facts.columns.find(isState) ?? facts.columns.find(isCountry))!];
+    return { ...base, groupBy: places.map((c) => asked(c.columnName)) };
+  }
 
   const [isFlow, isPivot] = [type === "sankey", type === "pivot"];
   const dates = isFlow ? [] : datesOf(facts).map(asked);
   const names = (isFlow ? endsOf(facts) : groupable(facts)).map((c) => asked(c.columnName)).filter((n) => !dates.includes(n));
   const [date] = dates;
   if (date && !(isPivot && names.length > 1)) {
-    const range = await probeDateRange(connectionId, refForQuery(query), date);
+    const { table, column } = placeOf(query, date), range = await probeDateRange(connectionId, table, column);
     return {
       ...base, groupBy: isPivot ? [date, ...names] : [date], groupByBuckets: { [date]: range ? guessTimeBucket(range.min, range.max) : "month" },
       sort: [{ column: date, direction: "ASC" }],
@@ -40,7 +47,7 @@ export async function firstQuestion(
   }
 
   if (!isFlow || flowEnds(facts.dims) === null) {
-    const different = await probeCardinality(connectionId, refForQuery(query), names);
+    const different = await countDifferent(connectionId, query, names);
     // A column with one value in all its rows tells nothing apart, and neither does one that could not be counted. A pivot of
     // yes and no by yes and no is four numbers.
     const least = isPivot ? 3 : 2;
@@ -48,6 +55,16 @@ export async function firstQuestion(
     names.sort((a, b) => rank(a) - rank(b));
   }
   return { ...base, groupBy: names.slice(0, isFlow || isPivot ? 2 : 1) };
+}
+
+/** How many different values each of these columns has, counted in the table it comes from. */
+async function countDifferent(connectionId: string, query: VisualQuery, names: string[]): Promise<CardinalityMap> {
+  const places = names.map((name) => ({ name, ...placeOf(query, name) })), tables = new Map(places.map(({ table }) => [tableKey(table), table]));
+  const counted = await Promise.all([...tables].map(async ([key, table]) => {
+    const here = places.filter((place) => tableKey(place.table) === key), different = await probeCardinality(connectionId, table, [...new Set(here.map((place) => place.column))]);
+    return here.map(({ name, column }) => [name, different[column]] as const);
+  }));
+  return Object.fromEntries(counted.flat());
 }
 
 /**

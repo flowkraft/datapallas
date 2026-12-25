@@ -44,6 +44,8 @@
 
   /** A click on a name selects it for the whole dashboard, the way a slicer pick does. */
   export let clicksFilter: boolean = false;
+  /** The most rows its question reads. With so many there are more, and a flow would be only a part of itself. */
+  export let rowLimit: number = 0;
 
   export let data: Record<string, any>[] = [];
   export let options: {
@@ -83,7 +85,7 @@
 
   $: clicks = clicksFilter || options?.clicksFilter === true;
   /** Everything a drawing is made of: another one of these is another drawing. */
-  $: wanted = { data, options, clicks, dashboard };
+  $: wanted = { data, options, rowLimit, clicks, dashboard };
 
   /** The columns, when nobody said which: the first two names, and the first number. */
   function columnsOf(rows: Row[]) {
@@ -118,7 +120,8 @@
       if (!sourceField || !targetField) return say("A Sankey diagram needs two columns of names: where each flow comes from and where it goes.");
       const how = inDashboard(options, field, data.map((row) => row[field]), dashboard);
       const [w, h] = [container.clientWidth || 600, container.clientHeight || 400];
-      const { nodes, flows, isChain, note: missing } = flowsOf(data, { sourceField, targetField, field }, Math.floor((h - 16) / LINE), how);
+      const { nodes, flows, isChain, note: missing, problem } = flowsOf(data, { sourceField, targetField, field }, Math.floor((h - 16) / LINE), how, rowLimit);
+      if (problem) return say(problem);
       if (flows.length === 0) return say("Nothing flows here: every number is zero or less.");
       note = missing ?? "";
 
@@ -250,6 +253,7 @@
       if (!reportId) reportId = hostEl.getAttribute("report-id") || "";
       if (!apiBaseUrl) apiBaseUrl = hostEl.getAttribute("api-base-url") || "";
       if (!embedToken) embedToken = hostEl.getAttribute('embed-token') || '';
+      if (!rowLimit) rowLimit = Number(hostEl.getAttribute('row-limit')) || 0;
       if (!componentId) componentId = hostEl.getAttribute("component-id") || "";
       // The filter bar hands a widget its values by putting a fresh element in its place with a
       // report-params attribute; a widget that does not read it asks for its defaults instead.

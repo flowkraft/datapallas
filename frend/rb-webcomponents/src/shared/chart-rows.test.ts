@@ -72,6 +72,14 @@ describe('a chart split by a column', () => {
     assert.equal(splitSeriesName('marketplace'), 'marketplace');
   });
 
+  test('says so when several rows are for one place on one line: only the last of them would be seen', () => {
+    const settings = { labelField: 'month', seriesField: 'sales_rep', datasets: [{ field: 'revenue' }] };
+    const twice = [{ month: 'Jan', sales_rep: 'Ann', revenue: 5 }, { month: 'Feb', sales_rep: 'Ann', revenue: 7 }, { month: 'Jan', sales_rep: 'Ann', revenue: 90 }];
+    assert.deepEqual(draw(settings, twice), { labels: [], datasets: [], problem: 'Several rows have the same Month and Sales rep, and this chart can show only one of them.' });
+    assert.equal(draw(settings, twice.slice(0, 2)).problem, undefined);
+    assert.deepEqual(draw({ ...settings, seriesField: undefined }, twice).datasets[0].data, [5, 7, 90], 'without colors each row is a bar of its own');
+  });
+
   test('its bars are as large as all their parts', () => {
     assert.deepEqual(split({ sort: 'largest' }).labels, ['2024-01', '2024-02']);
     assert.deepEqual(split({ sort: 'smallest' }).labels, ['2024-02', '2024-01']);
@@ -166,6 +174,13 @@ describe('only the first ones', () => {
     const [revenue, orders] = out.datasets.map((ds) => ds.data.reduce((sum: number, v: number) => sum + v, 0));
     assert.deepEqual([revenue, orders], [820, 40], 'nothing is lost');
     assert.equal(out.datasets[0].data[20], 210);
+  });
+
+  test('there is no Other of numbers that do not add up: how many are left out is said', () => {
+    const rows = [9, 7, 5, 3].map((n, i) => ({ channel: `c${i}`, revenue: n, avg_price: n, change: n }));
+    const first = (type: string, field: string) => { const { labels, note } = draw({ type, topN: 2, others: true, datasets: [{ field }] }, rows); return [labels.length, note]; };
+    assert.deepEqual([first('bar', 'revenue'), first('bar', 'avg_price'), first('pie', 'avg_price')], [[3, undefined], [2, 'The first 2 of 4'], [2, 'The first 2 of 4']]);
+    assert.deepEqual([first('waterfall', 'change'), first('pie', 'change')], [[3, undefined], [2, 'The first 2 of 4']], 'the steps of a waterfall are changes');
   });
 
   test('Other in the place of one single bar would hide its name for nothing', () => {

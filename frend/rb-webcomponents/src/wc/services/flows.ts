@@ -6,7 +6,9 @@
  * Pure, so `npm test` asks it directly - see flows.test.ts.
  */
 import { readableName } from '../../shared/cell-format.ts';
-import { numberIn, writeNumber, type NumberFormat } from '../../shared/number-format.ts';
+import { nameForReader } from '../../shared/column-titles.ts';
+import { firstRows, isCut, onlyAPart, severalRows } from '../../shared/first-rows.ts';
+import { addsUp, numberIn, writeNumber, type NumberFormat } from '../../shared/number-format.ts';
 
 type Row = Record<string, unknown>;
 export type Side = 'from' | 'to';
@@ -27,6 +29,8 @@ export interface Flows {
   isChain: boolean;
   /** What a reader has to know of what is not drawn. */
   note?: string;
+  /** Why nothing is drawn. */
+  problem?: string;
 }
 
 const NONE = '(none)';
@@ -79,14 +83,21 @@ function kept(pairs: Pair[], side: Side, room: number): { names: string[]; other
 /** More steps than this in a chain, and no browser lays them out in time. */
 const MOST_IN_A_CHAIN = 200;
 
-/** `room`: how many names there is place for, one under the other. */
-export function flowsOf(rows: Row[], columns: { sourceField: string; targetField: string; field: string }, room: number, how: NumberFormat = {}): Flows {
-  const pairs = pairsOf(rows, columns.sourceField, columns.targetField, columns.field);
+/** `room`: how many names there is place for, one under the other. `limit`: the most rows the question reads. */
+export function flowsOf(rows: Row[], columns: { sourceField: string; targetField: string; field: string }, room: number, how: NumberFormat = {}, limit = 0): Flows {
+  const { sourceField, targetField, field } = columns;
+  const pairs = pairsOf(rows, sourceField, targetField, field);
+  const isSome = isCut(rows.length, limit);
+  if (rows.length > pairs.length && (isSome || !addsUp(field))) {
+    const problem = isSome ? onlyAPart(rows.length, 'flow') : `${severalRows([sourceField, targetField])}, and their ${nameForReader(field)} does not add up.`;
+    return { nodes: [], flows: [], isChain: false, problem };
+  }
   const drawn = pairs.filter((pair) => pair.value > 0);
   const below = pairs.filter((pair) => pair.value < 0);
-  const note = below.length > 0
+  const notDrawn = below.length > 0
     ? `Below zero and not drawn: ${below.slice(0, NAMED).map((p) => `${readableName(p.from)} → ${readableName(p.to)} (${writeNumber(p.value, how)})`).join(', ')}${below.length > NAMED ? ` and ${below.length - NAMED} more` : ''}`
     : undefined;
+  const note = [isSome ? firstRows(rows.length) : undefined, notDrawn].filter(Boolean).join('. ') || undefined;
 
   const [sources, targets] = [new Set(drawn.map((p) => p.from)), new Set(drawn.map((p) => p.to))];
   const isChain = [...sources].some((name) => targets.has(name)) && sources.size + targets.size <= MOST_IN_A_CHAIN && !goesInCircles(drawn);

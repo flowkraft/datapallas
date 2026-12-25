@@ -7,9 +7,8 @@ import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import { actualNumbers, isInOrder } from "./chart-settings";
 import { titleOfColumn, type ColumnSettingsMap } from "./column-settings";
 import { listsOf, pivotOf, type PivotDslOptions, type PivotLists, type PivotOrder } from "./dsl-sync/pivot-mapping";
-import { addsUp } from "./number-format";
 import { hasTrueTotal, isOnePerCell, keysOf, summaryOf, tooMuch } from "./pivot-fields";
-import { CATEGORY_LOW_MAX, groupable, isIdColumn } from "./smart-defaults";
+import { addsUpIn, CATEGORY_LOW_MAX, groupable, isIdColumn } from "./smart-defaults";
 import type { WidgetFacts } from "./widget-data";
 
 /** So many columns of numbers are read side by side; with more, the names go down the rows. */
@@ -19,6 +18,8 @@ const MANY = 3;
 
 const namesIn = (facts: WidgetFacts) => facts.dims.map((c) => c.columnName);
 const numbersIn = (facts: WidgetFacts) => facts.numbers.map((c) => c.columnName);
+/** Those a cell can add up or average: no number of a linked table that several rows share. */
+const amountsIn = (facts: WidgetFacts) => numbersIn(facts).filter((name) => !facts.repeated.has(name));
 const heldBy = (facts: WidgetFacts, field: string) => facts.rows.map((row) => row[field]);
 
 // The same rows are asked the same thing by the panel, by the widget and with every setting.
@@ -38,7 +39,7 @@ export function keysIn(facts: WidgetFacts, fields: string[]): unknown[][] {
 /** What a pivot shows of its data when nobody said. All that a question asked for, and of the rows of a query in SQL what makes
  *  a pivot of them: the two names with the fewest values that tell rows apart, and an amount. */
 function fieldsOf(facts: WidgetFacts): { names: string[]; numbers: string[] } {
-  const [names, numbers] = [namesIn(facts), numbersIn(facts)];
+  const [names, numbers] = [namesIn(facts), amountsIn(facts)];
   if (facts.isAggregated !== undefined) return { names, numbers };
   const different = (name: string) => facts.cardinality[name] ?? 0;
   const isListed = names.length > MANY || (names.length > 1 && names.some((n) => different(n) === facts.rowCount));
@@ -47,7 +48,7 @@ function fieldsOf(facts: WidgetFacts): { names: string[]; numbers: string[] } {
   const rank = (name: string) => (different(name) === 2 ? SIDE_BY_SIDE : different(name));
   return {
     names: !isListed || shared.length === 0 ? names : shared.length > MANY ? [...shared].sort((a, b) => rank(a) - rank(b)).slice(0, 2) : shared,
-    numbers: numbers.length > MANY ? [numbers.find(addsUp) ?? numbers[0]] : numbers,
+    numbers: numbers.length > MANY ? [numbers.find((name) => addsUpIn(facts, name)) ?? numbers[0]] : numbers,
   };
 }
 
@@ -110,7 +111,7 @@ export function repairedLayout(own: PivotLists, facts: WidgetFacts, isNew: (colu
     return heir === undefined ? added : [];
   };
   const names = keep(["rows", "cols"], fresh(namesIn(facts)));
-  const numbers = keep(["values"], fresh(numbersIn(facts)));
+  const numbers = keep(["values"], fresh(amountsIn(facts)));
   const placed = names.reduce((now, name) => withName(now, facts, name), { ...next, values: [...next.values, ...numbers] });
   return all(placed).length > 0 || all(own).length === 0 ? placed : null;
 }
@@ -164,7 +165,7 @@ export function fieldsFor(zone: keyof PivotLists, lists: PivotLists, facts: Widg
 export function offersFor(zone: keyof PivotLists, lists: PivotLists, facts: WidgetFacts): Offer[] {
   const fields = fieldsFor(zone, lists, facts);
   if (zone === "values") {
-    const rank = (name: string) => (numbersIn(facts).includes(name) ? (addsUp(name) ? 0 : 1) : 2);
+    const rank = (name: string) => (numbersIn(facts).includes(name) ? (addsUpIn(facts, name) ? 0 : 1) : 2);
     return [...fields].sort((a, b) => rank(a) - rank(b)).map((field) => ({ field, ...(rank(field) === 2 ? { makes: "counted" } : {}) }));
   }
   const belongs = suggestedLayout(facts)[zone];
@@ -247,7 +248,15 @@ function firstProblem(config: WidgetDisplayConfig, facts: WidgetFacts): PivotPro
   }
 
   const names = [...rows, ...cols];
-  const first = actualNumbers(facts).find((n) => !names.includes(n)) ?? actualNumbers(facts)[0];
+  const shared = pivot.aggregation ? undefined : values.find((f) => facts.repeated.has(f) && ["sum", "average"].includes(summaryOf(f, heldBy(facts, f), false)));
+  if (shared !== undefined) {
+    return {
+      says: `Several rows share ${listed([shared])}, a number of a linked table, and a pivot would count it again for each of them.`,
+      fix: { called: `Take ${listed([shared])} out`, pivot: { ...pivot, values: values.filter((f) => f !== shared) } },
+    };
+  }
+  const amounts = actualNumbers(facts).filter((n) => !facts.repeated.has(n));
+  const first = amounts.find((n) => !names.includes(n)) ?? amounts[0];
   if (values.length === 0 && first !== undefined && !pivot.aggregation && (facts.isAggregated === true || isOnePerCell(facts.rows, names))) {
     return { says: "This pivot has no number in its cells.", fix: {
       called: names.includes(first) ? `Put ${listed([first])} in the values` : `Add ${listed([first])}`,
