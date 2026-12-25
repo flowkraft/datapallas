@@ -207,6 +207,14 @@ describe("WHAT FITS — the best one", () => {
     const rates = sql({ status: "open", return_rate: 0 }, { status: "returned", return_rate: 1 });
     expect(rates.numbers.map((c) => c.columnName)).toEqual(["return_rate"]);
   });
+  it("SQL that names its rows by a number and a name together: the months since somebody signed up, for each group", () => {
+    const curve = sql(...[1, 2, 3].flatMap((month_since_signup) => ["before March", "from March"].map((cohort_group, i) => ({ month_since_signup, cohort_group, kept: 90 - month_since_signup * 7 + i }))));
+    expect(curve.dims.map((c) => c.columnName)).toEqual(["month_since_signup", "cohort_group"]);
+    expect([bestType(curve), curve.numbers.map((c) => c.columnName)]).toEqual(["chart", ["kept"]]);
+    // A number beside a name that is there once is an amount, and so is one whose values do not come back.
+    expect(sql({ product: "a", sold: 3, revenue: 7 }, { product: "b", sold: 3, revenue: 9 }).dims.length).toBe(1);
+    expect(sql({ shop: "a", sold: 31, revenue: 7 }, { shop: "a", sold: 45, revenue: 9 }, { shop: "b", sold: 28, revenue: 4 }, { shop: "b", sold: 31, revenue: 5 }).dims.length).toBe(1);
+  });
   it("two numbers of another kind or size are bars and a line, each on its own axis", () => {
     expect(bestChart(sql({ channel: "web", revenue: 910000, orders: 212 }, { channel: "store", revenue: 640000, orders: 180 }))).toBe("combo");
     expect(bestChart(sql({ channel: "web", revenue: 910, cost: 212 }, { channel: "store", revenue: 640, cost: 180 }))).toBe("bar");

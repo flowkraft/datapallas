@@ -233,8 +233,8 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
         </div>
       )}
 
-      {/* Content */}
-      <div className="p-0 h-[calc(100%-33px)]">
+      {/* Content. What does not fit never lies over the header, which is where the widget is taken hold of. */}
+      <div className="h-[calc(100%-33px)] overflow-hidden">
         {type === "slicer" ? (
           <WidgetErrorBoundary resetKey={`slicer:${widgetId}`} widgetId={widgetId}>
             <SlicerWidget widgetId={widgetId} />

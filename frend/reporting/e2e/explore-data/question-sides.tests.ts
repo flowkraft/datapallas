@@ -8,7 +8,7 @@ import { scriptOf, sqlOfScript } from "@/lib/explore-data/question-script";
 import {
   changedByClicks, editorText, hasClicksBefore, runsByItself, sqlOf, tablesOf, toRun, typed, visualSideOf, withText, writtenAs, type VisualSide,
 } from "@/lib/explore-data/question-sides";
-import { changed, columnsFor, datesToSplit, goneFrom, needsOrder, nextFilter, nextMeasure, nextSort, partOf, stepsOf, stepsUsed, withChange, withColumn, withoutGone, withPart, withSecondPart } from "@/lib/explore-data/question-steps";
+import { changed, columnsFor, datesToSplit, goneFrom, kindsOfType, needsOrder, nextFilter, nextMeasure, nextSort, partOf, stepsOf, stepsUsed, takingFilter, thatFit, withChange, withColumn, withoutGone, withPart, withSecondPart } from "@/lib/explore-data/question-steps";
 import { buildSql, columnKindsOf } from "@/lib/explore-data/sql-builder";
 import { chosenColumns } from "@/lib/explore-data/shown-columns";
 import type { ColumnSchema, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
@@ -141,6 +141,9 @@ describe("STEPS — every click makes a question that can be answered", () => {
   it("what a type needs comes first", () => {
     expect([stepsOf("value").first, stepsOf("trend").first, stepsOf("detail").first, stepsOf("slicer").first]).toEqual([["filter", "summarize"], ["filter", "summarize", "group"], ["filter", "sort"], []]);
     expect(stepsOf("value").more).withContext("the others stand under More options").toContain("group");
+    expect(stepsOf("value", true).first).withContext("a count nobody grouped yet can still be grouped").toEqual(["filter", "summarize", "group"]);
+    expect([stepsOf("map", true).first, stepsOf("chart", true).first, stepsOf("tabulator", true).first]).withContext("the Canvas made it a map: the steps stay where they were")
+      .toEqual(Array(3).fill(["filter", "summarize", "group", "sort", "limit"]));
   });
   it("a new row starts with the choice most people make, and never with one that fails", () => {
     expect(nextFilter([], ORDERS.columns, ORDERS).column).toBe("channel");
@@ -153,6 +156,16 @@ describe("STEPS — every click makes a question that can be answered", () => {
     expect(changed(web, { column: "total_amount" }, ORDERS.columns)).toEqual(jasmine.objectContaining({ operator: "greater_than", value: "" }));
     expect([changed(web, { operator: "in" }, ORDERS.columns).value, changed({ ...web, operator: "in", value: "web, app" }, { operator: "equals" }, ORDERS.columns).value]).toEqual(["web", ""]);
     expect(changed(web, { operator: "is_null" }, ORDERS.columns).value).toBe("");
+  });
+  it("a period picked for a condition fills both of its ends, and a single day one", () => {
+    const period = { value: "period_from", to: "period_to" }, on = (operator: string) => ({ column: "order_ts", operator, value: "" });
+    const both = { column: "order_ts", operator: "between", value: "${period_from}", valueTo: "${period_to}" };
+    expect([takingFilter(on("between"), "value", period, ORDERS.columns), takingFilter(on("equals"), "value", period, ORDERS.columns)]).toEqual([both, both].map((c) => jasmine.objectContaining(c)) as never);
+    expect(takingFilter(on("greater_than"), "value", period, ORDERS.columns)).toEqual({ ...on("greater_than"), value: "${period_from}" });
+    expect(takingFilter(both, "valueTo", { value: "today" }, ORDERS.columns)).toEqual({ ...both, valueTo: "${today}" });
+    // Only what can be compared with the column is offered.
+    const offers = ["string", "date", "datetime", "integer", "decimal", "boolean"].map((type) => ({ type, kinds: kindsOfType(type) }));
+    expect((["text", "date", "number", "boolean"] as const).map((kind) => thatFit(offers, kind).map((o) => o.type))).toEqual([["string"], ["date", "datetime"], ["integer", "decimal"], ["boolean"]]);
   });
   it("an order goes on by the new name of its sum, and goes with a column that goes", () => {
     const sorted = question({ sort: [{ column: "total_amount_sum", direction: "DESC" }] });

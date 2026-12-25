@@ -158,6 +158,7 @@ export function ConfigPanel() {
           <div className="flex gap-0.5 p-0.5 bg-base-200/50 rounded-lg">
             <button
               id="btnDataTab"
+              aria-pressed={activeTab === "data"}
               onClick={() => turnTo("data")}
               className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-1 text-[11px] font-medium rounded-md transition-colors ${
                 activeTab === "data" ? "bg-base-100 text-base-content shadow-sm" : "text-base-content/60 hover:text-base-content"
@@ -169,6 +170,7 @@ export function ConfigPanel() {
             </button>
             <button
               id="btnDisplayTab"
+              aria-pressed={activeTab === "display"}
               onClick={() => turnTo("display")}
               className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-1 text-[11px] font-medium rounded-md transition-colors ${
                 activeTab === "display" ? "bg-base-100 text-base-content shadow-sm" : "text-base-content/60 hover:text-base-content"

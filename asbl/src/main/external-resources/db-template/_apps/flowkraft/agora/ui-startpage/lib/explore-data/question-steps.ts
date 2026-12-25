@@ -13,7 +13,7 @@ import {
   BOOLEAN_OPS, COLUMN_COMPARISON_OPS, DATE_OPS, NO_VALUE_OPS, NUMBER_OPS, PARAM_BINDABLE_OPS, RELATIVE_DATE_N_OPS, STRING_OPS, type OperatorDef,
 } from "./filter-operators";
 import { classifyColumn, isIdColumn, isPlace, nicerBinWidth } from "./smart-defaults";
-import { aggregateColumnName, columnClassOf, columnKindsOf, isParamRef, sortableColumns } from "./sql-builder";
+import { aggregateColumnName, columnClassOf, columnKindsOf, isParamRef, paramRefOf, sortableColumns } from "./sql-builder";
 import { computedColumnSchemas, isFormulaColumn, isNumberOperand, sameAs, secondPartOf, type ComputedColumn } from "./computed-columns";
 import type { ColumnSchema, TableSchema } from "./types";
 
@@ -41,8 +41,10 @@ const NEEDS: Partial<Record<WidgetType, Step[]>> = {
 };
 const ALL: Step[] = [...LIST, "compute"];
 
-export function stepsOf(type: WidgetType): { first: Step[]; more: Step[] } {
-  const first = NEEDS[type] ?? LIST;
+/** `isFromData`: nobody picked the type, so it changes with the question while that is still being put together. A list becomes one number,
+ *  then a chart or a map, and the steps stay where they were for the next click. One number has nothing to sort or to cut. */
+export function stepsOf(type: WidgetType, isFromData = false): { first: Step[]; more: Step[] } {
+  const first: Step[] = !isFromData || type === "slicer" ? NEEDS[type] ?? LIST : type === "value" ? ["filter", "summarize", "group"] : LIST;
   return { first, more: type === "slicer" ? [] : ALL.filter((step) => !first.includes(step)) };
 }
 
@@ -175,6 +177,26 @@ export function changed<C extends Condition>(condition: C, patch: Partial<C>, co
   if (next.operator !== "between") next.valueTo = undefined;
   if (!PARAM_BINDABLE_OPS.has(next.operator) && isParamRef(next.value)) next.value = "";
   return next;
+}
+
+/** What a value can be taken from instead of being typed: a filter of the dashboard, or what the server knows of whoever looks. `kinds`: what
+ *  it can be compared with. `to`: it is the first day of a period, and its last day is that one. */
+export interface Bindable { value: string; label: string; kinds: Kind[]; to?: string }
+
+/** What a value of this type can be compared with. */
+export const kindsOfType = (type: string | undefined): Kind[] =>
+  [/date|time/i.test(type ?? "") ? "date" : /^(int|long|short|dec|num|float|double|big)/i.test(type ?? "") ? "number" : /^bool/i.test(type ?? "") ? "boolean" : "text"];
+
+/** What the server knows of whoever looks is a name or a key, and it knows the day. */
+export const kindsOfServerValue = (name: string): Kind[] => (/^dp_(today|now)$/.test(name) ? ["date"] : ["text", "number"]);
+
+export const thatFit = <B extends { kinds: Kind[] }>(offers: readonly B[], kind: Kind): B[] => offers.filter((o) => o.kinds.includes(kind));
+
+/** The condition with a filter of the dashboard in the place of a value. A period fills both ends, and "on" a period is between its days. */
+export function takingFilter<C extends Condition>(condition: C, part: "value" | "valueTo", filter: Pick<Bindable, "value" | "to">, columns: ColumnSchema[]): C {
+  const isPeriod = part === "value" && filter.to && ["between", "equals"].includes(condition.operator);
+  const next = isPeriod && condition.operator !== "between" ? changed(condition, { operator: "between" } as Partial<C>, columns) : condition;
+  return { ...next, [part]: paramRefOf(filter.value), ...(isPeriod ? { valueTo: paramRefOf(filter.to!) } : {}) };
 }
 
 /** The other columns this one can be compared with. */

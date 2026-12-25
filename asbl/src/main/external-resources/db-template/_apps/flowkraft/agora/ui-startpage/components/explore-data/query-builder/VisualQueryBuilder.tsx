@@ -18,6 +18,7 @@ import { useConnectionType } from "@/lib/explore-data/use-connection-type";
 import { useDataToday } from "@/lib/explore-data/use-data-today";
 import { useLasting } from "@/lib/explore-data/use-lasting";
 import { howToRead } from "@/lib/explore-data/widget-request";
+import { isPickedFromData } from "@/lib/explore-data/widget-settings";
 import { MoreOptions } from "../config-panels/parts";
 import { ComputeStep } from "./ComputeStep";
 import { CubeQuestion } from "./CubeQuestion";
@@ -91,7 +92,7 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
       )}
       {query?.kind === "cube" && query.cubeId && <CubeQuestion key={query.cubeId} widgetId={widgetId} query={query} connectionId={connectionId} bindings={bindings} />}
       {query && table && (
-        <Steps key={`${source?.kind === "table" ? source.key : ""}:${type}`} type={type} isRowByRow={drawsRows(type, widget.displayConfig)} {...{ widgetId, connectionId, table, query, bindings }}
+        <Steps key={source?.kind === "table" ? source.key : ""} type={type} isFromData={isPickedFromData(widget.displayConfig, "type")} isRowByRow={drawsRows(type, widget.displayConfig)} {...{ widgetId, connectionId, table, query, bindings }}
           hasMedian={hasMedian(dialectFor(connectionType))} />
       )}
     </div>
@@ -112,10 +113,10 @@ function useCubes(connectionId: string | null): CubeInfo[] {
   return useMemo(() => cubes.filter((c) => c.connectionId === connectionId), [cubes, connectionId]);
 }
 
-function Steps({ widgetId, type, connectionId, table, query, isRowByRow, hasMedian: canMedian, bindings }: {
-  widgetId: string; type: WidgetType; connectionId: string | null; table: TableSchema; query: VisualQuery; isRowByRow: boolean; hasMedian: boolean; bindings: DashboardBindings;
+function Steps({ widgetId, type, isFromData, connectionId, table, query, isRowByRow, hasMedian: canMedian, bindings }: {
+  widgetId: string; type: WidgetType; isFromData: boolean; connectionId: string | null; table: TableSchema; query: VisualQuery; isRowByRow: boolean; hasMedian: boolean; bindings: DashboardBindings;
 }) {
-  const { first, more } = stepsOf(type);
+  const { first, more } = stepsOf(type, isFromData);
   // The second part of a date stands under Group by, and is no column to filter or to sum.
   const parts = (query.computed ?? []).filter((c) => partOf(query, c) !== null).map((c) => c.name);
   const all = columnsFor(query, table.columns), columns = all.filter((c) => !parts.includes(c.columnName));
@@ -144,7 +145,7 @@ function Steps({ widgetId, type, connectionId, table, query, isRowByRow, hasMedi
   return (
     <>
       {first.map(drawn)}
-      {more.length > 0 && <MoreOptions changed={used} isOpen={used > 0}><div className="space-y-3">{more.map(drawn)}</div></MoreOptions>}
+      {more.length > 0 && <MoreOptions key={type} changed={used} isOpen={used > 0}><div className="space-y-3">{more.map(drawn)}</div></MoreOptions>}
     </>
   );
 }

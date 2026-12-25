@@ -263,6 +263,9 @@ export function ensureDataTodayLoaded(connectionId: string | null | undefined): 
 /** `${dp_user_id}` / `#{dp_attr_customer_id}` — the built-in variables a piece of SQL names. */
 const DP_VARIABLE = /[$#]\{(dp_[a-z0-9_]*)\}/g;
 
+/** What a share link or an embedding page says of its viewer (`dp_attr_desk`). Nobody signed in carries any, so here they are empty. */
+const VIEWER_ATTRIBUTE = "dp_attr_";
+
 /** The two that are not text: a widget compares them with a date and a timestamp column. */
 const DP_VARIABLE_TYPES: Record<string, string> = { dp_today: "date", dp_now: "datetime" };
 
@@ -328,7 +331,8 @@ export async function executeQuery(
   if (named.length > 0) {
     const mine = await fetchUserVariables();
     for (const name of named) {
-      if (params[name] === undefined && mine[name] !== undefined) params[name] = mine[name];
+      const value = mine[name] ?? (name.startsWith(VIEWER_ATTRIBUTE) ? "" : undefined);
+      if (params[name] === undefined && value !== undefined) params[name] = value;
       if (types[name] === undefined && DP_VARIABLE_TYPES[name]) types[name] = DP_VARIABLE_TYPES[name];
     }
   }

@@ -137,14 +137,19 @@ function answeredColumns(rows: Record<string, unknown>[], table: TableSchema | n
 }
 
 /** The numbers that name their rows, where nobody says what the rows are grouped by (SQL, a script): a year, a yes or no kept
- *  as 1 and 0, and a first column that is another whole number in every row, like a rating or a floor. */
-function numbersThatName(numbers: string[], first: string | undefined, rows: Record<string, unknown>[]): string[] {
+ *  as 1 and 0, and one that stands before all the amounts and tells the rows apart: a rating, a floor, or beside a name that comes
+ *  back the months since somebody signed up. */
+function numbersThatName(columns: string[], numbers: string[], rows: Record<string, unknown>[]): string[] {
+  const first = columns.find((c) => numbers.includes(c));
+  const names = columns.filter((c) => !numbers.includes(c));
+  const count = (of: string[]) => new Set(rows.map((r) => JSON.stringify(of.map((c) => r[c])))).size;
+  const tellsApart = (number: string) => count([...names, number]) === rows.length
+    && (names.length === 0 || (count(names) < rows.length && count([number]) * 2 <= rows.length));
   const naming = numbers.filter((name) => {
     const values = rows.map((r) => r[name]).filter((v) => v !== null && v !== undefined && v !== "");
     if (values.length < 2 || !values.every(Number.isInteger)) return false;
-    const different = new Set(values);
-    return isDatePart(name, values as number[]) || (different.size === 2 && different.has(0) && different.has(1) && kindOfName(name) !== "share")
-      || (name === first && different.size === values.length);
+    const isYesOrNo = values.every((v) => v === 0 || v === 1) && new Set(values).size === 2 && kindOfName(name) !== "share";
+    return isDatePart(name, values as number[]) || isYesOrNo || (name === first && tellsApart(name));
   });
   return naming.length < numbers.length ? naming : [];
 }
@@ -164,7 +169,7 @@ function shapeOf(columns: ColumnSchema[], query: VisualQuery | undefined, table:
   // A latitude and a longitude say together where something is: alone they name nothing, and nobody adds them up. A lone
   // `long_term_debt` is not half of a place.
   const places = hasLatLonColumns(columns) ? columns.filter(isCoordinate).map((c) => c.columnName) : [];
-  const naming = query ? [] : numbersThatName(split.measures.map((c) => c.columnName), split.dims.length === 0 ? names[0] : undefined, rows);
+  const naming = query ? [] : numbersThatName(names, split.measures.map((c) => c.columnName), rows);
   const dims = (groups.length > 0 ? groups : names.filter((n) => naming.includes(n) || split.dims.some((c) => c.columnName === n)))
     .filter((n) => !places.includes(n));
   const measures = split.measures.map((c) => c.columnName)

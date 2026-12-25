@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { asDerivedWrite, useCanvasStore, type CubeParamBinding, type VisualQuery } from "@/lib/stores/canvas-store";
 import { fetchCube, fetchCubeFilterOptions, parseCubeDsl } from "@/lib/rb-api";
-import { cubeBindableMembers } from "@/lib/explore-data/cube-selection";
+import { cubeBindableMembers, narrowedBy } from "@/lib/explore-data/cube-selection";
 import { askOfCube, NO_FIELDS } from "@/lib/explore-data/question-clicks";
 import type { DashboardBindings } from "@/lib/explore-data/use-bindings";
 import { useCubeTree } from "@/lib/explore-data/use-cube-tree";
@@ -102,7 +102,7 @@ export function CubeQuestion({ widgetId, query, connectionId, bindings: offers }
         <SwitchSetting id="chkCubeShowInDashboard" label="Show in dashboard" value={Boolean(query.showInDashboard)} onChange={show} />
         <p className="text-[11px] text-base-content/60">The cube itself: viewers pick the fields and filters.</p>
       </div>
-      <CubeBindStep members={cubeBindableMembers(cube?.config ?? null, cubeName)} bindings={bindings} offers={offers} onChange={bind} />
+      <CubeBindStep members={narrowedBy(cubeBindableMembers(cube?.config ?? null, cubeName), query.cubeSelection)} bindings={bindings} offers={offers} onChange={bind} />
     </div>
   );
 }

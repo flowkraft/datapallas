@@ -1,6 +1,7 @@
 import type { CubeParamBinding, CubeSelection, WidgetType } from "@/lib/stores/canvas-store";
 import { isDayParam, nextDayRef } from "./date-parameters";
-import { bindingTakesTwoEnds, cubeQueryOperator } from "./filter-operators";
+import { bindingTakesTwoEnds, cubeBindableOpsFor, cubeQueryOperator } from "./filter-operators";
+import { thatFit, type Bindable, type Kind } from "./question-steps";
 import { paramRefOf } from "./sql-builder";
 import type { ColumnSettings, ColumnSettingsMap } from "./column-settings";
 import { nameForReader } from "./column-titles";
@@ -98,6 +99,58 @@ export function cubeBindableMembers(config: unknown, cubeName: string): CubeBind
  *  dashboard's own "All" travels in - `IN (${country})` with `*` in it is every row, and with
  *  nothing in it the line is left out altogether (SqlParameterLines). */
 export const DEFAULT_BINDING_OPERATOR = "in";
+
+const memberOf = (binding: Pick<CubeParamBinding, "member">, members: CubeBindableMember[]) => members.find((m) => m.name === binding.member);
+
+function kindOfMember(member: CubeBindableMember | undefined): Kind {
+  const type = member?.type.toLowerCase();
+  return member?.measure || type === "number" ? "number" : type === "time" ? "date" : type === "boolean" ? "boolean" : "text";
+}
+
+const lastDays = (filters: Bindable[]) => new Set(filters.map((f) => f.to));
+const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+const isAbout = (filter: Bindable, member: CubeBindableMember) =>
+  [plain(filter.label), plain(filter.to ? filter.value.replace(/_from$/, "") : filter.value)].includes(plain(member.name));
+
+/** The fields that can narrow this question: every dimension, and of the measures the ones it asks for (their filter is a HAVING). */
+export const narrowedBy = (members: CubeBindableMember[], asked: Pick<CubeSelection, "measures"> | undefined) =>
+  members.filter((m) => !m.measure || Boolean(asked?.measures.includes(m.name)));
+
+/** The filters this field can be compared with. A total is never more than a name or a key. */
+export const filtersFor = <B extends Pick<Bindable, "kinds">>(member: CubeBindableMember | undefined, filters: readonly B[]): B[] =>
+  thatFit(filters, kindOfMember(member)).filter((f) => !member?.measure || !f.kinds.includes("text"));
+
+/** The binding as far as its parts go together: a date is not one of a list, a text is not more than another, and a period has two ends. */
+export function fittingBinding(binding: CubeParamBinding, members: CubeBindableMember[], filters: Bindable[]): CubeParamBinding {
+  const member = memberOf(binding, members), fit = filtersFor(member, filters);
+  // Another field: a filter that means nothing for it makes room for one that does. One the dashboard does not have (any more) is a person's to change.
+  const now = fit.find((f) => f.value === binding.param) ?? (filters.some((f) => f.value === binding.param) || !binding.param ? undefined : { value: binding.param, to: undefined });
+  const filter = now ?? (member && fit.find((f) => isAbout(f, member))) ?? fit.find((f) => !lastDays(filters).has(f.value));
+  const offered = cubeBindableOpsFor(member?.type, Boolean(member?.measure)).map((o) => o.value);
+  const natural = kindOfMember(member) === "date" && filter?.to ? "between" : member?.measure ? "greater_than" : offered.includes(DEFAULT_BINDING_OPERATOR) ? DEFAULT_BINDING_OPERATOR : offered[0];
+  const operator = binding.operator && offered.includes(binding.operator) ? binding.operator : natural;
+  const upper = fit.some((f) => f.value === binding.paramTo) ? binding.paramTo : filter?.to ?? fit.find((f) => f.value !== filter?.value)?.value ?? filter?.value ?? "";
+  return { ...binding, param: filter?.value ?? "", operator, paramTo: bindingTakesTwoEnds(operator) ? upper : undefined };
+}
+
+/** The binding with another filter: a period picked for a date brings its last day along. */
+export function bindingWithFilter(binding: CubeParamBinding, param: string, members: CubeBindableMember[], filters: Bindable[]): CubeParamBinding {
+  const lastDay = filters.find((f) => f.value === param)?.to;
+  const isPeriod = lastDay && ["between", "equals", undefined].includes(binding.operator);
+  return fittingBinding({ ...binding, param, ...(isPeriod ? { operator: "between", paramTo: lastDay } : {}) }, members, filters);
+}
+
+/** The fields a filter can narrow: each has one it can be compared with. */
+export const membersThatFit = (members: CubeBindableMember[], filters: Bindable[]) => members.filter((m) => filtersFor(m, filters).length > 0);
+
+/** What the next binding starts with: the first filter that narrows nothing yet, and the field it is about; a number is about a total before a key. */
+export function nextBinding(bound: CubeParamBinding[], members: CubeBindableMember[], filters: Bindable[]): CubeParamBinding {
+  const taken = new Set([...bound.flatMap((b) => [b.param, b.paramTo]), ...lastDays(filters)]);
+  const free = filters.filter((f) => !taken.has(f.value)), fields = (filter: Bindable) => members.filter((m) => filtersFor(m, [filter]).length > 0);
+  const filter = [...free, ...filters].find((f) => fields(f).length > 0);
+  const member = filter && (fields(filter).find((m) => isAbout(filter, m)) ?? fields(filter).find((m) => m.measure) ?? fields(filter)[0]);
+  return fittingBinding({ member: member?.name ?? "", param: filter?.value ?? "" }, members, filters);
+}
 
 /**
  * The author's bindings as the filters the generator writes `${country}` from.

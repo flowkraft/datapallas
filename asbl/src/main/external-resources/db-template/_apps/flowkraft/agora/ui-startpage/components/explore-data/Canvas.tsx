@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useRef, useEffect, useState, useMemo } from "react";
-import { GridLayout, type Layout, verticalCompactor } from "react-grid-layout";
+import { type Compactor, GridLayout, type Layout, type LayoutItem, verticalCompactor } from "react-grid-layout";
+import { placesAround } from "@/lib/explore-data/tile-places";
 import { asDerivedWrite, useCanvasStore } from "@/lib/stores/canvas-store";
 import { WidgetShell } from "./widgets/WidgetShell";
 
@@ -12,9 +13,10 @@ const ROW_HEIGHT = 80;
 const GRID_MARGIN: readonly [number, number] = [12, 12];
 
 export function Canvas() {
-  const { widgets, editMode, selectWidget, updateLayout } = useCanvasStore();
+  const { widgets, editMode, selectedWidgetId, selectWidget, updateLayout } = useCanvasStore();
   const containerRef = useRef<HTMLDivElement>(null);
   const laidOutIdsRef = useRef("");
+  const pressedOnRef = useRef<Element | null>(null);
   const [containerWidth, setContainerWidth] = useState(800);
 
   useEffect(() => {
@@ -27,6 +29,24 @@ export function Canvas() {
     observer.observe(containerRef.current);
     return () => observer.disconnect();
   }, []);
+
+  // A widget is added below all the others: the canvas goes there. So it does for one that is selected from elsewhere, like the one that
+  // keeps the canvas from being published. A widget in sight stays where it is.
+  const knownIdsRef = useRef<string[] | null>(null);
+  useEffect(() => {
+    if (!selectedWidgetId) return;
+    const isAdded = knownIdsRef.current !== null && !knownIdsRef.current.includes(selectedWidgetId);
+    // The grid gives a new widget its place a moment after it is in the canvas.
+    const frame = requestAnimationFrame(() => {
+      const area = containerRef.current?.getBoundingClientRect();
+      const tile = document.getElementById(`widgetDragHandle-${selectedWidgetId}`);
+      if (!area || !tile) return;
+      const { top, bottom } = tile.getBoundingClientRect();
+      if (isAdded || bottom < area.top || top > area.bottom) tile.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectedWidgetId]);
+  useEffect(() => { knownIdsRef.current = widgets.map((w) => w.id); }, [widgets]);
 
   const layout: Layout = useMemo(
     () =>
@@ -42,6 +62,26 @@ export function Canvas() {
       })),
     [widgets, editMode]
   );
+
+  // The tile a person holds, and how all of them stood when it was taken: the grid itself only knows the last step of the way.
+  const heldRef = useRef<{ id: string; before: Layout } | null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const hold = (before: Layout, tile: LayoutItem | null) => {
+    heldRef.current = tile && { id: tile.i, before };
+    // The last tile made smaller makes the canvas shorter: scrolled to its end, it would slide away under the hand.
+    if (gridRef.current) gridRef.current.style.minHeight = `${gridRef.current.offsetHeight}px`;
+  };
+  const letGo = () => {
+    heldRef.current = null;
+    if (gridRef.current) gridRef.current.style.minHeight = "";
+  };
+  const compactor: Compactor = useMemo(() => ({
+    ...verticalCompactor,
+    compact: (now, cols) => {
+      const held = heldRef.current && now.find((tile) => tile.i === heldRef.current!.id);
+      return held ? placesAround(heldRef.current!.before, held) : verticalCompactor.compact(now, cols);
+    },
+  }), []);
 
   const handleLayoutChange = useCallback(
     (newLayout: Layout) => {
@@ -67,7 +107,9 @@ export function Canvas() {
       id="canvasGridArea"
       ref={containerRef}
       className="flex-1 overflow-auto bg-base-100 p-4"
-      onClick={() => selectWidget(null)}
+      onMouseDownCapture={(e) => { pressedOnRef.current = e.target as Element; }}
+      // A click beside the widgets selects none of them. A press that began in one and ended outside, like text that was marked, is no such click.
+      onClick={() => { if (!pressedOnRef.current?.closest(".react-grid-item")) selectWidget(null); }}
     >
       {widgets.length === 0 ? (
         <div className="flex items-center justify-center h-full min-h-[400px]">
@@ -87,7 +129,7 @@ export function Canvas() {
         // The grid's own box, for anything that measures its columns: inside the area's padding it
         // is exactly as wide and as tall as the grid (react-grid-layout keeps no id of its own).
         // It names the widget added last, which need not be the one selected.
-        <div id="canvasGrid" data-newest-widget-id={widgets[widgets.length - 1].id}>
+        <div id="canvasGrid" ref={gridRef} data-newest-widget-id={widgets[widgets.length - 1].id}>
         <GridLayout
           className="layout"
           layout={layout}
@@ -106,7 +148,11 @@ export function Canvas() {
           resizeConfig={{
             enabled: editMode,
           }}
-          compactor={verticalCompactor}
+          compactor={compactor}
+          onDragStart={hold}
+          onDragStop={letGo}
+          onResizeStart={hold}
+          onResizeStop={letGo}
           onLayoutChange={handleLayoutChange}
         >
           {widgets.map((widget) => (

@@ -57,14 +57,17 @@ export function Row({ children, removeId, remove, onRemove, below }: {
 
 export interface Option { value: string; label: string }
 
-export function List({ id, label, value, options, others, othersLabel = "Other columns", onChange, className = "flex-1" }: {
-  id: string; label: string; value: string; options: readonly Option[]; others?: readonly Option[]; othersLabel?: string; onChange: (value: string) => void; className?: string;
+export function List({ id, label, value, options, others, othersLabel = "Other columns", isBusy, onChange, className = "flex-1" }: {
+  id: string; label: string; value: string; options: readonly Option[]; others?: readonly Option[]; othersLabel?: string;
+  /** The data is still asked what fits best here. */
+  isBusy?: boolean;
+  onChange: (value: string) => void; className?: string;
 }) {
   const option = (o: Option) => <option key={o.value} value={o.value}>{o.label}</option>;
   // What is chosen and not on offer any more is still said.
   const isKnown = [...options, ...(others ?? [])].some((o) => o.value === value);
   return (
-    <select id={id} aria-label={label} title={label} value={value} onChange={(e) => onChange(e.target.value)} className={`${FIELD} ${className}`}>
+    <select id={id} aria-label={label} title={label} aria-busy={isBusy || undefined} value={value} onChange={(e) => onChange(e.target.value)} className={`${FIELD} ${className}`}>
       {!isKnown && option({ value, label: value || "Pick one" })}
       {options.map(option)}
       {others && others.length > 0 && <optgroup id={`${id}-others`} label={othersLabel}>{others.map(option)}</optgroup>}

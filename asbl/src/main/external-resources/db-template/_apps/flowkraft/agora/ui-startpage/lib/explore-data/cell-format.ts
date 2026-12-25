@@ -37,12 +37,20 @@ function namesPlace(name: string, places: string[]): boolean {
   return places.some((place) => place === all[0] || place === all[all.length - 1] || (place.length > 4 && name.toLowerCase().endsWith(place)));
 }
 
+/** `OrderDate`, `created_at`, `orderdate`: a name that says it is a day or a moment. */
+const namesMoment = (name: string): boolean =>
+  /(date|time|stamp)$/i.test(name) || wordsOf(name).some((word) => ['date', 'datetime', 'timestamp', 'ts', 'at', 'on'].includes(word));
+/** Milliseconds or seconds since 1970, from 1986 to 2099: how some databases keep a date. */
+const sinceEpoch = (n: number): number | undefined =>
+  (!Number.isInteger(n) || n < 5e8 ? undefined : n < 4.1e9 ? n * 1000 : n >= 5e11 && n < 4.1e12 ? n : undefined);
+
 /** What a column holds, read off its name and its values. A column of plain text is written as the data has it. */
 export function formatOfCells(name: string, values: unknown[], label?: unknown): CellFormat {
   const held = values.filter((v) => v !== null && v !== undefined && v !== '');
   if (held.length === 0) return { format: 'raw' };
   if (held.every((v) => typeof v === 'number' || typeof v === 'bigint')) {
     if (namesPlace(name, ['lat', 'latitude', 'lon', 'lng', 'longitude'])) return { format: 'coordinate' };
+    if (namesMoment(name) && held.every((v) => sinceEpoch(Number(v)) !== undefined)) return { format: 'date' };
     const how = formatOfColumn(name, held, label);
     // Some databases keep yes and no as 1 and 0.
     const isFlag = how.format === 'number' && !namesCount(name) && held.every((v) => v === 0 || v === 1) && new Set(held).size === 2;
@@ -123,6 +131,11 @@ const BUCKETS: Array<[RegExp, DateUnit]> = [[/^\d{4}-(0[1-9]|1[0-2])$/, 'month']
  *  in New York. */
 export function dateIn(value: unknown): Date {
   if (value instanceof Date) return value;
+  const moment = typeof value === 'number' ? sinceEpoch(value) : undefined;
+  if (moment !== undefined) {
+    const at = new Date(moment);
+    return moment % 86_400_000 === 0 ? new Date(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()) : at;
+  }
   const text = String(value).trim();
   const day = DAY.exec(text);
   if (day) return new Date(Number(day[1]), Number(day[2] ?? 1) - 1, Number(day[3] ?? 1));

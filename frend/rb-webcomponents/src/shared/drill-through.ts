@@ -11,6 +11,7 @@
  * names one group by its bar, so a chart grouped by two columns opens nothing; a table row carries
  * all of them.
  */
+import { nameForReader } from './column-titles.ts';
 import { tileRows } from './tile-menu.ts';
 
 /**
@@ -52,9 +53,9 @@ export function drillValuesOf(fields: readonly string[], clicked: Record<string,
   return values;
 }
 
-/** "Rows: channel Web · country DE" - the group clicked, said in words. */
+/** "Rows: Channel Web · Country DE" - the group clicked, said in words. */
 export function drillHeadingOf(fields: readonly string[], clicked: Record<string, unknown>): string {
-  return 'Rows: ' + fields.map((field) => `${field} ${String(clicked[field])}`).join(' · ');
+  return 'Rows: ' + fields.map((field) => `${nameForReader(field)} ${String(clicked[field])}`).join(' · ');
 }
 
 /** What one click names: the bar's label for a chart grouped by one column, the row for a table. */

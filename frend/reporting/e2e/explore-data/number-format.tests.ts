@@ -50,6 +50,12 @@ describe("NUMBER FORMAT — what a tile starts with", () => {
     expect(settle("value", {}, one("weight", 58153.27)).decimals).toBe(0);
     expect(settle("value", {}, one("late_percent", 1200.5)).decimals).toBeUndefined();
   });
+  it("another question's number brings its own decimals", () => {
+    const large = settle("value", {}, one("weight_sum", 58153.27));
+    const average = one("weight_avg", 4.31);
+    expect(settle("value", large, average, one("weight_sum", 58153.27).columns).decimals).toBeUndefined();
+    expect(settle("value", { ...large, decimals: 1, _auto_decimals: undefined }, average).decimals).withContext("a person's stay").toBe(1);
+  });
   it("short numbers have decimals of their own", () => {
     const facts = one("revenue", 58153.27);
     const short = change("value", settle("value", {}, facts), { compact: true }, facts);

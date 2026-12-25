@@ -214,6 +214,7 @@
 .rb-theme-inherit .tabulator .tabulator-row .tabulator-cell.tabulator-row-header { background: var(--rb-table-header-bg, color-mix(in srgb, currentColor 7%, var(--rb-table-surface, transparent))) !important; border-bottom: none !important; }
 .rb-theme-inherit .tabulator .tabulator-row.tabulator-selected, .rb-theme-inherit .tabulator .tabulator-row.tabulator-selected .tabulator-cell { background: var(--rb-table-accent, color-mix(in srgb, currentColor 22%, var(--rb-table-surface, transparent))) !important; color: var(--rb-table-accent-text, inherit) !important; }
 .rb-theme-inherit .tabulator .tabulator-footer { background: transparent !important; color: inherit !important; border-top: 1px solid var(--rb-table-border, color-mix(in srgb, currentColor 18%, transparent)) !important; }
+.rb-theme-inherit .tabulator .tabulator-footer .tabulator-paginator { color: inherit !important; }
 .rb-theme-inherit .tabulator .tabulator-footer .tabulator-page { background: var(--rb-table-header-bg, color-mix(in srgb, currentColor 7%, transparent)) !important; color: inherit !important; border: 1px solid var(--rb-table-border, color-mix(in srgb, currentColor 18%, transparent)) !important; }
 .rb-theme-inherit .tabulator .tabulator-footer .tabulator-page:hover { background: color-mix(in srgb, currentColor 14%, transparent) !important; }
 .rb-theme-inherit .tabulator .tabulator-footer .tabulator-page.active { background: var(--rb-table-accent, color-mix(in srgb, currentColor 30%, transparent)) !important; color: var(--rb-table-accent-text, inherit) !important; border-color: var(--rb-table-accent, transparent) !important; }
@@ -261,9 +262,11 @@
   let table: any = null;
   let isReady = false;
   let isMounted = false;
-  // See watchForBecomingVisible() below.
+  // See watchSize() below.
   let sizeObserver: ResizeObserver | null = null;
   let hadSize = false;
+  let [drawnWidth, drawnHeight] = [0, 0];
+  let resettled: ReturnType<typeof setTimeout> | undefined;
   // See fitToContent() below.
   let fitPending = true;
   let fitWidth = 0;
@@ -503,12 +506,15 @@
    * attribute rather than removed from the DOM, so any preview tab that receives its data before
    * the user switches to it builds its table this way.
    *
-   * So watch the container and redraw when it first gains a size. The observer fires on every
-   * size change, but the redraw is limited to the zero -> non-zero edge: `hadSize` is seeded from
-   * the current measurement, so a table that was built on screen never redraws, and an ordinary
-   * resize (which Tabulator already handles) does not trigger one either.
+   * So watch the container and redraw when it first gains a size: `hadSize` is seeded from the
+   * current measurement, so a table that was built on screen does not redraw for it.
+   *
+   * A table on screen whose tile is made larger or smaller (a widget pulled at its corner, a window,
+   * a phone turned) is laid out again once, when the size stands still. Tabulator's own `autoResize`
+   * does it at every step of the way: a table with many columns takes half a second for each, and
+   * the hand that pulls the corner waits for it.
    */
-  function watchForBecomingVisible() {
+  function watchSize() {
     if (sizeObserver || !container || typeof ResizeObserver === 'undefined') return;
 
     hadSize = container.offsetWidth > 0 || container.offsetHeight > 0;
@@ -522,14 +528,26 @@
         } catch (err) {
           console.error('rb-tabulator redraw-on-show error', err);
         }
-      } else if (hasSize && isReady && Math.abs(container.clientWidth - fitWidth) >= 2) {
-        // A tile made wider or narrower (a window, a phone turned): the columns are shared out again.
-        requestAnimationFrame(fitToContent);
+      } else if (hasSize && isReady && (container.clientWidth !== drawnWidth || container.clientHeight !== drawnHeight)) {
+        clearTimeout(resettled);
+        resettled = setTimeout(layOutAgain, 100);
       }
       hadSize = hasSize;
     });
 
     sizeObserver.observe(container);
+  }
+
+  function layOutAgain() {
+    if (!table || !isReady || !container) return;
+    [drawnWidth, drawnHeight] = [container.clientWidth, container.clientHeight];
+    try {
+      table.columnManager.rerenderColumns(true);
+      table.redraw();
+      if (Math.abs(drawnWidth - fitWidth) >= 2) fitToContent();
+    } catch (err) {
+      console.error('rb-tabulator redraw-on-resize error', err);
+    }
   }
 
   /**
@@ -608,7 +626,7 @@
     isMounted = true;
     await tick();
     build();
-    watchForBecomingVisible();
+    watchSize();
     stopWatchingTheme = onThemeChange(coverWhatScrolls);
   });
 
@@ -651,6 +669,7 @@
     if (fills) opts.maxHeight = '100%';
     else opts.height ||= '400px'; // with a height Tabulator draws only the rows in sight
     if (fillHeight) opts.layout ??= 'fitColumns';
+    opts.autoResize ??= false; // see watchSize()
 
     // Tabulator 6: a spreadsheet takes its rows as `spreadsheetData`.
     if (isSheet()) {
@@ -730,6 +749,7 @@
       made.on('tableBuilt', () => {
         if (table !== made) return;
         isReady = true;
+        [drawnWidth, drawnHeight] = [container.clientWidth, container.clientHeight];
         dispatch('ready', { table });
         updateTable(); // what arrived while it was built
         coverWhatScrolls();
@@ -797,6 +817,7 @@
   onDestroy(() => {
     stopWatchingTheme();
     if (sizeObserver) {
+      clearTimeout(resettled);
       sizeObserver.disconnect();
       sizeObserver = null;
     }

@@ -11,12 +11,19 @@
 import {
   DEFAULT_BINDING_OPERATOR,
   bindingsAsFilters,
+  bindingWithFilter,
   cubeBindableMembers,
   cubeDimensionNames,
+  filtersFor,
+  fittingBinding,
+  membersThatFit,
+  narrowedBy,
+  nextBinding,
   seedCubeColumnSettings,
   readsDaysAsDeclared,
   selectionWithBindings,
 } from '@/lib/explore-data/cube-selection';
+import { kindsOfServerValue, kindsOfType } from '@/lib/explore-data/question-steps';
 import { askedFormats, titleOfColumn } from '@/lib/explore-data/column-settings';
 import {
   CUBE_BINDABLE_OPS,
@@ -75,6 +82,35 @@ describe('CUBE - what it says of a field is what the widget starts with', () => 
   });
   it('its dates are written as fine as they are asked for', () => {
     expect(askedFormats({ kind: 'cube', cubeSelection: picked } as never)).toEqual({ OrderedAt: { dateUnit: 'month' } });
+  });
+});
+
+describe('CUBE - a filter and the field it narrows are a pair that fits', () => {
+  const members = [{ name: 'OrderId', type: 'number', measure: false }, ...cubeBindableMembers(CUBE_FILE, '')];
+  const period = { value: 'period_from', label: 'Period', kinds: kindsOfType('date'), to: 'period_to' }, lastDay = { value: 'period_to', label: 'Period (to)', kinds: kindsOfType('date') };
+  const channel = { value: 'channel', label: 'Channel', kinds: kindsOfType('string') }, least = { value: 'least', label: 'At least', kinds: kindsOfType('decimal') };
+  const all = [channel, period, lastDay, least], days = { member: 'OrderDate', param: 'period_from', operator: 'between', paramTo: 'period_to' };
+  it('the filter goes to the field of its name, a period to the date of the cube with both of its days, a number to a measure', () => {
+    expect(nextBinding([], members, all)).toEqual({ member: 'Channel', param: 'channel', operator: 'in', paramTo: undefined });
+    expect([nextBinding([], members, [period, lastDay]), nextBinding([{ member: 'Channel', param: 'channel' }], members, all)]).withContext('the first one that narrows nothing yet').toEqual([days, days]);
+    expect(nextBinding([{ member: 'Channel', param: 'channel' }, days], members, all)).toEqual({ member: 'NetSales', param: 'least', operator: 'greater_than', paramTo: undefined });
+    expect(nextBinding([], members, [{ value: 'desk', label: 'Desk', kinds: kindsOfType('string') }]).member).withContext('no field of that name').toBe('Country');
+  });
+  it('another field takes a filter that means something for it, and what a person compares by stays', () => {
+    expect(fittingBinding({ ...days, member: 'Channel' }, members, all)).toEqual({ member: 'Channel', param: 'channel', operator: 'in', paramTo: undefined });
+    expect(fittingBinding({ member: 'OrderDate', param: 'channel', operator: 'in' }, members, all)).toEqual(days);
+    expect(fittingBinding({ member: 'OrderDate', param: 'gone', operator: 'less_than' }, members, all).param).withContext('a filter the dashboard does not have is said, not changed').toBe('gone');
+    const date = { member: 'OrderDate', param: 'dp_today', operator: 'equals' }, offers = [...all, { value: 'dp_today', label: 'dp_today', kinds: kindsOfServerValue('dp_today') }];
+    expect(bindingWithFilter(date, 'period_from', members, offers)).toEqual(days);
+    expect(bindingWithFilter({ ...date, operator: 'greater_than' }, 'period_from', members, offers)).toEqual({ ...date, param: 'period_from', operator: 'greater_than', paramTo: undefined });
+  });
+  it('only a measure that is asked for is offered, and a total is not compared with a name', () => {
+    expect([narrowedBy(members, selection()), narrowedBy(members, selection({ measures: [] })), narrowedBy(members, undefined)].map((some) => some.some((m) => m.name === 'NetSales'))).toEqual([true, false, false]);
+    expect(filtersFor(members.at(-1), [least, { ...channel, kinds: kindsOfServerValue('dp_user_id') }])).toEqual([least]);
+  });
+  it('a field no filter can be compared with is not offered', () => {
+    expect(membersThatFit(members, [period, lastDay]).map((m) => m.name)).toEqual(['OrderDate']);
+    expect(membersThatFit(members, [{ value: 'dp_user_id', label: 'dp_user_id', kinds: kindsOfServerValue('dp_user_id') }]).map((m) => m.name)).toEqual(['OrderId', 'Country', 'Channel', 'Category']);
   });
 });
 

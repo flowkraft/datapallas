@@ -132,7 +132,7 @@ export function SlicerWidget({ widgetId }: { widgetId: string }) {
   if (!field && query?.table) {
     return (
       <WidgetSuggestion title="What should people pick from?" button="Choose a column for me" buttonId={`btnAutoSlicerField-${widgetId}`} onAccept={pickField}>
-        A slicer lists the values of one column of {query.table}. Choose it in the panel on the right.
+        {`A slicer lists the values of one column of ${query.table}. Choose it in the panel on the right.`}
       </WidgetSuggestion>
     );
   }

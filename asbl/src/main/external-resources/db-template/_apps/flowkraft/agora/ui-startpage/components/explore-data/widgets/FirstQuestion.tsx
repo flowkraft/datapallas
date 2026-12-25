@@ -5,6 +5,7 @@ import { chartTypeOf, firstQuestion } from "@/lib/explore-data/smart-defaults";
 import { ask } from "@/lib/explore-data/question-clicks";
 import { ANSWER_TABLE } from "@/lib/explore-data/question-sides";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
+import { isTile } from "@/lib/explore-data/widget-settings";
 import { WidgetSuggestion } from "./WidgetSuggestion";
 
 /** What each type draws, for a person who has only dropped a table so far. */
@@ -35,9 +36,9 @@ export function FirstQuestion({ widget, facts }: { widget: Widget; facts: Widget
   return (
     <WidgetSuggestion
       title={`${query.table === ANSWER_TABLE ? "The answer of your SQL" : query.table} is not summarized yet`} button={draws ? "Summarize it for me" : "Count the rows"}
-      buttonId={`btnAutoSummarize-${widget.id}`} onAccept={askFirst}
+      buttonId={`btnAutoSummarize-${widget.id}`} inTile={isTile(widget.type)} onAccept={askFirst}
     >
-      {draws ?? COUNTS} Take a first one, or make your own in the Data tab.
+      {`${draws ?? COUNTS} Take a first one, or make your own in the Data tab.`}
     </WidgetSuggestion>
   );
 }

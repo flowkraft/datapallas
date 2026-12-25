@@ -5,6 +5,7 @@ import { useEscape } from "@/lib/hooks/use-escape";
 import { useCanvasStore, type Widget } from "@/lib/stores/canvas-store";
 import { executeQuery } from "@/lib/rb-api";
 import { extractParamTypes } from "@/lib/explore-data/sql-builder";
+import { nameForReader } from "@/lib/explore-data/column-titles";
 import { clicksFilterOf, slicerParamValues } from "@/lib/explore-data/slicer-filters";
 import { DRILL_ROWS_LIMIT, drillValuesOf } from "@/lib/explore-data/drill-rows";
 
@@ -17,9 +18,9 @@ export interface DrillRows {
   truncated: boolean;
 }
 
-/** "channel Web · country DE" - the group clicked, said in words. */
+/** "Channel Web · Country code DE" - the group clicked, said in words. */
 function headingOf(fields: readonly string[], clicked: Record<string, unknown>): string {
-  return "Rows: " + fields.map((field) => `${field} ${String(clicked[field])}`).join(" · ");
+  return "Rows: " + fields.map((field) => `${nameForReader(field)} ${String(clicked[field])}`).join(" · ");
 }
 
 /**

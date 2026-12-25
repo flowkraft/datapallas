@@ -130,6 +130,14 @@ describe('The canvas preview runs the author\'s own SQL as the author', () => {
     expect(body.params.dp_user_email).toBe(AUTHOR.dp_user_email);
   });
 
+  it('sends an attribute of a share link empty, as the published dashboard does for somebody signed in', async () => {
+    const sent = stubServer(AUTHOR);
+    await freshRbApi().executeQuery('demo', "SELECT count(*) FROM t WHERE 'all' = ${dp_attr_desk} OR email = ${dp_user_email}");
+
+    const body = runSqlBody(sent);
+    expect(body.params).toEqual({ dp_attr_desk: '', dp_user_email: AUTHOR.dp_user_email });
+  });
+
   it('sends no value rather than a guess when the server will not say who is asking', async () => {
     const sent = stubServer({}, 403);
     await freshRbApi().executeQuery('demo', MY_TICKETS);

@@ -7,17 +7,20 @@ import type { SchemaInfo } from "./types";
 
 const ASKED = new Map<string, Promise<void>>();
 
-/** Asks the server once, however many parts of the page want to know. */
-function load(connectionId: string): Promise<void> {
-  let asked = ASKED.get(connectionId);
-  if (!asked) {
-    asked = fetchSchema(connectionId)
+/** Reads the tables of a connection that are not known yet. The server is asked once, however many parts of the page want to know. */
+export async function readTables(connectionId: string): Promise<void> {
+  const { schema } = useCanvasStore.getState();
+  if (schema?.connectionId === connectionId && schema.info) return;
+  if (!ASKED.has(connectionId)) {
+    ASKED.set(connectionId, fetchSchema(connectionId)
       .catch(() => null)
-      .then((info) => useCanvasStore.getState().setSchema(connectionId, info))
-      .finally(() => ASKED.delete(connectionId));
-    ASKED.set(connectionId, asked);
+      .then((info) => {
+        // Somebody went on to another connection meanwhile: its tables are the ones that count.
+        if (useCanvasStore.getState().connectionId === connectionId) useCanvasStore.getState().setSchema(connectionId, info);
+      })
+      .finally(() => ASKED.delete(connectionId)));
   }
-  return asked;
+  await ASKED.get(connectionId);
 }
 
 /** Reads the tables anew: a question failed, and one of them may have changed since. What cannot be read now is as it was. */
@@ -37,7 +40,7 @@ export function useConnectionSchema(): SchemaInfo | null | undefined {
   const isUnknown = schema === undefined;
   useEffect(() => {
     // What could not be read is asked again by the next part of the page that opens.
-    if (connectionId && !useCanvasStore.getState().schema?.info) void load(connectionId);
+    if (connectionId) void readTables(connectionId);
   }, [connectionId, isUnknown]);
   return connectionId ? schema : null;
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
-import { selectionOfEvent } from "./cube-selection";
+import { cubeBindableMembers, narrowedBy, selectionOfEvent } from "./cube-selection";
 import { askOfCube, NO_FIELDS, ticksOf } from "./question-clicks";
 
 interface FieldTree extends HTMLElement {
@@ -32,7 +32,9 @@ export function useCubeTree(widgetId: string, tree: RefObject<HTMLElement | null
       shown.current = ticksOf(now?.selection);
       if (!now) return;
       const why = await askOfCube(widgetId, (q) => {
-        const paramBindings = q.cubeSelection?.paramBindings;
+        // A measure that is not asked for any more takes its condition along.
+        const fields = config ? narrowedBy(cubeBindableMembers(config, now.cubeName || name), now.selection).map((m) => m.name) : undefined;
+        const paramBindings = q.cubeSelection?.paramBindings?.filter((b) => !fields || fields.includes(b.member));
         return { ...q, cubeName: now.cubeName || name, cubeSelection: { ...now.selection, ...(paramBindings?.length ? { paramBindings } : {}) } };
       }, config);
       setRefused(why === null ? null : { cubeId, why });

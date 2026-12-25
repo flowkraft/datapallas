@@ -8,7 +8,7 @@ import type { ColumnSchema } from "@/lib/explore-data/types";
 import { isParamRef, paramRefOf } from "@/lib/explore-data/sql-builder";
 import type { Bindings } from "@/lib/explore-data/use-bindings";
 import { asList, COLUMN_COMPARISON_OPS, listedValues, NO_VALUE_OPS, PARAM_BINDABLE_OPS, RELATIVE_DATE_N_OPS } from "@/lib/explore-data/filter-operators";
-import { changed, comparableWith, kindOf, operatorsFor, type Filter } from "@/lib/explore-data/question-steps";
+import { changed, comparableWith, kindOf, operatorsFor, takingFilter, thatFit, type Bindable, type Filter } from "@/lib/explore-data/question-steps";
 import { IconXMark } from "@/components/shared/Icons";
 import { asOptions, FIELD, List, Row, TypedValue, type Option } from "./step-parts";
 
@@ -35,14 +35,15 @@ export function ConditionRow<C extends Condition>({ ids, condition, columns, val
   const { column, operator, value } = condition;
   const change = (patch: Partial<Condition>) => onChange(changed(condition, patch as Partial<C>, columns));
   const others = comparesColumns && COLUMN_COMPARISON_OPS.has(operator) ? comparableWith(column, columns) : [];
-  const bound = bindings && PARAM_BINDABLE_OPS.has(operator) ? bindings : undefined;
+  const kind = kindOf(columns.find((c) => c.columnName === column));
+  const bound = bindings && PARAM_BINDABLE_OPS.has(operator) ? { filters: thatFit(bindings.filters, kind), server: thatFit(bindings.server, kind) } : undefined;
 
   const boxFor = (part: "value" | "valueTo", label: string) => {
     const id = ids[part], now = condition[part] ?? "";
     return (
       <Against id={id} column={part === "value" ? condition.valueColumn : undefined} others={part === "value" ? others : []} bindings={bound} value={now}
-        onColumn={(c) => change({ valueColumn: c, value: c ? "" : value })} onValue={(v) => change({ [part]: v })}>
-        <ValueBox id={id} label={label} kind={kindOf(columns.find((c) => c.columnName === column))} operator={operator} value={now} values={values} onChange={(v) => change({ [part]: v })} />
+        onColumn={(c) => change({ valueColumn: c, value: c ? "" : value })} onFree={() => change({ [part]: "" })} onFilter={(f) => onChange(takingFilter(condition, part, f, columns))}>
+        <ValueBox id={id} label={label} kind={kind} operator={operator} value={now} values={values} onChange={(v) => change({ [part]: v })} />
       </Against>
     );
   };
@@ -67,9 +68,9 @@ export function ConditionRow<C extends Condition>({ ids, condition, columns, val
 }
 
 /** The value, or what stands instead of it, and the button that changes the one for the other. */
-export function Against({ id, value, column, others = [], bindings, onValue, onColumn, children }: {
+export function Against({ id, value, column, others = [], bindings, onFilter, onFree, onColumn, children }: {
   id: string; value: string; column?: string; others?: ColumnSchema[]; bindings: Bindings | undefined;
-  onValue: (value: string) => void; onColumn?: (column: string | undefined) => void; children: ReactNode;
+  onFilter: (filter: Bindable) => void; onFree: () => void; onColumn?: (column: string | undefined) => void; children: ReactNode;
 }) {
   const offers = [...(bindings?.filters ?? []), ...(bindings?.server ?? [])];
   const isBound = isParamRef(value);
@@ -82,7 +83,7 @@ export function Against({ id, value, column, others = [], bindings, onValue, onC
         <span title={isBound ? `The value of ${value}` : `The value of the column ${name}`}
           className="flex min-w-0 flex-1 items-center gap-1 rounded-md border border-primary/20 bg-primary/10 px-1.5 py-1 text-xs text-primary">
           <span id={`${id}-against`} className="min-w-0 flex-1 truncate">{name}</span>
-          <button id={`${id}-free`} type="button" title="Type a value instead" aria-label="Type a value instead" onClick={() => (isBound ? onValue("") : onColumn?.(undefined))}
+          <button id={`${id}-free`} type="button" title="Type a value instead" aria-label="Type a value instead" onClick={() => (isBound ? onFree() : onColumn?.(undefined))}
             className="shrink-0 rounded text-primary/60 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary/60">
             <IconXMark className="h-3 w-3" />
           </button>
@@ -93,7 +94,11 @@ export function Against({ id, value, column, others = [], bindings, onValue, onC
           {/* Heroicon: link */}
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true" className="h-3.5 w-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244" /></svg>
           <select id={`${id}-with`} value="" title="Take the value from a filter or a column" aria-label="Take the value from a filter or a column"
-            onChange={(e) => { const [as, ...rest] = e.target.value.split(":"); if (as === "column") onColumn?.(rest.join(":")); else if (as) onValue(paramRefOf(rest.join(":"))); }}
+            onChange={(e) => {
+              const [as, ...rest] = e.target.value.split(":"), picked = rest.join(":");
+              if (as === "column") onColumn?.(picked);
+              else if (as) onFilter(offers.find((o) => o.value === picked)!);
+            }}
             className="absolute inset-0 w-full cursor-pointer opacity-0">
             <option value="">a value</option>
             {group("A filter of this dashboard", bindings?.filters ?? [], "filter")}

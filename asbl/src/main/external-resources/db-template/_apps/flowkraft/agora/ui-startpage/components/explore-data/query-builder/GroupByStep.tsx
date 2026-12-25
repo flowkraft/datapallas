@@ -35,6 +35,7 @@ interface GroupByStepProps {
 
 export function GroupByStep({ connectionId, type, table, source, columns, query, onChange, onGuess }: GroupByStepProps) {
   const [showsAll, setShowsAll] = useState(false);
+  const [asked, setAsked] = useState<string>();
   const { groupBy, groupByBuckets = {}, groupByNumericBuckets = {} } = query;
   const own = (name: string) => table.columns.find((c) => c.columnName === name);
   const free = groupColumns(columns.filter((c) => !groupBy.includes(c.columnName)), table, type, groupBy.length);
@@ -54,7 +55,9 @@ export function GroupByStep({ connectionId, type, table, source, columns, query,
     if (!connectionId || !own(name)) return;
     if (isDate) {
       // By month until the data says how many years or days there are.
+      setAsked(name);
       void probeDateRange(connectionId, source, name).catch(() => null).then((range) => {
+        setAsked((now) => (now === name ? undefined : now));
         const bucket = range && guessTimeBucket(range.min, range.max);
         if (bucket && bucket !== "month") {
           onGuess((now) => (now.groupBy.includes(name) && now.groupByBuckets?.[name] === "month" ? { groupByBuckets: { ...now.groupByBuckets, [name]: bucket } } : null));
@@ -90,7 +93,7 @@ export function GroupByStep({ connectionId, type, table, source, columns, query,
           <Row key={second ? `${second} again` : name} removeId={`btnRemoveGroupBy-${name}`} remove={`Do not group by ${name}`} onRemove={() => remove(name)}>
             <span title={name} className={`${FIELD} flex-1 truncate border-transparent bg-transparent`}>{second ?? name}</span>
             {column && isTemporal(column) ? (
-              <List id={`selectTimeBucket-${name}`} label="Which part of the date" value={groupByBuckets[name] ?? ""} options={LINE.filter(isOffered)} className="max-w-[60%]"
+              <List id={`selectTimeBucket-${name}`} label="Which part of the date" isBusy={asked === name} value={groupByBuckets[name] ?? ""} options={LINE.filter(isOffered)} className="max-w-[60%]"
                 others={PARTS.filter((p) => isOffered(p) && (p.value !== "hour-of-day" || !hasNoHour(column)))} othersLabel="One part of the date"
                 onChange={(bucket) => onChange(second ? withPart(query, name, bucket as TimeBucket, table.columns)
                   : bucket ? { groupByBuckets: { ...groupByBuckets, [name]: bucket as TimeBucket } } : without({ groupByBuckets }, name))} />

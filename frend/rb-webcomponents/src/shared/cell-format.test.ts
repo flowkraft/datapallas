@@ -120,6 +120,20 @@ describe('a date', () => {
     } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
   });
 
+  test('kept as a number since 1970, in milliseconds or in seconds, is one where its column says so', () => {
+    const was = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    try {
+      assert.deepEqual(formatOfCells('OrderDate', [1718150400000, null, 1670198400000]), { format: 'date' });
+      assert.deepEqual(formatOfCells('created_at', [1718150400]), { format: 'date' });
+      assert.equal(writeDate(1718150400000), 'Jun 12, 2024');
+      assert.equal(writeDate(1718150400), 'Jun 12, 2024');
+      assert.equal(writeDate(1718204400000, 'minute'), 'Jun 12, 2024, 11:00');
+      assert.equal(formatOfCells('views', [1718150400000]).format, 'number', 'a number that no name calls a date');
+      assert.equal(formatOfCells('order_date', [20240612]).format, 'number', 'nor a day written as one number');
+    } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
+  });
+
   test('its parts have names', () => {
     assert.deepEqual([0, 1, 7].map((n) => writeDate(n, 'day-of-week')), ['Sunday', 'Monday', 'Sunday']);
     assert.equal(writeDate(9, 'hour-of-day'), '09:00');

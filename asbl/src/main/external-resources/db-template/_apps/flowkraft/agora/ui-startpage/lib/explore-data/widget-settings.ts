@@ -170,6 +170,8 @@ function settleNumber(
   config: Settings, facts: WidgetFacts, picker: ColumnPicker, { columns = facts.numbers, ...how }: { suggested?: string; columns?: ColumnSchema[] } = {},
 ): void {
   const { value, fromData } = picker.pick(personsOwn(config, "field"), namesOf(columns), how);
+  // The decimals that fitted one number say nothing about another one.
+  if (value !== config.field && isPickedFromData(config, "decimals")) write(config, "decimals", undefined, false);
   write(config, "field", value, fromData);
 }
 
@@ -497,7 +499,7 @@ const settleChart: Settle = (config, facts, picker, currency) => {
   const ownSeries = personsOwn(config, "chartSeries");
   const isNamedByX = x.value !== undefined && facts.rowCount !== undefined && facts.rowCount > 1 && facts.cardinality[x.value] === facts.rowCount;
   const canSplit = isNamed(type) && y.length <= 1 && !isNamedByX;
-  const split = picker.has(ownSeries) ? { value: ownSeries as string, fromData: false }
+  const split = picker.has(ownSeries) && ownSeries !== x.value ? { value: ownSeries as string, fromData: false }
     : { value: canSplit ? names.find((n) => n !== x.value) : undefined, fromData: true };
 
   // A goal in a column of its own is a line across the chart, and no bar beside the others.

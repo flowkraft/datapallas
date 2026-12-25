@@ -230,6 +230,13 @@ describe("WIDGET SETTINGS — chart", () => {
     expect(chart(two).data!.seriesField).toBe("category");
     expect(lines(two)).toEqual(["amount_sum"]);
   });
+  it("the column that takes the place of one that is gone does not give the colors too", () => {
+    const turned = person("chart", settle("chart", {}, byRegionAndCategory),
+      { dslConfig: { type: "bar", data: { labelField: "category", seriesField: "region", datasets: [{ field: "amount_sum" }] } } as never }, byRegionAndCategory);
+    expect([chart(turned).data!.labelField, chart(turned).data!.seriesField]).toEqual(["category", "region"]);
+    const left = settle("chart", turned, byRegion);
+    expect([chart(left).data!.labelField, chart(left).data!.seriesField]).toEqual(["region", undefined]);
+  });
   it("time goes along X, whatever comes first", () => {
     const f = facts(ask({ groupBy: ["region", "order_date"], groupByBuckets: { order_date: "month" }, summarize: [sum("amount")] } as Partial<VisualQuery>),
       answer({ region: "North", order_date: "2026-01-01", amount_sum: 1 }, { region: "South", order_date: "2026-01-01", amount_sum: 2 }));

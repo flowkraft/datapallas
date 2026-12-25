@@ -165,13 +165,9 @@ export function bucketExpr(
  * per vendor whether any decoding is needed at all.
  */
 function sqliteDateNormalize(c: string): string {
-  return `(CASE
-    WHEN typeof(${c}) IN ('integer','real') AND ${c} > 100000000000
-      THEN datetime(${c}/1000, 'unixepoch')
-    WHEN typeof(${c}) IN ('integer','real')
-      THEN datetime(${c}, 'unixepoch')
-    ELSE ${c}
-  END)`;
+  // One line: a condition on a dashboard filter that may be left empty is switched off with its line.
+  return `(CASE WHEN typeof(${c}) NOT IN ('integer','real') THEN ${c}`
+    + ` WHEN ${c} > 100000000000 THEN datetime(${c}/1000, 'unixepoch') ELSE datetime(${c}, 'unixepoch') END)`;
 }
 
 /**

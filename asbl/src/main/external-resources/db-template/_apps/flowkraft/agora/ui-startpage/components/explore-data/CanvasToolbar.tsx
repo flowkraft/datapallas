@@ -79,7 +79,9 @@ export function CanvasToolbar({ canvasId, onSave, onUndo, onRedo, canUndo, canRe
   const publishDirty = usePublishStatusStore((s) => s.dirty);
   // Set by Publish. Its presence is what makes sharing possible at all.
   const exportedReportCode = useCanvasStore((s) => s.exportedReportCode);
-  const [editing, setEditing] = useState(false);
+  /** The name as it was before the box to rename it was opened; null while it is closed. */
+  const [nameBefore, setNameBefore] = useState<string | null>(null);
+  const keepNameBefore = () => { setName(nameBefore ?? name); setNameBefore(null); };
   const [showExport, setShowExport] = useState(false);
   const [showShare, setShowShare] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -101,6 +103,7 @@ export function CanvasToolbar({ canvasId, onSave, onUndo, onRedo, canUndo, canRe
     return () => { alive = false; };
   }, [showUnpublish, exportedReportCode]);
   useEscape(showUnpublish && !unpublishing, () => setShowUnpublish(false));
+  useEscape(nameBefore !== null, keepNameBefore);
 
   const confirmUnpublish = async () => {
     setUnpublishing(true);
@@ -127,20 +130,20 @@ export function CanvasToolbar({ canvasId, onSave, onUndo, onRedo, canUndo, canRe
     <div className="h-12 shrink-0 border-b border-base-300 bg-base-100/80 backdrop-blur-sm flex items-center justify-between px-4">
       {/* Left: canvas name */}
       <div className="flex items-center gap-2">
-        {editing ? (
+        {nameBefore !== null ? (
           <input
             id="txtDashboardName"
             autoFocus
             className="text-sm font-semibold bg-transparent border-b border-primary outline-none text-base-content px-1 py-0.5"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            onBlur={() => { setEditing(false); }}
+            onBlur={() => (name.trim() ? setNameBefore(null) : keepNameBefore())}
             onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
           />
         ) : (
           <button
             id="btnCanvasName"
-            onClick={() => editMode && setEditing(true)}
+            onClick={() => editMode && setNameBefore(name)}
             className="text-sm font-semibold text-base-content hover:text-primary transition-colors"
           >
             {name}

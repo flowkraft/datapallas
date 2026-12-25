@@ -2,7 +2,9 @@
 
 import type { CubeParamBinding } from "@/lib/stores/canvas-store";
 import { bindingTakesTwoEnds, cubeBindableOpsFor } from "@/lib/explore-data/filter-operators";
-import { DEFAULT_BINDING_OPERATOR, type CubeBindableMember } from "@/lib/explore-data/cube-selection";
+import {
+  bindingWithFilter, DEFAULT_BINDING_OPERATOR, filtersFor, fittingBinding, membersThatFit, nextBinding, type CubeBindableMember,
+} from "@/lib/explore-data/cube-selection";
 import type { Bindings } from "@/lib/explore-data/use-bindings";
 import { List, Row, Step } from "./step-parts";
 
@@ -11,7 +13,7 @@ import { List, Row, Step } from "./step-parts";
  * in the place of. The published SQL carries the filter's name (`${country}`), and "All" leaves the condition out.
  */
 export function CubeBindStep({ members, bindings, offers, onChange }: {
-  /** The dimensions and the measures of the cube, in the order its file writes them. */
+  /** The fields that can narrow this question, in the order the file of the cube writes them. */
   members: CubeBindableMember[];
   bindings: CubeParamBinding[];
   offers: Bindings;
@@ -23,27 +25,23 @@ export function CubeBindStep({ members, bindings, offers, onChange }: {
   if (params.length === 0 && bindings.length === 0) return null;
 
   const operatorsFor = (name: string) => { const m = members.find((one) => one.name === name); return cubeBindableOpsFor(m?.type, Boolean(m?.measure)); };
-  /** The binding with this member and operator, as far as they go together: a date is not one of a list, and a text is not more than another. */
-  const fitting = (binding: CubeParamBinding): CubeParamBinding => {
-    const offered = operatorsFor(binding.member).map((o) => o.value), asked = binding.operator ?? DEFAULT_BINDING_OPERATOR;
-    const operator = offered.includes(asked) || offered.length === 0 ? asked : offered[0];
-    return { ...binding, operator, paramTo: bindingTakesTwoEnds(operator) ? binding.paramTo || (params[0]?.value ?? "") : undefined };
-  };
-  const update = (i: number, patch: Partial<CubeParamBinding>) => onChange((now) => now.map((b, at) => (at === i ? fitting({ ...b, ...patch }) : b)));
-  const names = members.map((m) => ({ value: m.name, label: m.name }));
-  const paramList = (id: string, label: string, value: string, change: (param: string) => void) => (
-    <List id={id} label={label} value={value} options={offers.filters} others={offers.server} othersLabel="Set by the server for whoever looks" onChange={change} />
-  );
+  const change = (i: number, next: (binding: CubeParamBinding) => CubeParamBinding) => onChange((now) => now.map((b, at) => (at === i ? next(b) : b)));
+  const update = (i: number, patch: Partial<CubeParamBinding>) => change(i, (b) => fittingBinding({ ...b, ...patch }, members, params));
+  const names = membersThatFit(members, params).map((m) => ({ value: m.name, label: m.name }));
 
   return (
     <Step label="Dashboard filters" add="Let a filter of the dashboard narrow this cube" addId="btnAddCubeBind"
-      onAdd={() => onChange((now) => [...now, fitting({ member: members[0]?.name ?? "", param: params[0]?.value ?? "" })])}>
+      onAdd={() => onChange((now) => [...now, nextBinding(now, members, params)])}>
       {bindings.map((binding, i) => {
         const operator = binding.operator ?? DEFAULT_BINDING_OPERATOR;
+        const member = members.find((m) => m.name === binding.member);
+        const paramList = (id: string, label: string, value: string, pick: (param: string) => void) => (
+          <List id={id} label={label} value={value} options={filtersFor(member, offers.filters)} others={filtersFor(member, offers.server)} othersLabel="Set by the server for whoever looks" onChange={pick} />
+        );
         return (
           <Row key={i} removeId={`btnRemoveCubeBind-${i}`} remove="This filter does not narrow the cube" onRemove={() => onChange((now) => now.filter((_, at) => at !== i))} below={(
             <div className="flex items-center gap-1">
-              {paramList(`selectCubeBindParam-${i}`, "The filter", binding.param, (param) => update(i, { param }))}
+              {paramList(`selectCubeBindParam-${i}`, "The filter", binding.param, (param) => change(i, (b) => bindingWithFilter(b, param, members, params)))}
               {bindingTakesTwoEnds(operator) && <>
                 <span className="shrink-0 text-[11px] text-base-content/60">to</span>
                 {paramList(`selectCubeBindParamTo-${i}`, "The filter with the upper end", binding.paramTo ?? "", (paramTo) => update(i, { paramTo }))}
