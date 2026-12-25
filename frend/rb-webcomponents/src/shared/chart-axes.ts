@@ -89,7 +89,7 @@ export function applyDateLabels(config: any): void {
   if (!config) return;
   if (!NO_CATEGORY_AXIS.has(config.type)) {
     writeCategoryAxis(config);
-    shortenRowNames(config);
+    shortenNames(config);
   }
 }
 
@@ -97,8 +97,11 @@ export function applyDateLabels(config: any): void {
  *  guess when there is no canvas to measure a name on. */
 const TICK_CHAR_PX = 7;
 
-/** The share of a row chart's width its names may take. */
-const ROW_NAMES_SHARE = 0.4;
+/** The share of a chart its names may take: of the width beside lying bars, of the height under standing ones. */
+const NAMES_SHARE = 0.4;
+
+/** So many letters fit under any column. */
+const SHORT_NAME = 12;
 
 /** A label cut to `max` characters, its end written "…"; a label that fits, as it is. */
 export function shortenLabel(text: string, max: number): string {
@@ -111,22 +114,25 @@ export function shortenLabel(text: string, max: number): string {
  * gives that axis only its share of the width and draws a longer name past the chart's left edge,
  * cut: "7 Pikaro Conference One 532" (DD19's slow movers at 390 px). The start of a name is what
  * tells the rows apart, so it is the end that goes; the tooltip still names the row in full.
+ * Names under columns that do not fit side by side are turned, and long ones left no room for the columns:
+ * there a name is as long as its column is wide, or 40% of the height.
  * A name is measured in the axis's own font: guessed at 7 px a letter, names that fitted lost their
  * last characters ("AUD-0157 Pikaro Conference One 5…", "Other departments (2…") in a Gallery card.
  */
-function shortenRowNames(config: any): void {
-  if (config.options?.indexAxis !== 'y') return;
+function shortenNames(config: any): void {
+  const isRow = config.options?.indexAxis === 'y', axis = isRow ? 'y' : 'x';
+  if (!isRow && !config.data?.labels?.some?.((label: unknown) => typeof label === 'string' && label.length > SHORT_NAME)) return;
   const options = (config.options = { ...config.options });
   const scales = (options.scales = { ...(options.scales || {}) });
-  const scale = (scales.y = { ...(scales.y || {}) });
+  const scale = (scales[axis] = { ...(scales[axis] || {}) });
   const ticks = (scale.ticks = { ...(scale.ticks || {}) });
   const inner = ticks.callback;
   ticks.callback = function (this: any, value: unknown, index: number, all: unknown[]) {
     const label = typeof inner === 'function' ? inner.call(this, value, index, all)
       : typeof this?.getLabelForValue === 'function' ? this.getLabelForValue(value) : config.data?.labels?.[index];
-    const width = Number(this?.chart?.width) || 0;
-    if (typeof label !== 'string' || width <= 0) return label;
-    const room = width * ROW_NAMES_SHARE;
+    const width = Number(this?.chart?.width) || 0, height = Number(this?.chart?.height) || 0;
+    if (typeof label !== 'string' || width <= 0 || (!isRow && height <= 0)) return label;
+    const room = isRow ? width * NAMES_SHARE : Math.max(width / (config.data?.labels?.length || 1), height * NAMES_SHARE);
     const measure = tickTextWidth(this, index);
     if (!measure) return shortenLabel(label, Math.floor(room / TICK_CHAR_PX));
     let max = label.length;

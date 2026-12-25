@@ -213,13 +213,24 @@ describe('the names down a row chart', () => {
     assert.equal(at(340), 'OFF-0127 Pikaro Confe…', 'a phone: as much as 136 px holds');
   });
 
-  test('a callback of the author\'s writes first; columns are not touched', () => {
+  test('a name under a column is as long as the column is wide, or 40% of the height once it is turned', () => {
+    const names = ['Cobalt Nine Workstation Air 830', 'Orbiton Cameras Studio 850', 'Saphira', 'Zenolite', 'Kestrel', 'Velmont'];
+    const config: any = { type: 'bar', data: { labels: names, datasets: [{ data: [6, 5, 4, 3, 2, 1] }] }, options: {} };
+    applyDateLabels(config);
+    const under = (width: number, height: number, index: number) => config.options.scales.x.ticks.callback.call(
+      { chart: { width, height }, getLabelForValue: (v: number) => names[v] }, index, index, []);
+    assert.equal(under(380, 280, 0), 'Cobalt Nine Wor…', 'a small tile: 112 px of a turned name');
+    assert.equal(under(380, 280, 2), 'Saphira');
+    assert.equal(under(1500, 280, 0), 'Cobalt Nine Workstation Air 830', 'whole, where its column is as wide');
+  });
+
+  test('a callback of the author\'s writes first; short names under columns are not touched', () => {
     const config: any = rows();
     config.options.scales = { y: { ticks: { callback: (_v: unknown, i: number) => `#${i} ${config.data.labels[i]}` } } };
     applyDateLabels(config);
     assert.equal(tick(config, 340, 0), '#0 OFF-0127 Pikaro…');
-    const columns: any = { type: 'bar', data: { labels: ['A long name of a product'], datasets: [{ data: [1] }] }, options: {} };
+    const columns: any = { type: 'bar', data: { labels: ['Web', 'Mobile app'], datasets: [{ data: [1] }] }, options: {} };
     applyDateLabels(columns);
-    assert.equal(columns.options.scales?.y?.ticks?.callback, undefined);
+    assert.equal(columns.options.scales?.x?.ticks?.callback, undefined);
   });
 });
