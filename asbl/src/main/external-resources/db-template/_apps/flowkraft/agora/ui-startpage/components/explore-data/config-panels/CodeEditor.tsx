@@ -55,7 +55,7 @@ export function CodeEditor({ id, problemsId, label, text, onChange, onLeave, pro
         <div ref={says} id={problemsId} role="alert" className="space-y-1 rounded-md border border-error/20 bg-error/10 p-2 text-[11px] text-error">
           {problems.slice(0, SAID_AT_ONCE).map((problem, i) => <p key={i} className="wrap-break-word">{saidOf(problem)}</p>)}
           {problems.length > SAID_AT_ONCE && <p>And {problems.length - SAID_AT_ONCE} more.</p>}
-          <p className="text-base-content/60">{meanwhile}</p>
+          {meanwhile && <p className="text-base-content/60">{meanwhile}</p>}
         </div>
       )}
     </>

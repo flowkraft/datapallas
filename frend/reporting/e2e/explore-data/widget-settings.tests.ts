@@ -100,7 +100,7 @@ describe("WIDGET DATA — what is known of a widget's data", () => {
 });
 
 describe("WIDGET SETTINGS — the same data gives the same settings, whatever was there before", () => {
-  const TYPES: WidgetType[] = ["value", "gauge", "progress", "trend", "sankey", "map", "detail", "tabulator", "chart", "pivot"];
+  const TYPES: WidgetType[] = ["value", "gauge", "progress", "trend", "sankey", "map", "detail", "tabulator", "chart", "pivot", "html"];
   const DATA = { byRegion, byMonth, byRegionAndCategory, total };
 
   it("A, then B, then A: for every type and every pair of questions", () => {
@@ -202,7 +202,7 @@ describe("WIDGET SETTINGS — another type", () => {
   });
   it("keeps what the columns are called and how they are written, whatever draws them", () => {
     const columnSettings = { amount_sum: { columnTitle: "Revenue", format: "currency", currency: "EUR" } };
-    const types = ["chart", "trend", "gauge", "sankey", "map", "progress", "detail", "pivot", "value", "tabulator"] as const;
+    const types = ["chart", "trend", "gauge", "sankey", "map", "progress", "detail", "pivot", "value", "html", "tabulator"] as const;
     let config = settle("tabulator", { columnSettings }, byMonth);
     for (const type of types) {
       config = settle(type, settingsForType(type, config, type === "chart" ? { dslConfig: undefined } : {}), byMonth);
@@ -566,6 +566,43 @@ describe("WIDGET SETTINGS — the other types", () => {
     expect(hidden(sql("SELECT o.order_id, c.region, o.amount FROM orders o JOIN customers c ON c.id = o.customer_id"))).toBeUndefined();
     expect(hidden(sql("SELECT o.*, c.region FROM orders o JOIN customers c ON c.id = o.customer_id"))).toEqual(["order_id"]);
     expect(hidden(sql("SELECT c.region, o.* FROM orders o JOIN customers c ON c.id = o.customer_id"))).toEqual(["order_id"]);
+  });
+});
+
+describe("WIDGET SETTINGS — HTML of a person's own", () => {
+  const NONE = facts(ask({ groupBy: ["region"], summarize: [sum("amount")] }), answer());
+  const own = (html: string) => person("html", settle("html", {}, byRegion), { html }, byRegion);
+
+  it("starts with its rows, and follows them until somebody writes something", () => {
+    const start = settle("html", {}, byRegion);
+    expect([start.html, start.widgetTitle]).toEqual(['<ul>\n  <#list rows as r>\n    <li>${r.region}: ${r.amount_sum?string["#,##0.00"]}</li>\n  </#list>\n</ul>', "Amount by region"]);
+    expect(settle("html", start, byMonth).html).toContain("${r.order_date}: Amount ${r.amount_sum");
+    expect(settle("html", own("<p>x</p>"), byMonth).html).toBe("<p>x</p>");
+  });
+  it("a day without rows changes nothing in it", () => {
+    const start = settle("html", {}, byRegion);
+    expect(settle("html", start, NONE).html).toBe(start.html);
+    expect(settle("html", {}, NONE).html).withContext("nobody knows yet how its numbers are written").toContain("<li>${r.region}: ${r.amount_sum}</li>");
+  });
+  it("emptied it stays empty and says so, and one click brings the first lines back", () => {
+    const empty = settle("html", withNone(own("<p>x</p>"), "html"), byRegion);
+    const problem = problemOf("html", empty, byRegion);
+    expect([empty.html, problem?.says, problem?.fix?.called]).toEqual([undefined, "It has no HTML yet. Write some in the panel on the right.", "Start with its rows"]);
+    expect(settle("html", problem!.fix!.settings, byRegion).html).toBe(settle("html", {}, byRegion).html);
+    expect(problemOf("html", own("<p>x</p>"), byRegion)).toBeNull();
+  });
+  it("waits while the widget is another one, also in a canvas that is opened anew, and is there again with that one's settings", () => {
+    let config = own("<p>x</p>");
+    for (const type of ["tabulator", "gauge", "chart"] as const) {
+      config = settle(type, settingsForType(type, JSON.parse(JSON.stringify(config))), byRegion);
+      expect([config.html, config._html]).withContext(type).toEqual([undefined, "<p>x</p>"]);
+    }
+    const back = settle("html", settingsForType("html", config), byRegion);
+    expect([back.html, isPickedFromData(back, "html"), "_html" in back]).toEqual(["<p>x</p>", false, false]);
+    expect(settingsForType("tabulator", settle("html", {}, byRegion))._html).withContext("the lines it starts with are nobody's work").toBeUndefined();
+  });
+  it("another table takes the first lines with it, and leaves what somebody wrote", () => {
+    expect([withoutColumns(settle("html", {}, byRegion)).html, withoutColumns(own("<p>x</p>")).html]).toEqual([undefined, "<p>x</p>"]);
   });
 });
 

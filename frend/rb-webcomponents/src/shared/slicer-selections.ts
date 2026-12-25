@@ -216,7 +216,7 @@ export function fieldOf(slicer: Element): string {
 
 /** The widgets a parameter change re-fetches: everything that shows rows, slicers excluded. */
 export const DATA_WIDGET_TAGS = 'rb-tabulator, rb-chart, rb-pivot-table, rb-value, rb-trend, rb-map, '
-  + 'rb-sankey, rb-gauge, rb-progress, rb-detail, rb-cube-renderer';
+  + 'rb-sankey, rb-gauge, rb-progress, rb-detail, rb-html, rb-cube-renderer';
 
 /**
  * Hand new parameter values to every data widget of a dashboard, so each fetches its rows again.

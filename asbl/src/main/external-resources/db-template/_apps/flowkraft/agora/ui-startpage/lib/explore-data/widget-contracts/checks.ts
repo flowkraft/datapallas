@@ -46,7 +46,8 @@ export function controlsOnScreen([areaId, moreOptionsId]: [string, string]): See
     return named.matches("button") ? words(named) : words(named.closest("label"));
   };
   const seen: SeenControl[] = [];
-  area.querySelectorAll("button[id],input[id],select[id],textarea[id]").forEach((e) => {
+  // Code is written in a box that is none of the browser's own.
+  area.querySelectorAll("button[id],input[id],select[id],textarea[id],[contenteditable=true][id]").forEach((e) => {
     const more = e.closest(`#${moreOptionsId}`);
     const closed = more !== null && !(more as HTMLDetailsElement).open;
     if (!closed && (e as HTMLElement).getClientRects().length === 0) return; // not on the screen

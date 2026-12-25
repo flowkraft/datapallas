@@ -16,7 +16,8 @@ import { columnShownAs } from "../sql-builder";
 import type { WidgetFacts } from "../widget-data";
 import { flowEnds, isCoordinate, isCountry, isIdColumn, isLatitude, isLongitude, isState } from "./classification";
 
-/** The types that draw data, in the order the panel offers them. */
+/** The types that draw data, in the order the panel offers them. HTML of somebody's own is not one of them: it fits everything, and only a
+ *  person chooses it. */
 export const DATA_TYPES: WidgetType[] = [
   "tabulator", "chart", "value", "pivot", "trend", "gauge", "progress", "detail", "map", "sankey",
 ];
@@ -268,9 +269,10 @@ const chartOf = (f: WidgetFacts, config: WidgetDisplayConfig): ChartKind => char
 
 /** The kinds of chart that are drawn from the rows of a table themselves: a point for each, or a box of many. */
 const FROM_ROWS = new Set<string | undefined>(["scatter", "bubble", "boxplot"]);
-/** True for a widget that is made of all the rows of a table, not only of the first ones: points, boxes and pins. */
+/** True for a widget that is made of all the rows of a table, not only of the first ones: points, boxes and pins, and what somebody draws
+ *  themselves. */
 export const drawsRows = (type: WidgetType, config: WidgetDisplayConfig): boolean =>
-  type === "map" || (type === "chart" && FROM_ROWS.has(chartTypeOf(config)));
+  type === "map" || type === "html" || (type === "chart" && FROM_ROWS.has(chartTypeOf(config)));
 
 /** What a map asks the groups of a question for: a place for each, or a square of a heat map. Points are the rows themselves. */
 const placeOfMap = ({ mapType, regionField, latitudeField, longitudeField }: WidgetDisplayConfig): unknown[] =>

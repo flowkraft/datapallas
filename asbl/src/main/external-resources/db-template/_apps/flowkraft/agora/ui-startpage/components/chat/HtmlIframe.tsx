@@ -1,14 +1,12 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { withAutoResize } from "@/lib/chat/kroki";
+import { useEffect, useRef, useState } from "react";
+import { lockedFrame, type LockedFrame } from "@/lib/locked-frame";
 import { useDebouncedValue } from "@/lib/chat/useDebouncedValue";
 
-/** Auto-resizing, SANDBOXED iframe for self-contained HTML content (mockups, Mermaid,
- *  Chart.js, D3…). `sandbox="allow-scripts"` (deliberately no allow-same-origin) lets the
- *  CDN JS run but blocks the frame from touching the parent page / cookies. Runs entirely
- *  client-side. Streaming-safe: the srcDoc is debounced so a fence still being streamed
- *  reloads the frame at most ~2×/s, not once per token delta. */
+/** Self-contained HTML of an answer (mockups, Mermaid, Chart.js, D3…) in the locked frame the Canvas draws a person's own HTML in,
+ *  as high as its content. Runs entirely client-side. Streaming-safe: the content is debounced so a fence still being streamed
+ *  is drawn at most ~2×/s, not once per token delta. */
 export function HtmlIframe({
   content,
   label,
@@ -23,18 +21,23 @@ export function HtmlIframe({
   /** What it shows (html, svg), as `data-kind` for the specs. */
   kind?: string;
 }) {
-  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const frame = useRef<LockedFrame>(null);
+  const [height, setHeight] = useState(0);
+  const [stopped, setStopped] = useState("");
   const settled = useDebouncedValue(content, 450);
 
   useEffect(() => {
-    const handler = (e: MessageEvent) => {
-      if (e.data?.type === "iframe-resize" && iframeRef.current && e.source === iframeRef.current.contentWindow) {
-        iframeRef.current.style.height = `${e.data.height}px`;
-      }
-    };
-    window.addEventListener("message", handler);
-    return () => window.removeEventListener("message", handler);
-  }, []);
+    if (!box.current) return;
+    const drawn = lockedFrame(box.current, {
+      title: label,
+      tellHeight: setHeight,
+      tell: ({ isStopped, mistake }) => setStopped(isStopped ? mistake!.says : ""),
+    });
+    frame.current = drawn;
+    return () => drawn.end();
+  }, [label]);
+  useEffect(() => { frame.current?.show({ html: settled }); }, [settled, label]);
 
   return (
     <div className="overflow-hidden rounded-xl border" data-testid="md-html-frame" data-kind={kind}>
@@ -49,14 +52,9 @@ export function HtmlIframe({
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="h-3 w-3"><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" /></svg> View Full Screen
         </button>
       </div>
-      <iframe
-        ref={iframeRef}
-        data-testid="md-html-frame-iframe"
-        srcDoc={withAutoResize(settled)}
-        sandbox="allow-scripts"
-        className="w-full border-0 bg-white"
-        style={{ minHeight: "200px" }}
-      />
+      {/* White, like the page it was written for: an answer knows nothing of the theme. */}
+      <div ref={box} data-testid="md-html-frame-iframe" className="relative w-full bg-white" style={{ height: Math.max(200, height), colorScheme: "light" }} />
+      {stopped && <p role="alert" className="border-t px-3 py-1.5 text-xs">{stopped}</p>}
     </div>
   );
 }

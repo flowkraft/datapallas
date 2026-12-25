@@ -73,6 +73,7 @@
   import { nameForReader } from '../shared/column-titles';
   import { findLatitudeColumn, findLongitudeColumn, isStateColumnName } from "../shared/map-column-names";
   import { inDashboard, numberIn, writeNumber, type NumberFormat } from '../shared/number-format';
+  import { onThemeChange } from '../shared/color-under';
   import { followDashboard, type DashboardValues } from '../shared/dashboard-values';
   import { placeName, regionsOf } from '../shared/places';
   import { rbClient } from '../shared/rb-client';
@@ -252,12 +253,11 @@
     container.addEventListener("mouseleave", () => map?.scrollWheelZoom.disable());
     resizes = new ResizeObserver(() => { setTimeout(() => { if (map) { map.invalidateSize({ animate: false }); look(); } }, 0); });
     resizes.observe(container);
-    themes = new MutationObserver(readTheme);
-    themes.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class", "style"] });
+    stopWatchingTheme = onThemeChange(readTheme);
     readTheme();
   }
   let resizes: ResizeObserver | null = null;
-  let themes: MutationObserver | null = null;
+  let stopWatchingTheme: (() => void) | null = null;
   const readTheme = () => { isDark = isLightColor(getComputedStyle(container).color); };
 
   /**
@@ -533,7 +533,7 @@
     stopFollowing?.();
     drawing++;
     resizes?.disconnect();
-    themes?.disconnect();
+    stopWatchingTheme?.();
     // A zoom still animating ends on a 250 ms timer that remove() does not cancel, and on the removed map that end throws from inside
     // Leaflet. Its end of a zoom does nothing when the map is not zooming, so the map is told it is not before it goes.
     if (map) map._animatingZoom = false;

@@ -13,6 +13,7 @@ import RbGauge from "./RbGauge.wc.svelte";
 import RbTrend from "./RbTrend.wc.svelte";
 import RbProgress from "./RbProgress.wc.svelte";
 import RbDetail from "./RbDetail.wc.svelte";
+import RbHtml from "./RbHtml.wc.svelte";
 // One database picker for a whole page of cubes, in its header (D11).
 import RbSqlVendor from "./RbSqlVendor.wc.svelte";
 // The panel every drill opens its rows in: a cube's number, a Visual widget's bar or row (#21).
@@ -22,4 +23,4 @@ import RbTour from "./RbTour.wc.svelte";
 import RbDashboardTour from "./RbDashboardTour.wc.svelte";
 
 // Export them so they can be imported elsewhere if desired
-export { RbTabulator, RbChart, RbPivotTable, RbParameters, RbReport, RbValue, RbSlicer, RbCubeRenderer, RbMap, RbSankey, RbGauge, RbTrend, RbProgress, RbDetail, RbSqlVendor, RbDrillRows, RbTour, RbDashboardTour };
+export { RbTabulator, RbChart, RbPivotTable, RbParameters, RbReport, RbValue, RbSlicer, RbCubeRenderer, RbMap, RbSankey, RbGauge, RbTrend, RbProgress, RbDetail, RbHtml, RbSqlVendor, RbDrillRows, RbTour, RbDashboardTour };

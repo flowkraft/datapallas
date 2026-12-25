@@ -29,18 +29,3 @@ export function openImageInBrowser(base64Png: string) {
   const win = window.open(url, "_blank");
   if (win) setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
-
-/** Inject a postMessage resize script so a sandboxed iframe auto-sizes to its content. */
-export function withAutoResize(html: string): string {
-  const resizeScript = `<script>
-    function notifyHeight() {
-      window.parent.postMessage({ type: 'iframe-resize', height: document.body.scrollHeight }, '*');
-    }
-    window.addEventListener('load', function() { setTimeout(notifyHeight, 300); });
-    new MutationObserver(notifyHeight).observe(document.body, { childList: true, subtree: true });
-  </script>`;
-  if (html.includes("</body>")) {
-    return html.replace("</body>", resizeScript + "</body>");
-  }
-  return html + resizeScript;
-}

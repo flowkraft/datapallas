@@ -395,6 +395,25 @@ export async function executeScript(
 }
 
 /**
+ * The HTML somebody is writing for a widget, filled with its rows (`data`) and with the filters (`params`), as the published widget gets
+ * it. `params` of the answer: the filters as a script in it finds them, each by its type. A mistake in it is thrown, with its line.
+ */
+export async function renderHtml(
+  connectionId: string,
+  asked: { html: string; data: Record<string, unknown>[]; params: Record<string, string>; parameters: { id?: string; type?: string; control?: string }[] },
+  signal?: AbortSignal,
+): Promise<{ renderedHtml: string; params: Record<string, unknown> }> {
+  const res = await fetch(`${RB_BASE}/queries/render-html`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ connectionId, ...asked }),
+    signal,
+  });
+  if (!res.ok) throw new Error(await refusedOrFailed(res, "The HTML could not be filled in"));
+  return res.json();
+}
+
+/**
  * Why run-sql or run-script did not answer rows: a failed query or script answers 400 with the
  * error shape, whose message is the database's or the script's own words; a refusal (the role, the
  * connection the plan allows) answers 401 or 403 and is said as one.

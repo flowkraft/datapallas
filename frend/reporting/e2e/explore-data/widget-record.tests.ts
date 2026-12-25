@@ -44,6 +44,13 @@ describe("WIDGET — its type follows the data until a person picks one", () => 
     w = setByPerson(w, { ...w.displayConfig, dslConfig: { ...(w.displayConfig.dslConfig as object), palette: "warm" } }, BY_REGION);
     expect(with_(w, ask("sales", [], "amount"), TOTAL).type).toBe("chart");
   });
+  it("HTML of a person's own is only there when a person picks it, and stays whatever comes", () => {
+    const answers = [[ask("sales"), RAW], [ask("sales", [], "amount"), TOTAL], [ask("sales", ["region"], "amount"), BY_REGION]] as const;
+    expect(answers.map(([source, result]) => with_(widget("tabulator", null), source, result).type)).not.toContain("html");
+    const picked = pickedType(with_(widget("tabulator", null), ask("sales"), RAW), "html", RAW, SALES);
+    expect(answers.map(([source, result]) => with_(picked, source, result).type)).toEqual(["html", "html", "html"]);
+    expect([picked.gridPosition.w, picked.gridPosition.h]).toEqual([6, 4]);
+  });
   it("a widget that came with its type keeps it when its data arrives, whatever suits the data better", () => {
     const saved = settled(widget("tabulator", ask("sales", ["region"], "amount"), {}), BY_REGION, SALES);
     expect([saved.type, saved.gridPosition.w]).toEqual(["tabulator", 12]);

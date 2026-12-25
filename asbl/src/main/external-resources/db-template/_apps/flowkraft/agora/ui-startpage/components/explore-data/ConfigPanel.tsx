@@ -23,6 +23,7 @@ import { GaugeConfig } from "./config-panels/GaugeConfig";
 import { TrendConfig } from "./config-panels/TrendConfig";
 import { ProgressConfig } from "./config-panels/ProgressConfig";
 import { DetailConfig } from "./config-panels/DetailConfig";
+import { HtmlConfig } from "./config-panels/HtmlConfig";
 import { SlicerConfig } from "./config-panels/SlicerConfig";
 import { DslCustomizer } from "./config-panels/DslCustomizer";
 import { ColumnSettingsPanel } from "./config-panels/ColumnSettingsPanel";
@@ -104,13 +105,13 @@ export function ConfigPanel() {
     if (selectedWidget && isWritten) runEditor(selectedWidget.id, source.draft?.language ?? (source.mode as "sql" | "script"));
   };
 
-  // A type that still asks for something, as a progress bar for its goal, is answered under Display.
+  // A type that still asks for something, as a progress bar for its goal, is answered under Display. HTML is written there.
   const pickType = (type: WidgetType) => {
     if (!selectedWidget) return;
     pickWidgetType(selectedWidget.id, type);
     const now = useCanvasStore.getState().widgets.find((w) => w.id === selectedWidget.id);
     const problem = now && problemOf(type, now.displayConfig, factsOf(now, result));
-    if (problem && !problem.asks && !problem.instead) openPanel("display");
+    if (type === "html" || (problem && !problem.asks && !problem.instead)) openPanel("display");
   };
 
   if (!selectedWidget) {
@@ -219,7 +220,8 @@ export function ConfigPanel() {
             )}
 
             {/* The settings of the type itself, once there is something to set. A chart has its kind to choose before that. */}
-            {facts && TypeConfig && !isBroken && (selectedWidget.type === "chart" || hasSettings(selectedWidget.type, selectedWidget.displayConfig, facts))
+            {selectedWidget.type === "html" && !isBroken ? <HtmlConfig config={selectedWidget.displayConfig} onChange={handleDisplayChange} />
+              : facts && TypeConfig && !isBroken && (selectedWidget.type === "chart" || hasSettings(selectedWidget.type, selectedWidget.displayConfig, facts))
               ? <TypeConfig config={selectedWidget.displayConfig} facts={facts} onChange={handleDisplayChange} />
               : (
                 <div className="space-y-1.5">

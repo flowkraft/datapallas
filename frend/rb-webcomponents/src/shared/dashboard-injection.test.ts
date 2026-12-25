@@ -117,7 +117,7 @@ describe('a shared dashboard hands its credential to the widgets inside it', () 
     const template = tags.map((tag) => '<' + tag + ' component-id="w"></' + tag + '>').join('\n');
     const prepared = prepareDashboardHtml(template, sharedPage({ reportParams: { year: '2026-01-01' } }));
 
-    assert.equal(tags.length, 11);
+    assert.equal(tags.length, 12);
     for (const tag of tags)
       assert.equal(valueOf(prepared, tag, 'report-params'), '{&quot;year&quot;:&quot;2026-01-01&quot;}',
         tag + ' must ask for its data with the filter values from its first request');

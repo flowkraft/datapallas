@@ -6,6 +6,9 @@ export interface FrameReport {
   /** The controls of the widget's settings; null while they are not open. */
   seen: SeenControl[] | null;
   widget: WidgetSettings;
+  /** The state a person brought the widget to, told by its data (`state-now.ts`): the id of one of the states, null when none speaks of it,
+   *  "waiting" until its rows are there. Undefined while nobody touched it, and when it is back as it was. */
+  now?: string | null;
   /** The words on the widget. */
   words: string;
   /** How much of the panel is in sight, and how much it needs, in pixels. */

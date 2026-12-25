@@ -60,6 +60,8 @@ export const DATA_TABS: Record<string, PanelContract> = {
     { what: "Another name to group by", why: "A map is colored by one place.", control: "btnGroupBy-*" }),
   "sankey-of-averages": tab([FROM, ITS_COLUMNS, FILTER, ONE_NUMBER, [GROUPED, OTHER_COLUMNS], CALCULATED], [SORT, LIMIT],
     { what: "Another name to group by", why: "A flow goes from one name to another.", control: "btnGroupBy-*" }),
+  "html-list-of-rows": tab([FROM, ITS_COLUMNS, FILTER, ONE_NUMBER, [GROUPED, ...GROUP], SORT, LIMIT, CALCULATED], [],
+    { what: "The columns as buttons", why: "The question is grouped: its rows have the group and its sum, and no other column.", control: "btnColumn-*" }),
   "slicer-few-values": tab([[{ ...FROM[0], label: "Table" }]], [],
     { what: "The steps of a question", why: "A slicer lists the values of one column, and that column is picked right below.", control: "btnAddFilter" }),
 };

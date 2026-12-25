@@ -4,6 +4,7 @@ import type { ComponentType } from "react";
 import type { WidgetType } from "@/lib/stores/canvas-store";
 import { bestType, DATA_TYPES, whatItLacks } from "@/lib/explore-data/smart-defaults";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
+import { WIDGET_NAMES } from "../widget-names";
 import { ChoiceGrid } from "./parts";
 
 type Icon = ComponentType<{ className?: string }>;
@@ -25,7 +26,8 @@ const TYPES: Partial<Record<WidgetType, { label: string; Icon: Icon }>> = {
   sankey: { label: "Sankey", Icon: icon("M13.5 16.875h3.375m0 0h3.375m-3.375 0V13.5m0 3.375v3.375M6 10.5h2.25a2.25 2.25 0 0 0 0-4.5H6v4.5Zm0 0H3.75m2.25 0v4.5m0-4.5v-4.5m0 9H3.75") },
 };
 
-/** What the widget is shown as. Every type keeps its place whatever the data is; the ones it does not fit say what they need. */
+/** What the widget is shown as. Every type keeps its place whatever the data is; the ones it does not fit say what they need. HTML of
+ *  somebody's own stands under them, for whoever needs what none of them is. */
 export function VisualizeAs({ type, facts, onPick }: { type: WidgetType; facts: WidgetFacts | null; onPick: (type: WidgetType) => void }) {
   const best = facts ? bestType(facts) : null;
   return (
@@ -37,6 +39,13 @@ export function VisualizeAs({ type, facts, onPick }: { type: WidgetType; facts: 
           value, ...TYPES[value]!, needs: (facts && whatItLacks(value, facts)) ?? undefined, best: value === best,
         }))}
       />
+      <button id="btnVisualizeAs-html" type="button" aria-pressed={type === "html"} onClick={() => onPick("html")} title="Draw these rows with HTML you write yourself"
+        className={`mt-1 flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:outline-primary/60 ${
+          type === "html" ? "bg-primary/10 text-primary" : "text-base-content/70 hover:bg-base-200 hover:text-base-content"}`}>
+        {/* Heroicon: code-bracket */}
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true" className="h-3.5 w-3.5 shrink-0"><path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5" /></svg>
+        {WIDGET_NAMES.html}
+      </button>
     </div>
   );
 }

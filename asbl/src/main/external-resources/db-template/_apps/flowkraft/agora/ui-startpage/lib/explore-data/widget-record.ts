@@ -35,6 +35,7 @@ export const WIDGET_SIZES: Record<WidgetType, { w: number; h: number }> = {
   text: { w: 12, h: 1 },
   divider: { w: 12, h: 1 },
   iframe: { w: 6, h: 4 },
+  html: { w: 6, h: 4 },
   "slicer": { w: 3, h: 4 },
 };
 

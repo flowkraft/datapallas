@@ -10,6 +10,7 @@
   import { goalLinePlugin } from '../shared/chart-goal';
   import { buildChart, type ChartGiven, type ChartSettings } from '../shared/chart-build';
   import { PALETTES, paletteOf, seenThrough } from '../shared/chart-colors';
+  import { onThemeChange } from '../shared/color-under';
   import { followDashboard, type DashboardValues } from '../shared/dashboard-values';
   import { numberSettings } from '../shared/number-settings';
   import { rbClient } from '../shared/rb-client';
@@ -178,12 +179,10 @@
     };
   }
 
-  let themeObserver: MutationObserver | null = null;
-  /** Another theme is another text and grid colour (data-theme / class / style on <html>). */
+  let stopWatchingTheme: (() => void) | null = null;
+  /** Another theme is another text and grid colour. */
   function watchTheme() {
-    if (themeObserver || typeof MutationObserver === 'undefined') return;
-    themeObserver = new MutationObserver(() => { if (chart) void draw('none'); });
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+    stopWatchingTheme ??= onThemeChange(() => { if (chart) void draw('none'); });
   }
 
   /** Chart.js with what this component adds to it, the box plot only when there is one to draw. */
@@ -364,7 +363,7 @@
 
   onDestroy(() => {
     stopFollowing?.();
-    themeObserver?.disconnect();
+    stopWatchingTheme?.();
     destroyChart();
   });
 

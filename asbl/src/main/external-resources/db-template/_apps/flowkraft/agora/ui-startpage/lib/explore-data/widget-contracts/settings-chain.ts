@@ -19,6 +19,7 @@ export const SETTINGS_CHAIN: SettingNames[] = [
   { label: "Subtitle", control: "inputWidgetSubtitle", option: "none: the Canvas and the page write it", dsl: "none: it belongs to the widget", backend: "displayConfig.widgetSubtitle" },
   { label: "When there is no data, say", control: "inputNoDataMessage", option: "none: the Canvas and the page write it", dsl: "none: it belongs to the widget", backend: "displayConfig.noDataMessage" },
   { label: "Text", control: "txtWidgetTextContent", option: "none: the Canvas and the page write it", dsl: "none: it belongs to the widget", backend: "displayConfig.textContent" },
+  { label: "HTML", control: "htmlEditorInput", option: "rb-html renderedHtml, filled with the rows by the server", dsl: "none: it is code itself", backend: "displayConfig.html" },
   { label: "Address", control: "txtIframeUrl", option: "none: the Canvas and the page write it", dsl: "none: it belongs to the widget", backend: "displayConfig.iframeUrl" },
   { label: "Show the title", control: "chkWidgetTitle", option: "none: the Canvas and the page write it", dsl: "none: it belongs to the widget", backend: "displayConfig.widgetTitle" },
   // The one number of a tile, a map or a flow: `selectGaugeField`, rb-gauge field.

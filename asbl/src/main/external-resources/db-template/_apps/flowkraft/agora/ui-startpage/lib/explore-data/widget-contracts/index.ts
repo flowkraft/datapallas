@@ -4,6 +4,7 @@ import { CHART_KIND_STATES } from "./chart-kind-states";
 import { CHART_STATES } from "./chart-states";
 import { DETAIL_STATES } from "./detail-states";
 import { GAUGE_STATES } from "./gauge-states";
+import { HTML_STATES } from "./html-states";
 import { MAP_STATES } from "./map-states";
 import { PIVOT_STATES } from "./pivot-states";
 import { PROGRESS_STATES } from "./progress-states";
@@ -31,7 +32,7 @@ function withPicks(state: WidgetState): WidgetState {
 /** Every state, in the order of the page. */
 export const WIDGET_STATES: WidgetState[] = [
   ...VALUE_STATES, ...GAUGE_STATES, ...PROGRESS_STATES, ...TREND_STATES, ...CHART_STATES, ...CHART_KIND_STATES, ...TABLE_STATES, ...TABLE_COLUMN_STATES, ...PIVOT_STATES, ...DETAIL_STATES,
-  ...MAP_STATES, ...SANKEY_STATES, ...SLICER_STATES, ...SHARED_STATES,
+  ...MAP_STATES, ...SANKEY_STATES, ...HTML_STATES, ...SLICER_STATES, ...SHARED_STATES,
 ].map(withPicks);
 
 /** A state by its id, for the page's address and for the spec. */

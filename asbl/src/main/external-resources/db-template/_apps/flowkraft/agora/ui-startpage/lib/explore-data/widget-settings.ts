@@ -25,6 +25,7 @@ import { columnShownAs } from "./sql-builder";
 import { inText, titleOfColumn, type ColumnSettingsMap } from "./column-settings";
 import { listsOf, pivotOf, withPivotKey, type PivotDslOptions } from "./dsl-sync/pivot-mapping";
 import { gaugeEnds, type GaugeBand } from "./gauge-scale";
+import { isSameStart, startHtml } from "./html-start";
 import {
   currencyOfName, type DashboardNumbers, formatOfColumn, kindOfName, namesBadNews, namesGoal, namesLimit, NUMBER_FORMATS, type NumberFormat, numberIn,
 } from "./number-format";
@@ -681,6 +682,16 @@ const settlePivot: Settle = (config, facts, picker) => {
   settleTitle(config, facts, isListed || values.length === 0 ? undefined : titleOfRows(config, facts, values, [...rows, ...cols]));
 };
 
+/** Until a person writes something, their own HTML is a few lines that show these rows. */
+const settleHtml: Settle = (config, facts) => {
+  settleTitle(config, facts, titleOfRows(config, facts));
+  if (personsOwn(config, "html") !== undefined || isRefused(config, "html")) return;
+  const names = facts.isAggregated === false ? [nameOfPoints(facts), datesOf(facts)[0]].filter((name) => name !== undefined) : namesOf(facts.dims);
+  const start = startHtml(facts, names);
+  // No row says how its numbers are written: what the rows before said stays.
+  write(config, "html", facts.rows.length === 0 && isSameStart(config.html, start) ? config.html : start, true);
+};
+
 /** SQL of a person's own names the column it lists: the first one of its answer. Of a table the person picks one. */
 const settleSlicer: Settle = (config, facts, picker) => {
   const dsl = dslOf(config);
@@ -693,7 +704,7 @@ const settleSlicer: Settle = (config, facts, picker) => {
 
 const SETTLE: Partial<Record<WidgetType, Settle>> = {
   value: settleValue, gauge: settleGauge, progress: settleProgress, trend: settleTrend, sankey: settleSankey, map: settleMap,
-  detail: settleDetail, tabulator: settleTable, chart: settleChart, pivot: settlePivot, slicer: settleSlicer,
+  detail: settleDetail, tabulator: settleTable, chart: settleChart, pivot: settlePivot, slicer: settleSlicer, html: settleHtml,
 };
 
 /**
@@ -788,10 +799,14 @@ const OWN: Partial<Record<WidgetType, string[]>> = {
   chart: ["dslConfig", ...Object.keys(CHART_PARTS), "dslFormat", "dslCurrency"],
   pivot: ["dslConfig", "pivotLayout", "pivotRowOrder", "pivotColOrder"],
   slicer: ["dslConfig"],
+  html: ["html"],
 };
 const SOMEBODYS = new Set(Object.values(OWN).flat());
 /** The settings that mean the same in every type that has them: a choice made in one is kept in the next. */
 const SHARED = ["field", ...TILE_NUMBER, "higherIsWorse", "palette", "clicksFilter"];
+
+/** Where the HTML of a person waits while the widget is of another type. */
+const HTML_ASIDE = "_html";
 
 const partOf = (key: string) => (key.startsWith(MARK) ? key.slice(MARK.length) : key);
 
@@ -843,12 +858,19 @@ export function ownSettings(type: WidgetType, config: Settings): Settings {
 
 /**
  * The settings a widget starts with as another type: the title and all that belongs to no type, what it had when it was that
- * type before, and the person's choices both types know. Nothing else of the type it was.
+ * type before, and the person's choices both types know. Nothing else of the type it was, but for the HTML of a person: that is work, and
+ * waits in the saved widget (`_html`) until it is asked for again.
  */
 export function settingsForType(to: WidgetType, config: Settings, remembered: Settings = {}): Settings {
   const next: Settings = Object.fromEntries(Object.entries(config).filter(([key]) => !SOMEBODYS.has(partOf(key))));
   if (isPickedFromData(next, "widgetTitle")) write(next, "widgetTitle", undefined, false); // "Orders by channel" is a chart's
   Object.assign(next, remembered);
+  const html = personsOwn(config, "html");
+  if (html !== undefined && to !== "html") next[HTML_ASIDE] = html;
+  if (to === "html" && next[HTML_ASIDE] !== undefined) {
+    write(next, "html", next[HTML_ASIDE], false);
+    delete next[HTML_ASIDE];
+  }
   for (const part of SHARED) {
     const own = personsOwn(config, part);
     if (own === undefined || !OWN[to]?.includes(part)) continue;
@@ -865,7 +887,7 @@ export function withoutColumns(config: Settings): Settings {
   for (const part of ["field", "min", "max", "maxField", "goal", "goalField", "higherIsWorse", "dateField", "sourceField", "targetField", "regionField", "latitudeField", "longitudeField",
     "hiddenColumns", "columnOrder", "columnTitles", "columnFormats", "columnSettings", "format", "decimals", "compact", "prefix", "suffix"]) write(next, part, undefined, false);
   for (const part of ["currency"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
-  for (const part of ["region", "mapType", "widgetTitle"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
+  for (const part of ["region", "mapType", "widgetTitle", "html"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
   for (const part of Object.keys(DSL_PARTS)) if (part !== "chartType") mark(next, part, false);
   const dsl = dslOf(config);
   if (isPivotDsl(dsl)) {
@@ -958,6 +980,9 @@ export interface Problem {
 
 /** What keeps the widget from being drawn as it is set, or null when nothing does. */
 export function problemOf(type: WidgetType, config: Settings, facts: WidgetFacts | null): Problem | null {
+  if (type === "html" && !String(config.html ?? "").trim()) {
+    return { says: "It has no HTML yet. Write some in the panel on the right.", fix: { called: "Start with its rows", settings: pickedAgain(config, "html") } };
+  }
   if (!facts) return null;
   // The numbers of a chart written in code are its author's business.
   if (type === "chart" && (chartOf(config).data?.datasets ?? []).length > 0 && numbersOf(chartOf(config)).length === 0) return null;

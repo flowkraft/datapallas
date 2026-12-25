@@ -6,6 +6,7 @@ import { linksFor, useCanvasStore, type CanvasState, type PanelTab, type Widget 
 import { leaveCode, saidOf } from "./code-view";
 import { isProven, whyNot } from "./link-proof";
 import { unpromised } from "./linked-tables";
+import { whatIsWrongInHtml } from "./own-html";
 import { goneOf } from "./question-clicks";
 import { ANSWER_TABLE, type Side } from "./question-sides";
 import { runWhatWasTyped } from "./question-run";
@@ -21,7 +22,7 @@ export interface PublishStop {
   says: string;
 }
 
-const CALLED: Partial<Record<Widget["type"], string>> = { tabulator: "table", text: "text block", iframe: "web page" };
+const CALLED: Partial<Record<Widget["type"], string>> = { tabulator: "table", text: "text block", iframe: "web page", html: "HTML widget" };
 
 /** What a person knows a widget by: its title, else what it is and what it is about. */
 export function nameOfWidget({ type, displayConfig, dataSource }: Pick<Widget, "type" | "displayConfig" | "dataSource">): string {
@@ -45,8 +46,8 @@ function whatIsUnfinished(canvas: CanvasState, widget: Widget): Pick<PublishStop
   if (query?.kind === "cube" && query.showInDashboard) return null;
   if (!requestOf(canvas, widget)) return { at: "data", says: type === "slicer" ? "A slicer lists no column yet. Pick one, or delete it." : `${Name} has no data yet. Pick its data, or delete it.` };
   const result = canvas.queryResults[widget.id]?.result ?? null;
-  // Without a row there is nothing to say about it: another day there may be some.
-  const problem = result?.data.length ? problemOf(type, displayConfig, factsOf(widget, result)) : null;
+  // Without a row there is nothing to say about it: another day there may be some. HTML that is not written is missing on that day, too.
+  const problem = result?.data.length || type === "html" ? problemOf(type, displayConfig, factsOf(widget, result)) : null;
   return problem && { at: problem.asks ? "data" : "display", says: `${Name} shows nothing yet. ${problem.says}` };
 }
 
@@ -68,6 +69,7 @@ export async function whatKeepsFromPublishing(): Promise<PublishStop | null> {
   const wrongCode = await Promise.all(ids.map(async (id) => { await runWhatWasTyped(id); return (await leaveCode(id))[0]; }));
   const canvas = useCanvasStore.getState(), { widgets, queryResults, trials } = canvas;
   const twice = await Promise.all(widgets.map((widget) => whatCountsTwice(canvas, widget)));
+  const wrongHtml = await Promise.all(widgets.map(({ id, type }) => (type === "html" ? whatIsWrongInHtml(id) : null)));
   for (const widget of widgets) {
     const { id: widgetId, dataSource } = widget;
     const draft = dataSource?.draft;
@@ -83,6 +85,8 @@ export async function whatKeepsFromPublishing(): Promise<PublishStop | null> {
     if (wrong) return { widgetId, at: "code", says: `The code of ${nameOfWidget(widget)} does not work: ${saidOf(wrong).replace(/^L/, "l")}` };
     const unfinished = whatIsUnfinished(canvas, widget);
     if (unfinished) return { widgetId, ...unfinished };
+    const inHtml = wrongHtml[widgets.indexOf(widget)];
+    if (inHtml) return { widgetId, at: "display", says: `The HTML of ${nameOfWidget(widget)} does not work: ${saidOf(inHtml).replace(/^L/, "l")}` };
   }
   return null;
 }

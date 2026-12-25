@@ -60,7 +60,7 @@ export async function goTo(page: Page, state: WidgetState): Promise<string> {
     await switchToWidget(page, state.widget as WidgetType);
     await waitForAnswer(page);
   }
-  await THEN[state.id]?.(page, id);
+  await THEN[state.id]?.(page, id, state);
   await showSettings(page, id, state.column);
   if (state.answer && state.answer !== 'slow') await openTheNextDay(page, state, id);
   return id;
@@ -150,7 +150,7 @@ const OWN_WAY: Record<string, Steps> = {
 };
 
 /** What a person sets in a state, where it is not what the Canvas picks by itself. */
-const THEN: Record<string, (page: Page, widgetId: string) => Promise<void>> = {
+const THEN: Record<string, (page: Page, widgetId: string, state: WidgetState) => Promise<void>> = {
   'value-currency-of-its-own': (page) => setValueFormat(page, { currency: 'GBP' }),
   'gauge-colored-ranges': (page) => setGaugeConfig(page, { bands: [0.5, 0.8] }),
   'gauge-above-the-maximum': (page) => setGaugeConfig(page, { max: 20000 }),
@@ -186,6 +186,9 @@ const THEN: Record<string, (page: Page, widgetId: string) => Promise<void>> = {
   'pivot-many-columns': (page) => clickInDisplay(page, '#btnSwapPivotAxes'),
   'pivot-nothing-in-it': (page) => clickInDisplay(page, '#btnRemovePivotField-channel', '#btnRemovePivotField-status', '#btnRemovePivotField-total_amount_sum'),
   'map-heat': (page) => clickInDisplay(page, '#btnMapType-grid'),
+  'html-drawn-by-a-script': writesItsHtml,
+  'html-with-a-mistake': writesItsHtml,
+  'html-not-written': writesItsHtml,
   'slicer-starts-with-a-value': async (page) => {
     await page.locator('#inputSlicerLabel').fill('Where it was sold');
     await page.locator('#btnSlicerStart').click();
@@ -199,6 +202,11 @@ const THEN: Record<string, (page: Page, widgetId: string) => Promise<void>> = {
     await page.locator('#inputWidgetTitle').fill('Our supplier');
   },
 };
+
+async function writesItsHtml(page: Page, _widgetId: string, { settings }: WidgetState): Promise<void> {
+  await openDisplayTab(page);
+  await page.locator('#htmlEditorInput').fill(settings.html as string);
+}
 
 async function clickInDisplay(page: Page, ...controls: string[]): Promise<void> {
   await openDisplayTab(page);
@@ -343,7 +351,7 @@ async function whatIsNotRightInTheDataTab(page: Page, stateId: string): Promise<
 // ── Every setting, used once ────────────────────────────────────────────────
 
 /** States whose widget still asks for something or has nothing to draw: a setting shows nothing there that it does not show elsewhere. */
-const DRAWS_NOTHING = ['progress-no-goal-yet', 'text-empty', 'frame-empty'];
+const DRAWS_NOTHING = ['html-with-a-mistake', 'html-not-written', 'progress-no-goal-yet', 'text-empty', 'frame-empty'];
 /** Settings that mean something in one state only, or show there best. */
 const SHOWS_BEST_IN: Record<string, (state: WidgetState) => boolean> = {
   inputNoDataMessage: (state) => state.answer === 'empty',
@@ -498,16 +506,16 @@ async function isTheOne(page: Page, was: string, changed: string, now: string): 
 
 /** What a part of the panel says now, one control after the other: a box and a list their value, a switch and a button whether they are on. */
 async function panel(page: Page, area: string): Promise<string[]> {
-  return page.locator(`#${area}`).locator('button[id],input[id],select[id],textarea[id]').evaluateAll((all) => all.map((e) => {
+  return page.locator(`#${area}`).locator('button[id],input[id],select[id],textarea[id],[contenteditable=true][id]').evaluateAll((all) => all.map((e) => {
     const input = e as HTMLInputElement;
     if (input.type === 'checkbox') return `${e.id} ${input.checked}`;
     if (e.tagName === 'BUTTON') return `${e.id} ${e.getAttribute('aria-pressed') ?? e.getAttribute('aria-checked') ?? e.textContent}`;
-    return `${e.id} ${input.value}`;
+    return `${e.id} ${input.value ?? e.textContent}`;
   }));
 }
 
 /** What a person would type into these boxes; into the others a word, or the next number. */
-const TYPES: Record<string, string> = { inputColumnWidth: '300' };
+const TYPES: Record<string, string> = { inputColumnWidth: '300', htmlEditorInput: '<p>Something else</p>' };
 
 /** Another choice than the one that stands. Says in words what was done; undefined: there is no other. */
 async function change(page: Page, controls: Locator, id: string): Promise<string | undefined> {

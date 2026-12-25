@@ -9,9 +9,10 @@ import { useCanvasStore } from "@/lib/stores/canvas-store";
 import { useCanvasHistory } from "@/lib/stores/use-canvas-history";
 import { useCanvasShortcuts } from "@/lib/stores/use-canvas-shortcuts";
 import {
-  controlsOnScreen, dataSourceOf, stateById, wordsOf, MORE_OPTIONS, SAMPLE_CONNECTION, SETTINGS_AREA, type WidgetState,
+  controlsOnScreen, dataSourceOf, settingDifferences, stateById, wordsOf, MORE_OPTIONS, SAMPLE_CONNECTION, SETTINGS_AREA, type WidgetState,
 } from "@/lib/explore-data/widget-contracts";
 import { tellThePage } from "./frame-report";
+import { stateNow } from "./state-now";
 
 /** The state as the only widget of a canvas nobody saves, wide enough to read, selected. Stops when somebody looks at another by then. */
 async function putOnCanvas(state: WidgetState, isGone: () => boolean) {
@@ -106,6 +107,12 @@ export function StateFrame({ stateId }: { stateId: string }) {
   );
 }
 
+/** How much higher "More options" makes the panel while it is open. */
+function opened(panel: Element): number {
+  const more = panel.querySelector<HTMLDetailsElement>(`#${MORE_OPTIONS}[open]`);
+  return more ? more.offsetHeight - (more.querySelector<HTMLElement>("summary")?.offsetHeight ?? 0) : 0;
+}
+
 function LiveState({ stateId, messages }: { stateId: string; messages: string[] }) {
   const history = useCanvasHistory();
   useCanvasShortcuts({ onUndo: history.undo, onRedo: history.redo });
@@ -120,30 +127,47 @@ function LiveState({ stateId, messages }: { stateId: string; messages: string[] 
 
   // Tells the page what is on the screen, once it has stood still for a moment.
   useEffect(() => {
+    const state = stateById(stateId);
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let isTouched = false; // by a person: what the Canvas does by itself brings a widget to no other state
+    const touch = (e: Event) => { isTouched ||= e.isTrusted; };
     const look = () => {
-      const { widgets, queryResults } = useCanvasStore.getState();
+      const { widgets, queryResults, openColumn, selectedWidgetId, isPanelOpen } = useCanvasStore.getState();
       const widget = widgets[0];
+      const says = { type: widget?.type ?? "", dataSource: widget?.dataSource ?? null, displayConfig: widget?.displayConfig ?? {} };
+      const answer = widget && queryResults[widget.id];
+      const column = openColumn?.field ?? null;
+      const isAnother = isTouched && (settingDifferences(state, says).length > 0 || column !== (state.column ?? null));
       const area = document.getElementById(SETTINGS_AREA);
       const panel = (area ?? document.getElementById("btnPickTableOrCube"))?.closest(".overflow-y-auto");
       tellThePage({
         stateId,
         // A slicer has no Display tab to open: what it shows is all there is.
-        seen: area || !document.getElementById("btnDisplayTab") ? controlsOnScreen([SETTINGS_AREA, MORE_OPTIONS]) : null,
-        widget: { type: widget?.type ?? "", dataSource: widget?.dataSource ?? null, displayConfig: widget?.displayConfig ?? {} },
+        seen: isPanelOpen && widget?.id === selectedWidgetId && (area || !document.getElementById("btnDisplayTab"))
+          ? controlsOnScreen([SETTINGS_AREA, MORE_OPTIONS]) : null,
+        widget: says,
+        now: !isAnother ? undefined : !widget ? null : answer?.loading ? "waiting" : stateNow(widget, answer, column),
         words: widget ? wordsOf(`widgetDragHandle-${widget.id}`) : "",
-        // Without the empty room at its end, which is there to scroll into.
-        panel: { shown: panel?.clientHeight ?? 0, needed: panel ? panel.scrollHeight - parseFloat(getComputedStyle(panel).paddingBottom) : 0 },
+        // Without the empty room at its end, which is there to scroll into, and without the closed part a person opened.
+        panel: { shown: panel?.clientHeight ?? 0, needed: panel ? panel.scrollHeight - parseFloat(getComputedStyle(panel).paddingBottom) - opened(panel) : 0 },
         messages: [...messages],
       });
-      if (widget && queryResults[widget.id]?.loading) later();
+      if (answer?.loading) later();
     };
     const later = () => { clearTimeout(timer); timer = setTimeout(look, 600); };
     const watch = new MutationObserver(later);
     watch.observe(document.getElementById("canvasWorkArea")!, { subtree: true, childList: true, attributes: true, characterData: true });
     const stop = useCanvasStore.subscribe(later);
+    window.addEventListener("pointerdown", touch, true);
+    window.addEventListener("keydown", touch, true);
     later();
-    return () => { clearTimeout(timer); watch.disconnect(); stop(); };
+    return () => {
+      clearTimeout(timer);
+      watch.disconnect();
+      stop();
+      window.removeEventListener("pointerdown", touch, true);
+      window.removeEventListener("keydown", touch, true);
+    };
   }, [stateId, messages]);
 
   return (

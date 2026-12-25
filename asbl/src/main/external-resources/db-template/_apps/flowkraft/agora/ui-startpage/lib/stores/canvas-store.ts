@@ -23,6 +23,7 @@ import { linkRulesOf } from "@/lib/explore-data/told-links";
 import { askedInClicks, type Side } from "@/lib/explore-data/question-sides";
 import { rowLimitOf } from "@/lib/explore-data/sql-builder";
 import { howToRead } from "@/lib/explore-data/widget-request";
+import type { HtmlDrawing } from "@/lib/explore-data/own-html";
 import { getConnectionType, type CodeProblem } from "@/lib/rb-api";
 
 // --- Types ---
@@ -30,7 +31,7 @@ import { getConnectionType, type CodeProblem } from "@/lib/rb-api";
 export type WidgetType =
   | "chart" | "tabulator" | "pivot" | "value" | "map"
   | "sankey" | "gauge" | "trend" | "progress" | "detail"
-  | "text" | "divider" | "iframe" | "slicer";
+  | "text" | "divider" | "iframe" | "slicer" | "html";
 
 /** What a widget's data is asked with: clicks, SQL or a Groovy script. */
 export type DataSourceMode = "visual" | "sql" | "script";
@@ -400,6 +401,8 @@ export interface CanvasState {
   /** The last text of each code view that was read (`code-view.ts`), and which widgets show theirs. */
   codeReads: Record<string, CodeRead | undefined>;
   openCodes: Record<string, boolean | undefined>;
+  /** How the HTML of each widget with its own stands (`own-html.ts`). */
+  htmlDrawings: Record<string, HtmlDrawing | undefined>;
   editMode: boolean;
   /** True while the settings of the filter bar are open. */
   filterSettingsOpen: boolean;
@@ -436,6 +439,7 @@ const DEFAULT_STATE: CanvasState = {
   trials: {},
   codeReads: {},
   openCodes: {},
+  htmlDrawings: {},
   editMode: true,
   filterSettingsOpen: false,
   exportedReportCode: null,
@@ -521,6 +525,7 @@ interface CanvasActions {
   openCode: (widgetId: string, isOpen: boolean) => void;
   setCodeRead: (widgetId: string, read: CodeRead) => void;
   setWidgetCode: (widgetId: string, code: WidgetCode | undefined) => void;
+  setHtmlDrawing: (widgetId: string, drawing: HtmlDrawing | null) => void;
   setEditMode: (editMode: boolean) => void;
   setFilterSettingsOpen: (open: boolean) => void;
   updateLayout: (layouts: { i: string; x: number; y: number; w: number; h: number }[]) => void;
@@ -912,6 +917,8 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
       return said.length > 0 ? { ...bare, code: Object.fromEntries(said) } : bare;
     }),
   }),
+
+  setHtmlDrawing: (widgetId, drawing) => set({ htmlDrawings: { ...get().htmlDrawings, [widgetId]: drawing ?? undefined } }),
 
   setEditMode: (editMode) => set({ editMode, ...(editMode ? {} : { filterSettingsOpen: false }) }),
 

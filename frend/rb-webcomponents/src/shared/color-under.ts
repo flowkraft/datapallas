@@ -15,9 +15,14 @@ export function colorUnder(element: Element): string {
   return `rgb(${red}, ${green}, ${blue})`;
 }
 
-/** Calls back once the page has changed its colors: a theme is an attribute of the page. Returns how to stop. */
+/** Calls back once the page has changed its colors: a theme is an attribute of the page, and one that fades from the old colors to the new
+ *  ones has these at the end. Returns how to stop. */
 export function onThemeChange(then: () => void): () => void {
-  const watch = new MutationObserver(() => requestAnimationFrame(then));
+  let isOver = false;
+  const watch = new MutationObserver(() => requestAnimationFrame(async () => {
+    await Promise.allSettled(document.getAnimations().filter((one) => 'transitionProperty' in one).map((one) => one.finished));
+    if (!isOver) then();
+  }));
   for (const page of [document.documentElement, document.body]) watch.observe(page, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
-  return () => watch.disconnect();
+  return () => { isOver = true; watch.disconnect(); };
 }

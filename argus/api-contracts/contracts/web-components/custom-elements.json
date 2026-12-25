@@ -1411,6 +1411,214 @@
     },
     {
       "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbHtml.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbHtml",
+          "customElement": true,
+          "tagName": "rb-html",
+          "description": "A widget of a person's own HTML, filled with a report's rows by the server and drawn in a locked frame.",
+          "attributes": [
+            {
+              "name": "api-base-url",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "apibaseurl",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "component-id",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "componentid",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "data",
+              "fieldName": "data"
+            },
+            {
+              "name": "embed-token",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "embedtoken",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "params",
+              "fieldName": "params"
+            },
+            {
+              "name": "renderedhtml",
+              "fieldName": "renderedHtml"
+            },
+            {
+              "name": "report-id",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "report-params",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "reportid",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "reportparams",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "row-limit",
+              "fieldName": "rowLimit"
+            },
+            {
+              "name": "rowlimit",
+              "fieldName": "rowLimit"
+            },
+            {
+              "name": "test-mode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "testmode",
+              "fieldName": "testMode"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "apiBaseUrl",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "componentId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "data",
+              "type": {
+                "text": "Record<string, any>[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "embedToken",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "params",
+              "type": {
+                "text": "Record<string, unknown>"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "method",
+              "name": "reload",
+              "parameters": [
+                {
+                  "name": "asked",
+                  "type": {
+                    "text": "Record<string, string>"
+                  },
+                  "default": "{}"
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "renderedHtml",
+              "type": {
+                "text": "string | null"
+              },
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "reportId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "reportParams",
+              "type": {
+                "text": "Record<string, string>"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "rowLimit",
+              "type": {
+                "text": "number"
+              },
+              "default": "0"
+            },
+            {
+              "kind": "field",
+              "name": "testMode",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "events": [
+            {
+              "name": "dataFetched",
+              "type": {
+                "text": "CustomEvent<{ data, totalRows }>"
+              }
+            },
+            {
+              "name": "drawn",
+              "type": {
+                "text": "CustomEvent<{ ... }>"
+              }
+            },
+            {
+              "name": "fetchError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-html",
+          "declaration": {
+            "name": "RbHtml",
+            "module": "frend/rb-webcomponents/src/wc/RbHtml.wc.svelte"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "frend/rb-webcomponents/src/wc/RbMap.wc.svelte",
       "declarations": [
         {

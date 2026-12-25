@@ -431,5 +431,6 @@ describe("WHAT FITS — the rows of a table have no answer yet", () => {
   it("only what draws the rows themselves needs all of them", () => {
     expect(CHART_KINDS.filter((kind) => drawsRows("chart", chart(kind)))).toEqual(["scatter", "bubble", "boxplot"]);
     expect(DATA_TYPES.filter((type) => drawsRows(type, {}))).toEqual(["map"]);
+    expect(drawsRows("html", {})).withContext("what somebody draws themselves").toBeTrue();
   });
 });

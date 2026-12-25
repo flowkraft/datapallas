@@ -28,6 +28,10 @@ describe("NUMBER FORMAT — one way to write a number", () => {
       expect(read(UI) === read(COMPONENTS)).withContext("change both").toBeTrue();
     });
   }
+  it("the locked frame of the chat, the Canvas and a published page is one, word for word", () => {
+    const read = (dir: string) => fs.readFileSync(path.join(dir, "locked-frame.ts"), "utf8").replace(/\r\n/g, "\n");
+    expect(read(path.dirname(UI)) === read(COMPONENTS)).withContext("change both").toBeTrue();
+  });
 });
 
 describe("NUMBER FORMAT — what a tile starts with", () => {

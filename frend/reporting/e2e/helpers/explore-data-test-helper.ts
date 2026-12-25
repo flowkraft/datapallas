@@ -7,7 +7,7 @@ import { Helpers } from '../utils/helpers';
 export type WidgetType =
   | 'chart' | 'tabulator' | 'pivot' | 'value'
   | 'map'   | 'sankey'   | 'gauge' | 'trend'
-  | 'progress' | 'detail';
+  | 'progress' | 'detail'   | 'html';
 
 /** What a number of a question can be shown as (the "Show as" list). */
 export type Reading = 'plain' | 'share' | 'runningTotal' | 'moving' | 'change' | 'rank';
@@ -31,6 +31,7 @@ export const WEB_COMPONENT: Record<WidgetType, string> = {
   trend:     'rb-trend',
   progress:  'rb-progress',
   detail:    'rb-detail',
+  html:      'rb-html',
 };
 
 // ── Connection helpers ────────────────────────────────────────────────────────
