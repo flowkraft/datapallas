@@ -3,6 +3,10 @@
 import { useCallback, useRef, useEffect, useState, useMemo } from "react";
 import { type Compactor, GridLayout, type Layout, type LayoutItem, verticalCompactor } from "react-grid-layout";
 import { placesAround } from "@/lib/explore-data/tile-places";
+import { useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
+import { useConnectionType } from "@/lib/explore-data/use-connection-type";
+import { useCubes } from "@/lib/explore-data/use-cubes";
+import { useLasting } from "@/lib/explore-data/use-lasting";
 import { asDerivedWrite, useCanvasStore } from "@/lib/stores/canvas-store";
 import { WidgetShell } from "./widgets/WidgetShell";
 
@@ -11,6 +15,25 @@ import "react-grid-layout/css/styles.css";
 const GRID_COLS = 12;
 const ROW_HEIGHT = 80;
 const GRID_MARGIN: readonly [number, number] = [12, 12];
+
+/** What there is on the left to start from: only what is really there. It speaks once that is known, and says the same until something else is. */
+function FirstStep() {
+  const connectionId = useCanvasStore((s) => s.connectionId);
+  const { isRead } = useConnectionType(connectionId);
+  const schema = useConnectionSchema();
+  const cubes = useCubes(connectionId);
+  const [said, setSaid] = useState("");
+  // A canvas that opens has none for a moment, until it takes the default one.
+  const hasNone = useLasting(!connectionId, isRead ? 600 : 3000);
+  const isKnown = connectionId ? schema !== undefined && cubes !== undefined : hasNone;
+  const [hasTables, hasCubes] = [!!schema?.tables.length, !!cubes?.length];
+  const now = !isKnown ? said
+    : !connectionId ? "Pick a connection on the left"
+      : hasTables || hasCubes ? `Pick ${[hasTables && "a table", hasCubes && "a cube"].filter(Boolean).join(" or ")} on the left`
+        : "Write SQL or a script: on the left";
+  if (now !== said) setSaid(now);
+  return <>{now || "\u00a0"}</>;
+}
 
 export function Canvas() {
   const { widgets, editMode, selectedWidgetId, selectWidget, updateLayout, dashboardSettings: said } = useCanvasStore();
@@ -122,10 +145,8 @@ export function Canvas() {
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
               </svg>
             </div>
-            <h3 className="text-lg font-medium text-base-content mb-1">Empty canvas</h3>
-            <p className="text-sm text-base-content/60 max-w-xs">
-              Click a table from the left panel to add it to your dashboard
-            </p>
+            <h3 className="font-sans! tracking-normal! text-lg font-medium text-base-content mb-1">Empty canvas</h3>
+            <p className="text-sm text-base-content/60 max-w-xs"><FirstStep /></p>
           </div>
         </div>
       ) : (

@@ -2217,6 +2217,10 @@ test('(canvas mechanics) M17 Schema browser', async () => {
     const everyTable = await dListedTableIds(page);
     expect(everyTable, 'the sample connection lists its tables').toContain('btnTable-dash_demo.orders');
     const nameOf = (id: string) => id.replace('btnTable-', '').split('.').pop()!.toLowerCase();
+    // + the empty canvas names what is there to start from, and SQL is the last of the list, in sight below all those tables.
+    await expect(page.locator('#canvasGridArea')).toContainText('Pick a table or a cube on the left');
+    const ownSql = page.locator('#btnAddFromQuery');
+    await expect(ownSql).toBeInViewport({ ratio: 1 });
 
     // + the search shows only the matching tables (and cubes).
     await page.locator('#txtSchemaSearch').fill('invoice');
@@ -2234,6 +2238,7 @@ test('(canvas mechanics) M17 Schema browser', async () => {
     await page.locator('#txtSchemaSearch').fill('zzz_no_such_table');
     await expect(page.locator('#schemaNoMatch')).toBeVisible();
     await expect(page.locator('#schemaBrowserTablesList')).toHaveCount(0);
+    await expect(ownSql, 'no table found: SQL is still there').toBeInViewport({ ratio: 1 });
     await page.locator('#btnClearSchemaSearch').click();
     await expect(page.locator('#schemaNoMatch')).toHaveCount(0);
 
@@ -2260,6 +2265,19 @@ test('(canvas mechanics) M17 Schema browser', async () => {
     await page.locator('[id="btnCancelAdd-dash_demo.orders"]').click();
     await expect(page.locator('[id="btnConfirmAdd-dash_demo.orders"]')).toHaveCount(0);
     expect(await dWidgetCount(page), 'cancelling adds no widget').toBe(0);
+
+    // − a connection whose tables cannot be read says so, and reads them when it can.
+    const SCHEMA = /\/connections\/[^/]+\/schema$/;
+    await page.route(SCHEMA, (route) => route.fulfill({ status: 500, body: '{}' }));
+    try {
+      await page.locator('#selectConnection').selectOption('rbt-sample-northwind-sqlite-4f2');
+      await expect(page.locator('#schemaUnread')).toBeVisible({ timeout: 15_000 });
+    } finally {
+      await page.unroute(SCHEMA);
+    }
+    await page.locator('#btnReadTables').click();
+    await expect(page.locator('#schemaUnread')).toHaveCount(0);
+    await expect(page.locator('[id="btnTable-Customers"]')).toBeVisible({ timeout: 15_000 });
   });
 });
 

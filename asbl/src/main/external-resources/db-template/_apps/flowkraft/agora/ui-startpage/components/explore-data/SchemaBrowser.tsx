@@ -10,12 +10,15 @@ const _FrameIcon = ({ className }: { className?: string }) => <svg xmlns="http:/
 const _ListFilter = ({ className }: { className?: string }) => <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" /></svg>;
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import type { WidgetType } from "@/lib/stores/canvas-store";
-import { fetchConnections, fetchCubes, type CubeInfo } from "@/lib/rb-api";
-import { useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
+import { fetchConnections, type CubeInfo } from "@/lib/rb-api";
+import { readTables, useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
+import { readCubes, useCubes } from "@/lib/explore-data/use-cubes";
 import type { ConnectionInfo, TableSchema } from "@/lib/explore-data/types";
 import { refForTable, tableKey } from "@/lib/explore-data/table-ref";
 import { getFieldKind } from "@/lib/explore-data/field-utils";
 import { WIDGET_NAMES } from "./widget-names";
+
+const NO_CUBES: CubeInfo[] = [];
 
 // ── Props ──────────────────────────────────────────────────────────────────────
 
@@ -72,7 +75,6 @@ export function SchemaBrowser({
   const [connections, setConnections] = useState<ConnectionInfo[]>([]);
   const schema = useConnectionSchema();
   const loadingSchema = schema === undefined;
-  const [allCubes, setAllCubes] = useState<CubeInfo[]>([]);
   const [expandedTables, setExpandedTables] = useState<Set<string>>(new Set());
   const [cubesOpen, setCubesOpen] = useState(true);
   const [tablesOpen, setTablesOpen] = useState(true);
@@ -94,10 +96,7 @@ export function SchemaBrowser({
   // Active connection: always from the store (same connection as left panel)
   const activeConnectionId = connectionId;
 
-  // Cubes filtered for the active connection
-  const cubes = activeConnectionId
-    ? allCubes.filter((c) => c.connectionId === activeConnectionId)
-    : [];
+  const cubes = useCubes(activeConnectionId) ?? NO_CUBES;
 
   // ── Search filtering ──
   const searchTerm = search.trim().toLowerCase();
@@ -125,7 +124,7 @@ export function SchemaBrowser({
         }
       })
       .catch(() => setConnections([]));
-    fetchCubes().then(setAllCubes).catch(() => setAllCubes([]));
+    void readCubes();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -161,7 +160,7 @@ export function SchemaBrowser({
 
   // ── Render ──
   return (
-    <div className={isPicker ? "flex flex-col h-full min-h-0" : "w-64 shrink-0 border-r border-base-300 bg-base-200/30 flex flex-col overflow-hidden"}>
+    <div className={isPicker ? "flex flex-col h-full min-h-0" : "w-64 shrink-0 border-r border-base-300 bg-(--left-panel) [--left-panel:color-mix(in_oklab,var(--color-base-200)_30%,var(--color-base-100))] flex flex-col overflow-hidden"}>
 
       {/* Tab bar + collapse button — left-panel mode only */}
       {!isPicker && (
@@ -235,7 +234,7 @@ export function SchemaBrowser({
 
       {/* Data tab — left-panel mode, plus full content in ai-prompt mode */}
       {(isPicker || activeTab === "data") && (
-      <div className={isPicker ? "flex-1 overflow-y-auto p-3 space-y-3" : "p-3 space-y-3 overflow-y-auto flex-1"}>
+      <div className={isPicker ? "flex-1 overflow-y-auto p-3 space-y-3" : "flex flex-1 flex-col space-y-3 overflow-y-auto scroll-pb-10 px-3 pt-3 *:shrink-0"}>
         {/* Connection picker — hidden in ai-prompt mode */}
         {!isPicker && (
           <div>
@@ -285,16 +284,6 @@ export function SchemaBrowser({
               </button>
             )}
           </div>
-        )}
-
-        {/* Who knows the query needs no table to start from. */}
-        {!isPicker && activeConnectionId && !searchTerm && (
-          <button id="btnAddFromQuery" type="button" onClick={addWidgetFromQuery} title="A new widget that shows what your query answers"
-            className="flex w-full items-center gap-2 rounded-md border border-base-300 bg-base-100 px-2 py-1.5 text-left text-xs text-base-content transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-primary/60">
-            {/* Heroicon: code-bracket */}
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-base-content/60"><path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5" /></svg>
-            Write SQL or a script
-          </button>
         )}
 
         {!activeConnectionId && (
@@ -449,6 +438,15 @@ export function SchemaBrowser({
               </div>
             )}
 
+            {schema === null && (
+              <div id={pickerId(isPicker, "schemaUnread")} className="p-3 rounded-md border border-dashed border-base-300 bg-base-100/50 text-[11px] text-base-content/60">
+                The tables of this connection could not be read.{" "}
+                <button id={pickerId(isPicker, "btnReadTables")} type="button" onClick={() => void readTables(activeConnectionId)} className="underline underline-offset-2 hover:text-base-content">
+                  Try again
+                </button>
+              </div>
+            )}
+
             {schema && schema.tables.length === 0 && cubes.length === 0 && (
               <div className="p-3 rounded-md border border-dashed border-base-300 bg-base-100/50 text-[11px] text-base-content/60">
                 No tables found for this connection.
@@ -465,6 +463,18 @@ export function SchemaBrowser({
                 </div>
               )}
           </>
+        )}
+
+        {/* The last of the list, and always in sight: under a short one, and at the lower edge of the panel while a long one goes by behind it. */}
+        {!isPicker && activeConnectionId && (
+          <div className={`sticky bottom-0 z-10 -mx-3 bg-(--left-panel) px-3 pb-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-3 before:bg-linear-to-t before:from-(--left-panel) before:to-transparent ${loadingSchema ? "mt-auto" : ""}`}>
+            <button id="btnAddFromQuery" type="button" onClick={addWidgetFromQuery} title="A new widget that shows what your query answers"
+              className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-xs text-base-content/70 transition-colors hover:bg-base-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary/60">
+              {/* Heroicon: code-bracket */}
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true" className="h-3.5 w-3.5 shrink-0"><path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5" /></svg>
+              Write SQL or a script
+            </button>
+          </div>
         )}
       </div>
       )}

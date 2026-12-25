@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { asDerivedWrite, tableOf, useCanvasStore, type DataSource, type Trial, type VisualQuery, type WidgetType } from "@/lib/stores/canvas-store";
-import { fetchCubes, type CubeInfo } from "@/lib/rb-api";
+import type { CubeInfo } from "@/lib/rb-api";
 import { ask, askAsBefore, askCube, askTable, goneOf, guess, takeOut } from "@/lib/explore-data/question-clicks";
 import { runWhatWasTyped } from "@/lib/explore-data/question-run";
 import { ANSWER_TABLE, hasClicksBefore, runsByItself, visualSideOf, type VisualSide } from "@/lib/explore-data/question-sides";
@@ -15,6 +15,7 @@ import { refForQuery, tableKey } from "@/lib/explore-data/table-ref";
 import type { ColumnSchema, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
 import { useBindings, type DashboardBindings } from "@/lib/explore-data/use-bindings";
 import { useConnectionType } from "@/lib/explore-data/use-connection-type";
+import { useCubes } from "@/lib/explore-data/use-cubes";
 import { useDataToday } from "@/lib/explore-data/use-data-today";
 import { useLasting } from "@/lib/explore-data/use-lasting";
 import { howToRead } from "@/lib/explore-data/widget-request";
@@ -41,7 +42,7 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
   const { connectionType } = useConnectionType(connectionId);
   const { today } = useDataToday(connectionId);
   const bindings = useBindings();
-  const cubes = useCubes(connectionId);
+  const cubes = useCubes(connectionId) ?? [];
   const side = useMemo<VisualSide>(
     () => (widget ? visualSideOf(widget.dataSource, widget.columns, howToRead(useCanvasStore.getState(), widget)) : { kind: "nothing" }),
     // What `howToRead` takes from the canvas.
@@ -100,18 +101,6 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
 }
 
 const asTable = (columns: ColumnSchema[]): TableSchema => ({ tableName: "", tableType: "VIEW", columns, primaryKeyColumns: [] });
-
-/** The cubes of this connection. */
-function useCubes(connectionId: string | null): CubeInfo[] {
-  const [cubes, setCubes] = useState<CubeInfo[]>([]);
-  useEffect(() => {
-    let isHere = true;
-    // Without them the tables are still there to be picked.
-    fetchCubes().then((all) => { if (isHere) setCubes(all); }, () => {});
-    return () => { isHere = false; };
-  }, []);
-  return useMemo(() => cubes.filter((c) => c.connectionId === connectionId), [cubes, connectionId]);
-}
 
 function Steps({ widgetId, type, isFromData, connectionId, table, query, isRowByRow, hasMedian: canMedian, bindings }: {
   widgetId: string; type: WidgetType; isFromData: boolean; connectionId: string | null; table: TableSchema; query: VisualQuery; isRowByRow: boolean; hasMedian: boolean; bindings: DashboardBindings;
