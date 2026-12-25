@@ -41,7 +41,7 @@ export const CHART_KIND_STATES: WidgetState[] = [
     question: { table: "dash_demo.products", summarize: [{ aggregation: "COUNT", field: "*" }], groupBy: ["subcategory"] },
     settings: { dslConfig: { type: "doughnut", data: by("subcategory", "count"), sort: "largest", topN: 7 } },
     shows: "The seven largest, and all the others as one grey slice: the ring is still the whole.",
-    widgetSays: ["Count by subcategory"],
+    widgetSays: ["Number of products by subcategory"],
     visible: [TYPE, TITLE, PIE_LABELS],
     moreOptions: [TIP_FORMAT, PIE_ORDER, { ...TOP, why: "More slices than this are thin ones nobody tells apart. The rest is always there, as Other." }, LEGEND, ...END, COLORS],
     leftOut: [NUMBER, { what: "Add up the rest as Other", why: "A pie without the rest is no whole, so it always has it.", code: "others false" }, NO_RINGS, NO_AXIS, THREE_D],

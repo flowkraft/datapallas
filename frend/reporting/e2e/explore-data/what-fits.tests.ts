@@ -173,8 +173,8 @@ describe("WHAT FITS — what people ask", () => {
     ["the CFO: freight and orders, two numbers", sql({ total_freight: 4237.82, order_count: 79 }), northwind.TWO_NUMBERS_IN_ONE_ROW],
     ["Janet: freight per month", bySql(northwind.salesByMonthResult), northwind.NUMBER_PER_DATE, "line"],
     ["marketing: which countries bring in the most freight?", bySql(northwind.salesByCountryResult), northwind.NUMBER_PER_PLACE, "bar"],
-    ["the sales director: the top 10 products", bySql(northwind.top10ProductsByRevenueResult), northwind.NUMBER_PER_NAME, "bar"],
-    ["Janet: the top 15 customers", bySql(northwind.topCustomersByOrderCountResult), northwind.NUMBER_PER_NAME, "bar"],
+    ["the sales director: the top 10 products", bySql(northwind.top10ProductsByRevenueResult), northwind.NUMBER_PER_NAME, "row"],
+    ["Janet: the top 15 customers", bySql(northwind.topCustomersByOrderCountResult), northwind.NUMBER_PER_NAME, "row"],
     ["marketing: how many products per category?", bySql(northwind.productsPerCategoryResult), northwind.NUMBER_PER_NAME, "bar"],
     ["operations: which shipper handles most orders?", bySql(northwind.ordersByShipperResult), northwind.NUMBER_PER_NAME, "bar"],
     ["marketing: which day of the week has most orders?", bySql(northwind.ordersByDayOfWeekResult), northwind.NUMBER_PER_NAME, "bar"],
@@ -225,6 +225,11 @@ describe("WHAT FITS — the best one", () => {
   it("two numbers of another kind or size are bars and a line, each on its own axis", () => {
     expect(bestChart(sql({ channel: "web", revenue: 910000, orders: 212 }, { channel: "store", revenue: 640000, orders: 180 }))).toBe("combo");
     expect(bestChart(sql({ channel: "web", revenue: 910, cost: 212 }, { channel: "store", revenue: 640, cost: 180 }))).toBe("bar");
+  });
+  it("long names stand beside the bars, short ones under them", () => {
+    const of = (name: (i: number) => string, many = 12) => sql(...Array.from({ length: many }, (_, i) => ({ product: name(i), revenue: 900 - i })));
+    expect([bestChart(of((i) => `Cobalt Workstation ${i}`)), bestChart(of((i) => `P-${i}`)), bestChart(of((i) => `Cobalt Workstation ${i}`, 4))]).toEqual(["row", "bar", "bar"]);
+    expect(bestChart(of((i) => `P-${i}`, 400))).withContext("twenty of them are drawn").toBe("bar");
   });
   it("two names with hundreds of values each are a table: no picture tells so many colors apart", () => {
     const many = Array.from({ length: 120 }, (_, i) => ({ customer: `Customer ${i}`, product: `Product ${(i * 7) % 90}`, revenue: i }));

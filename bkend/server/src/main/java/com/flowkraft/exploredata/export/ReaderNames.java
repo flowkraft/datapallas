@@ -21,7 +21,7 @@ final class ReaderNames {
 
     /** Words a reader writes otherwise. */
     private static final Map<String, String> WORDS =
-        Map.of("pct", "%", "id", "ID", "sku", "SKU", "csat", "CSAT", "sla", "SLA", "kpi", "KPI", "ts", "time");
+        Map.of("pct", "%", "id", "ID", "sku", "SKU", "csat", "CSAT", "sla", "SLA", "kpi", "KPI", "ts", "date");
 
     /** A column a query summarized: {@code <column>_<summary>}, and how the summary is read. */
     private static final Pattern SUMMARIZED =

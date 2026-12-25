@@ -4,6 +4,7 @@
 //
 // Pure: a function that writes hands back a new Map, without the empty blocks a setting leaves behind when it goes.
 import type { TimeBucket } from "@/lib/stores/canvas-store";
+import { inText } from "./column-settings";
 import type { ChartDataBlock, ChartDslOptions } from "./dsl-sync/chart-mapping";
 import { formatOfColumn, namesCount, namesGoal, numberIn, wordsOf } from "./number-format";
 import type { ChartKind } from "./smart-defaults";
@@ -289,8 +290,21 @@ const PER: Partial<Record<TimeBucket, string>> = {
   day: "per day", week: "per week", month: "per month", quarter: "per quarter", year: "per year",
   "day-of-week": "by day of the week", "hour-of-day": "by hour of the day", "month-of-year": "by month of the year", "quarter-of-year": "by quarter of the year",
 };
-/** In the middle of a sentence: "Total amount" is "total amount", "Order Status" is "order status", and "ShipCountry" or "SKU" stays. */
-export const inText = (name: string) => name.replace(/(^|\s)([A-Z])(?=[a-z]+(\s|$))/g, (_, gap: string, letter: string) => gap + letter.toLowerCase());
+/** Several names in one sentence: "a, b and c". */
+const listed = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]);
+
+/** Numbers by names, as a person would say it: "Revenue per month", "Orders by channel and status", "Revenue, cost and 2 more". */
+export function titleOfNumbers(numbers: string[], names: string[], facts: WidgetFacts, nameOf: (column: string) => string): string {
+  if (numbers.length === 0) return "";
+  const said = listed(numbers.length > 3 ? [...numbers.slice(0, 2), `${numbers.length - 2} more`] : numbers);
+  const [x, ...others] = names;
+  if (x === undefined) return said;
+  const bucket = facts.buckets[x] ?? (Object.keys(PER).find((b) => b === x.toLowerCase()) as TimeBucket | undefined);
+  const along = (bucket && PER[bucket]) ?? (facts.shape.dims.some((d) => d.name === x && d.kind === "temporal") ? "over time" : undefined);
+  const rest = others.map((name) => inText(nameOf(name)));
+  if (!along) return `${said} by ${listed([inText(nameOf(x)), ...rest])}`;
+  return rest.length > 0 ? `${said} ${along} ${along.startsWith("by ") ? "and" : "by"} ${listed(rest)}` : `${said} ${along}`;
+}
 
 /** What a chart shows, as a person would say it: "Revenue per month", "Orders by channel and status", "Profit against discount". */
 export function titleOfChart(map: ChartMap, facts: WidgetFacts, nameOf: (column: string) => string): string {
@@ -300,12 +314,7 @@ export function titleOfChart(map: ChartMap, facts: WidgetFacts, nameOf: (column:
   // A name somebody gave stays as they wrote it.
   const [first, ...others] = series.map((d, i) => d.label || (i === 0 ? nameOf(d.field) : inText(nameOf(d.field))));
   if (isPoints(map.type)) return `${first} against ${inText(nameOf(x))}`;
-  const said = others.length > 2 ? [first, others[0], `${others.length - 1} more`] : [first, ...others];
-  const numbers = said.length > 1 ? `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}` : first;
-  const bucket = facts.buckets[x] ?? (Object.keys(PER).find((b) => b === x.toLowerCase()) as TimeBucket | undefined);
-  const along = (bucket && PER[bucket]) ?? (facts.shape.dims.some((d) => d.name === x && d.kind === "temporal") ? "over time" : undefined);
-  if (split === undefined) return `${numbers} ${along ?? `by ${inText(nameOf(x))}`}`;
-  return along ? `${numbers} ${along} ${along.startsWith("by ") ? "and" : "by"} ${inText(nameOf(split))}` : `${numbers} by ${inText(nameOf(x))} and ${inText(nameOf(split))}`;
+  return titleOfNumbers([first, ...others], split === undefined ? [x] : [x, split], facts, nameOf);
 }
 
 // ── Its order ───────────────────────────────────────────────────────────────

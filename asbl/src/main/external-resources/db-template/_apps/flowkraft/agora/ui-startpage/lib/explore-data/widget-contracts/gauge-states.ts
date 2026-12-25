@@ -76,7 +76,7 @@ export const GAUGE_STATES: WidgetState[] = [
     question: { table: "dash_demo.orders", summarize: [{ aggregation: "COUNT", field: "*" }] },
     settings: { field: "count", format: "number", max: 20000 },
     shows: "A full arc, the number as it is in the middle, and 20,000 at the end of the scale.",
-    widgetSays: ["Count", "24,000", "20K"],
+    widgetSays: ["Number of orders", "24,000", "20K"],
     visible: [TITLE, MINIMUM, MAXIMUM, FORMAT, RANGES],
     moreOptions: [...MORE, SHORT],
     leftOut: [ONE_COLUMN, ...LEFT_OUT, { what: "A warning", why: "The number and the end of the scale stand next to each other and say it." }],

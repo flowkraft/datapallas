@@ -9,7 +9,7 @@
 
 import type { WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
 import type { ColumnSchema } from "../types";
-import { actualNumbers, endsOfNumbers, isChange, isPie, onAnotherScale } from "../chart-settings";
+import { actualNumbers, endsOfNumbers, isChange, isInOrder, isPie, onAnotherScale } from "../chart-settings";
 import { addsUp, namesGoal, namesLimit } from "../number-format";
 import type { WidgetFacts } from "../widget-data";
 import { flowEnds, isCoordinate, isCountry, isIdColumn, isLatitude, isLongitude, isState } from "./classification";
@@ -140,12 +140,27 @@ export const flowNumbers = (f: WidgetFacts): ColumnSchema[] => f.numbers.filter(
 export const placeNumbers = (f: WidgetFacts, place: string | undefined): ColumnSchema[] =>
   (!isRaw(f) && place !== undefined && repeats(f, place) ? f.numbers.filter((c) => addsUp(c.columnName)) : f.numbers);
 
-/** The kind of chart that shows the data best: a line over time, bars by name, with a line over them for a number on another
- *  scale, points where there are only numbers. */
+/** So many bars are drawn, and so many letters have room side by side under a chart that is half as wide as the page. */
+const BARS = 20;
+const LETTERS_UNDER_BARS = 110;
+
+/** True for the names of products or customers: under the bars they would lie aslant and be cut off, beside them there is room. Steps, ages
+ *  and weekdays go from left to right. */
+function hasLongNames(f: WidgetFacts): boolean {
+  const [name] = f.dims;
+  if (isRaw(f) || f.dims.length !== 1 || isInOrder(f, name.columnName)) return false;
+  const seen = new Set<string>();
+  for (const row of f.rows) if (seen.size < BARS) seen.add(String(row[name.columnName] ?? ""));
+  return Array.from(seen).join("").length > LETTERS_UNDER_BARS;
+}
+
+/** The kind of chart that shows the data best: a line over time, bars by name, lying where the names are long, with a line over them for
+ *  a number on another scale, points where there are only numbers. */
 export function bestChart(f: WidgetFacts): ChartKind {
   if (datesOf(f).length > 0) return "line";
   if (names(f).length === 0 && f.numbers.length > 1) return "scatter";
-  return !isRaw(f) && f.dims.length < 2 && onAnotherScale(f, actualNumbers(f)).length > 0 ? "combo" : "bar";
+  if (!isRaw(f) && f.dims.length < 2 && onAnotherScale(f, actualNumbers(f)).length > 0) return "combo";
+  return hasLongNames(f) ? "row" : "bar";
 }
 
 // ── What the others lack ────────────────────────────────────────────────────

@@ -28,7 +28,7 @@ describe('the header of a column named by a query', () => {
     assert.equal(readerTitle('order_id_count'), 'Order count');
     assert.equal(readerTitle('customer_id_count distinct'), 'Distinct customer count');
     assert.equal(readerTitle('id_count'), 'ID count');
-    assert.equal(readerTitle('order_ts_max'), 'Latest order time');
+    assert.equal(readerTitle('order_ts_max'), 'Latest order date');
     assert.equal(readerTitle('signup_date_min'), 'First signup date');
     assert.equal(readerTitle('Freight_sum'), 'Freight');
     assert.equal(readerTitle('UnitPrice_avg'), 'Average UnitPrice');
@@ -47,11 +47,11 @@ describe('the header of a column named by a query', () => {
     assert.equal(readerTitle('pct_of_rows_returned'), '% returned');
     assert.equal(readerTitle('pct_of_rows_web_or_mobile_app'), '% web or mobile app');
     assert.equal(readerTitle('pct_of_rows_Germany'), '% Germany');
-    assert.equal(readerTitle('pct_of_rows_with_shipped_ts'), '% with shipped time');
+    assert.equal(readerTitle('pct_of_rows_with_shipped_ts'), '% with shipped date');
     assert.equal(readerTitle('pct_of_rows_total_amount_over_99_5'), '% total amount over 99.5');
     assert.equal(readerTitle('pct_of_rows_profit_under_minus_5'), '% profit under -5');
     assert.equal(readerTitle('pct_of_rows_quantity_10_to_20'), '% quantity 10 to 20');
-    assert.equal(readerTitle('pct_of_rows_order_ts_since_2026_01_31'), '% order time since 2026-01-31');
+    assert.equal(readerTitle('pct_of_rows_order_ts_since_2026_01_31'), '% order date since 2026-01-31');
   });
 
   test('a name written for the reader already is kept', () => {

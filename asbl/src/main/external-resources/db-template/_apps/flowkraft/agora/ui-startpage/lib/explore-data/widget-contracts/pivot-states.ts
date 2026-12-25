@@ -106,7 +106,7 @@ export const PIVOT_STATES: WidgetState[] = [
     question: { table: "dash_demo.orders", summarize: [{ aggregation: "SUM", field: "total_amount" }], groupBy: ["order_ts", "channel"], groupByBuckets: { order_ts: "month" } },
     settings: { dslConfig: { rows: ["order_ts"], cols: ["channel"], values: ["total_amount_sum"], rowOrder: "key_a_to_z", colOrder: "value_z_to_a" } },
     shows: "The months under each other in the order of the calendar, the channels across.",
-    widgetSays: ["Order time", "Marketplace", "$"],
+    widgetSays: ["Order date", "Marketplace", "$"],
     visible: [...FIELDS, TITLE, HEAT, ROW_TOTALS, COL_TOTALS],
     moreOptions: [ROW_ORDER, COL_ORDER, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
     leftOut: LEFT_OUT,
@@ -270,7 +270,7 @@ export const PIVOT_STATES: WidgetState[] = [
     settings: { dslConfig: { rows: ["order_ts"], cols: ["channel"], values: ["total_amount_sum"], rowOrder: "key_a_to_z", colOrder: "value_z_to_a" } },
     column: "order_ts",
     shows: "The pivot, and beside it what its months are called and how they are written.",
-    widgetSays: ["Order time"],
+    widgetSays: ["Order date"],
     visible: [BACK, COLUMN_TITLE, { id: "selectColumnFormat", label: "Date format", why: "\"Mar 2026\", or \"2026-03\" for who looks it up in the database." }],
     moreOptions: [],
     leftOut: [

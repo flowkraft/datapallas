@@ -480,6 +480,24 @@ describe("WIDGET SETTINGS — the other types", () => {
     const map = settle("map", {}, facts(bySql, answer({ country_code: "DE", revenue: 5000 }, { country_code: "FR", revenue: 200 }), null));
     expect([map.widgetTitle, map.format, map.decimals]).toEqual(["Revenue by country", "currency", 0]);
   });
+  it("a table, a record and a pivot are called by what they show, too", () => {
+    const listed = facts(ask({}), answer({ order_id: 1, region: "North", amount: 2 }));
+    expect([settle("tabulator", {}, listed).widgetTitle, settle("detail", {}, listed).widgetTitle]).toEqual(["Sales", "Sales"]);
+    expect(settle("tabulator", {}, facts(ask({ table: "tbl_order_lines" }), answer({ order_id: 1 }))).widgetTitle).toBe("Order lines");
+    expect(["tabulator", "pivot"].map((type) => settle(type as WidgetType, {}, byRegionAndCategory).widgetTitle)).toEqual(["Amount by region and category", "Amount by category and region"]);
+    expect(settle("tabulator", {}, byMonth).widgetTitle).toBe("Amount and quantity per month");
+    expect(settle("tabulator", {}, facts(bySql, answer({ region: "North", amount: 2 }), null)).widgetTitle).withContext("nobody can tell").toBeUndefined();
+    expect(settle("tabulator", { widgetTitle: "What we sold" }, listed).widgetTitle).toBe("What we sold");
+  });
+  it("a count says of what, where the name of its table does", () => {
+    const counted = (more: Partial<VisualQuery>, row: Record<string, unknown>) => facts(ask({ table: "orders", summarize: [sum("*", "count")], ...more }), answer(row, { ...row, region: "South" }));
+    const [all, by] = [counted({}, { count: 3 }), counted({ groupBy: ["region"] }, { region: "North", count: 3 })];
+    for (const type of ["value", "gauge", "progress"] as const) expect(settle(type, {}, all).widgetTitle).withContext(type).toBe("Number of orders");
+    expect(settle("chart", {}, by).widgetTitle).toBe("Number of orders by region");
+    expect(settle("value", { columnSettings: { count: { columnTitle: "Sold" } } }, all).widgetTitle).withContext("a person's own word").toBe("Sold");
+    expect(settle("value", {}, counted({ table: "inventory" }, { count: 3 })).widgetTitle).withContext("no plural").toBeUndefined();
+    expect(settle("value", settle("value", {}, all), total).widgetTitle).withContext("another number").toBeUndefined();
+  });
   it("IDs are hidden in a record, until the person says which columns", () => {
     const one = facts(ask({}), answer({ order_id: 1, region: "North", amount: 2 }));
     expect(settle("detail", {}, one).hiddenColumns).toEqual(["order_id"]);

@@ -28,6 +28,9 @@ export function titleOfColumn(field: string, settings: ColumnSettingsMap | undef
   return settings?.[field]?.columnTitle || nameForReader(field);
 }
 
+/** In the middle of a sentence: "Total amount" is "total amount", "Order Status" is "order status", and "ShipCountry" or "SKU" stays. */
+export const inText = (name: string) => name.replace(/(^|\s)([A-Z])(?=[a-z]+(\s|$))/g, (_, gap: string, letter: string) => gap + letter.toLowerCase());
+
 /** How fine a question groups each of its dates: a column of these is written so, whatever else is said of it. */
 export function askedFormats(query: VisualQuery | undefined): Record<string, CellFormat> {
   const [units, groups] = query?.kind === "cube"

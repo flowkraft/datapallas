@@ -55,7 +55,7 @@ export const PROGRESS_STATES: WidgetState[] = [
     question: COUNT,
     settings: { field: "count", format: "number", goal: 20000 },
     shows: "A full bar with a mark where the goal was, and a percentage above 100.",
-    widgetSays: ["Count", "of 20,000", "120%"],
+    widgetSays: ["Number of orders", "of 20,000", "120%"],
     visible: [TITLE, GOAL, FORMAT],
     moreOptions: [...MORE, SHORT],
     leftOut: [ONE_COLUMN, ...LEFT_OUT, { what: "\"Exceeded\"", why: "120% says it, in every language." }],

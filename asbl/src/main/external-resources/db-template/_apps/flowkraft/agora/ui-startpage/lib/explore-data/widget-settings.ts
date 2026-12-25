@@ -16,12 +16,12 @@ import {
   misfitOf, namesOfBoxes, needsQuestion, placeNumbers, whatItLacks, whatNumberLacks, type Misfit,
 } from "./smart-defaults";
 import {
-  actualNumbers, axisEndOf, axisTitleOf, canSort, canStack, type ChartMap, type ChartSeries, endsOfNumbers, hasParts, innerTitleOf, inText, isInOrder, isNamed, isPie, isPoints,
-  numbersOf, onAnotherScale, optionAt, rightOf, saidAbout, seriesOf, stackingOf, titleOfChart, withAxisTitle, withColumns, withKey, withoutSaid, withRight, withSeries,
+  actualNumbers, axisEndOf, axisTitleOf, canSort, canStack, type ChartMap, type ChartSeries, endsOfNumbers, hasParts, innerTitleOf, isInOrder, isNamed, isPie, isPoints,
+  numbersOf, onAnotherScale, optionAt, rightOf, saidAbout, seriesOf, stackingOf, titleOfChart, titleOfNumbers, withAxisTitle, withColumns, withKey, withoutSaid, withRight, withSeries,
   withSeriesKey, withType, xOf,
 } from "./chart-settings";
 import { cellFormatOf, formatOfCells, hasTotal, type CellFormat } from "./cell-format";
-import { titleOfColumn, type ColumnSettingsMap } from "./column-settings";
+import { inText, titleOfColumn, type ColumnSettingsMap } from "./column-settings";
 import { listsOf, pivotOf, withPivotKey, type PivotDslOptions } from "./dsl-sync/pivot-mapping";
 import { gaugeEnds, type GaugeBand } from "./gauge-scale";
 import {
@@ -217,6 +217,7 @@ function settleFormat(config: Settings, facts: WidgetFacts, dashboard: Dashboard
 const settleValue: Settle = (config, facts, picker, dashboard) => {
   settleNumber(config, facts, picker, { suggested: facts.numbers[0]?.columnName ?? facts.columns[0].columnName });
   settleFormat(config, facts, dashboard);
+  settleTileTitle(config, facts);
 };
 
 /** The columns of numbers, those that name a goal or a limit last: they say how much it should be, not how much it is. */
@@ -291,6 +292,7 @@ const settleGauge: Settle = (config, facts, picker, dashboard) => {
   const bands = config.bands as GaugeBand[] | undefined;
   const limits = [config.min, ...(bands ?? []).slice(0, -1).map((b) => b.to), config.max].filter((n) => n !== undefined) as number[];
   if (!isFromColumn && bands && limits.some((n, i) => i > 0 && n <= limits[i - 1])) config.bands = evenBands(bands);
+  settleTileTitle(config, facts);
 };
 
 /** The ranges with their colors, and without where they end. */
@@ -303,6 +305,7 @@ const settleProgress: Settle = (config, facts, picker, dashboard) => {
   // All of a share is 100%. For any other number the goal is the person's to say.
   const all = config.goalField !== undefined ? undefined : config.format === "percent" ? 1 : config.format === "percent100" ? 100 : undefined;
   if (config.goalField !== undefined || personsOwn(config, "goal") === undefined) write(config, "goal", all, true);
+  settleTileTitle(config, facts);
 };
 
 const settleTrend: Settle = (config, facts, picker, dashboard) => {
@@ -312,6 +315,7 @@ const settleTrend: Settle = (config, facts, picker, dashboard) => {
   settleNumber(config, facts, picker, { columns: facts.numbers.filter((c) => c.columnName !== config.dateField) });
   settleFormat(config, facts, dashboard);
   settleDirection(config);
+  settleTileTitle(config, facts);
 };
 
 /** A map or a flow that counts its rows has no number to write. */
@@ -324,7 +328,25 @@ function settleCount(config: Settings, facts: WidgetFacts, dashboard: DashboardN
 function settleTitle(config: Settings, title: string | undefined): void {
   if (personsOwn(config, "widgetTitle") === undefined && !isRefused(config, "widgetTitle")) write(config, "widgetTitle", title, true);
 }
-const columnTitle = (config: Settings, field: string | undefined) => (field === undefined ? "" : titleOfColumn(field, config.columnSettings as ColumnSettingsMap | undefined));
+/** What a column is called in the title of a widget: as a person said, and a count after what it counts. */
+function titled(config: Settings, facts: WidgetFacts, field: string | undefined): string {
+  if (field === undefined) return "";
+  const said = config.columnSettings as ColumnSettingsMap | undefined;
+  return said?.[field]?.columnTitle || facts.countTitles[field] || titleOfColumn(field, said);
+}
+/** A tile is called after its number and needs a title of its own only where "Count" would not say of what. */
+function settleTileTitle(config: Settings, facts: WidgetFacts): void {
+  const field = config.field as string | undefined;
+  settleTitle(config, field !== undefined && facts.countTitles[field] ? titled(config, facts, field) : undefined);
+}
+/** What a table, a record or a pivot shows: the rows of its table, or its numbers by the names that group them, time first. */
+function titleOfRows(config: Settings, facts: WidgetFacts, numbers = namesOf(facts.numbers), names = namesOf(facts.dims)): string | undefined {
+  if (facts.isAggregated === false) return facts.tableTitle;
+  if (!facts.isAggregated || names.length > 3) return undefined;
+  const nameOf = (column: string) => titled(config, facts, column), dates = datesOf(facts);
+  const timeFirst = [...names].sort((a, b) => Number(dates.includes(b)) - Number(dates.includes(a)));
+  return titleOfNumbers(numbers.map((name, i) => (i === 0 ? nameOf(name) : inText(nameOf(name)))), timeFirst, facts, nameOf);
+}
 
 const settleSankey: Settle = (config, facts, picker, dashboard) => {
   const ends = namesOf(endsOf(facts));
@@ -337,8 +359,8 @@ const settleSankey: Settle = (config, facts, picker, dashboard) => {
   settleNumber(config, facts, picker, { columns: parts.length > 0 ? parts : facts.numbers });
   settleCount(config, facts, dashboard);
 
-  const number = columnTitle(config, config.field as string | undefined) || "Rows";
-  const [from, to] = [source.value, target.value].map((column) => inText(columnTitle(config, column)));
+  const number = titled(config, facts, config.field as string | undefined) || "Rows";
+  const [from, to] = [source.value, target.value].map((column) => inText(titled(config, facts, column)));
   // "From status" and "to status" say it themselves.
   const isSaid = flowEnds(facts.columns.filter((c) => c.columnName === source.value || c.columnName === target.value)) !== null;
   settleTitle(config, !from || !to || needsQuestion("sankey", config, facts) ? undefined : isSaid ? number : `${number} from ${from} to ${to}`);
@@ -393,9 +415,9 @@ const settleMap: Settle = (config, facts, picker, dashboard) => {
   settleCount(config, facts, dashboard);
 
   const field = config.field as string | undefined;
-  const number = columnTitle(config, field) || "Rows";
+  const number = titled(config, facts, field) || "Rows";
   // "Ship country code" is a name for a database: a map is by ship country.
-  const by = inText(columnTitle(config, place.value)).replace(/ (code|name|iso ?\d?)$/i, "");
+  const by = inText(titled(config, facts, place.value)).replace(/ (code|name|iso ?\d?)$/i, "");
   const isNamed = type === "grid" || place.value === undefined || needsQuestion("map", config, facts);
   settleTitle(config, field === undefined && !isRegion ? undefined : isNamed ? (isRegion ? undefined : number) : `${number} by ${by}`);
 };
@@ -422,6 +444,7 @@ export function columnsWithTotal(config: Settings, facts: WidgetFacts): string[]
 
 /** A number that only names the row is nothing to read on a record, unless it was asked for by name; a code is, as the code of a country. */
 const settleDetail: Settle = (config, facts) => {
+  settleTitle(config, titleOfRows(config, facts));
   if (Array.isArray(personsOwn(config, "hiddenColumns"))) return;
   const ids = facts.isColumnsNamed ? [] : namesOf(facts.columns).filter((n) => isIdColumn(n) && !/(^|_)code$/i.test(n));
   write(config, "hiddenColumns", ids.length > 0 ? ids : undefined, true);
@@ -435,12 +458,15 @@ function suggest(config: Settings, dsl: Dsl, part: "dslFormat" | "dslCurrency", 
   mark(config, part, suggested !== undefined);
 }
 
-const settleTable: Settle = (config) => {
+const settleTable: Settle = (config, facts) => {
+  settleTitle(config, titleOfRows(config, facts));
   if (!isTableDsl(dslOf(config))) config.dslConfig = { options: { layout: "fitColumns", autoColumns: true } };
 };
 
 /** More bars than this nobody reads: the first ones of their order are drawn, and the chart says of how many. */
 export const TOP_N = 20;
+/** So many lying bars of a long list each have the room for their name. */
+const TOP_ROWS = 10;
 /** More slices than this are thin ones, and more colors than the chart has. */
 const SLICES = 7;
 /** As many still fit beside each other, thin as they are. */
@@ -457,10 +483,13 @@ function namesOfChart(facts: WidgetFacts): string[] {
   return dims.length === 2 && dates.length === 0 && colors.length === 1 && colors[0] === dims[0] ? dims.reverse() : dims;
 }
 
-/** The kind of chart that shows best what is drawn: a person who left one number of several has bars, not a line over them. */
+/** The kind of chart that shows best what is drawn: a person who left one number of several has bars, not a line over them. Bars that lie
+ *  for their long names do not stand up when a filter leaves a few of them. */
 export function bestChartFor(config: Settings, facts: WidgetFacts): ChartKind {
-  const best = bestChart(facts);
-  return best === "combo" && personsOwn(config, "chartY") !== undefined && seriesOf(chartOf(config)).length === 1 ? "bar" : best;
+  const best = bestChart(facts), now = chartOf(config);
+  if (best === "combo" && personsOwn(config, "chartY") !== undefined && seriesOf(now).length === 1) return "bar";
+  const isLying = now.type === "row" && isPickedFromData(config, "chartType") && now.data?.labelField === facts.dims[0]?.columnName;
+  return best === "bar" && isLying ? "row" : best;
 }
 
 const settleChart: Settle = (config, facts, picker) => {
@@ -573,7 +602,7 @@ const settleChart: Settle = (config, facts, picker) => {
   const isDrawn = !innerTitleOf(map) && !needsQuestion("chart", config, facts);
   // A name the data gave stands in the middle of the title in small letters, one a person gave as they wrote it.
   const named = isPickedFromData(config, "chartNames") ? withSeries(map, seriesOf(map).map(({ label: _label, ...d }) => d)) : map;
-  settleTitle(config, isDrawn ? titleOfChart(named, facts, (column) => titleOfColumn(column, titles)) : undefined);
+  settleTitle(config, isDrawn ? titleOfChart(named, facts, (column) => titled(config, facts, column)) : undefined);
 };
 
 /** How the bars, the lines and the areas stand: in which order and how many, on each other or side by side, on one axis or on two. */
@@ -592,9 +621,9 @@ function settleLook(config: Settings, facts: WidgetFacts, chart: ChartMap): void
   const isCutPie = isPie(type) && x !== undefined && facts.cardinality[x] > SLICES + 1;
   settle("chartSort", !canSort(type) || x === undefined || (facts.isSorted && !isCutPie) ? undefined : inOrder && !isPie(type) ? "name" : "largest",
     (sort) => withKey(map, "sort", sort));
-  // The first 20 of a question that has an order of its own may be no top of anything: it is cut where nobody could read it.
+  // The first ones of a question that has an order of its own may be no top of anything: it is cut where nobody could read it.
   const isLong = canSort(type) && !isPie(type) && x !== undefined && !inOrder && facts.cardinality[x] > (facts.isSorted ? READABLE : TOP_N);
-  settle("chartTopN", isCutPie ? SLICES : isLong ? TOP_N : undefined, (n) => withKey(map, "topN", n));
+  settle("chartTopN", isCutPie ? SLICES : !isLong ? undefined : type === "row" ? TOP_ROWS : TOP_N, (n) => withKey(map, "topN", n));
 
   // The parts of one number add up to something. Two numbers seldom do (revenue and cost), averages never, and what is below zero
   // stands on nothing.
@@ -631,6 +660,8 @@ const settlePivot: Settle = (config, facts, picker) => {
     mark(config, part, dsl[key] !== undefined);
   }
   config.dslConfig = dsl;
+  const { rows, cols, values } = listsOf(dsl);
+  settleTitle(config, isListed || values.length === 0 ? undefined : titleOfRows(config, facts, values, [...rows, ...cols]));
 };
 
 /** SQL of a person's own names the column it lists: the first one of its answer. Of a table the person picks one. */

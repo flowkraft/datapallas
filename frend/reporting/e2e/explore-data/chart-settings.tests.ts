@@ -105,8 +105,9 @@ describe("CHART — its order and how many are shown", () => {
     const f = asked(table, { groupBy: ["channel"], summarize: [{ aggregation: "sum", field: "amount" }], sort: [{ column: "channel", direction: "desc" }] } as never, answer([{ channel: "web", amount_sum: 1 }, { channel: "store", amount_sum: 9 }]));
     expect(settled(f).sort).toBeUndefined();
   });
-  it("of more than 20 names the 20 largest, and never a piece of a time line", () => {
-    expect(settled(MANY).topN).toBe(20);
+  it("of more than 20 names the 20 largest, 10 where the bars lie, and never a piece of a time line", () => {
+    expect([settled(MANY, { type: "bar" }).topN, settled(MANY).type, settled(MANY).topN]).toEqual([20, "row", 10]);
+    expect(settled(rows(...Array.from({ length: 15 }, (_, i) => ({ product: `Product ${i}`, revenue: i + 1 })))).topN).withContext("a few more than ten are all there").toBeUndefined();
     expect(settled(CHANNELS).topN).toBeUndefined();
     const days = rows(...Array.from({ length: 60 }, (_, i) => ({ day: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10), orders: i })));
     expect(settled(days, { type: "bar" }).topN).toBeUndefined();
@@ -115,6 +116,11 @@ describe("CHART — its order and how many are shown", () => {
     const bins = (count: number) => factsAbout({ mode: "sql", sql: "SELECT bin, n FROM bins ORDER BY 1" }, answer(Array.from({ length: count }, (_, i) => ({ bin: `Bin ${i}`, n: i + 1 }))), null);
     expect([settled(bins(40)).topN, settled(bins(51)).topN]).toEqual([undefined, 20]);
   });
+  it("bars that lie for their long names stay so when a filter leaves a few of them", () => {
+    const all = settle("chart", {}, MANY), few = rows({ product: "Product 1", revenue: 5 }, { product: "Product 2", revenue: 7 });
+    expect([chartOf(settle("chart", all, few)).type, settled(few).type]).toEqual(["row", "bar"]);
+    expect(chartOf(settle("chart", all, CHANNELS)).type).withContext("other names").toBe("bar");
+  });
   it("a person can have the order of the data, and all of the names", () => {
     const start = settle("chart", {}, MANY);
     const asGiven = settle("chart", withNone({ ...start, dslConfig: withKey(chartOf(start), "sort", undefined) } as never, "chartSort"), MANY);
@@ -122,7 +128,7 @@ describe("CHART — its order and how many are shown", () => {
     expect(settle("chart", asGiven, MANY)).withContext("and it stays so").toBe(asGiven);
     const five = change(start, (map) => withKey(map, "topN", 5), MANY);
     expect(chartOf(five).topN).toBe(5);
-    expect(chartOf(settle("chart", pickedAgain({ ...five, dslConfig: withKey(chartOf(five), "topN", undefined) } as never, "chartTopN"), MANY)).topN).toBe(20);
+    expect(chartOf(settle("chart", pickedAgain({ ...five, dslConfig: withKey(chartOf(five), "topN", undefined) } as never, "chartTopN"), MANY)).topN).toBe(10);
   });
   it("another column along the axis is not cut and sorted as the one before", () => {
     const two = rows({ product: "A", region: "N", revenue: 3 }, { product: "B", region: "N", revenue: 5 }, { product: "C", region: "S", revenue: 1 });

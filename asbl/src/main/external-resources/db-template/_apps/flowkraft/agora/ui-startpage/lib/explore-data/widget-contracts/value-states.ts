@@ -90,7 +90,7 @@ export const VALUE_STATES: WidgetState[] = [
     question: { table: "dash_demo.orders", summarize: [{ aggregation: "MAX", field: "order_ts" }] },
     settings: { field: "order_ts_max", format: "date" },
     shows: "The day of the last order, written as a date.",
-    widgetSays: ["Latest order time"],
+    widgetSays: ["Latest order date"],
     visible: [TITLE],
     moreOptions: AROUND_THE_TILE,
     leftOut: [{ what: "How the date is written", why: "It is written as every date of the dashboard is.", code: "format" }, LEFT_OUT[0]],

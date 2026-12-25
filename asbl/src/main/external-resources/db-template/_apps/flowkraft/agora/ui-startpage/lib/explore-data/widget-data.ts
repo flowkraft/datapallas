@@ -8,6 +8,8 @@ import type { DataSource, TimeBucket, VisualQuery, Widget } from "@/lib/stores/c
 import type { ColumnSchema, QueryResult, TableSchema } from "./types";
 import { computedColumnSchemas } from "./computed-columns";
 import { formatOfCells } from "./cell-format";
+import { inText } from "./column-settings";
+import { nameForReader } from "./column-titles";
 import { kindOfName, namesCount } from "./number-format";
 import { aggregateColumnName, columnKindsOf, columnShownAs, columnShownBy, inShownNames } from "./sql-builder";
 import {
@@ -71,6 +73,23 @@ export function sortOf(query: VisualQuery | undefined): { column: string; isDown
   const isDown = (word: string) => word.toLowerCase() === "desc";
   return query?.kind === "cube" ? (query.cubeSelection?.order ?? []).map(({ member, dir }) => ({ column: member, isDown: isDown(dir) }))
     : (query ? inShownNames(query).sort ?? [] : []).map(({ column, direction }) => ({ column, isDown: isDown(direction) }));
+}
+
+/** What a table is called in a title: without the `tbl_` or the `dim_` in front that only its database reads. */
+function titleOfTable(query: VisualQuery | undefined): string | undefined {
+  if (!query || query.kind === "cube" || query.from || !query.table) return undefined;
+  return nameForReader(query.table.replace(/^(tbl|vw|dim|fact|fct|stg)_(?=.)/i, ""));
+}
+
+/** What counts the rows of a table is the number of them: "Number of orders". A name that is no plural ("inventory") does not say what
+ *  one row is, and the count stays a count. */
+function titlesOfCounts(query: VisualQuery | undefined): Record<string, string> {
+  const table = titleOfTable(query);
+  if (!query || !table || !/[^sui]s$/i.test(table)) return {};
+  return Object.fromEntries((query.summarize ?? [])
+    .filter((sum) => sum.aggregation.toUpperCase() === "COUNT" && sum.field === "*" && !sum.name)
+    .map((sum) => aggregateColumnName(query, sum))
+    .map((name) => [name, nameForReader(name).replace(/^Count %$/, `% of ${inText(table)}`).replace(/^Count\b/, `Number of ${inText(table)}`)]));
 }
 
 /** The columns a question can use: the table's own and the ones the question works out for itself. */
@@ -247,6 +266,10 @@ export interface WidgetFacts {
   isSorted: boolean;
   /** Which one, where a person can tell: empty for SQL that does more than clicks can say. */
   sort: { column: string; isDown: boolean }[];
+  /** What the one table the question asks is called: `dash_demo.orders` is "Orders". Undefined for a cube, and where nobody can tell. */
+  tableTitle: string | undefined;
+  /** The columns that count its rows, by what they are called in a title: "Number of orders" says more than "Count". */
+  countTitles: Record<string, string>;
 }
 
 type Asking = Pick<Widget, "columns" | "dataSource"> & Partial<Pick<Widget, "type" | "displayConfig" | "asks">>;
@@ -312,5 +335,7 @@ export function factsOf(
     isColumnsNamed: namesColumns(query, dataSource),
     isSorted: isSorted(query, dataSource),
     sort: sortOf(query),
+    tableTitle: titleOfTable(query),
+    countTitles: titlesOfCounts(query),
   };
 }

@@ -4,7 +4,7 @@
  * A name written the way a query writes one - lower case, words joined by `_` - is written the way a reader writes it
  * (`revenue_this_year` is "Revenue this year", `growth_pct` is "Growth %"). What a query puts behind a column it summarizes is
  * said in words, and a sum is called after what it adds up: `total_amount_sum` is "Total amount", `UnitPrice_avg` "Average
- * UnitPrice", `amount_sum_running` "Amount running total", `order_ts_max` "Latest order time". Who counts ids counts what they
+ * UnitPrice", `amount_sum_running` "Amount running total", `order_ts_max` "Latest order date". Who counts ids counts what they
  * stand for: `order_id_count` is "Order count". A percentage of rows is named by its condition: `pct_of_rows_returned` is
  * "% returned". Any other name was written for the reader already and is kept.
  *
@@ -18,7 +18,7 @@
 const QUERY_NAME_RX = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
 
 /** Words a reader writes otherwise. */
-const WORDS: Record<string, string> = { pct: '%', id: 'ID', sku: 'SKU', csat: 'CSAT', sla: 'SLA', kpi: 'KPI', ts: 'time' };
+const WORDS: Record<string, string> = { pct: '%', id: 'ID', sku: 'SKU', csat: 'CSAT', sla: 'SLA', kpi: 'KPI', ts: 'date' };
 
 /** A column a query summarized: `<column>_<summary>`, and how the summary is read (`sql-builder.ts`). */
 const SUMMARIZED_RX = /^(.+)_(sum|avg|min|max|median|count|count distinct)(?:_(pct|running|change|rank|moving))?$/;
