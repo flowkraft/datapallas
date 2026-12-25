@@ -90,7 +90,8 @@
       if (componentId) number.id = `trendValue-${componentId}`;
       const said = box("flex:none;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;", number);
       root.appendChild(said);
-      if (isUnfinished) said.appendChild(note(`${nameAt!(last)} so far`));
+      // Which month it is: without its name the number reads as the total of them all.
+      if (nameAt) said.appendChild(note(isUnfinished ? `${nameAt(last)} so far` : nameAt(last)));
       if (last === 0) {
         dispatch("ready", { current, prior: null, delta: null });
         return;

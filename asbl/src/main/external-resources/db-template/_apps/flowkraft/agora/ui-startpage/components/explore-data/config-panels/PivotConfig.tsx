@@ -32,12 +32,12 @@ const SUMMARIES = [
   { value: "minimum", label: "Minimum" },
   { value: "maximum", label: "Maximum" },
 ];
-/** The orders of the rows, or of the columns, in the words of a chart. */
-function ordersOf(facts: WidgetFacts, fields: string[], order: PivotOrder): { value: PivotOrder; label: string }[] {
+/** The orders of the rows, or of the columns, in the words of a chart. Of several numbers the first one says which row is the largest: `by`. */
+function ordersOf(facts: WidgetFacts, fields: string[], order: PivotOrder, by: string): { value: PivotOrder; label: string }[] {
   const isTime = fields.length > 0 && fields.every((name) => datesOf(facts).includes(name));
   return [
-    { value: "value_z_to_a", label: "Largest first" },
-    { value: "value_a_to_z", label: "Smallest first" },
+    { value: "value_z_to_a", label: `Largest${by} first` },
+    { value: "value_a_to_z", label: `Smallest${by} first` },
     { value: "key_a_to_z", label: isTime ? "By date" : "By name" },
     { value: "key_z_to_a", label: isTime ? "By date, newest first" : "By name, from the end" },
     ...(facts.isSorted || order === "as_in_data" ? [{ value: "as_in_data" as const, label: "As in the data" }] : []),
@@ -72,6 +72,8 @@ export function PivotConfig({ config, facts, onChange }: PivotConfigProps) {
   const hasNumbers = values.length > 0 || isCounted;
   const wide = wideColumns(lists, facts);
   const isSummed = hasNumbers && hasTotals(pivot, facts);
+  const titleOf = (field: string) => titleOfColumn(field, config.columnSettings as ColumnSettingsMap | undefined);
+  const by = values.length > 1 ? ` ${titleOf(values[0])}` : "";
   const isOrdered = (part: string) => !isPickedFromData(config, part);
   const [hasRows, hasCols] = [rows.length > 0, cols.length > 0];
   const [rowOrder, colOrder] = [pivot.rowOrder ?? "key_a_to_z", pivot.colOrder ?? "key_a_to_z"];
@@ -80,7 +82,7 @@ export function PivotConfig({ config, facts, onChange }: PivotConfigProps) {
       <PivotFields
         lists={lists} hasMore={(zone) => fieldsFor(zone, lists, facts).length > 0} offers={(zone) => offersFor(zone, lists, facts)}
         notes={{ ...(isCounted ? { values: "The rows are counted" } : {}), ...(wide ? { cols: `${wide.toLocaleString("en-US")} columns side by side` } : {}) }}
-        title={(field) => titleOfColumn(field, config.columnSettings as ColumnSettingsMap | undefined)}
+        title={titleOf}
         onChange={(next) => set({ ...pivot, ...next })}
         onOpen={(field) => { const { selectedWidgetId, openColumnSettings } = useCanvasStore.getState(); if (selectedWidgetId) openColumnSettings(selectedWidgetId, field); }}
       />
@@ -103,8 +105,8 @@ export function PivotConfig({ config, facts, onChange }: PivotConfigProps) {
         {hasRows && (pivot.subtotals || (rows.length > 1 && isSummed)) && (
           <SwitchSetting id="chkPivotSubtotals" label="Subtotals" value={pivot.subtotals === true} onChange={(on) => setKey("subtotals", on || undefined)} />
         )}
-        {hasRows && <ListSetting id="selectPivotRowOrder" label="Row order" value={rowOrder} options={ordersOf(facts, rows, rowOrder)} onChange={(v) => setKey("rowOrder", v as PivotOrder)} />}
-        {hasCols && <ListSetting id="selectPivotColOrder" label="Column order" value={colOrder} options={ordersOf(facts, cols, colOrder)} onChange={(v) => setKey("colOrder", v as PivotOrder)} />}
+        {hasRows && <ListSetting id="selectPivotRowOrder" label="Row order" value={rowOrder} options={ordersOf(facts, rows, rowOrder, by)} onChange={(v) => setKey("rowOrder", v as PivotOrder)} />}
+        {hasCols && <ListSetting id="selectPivotColOrder" label="Column order" value={colOrder} options={ordersOf(facts, cols, colOrder, by)} onChange={(v) => setKey("colOrder", v as PivotOrder)} />}
         {heat && hasRows && hasCols && <ButtonsSetting<Heat> id="btnPivotHeat" label="Heat within" value={heat} options={HEATS} onChange={(v) => setKey("type", v)} />}
         <SwitchSetting id="chkPivotFieldList" label="Readers can rearrange it" value={pivot.fieldList === true} onChange={(on) => setKey("fieldList", on || undefined)} />
       </MoreSettings>

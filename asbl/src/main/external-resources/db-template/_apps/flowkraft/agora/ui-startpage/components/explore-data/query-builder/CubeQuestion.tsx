@@ -100,8 +100,8 @@ export function CubeQuestion({ widgetId, query, connectionId, bindings: offers }
           )}
       {refused && <Problem id="cubeSqlError">{refused}</Problem>}
       <div>
-        <SwitchSetting id="chkCubeShowInDashboard" label="Show in dashboard" value={Boolean(query.showInDashboard)} onChange={show} />
-        <p className="text-[11px] text-base-content/60">The cube itself: viewers pick the fields and filters.</p>
+        <SwitchSetting id="chkCubeShowInDashboard" label="Viewers pick the fields" value={Boolean(query.showInDashboard)} onChange={show} />
+        <p className="text-[11px] text-base-content/60">The cube itself stands on the dashboard, with its list of fields and filters.</p>
       </div>
       <CubeBindStep members={narrowedBy(cubeBindableMembers(cube?.config ?? null, cubeName), query.cubeSelection)} bindings={bindings} offers={offers} onChange={bind} />
     </div>

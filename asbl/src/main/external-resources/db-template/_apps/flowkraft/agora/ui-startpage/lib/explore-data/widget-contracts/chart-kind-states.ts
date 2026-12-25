@@ -1,7 +1,7 @@
 // The states of the charts that are no bars and no lines: the parts of a whole (pie, donut), steps (waterfall, funnel), points
 // (scatter, bubble) and boxes. What they share with a bar chart is the same control in the same place.
 import {
-  AXIS_ENDS, by, COLORS, CURRENCY, DECIMALS, END, FORMAT, LEFT_OUT, LEGEND, NAME, OF_MONEY, ORDER, ORDERS, REVENUE, SHORT, TITLE, TOP, TYPE, X_TITLE, Y_TITLE,
+  AXIS_ENDS, by, COLORS, CURRENCY, DECIMALS, END, FORMAT, LEFT_OUT, LEGEND, NAME, NO_TOP, OF_MONEY, ORDER, ORDERS, REVENUE, SHORT, TITLE, TOP, TYPE, X_TITLE, Y_TITLE,
 } from "./chart-controls";
 import { IN_DOLLARS } from "./dashboard-controls";
 import type { ContractControl, LeftOut, WidgetState } from "./form";
@@ -42,8 +42,8 @@ export const CHART_KIND_STATES: WidgetState[] = [
     settings: { dslConfig: { type: "doughnut", data: by("subcategory", "count"), sort: "largest", topN: 7 } },
     shows: "The seven largest, and all the others as one grey slice: the ring is still the whole.",
     widgetSays: ["Number of products by subcategory"],
-    visible: [TYPE, TITLE, PIE_LABELS],
-    moreOptions: [TIP_FORMAT, PIE_ORDER, { ...TOP, why: "More slices than this are thin ones nobody tells apart. The rest is always there, as Other." }, LEGEND, ...END, COLORS],
+    visible: [TYPE, { ...TOP, why: "More slices than this are thin ones nobody tells apart. The rest is always there, as Other." }, TITLE, PIE_LABELS],
+    moreOptions: [TIP_FORMAT, PIE_ORDER, LEGEND, ...END, COLORS],
     leftOut: [NUMBER, { what: "Add up the rest as Other", why: "A pie without the rest is no whole, so it always has it.", code: "others false" }, NO_RINGS, NO_AXIS, THREE_D],
     traps: [{ what: "Add up the rest as Other", why: "Switched off, the shares would be those of nothing.", control: "chkChartOthers" }],
   },
@@ -134,8 +134,8 @@ export const CHART_KIND_STATES: WidgetState[] = [
     widgetSays: ["List price by category"],
     visible: [TYPE, { id: "selectChartXAxis-0", label: "X axis", why: "Which name has the boxes: only those with rows enough for one are there." }, { id: "selectChartYAxis-0", label: "Y axis", why: "The number the boxes are made of." },
       NAME, TITLE, FORMAT],
-    moreOptions: [{ ...ORDER, why: "By the middle of each box, or by name." }, TOP, X_TITLE, Y_TITLE, ...AXIS_ENDS, ...END, ...OF_MONEY],
-    leftOut: [{ what: "How far the whiskers go", why: "As far as one and a half times the height of the box, as nearly everywhere. What is further away is a point.", code: "options.coef" },
+    moreOptions: [{ ...ORDER, why: "By the middle of each box, or by name." }, X_TITLE, Y_TITLE, ...AXIS_ENDS, ...END, ...OF_MONEY],
+    leftOut: [NO_TOP, { what: "How far the whiskers go", why: "As far as one and a half times the height of the box, as nearly everywhere. What is further away is a point.", code: "options.coef" },
       { what: "Write the numbers on the chart", why: "Five numbers at each box are a table. The tooltip has them." }, { what: "Boxes of five numbers worked out before", why: "Rare. The single rows are what a person has.", code: "datasets[].data" }],
     traps: [{ what: "Write the numbers on the chart", why: "There is no one number of a box.", control: "chkChartLabels" }],
   },

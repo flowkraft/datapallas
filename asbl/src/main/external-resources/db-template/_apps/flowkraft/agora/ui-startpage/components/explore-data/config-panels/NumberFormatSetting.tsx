@@ -109,7 +109,7 @@ export function AroundTheNumber({ name, how, onChange }: {
   return (
     <>
       <TextSetting id={`input${name}Prefix`} label="Prefix" value={how.prefix ?? ""} onChange={(v) => onChange({ prefix: v })} />
-      <TextSetting id={`input${name}Suffix`} label="Suffix" value={how.suffix ?? ""} placeholder=" km" onChange={(v) => onChange({ suffix: v })} />
+      <TextSetting id={`input${name}Suffix`} label="Suffix" value={how.suffix ?? ""} placeholder="as in 12 km" onChange={(v) => onChange({ suffix: v })} />
     </>
   );
 }

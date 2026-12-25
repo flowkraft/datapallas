@@ -138,7 +138,7 @@ export function ColumnSettingsPanel({ type, field, config, facts, query, onChang
           {isNumber && (
             <>
               <TextSetting id="inputColumnPrefix" label="Prefix" value={own.prefix ?? ""} onChange={(v) => set({ prefix: v })} />
-              <TextSetting id="inputColumnSuffix" label="Suffix" value={own.suffix ?? ""} placeholder=" km" onChange={(v) => set({ suffix: v })} />
+              <TextSetting id="inputColumnSuffix" label="Suffix" value={own.suffix ?? ""} placeholder="as in 12 km" onChange={(v) => set({ suffix: v })} />
             </>
           )}
           {isTable && <NumberSetting id="inputColumnWidth" label="Width" unit="px" value={own.width} rules={{ whole: true, atLeast: 40, atMost: 1000 }} onChange={(width) => set({ width })} />}

@@ -40,7 +40,7 @@ const LEGENDS: { value: Legend; label: string }[] = [
 ];
 const WRITTEN_OPTIONS = [{ value: "percent", label: "%" }, { value: "number", label: "Number" }, { value: "both", label: "Both" }, { value: "none", label: "None" }] as const;
 /** So few names are all seen at once: nobody asks for the top of them. */
-const FEW = 6;
+const FEW = 10;
 
 /** What stands along each axis is called by where it is: a row chart lies on its side, a pie has none. `drawn`: what the numbers are
  *  written on. */
@@ -182,7 +182,7 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
   const numberFormat = <NumberFormatSetting {...writing} />;
   const isWritten = !hasShares(type) || writtenOf(map) === "number" || writtenOf(map) === "both";
   const more = [
-    ...(hasOrder ? [isPickedFromData(config, "chartSort") ? undefined : map.sort, isAutomaticTop ? undefined : map.topN, map.others || undefined] : []),
+    ...(hasOrder ? [isPickedFromData(config, "chartSort") ? undefined : map.sort, map.others || undefined] : []),
     hasPoints && !isPickedFromData(config, "chartLabels") ? map.valueLabels : undefined,
     isWritten ? undefined : how.format, how.currency, how.decimals, how.compact, map.palette,
     ...(axes ? [axisTitleOf(map, axes.names), axisTitleOf(map, axes.values), axisTitleOf(map, second), axisMin, axisMax] : []),
@@ -233,6 +233,12 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
       )}
       {canSplit && hasPoints && colorsBy}
 
+      {hasOrder && (many > FEW || map.topN !== undefined) && (
+        <NumberSetting id="inputChartTopN" label="Show the top" value={isAutomaticTop ? undefined : map.topN} placeholder={isAutomaticTop ? String(map.topN) : "all"}
+          unit={`of ${many.toLocaleString("en-US")}`} rules={{ whole: true, atLeast: 1 }}
+          onChange={(v) => { const next = withKey(map, "topN", v); if (v === undefined) onChange(pickedAgain({ ...config, dslConfig: next }, "chartTopN")); else write(next); }} />
+      )}
+
       {title}
       {hasStack && split !== undefined && stacked}
       {!hasShares(type) && numberFormat}
@@ -250,11 +256,6 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
         {hasOrder && (
           <ListSetting id="selectChartOrder" label="Order" value={map.sort ?? ""} options={orders}
             onChange={(v) => { const next = withKey(map, "sort", (v || undefined) as ChartSort | undefined); if (v) write(next); else writeNone("chartSort", next); }} />
-        )}
-        {hasOrder && (many > FEW || map.topN !== undefined) && (
-          <NumberSetting id="inputChartTopN" label="Show the top" value={isAutomaticTop ? undefined : map.topN} placeholder={isAutomaticTop ? String(map.topN) : "all"}
-            unit={`of ${many.toLocaleString("en-US")}`} rules={{ whole: true, atLeast: 1 }}
-            onChange={(v) => { const next = withKey(map, "topN", v); if (v === undefined) onChange(pickedAgain({ ...config, dslConfig: next }, "chartTopN")); else write(next); }} />
         )}
         {hasOrder && isNamed(type) && (map.others === true || (isCut && numbers.every(addsUp))) && (
           <SwitchSetting id="chkChartOthers" label="Add up the rest as Other" value={map.others === true} onChange={(on) => write(withKey(map, "others", on || undefined))} />

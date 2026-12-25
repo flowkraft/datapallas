@@ -149,6 +149,9 @@
   let legend: { title: string; shades?: Shades; sizes?: number[]; ends: string[] } | null = null;
   /** Alaska and Hawaii stand where a legend is on every other map. */
   let isUsMap = false;
+  let legendBox: HTMLElement | undefined;
+  /** Points stand in the corner of the legend, and there are fewer at the top right. */
+  let isLegendAbove = false;
   const dispatch = createEventDispatcher();
 
   $: clicks = clicksFilter || options?.clicksFilter === true;
@@ -279,6 +282,16 @@
     if (onStreets) map.panInsideBounds(world, { animate: false });
     map.options.maxBounds = world;
     map.fire("zoomlevelschange");
+    void tick().then(placeLegend);
+  }
+  /** A legend hides no point where another corner is free. */
+  function placeLegend() {
+    if (!map || !legendBox || !container) return;
+    const { offsetWidth: width, offsetHeight: height } = legendBox, margin = 8;
+    const points = shapes.getLayers().filter((shape: any) => shape.getRadius).map((shape: any) => ({ ...map.latLngToContainerPoint(shape.getLatLng()), r: shape.getRadius() }));
+    const below = points.filter(({ x, y, r }: any) => x - r < margin + width && y + r > container.clientHeight - margin - height).length;
+    const above = points.filter(({ x, y, r }: any) => x + r > container.clientWidth - margin - width && y - r < margin + height).length;
+    isLegendAbove = above < below;
   }
   /** All that a map of countries or states can show. */
   let everything: Bounds | null = null;
@@ -537,6 +550,7 @@
     background: color-mix(in oklab, var(--rb-surface, var(--color-base-100, #fff)) 82%, transparent);
   }
   .rb-map-legend-right { left: auto; right: 8px; }
+  .rb-map-legend-above { bottom: auto; top: 8px; }
   .rb-map-shades { height: 8px; min-width: 120px; margin: 3px 0 2px; border-radius: 2px; }
   .rb-map-ends { display: flex; justify-content: space-between; gap: 16px; opacity: 0.8; }
   .rb-map-size { display: inline-flex; align-items: center; gap: 6px; }
@@ -574,7 +588,7 @@
       <div class="rb-map-problem" id={componentId ? `widgetMapProblem-${componentId}` : undefined}>{problem}</div>
     {/if}
     {#if legend}
-      <div class="rb-map-legend" class:rb-map-legend-right={isUsMap} id={componentId ? `widgetMapLegend-${componentId}` : undefined}>
+      <div class="rb-map-legend" class:rb-map-legend-right={isUsMap || isLegendAbove} class:rb-map-legend-above={isLegendAbove} bind:this={legendBox} id={componentId ? `widgetMapLegend-${componentId}` : undefined}>
         <div>{legend.title}</div>
         {#if legend.shades}
           <div class="rb-map-shades" style:background={`linear-gradient(to right, ${legend.shades.stops.join(", ")})`}></div>
