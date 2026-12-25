@@ -158,7 +158,6 @@ const THEN: Record<string, (page: Page, widgetId: string) => Promise<void>> = {
   'progress-above-the-goal': (page) => setProgressGoal(page, 20000),
   'progress-percentage-with-a-goal': (page) => setProgressGoal(page, 0.95),
   'progress-below-zero': (page) => setProgressGoal(page, 10000),
-  'row-long-names': (page) => setChartType(page, 'row'),
   'area-over-months': (page) => setChartType(page, 'area'),
   'donut-many-names': (page) => setChartType(page, 'doughnut'),
   'pie-few-slices': (page) => setChartType(page, 'pie'),
@@ -585,6 +584,7 @@ const OPENS: Array<{ id: string; what: string; isFine: (page: Page, found: Locat
   opensAndCloses('btnSlicerUseFilterBar', '#dlgFilterBarConfig', 'the filters do not open and close', (page) => page.locator('#btnDoneFilters').click()),
   opensAndCloses('btnPickTableOrCube', '[id^="itemPickTable-"]', 'the tables do not open and close', withEscape),
   opensAndCloses('btnHintUseCube', '[id^="itemPickCube-"]', 'the cubes do not open and close', withEscape),
+  opensAndCloses('btnShowColumns', '#columnNames', 'the names of the columns do not open and close', withTheSameButton),
   opensAndCloses('btnMoreGroupBy', '#btnMoreGroupBy[aria-expanded="true"]', 'the other columns do not open and close', withTheSameButton),
   opensAndCloses('btnAggMore-*', '[id^="btnAggWhere-"]', 'what else can be said of a number does not open and close', withTheSameButton),
   {
@@ -632,6 +632,15 @@ const MORE_THAN_A_CLICK: Array<{ id: string; steps?: number; does: (page: Page, 
       return 'a number of its own typed, 700';
     },
   })),
+  // An axis is written short by itself from a million on: what these two say is seen on the numbers.
+  {
+    id: 'chkChartCompact', steps: 2,
+    does: async (page, found) => {
+      await page.locator('#chkChartLabels').check();
+      await found.check();
+      return 'the numbers written on the chart, and short';
+    },
+  },
   {
     id: 'inputChartDecimals', steps: 2,
     does: async (page, found) => {
@@ -683,6 +692,15 @@ const MORE_THAN_A_CLICK: Array<{ id: string; steps?: number; does: (page: Page, 
   { id: 'btnAddFilter', steps: 6, does: async (page) => { await addVisualFilter(page, 0, 'list_price', 'greater_than', '500'); return 'only the expensive ones asked for'; } },
   { id: 'btnAddAggregation', steps: 6, does: async (page) => { await addAggregation(page, 0, 'AVG', 'list_price'); return 'the average price asked for'; } },
   { id: 'btnAddSort', steps: 6, does: async (page) => { await addVisualSort(page, 0, 'list_price', 'DESC'); return 'the most expensive one put first'; } },
+  {
+    id: 'btnAddLimit',
+    does: async (page, found) => {
+      await found.click();
+      await page.locator('#inputLimit').fill('5');
+      await page.locator('#inputLimit').press('Enter');
+      return 'five rows asked for';
+    },
+  },
   { id: 'btnAddComputed', steps: 6, does: async (page) => { await addComputedColumn(page, 0, 'margin', 'list_price', '-', 'unit_cost'); return 'the margin calculated'; } },
   { id: 'btnAddFormula', steps: 6, does: async (page) => { await addFormula(page, 0, 'price_with_tax', 'ROUND(list_price * 1.19, 2)'); return 'the price with tax written as a formula'; } },
 ];

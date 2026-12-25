@@ -195,7 +195,7 @@ export function ColumnNames({ table, chosen, onChoose, joins }: { table: TableSc
   return (
     <div className="space-y-2">
       {joins && <p className="text-right text-[11px] text-base-content/60">{joins}</p>}
-      <div role="group" aria-label="Raw data" className="space-y-1.5">
+      <div className="space-y-1.5">
         <div className="flex min-h-6 flex-wrap items-center gap-x-2 text-xs font-medium text-base-content/70">
           <span id="rawData">Raw data, {count}</span>
           <span className="ml-auto flex gap-2 font-normal">
@@ -203,7 +203,7 @@ export function ColumnNames({ table, chosen, onChoose, joins }: { table: TableSc
             {all.length > 8 && (!chosen || chosen.length > 1) && <button id="btnOneColumn" type="button" title="Leave out all but the first, then click the ones you want" className={LINK} onClick={() => onChoose([(chosen ?? all)[0]])}>Only one</button>}
           </span>
         </div>
-        <div id="columnNames" className="flex flex-wrap items-center gap-1">
+        <div id="columnNames" role="group" aria-label="Raw data" className="flex flex-wrap items-center gap-1">
           {shown.map((c) => (
             <button key={c.columnName} id={`btnColumn-${c.columnName}`} type="button" aria-pressed={isIn(c.columnName)}
               title={`${says(c)}. ${isLast(c.columnName) ? "The last one stays." : `Click to ${isIn(c.columnName) ? "leave it out" : "show it"}.`}`}

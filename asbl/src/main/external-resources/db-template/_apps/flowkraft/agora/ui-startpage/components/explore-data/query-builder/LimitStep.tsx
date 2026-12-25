@@ -18,6 +18,7 @@ export function LimitStep({ query, automatic, counts, onChange }: {
 }) {
   // SQL without a limit asks for all rows, which is kept as 0.
   const most = query.limit ?? automatic;
+  // The box is open without a number while somebody is about to type one. Undo takes the number away, and the box with it.
   const [isWanted, setWanted] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const isSet = query.limitParam !== undefined || query.limit !== undefined;
@@ -34,7 +35,7 @@ export function LimitStep({ query, automatic, counts, onChange }: {
           onFilter={(filter) => onChange({ limitParam: filter.value })} onFree={() => { setWanted(true); onChange({ limitParam: undefined }); }}>
           <TypedValue id="inputLimit" label="How many rows at most" value={query.limit ? String(query.limit) : ""} type="number" unit="rows"
             rules={{ whole: true, atLeast: 1, atMost: ROWS_READ }} placeholder={most > 0 ? most.toLocaleString("en-US") : "all"}
-            onChange={(limit) => { setWanted(true); onChange({ limit: limit === "" ? undefined : Number(limit) }); }} />
+            onChange={(limit) => { setWanted(limit === ""); onChange({ limit: limit === "" ? undefined : Number(limit) }); }} />
         </Against>
       </Row>
       </div>

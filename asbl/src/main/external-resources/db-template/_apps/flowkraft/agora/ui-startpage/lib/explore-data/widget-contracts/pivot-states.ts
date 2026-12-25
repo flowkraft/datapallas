@@ -232,7 +232,7 @@ export const PIVOT_STATES: WidgetState[] = [
     question: { cube: "dd-sales", dimensions: ["Channel", "OrderStatus"], measures: ["Revenue", "MarginPct"] },
     settings: {
       dslConfig: { rows: ["Channel"], cols: ["OrderStatus"], values: ["Revenue", "MarginPct"], rowOrder: "value_z_to_a", colOrder: "value_z_to_a" },
-      columnSettings: { OrderStatus: { columnTitle: "Order Status" }, Revenue: { format: "currency", currency: "EUR" }, MarginPct: { columnTitle: "Margin %", format: "percent" } },
+      columnSettings: { OrderStatus: { columnTitle: "Order Status" }, Revenue: { format: "currency", currency: "EUR" }, MarginPct: { format: "percent" } },
     },
     shows: "The two dimensions against each other, the revenue with its totals, and the margin without: a share does not add up.",
     widgetSays: ["Channel", "Revenue", "Totals", "€"],

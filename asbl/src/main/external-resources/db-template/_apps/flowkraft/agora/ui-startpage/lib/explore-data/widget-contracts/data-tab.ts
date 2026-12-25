@@ -9,6 +9,11 @@ type Step = ContractControl[];
 
 const FROM: Step = [{ id: "btnPickTableOrCube", label: "Table or cube", why: "What the question reads, and the way to another one." }];
 const SEVERAL_TABLES: Step = [{ id: "btnHintUseCube", label: "Use a cube", why: "Somebody who misses a column of another table learns here where it is." }];
+/** What the table holds, by name, and the way to the columns of several tables. All states below read the orders, which have 18. */
+const ITS_COLUMNS: Step = [
+  { id: "btnShowColumns", label: "18 columns", why: "What the table holds, for whoever forgot a name. Closed: the lists of the steps have the columns too." },
+  ...SEVERAL_TABLES,
+];
 const COLUMNS: Step = [
   ...SEVERAL_TABLES,
   { id: "btnOneColumn", label: "Only one", why: "With this many columns, two that are wanted are picked faster than nine others are left out." },
@@ -42,18 +47,18 @@ const NO_LIST: Trap = { what: "An order and a limit", why: "One number is no lis
 export const DATA_TABS: Record<string, PanelContract> = {
   "table-raw-rows": tab([FROM, COLUMNS, FILTER, SUMMARIZE, GROUP, SORT, LIMIT, CALCULATED], [],
     { what: "The rows of a number", why: "Nothing is summed up yet: there is no number to say something about.", control: "selectAggFunc-*" }),
-  "bar-one-category-one-number": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [GROUPED, ...GROUP], SORT, LIMIT, CALCULATED], [],
+  "bar-one-category-one-number": tab([FROM, ITS_COLUMNS, FILTER, ONE_NUMBER, [GROUPED, ...GROUP], SORT, LIMIT, CALCULATED], [],
     { what: "The columns as buttons", why: "The chart shows what is grouped and summed up. Leaving a column out would change nothing.", control: "btnColumn-*" }),
-  "trend-over-months": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [PART_OF_THE_DATE, GROUPED, OTHER_COLUMNS], CALCULATED], [SORT, LIMIT],
+  "trend-over-months": tab([FROM, ITS_COLUMNS, FILTER, ONE_NUMBER, [PART_OF_THE_DATE, GROUPED, OTHER_COLUMNS], CALCULATED], [SORT, LIMIT],
     { what: "Another name to group by", why: "A trend compares two dates. A second name would draw another widget.", control: "btnGroupBy-*" }),
-  "value-one-number": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, GROUP, CALCULATED], [], NO_LIST),
-  "gauge-one-number": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, CALCULATED], [GROUP], NO_LIST),
-  "progress-toward-a-goal": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, CALCULATED], [GROUP], NO_LIST),
-  "pivot-two-names": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [GROUPED, ...GROUP], CALCULATED], [SORT, LIMIT],
+  "value-one-number": tab([FROM, ITS_COLUMNS, FILTER, ONE_NUMBER, GROUP, CALCULATED], [], NO_LIST),
+  "gauge-one-number": tab([FROM, ITS_COLUMNS, FILTER, ONE_NUMBER, CALCULATED], [GROUP], NO_LIST),
+  "progress-toward-a-goal": tab([FROM, ITS_COLUMNS, FILTER, ONE_NUMBER, CALCULATED], [GROUP], NO_LIST),
+  "pivot-two-names": tab([FROM, ITS_COLUMNS, FILTER, ONE_NUMBER, [GROUPED, ...GROUP], CALCULATED], [SORT, LIMIT],
     { what: "The columns as buttons", why: "A pivot shows a number where groups meet, and no rows of the table.", control: "btnColumn-*" }),
-  "map-countries": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [GROUPED, OTHER_COLUMNS], SORT, LIMIT, CALCULATED], [],
+  "map-countries": tab([FROM, ITS_COLUMNS, FILTER, ONE_NUMBER, [GROUPED, OTHER_COLUMNS], SORT, LIMIT, CALCULATED], [],
     { what: "Another name to group by", why: "A map is colored by one place.", control: "btnGroupBy-*" }),
-  "sankey-of-averages": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [GROUPED, OTHER_COLUMNS], CALCULATED], [SORT, LIMIT],
+  "sankey-of-averages": tab([FROM, ITS_COLUMNS, FILTER, ONE_NUMBER, [GROUPED, OTHER_COLUMNS], CALCULATED], [SORT, LIMIT],
     { what: "Another name to group by", why: "A flow goes from one name to another.", control: "btnGroupBy-*" }),
   "slicer-few-values": tab([[{ ...FROM[0], label: "Table" }]], [],
     { what: "The steps of a question", why: "A slicer lists the values of one column, and that column is picked right below.", control: "btnAddFilter" }),
