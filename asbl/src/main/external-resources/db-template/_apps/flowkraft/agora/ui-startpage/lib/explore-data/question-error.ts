@@ -19,7 +19,10 @@ export function whatIsWrong(error: string, asked: OwnText, filters: string[]): s
   // The day after a filter exists for a Date only.
   const day = missing?.endsWith(NEXT_DAY_SUFFIX) ? missing.slice(0, -NEXT_DAY_SUFFIX.length) : undefined;
   if (day && filters.includes(day)) return `\${${missing}} is the day after a Date, and the filter “${day}” is not a Date any more. Write \${${day}} instead, or make the filter a Date again.`;
-  if (missing) return `This dashboard has no filter “${missing}”. Add it to the filter bar, or write a value instead of \${${missing}}.`;
+  if (missing) {
+    const there = filters.slice(0, 8).map((name) => `\${${name}}`).join(", ");
+    return `This dashboard has no filter “${missing}”. ${there ? `It has ${there}.` : `Add it to the filter bar, or write a value instead of \${${missing}}.`}`;
+  }
   const said = error
     .replace(/\s*\[statement:"[\s\S]*$/, "")
     .replace(/^Only a single SELECT\/WITH query is allowed in run-sql \(it starts with (\w+)\)/, "Only a query that reads can run here (SELECT, or WITH … SELECT): this one starts with $1.")

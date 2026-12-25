@@ -31,12 +31,12 @@ import type { SchemaInfo } from "@/lib/explore-data/types";
 import { refForTable, tableKey } from "@/lib/explore-data/table-ref";
 import { dialectFor, quoteIdent, quoteTableRef } from "@/lib/explore-data/sql-dialects";
 import { useRbElementReady } from "@/components/explore-data/widgets/useRbElementReady";
-import { PANE, askAboutSql, completionNames, failureText, paneWidth, resultTable, statementToRun } from "@/lib/chat/sql-panel";
+import { loadSqlLanguage, type SqlLanguage } from "@/lib/explore-data/sql-language";
+import { PANE, askAboutSql, failureText, paneWidth, resultTable, statementToRun } from "@/lib/chat/sql-panel";
 import { ResizeHandle } from "@/components/chat/ResizeHandle";
 
 // CodeMirror is heavy and client-only, as in Explore Data's FinetuneEditor.
 const CodeMirror = dynamic(() => import("@uiw/react-codemirror").then((m) => m.default), { ssr: false });
-type LangSql = typeof import("@codemirror/lang-sql");
 
 type Run =
   | { state: "running"; id: number; sql: string; label: string }
@@ -57,7 +57,7 @@ export interface SqlPanelProps {
 
 export function SqlPanel({ agentName, connectionCode, dbType, onAskAgent, onCollapse }: SqlPanelProps) {
   const [sql, setSql] = useState("");
-  const [langSql, setLangSql] = useState<LangSql | null>(null);
+  const [sqlLanguage, setSqlLanguage] = useState<SqlLanguage | null>(null);
   // The tables last loaded, with the database they belong to: a switch of database shows nothing
   // stale while the next ones load.
   const [loaded, setLoaded] = useState<{ code: string; schema: SchemaInfo | null; error: string } | null>(null);
@@ -81,7 +81,7 @@ export function SqlPanel({ agentName, connectionCode, dbType, onAskAgent, onColl
 
   useEffect(() => {
     let cancelled = false;
-    import("@codemirror/lang-sql").then((m) => { if (!cancelled) setLangSql(m); });
+    loadSqlLanguage().then((loaded) => { if (!cancelled) setSqlLanguage(() => loaded); });
     return () => { cancelled = true; };
   }, []);
 
@@ -101,8 +101,8 @@ export function SqlPanel({ agentName, connectionCode, dbType, onAskAgent, onColl
 
   const extensions = useMemo<Extension[]>(() => {
     const id = EditorView.contentAttributes.of({ id: "sql-panel-editor-input" });
-    return langSql ? [langSql.sql({ schema: completionNames(schema) }), id] : [id];
-  }, [langSql, schema]);
+    return sqlLanguage ? [sqlLanguage(schema), id] : [id];
+  }, [sqlLanguage, schema]);
 
   /** The statement Run would take right now: the selection, or the one the cursor is in. */
   const picked = useCallback(() => {

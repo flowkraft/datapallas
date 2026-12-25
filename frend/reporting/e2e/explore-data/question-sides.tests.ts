@@ -128,6 +128,7 @@ describe("ERRORS — what is wrong, in the words of the database and without the
   });
   it("a filter that is not there is named, and one the server sets itself is not", () => {
     expect(sql("syntax error at $", "SELECT * FROM t WHERE a = ${country}")).toContain("no filter “country”");
+    expect(sql("syntax error at $", "SELECT * FROM t WHERE a = ${customer_id}", ["customer", "year"])).withContext("the ones that are there").toContain("It has ${customer}, ${year}.");
     expect(sql("no column a", "SELECT * FROM t WHERE a = ${country} AND b = ${dp_user}", ["country"])).toBe("no column a");
     expect(sql("no ${to__next_day}", "SELECT * FROM t WHERE d < ${to__next_day}", ["to"])).toContain("the filter “to” is not a Date any more");
   });
@@ -149,6 +150,9 @@ describe("STEPS — every click makes a question that can be answered", () => {
     expect(nextFilter([], ORDERS.columns, ORDERS).column).toBe("channel");
     expect(nextMeasure([], ORDERS.columns, ORDERS)).toEqual({ aggregation: "COUNT", field: "*" });
     expect(nextMeasure([{ aggregation: "COUNT", field: "*" }], ORDERS.columns, ORDERS)).toEqual({ aggregation: "SUM", field: "total_amount" });
+    const parts = { ...ORDERS, columns: [column("subtotal", "DECIMAL"), column("total_tax", "DECIMAL"), column("total_amount", "DECIMAL")] };
+    expect([withAggregation({ aggregation: "COUNT", field: "*" }, "SUM", parts.columns, parts).field, nextMeasure([{ aggregation: "COUNT", field: "*" }], parts.columns, parts).field])
+      .withContext("what an order comes to, before the parts it is made of").toEqual(["total_amount", "total_amount"]);
     expect(nextSort(question(), ORDERS.columns, ORDERS)).toEqual({ column: "total_amount_sum", direction: "DESC" });
   });
   it("a condition on another column loses the value of the one before, and a value that still fits stays", () => {

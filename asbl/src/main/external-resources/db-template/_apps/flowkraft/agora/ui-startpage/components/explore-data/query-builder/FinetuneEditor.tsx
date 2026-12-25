@@ -8,22 +8,23 @@ import { useCanvasStore } from "@/lib/stores/canvas-store";
 import { getDataToday } from "@/lib/rb-api";
 import { bringBack, runEditor, runWhatWasTyped } from "@/lib/explore-data/question-run";
 import { editorText, isOwnScript, toRun, typed, type Language } from "@/lib/explore-data/question-sides";
+import { loadSqlLanguage, type SqlLanguage } from "@/lib/explore-data/sql-language";
 import { countsFromToday } from "@/lib/explore-data/sql-reader";
 import { LINK } from "./step-parts";
 
 // CodeMirror is heavy, and there is no page to draw it into on the server.
 const CodeMirror = dynamic(() => import("@uiw/react-codemirror").then((m) => m.default), { ssr: false });
 
-const EDITORS: Record<Language, { container: string; ai: string; run: string; runLabel: string; hint: string; load: () => Promise<Extension> }> = {
+const EDITORS: Record<Language, { container: string; ai: string; run: string; runLabel: string; hint: string; load: () => Promise<SqlLanguage> }> = {
   sql: {
     container: "sqlEditorContainer", ai: "btnAiHelpSql", run: "btnRunSqlQuery", runLabel: "Run Query", hint: "",
-    load: () => import("@codemirror/lang-sql").then((m) => m.sql()),
+    load: loadSqlLanguage,
   },
   script: {
     container: "scriptEditorContainer", ai: "btnAiHelpScript", run: "btnRunScript", runLabel: "Run Script",
     hint: "Groovy, for what one query cannot do: several of them put together, or your own calculation. The last line is the answer.",
     // Groovy reads like Java, and CodeMirror has no grammar of its own for it.
-    load: () => import("@codemirror/lang-java").then((m) => m.java()),
+    load: () => import("@codemirror/lang-java").then((m) => () => m.java()),
   },
 };
 
@@ -36,25 +37,27 @@ export function FinetuneEditor({ widgetId, language, onAiHelp }: { widgetId: str
   const trial = useCanvasStore((s) => s.trials[widgetId]);
   const answer = useCanvasStore((s) => s.queryResults[widgetId]);
   const connectionId = useCanvasStore((s) => s.connectionId);
+  const schema = useCanvasStore((s) => s.schema?.info ?? null);
+  const filters = useCanvasStore((s) => s.parametersConfig?.parameters);
   const editor = EDITORS[language];
   const text = editorText(dataSource, language);
   const run = () => { if (text.trim()) runEditor(widgetId, language); };
 
-  const [grammar, setGrammar] = useState<Extension | null>(null);
+  const [grammar, setGrammar] = useState<SqlLanguage | null>(null);
   useEffect(() => {
     let isHere = true;
-    editor.load().then((loaded) => { if (isHere) setGrammar(loaded); });
+    editor.load().then((loaded) => { if (isHere) setGrammar(() => loaded); });
     return () => { isHere = false; };
   }, [editor]);
   const latestRun = useRef(run);
   useEffect(() => { latestRun.current = run; });
   const extensions = useMemo(() => [
-    ...(grammar ? [grammar] : []),
+    ...(grammar ? [grammar(schema, filters)] : []),
     // The panel is narrow: a long line goes on below, and nothing of it is out of sight.
     EditorView.lineWrapping,
     EditorView.contentAttributes.of({ id: `${language}EditorInput`, "aria-label": language === "sql" ? "SQL" : "Script" }),
     Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => { latestRun.current(); return true; } }])),
-  ], [grammar, language]);
+  ], [grammar, language, schema, filters]);
 
   // Whoever goes away from half-finished work finds it as they left it; what is finished runs, so the widget and the clicks follow.
   useEffect(() => {
