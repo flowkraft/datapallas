@@ -115,7 +115,8 @@ class FullChainAuthorJourneyTest {
 			"SELECT \"CustomerID\", \"CompanyName\", \"Country\" FROM \"Customers\"";
 
 	private static final String AUTHOR = "ana-journey";
-	/** A fixture account created by this test in its own throwaway installation. */
+	private static final String ADMIN = "adam-journey";
+	/** The password of both fixture accounts, which this test creates in its own throwaway installation. */
 	private static final String AUTHOR_PASSWORD = "journey-fixture-pw";
 
 	private static final ObjectMapper JSON = new ObjectMapper();
@@ -193,6 +194,8 @@ class FullChainAuthorJourneyTest {
 
 		if (iamService.findUser(AUTHOR).isEmpty())
 			iamService.createUser(AUTHOR, null, AUTHOR_PASSWORD, Role.REPORT_AUTHOR, Tenant.DEFAULT_CODE);
+		if (iamService.findUser(ADMIN).isEmpty())
+			iamService.createUser(ADMIN, null, AUTHOR_PASSWORD, Role.ADMIN, Tenant.DEFAULT_CODE);
 
 		// A fresh group each test: the narrowing test changes what this group allows, and a group
 		// carried between tests would make the order they run in part of the result.
@@ -211,6 +214,37 @@ class FullChainAuthorJourneyTest {
 	// ============================================================
 	// the positive half
 	// ============================================================
+
+	/**
+	 * A link between two tables that the names do not say (ShipVia is a shipper) is told once and is there for every
+	 * canvas on the connection. Only who may change the connection keeps it there; the author reads it.
+	 */
+	@Test
+	void aToldLinkIsKeptByAnAdministratorAndReadByTheAuthor() throws Exception {
+
+		String door = "/api/connections/%s/metadata/linked-tables";
+		String told = "[{\"table\":\"Orders\",\"link\":{\"from\":[\"ShipVia\"],\"table\":\"Shippers\",\"key\":[\"ShipperID\"]}}]";
+		assertEquals("false", json(author.get(door.formatted(CONNECTION_A))).path("exists").asText(),
+				"nobody told a link yet");
+
+		Session admin = new Session(ADMIN, AUTHOR_PASSWORD);
+		for (String connection : List.of(CONNECTION_A, CONNECTION_C))
+			assertEquals(HttpStatus.OK, admin.putJson(door.formatted(connection), Map.of("content", told)).getStatusCode());
+		assertEquals(told, json(author.get(door.formatted(CONNECTION_A))).path("content").asText(),
+				"what the administrator told is what the author gets");
+		assertEquals(HttpStatus.FORBIDDEN, author.get(door.formatted(CONNECTION_C)).getStatusCode(),
+				"the links of a connection they may not use name its tables");
+
+		assertEquals(HttpStatus.FORBIDDEN,
+				author.putJson(door.formatted(CONNECTION_A), Map.of("content", "[]")).getStatusCode(),
+				"an author changes no connection");
+		assertEquals(told, json(admin.get(door.formatted(CONNECTION_A))).path("content").asText(),
+				"and the refused write changed nothing");
+
+		// Taken back, the last one leaves no file behind.
+		assertEquals(HttpStatus.OK, admin.putJson(door.formatted(CONNECTION_A), Map.of("content", "")).getStatusCode());
+		assertEquals("false", json(author.get(door.formatted(CONNECTION_A))).path("exists").asText());
+	}
 
 	@Test
 	void theLimitedAuthorWalksTheWholeChainOnAnAllowedConnection() throws Exception {

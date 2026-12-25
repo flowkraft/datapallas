@@ -13,7 +13,7 @@
 //
 // Pure: no React, no store, no request. How a linked column is written in SQL is in `linked-columns.ts`.
 import type { ColumnSchema, SchemaInfo, TableSchema } from "./types";
-import { BARE, endsWith, isSame, shortNames, singular, stemOf, TABLE_KINDS, tableWords, titleOfWay } from "./link-names";
+import { BARE, endsWith, ID_WORDS, isSame, shortNames, singular, stemOf, TABLE_KINDS, tableWords, titleOfWay } from "./link-names";
 import type { Link } from "./linked-columns";
 import { wordsOf } from "./number-format";
 import { normalizeType } from "./smart-defaults/classification";
@@ -56,7 +56,8 @@ const extraWords = (table: TableSchema, stem: readonly string[]): number => {
 
 /* ---- the rules ---- */
 
-const kindOf = (column: ColumnSchema) => {
+/** Number, text, date, time or yes and no: only two of the same kind can be the same value. */
+export const kindOf = (column: ColumnSchema) => {
   const kind = columnClassOf({ ...column, typeName: normalizeType(column.typeName) });
   return kind === "timestamp" ? "date" : kind;
 };
@@ -74,8 +75,12 @@ function meant<T extends { table: TableSchema }>(found: T[], from: TableSchema, 
   return fits.length > 0 && fits[0].extra !== fits[1]?.extra ? fits[0].f : undefined;
 }
 
+/** Whether the database promises that each value of these columns is there once. */
+export const isItsKey = ({ primaryKeyColumns }: TableSchema, key: readonly string[], { keysAreUnique }: LinkRules): boolean =>
+  keysAreUnique && primaryKeyColumns.length > 0 && primaryKeyColumns.every((c) => key.includes(c));
+
 /** The foreign keys of a table, each with all of its columns. What the database told of only in part is left out. */
-function declared(table: TableSchema, schema: SchemaInfo, { keysAreUnique }: LinkRules): FoundLink[] {
+function declared(table: TableSchema, schema: SchemaInfo, rules: LinkRules): FoundLink[] {
   const keys = new Map<string, NonNullable<TableSchema["foreignKeys"]>>();
   for (const fk of table.foreignKeys ?? []) {
     const name = fk.fkName || `${fk.pkTableSchema ?? ""}.${fk.pkTableName}`;
@@ -89,8 +94,7 @@ function declared(table: TableSchema, schema: SchemaInfo, { keysAreUnique }: Lin
     const isWhole = rows.every((fk, i) => (fk.keySeq ?? 1) === i + 1);
     const from = rows.map((fk) => columnNamed(table, fk.fkColumnName)?.columnName), key = target ? rows.map((fk) => columnNamed(target, fk.pkColumnName)?.columnName) : [];
     if (!target || !isWhole || from.includes(undefined) || key.includes(undefined)) return [];
-    const isItsKey = keysAreUnique && target.primaryKeyColumns.length === key.length && target.primaryKeyColumns.every((c) => key.includes(c));
-    return [found(from as string[], target, key as string[], schema, !isItsKey)];
+    return [found(from as string[], target, key as string[], schema, !isItsKey(target, key as string[], rules))];
   });
 }
 
@@ -156,13 +160,26 @@ function isOwnKey(table: TableSchema, column: ColumnSchema, stem: readonly strin
   return extra === 0 || (extra > 0 && !table.columns.some((c) => c !== column && isSame(stemOf(wordsOf(c.columnName)) ?? [], [...before.slice(0, -1), singular(before[before.length - 1])])));
 }
 
+/** Whether a column looks like the one that says which row of this table is meant: its name says so. */
+export const isLedTo = (table: TableSchema, column: ColumnSchema): boolean => {
+  const words = wordsOf(column.columnName), stem = stemOf(words);
+  return stem ? isOwnKey(table, column, stem) : words.length === 1 && ID_WORDS.has(words[0]);
+};
+
+/** Whether this column says which row of its own table is meant. */
+export const isOwnKeyOf = (table: TableSchema, column: string, { keysAreUnique }: LinkRules): boolean => {
+  const { primaryKeyColumns: key } = table, one = columnNamed(table, column);
+  return keysAreUnique && key.length > 0 ? key.length === 1 && key[0] === column : one !== undefined && isLedTo(table, one);
+};
+
 /** The links of a table, in the order of its columns. */
 export function linksOf(table: TableSchema, schema: SchemaInfo, rules: LinkRules): FoundLink[] {
   const own = tableKey(refForTable(table, schema));
   const told = (rules.told ?? []).filter((t) => tableKey(t.table, t.tableSchema) === own).flatMap(({ link }) => {
     const target = findTable(schema, { schema: link.tableSchema, name: link.table });
     const isThere = target && link.from.every((c) => columnNamed(table, c)) && link.key.every((c) => columnNamed(target, c));
-    return isThere ? [{ link, table: target, mustAsk: false }] : [];
+    // The database said it when the link was told. It can have the value twice by now.
+    return isThere ? [{ link, table: target, mustAsk: !isItsKey(target, link.key, rules) }] : [];
   });
   const known = [...declared(table, schema, rules)];
   for (const one of told) if (!known.some((k) => k.link.from.join() === one.link.from.join())) known.push(one);

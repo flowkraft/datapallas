@@ -219,10 +219,11 @@ public class ConnectionsService {
 	}
 
 	/**
-	 * Read connection metadata file (domain-grouped-schema, er-diagram, ubiquitous-language, information-schema).
+	 * Read connection metadata file (domain-grouped-schema, er-diagram, ubiquitous-language, information-schema, linked-tables).
 	 *
 	 * @param connectionId the connection identifier
-	 * @param type one of: "domain-grouped-schema", "er-diagram", "ubiquitous-language", "information-schema"
+	 * @param type one of: "domain-grouped-schema", "er-diagram", "ubiquitous-language", "information-schema",
+	 *        "linked-tables" (links between tables that a person told the Canvas, because nothing in the database says them)
 	 * @return the file content, or null if file doesn't exist
 	 */
 	public String getMetadata(String connectionId, String type) throws Exception {
@@ -265,6 +266,8 @@ public class ConnectionsService {
 			return baseDir + "/" + connectionId + "-ubiquitous-language.md";
 		case "information-schema":
 			return baseDir + "/" + connectionId + "-information-schema.json";
+		case "linked-tables":
+			return baseDir + "/" + connectionId + "-linked-tables.json";
 		case "table-names":
 			return baseDir + "/" + connectionId + "-table-names.txt";
 		default:

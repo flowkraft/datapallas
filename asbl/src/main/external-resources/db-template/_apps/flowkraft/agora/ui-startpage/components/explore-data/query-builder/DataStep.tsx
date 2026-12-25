@@ -12,6 +12,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { IconXMark } from "@/components/shared/Icons";
 import { ColumnPicker, nameOf } from "./ColumnPicker";
 import { LinkingContext, namesOfLinked } from "./linking";
+import { ShowName } from "./ShowName";
 import { LINK } from "./step-parts";
 
 const ICONS = {
@@ -232,6 +233,7 @@ export function ColumnNames({ table, chosen, linked = [], onChoose, joins }: {
             </ColumnPicker>
           )}
         </div>
+        <ShowName ids={[...table.columns, ...linked].filter((c) => isIn(c.columnName))} there={chosen ?? all} onPick={(id, name) => onChoose((chosen ?? all).map((c) => (c === id ? name : c)))} />
       </div>
     </div>
   );

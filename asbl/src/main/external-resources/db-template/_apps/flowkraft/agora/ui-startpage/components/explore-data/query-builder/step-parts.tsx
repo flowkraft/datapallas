@@ -11,7 +11,13 @@ export const FIELD = "min-w-0 text-ellipsis rounded-md border border-base-300 bg
   + "focus-visible:outline-2 focus-visible:outline-primary/60";
 export const LINK = "rounded text-[11px] text-base-content/60 underline decoration-base-content/30 underline-offset-2 hover:text-base-content "
   + "focus-visible:outline-2 focus-visible:outline-primary/60";
-const SMALL = "shrink-0 rounded p-1 text-base-content/50 transition-colors focus-visible:outline-2 focus-visible:outline-primary/60";
+/** A small button that is a sign only. */
+export const ICON_BUTTON = "shrink-0 rounded p-1 text-base-content/50 transition-colors focus-visible:outline-2 focus-visible:outline-primary/60";
+
+/* A list of columns: one row of it, how high it gets, and how many rows are drawn at once. A table can have a thousand columns, and nobody reads them. */
+export const LIST_ROW = "flex items-center gap-2 py-1 text-xs";
+export const LIST_SIZE = "max-h-[min(28rem,calc(var(--radix-popover-content-available-height)-3rem))]";
+export const DRAWN = 200;
 
 export function Step({ label, add, addId, onAdd, aside, children }: {
   label: string;
@@ -26,7 +32,7 @@ export function Step({ label, add, addId, onAdd, aside, children }: {
       <div className="flex min-h-6 items-center gap-1 text-xs font-medium text-base-content/70">
         {label}
         {onAdd && (
-          <button id={addId} type="button" title={add} aria-label={add} onClick={onAdd} className={`${SMALL} hover:bg-base-200 hover:text-base-content`}>
+          <button id={addId} type="button" title={add} aria-label={add} onClick={onAdd} className={`${ICON_BUTTON} hover:bg-base-200 hover:text-base-content`}>
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" aria-hidden="true" className="h-3.5 w-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
           </button>
         )}
@@ -48,7 +54,7 @@ export function Row({ children, removeId, remove, onRemove, below }: {
       <div className="flex items-center gap-1">
         {children}
         {onRemove && (
-          <button id={removeId} type="button" title={remove} aria-label={remove} onClick={onRemove} className={`${SMALL} hover:bg-error/10 hover:text-error`}>
+          <button id={removeId} type="button" title={remove} aria-label={remove} onClick={onRemove} className={`${ICON_BUTTON} hover:bg-error/10 hover:text-error`}>
             <IconXMark className="h-3 w-3" />
           </button>
         )}

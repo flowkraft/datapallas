@@ -125,12 +125,18 @@ export const saysName = (columnName: string): boolean => ["name", "title"].inclu
 export const oneRowOf = (table: TableSchema): string => (wordsOf(table.tableName).pop() ?? "").replace(/ies$/, "y").replace(/s$/, "");
 
 /** The column a person reads instead of the number of a row: the name of a customer, the title of a book. The plain name first, then the one
- *  that is called like the table, then the family name of a person (their "title" is a job), then the first one that says a name. */
+ *  that is called like the table (`city_name`, or `city` alone), then the family name of a person (their "title" is a job), then the first one that
+ *  says a name. ShipName is none: beside ShipCity and ShipAddress it says where an order goes, and not what the order is called. */
 export function nameOfRow(table: TableSchema): ColumnSchema | undefined {
-  const names = table.columns.filter((c) => saysName(c.columnName) && !c.linked && !isNumeric(c) && !table.primaryKeyColumns?.includes(c.columnName));
+  const texts = table.columns.filter((c) => !c.linked && !isNumeric(c) && !table.primaryKeyColumns?.includes(c.columnName)), names = texts.filter((c) => saysName(c.columnName));
+  const isOfAPart = (column: ColumnSchema) => {
+    const [part] = wordsOf(column.columnName);
+    return part !== one && table.columns.some((c) => c !== column && wordsOf(c.columnName)[0] === part);
+  };
   const called = (...words: string[]) => names.find((c) => wordsOf(c.columnName).join(" ") === words.join(" "));
   const one = oneRowOf(table);
-  return called("name") ?? called("full", "name") ?? called("display", "name") ?? called(one, "name") ?? called("last", "name") ?? called("title") ?? called(one, "title") ?? names[0];
+  return called("name") ?? called("full", "name") ?? called("display", "name") ?? called(one, "name") ?? texts.find((c) => wordsOf(c.columnName).join(" ") === one)
+    ?? called("last", "name") ?? called("title") ?? called(one, "title") ?? names.find((c) => !isOfAPart(c));
 }
 
 export function isPK(col: ColumnSchema, table?: TableSchema): boolean {

@@ -2,21 +2,22 @@
 
 import { useEffect } from "react";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
-import { fetchSchema } from "@/lib/rb-api";
+import { fetchSchema, fetchToldLinks } from "@/lib/rb-api";
+import { linksIn } from "./told-links";
 import type { SchemaInfo } from "./types";
 
 const ASKED = new Map<string, Promise<void>>();
 
-/** Reads the tables of a connection that are not known yet. The server is asked once, however many parts of the page want to know. */
+/** Reads the tables of a connection that are not known yet, and how people said they are linked. The server is asked once, however many parts of the page want to know. */
 export async function readTables(connectionId: string): Promise<void> {
   const { schema } = useCanvasStore.getState();
   if (schema?.connectionId === connectionId && schema.info) return;
   if (!ASKED.has(connectionId)) {
-    ASKED.set(connectionId, fetchSchema(connectionId)
-      .catch(() => null)
-      .then((info) => {
+    // Without the links the tables are there all the same.
+    ASKED.set(connectionId, Promise.all([fetchSchema(connectionId).catch(() => null), fetchToldLinks(connectionId).then(linksIn, () => [])])
+      .then(([info, links]) => {
         // Somebody went on to another connection meanwhile: its tables are the ones that count.
-        if (useCanvasStore.getState().connectionId === connectionId) useCanvasStore.getState().setSchema(connectionId, info);
+        if (useCanvasStore.getState().connectionId === connectionId) useCanvasStore.getState().setSchema(connectionId, info, links);
       })
       .finally(() => ASKED.delete(connectionId)));
   }

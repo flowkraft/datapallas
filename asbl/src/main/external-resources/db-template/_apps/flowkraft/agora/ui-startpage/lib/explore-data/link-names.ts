@@ -4,7 +4,7 @@ import { nameForReader } from "./column-titles";
 import type { Link } from "./linked-columns";
 import { wordsOf } from "./number-format";
 
-const ID_WORDS = new Set(["id", "key", "code", "no", "nr", "num", "number", "uuid", "guid", "sk"]);
+export const ID_WORDS = new Set(["id", "key", "code", "no", "nr", "num", "number", "uuid", "guid", "sk"]);
 /** Words that say nothing alone: the `code` of a product is not the `code` of a currency. */
 export const BARE = new Set([...ID_WORDS, "name", "title", "label", "type", "status", "value", "date", "day", "month", "quarter", "year", "time", "line", "position", "seq"]);
 /** What a warehouse writes in front of a table's name. */

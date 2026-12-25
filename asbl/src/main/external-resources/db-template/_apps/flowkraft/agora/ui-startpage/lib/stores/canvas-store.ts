@@ -3,6 +3,7 @@ import type { ColumnSchema, QueryResult, SchemaInfo, TableSchema } from "@/lib/e
 import { findTable, refForQuery, tableKey } from "@/lib/explore-data/table-ref";
 import type { ComputedColumn } from "@/lib/explore-data/computed-columns";
 import { withLinkedColumns, type LinkedColumn } from "@/lib/explore-data/linked-columns";
+import type { ToldLink } from "@/lib/explore-data/linked-tables";
 import type { AggregateCondition, AggregateWhere } from "@/lib/explore-data/aggregations";
 import { dialectFor, type TableRef } from "@/lib/explore-data/sql-dialects";
 import type { DataShape } from "@/lib/explore-data/widget-data";
@@ -334,6 +335,8 @@ export interface DashboardSettings {
   autoRefreshMinutes?: number;
   /** The colour set every chart is drawn in unless it names its own (#31); absent: the house colours. */
   palette?: string;
+  /** Links between tables that a person told and who may not change the connection, where they would hold for every canvas (`told-links.ts`). */
+  links?: ToldLink[];
 }
 
 /** What the canvas state JSON holds: `dashboardSettings` only when one is set, so a canvas with
@@ -363,8 +366,9 @@ export interface CanvasState {
   /** Per-widget query-result cache. See WidgetQueryResult. */
   queryResults: Record<string, WidgetQueryResult | undefined>;
   /** The tables of the canvas' connection, read once for everybody who shows or asks them (`use-connection-schema.ts`).
-   *  null while they are not read; `info` null when the server could not say. Per session, like `queryResults`. */
-  schema: { connectionId: string; info: SchemaInfo | null } | null;
+   *  null while they are not read; `info` null when the server could not say. `links`: those between them that a person told, when there are any
+   *  (`told-links.ts`). Per session, like `queryResults`. */
+  schema: { connectionId: string; info: SchemaInfo | null; links?: ToldLink[] } | null;
   /** ============================================================================
    *  Canonical Map (Principle 4) for the dashboard-level Report-Parameters DSL.
    *  Replaces the prior `filterDsl: string`. The Map IS the storage; DSL text
@@ -497,7 +501,8 @@ interface CanvasActions {
    *  in-flight query can't leave the Run button stuck in "Running…". */
   clearWidgetQueryLoading: (widgetId: string) => void;
   /** The tables of a connection, once they are read: the columns of a widget are known before any of its rows is. */
-  setSchema: (connectionId: string, info: SchemaInfo | null) => void;
+  /** Without `links` the ones that are known stay. */
+  setSchema: (connectionId: string, info: SchemaInfo | null, links?: ToldLink[]) => void;
   selectWidget: (id: string | null) => void;
   /** Shows a half of the panel: what the widget asks, or how it looks. */
   openPanel: (tab?: PanelTab) => void;
@@ -834,8 +839,9 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     }));
   },
 
-  setSchema: (connectionId, info) => {
-    const state = { ...get(), schema: { connectionId, info } };
+  setSchema: (connectionId, info, links) => {
+    const { schema: before } = get(), known = links ?? (before?.connectionId === connectionId ? before.links : undefined);
+    const state = { ...get(), schema: { connectionId, info, ...(known?.length ? { links: known } : {}) } };
     asDerivedWrite(() => set({
       schema: state.schema,
       widgets: state.widgets.map((w) => (

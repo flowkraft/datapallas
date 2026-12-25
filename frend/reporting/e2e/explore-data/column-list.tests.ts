@@ -41,11 +41,13 @@ describe("COLUMN LIST — what stands in it", () => {
     expect(customer.more.map(nameInList)).toContain("customer_id");
     expect(names(columnGroups(offered("Orders", {}, NORTHWIND_DUCKDB)).find((g) => g.title === "Customer"))).toEqual(["CompanyName", "Country", "ContactName", "ContactTitle", "City"]);
   });
-  it("the name of a row is the plain one, else the one called like its table, else the first that says a name; never a number, a key or a linked one", () => {
+  it("the name of a row is the plain one, else the one called like its table, else the first that says a name; never a number, a key, a linked one or the name of a part of it", () => {
     const tables = tablesOf(["books (book_id): book_id INTEGER, publisher_name VARCHAR, title VARCHAR", "Shippers (ShipperID): ShipperID INTEGER, CompanyName VARCHAR, Phone VARCHAR",
       "cities (city_id): city_id INTEGER, country_name VARCHAR, city_name VARCHAR", "people (name): name VARCHAR, job_title VARCHAR", "visits (visit_id): visit_id INTEGER, page_title INTEGER, city VARCHAR",
-      "shops (shop_id): shop_id INTEGER, shop_name VARCHAR, name VARCHAR", "Employees (EmployeeID): EmployeeID INTEGER, FirstName VARCHAR, LastName VARCHAR, Title VARCHAR"].join("\n"));
-    expect(tables.map((t) => nameOfRow(t)?.columnName)).toEqual(["title", "CompanyName", "city_name", "job_title", undefined, "name", "LastName"]);
+      "shops (shop_id): shop_id INTEGER, shop_name VARCHAR, name VARCHAR", "Employees (EmployeeID): EmployeeID INTEGER, FirstName VARCHAR, LastName VARCHAR, Title VARCHAR",
+      "geo_cities (city_id): city_id INTEGER, country VARCHAR, city VARCHAR", "Orders (OrderID): OrderID INTEGER, ShipName VARCHAR, ShipCity VARCHAR", "clients (no): no INTEGER, ContactName VARCHAR, ContactTitle VARCHAR, CompanyName VARCHAR",
+      "dim_customer (customer_key): customer_key INTEGER, customer_company_name VARCHAR, customer_country VARCHAR"].join("\n"));
+    expect(tables.map((t) => nameOfRow(t)?.columnName)).toEqual(["title", "CompanyName", "city_name", "job_title", undefined, "name", "LastName", "city", undefined, "CompanyName", "customer_company_name"]);
     const orders = offered("orders"), linked = [taken(orders, "Customer", "name")];
     expect(nameOfRow(withLinkedColumns(orders.table, linked, DASH_DEMO))).withContext("the name of the customer is not that of the order").toBeUndefined();
   });

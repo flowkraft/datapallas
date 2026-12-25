@@ -4,7 +4,9 @@
 import { nameOfLink } from "@/lib/explore-data/link-names";
 import { isProven, whyNot } from "@/lib/explore-data/link-proof";
 import { linkedColumn, withLinkedColumns, type Link, type LinkedColumn } from "@/lib/explore-data/linked-columns";
-import { linksOf, waysFrom, type LinkRules, type ToldLink } from "@/lib/explore-data/linked-tables";
+import { isOwnKeyOf, linksOf, waysFrom, type LinkRules, type ToldLink } from "@/lib/explore-data/linked-tables";
+import { nameInstead } from "@/lib/explore-data/name-instead";
+import { columnsToTell, linksIn, linkTo, targetsOf, toldOf, whyNoLink, withoutTold, withTold } from "@/lib/explore-data/told-links";
 import type { ComputedColumn } from "@/lib/explore-data/computed-columns";
 import { columnsFor, fieldsOf, nextMeasure, withAggregation, type Measure } from "@/lib/explore-data/question-steps";
 import { wrongSumIn } from "@/lib/explore-data/repeated-numbers";
@@ -125,6 +127,15 @@ describe("LINKED TABLES — the rules, in their order", () => {
     const gone = (link: ToldLink["link"]): LinkRules => ({ ...KEYS, told: [{ table: "orders", link }] });
     expect(from(SMALL, "orders", gone({ from: ["ship_via"], table: "carriers", key: ["id"] }))).toEqual(["customer_id > customers"]);
     expect(from(SMALL, "orders", gone({ from: ["ship_via"], table: "shippers", key: ["id"] }))).toEqual(["customer_id > customers"]);
+  });
+  it("1. told of a column that is not the key there: the database is asked, today too, as it can have a value twice by now", () => {
+    const byName: LinkRules = { ...KEYS, told: [{ table: "orders", link: { from: ["ship_via"], table: "shippers", key: ["name"] } }] };
+    expect(from(SMALL, "orders", byName)).toContain("ship_via > shippers.name ?");
+    expect(from(SMALL, "orders", { ...NO_PROMISE, told: [{ table: "orders", link: { from: ["ship_via"], table: "shippers", key: ["shipper_id"] } }] })).toContain("ship_via > shippers.shipper_id ?");
+  });
+  it("1. to a table without a key: the database is asked", () => {
+    const people = shop("orders (order_id): order_id INTEGER, ref INTEGER\npeople (): id INTEGER, name VARCHAR");
+    expect(from(people, "orders", { ...KEYS, told: [{ table: "orders", link: { from: ["ref"], table: "people", key: ["id"] } }] })).toEqual(["ref > people.id ?"]);
   });
   it("2. the key of exactly one other table, however the two write it", () => {
     expect(from(shop("Orders (Id): Id INTEGER, CustomerID INTEGER\ncustomers (customer_id): customer_id INTEGER, name VARCHAR"), "Orders")).toEqual(["CustomerID > customers.customer_id"]);
@@ -457,5 +468,155 @@ describe("LINKED TABLES — only sums that are right", () => {
       expect(says(aggregation, field, [step("qty", "*", "product_cost_price"), { ...step("unit_price", "+", "order_shipping_fee"), name: "sum" }])).withContext(`${aggregation} ${field}`).toBeNull();
     }
     expect(wrongSumIn({ ...question({ summarize: [{ aggregation: "SUM", field: "order_shipping_fee" }] }), linked: undefined })).toBeNull();
+  });
+});
+
+describe("LINKED TABLES — a link that a person tells", () => {
+  const orders = tableNamed(NORTHWIND, "Orders"), shipVia = orders.columns.find((c) => c.columnName === "ShipVia")!;
+  const links = linksOf(orders, NORTHWIND, KEYS).map(({ link }) => link);
+  const target = (schema: SchemaInfo, id: string, search = "") => targetsOf(shipVia, tableNamed(schema, "Orders"), schema, search).find((t) => t.id === id)!;
+  const TOLD: ToldLink = { table: "Orders", link: { from: ["ShipVia"], table: "Shippers", key: ["ShipperID"] } };
+
+  it("which column: those called like a key, then whole numbers, text, the rest; the row's own number late, and last what leads somewhere", () => {
+    const table = tablesOf("t (t_id): t_id INTEGER, made TIMESTAMP, price DECIMAL, label VARCHAR, via INTEGER, currency_code VARCHAR, ref_id INTEGER, u_id INTEGER, paid BOOLEAN")[0];
+    const told = columnsToTell(table, [{ from: ["u_id"], table: "users", key: ["u_id"] }], KEYS);
+    expect(told.map((c) => c.column.columnName)).toEqual(["currency_code", "ref_id", "via", "label", "price", "t_id", "made", "paid", "u_id"]);
+    expect(told.map((c) => c.to).filter(Boolean)).toEqual(["users"]);
+    expect(columnsToTell(orders, links, KEYS).filter((c) => c.to).map((c) => `${c.column.columnName}: ${c.to}`).sort()).toEqual(["CustomerID: Customers", "EmployeeID: Employees"]);
+  });
+  it("where to: of each table the column that says which row it is, the likely one first, another kind and another schema after", () => {
+    const ids = (schema: SchemaInfo) => targetsOf(shipVia, tableNamed(schema, "Orders"), schema).map((t) => t.id);
+    expect(ids(NORTHWIND)[0]).toBe("Shippers.ShipperID");
+    expect(ids(NORTHWIND)).withContext("the key of the table itself: an order can follow another one").toContain("Orders.OrderID");
+    expect(ids(NORTHWIND)).withContext("a key of two columns is no place to lead to").not.toContain("Order Details.OrderID");
+    const ofText = ids(NORTHWIND).indexOf("Customers.CustomerID");
+    expect(ofText).withContext("text is not the number of a shipper").toBeGreaterThan(ids(NORTHWIND).indexOf("Suppliers.SupplierID"));
+    // Nobody declared a key here, and a table of parcels in another schema is called alike.
+    expect(ids(NORTHWIND_DUCKDB)[0]).toBe("Shippers.ShipperID");
+    const two: SchemaInfo = { notes: null, defaultSchema: "main", tables: [...tablesOf("orders (order_id): order_id INTEGER, ship_via INTEGER\nzones (zone_id): zone_id INTEGER", "main"), ...tablesOf("shippers (shipper_id): shipper_id INTEGER", "old")] };
+    expect(targetsOf(tableNamed(two, "orders").columns[1], tableNamed(two, "orders"), two).map((t) => t.id)).toEqual(["orders.order_id", "zones.zone_id", "old.shippers.shipper_id"]);
+  });
+  it("where to: a search finds every column of every table, but never the column itself", () => {
+    expect(targetsOf(shipVia, orders, NORTHWIND, "shippers").map((t) => t.id)).withContext("its number first, the others in their order").toEqual(["Shippers.ShipperID", "Shippers.Phone", "Shippers.CompanyName"]);
+    expect(targetsOf(shipVia, orders, NORTHWIND, "phone shipp").map((t) => t.id)).toEqual(["Shippers.Phone"]);
+    expect(targetsOf(shipVia, orders, NORTHWIND, "shipvia")).toEqual([]);
+    const zones = shop("orders (order_id): order_id INTEGER, via INTEGER\nzones (zone_id): size INTEGER, zone_id INTEGER"), [own] = zones.tables;
+    expect(targetsOf(own.columns[1], own, zones, "zones").map((t) => t.id)).withContext("the key before the size").toEqual(["zones.zone_id", "zones.size"]);
+  });
+  it("what is told, by the names everybody else uses", () => {
+    expect(linkTo(shipVia, orders, NORTHWIND, target(NORTHWIND, "Shippers.ShipperID"))).toEqual(TOLD);
+    const two: SchemaInfo = { notes: null, defaultSchema: "main", tables: [...tablesOf("orders (order_id): order_id INTEGER, ref INTEGER", "main"), ...tablesOf("people (id): id INTEGER", "crm")] };
+    const [main, crm] = two.tables, [there] = targetsOf(main.columns[1], main, two, "people"), [back] = targetsOf(crm.columns[0], crm, two, "orders order_id");
+    expect(linkTo(main.columns[1], main, two, there)).toEqual({ table: "orders", link: { from: ["ref"], table: "people", tableSchema: "crm", key: ["id"] } });
+    expect(linkTo(crm.columns[0], crm, two, back)).toEqual({ table: "people", tableSchema: "crm", link: { from: ["id"], table: "orders", key: ["order_id"] } });
+  });
+  it("told, ShipVia leads to the shippers; what an employee reports to leads to the same table", () => {
+    const rules = { ...KEYS, told: [TOLD, { table: "Employees", link: { from: ["ReportsTo"], table: "Employees", key: ["EmployeeID"] } }] };
+    expect(waysFrom(orders, NORTHWIND, rules, 1).map((w) => w.title).sort()).toEqual(["Customer", "Employee", "Shipper"]);
+    expect(waysFrom(tableNamed(NORTHWIND, "Employees"), NORTHWIND, rules, 1).map((w) => w.links[0].table)).toEqual(["Employees"]);
+  });
+
+  describe("is checked at once", () => {
+    const real = globalThis.fetch;
+    let asked: string[];
+    beforeEach(() => { asked = []; });
+    afterEach(() => { globalThis.fetch = real; });
+    const database = (isTwice: boolean) => { globalThis.fetch = (async (_: string, init: RequestInit) => { asked.push(String(init.body)); return { ok: true, json: async () => ({ data: isTwice ? [{ n: 2 }] : [], totalRows: 0 }) } as Response; }) as unknown as typeof fetch; };
+
+    it("a number cannot be the same as a text, and nobody is asked", async () => {
+      database(false);
+      expect(await whyNoLink("told-kinds", shipVia, orders, target(NORTHWIND, "Shippers.CompanyName", "shippers"), KEYS)).toBe("ShipVia is a number, but CompanyName of Shippers is text: no value is in both.");
+      expect(asked).toEqual([]);
+    });
+    it("the key of a table needs no question, any other column does", async () => {
+      database(true);
+      expect(await whyNoLink("told-key", shipVia, orders, target(NORTHWIND, "Shippers.ShipperID"), KEYS)).toBe("");
+      expect(asked).toEqual([]);
+      expect(await whyNoLink("told-twice", shipVia, orders, target(NORTHWIND, "Order Details.ProductID", "details product"), KEYS)).toBe("Several rows of Order Details have the same ProductID, so its columns cannot stand beside one row of Orders.");
+      expect(asked).toHaveSize(1);
+    });
+    it("a key that promises nothing is asked about as well", async () => {
+      database(true);
+      expect(await whyNoLink("told-promise", shipVia, orders, target(NORTHWIND, "Shippers.ShipperID"), NO_PROMISE)).toContain("Several rows of Shippers have the same ShipperID");
+      database(false);
+      expect(await whyNoLink("told-once", shipVia, orders, target(NORTHWIND, "Shippers.ShipperID"), NO_PROMISE)).toBe("");
+    });
+  });
+
+  it("a file on a disk: only what is a link counts, and nothing breaks", () => {
+    expect(linksIn(JSON.stringify([TOLD]))).toEqual([TOLD]);
+    const inCrm: ToldLink = { table: "a", tableSchema: "crm", link: { from: ["x", "y"], table: "b", tableSchema: "erp", key: ["x", "y"] } };
+    expect(linksIn(JSON.stringify([inCrm]))).toEqual([inCrm]);
+    for (const text of ["", "not json", "{}", "null", '"text"']) expect(linksIn(text)).withContext(text).toEqual([]);
+    const wrong = [null, 7, {}, { table: "Orders" }, { ...TOLD, table: "" }, { ...TOLD, tableSchema: 3 }, { ...TOLD, link: { ...TOLD.link, table: undefined } }, { ...TOLD, link: { ...TOLD.link, from: [] , key: [] } },
+      { ...TOLD, link: { ...TOLD.link, key: ["ShipperID", "Phone"] } }, { ...TOLD, link: { ...TOLD.link, key: [1] } }, { ...TOLD, link: { ...TOLD.link, from: "ShipVia" } }];
+    expect(linksIn(JSON.stringify([...wrong, TOLD]))).toEqual([TOLD]);
+  });
+  it("a column leads to one table: told anew, the link before goes; one of another table or schema stays", () => {
+    const other: ToldLink = { ...TOLD, link: { ...TOLD.link, table: "Suppliers", key: ["SupplierID"] } }, lines: ToldLink = { ...TOLD, table: "Lines" }, old: ToldLink = { ...TOLD, tableSchema: "old" };
+    expect(withTold([TOLD, lines, old], other)).toEqual([lines, old, other]);
+    expect(withoutTold([TOLD, lines, old], other)).toEqual([lines, old]);
+    expect(toldOf({ name: "Orders" }, [TOLD, lines, old])).toEqual([TOLD]);
+    expect(toldOf({ schema: "old", name: "Orders" }, [TOLD, lines, old])).toEqual([old]);
+  });
+});
+
+describe("LINKED TABLES — the name instead of an id", () => {
+  /** What is offered in place of a column: `Customer: CompanyName`. */
+  const instead = (schema: SchemaInfo, table: string, id: string, { rules = KEYS, linked = [] }: { rules?: LinkRules; linked?: LinkedColumn[] } = {}) => {
+    const own = tableNamed(schema, table), ways = waysFrom(own, schema, rules);
+    const column = withLinkedColumns(own, linked, schema).columns.find((c) => c.columnName === id)!;
+    const name = nameInstead(column, own, { ways, linked, rules });
+    return name && `${name.way ? `${name.way.title}: ` : ""}${name.column}`;
+  };
+  const lent = (schema: SchemaInfo, table: string, title: string, column: string): LinkedColumn => {
+    const way = waysFrom(tableNamed(schema, table), schema, KEYS).find((w) => w.title === title)!;
+    return linkedColumn(way.links, way.name, column, tableNamed(schema, table).columns.map((c) => c.columnName));
+  };
+  it("the customer of an order, by the name of the customer", () => {
+    expect(instead(NORTHWIND, "Orders", "CustomerID")).toBe("Customer: CompanyName");
+    expect(instead(NORTHWIND, "Orders", "EmployeeID")).toBe("Employee: LastName");
+    expect(instead(DASH_DEMO, "orders", "customer_id")).toBe("Customer: name");
+    expect(instead(NORTHWIND_DUCKDB, "Orders", "CustomerID", { rules: NO_PROMISE })).toBe("Customer: CompanyName");
+  });
+  it("the number of the row itself, by its own name, also where no key is declared", () => {
+    expect(instead(NORTHWIND, "Products", "ProductID")).toBe("ProductName");
+    expect(instead(NORTHWIND_DUCKDB, "Products", "ProductID")).toBe("ProductName");
+    expect(instead(shop("things (): id INTEGER, name VARCHAR"), "things", "id")).toBe("name");
+  });
+  it("nothing where nobody has a name, and for what is no id", () => {
+    expect(instead(NORTHWIND, "Orders", "OrderID")).withContext("the name on the parcel is not that of the order").toBeUndefined();
+    expect(instead(NORTHWIND, "Orders", "ShipVia")).withContext("nobody told yet where it leads").toBeUndefined();
+    expect(instead(NORTHWIND, "Orders", "Freight")).toBeUndefined();
+    expect(instead(NORTHWIND, "Products", "UnitPrice")).withContext("a price is not the product").toBeUndefined();
+  });
+  it("half of a key says nothing, neither here nor where both of them lead", () => {
+    const seats = withForeignKeys(shop("bookings (id): id INTEGER, row_no INTEGER, seat_no INTEGER\nseats (row_no, seat_no): row_no INTEGER, seat_no INTEGER, name VARCHAR"), "bookings",
+      [{ fkName: "s", fkColumnName: "row_no", pkTableName: "seats", pkColumnName: "row_no", keySeq: 1 }, { fkName: "s", fkColumnName: "seat_no", pkTableName: "seats", pkColumnName: "seat_no", keySeq: 2 }]);
+    expect(from(seats, "bookings")).toEqual(["row_no+seat_no > seats"]);
+    expect([instead(seats, "bookings", "row_no"), instead(seats, "seats", "row_no")]).toEqual([undefined, undefined]);
+  });
+  it("the number of a row that belongs to one other row: the name there", () => {
+    const passports = withForeignKeys(shop("passports (person_id): person_id INTEGER, passport_name VARCHAR\npeople (person_id): person_id INTEGER, name VARCHAR"), "passports",
+      [{ fkName: "p", fkColumnName: "person_id", pkTableName: "people", pkColumnName: "person_id", keySeq: 1 }]);
+    expect(instead(passports, "passports", "person_id")).toBe("Person: name");
+  });
+  it("told where it leads, ShipVia has a name too", () => {
+    const told: ToldLink[] = [{ table: "Orders", link: { from: ["ShipVia"], table: "Shippers", key: ["ShipperID"] } }];
+    expect(instead(NORTHWIND, "Orders", "ShipVia", { rules: { ...KEYS, told } })).toBe("Shipper: CompanyName");
+  });
+  it("an id of a linked table: the name of its own row, or of the one that it leads to", () => {
+    const id = lent(DASH_DEMO, "orders", "Customer", "customer_id"), city = lent(DASH_DEMO, "orders", "Customer", "city_id");
+    expect(instead(DASH_DEMO, "orders", id.name, { linked: [id] })).toBe("Customer: name");
+    expect(instead(DASH_DEMO, "orders", city.name, { linked: [city] })).toBe("Customer › City: city");
+    const depot = lent(DASH_DEMO, "order_lines", "Order › Warehouse", "city_id");
+    expect(instead(DASH_DEMO, "order_lines", depot.name, { linked: [depot] })).withContext("not the city of the customer").toBe("Order › Warehouse › City: city");
+    const segment = lent(DASH_DEMO, "orders", "Customer", "segment");
+    expect(instead(DASH_DEMO, "orders", segment.name, { linked: [segment] })).toBeUndefined();
+  });
+  it("a sorting key is not the key: ClickHouse orders that are sorted by customer are no customers", () => {
+    const sorted = shop("orders (region_id): order_id INTEGER, region_id INTEGER, order_name VARCHAR");
+    expect([isOwnKeyOf(sorted.tables[0], "region_id", NO_PROMISE), isOwnKeyOf(sorted.tables[0], "order_id", NO_PROMISE), isOwnKeyOf(sorted.tables[0], "region_id", KEYS)]).toEqual([false, true, true]);
+    expect(instead(sorted, "orders", "region_id", { rules: NO_PROMISE })).toBeUndefined();
   });
 });

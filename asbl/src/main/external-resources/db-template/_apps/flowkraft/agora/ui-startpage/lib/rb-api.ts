@@ -211,6 +211,24 @@ export async function fetchSchema(connectionId: string): Promise<SchemaInfo> {
   return res.json();
 }
 
+/** The links between the tables of a connection that people told, as the text that is kept; empty when nobody told one. */
+export async function fetchToldLinks(connectionId: string): Promise<string> {
+  const res = await fetch(`${RB_BASE}/connections/${encodeURIComponent(connectionId)}/metadata/linked-tables`);
+  if (!res.ok) throw new Error("Failed to read the links between the tables");
+  return ((await res.json()) as { content?: string }).content ?? "";
+}
+
+/** Keeps them beside the connection, for every canvas on it. Only who may change the connection can: anybody else gets an error. */
+export async function keepToldLinks(connectionId: string, content: string): Promise<void> {
+  const res = await fetch(`${RB_BASE}/connections/${encodeURIComponent(connectionId)}/metadata/linked-tables`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content }),
+  });
+  await res.text().catch(() => "");
+  if (!res.ok) throw new Error(`The links between the tables could not be kept (${res.status})`);
+}
+
 /** A DataZeus dataset's working copy: made yet, and whether an update brought other shipped data since. */
 export type WorkingCopyState = { workingCopy: boolean; shippedChanged: boolean };
 

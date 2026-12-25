@@ -79,7 +79,7 @@ public class ConnectionsController {
 
 	/** The saved descriptions of a database, by type. */
 	private static final String METADATA_TYPE =
-			"domain-grouped-schema, er-diagram, ubiquitous-language or information-schema";
+			"domain-grouped-schema, er-diagram, ubiquitous-language, information-schema or linked-tables";
 
 	private static final Logger log = LoggerFactory.getLogger(ConnectionsController.class);
 	private static final String PASSWORD_MASK = "******";
@@ -479,7 +479,7 @@ public class ConnectionsController {
 		return Mono.just(queriesService.getSchema(connectionId));
 	}
 
-	@Operation(summary = "One saved description of the database: grouped schema, ER diagram, glossary or information schema")
+	@Operation(summary = "One saved description of the database: grouped schema, ER diagram, glossary, information schema or the links between tables a person told")
 	@GetMapping(value = "/{connectionId}/metadata/{type}", consumes = MediaType.ALL_VALUE)
 	public Mono<ResponseEntity<Map<String, String>>> getMetadata(
 			@PathVariable String connectionId,
