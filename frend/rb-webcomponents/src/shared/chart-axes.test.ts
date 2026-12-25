@@ -213,6 +213,22 @@ describe('the names down a row chart', () => {
     assert.equal(at(340), 'OFF-0127 Pikaro Confe…', 'a phone: as much as 136 px holds');
   });
 
+  test('every row keeps its name: line to line, and in smaller letters where the rows stand close', () => {
+    const config: any = rows();
+    applyDateLabels(config);
+    const { autoSkipPadding, font } = config.options.scales.y.ticks;
+    const size = (count: number, height: number, legend = 0) =>
+      font({ chart: { height, legend: { height: legend }, data: { labels: Array(count).fill('Name') } } }).size;
+    assert.equal(autoSkipPadding, 0);
+    assert.equal(size(10, 320), 12, 'room enough');
+    assert.equal(size(20, 320), 12, 'twenty names in a tile of four rows');
+    assert.equal(size(20, 320, 30), 10, 'and with a legend above them');
+    assert.equal(size(60, 320), 12, 'too many to be read at any size: some are left out, as before');
+    const own: any = { ...rows(), options: { indexAxis: 'y', scales: { y: { ticks: { font: { size: 16 } } } } } };
+    applyDateLabels(own);
+    assert.deepEqual(own.options.scales.y.ticks.font, { size: 16 }, 'a size somebody chose stays');
+  });
+
   test('a name under a column is as long as the column is wide, or 40% of the height once it is turned', () => {
     const names = ['Cobalt Nine Workstation Air 830', 'Orbiton Cameras Studio 850', 'Saphira', 'Zenolite', 'Kestrel', 'Velmont'];
     const config: any = { type: 'bar', data: { labels: names, datasets: [{ data: [6, 5, 4, 3, 2, 1] }] }, options: {} };

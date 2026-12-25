@@ -100,6 +100,15 @@ const TICK_CHAR_PX = 7;
 /** The share of a chart its names may take: of the width beside lying bars, of the height under standing ones. */
 const NAMES_SHARE = 0.4;
 
+/** The letters of an axis, and the smallest ones that are still read easily, in pixels. */
+const NAME_FONT = 12, SMALL_NAME_FONT = 9;
+
+/** The height a line of letters takes, for one pixel of its size (Chart.js's own). */
+const LINE = 1.2;
+
+/** What the numbers under a row chart take of its height, in pixels. */
+const NUMBERS_UNDER = 30;
+
 /** So many letters fit under any column. */
 const SHORT_NAME = 12;
 
@@ -116,6 +125,8 @@ export function shortenLabel(text: string, max: number): string {
  * tells the rows apart, so it is the end that goes; the tooltip still names the row in full.
  * Names under columns that do not fit side by side are turned, and long ones left no room for the columns:
  * there a name is as long as its column is wide, or 40% of the height.
+ * A row without its name says nothing, and Chart.js leaves out every other name as soon as the rows stand
+ * closer than a line and a bit: there the names stand line to line, and in smaller letters before any is left out.
  * A name is measured in the axis's own font: guessed at 7 px a letter, names that fitted lost their
  * last characters ("AUD-0157 Pikaro Conference One 5…", "Other departments (2…") in a Gallery card.
  */
@@ -126,6 +137,10 @@ function shortenNames(config: any): void {
   const scales = (options.scales = { ...(options.scales || {}) });
   const scale = (scales[axis] = { ...(scales[axis] || {}) });
   const ticks = (scale.ticks = { ...(scale.ticks || {}) });
+  if (isRow) {
+    ticks.autoSkipPadding ??= 0;
+    ticks.font ??= ({ chart }: any) => ({ size: nameSize(chart) });
+  }
   const inner = ticks.callback;
   ticks.callback = function (this: any, value: unknown, index: number, all: unknown[]) {
     const label = typeof inner === 'function' ? inner.call(this, value, index, all)
@@ -139,6 +154,13 @@ function shortenNames(config: any): void {
     while (max >= 4 && measure(shortenLabel(label, max)) > room) max--;
     return shortenLabel(label, max);
   };
+}
+
+/** The size of the names down a row chart: smaller where the rows stand close, as long as it can still be read. */
+function nameSize(chart: any): number {
+  const rows = chart?.data?.labels?.length || 1;
+  const room = ((Number(chart?.height) || 0) - NUMBERS_UNDER - (chart?.legend?.height || 0)) / rows / LINE;
+  return room >= NAME_FONT || room < SMALL_NAME_FONT ? NAME_FONT : Math.floor(room);
 }
 
 /** How wide a text is drawn in a scale's tick font, or null when there is no canvas to measure on. */

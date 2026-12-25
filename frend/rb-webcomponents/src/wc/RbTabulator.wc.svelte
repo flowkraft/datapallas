@@ -464,15 +464,22 @@
     return typeof size !== 'number' || rows().length > size;
   }
 
+  const fieldsOf = (columns: Column[]): string[] => columns.flatMap((c) => c.columns ?? [c]).map((c) => c.field);
+
   type Sort = { column: string; dir: string }[];
   /** The sort its settings ask for, by the columns it has: a question can be sorted by one that is hidden. */
   function sortAsked(): Sort {
-    const fields = drawn.columns.flatMap((c) => c.columns ?? [c]).map((c) => c.field);
+    const fields = fieldsOf(drawn.columns);
     return (Array.isArray(settings.initialSort) ? settings.initialSort : [])
       .map(({ column, dir }: Sort[number]) => ({ column, dir })) // entries of its own: Tabulator writes into the ones it is given
       .filter(({ column }: Sort[number]) => fields.length === 0 || fields.includes(column));
   }
   const sortNow = (): Sort => table.getSorters().map((s: any) => ({ column: s.field, dir: s.dir }));
+
+  /** Scrolls to a column, once the table has drawn its rows and given its columns their widths. */
+  const showColumn = (field: string) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    table?.scrollToColumn(field, 'left', false).catch(() => {}); // it can be gone again by now
+  }));
 
   /** Brings a table that stands up to date with its settings and its rows, and touches nothing that did not change. */
   function updateTable() {
@@ -480,6 +487,7 @@
     if (keyOfTable() !== builtTable) return build();
     try {
       const next = columnsNow();
+      const fieldsBefore = fieldsOf(drawn.columns);
       const hasNewRows = builtRows !== data;
       builtRows = data;
       const now = sortNow();
@@ -495,8 +503,11 @@
       builtSort = JSON.stringify(asked);
       const sort = isAskedAnew ? asked : now;
       if (hasNewColumns ? sort.length > 0 : JSON.stringify(sort) !== JSON.stringify(now)) table.setSort(sort);
-      if (hasNewRows && !asksPages() && !isSheet()) table.replaceData(rows());
+      const filled = hasNewRows && !asksPages() && !isSheet() ? table.replaceData(rows()) : undefined;
       if (fitPending) fitToContent();
+      // The one column a person just added stands at the far end of a wide table: it is shown.
+      const added = interactive && hasNewColumns && fieldsBefore.length ? fieldsOf(drawn.columns).filter((field) => !fieldsBefore.includes(field)) : [];
+      if (added.length === 1) void Promise.resolve(filled).then(() => showColumn(added[0]));
     } catch (err) {
       console.error('rb-tabulator update error', err);
       dispatch('renderError', { message: String(err) });

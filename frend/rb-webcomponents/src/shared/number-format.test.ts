@@ -104,7 +104,7 @@ describe('the ticks of an axis', () => {
 
 describe('what a name says', () => {
   const kinds: Record<string, string[]> = {
-    currency: ['revenue', 'total_amount_sum', 'grossProfit', 'mrr_delta', 'owed', 'avg_order_value', 'order_total', 'Unit prices', 'hourly_rate', 'Total (€)', 'fees', 'revenue_this_year', 'cost_per_year'],
+    currency: ['revenue', 'total_amount_sum', 'grossProfit', 'mrr_delta', 'owed', 'avg_order_value', 'order_total', 'Unit prices', 'hourly_rate', 'Total (€)', 'fees', 'revenue_this_year', 'cost_per_year', 'gross_pay', 'net_pay_sum'],
     share: ['late_pct', 'win_rate_pct', 'discount_rate', 'pct_of_orders', 'Late %', 'gross_margin_pct', 'churn_rate'],
     raw: ['order_id', 'fiscal_year', 'year', 'zip_code', 'invoice_number', 'ship_lng'],
     '': ['payment_count', 'closed_deals', 'order_id_count', 'headcount', 'total', 'csat', 'value', 'avg_orders', 'exchange_rate', 'total_weight', 'number'],

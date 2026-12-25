@@ -197,9 +197,9 @@ export function kindOfName(name: string): NamedKind {
   if (all.some((w) => SHARE.has(w)) || /%/.test(name)) return 'share';
   if (namesCount(name)) return '';
   if (has(MONEY) || all.some((w) => SIGNS[w] !== undefined || /[€£¥$]/.test(w))) return 'currency';
-  // A value or a total of something is money; one that stands alone says nothing.
+  // A value, a total or a pay of something is money; one that stands alone says nothing.
   const said = all.filter((w) => !AGGREGATES.has(w));
-  return said.length > 1 && ['value', 'total'].includes(said[said.length - 1]) ? 'currency' : '';
+  return said.length > 1 && ['value', 'total', 'pay'].includes(said[said.length - 1]) ? 'currency' : '';
 }
 
 /** A number of these is worked out from many, and their sum says nothing: an average, a price, a share, a rank. */
