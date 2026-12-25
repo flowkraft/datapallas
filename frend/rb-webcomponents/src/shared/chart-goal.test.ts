@@ -19,9 +19,16 @@ const withGoal = (config: any, goal: any) => { applyGoal(config, goal, '#333'); 
 describe('a goal that is the same everywhere', () => {
   test('is a line with its name, written as the numbers of the chart, and the axis reaches it', () => {
     const config = withGoal(chart(), { value: 200 });
-    assert.deepEqual(config.options.plugins[GOAL_LINE_PLUGIN_ID], { value: 200, axis: 'y', color: '#333', text: 'Goal €200.00' });
+    assert.deepEqual(config.options.plugins[GOAL_LINE_PLUGIN_ID], { value: 200, axis: 'y', color: '#333', text: 'Goal €200' });
     assert.equal(config.options.scales.y.suggestedMax, 200);
     assert.equal(config.data.datasets.length, 1);
+  });
+
+  test('has its cents where it has some, or where the chart was asked for them', () => {
+    const cents = chart();
+    setNumberFormat(cents.data.datasets[0], { format: 'currency', currency: 'EUR', decimals: 2 });
+    assert.equal(withGoal(cents, { value: 200 }).options.plugins[GOAL_LINE_PLUGIN_ID].text, 'Goal €200.00');
+    assert.equal(withGoal(chart(), { value: 199.5 }).options.plugins[GOAL_LINE_PLUGIN_ID].text, 'Goal €199.50');
   });
 
   test('a row chart is measured along x', () => {
@@ -30,7 +37,7 @@ describe('a goal that is the same everywhere', () => {
 
   test('a column with one and the same goal is that line too', () => {
     const config = withGoal(chart(), { values: [100, null, 100], label: 'Target' });
-    assert.equal(config.options.plugins[GOAL_LINE_PLUGIN_ID].text, 'Target €100.00');
+    assert.equal(config.options.plugins[GOAL_LINE_PLUGIN_ID].text, 'Target €100');
     assert.equal(config.data.datasets.length, 1);
   });
 

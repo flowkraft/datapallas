@@ -5,7 +5,7 @@
  * Pure but for the line, which is drawn on the chart's canvas - see chart-goal.test.ts.
  */
 import { numberFormatOf, setNumberFormat } from './number-settings.ts';
-import { writeNumber } from './number-format.ts';
+import { writeNumber, writeTick } from './number-format.ts';
 
 export const GOAL_LINE_PLUGIN_ID = 'rbGoalLine';
 
@@ -36,7 +36,9 @@ export function applyGoal(config: any, goal: Goal, color: string): void {
       ...scale, suggestedMin: Math.min(value, scale.suggestedMin ?? value), suggestedMax: Math.max(value, scale.suggestedMax ?? value),
     } };
     const how = numberFormatOf(config.data.datasets?.[0]);
-    options.plugins = { ...options.plugins, [GOAL_LINE_PLUGIN_ID]: { value, axis, color, text: `${label} ${writeNumber(value, how)}` } };
+    // A round goal is written as somebody says it, €2,500,000: cents only where they are asked for.
+    const text = Number.isInteger(value) && how?.decimals === undefined ? writeTick(value, how) : writeNumber(value, how);
+    options.plugins = { ...options.plugins, [GOAL_LINE_PLUGIN_ID]: { value, axis, color, text: `${label} ${text}` } };
     return;
   }
 
