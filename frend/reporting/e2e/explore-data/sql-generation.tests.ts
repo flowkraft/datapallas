@@ -107,6 +107,7 @@ import {
   type SqlDialect,
   type SqlLiteralKind,
 } from "@/lib/explore-data/sql-dialects";
+import type { Link, LinkedColumn } from "@/lib/explore-data/linked-columns";
 import type { VisualQuery } from "@/lib/stores/canvas-store";
 import type { ColumnSchema } from "@/lib/explore-data/types";
 
@@ -4059,5 +4060,146 @@ describe("ANSI — the percentage of the rows that meet a condition", () => {
     const count = (valueColumn: string) => ({ aggregation: "COUNT", field: "*", where: { column: "actual", operator: "less_than", value: "", valueColumn } });
     const asked = query({ summarize: [count("target"), count("last_year")] });
     expect(asked.summarize.map((m) => aggregateColumnName(asked, m))).toEqual(["count_where_actual_less_than_target", "count_where_actual_less_than_last_year"]);
+  });
+});
+
+// ── 41 ───────────────────────────────────────────────────────────────────────
+
+describe("ANSI — a column of a linked table", () => {
+  const link = (from: string, table: string, key = "id"): Link => ({ from: [from], table, key: [key] });
+  const account = link("account_id", "crm_accounts"), city = link("city_id", "geo_cities");
+  const linked = (name: string, column: string, ...way: Link[]): LinkedColumn => ({ name, column, way });
+  const industry = linked("account_industry", "industry", account), cityName = linked("account_city_name", "name", account, city);
+  const count = { aggregation: "COUNT", field: "*" };
+  const on = (patch: Partial<VisualQuery>, vendor: SqlDialect = "duckdb") => sqlOn(query(patch), vendor);
+  /** What stands under the FROM, line by line, without quotes. */
+  const joinsIn = (sql: string) => unquoted(sql).split("\n").filter((l) => /^\s*(FROM|LEFT JOIN) (?!\()/.test(l)).map((l) => l.trim());
+
+  it("is joined to the row, and stands with its table before it, as do the table's own", () => {
+    expect(on({ linked: [industry], groupBy: ["account_industry"], summarize: [count, { aggregation: "SUM", field: "amount" }], filters: [{ column: "title", operator: "equals", value: "x" }] })).toBe([
+      'SELECT "account"."industry" AS "account_industry", COUNT(*) AS "count", CAST(SUM("crm_deals"."amount") AS DECIMAL(31,4)) AS "amount_sum"',
+      'FROM "crm_deals"',
+      'LEFT JOIN "crm_accounts" "account" ON "crm_deals"."account_id" = "account"."id"',
+      `WHERE "crm_deals"."title" = 'x'`,
+      'GROUP BY "account"."industry"',
+    ].join("\n"));
+  });
+
+  it("writes a question that does not use one byte for byte as before", () => {
+    const plain: Partial<VisualQuery>[] = [
+      { groupBy: ["title"], summarize: [count] },
+      { filters: [{ column: "amount", operator: "greater_than", value: "5" }], limit: 10 },
+      { computed: [{ name: "half", left: "amount", operator: "/", right: "2" }], sort: [{ column: "half", direction: "ASC" }] },
+    ];
+    for (const patch of plain) for (const vendor of EVERY_VENDOR) expect(on({ ...patch, linked: [industry, cityName] }, vendor)).withContext(vendor).toBe(on(patch, vendor));
+    const half = { filters: [{ column: "account_industry", operator: "equals", value: "" }], linked: [industry] };
+    expect(on(half)).withContext("a condition without a value yet joins nothing").toBe(on({}));
+  });
+
+  it("joins a table once, however many of its columns are used, and each after the one it hangs on", () => {
+    const sql = on({ linked: [cityName, linked("account_tier", "tier", account), industry], groupBy: ["account_city_name", "account_tier"], summarize: [count], filters: [{ column: "account_industry", operator: "equals", value: "Retail" }] });
+    expect(joinsIn(sql)).toEqual(["FROM crm_deals", "LEFT JOIN crm_accounts account ON crm_deals.account_id = account.id", "LEFT JOIN geo_cities city ON account.city_id = city.id"]);
+  });
+
+  it("calls two ways to one table by two names, and never one like the table itself", () => {
+    const both = on({ linked: [cityName, linked("city_name", "name", city)], groupBy: ["account_city_name", "city_name"] });
+    expect(joinsIn(both).slice(1)).toEqual(["LEFT JOIN crm_accounts account ON crm_deals.account_id = account.id", "LEFT JOIN geo_cities city ON crm_deals.city_id = city.id", "LEFT JOIN geo_cities account_city ON account.city_id = account_city.id"]);
+    expect(both).toContain('SELECT DISTINCT "account_city"."name" AS "account_city_name", "city"."name" AS "city_name"');
+    const self = on({ table: "Employee", linked: [linked("boss", "name", link("employee_id", "Employee"))], groupBy: ["boss"] });
+    expect(joinsIn(self)).withContext("the same letters are one name on many databases").toEqual(["FROM Employee", "LEFT JOIN Employee employee_2 ON Employee.employee_id = employee_2.id"]);
+    const twice = on({ linked: [linked("a", "name", account), linked("b", "name", link("acc_id", "accounts"))], groupBy: ["a", "b"] });
+    expect(joinsIn(twice).slice(1)).toEqual(["LEFT JOIN crm_accounts account ON crm_deals.account_id = account.id", "LEFT JOIN accounts account_2 ON crm_deals.acc_id = account_2.id"]);
+  });
+
+  it("lists the table's own columns one by one, in their order, and the linked ones that were picked", () => {
+    const own = ["amount", "qty", "created_at", "closed_on", "is_won", "title"].map((c) => `"crm_deals"."${c}" AS "${c}"`).join(", ");
+    expect(on({ linked: [industry], filters: [{ column: "account_industry", operator: "equals", value: "Retail" }] })).toContain(`SELECT ${own}\nFROM`);
+    expect(on({ linked: [industry], columns: ["title", "account_industry", "amount"], names: { account_industry: "Industry" } }))
+      .toContain('SELECT "crm_deals"."title" AS "title", "account"."industry" AS "Industry", "crm_deals"."amount" AS "amount"\nFROM');
+    expect(on({ linked: [industry], columns: ["title"], computed: [{ name: "of", left: "", operator: "", right: "", formula: "CONCAT(title, ' ', account_industry)" }] }, "duckdb"))
+      .withContext("a formula reads one like any other, once the question knows its kind").not.toContain("LEFT JOIN");
+  });
+
+  it("is a part of a calculated column, one step or a formula", () => {
+    const kinds = new Map(COLUMN_KINDS).set("account_discount", "number");
+    const write = (patch: Partial<VisualQuery>) => buildSql(query({ linked: [linked("account_discount", "discount", account)], summarize: [{ aggregation: "SUM", field: "off" }], ...patch }), { connectionType: "duckdb", columnKinds: kinds });
+    const text = 'SUM(("crm_deals"."amount" * "account"."discount"))';
+    expect(write({ computed: [{ name: "off", left: "amount", operator: "*", right: "account_discount" }] })).toContain(text);
+    expect(write({ computed: [{ name: "off", left: "", operator: "", right: "", formula: "amount * account_discount" }] })).toContain(text);
+  });
+
+  it("a key of two columns is one condition", () => {
+    const pair = linked("line_item", "item", { from: ["order_id", "line_no"], table: "order_lines", tableSchema: "shop", key: ["order_id", "no"] });
+    expect(joinsIn(on({ linked: [pair], groupBy: ["line_item"] }))[1]).toBe("LEFT JOIN shop.order_lines order_line ON crm_deals.order_id = order_line.order_id AND crm_deals.line_no = order_line.no");
+  });
+
+  it("the FROM and the joins are one text on all nine databases, for every case that is asked of them", () => {
+    const joined = readAgoraCases().cases.filter((one) => one.query?.linked);
+    expect(joined.length).toBeGreaterThan(15);
+    for (const one of joined) {
+      const texts = EVERY_VENDOR.map((vendor) => joinsIn(buildAgoraCaseSql(one, vendor)));
+      expect(texts[0].length).withContext(one.id).toBeGreaterThan(1);
+      for (const [i, text] of texts.entries()) expect(text).withContext(`${one.id} | ${EVERY_VENDOR[i]}`).toEqual(texts[0]);
+    }
+  });
+
+  it("the groups of a linked table add up to the question without it", () => {
+    const rowsOf = (id: string) => readAgoraCases().cases.find((one) => one.id === id)!.rows as [string, number, number][];
+    const cents = (n: number) => Math.round(n * 100), [[orders, fees]] = rowsOf("j1-the-same-orders-without-the-customer") as unknown as [number, number][];
+    const groups = rowsOf("j1-orders-by-the-customers-country");
+    expect(groups.reduce((sum, [, n]) => sum + n, 0)).toBe(orders);
+    expect(groups.reduce((sum, [, , fee]) => sum + cents(fee), 0)).toBe(cents(fees));
+  });
+
+  describe("is written as an own column is, with only its name exchanged", () => {
+    const there = linked("LINKED", "there", account), join = 'LEFT JOIN';
+    const quoted = (vendor: SqlDialect, ...names: string[]) => names.map((n) => quoteIdent(n, vendor)).join(".");
+    /** The text of a question on `own` and of the same one on the linked column, both without the FROM and the end that a join has. */
+    const pair = (kind: SqlLiteralKind, of: (column: string) => Partial<VisualQuery>, vendor: SqlDialect) => {
+      const write = (column: string) => buildSql(query({ ...of(column), linked: [there] }), { connectionType: vendor, columnKinds: new Map([["own", kind], ["LINKED", kind]]), paramTypes: { day: "date" }, today: "2026-09-30" });
+      const [own, other] = [write("own"), write("LINKED")];
+      expect(other).withContext(vendor).toContain(join);
+      expect(own).withContext(vendor).not.toContain(join);
+      const exchanged = own.split(`${quoted(vendor, "crm_deals")}.`).join("").split(`AS ${quoted(vendor, "own")}`).join(`AS ${quoted(vendor, "LINKED")}`).split(quoted(vendor, "own")).join(quoted(vendor, "account", "there"));
+      const bare = other.split("\n").filter((l) => !l.startsWith(join) && !l.startsWith("SETTINGS")).join("\n");
+      return [bare.split(`${quoted(vendor, "crm_deals")}.`).join(""), exchanged];
+    };
+    it("in every bucket of a date, and in steps of a number", () => {
+      for (const vendor of EVERY_VENDOR) {
+        for (const bucket of ["day", "week", "month", "quarter", "year", "day-of-week", "hour-of-day", "month-of-year", "quarter-of-year"] as const) {
+          const [is, as] = pair("timestamp", (column) => ({ groupBy: [column], groupByBuckets: { [column]: bucket }, summarize: [count] }), vendor);
+          expect(is).withContext(`${vendor} ${bucket}`).toBe(as);
+        }
+        const [is, as] = pair("number", (column) => ({ groupBy: [column], groupByNumericBuckets: { [column]: { kind: "numeric", width: 50 } as never }, summarize: [count] }), vendor);
+        expect(is).withContext(vendor).toBe(as);
+      }
+    });
+    it("in every condition, with a value typed or bound to a dashboard filter", () => {
+      const kinds: [SqlLiteralKind, { value: string }[], string, string][] = [["number", NUMBER_OPS, "5", "9"], ["date", DATE_OPS, "2026-01-31", "2026-02-28"], ["timestamp", DATE_OPS, "2026-01-31", "2026-02-28"], ["boolean", BOOLEAN_OPS, "true", ""], ["string", STRING_OPS, "a_b", "c"]];
+      for (const vendor of EVERY_VENDOR) for (const [kind, ops, value, valueTo] of kinds) for (const { value: operator } of ops) {
+        for (const typed of /last_n|next_n/.test(operator) ? ["3"] : [value, kind === "date" || kind === "timestamp" ? "${day}" : "${it}"]) {
+          const [is, as] = pair(kind, (column) => ({ filters: [{ column, operator, value: typed, valueTo }], summarize: [count] }), vendor);
+          expect(is).withContext(`${vendor} ${kind} ${operator} ${typed}`).toBe(as);
+        }
+      }
+    });
+    it("in every number of it", () => {
+      for (const vendor of EVERY_VENDOR) for (const aggregation of ["COUNT", "COUNT DISTINCT", "MIN", "MAX"]) {
+        const [is, as] = pair("number", (field) => ({ summarize: [{ aggregation, field, name: "n" }] }), vendor);
+        expect(is).withContext(`${vendor} ${aggregation}`).toBe(as);
+      }
+    });
+  });
+});
+
+describe("VENDOR LAYER — a row without a partner is empty in the other table's columns", () => {
+  it("on ClickHouse only when the statement ends with its setting, after the limit", () => {
+    const asked: Partial<VisualQuery> = { linked: [{ name: "account_name", column: "name", way: [{ from: ["account_id"], table: "crm_accounts", key: ["id"] }] }], groupBy: ["account_name"], sort: [{ column: "account_name", direction: "ASC" }], limit: 5 };
+    for (const vendor of EVERY_VENDOR) {
+      const sql = sqlOn(query(asked), vendor);
+      if (vendor === "clickhouse") expect(sql).toMatch(/\nLIMIT 5\nSETTINGS join_use_nulls = 1$/);
+      else expect(sql).withContext(vendor).not.toContain("SETTINGS");
+      expect(sqlOn(query({ ...asked, groupBy: ["title"], sort: [] }), vendor)).withContext("one table").not.toContain("SETTINGS");
+    }
   });
 });

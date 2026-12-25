@@ -110,7 +110,7 @@ export function dialectFor(connectionType?: string | null): SqlDialect {
  * function, so every vendor spells these differently.
  */
 export function bucketExpr(
-  column: string,
+  column: ColumnRef,
   bucket: TimeBucket,
   dialect: SqlDialect = DEFAULT_DIALECT,
   table?: TableRef | string,
@@ -183,8 +183,8 @@ function sqliteDateNormalize(c: string): string {
  * before it can be read as a datetime. Callers must not branch on the dialect
  * to decide that — they call this and get the right expression either way.
  */
-export function datetimeExpr(column: string, dialect: SqlDialect = DEFAULT_DIALECT): string {
-  const c = quoteIdent(column, dialect);
+export function datetimeExpr(column: ColumnRef, dialect: SqlDialect = DEFAULT_DIALECT): string {
+  const c = quoteColumn(column, dialect);
   return dialect === "sqlite" ? sqliteDateNormalize(c) : c;
 }
 
@@ -197,8 +197,8 @@ export function datetimeExpr(column: string, dialect: SqlDialect = DEFAULT_DIALE
  * on its own, and the ANSI half-open range (`>= d AND < d+1`) covers the time
  * part, so the raw column is right there.
  */
-export function dateExpr(column: string, dialect: SqlDialect = DEFAULT_DIALECT): string {
-  const c = quoteIdent(column, dialect);
+export function dateExpr(column: ColumnRef, dialect: SqlDialect = DEFAULT_DIALECT): string {
+  const c = quoteColumn(column, dialect);
   return dialect === "sqlite" ? `date(${sqliteDateNormalize(c)})` : c;
 }
 
@@ -506,6 +506,12 @@ export function quoteIdent(name: string, dialect: SqlDialect = DEFAULT_DIALECT):
   }
 }
 
+/** A column by its name alone, or with the name its table goes by: where a statement reads several tables. */
+export type ColumnRef = string | { table: string; column: string };
+
+export const quoteColumn = (column: ColumnRef, dialect: SqlDialect = DEFAULT_DIALECT): string =>
+  (typeof column === "string" ? quoteIdent(column, dialect) : `${quoteIdent(column.table, dialect)}.${quoteIdent(column.column, dialect)}`);
+
 /**
  * A column reference for an expression that the SELECT list aliases with the
  * column's own name — a time bucket or a numeric bin (`… AS "opened_date"`).
@@ -522,12 +528,12 @@ export function quoteIdent(name: string, dialect: SqlDialect = DEFAULT_DIALECT):
  * `ORDER BY <alias>` or change nothing (both verified).
  */
 export function aliasSafeColumnRef(
-  column: string,
+  column: ColumnRef,
   table: TableRef | string | undefined,
   dialect: SqlDialect = DEFAULT_DIALECT,
 ): string {
-  const c = quoteIdent(column, dialect);
-  if (dialect !== "clickhouse" || !table) return c;
+  const c = quoteColumn(column, dialect);
+  if (dialect !== "clickhouse" || !table || typeof column !== "string") return c;
   const name = typeof table === "string" ? table : table.name;
   if (!name) return c;
   return `${quoteIdent(name, dialect)}.${c}`;
@@ -602,6 +608,14 @@ export function limitClause(sql: string, rows: number | string, dialect: SqlDial
       return `${sql}\nLIMIT ${n}`;
   }
 }
+
+/**
+ * What a statement with a LEFT JOIN ends with, after its limit.
+ *
+ * Why not ANSI: a row without a partner has NULL in the other table's columns on every database but ClickHouse, which fills in
+ * '' or 0 unless it is told not to. The cubes' SQL ends the same way (`leftJoinSettings` in `CubeSqlDialect.java`).
+ */
+export const leftJoinEnd = (dialect: SqlDialect = DEFAULT_DIALECT): string => (dialect === "clickhouse" ? "\nSETTINGS join_use_nulls = 1" : "");
 
 /** What kind of value a literal holds. Picked by the caller, which knows the
  *  column's type; it is never guessed from the text. */

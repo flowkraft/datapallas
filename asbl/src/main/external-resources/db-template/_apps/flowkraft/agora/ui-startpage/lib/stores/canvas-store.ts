@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { ColumnSchema, QueryResult, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
 import { findTable, refForQuery, tableKey } from "@/lib/explore-data/table-ref";
 import type { ComputedColumn } from "@/lib/explore-data/computed-columns";
+import { withLinkedColumns, type LinkedColumn } from "@/lib/explore-data/linked-columns";
 import type { AggregateCondition, AggregateWhere } from "@/lib/explore-data/aggregations";
 import { dialectFor, type TableRef } from "@/lib/explore-data/sql-dialects";
 import type { DataShape } from "@/lib/explore-data/widget-data";
@@ -122,6 +123,9 @@ export interface VisualQuery {
   // SQL builder resolves a name to its expression everywhere. Absent on every
   // canvas saved before this existed, which therefore generates the SQL it did.
   computed?: ComputedColumn[];
+  /** The columns of linked tables it uses, each with its name here and the way to it (`linked-columns.ts`). Their names stand wherever a
+   *  column's does. */
+  linked?: LinkedColumn[];
   // A filter row may compare its column with another column (`valueColumn`, #10), and may be
   // joined to the row above it by OR (`join: "or"`, #10): such rows make one bracketed OR
   // group, and the groups are AND-ed. Both absent on every canvas saved before them.
@@ -590,12 +594,13 @@ function answerAsTable(name: string, columns: ColumnSchema[]): TableSchema {
   return table;
 }
 
-/** The table a widget asks, as the connection describes it; null for SQL, a script or a cube, and while the tables are not read. */
+/** The table a widget asks, as the connection describes it, with the columns its question takes from linked tables; null for SQL, a script or a cube, and while the tables are not read. */
 export function tableOf(state: Pick<CanvasState, "schema" | "connectionId">, dataSource: DataSource | null | undefined): TableSchema | null {
   const query = visualQueryOf(dataSource);
   if (query?.from) return answerAsTable(query.table, query.from.columns);
   const tables = state.schema?.connectionId === state.connectionId ? state.schema.info : null;
-  return (tables && query?.table && query.kind !== "cube" && findTable(tables, refForQuery(query))) || null;
+  const table = tables && query?.table && query.kind !== "cube" && findTable(tables, refForQuery(query));
+  return table ? withLinkedColumns(table, query.linked, tables) : null;
 }
 /** The same for what the widget asks, by clicks or not. */
 const tableAsked = (state: CanvasState, widget: Widget): TableSchema | null => tableOf(state, { mode: "visual", visualQuery: questionOf(widget) });

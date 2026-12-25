@@ -48,9 +48,12 @@ import {
   dialectFor,
   likeFilter,
   limitClause,
+  leftJoinEnd,
   medianExpr,
+  quoteColumn,
   quoteIdent,
   sqlLiteral,
+  type ColumnRef,
   type SqlDialect,
   type SqlLiteralKind,
   type TableRef,
@@ -58,6 +61,7 @@ import {
 import { comparesColumns, listedValues, valueBoxIsEmpty } from "./filter-operators";
 import { isDayParam, nextDayRef } from "./date-parameters";
 import { isRelativeDateOp, relativeDayRange, todayIso } from "./relative-dates";
+import { joinsOf, NO_JOINS, type Joins } from "./linked-columns";
 import { rowsFrom } from "./sql-text";
 import { refForQuery } from "./table-ref";
 import { computedColumnsOf, isFormulaColumn, isNumberOperand, isTextComputedColumn, sameDateAs, type ComputedColumn } from "./computed-columns";
@@ -314,7 +318,7 @@ export function decimalLiteral(value: number): string {
  * correctly because FLOOR rounds towards minus infinity.
  */
 export function numericBinExpr(
-  column: string,
+  column: ColumnRef,
   width: number,
   dialect: SqlDialect,
   table?: TableRef | string,
@@ -375,7 +379,17 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
   // (rb-cube-renderer) drives its own SQL via /api/cubes/{id}/sql.
   if (query.kind === "cube") return "";
   if (!query.table) return "";
+  const linked = query.linked ?? [];
+  if (linked.length === 0) return writeSql(query, options, NO_JOINS);
+  // Joined is what the text really says: not a linked column whose condition is still half typed, or that nothing uses any more.
+  const said = new Set<string>();
+  writeSql(query, options, { ...NO_JOINS, at: (column) => { said.add(column); return column; } });
+  const used = linked.filter((one) => said.has(one.name));
+  return writeSql(query, options, used.length > 0 ? joinsOf(query.table, used) : NO_JOINS);
+}
 
+function writeSql(query: VisualQuery, options: BuildSqlOptions, joins: Joins): string {
+  const { at } = joins;
   const dialect: SqlDialect = dialectFor(options.connectionType);
   const hasAgg = query.summarize.length > 0;
   const timeBuckets = query.groupByBuckets ?? {};
@@ -404,10 +418,11 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
 
   /** How a column name becomes SQL. The name of a computed column stands for its
    *  arithmetic, so Filter, Summarize, Sort and GROUP BY write the expression;
-   *  every other name is the quoted column it has always been. */
+   *  every other name is the quoted column it has always been, with its table
+   *  before it when there are several. */
   const refFor = (column: string): string => {
     const one = computed.get(column);
-    return one ? computedExpr(one, dialect, columnKinds, today) : quote(column);
+    return one ? computedExpr(one, dialect, columnKinds, today, at) : quoteColumn(at(column), dialect);
   };
 
   /** The kind of literal a value compared against this column must take. A
@@ -446,13 +461,13 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
   // SQLite-JDBC mapping for java.time.LocalDateTime. Non-temporal columns are
   // never wrapped: decoding an integer id as an epoch would be nonsense.
   const filterLhs = (column: string): string =>
-    isTemporal(column) ? dateExpr(behind(column), dialect) : refFor(column);
+    isTemporal(column) ? dateExpr(at(behind(column)), dialect) : refFor(column);
 
   const bucketedSelectExpr = (col: string): string | null => {
     const t = timeBuckets[col];
-    if (t) return bucketExpr(behind(col), t, dialect, tableRef);
+    if (t) return bucketExpr(at(behind(col)), t, dialect, tableRef);
     const n = numericBuckets[col];
-    if (n) return numericBinExpr(col, n.width, dialect, tableRef);
+    if (n) return numericBinExpr(at(col), n.width, dialect, tableRef);
     return null;
   };
 
@@ -657,12 +672,16 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
   // qualified by the table's name alone, not by `schema.table`: DuckDB cannot parse
   // `"schema"."table".*`, and the bare name finds the FROM's table on all nine.
   // Some of the columns only, or some under a name of their own: they are written out one by one.
-  const listed = !hasAgg && !distinctOnly && query.columns ? query.columns : [];
-  for (const col of listed) selectParts.push(named(quote(col), col));
+  // Next to a linked table they always are, each with its name: "orders".* would bring the same ones, but ClickHouse calls them
+  // "orders.status" where the other table has a status too.
+  const rowsAsked = !hasAgg && !distinctOnly;
+  const ownColumns = joins === NO_JOINS || !columnKinds ? undefined : [...columnKinds.keys()].filter((c) => !query.linked!.some((one) => one.name === c));
+  const listed = (rowsAsked && (query.columns ?? ownColumns)) || [];
+  for (const col of listed) selectParts.push(named(quoteColumn(at(col), dialect), col));
   if (!hasAgg && !distinctOnly && computedColumns.length > 0) {
     if (listed.length === 0) selectParts.push(`${quoteIdent(tableRef.name, dialect)}.*`);
     for (const one of computedColumns) {
-      selectParts.push(`${computedExpr(one, dialect, columnKinds, today)} AS ${quote(one.name)}`);
+      selectParts.push(`${refFor(one.name)} AS ${quote(one.name)}`);
     }
   }
 
@@ -715,7 +734,7 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
   // DISTINCT stands right after SELECT, which is also where SQL Server's TOP
   // goes - `limitClause` writes it after the DISTINCT, never before it.
   let sql = `SELECT ${distinctOnly ? "DISTINCT " : ""}${select}`
-    + `\nFROM ${rows.from}`;
+    + `\nFROM ${rows.from}${joins.lines(dialect)}`;
 
   // WHERE, the query's own filters.
   let hasWhere = false;
@@ -840,6 +859,7 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
   } else {
     sql = limitClause(sql, rowLimitOf(query, options.drawsRows), dialect);
   }
+  if (joins !== NO_JOINS) sql += leftJoinEnd(dialect);
 
   // [SQL-TRACE] diagnostic — leave commented; uncomment to debug what
   // SQL the visual-query builder emits (table / groupBy / summarize / hasAgg).
@@ -1187,18 +1207,19 @@ function computedExpr(
   dialect: SqlDialect,
   columnKinds: ReadonlyMap<string, SqlLiteralKind> | undefined,
   today: string,
+  at: (column: string) => ColumnRef,
 ): string {
   // A date under a second name is that column as it is.
   const date = sameDateAs(one, columnKinds);
-  if (date !== null) return quoteIdent(date, dialect);
+  if (date !== null) return quoteColumn(at(date), dialect);
   // A formula (#8) is read again here and written out by `formula.ts`; `computedColumnsOf`
   // has already left out every formula that does not read, so this one does.
   if (isFormulaColumn(one)) {
     const read = parseFormula(one.formula!, columnKinds);
-    if (read.ok) return formulaSql(read.node, { dialect, today });
+    if (read.ok) return formulaSql(read.node, { dialect, today, at });
   }
   const operand = (text: string): string =>
-    isNumberOperand(text) ? decimalLiteral(Number(text)) : quoteIdent(text, dialect);
+    isNumberOperand(text) ? decimalLiteral(Number(text)) : quoteColumn(at(text), dialect);
   const l = operand(one.left);
   const r = operand(one.right);
   if (one.operator === "/") return decimalDivision(l, r, dialect);

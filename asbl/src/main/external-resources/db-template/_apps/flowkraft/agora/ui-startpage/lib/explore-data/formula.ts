@@ -27,9 +27,10 @@ import {
   dateExpr,
   daysBetweenExpr,
   decimalDivision,
-  quoteIdent,
+  quoteColumn,
   sqlLiteral,
   textExpr,
+  type ColumnRef,
   type SqlDialect,
   type SqlLiteralKind,
 } from "./sql-dialects";
@@ -350,6 +351,8 @@ export interface FormulaSqlContext {
   dialect: SqlDialect;
   /** The data's today, `yyyy-mm-dd`, which TODAY() is (`useDataToday`). */
   today: string;
+  /** Where a column of the question stands: with its table before it when there are several. */
+  at: (column: string) => ColumnRef;
 }
 
 /** The SQL of a read formula. Every part of it is in brackets, so it can stand in a SELECT, a WHERE or a SUM unchanged. */
@@ -361,10 +364,10 @@ export function formulaSql(node: FormulaNode, ctx: FormulaSqlContext): string {
     case "text": return sqlLiteral(node.value, "string", d);
     // A date column is read through `dateExpr`, so SQLite's epoch milliseconds are a date too.
     case "column":
-      if (node.type === "date") return dateExpr(node.name, d);
+      if (node.type === "date") return dateExpr(ctx.at(node.name), d);
       // A Boolean column is a condition, written as one: four of the nine have no boolean type.
-      if (node.type === "boolean") return `(${quoteIdent(node.name, d)} = ${sqlLiteral(true, "boolean", d)})`;
-      return quoteIdent(node.name, d);
+      if (node.type === "boolean") return `(${quoteColumn(ctx.at(node.name), d)} = ${sqlLiteral(true, "boolean", d)})`;
+      return quoteColumn(ctx.at(node.name), d);
     case "neg": return `(-${sql(node.arg)})`;
     case "not": return `(NOT ${sql(node.arg)})`;
     case "binary": {

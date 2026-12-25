@@ -1,7 +1,9 @@
 // The links between tables, as the Canvas finds them by itself (`lib/explore-data/linked-tables.ts`): the right ones, all of them on the
 // three sample databases, and no wrong one. A wrong link puts somebody else's name beside an order; a link to a table that has the value
 // twice counts the order twice.
-import { linksOf, nameOfLink, waysFrom, type LinkRules, type ToldLink } from "@/lib/explore-data/linked-tables";
+import { nameOfLink } from "@/lib/explore-data/link-names";
+import { linkedColumn, withLinkedColumns, type LinkedColumn } from "@/lib/explore-data/linked-columns";
+import { linksOf, waysFrom, type LinkRules, type ToldLink } from "@/lib/explore-data/linked-tables";
 import { hasValueTwice, valueTwiceSql } from "@/lib/explore-data/smart-defaults/probes";
 import { keysAreUnique } from "@/lib/explore-data/sql-dialects";
 import type { ForeignKeySchema, SchemaInfo } from "@/lib/explore-data/types";
@@ -312,5 +314,47 @@ describe("LINKED TABLES — has a column a value twice?", () => {
       expect(await hasValueTwice("twice-4", "lines", ["order_id"])).toBeFalse();
       expect(asked.length).toBe(1);
     });
+  });
+});
+
+describe("LINKED TABLES — what a column of one is called in a question", () => {
+  const called = (short: string, column: string, taken: string[] = []) => linkedColumn([], short, column, taken).name;
+  it("by its way and its own name, written as the database writes its names", () => {
+    expect([called("customer", "country"), called("customer", "Country"), called("customer", "COUNTRY"), called("ship_country", "shortName"), called("customer", "Zip Code")])
+      .toEqual(["customer_country", "CustomerCountry", "CUSTOMER_COUNTRY", "shipCountryShortName", "Customer Zip Code"]);
+  });
+  it("without saying a word twice", () => {
+    expect([called("customer", "customer_name"), called("owner_employee", "employee_id"), called("order", "order_date"), called("shipper", "CompanyName")])
+      .toEqual(["customer_name", "owner_employee_id", "order_date", "ShipperCompanyName"]);
+  });
+  it("never as something else is called already, whatever its capitals", () => {
+    expect(called("customer", "customer_id", ["order_id", "customer_id"])).toBe("customer_customer_id");
+    expect(called("customer", "country", ["Customer_Country"])).toBe("customer_country_2");
+    expect(called("customer", "customer_id", ["customer_id", "customer_customer_id"])).toBe("customer_customer_id_2");
+  });
+});
+
+describe("LINKED TABLES — the table as a question sees it", () => {
+  const orders = tableNamed(DASH_DEMO, "orders"), ways = waysFrom(orders, DASH_DEMO, KEYS), way = (title: string) => ways.find((w) => w.title === title)!;
+  const take = (title: string, column: string): LinkedColumn => linkedColumn(way(title).links, way(title).name, column, orders.columns.map((c) => c.columnName));
+  it("its own columns, then the linked ones, each with the type it has at home and whose it is", () => {
+    // Never empty at home, and still empty for an order without a customer.
+    const always = { ...DASH_DEMO, tables: DASH_DEMO.tables.map((t) => (t === orders ? t : { ...t, columns: t.columns.map((c) => ({ ...c, isNullable: false })) })) };
+    const seen = withLinkedColumns(orders, [take("Customer", "country_code"), take("Customer › City", "latitude")], always).columns;
+    expect(seen.slice(0, orders.columns.length)).toEqual(orders.columns);
+    expect(seen.slice(orders.columns.length).map((c) => [c.columnName, c.typeName, c.isNullable, c.linked])).toEqual([
+      ["customer_country_code", "VARCHAR", true, { title: "Customer", column: "country_code" }],
+      ["customer_city_latitude", "DECIMAL", true, { title: "Customer › City", column: "latitude" }],
+    ]);
+  });
+  it("one that is gone from the database is no column any more", () => {
+    const gone = [{ ...take("Customer", "country_code"), column: "land" }, { ...take("Customer", "country_code"), way: [{ ...way("Customer").links[0], table: "clients" }] }];
+    expect(withLinkedColumns(orders, gone, DASH_DEMO).columns).toEqual(orders.columns);
+  });
+  it("the same one each time, and the table itself when there is none", () => {
+    const linked = [take("Customer", "country_code")];
+    expect(withLinkedColumns(orders, linked, DASH_DEMO)).toBe(withLinkedColumns(orders, linked, DASH_DEMO));
+    expect(withLinkedColumns(orders, [], DASH_DEMO)).toBe(orders);
+    expect(withLinkedColumns(tableNamed(DASH_DEMO, "invoices"), linked, DASH_DEMO).tableName).withContext("another table with the same columns linked").toBe("invoices");
   });
 });

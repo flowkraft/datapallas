@@ -48,6 +48,8 @@ export interface ColumnSchema {
   /** What the values of a column say it is (`hintOf`): a `contact` column that holds e-mail addresses.
    *  `isEmail`, `isURL`, `isState` and the others ask it before the name. */
   semanticHint?: SemanticHint;
+  /** A column of a linked table in a question (`linked-columns.ts`): whose it is, "Customer", and what it is called there. */
+  linked?: { title: string; column: string };
 }
 
 export type SemanticHint =

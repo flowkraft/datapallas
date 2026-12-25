@@ -13,7 +13,7 @@
 //
 // Pure: no React, no store, no request. How a linked column is written in SQL is in `linked-columns.ts`.
 import type { ColumnSchema, SchemaInfo, TableSchema } from "./types";
-import { nameForReader } from "./column-titles";
+import { BARE, endsWith, isSame, shortNames, singular, stemOf, TABLE_KINDS, tableWords, titleOfWay } from "./link-names";
 import type { Link } from "./linked-columns";
 import { wordsOf } from "./number-format";
 import { normalizeType } from "./smart-defaults/classification";
@@ -45,38 +45,6 @@ export interface Way {
   /** The whole way in words: "Customer › City". */
   title: string;
   mustAsk: boolean;
-}
-
-/* ---- words ---- */
-
-const ID_WORDS = new Set(["id", "key", "code", "no", "nr", "num", "number", "uuid", "guid", "sk"]);
-/** Words that say nothing alone: the `code` of a product is not the `code` of a currency. */
-const BARE = new Set([...ID_WORDS, "name", "title", "label", "type", "status", "value", "date", "day", "month", "quarter", "year", "time", "line", "position", "seq"]);
-/** What a warehouse writes in front of a table's name. */
-const TABLE_KINDS = new Set(["dim", "fact", "fct", "tbl", "vw", "stg", "t", "v"]);
-
-/** "cities" is "city": what one row of a table is called. */
-function singular(word: string): string {
-  if (/[^aeiou]ies$/.test(word)) return `${word.slice(0, -3)}y`;
-  if (/(ss|x|ch|sh|[^aeo]us)es$/.test(word)) return word.slice(0, -2);
-  return /[^sui]s$/.test(word) ? word.slice(0, -1) : word;
-}
-
-const isSame = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((word, i) => word === b[i]);
-const endsWith = (words: readonly string[], tail: readonly string[]) => words.length >= tail.length && isSame(words.slice(words.length - tail.length), tail);
-
-const tableWords = (table: string): string[] => {
-  const words = wordsOf(table);
-  const own = words.length > 1 && TABLE_KINDS.has(words[0]) ? words.slice(1) : words;
-  return [...own.slice(0, -1), singular(own[own.length - 1] ?? "")];
-};
-
-/** What a key stands for: `customer` for `customer_id`, also where the database wrote it in one word. Nothing for a column that is no key. */
-function stemOf(words: readonly string[]): string[] | null {
-  const last = words[words.length - 1];
-  if (words.length > 1) return ID_WORDS.has(last) ? [...words.slice(0, -2), singular(words[words.length - 2])] : null;
-  const [, stem] = /^(.{3,})(?:id|key|code)$/.exec(last ?? "") ?? [];
-  return stem ? [singular(stem)] : null;
 }
 
 /** How well the name of a table fits what a key stands for: the words it has more, 0 for the very same. -1: it does not. */
@@ -184,25 +152,12 @@ export function linksOf(table: TableSchema, schema: SchemaInfo, rules: LinkRules
   return [...known, ...named].sort((a, b) => place(a) - place(b));
 }
 
-/* ---- what a link is called ---- */
-
-/** What a link is called: `customer` for `customer_id`, `owner_employee` for the owner of a deal, `shipper` for `ShipVia`. */
-export function nameOfLink({ from, table }: Link): string {
-  const whole = tableWords(table), one = whole[whole.length - 1];
-  if (from.length > 1) return whole.join("_");
-  const all = wordsOf(from[0]), said = all[0] === "fk" ? all.slice(1) : all;
-  const isKey = said.length > 1 && (ID_WORDS.has(said[said.length - 1]) || said[said.length - 1] === "fk");
-  const role = isKey ? said.slice(0, -1) : (said.length === 1 && stemOf(said)) || said;
-  const isShort = role[0] !== undefined && role[0].length > 2 && one.startsWith(role[0]) && (role.length === 1 || (!isKey && role[0] !== one));
-  return isShort || role.length === 0 || (role.length === 1 && BARE.has(role[0])) ? one : role.join("_");
-}
-
 /** The tables a table is linked with, near ones first, each with the way to it. No way passes the same table twice, or it would never end;
  *  only from a row to another of the same table it goes once, as from an employee to the manager. */
 export function waysFrom(table: TableSchema, schema: SchemaInfo, rules: LinkRules, most = 3): Way[] {
   const known = new Map<TableSchema, FoundLink[]>();
   const linksFrom = (t: TableSchema) => { if (!known.has(t)) known.set(t, linksOf(t, schema, rules)); return known.get(t)!; };
-  const ways: Way[] = [], taken = new Set<string>();
+  const ways: Omit<Way, "name">[] = [];
   let ends: { links: Link[]; passed: TableSchema[]; mustAsk: boolean }[] = [{ links: [], passed: [table], mustAsk: false }];
   for (let far = 0; far < most && ends.length > 0; far++) {
     ends = ends.flatMap(({ links, passed, mustAsk }) => {
@@ -210,14 +165,8 @@ export function waysFrom(table: TableSchema, schema: SchemaInfo, rules: LinkRule
       return linksFrom(last).filter((l) => (l.table === last ? !isBack : !passed.includes(l.table)))
         .map((l) => ({ links: [...links, l.link], passed: [...passed, l.table], mustAsk: mustAsk || l.mustAsk }));
     });
-    for (const { links, passed, mustAsk } of ends) {
-      const names = links.map(nameOfLink);
-      let name = names[names.length - 1];
-      for (let i = names.length - 2; taken.has(name) && i >= 0; i--) name = `${names[i]}_${name}`;
-      for (let n = 2, plain = name; taken.has(name); n++) name = `${plain}_${n}`;
-      taken.add(name);
-      ways.push({ links, table: passed[passed.length - 1], name, title: names.map(nameForReader).join(" › "), mustAsk });
-    }
+    ways.push(...ends.map(({ links, passed, mustAsk }) => ({ links, table: passed[passed.length - 1], title: titleOfWay(links), mustAsk })));
   }
-  return ways;
+  const names = shortNames(ways.map((w) => w.links));
+  return ways.map((w, i) => ({ ...w, name: names[i] }));
 }
