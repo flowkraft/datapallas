@@ -7,10 +7,11 @@
 import * as fs from "fs";
 import * as path from "path";
 
+import { DATA_TYPES } from "@/lib/explore-data/smart-defaults";
 import { pageExtensionsOf } from "@/lib/page-extensions";
 import {
-  WIDGET_STATES, SETTINGS_CHAIN, stateById, controlDifferences, dataSourceOf, sameControl, settingDifferences, wordDifferences,
-  type ContractControl, type SeenControl, type WidgetSettings, type WidgetState,
+  DATA_TABS, WIDGET_STATES, SETTINGS_CHAIN, stateById, controlDifferences, dataSourceOf, sameControl, settingDifferences, wordDifferences,
+  type ContractControl, type PanelContract, type SeenControl, type WidgetSettings, type WidgetState,
 } from "@/lib/explore-data/widget-contracts";
 
 const UI = path.resolve(
@@ -58,7 +59,7 @@ const IDS = idsInTheSources();
 const written = (id: string) => IDS.some((s) => s === id || (s.endsWith("*") && s !== "*" && id.startsWith(s.slice(0, -1))));
 
 /** What is wrong with a contract as a text. Empty: nothing. */
-function faultsOf(state: WidgetState): string[] {
+function faultsOf(state: PanelContract & Partial<WidgetState>): string[] {
   const out: string[] = [];
   const said = (what: string, text: string) => { if (text.trim().length < 10) out.push(`${what} has no reason`); };
   const controls = [...state.visible, ...state.moreOptions];
@@ -69,7 +70,7 @@ function faultsOf(state: WidgetState): string[] {
     if (!c.missingToday && !written(c.id)) out.push(`no control is called ${c.id}`);
     if (c.missingToday && written(c.id)) out.push(`${c.id} is there now, it is not missing any more`);
   }
-  for (const l of state.leftOut) said(`"${l.what}", left out,`, l.why);
+  for (const l of state.leftOut ?? []) said(`"${l.what}", left out,`, l.why);
   if (state.traps.length < 1 || state.traps.length > 2) out.push(`${state.traps.length} traps, not one or two`);
   for (const t of state.traps) {
     said(`the trap "${t.what}"`, t.why);
@@ -77,7 +78,7 @@ function faultsOf(state: WidgetState): string[] {
     if (t.control && !written(t.control)) out.push(`the trap "${t.what}" waits for ${t.control}, which no control is called`);
     if (t.control && controls.some((c) => sameControl(c.id, t.control!))) out.push(`${t.control} is a trap and in the panel`);
   }
-  if (!state.shows.trim()) out.push("it does not say what the widget shows");
+  if (state.shows !== undefined && !state.shows.trim()) out.push("it does not say what the widget shows");
   return out;
 }
 
@@ -94,6 +95,17 @@ describe("CONTRACTS — each says what a person finds in the panel, and why", ()
       expect(faultsOf(state)).toEqual([]);
     });
   }
+
+  for (const [id, tab] of Object.entries(DATA_TABS)) {
+    it(`${stateById(id).name}, its Data tab: every control exists and has its reason`, () => {
+      expect(faultsOf(tab)).toEqual([]);
+    });
+  }
+
+  it("each kind of widget that is asked by clicks has a list for its Data tab, a record that of a table", () => {
+    const asked = DATA_TYPES.filter((type) => type !== "detail");
+    expect(Object.keys(DATA_TABS).map((id): string => stateById(id).widget).sort()).toEqual([...asked, "slicer"].sort());
+  });
 
   it("no two states share an id or a name", () => {
     expect(new Set(WIDGET_STATES.map((s) => s.id)).size).toBe(WIDGET_STATES.length);

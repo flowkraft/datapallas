@@ -87,8 +87,9 @@
         wrap.appendChild(note);
       }
 
+      // The names may take a good part of a narrow tile, not so much that the values break in the middle of a word.
       const dl = document.createElement("dl");
-      dl.style.cssText = "display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:12px;margin:0;";
+      dl.style.cssText = "display:grid;grid-template-columns:fit-content(55%) 1fr;gap:6px 14px;font-size:12px;margin:0;";
 
       const formats = options.columnFormats ?? {};
       const titles = options.columnTitles ?? {};

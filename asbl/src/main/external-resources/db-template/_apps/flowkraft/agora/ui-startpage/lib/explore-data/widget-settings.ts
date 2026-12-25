@@ -420,10 +420,10 @@ export function columnsWithTotal(config: Settings, facts: WidgetFacts): string[]
   });
 }
 
-/** A number that only names the row is nothing to read on a record; a code is, as the code of a country. */
+/** A number that only names the row is nothing to read on a record, unless it was asked for by name; a code is, as the code of a country. */
 const settleDetail: Settle = (config, facts) => {
   if (Array.isArray(personsOwn(config, "hiddenColumns"))) return;
-  const ids = namesOf(facts.columns).filter((n) => isIdColumn(n) && !/(^|_)code$/i.test(n));
+  const ids = facts.isColumnsNamed ? [] : namesOf(facts.columns).filter((n) => isIdColumn(n) && !/(^|_)code$/i.test(n));
   write(config, "hiddenColumns", ids.length > 0 ? ids : undefined, true);
 };
 

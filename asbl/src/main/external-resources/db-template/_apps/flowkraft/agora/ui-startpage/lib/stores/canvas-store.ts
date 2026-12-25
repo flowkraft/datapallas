@@ -892,11 +892,9 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
   updateLayout: (layouts) => {
     set({
       widgets: get().widgets.map((w) => {
-        const layout = layouts.find((l) => l.i === w.id);
-        if (layout) {
-          return { ...w, gridPosition: { x: layout.x, y: layout.y, w: layout.w, h: layout.h } };
-        }
-        return w;
+        const layout = layouts.find((l) => l.i === w.id), now = w.gridPosition;
+        if (!layout || (layout.x === now.x && layout.y === now.y && layout.w === now.w && layout.h === now.h)) return w;
+        return { ...w, gridPosition: { x: layout.x, y: layout.y, w: layout.w, h: layout.h } };
       }),
     });
   },

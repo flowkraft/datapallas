@@ -28,7 +28,7 @@ export const asked = (table: TableSchema, query: Partial<VisualQuery>, result: Q
   factsAbout(visual(table, query), result, table);
 
 /** The answer of a query in SQL, of which only the rows are known. */
-export const bySql = (result: QueryResult): WidgetFacts => factsAbout({ mode: "sql", generatedSql: "SELECT 1" }, result, null);
+export const bySql = (result: QueryResult): WidgetFacts => factsAbout({ mode: "sql", generatedSql: "SELECT * FROM answers" }, result, null);
 
 /** The types the panel leaves enabled for this data, in its own order. */
 export const fitting = (f: WidgetFacts): WidgetType[] => DATA_TYPES.filter((type) => whatItLacks(type, f) === null);

@@ -53,7 +53,7 @@ export function DataStep({ schema, cubes = [], source, onPickTable, onPickCube, 
   type Item = (typeof tableItems)[number] | (typeof cubeItems)[number];
   const isNow = (item: Item) => source?.kind === item.kind && source.key === item.key;
   const now = [...tableItems, ...cubeItems].find(isNow);
-  const what = cubeItems.length > 0 ? "table or cube" : "table";
+  const what = cubeItems.length > 0 ? "Table or cube" : "Table";
 
   const pick = (item: Item) => { setOpen(false); if (isNow(item)) return; if (item.kind === "table") onPickTable(item.table); else onPickCube!(item.key); };
   const row = (item: Item) => (
@@ -84,11 +84,11 @@ export function DataStep({ schema, cubes = [], source, onPickTable, onPickCube, 
     <div className="space-y-2">
       <Popover open={isOpen} onOpenChange={(is) => open(is)}>
         <PopoverTrigger asChild>
-          <button id="btnPickTableOrCube" type="button" role="combobox" aria-expanded={isOpen} title={`Change the ${what}`}
+          <button id="btnPickTableOrCube" type="button" role="combobox" aria-label={what} aria-expanded={isOpen} title={`Change the ${what.toLowerCase()}`}
             className="flex w-full items-center gap-2 rounded-md border border-base-300 bg-base-100 px-2 py-1.5 text-left text-sm text-base-content hover:bg-base-200/50 focus-visible:outline-2 focus-visible:outline-primary/60">
             <SourceIcon kind={source?.kind ?? "table"} />
             <span className={`min-w-0 flex-1 truncate ${source ? "" : "text-base-content/60"}`} title={now?.key}>
-              {source?.kind === "own" ? source.label : now?.name ?? (source ? source.key : `Pick a ${what}`)}
+              {source?.kind === "own" ? source.label : now?.name ?? (source ? source.key : `Pick a ${what.toLowerCase()}`)}
             </span>
             {now?.kind === "table" && <span className="shrink-0 text-[11px] text-base-content/60">{many(now.table.columns.length, "column")}</span>}
             {/* Heroicon: chevron-up-down */}

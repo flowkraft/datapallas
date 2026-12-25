@@ -52,7 +52,16 @@ export interface Trap {
   widgetNeverSays?: string;
 }
 
-export interface WidgetState {
+/** What one part of the panel shows: the settings under Display, or the question under Data (`data-tab.ts`). */
+export interface PanelContract {
+  /** What a person sees at once, in this order, the most often changed first. */
+  visible: ContractControl[];
+  /** What waits under "More options", in this order. Short too. */
+  moreOptions: ContractControl[];
+  traps: Trap[];
+}
+
+export interface WidgetState extends PanelContract {
   /** Stable, for an address: `bar-one-category-one-number`. */
   id: string;
   /** The state's one plain name: the same on the page, in the spec's step and in a report. */
@@ -77,12 +86,7 @@ export interface WidgetState {
   answer?: "slow" | "failed" | "empty";
   /** Nothing comes from outside: a map has no streets. Made up too. */
   noInternet?: true;
-  /** What a person sees at once, in this order, the most often changed first. */
-  visible: ContractControl[];
-  /** What waits under "More options", in this order. Short too. */
-  moreOptions: ContractControl[];
   leftOut: LeftOut[];
-  traps: Trap[];
 }
 
 /** The connection every state asks: the DuckDB sample that ships with DataPallas. */

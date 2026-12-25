@@ -5,21 +5,29 @@
 //
 // The states and the checks are not here. They are the contracts of the Canvas' panel (`lib/explore-data/widget-contracts/` of the
 // Agora), the same ones its page of all states shows: what the owner looks at there is what is checked here.
+//
+// In every state it is looked at WHICH settings are there. Each setting is USED once for its kind of widget (`usesOf`), where it means
+// something, and then the widget itself has to look different: a setting that moves nothing but the panel is a fault.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import { expect, type Locator, type Page } from '@playwright/test';
 import {
-  controlDifferences, controlsOnScreen, dataSourceOf, MORE_OPTIONS, sameControl, SETTINGS_AREA, settingDifferences, wordDifferences, wordsOf,
-  type ContractControl, type WidgetSettings, type WidgetState,
+  controlDifferences, controlsOnScreen, DATA_TABS, dataSourceOf, MORE_OPTIONS, QUESTION_AREA, sameControl, SETTINGS_AREA, settingDifferences, WIDGET_STATES,
+  wordDifferences, wordsOf, type ContractControl, type PanelContract, type WidgetSettings, type WidgetState,
 } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/widget-contracts';
 import {
   addAggregation,
+  addComputedColumn,
   addCubeToCanvas,
+  addFormula,
   addGroupBy,
   addSlicer,
   addTableToCanvas,
   addUIElement,
+  addVisualFilter,
+  addVisualSort,
   addWidgetFromQuery,
+  openDataTab,
   openDisplayTab,
   getLastWidgetId,
   openMoreOptions,
@@ -30,7 +38,7 @@ import {
   waitForAnswer,
   type WidgetType,
 } from './explore-data-test-helper';
-import { setChartAxes, setChartType, setGaugeConfig, setProgressGoal } from './widget-settings-helper';
+import { setChartAxes, setChartType, setDashboardSettings, setGaugeConfig, setProgressGoal, setValueFormat } from './widget-settings-helper';
 
 // ── The way to a state ──────────────────────────────────────────────────────
 
@@ -44,6 +52,7 @@ export const isRefused = (state: WidgetState): boolean => !!state.answer || WAS_
 export async function goTo(page: Page, state: WidgetState): Promise<string> {
   const { question } = state;
   if (WAS_SAVED_BEFORE.includes(state.id)) return openAsSavedBefore(page, state);
+  await sayTheCurrency(page, state.dashboard?.currency ?? '');
   if (state.noInternet) await page.route(STREET_MAP, (route) => route.abort());
   await (OWN_WAY[state.id] ?? ask)(page, state);
   const id = await getLastWidgetId(page);
@@ -55,6 +64,12 @@ export async function goTo(page: Page, state: WidgetState): Promise<string> {
   await showSettings(page, id, state.column);
   if (state.answer && state.answer !== 'slow') await openTheNextDay(page, state, id);
   return id;
+}
+
+/** Says in the gear what the money of the whole dashboard is in, where the state is one of a dashboard that says so. */
+async function sayTheCurrency(page: Page, currency: string): Promise<void> {
+  const { dashboardSettings } = await savedCanvas(page);
+  if ((dashboardSettings?.currency ?? '') !== currency) await setDashboardSettings(page, { currency });
 }
 
 /** Puts the widget on the canvas and asks its question. */
@@ -127,13 +142,17 @@ const OWN_WAY: Record<string, Steps> = {
   },
   // Asked for the first time, and nobody answers.
   'any-slow-answer': async (page, { question }) => {
+    const { table } = question as { table: string };
     await page.route(ITS_QUERY, () => undefined);
-    await addTableToCanvas(page, (question as { table: string }).table);
+    await page.locator(`[id="btnTable-${table}"]`).click();
+    await page.locator(`[id="btnConfirmAdd-${table}"]`).click();
+    await page.locator('#visualizeAsSection').waitFor({ state: 'visible', timeout: 45_000 });
   },
 };
 
 /** What a person sets in a state, where it is not what the Canvas picks by itself. */
 const THEN: Record<string, (page: Page, widgetId: string) => Promise<void>> = {
+  'value-currency-of-its-own': (page) => setValueFormat(page, { currency: 'GBP' }),
   'gauge-colored-ranges': (page) => setGaugeConfig(page, { bands: [0.5, 0.8] }),
   'gauge-above-the-maximum': (page) => setGaugeConfig(page, { max: 20000 }),
   'progress-toward-a-goal': (page) => setProgressGoal(page, 5000000),
@@ -271,13 +290,16 @@ async function takeAway(page: Page, widgetId: string): Promise<void> {
 
 // ── What is looked at ───────────────────────────────────────────────────────
 
-/** The widget as the canvas is saved. */
-async function saved(page: Page, widgetId: string): Promise<WidgetSettings | undefined> {
-  return page.evaluate(async (id) => {
+/** The canvas as it is saved. */
+async function savedCanvas(page: Page): Promise<{ widgets?: (WidgetSettings & { id: string })[]; dashboardSettings?: { currency?: string } }> {
+  return page.evaluate(async () => {
     const canvas = await (await fetch(`/api/dp/canvases/${location.pathname.split('/').pop()}`)).json();
-    return JSON.parse(canvas.state || '{}').widgets?.find((w: { id: string }) => w.id === id);
-  }, widgetId);
+    return JSON.parse(canvas.state || '{}');
+  });
 }
+
+const saved = async (page: Page, widgetId: string): Promise<WidgetSettings | undefined> =>
+  (await savedCanvas(page)).widgets?.find((w) => w.id === widgetId);
 
 /** Waits until the canvas is saved with everything that was set. */
 async function whenSaved(page: Page, widgetId: string): Promise<void> {
@@ -285,9 +307,9 @@ async function whenSaved(page: Page, widgetId: string): Promise<void> {
   await expect.poll(async () => (await saved(page, widgetId))?.dataSource ?? null, { timeout: 15_000 }).not.toBeNull();
 }
 
-/** The panel against the contract: what is there, in which order, what is missing, what is too much, which trap is open. */
-async function panelDifferences(page: Page, state: WidgetState): Promise<string[]> {
-  return controlDifferences(state, await page.evaluate(controlsOnScreen, [SETTINGS_AREA, MORE_OPTIONS] as [string, string]));
+/** A part of the panel against its contract: what is there, in which order, what is missing, what is too much, which trap is open. */
+async function panelDifferences(page: Page, contract: PanelContract, area = SETTINGS_AREA): Promise<string[]> {
+  return controlDifferences(contract, await page.evaluate(controlsOnScreen, [area, MORE_OPTIONS] as [string, string]));
 }
 
 /** Everything that differs from the contract: the panel, the words on the widget, its settings. None: just right. */
@@ -301,49 +323,184 @@ export async function differences(page: Page, state: WidgetState, widgetId: stri
 }
 
 /** Waits until nothing differs any more: an answer may be on its way, and the canvas is saved a moment after the last click. Gives what is left. */
-export async function whatIsNotRight(page: Page, state: WidgetState, widgetId: string, patience = 12_000): Promise<string[]> {
+export const whatIsNotRight = (page: Page, state: WidgetState, widgetId: string, patience = 12_000): Promise<string[]> =>
+  untilNone(page, patience, () => differences(page, state, widgetId));
+
+async function untilNone(page: Page, patience: number, read: () => Promise<string[]>): Promise<string[]> {
   const end = Date.now() + patience;
-  let left = await differences(page, state, widgetId);
+  let left = await read();
   while (left.length > 0 && Date.now() < end) {
     await page.waitForTimeout(500);
-    left = await differences(page, state, widgetId);
+    left = await read();
   }
   return left;
 }
 
-// ── Every setting, tried once ───────────────────────────────────────────────
-
-/** Uses a setting the way a person does. Gives what is wrong with that: nothing happened, the widget broke, one Undo did not bring it back. */
-export async function tryOnce(page: Page, state: WidgetState, widgetId: string, control: ContractControl): Promise<string[]> {
-  const says = (text: string) => [`"${control.label}": ${text}`];
-  const found = page.locator(`#${SETTINGS_AREA}`).locator(control.id.endsWith('*') ? `[id^="${control.id.slice(0, -1)}"]` : `[id="${control.id}"]`);
-  const own = NOT_ONE_CLICK.find((way) => sameControl(way.id, control.id));
-  if (own) return own.use(page, state, widgetId, found, says);
-
-  return changeAndUndo(page, state, widgetId, says, () => change(page, found));
+/** The Data tab of a state that has a short list of its own: the steps in their order, no more, no less. Leaves it open. */
+async function whatIsNotRightInTheDataTab(page: Page, stateId: string): Promise<string[]> {
+  if (await page.locator('#btnDataTab').count()) await openDataTab(page);
+  return (await untilNone(page, 5_000, () => panelDifferences(page, DATA_TABS[stateId], QUESTION_AREA))).map((one) => `Data: ${one}`);
 }
 
-/** Does something that sets something: the panel shows it, nothing breaks, and one Undo brings the state back as it was. */
-async function changeAndUndo(
-  page: Page, state: WidgetState, widgetId: string, says: (text: string) => string[], act: () => Promise<string | undefined>,
-): Promise<string[]> {
-  const before = await panel(page);
-  const alreadySaid = await errorOf(page, widgetId);
-  const did = await act();
-  if (!did) return []; // there is no other choice today
-  const wrong: string[] = [];
-  await expect.poll(() => panel(page), { timeout: 5_000 }).not.toEqual(before).catch(() => wrong.push(...says(`${did}, and nothing changed`)));
+// ── Every setting, used once ────────────────────────────────────────────────
+
+/** States whose widget still asks for something or has nothing to draw: a setting shows nothing there that it does not show elsewhere. */
+const DRAWS_NOTHING = ['progress-no-goal-yet', 'text-empty', 'frame-empty'];
+/** Settings that mean something in one state only, or show there best. */
+const SHOWS_BEST_IN: Record<string, (state: WidgetState) => boolean> = {
+  inputNoDataMessage: (state) => state.answer === 'empty',
+};
+
+const meansSomething = (state: WidgetState, { id }: ContractControl): boolean =>
+  SHOWS_BEST_IN[id] ? SHOWS_BEST_IN[id](state) : !state.answer || state.answer === 'empty';
+
+/**
+ * What is used where, by the state's id. Of the states that share a panel (`kindOf`) each setting is used in one: the first where it is
+ * in sight and the widget draws something, else the first where it waits under "More options".
+ */
+export function usesOf<S extends PanelContract & { id: string }>(
+  states: S[], kindOf: (state: S) => string, mayUse: (state: S, control: ContractControl) => boolean = () => true,
+): Map<string, ContractControl[]> {
+  const uses = new Map<string, ContractControl[]>();
+  const taken = new Set<string>();
+  const inOrder = [...states.filter((s) => !DRAWS_NOTHING.includes(s.id)), ...states.filter((s) => DRAWS_NOTHING.includes(s.id))];
+  for (const part of ['visible', 'moreOptions'] as const) {
+    for (const state of inOrder) {
+      for (const control of state[part]) {
+        const once = `${kindOf(state)} ${control.id}`;
+        if (taken.has(once) || !mayUse(state, control)) continue;
+        taken.add(once);
+        uses.set(state.id, [...(uses.get(state.id) ?? []), control]);
+      }
+    }
+  }
+  return uses;
+}
+
+/** The settings of the Display tab, for each kind of widget. The states every widget has bring none of their own. */
+export const SETTINGS_USED = usesOf(WIDGET_STATES.filter((state) => !state.isShared), (state) => state.widget, meansSomething);
+/** The steps of the Data tab: the same ones for every kind of widget, so each is used once in all. */
+export const STEPS_USED = usesOf(Object.entries(DATA_TABS).map(([id, tab]) => ({ id, ...tab })), () => 'Data');
+
+/** Looks at a state somebody has just come to, on both tabs, and uses the settings that are used there. Gives what is wrong. */
+export async function lookAt(page: Page, state: WidgetState, widgetId: string): Promise<string[]> {
+  const wrong = await whatIsNotRight(page, state, widgetId);
   if (wrong.length > 0) return wrong;
-  for (const problem of await broken(page, state, widgetId, alreadySaid)) wrong.push(...says(`${did}: ${problem}`));
-  await page.locator('#btnCanvasUndo').click();
-  await expect.poll(async () => (JSON.stringify(await panel(page)) === JSON.stringify(before) ? await panelDifferences(page, state) : ['not as before']), { timeout: 8_000 })
-    .toEqual([]).catch(() => wrong.push(...says(`${did}, and one Undo does not bring the state back`)));
+  const uses = async (controls: ContractControl[] = [], part: Part) => {
+    for (const control of controls) {
+      const said = await use(page, part, widgetId, control);
+      wrong.push(...said);
+      if (said.length > 0) return; // the state is not as it was: the settings after this one would be blamed for it
+    }
+  };
+  await uses(SETTINGS_USED.get(state.id), { contract: state, area: SETTINGS_AREA, column: state.column });
+  if (DATA_TABS[state.id]) {
+    wrong.push(...(await whatIsNotRightInTheDataTab(page, state.id)));
+    await uses(STEPS_USED.get(state.id), { contract: DATA_TABS[state.id], area: QUESTION_AREA });
+    if (await page.locator('#btnDisplayTab').count()) await openDisplayTab(page);
+  }
+  wrong.push(...(await whatIsNotRight(page, state, widgetId)).map((one) => `after its settings were used: ${one}`));
   return wrong;
 }
 
-/** What the settings say now, one after the other: a box and a list their value, a switch and a button whether they are on. */
-async function panel(page: Page): Promise<string[]> {
-  return page.locator(`#${SETTINGS_AREA}`).locator('button[id],input[id],select[id],textarea[id]').evaluateAll((all) => all.map((e) => {
+type Says = (text: string) => string[];
+
+/** A part of the panel, and what is right there. */
+interface Part { contract: PanelContract; area: string; column?: string }
+
+/**
+ * Uses a control, and says what is wrong: nothing happened in the panel, nothing on the widget, the widget broke, or Undo did not bring
+ * both back.
+ */
+async function use(page: Page, part: Part, widgetId: string, control: ContractControl): Promise<string[]> {
+  const says: Says = (text) => [`"${control.label}" (${control.id}): ${text}`];
+  if (part.contract.moreOptions.includes(control)) await openMoreOptions(page);
+  const found = page.locator(`#${part.area}`).locator(control.id.endsWith('*') ? `[id^="${control.id.slice(0, -1)}"]` : `[id="${control.id}"]`);
+  const opens = OPENS.find((way) => sameControl(way.id, control.id));
+  if (opens) return (await opens.isFine(page, found, () => showSettings(page, widgetId, part.column))) ? [] : says(opens.what);
+
+  const before = await panel(page, part.area);
+  const drawn = await pictureOf(page, widgetId);
+  const alreadySaid = await errorOf(page, widgetId);
+  const own = MORE_THAN_A_CLICK.find((way) => sameControl(way.id, control.id));
+  const did = own ? await own.does(page, found) : await change(page, found, control.id);
+  if (!did) return says('there is nothing else to choose here');
+  const wrong: string[] = [];
+  const happens = (what: string, check: Promise<unknown>) => check.catch(() => wrong.push(...says(`${did}, and ${what}`)));
+  await happens('nothing changes in the panel', expect.poll(() => panel(page, part.area), { timeout: 5_000 }).not.toEqual(before));
+  if (wrong.length > 0) return wrong;
+  for (const problem of await broken(page, part.area, widgetId, alreadySaid)) wrong.push(...says(`${did}: ${problem}`));
+  const shows = SHOWS_ELSEWHERE.find((way) => sameControl(way.id, control.id));
+  let changed = drawn;
+  if (shows) await happens(shows.what, shows.check(page, widgetId));
+  else await happens('the widget looks as before', expect.poll(async () => (changed = await pictureOf(page, widgetId)), { timeout: 10_000 }).not.toBe(drawn));
+
+  // What is one click is one step back.
+  const isBack = async () => (JSON.stringify(await panel(page, part.area)) === JSON.stringify(before) ? await panelDifferences(page, part.contract, part.area) : ['not as before']);
+  for (let steps = own?.steps ?? 1; steps > 0; steps--) {
+    await page.locator('#btnCanvasUndo').click();
+    await page.waitForTimeout(300);
+    if ((await isBack()).length === 0) break;
+  }
+  await happens('Undo does not bring the panel back', expect.poll(isBack, { timeout: 8_000 }).toEqual([]));
+  await happens('Undo does not bring the widget back', expect.poll(async () => isTheOne(page, drawn, changed, await pictureOf(page, widgetId)), { timeout: 10_000 }).toBe(true));
+  return wrong;
+}
+
+/** The widget as it looks, once it stands still. */
+export async function pictureOf(page: Page, widgetId: string): Promise<string> {
+  const widget = page.locator(`[id="widget-${widgetId}"], [id="widgetDivider-${widgetId}"]`).first();
+  const take = async () => (await widget.screenshot()).toString('base64');
+  let last = await take();
+  for (let i = 0; i < 12; i++) {
+    await page.waitForTimeout(250);
+    const now = await take();
+    if (now === last) break;
+    last = now;
+  }
+  return last;
+}
+
+/**
+ * Whether a picture shows the widget as it was. A map or a chart that is fitted anew may stand a few pixels beside where it stood:
+ * that is what it was, as long as next to nothing of what had changed is left.
+ */
+async function isTheOne(page: Page, was: string, changed: string, now: string): Promise<boolean> {
+  if (now === was) return true;
+  const [left, all] = await page.evaluate(async (pictures) => {
+    const [one, other, third] = await Promise.all(pictures.map(async (picture) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${picture}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [image.width, image.height];
+      const drawing = canvas.getContext('2d')!;
+      drawing.drawImage(image, 0, 0);
+      return drawing.getImageData(0, 0, image.width, image.height);
+    }));
+    /** How many dots of one picture have nothing like them in the other, not even two dots further. */
+    const alone = (a: ImageData, b: ImageData): number => {
+      const isLike = (at: number, to: number) => Math.abs(a.data[at] - b.data[to]) < 48 && Math.abs(a.data[at + 1] - b.data[to + 1]) < 48 && Math.abs(a.data[at + 2] - b.data[to + 2]) < 48;
+      let count = 0;
+      for (let y = 2; y < a.height - 2; y++) {
+        for (let x = 2; x < a.width - 2; x++) {
+          const at = 4 * (y * a.width + x);
+          let isThere = isLike(at, at);
+          for (let dy = -2; dy <= 2 && !isThere; dy++) for (let dx = -2; dx <= 2 && !isThere; dx++) isThere = isLike(at, at + 4 * (dy * a.width + dx));
+          if (!isThere) count++;
+        }
+      }
+      return count;
+    };
+    const differ = (b: ImageData) => (b.width !== one.width || b.height !== one.height ? Infinity : alone(one, b) + alone(b, one));
+    return [differ(other), differ(third)];
+  }, [was, now, changed]);
+  return left * 5 < all;
+}
+
+/** What a part of the panel says now, one control after the other: a box and a list their value, a switch and a button whether they are on. */
+async function panel(page: Page, area: string): Promise<string[]> {
+  return page.locator(`#${area}`).locator('button[id],input[id],select[id],textarea[id]').evaluateAll((all) => all.map((e) => {
     const input = e as HTMLInputElement;
     if (input.type === 'checkbox') return `${e.id} ${input.checked}`;
     if (e.tagName === 'BUTTON') return `${e.id} ${e.getAttribute('aria-pressed') ?? e.getAttribute('aria-checked') ?? e.textContent}`;
@@ -351,8 +508,11 @@ async function panel(page: Page): Promise<string[]> {
   }));
 }
 
+/** What a person would type into these boxes; into the others a word, or the next number. */
+const TYPES: Record<string, string> = { inputColumnWidth: '300' };
+
 /** Another choice than the one that stands. Says in words what was done; undefined: there is no other. */
-async function change(page: Page, controls: Locator): Promise<string | undefined> {
+async function change(page: Page, controls: Locator, id: string): Promise<string | undefined> {
   const first = controls.first();
   const kind = await first.evaluate((e) => (e.tagName === 'INPUT' ? (e as HTMLInputElement).type : e.tagName.toLowerCase()));
   if (kind === 'checkbox') {
@@ -362,23 +522,23 @@ async function change(page: Page, controls: Locator): Promise<string | undefined
   if (kind === 'select') {
     const other = await first.evaluate((e) => {
       const list = e as HTMLSelectElement;
-      return Array.from(list.options).find((o) => !o.disabled && !o.hidden && o.value !== list.value)?.value;
+      return Array.from(list.options).reverse().find((o) => !o.disabled && !o.hidden && o.value !== list.value)?.value;
     });
     if (other === undefined) return undefined;
     await first.selectOption(other);
     return `"${other}" picked`;
   }
   if (kind === 'button') {
-    // Switches of a kind stand beside each other, one of them on.
-    const other = await controls.evaluateAll((all) => all.find((e) => e.getClientRects().length > 0 && e.getAttribute('aria-disabled') !== 'true'
-      && !(e as HTMLButtonElement).disabled && (e.getAttribute('aria-pressed') ?? e.getAttribute('aria-checked')) !== 'true')?.id
-      ?? all.find((e) => e.getClientRects().length > 0 && !(e as HTMLButtonElement).disabled && e.getAttribute('aria-disabled') !== 'true')?.id);
+    // Buttons of a kind stand beside each other, one of them on.
+    const other = await controls.evaluateAll((all) => {
+      const free = all.filter((e) => e.getClientRects().length > 0 && !(e as HTMLButtonElement).disabled && e.getAttribute('aria-disabled') !== 'true');
+      return (free.find((e) => (e.getAttribute('aria-pressed') ?? e.getAttribute('aria-checked')) !== 'true') ?? free[0])?.id;
+    });
     if (!other) return undefined;
     await page.locator(`[id="${other}"]`).click();
     return `"${other}" clicked`;
   }
-  // A box: one more than the number that stands there, else a word.
-  const typed = await first.evaluate((e) => {
+  const typed = TYPES[id] ?? await first.evaluate((e) => {
     const box = e as HTMLInputElement;
     if (box.inputMode !== 'decimal' && box.inputMode !== 'numeric' && box.type !== 'number') return 'Something else';
     return box.value ? String(Number(box.value.replace(/[^\d.-]/g, '')) + 1) : '3';
@@ -395,102 +555,207 @@ async function errorOf(page: Page, widgetId: string): Promise<string> {
 }
 
 /** What a reader or a person building must never see, whatever was clicked. */
-async function broken(page: Page, state: WidgetState, widgetId: string, alreadySaid: string): Promise<string[]> {
+async function broken(page: Page, area: string, widgetId: string, alreadySaid: string): Promise<string[]> {
   await page.waitForTimeout(250);
-  if (state.answer !== 'slow') await page.locator(`[id="widgetLoading-${widgetId}"]`).waitFor({ state: 'detached', timeout: 30_000 });
+  await page.locator(`[id="widgetLoading-${widgetId}"]`).waitFor({ state: 'detached', timeout: 30_000 });
   const error = await errorOf(page, widgetId);
   const out = error && error !== alreadySaid ? [`the widget says "${error.slice(0, 200)}"`] : [];
-  const nameless = (await page.evaluate(controlsOnScreen, [SETTINGS_AREA, MORE_OPTIONS] as [string, string])).filter((c) => !c.label);
+  const nameless = (await page.evaluate(controlsOnScreen, [area, MORE_OPTIONS] as [string, string])).filter((c) => !c.label);
   return [...out, ...nameless.map((c) => `a setting without a name (${c.id})`)];
 }
 
-/** Settings that are not one click and one step back: a button that opens something, a name that is dragged, words that are marked. */
-const NOT_ONE_CLICK: Array<{
-  id: string;
-  use: (page: Page, state: WidgetState, widgetId: string, found: Locator, says: (text: string) => string[]) => Promise<string[]>;
-}> = [
+/** True once it is there; false when it does not come. */
+const comes = (what: Locator, state: 'visible' | 'detached' = 'visible'): Promise<boolean> =>
+  what.first().waitFor({ state, timeout: 5_000 }).then(() => true, () => false);
+
+/** A button that only opens or closes something: it has to, and nothing is set by that. */
+const opensAndCloses = (id: string, opened: string, what: string, close: (page: Page, found: Locator) => Promise<void>) => ({
+  id, what,
+  isFine: async (page: Page, found: Locator): Promise<boolean> => {
+    await found.first().click();
+    const isOpen = await comes(page.locator(opened));
+    if (isOpen) await close(page, found);
+    return isOpen && (await comes(page.locator(opened), 'detached'));
+  },
+});
+const withEscape = (page: Page) => page.keyboard.press('Escape');
+const withTheSameButton = (_page: Page, found: Locator) => found.first().click();
+
+const OPENS: Array<{ id: string; what: string; isFine: (page: Page, found: Locator, goBack: () => Promise<void>) => Promise<boolean> }> = [
+  opensAndCloses('btnEditColumn-*', '#panelColumnSettings', 'the settings of the column do not open and close', (page) => page.locator('#btnCloseColumnSettings').click()),
+  opensAndCloses('btnSlicerUseFilterBar', '#dlgFilterBarConfig', 'the filters do not open and close', (page) => page.locator('#btnDoneFilters').click()),
+  opensAndCloses('btnPickTableOrCube', '[id^="itemPickTable-"]', 'the tables do not open and close', withEscape),
+  opensAndCloses('btnHintUseCube', '[id^="itemPickCube-"]', 'the cubes do not open and close', withEscape),
+  opensAndCloses('btnMoreGroupBy', '#btnMoreGroupBy[aria-expanded="true"]', 'the other columns do not open and close', withTheSameButton),
+  opensAndCloses('btnAggMore-*', '[id^="btnAggWhere-"]', 'what else can be said of a number does not open and close', withTheSameButton),
   {
-    id: 'inputFindColumn',
-    use: async (page, _state, _widgetId, found, says) => {
+    id: 'btnCloseColumnSettings', what: 'there is no way back to the widget',
+    isFine: async (page, found, goBack) => {
+      await found.click();
+      const isClosed = await comes(page.locator('#panelColumnSettings'), 'detached');
+      await goBack();
+      return isClosed;
+    },
+  },
+  {
+    id: 'inputFindColumn', what: 'it does not find a column, or does not give all of them back',
+    isFine: async (page, found) => {
       const columns = page.locator('[id^="btnEditColumn-"]');
       const all = await columns.count();
       await found.fill('date');
       const isShorter = await expect.poll(() => columns.count()).toBeLessThan(all).then(() => true, () => false);
       await found.fill('');
-      return isShorter && (await columns.count()) === all ? [] : says('it does not find a column, or does not give all of them back');
+      return isShorter && (await columns.count()) === all;
     },
   },
+];
+
+/** With the keyboard, as somebody without a mouse does: taken with Space, two lines down, put with Space. */
+const twoLinesDown = async (page: Page, found: Locator): Promise<string> => {
+  // Of a list of columns the second one: the first is often a key, and that is left out.
+  await found.nth(Math.min(1, (await found.count()) - 1)).focus();
+  for (const key of ['Space', 'ArrowDown', 'ArrowDown', 'Space']) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(250);
+  }
+  return 'moved two lines down';
+};
+
+/** Settings that take more than a click, and how many steps Undo has for them at most (one, unless it says otherwise). */
+const MORE_THAN_A_CLICK: Array<{ id: string; steps?: number; does: (page: Page, found: Locator) => Promise<string> }> = [
+  // A number of one's own starts where the column was: nothing jumps until another one is typed.
+  ...[['selectGaugeMaxField', '#inputGaugeMax'], ['selectProgressGoalField', '#inputProgressGoal'], ['selectChartGoalField', '#inputChartGoal']].map(([id, box]) => ({
+    id, steps: 2,
+    does: async (page: Page, found: Locator) => {
+      await found.selectOption('');
+      await page.locator(box).fill('700');
+      await page.locator(box).press('Enter');
+      return 'a number of its own typed, 700';
+    },
+  })),
   {
-    id: 'btnEditColumn-*',
-    use: async (page, _state, _widgetId, found, says) => {
-      await found.first().click();
-      const isOpen = await page.locator('#panelColumnSettings').waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false);
-      if (isOpen) await page.locator('#btnCloseColumnSettings').click();
-      return isOpen ? [] : says('the settings of the column do not open');
+    id: 'inputChartDecimals', steps: 2,
+    does: async (page, found) => {
+      await page.locator('#chkChartLabels').check();
+      await found.fill('3');
+      await found.press('Enter');
+      return 'the numbers written on the chart, with three decimals';
     },
   },
-  {
-    id: 'btnCloseColumnSettings',
-    use: async (page, state, widgetId, found, says) => {
-      await found.click();
-      const isClosed = await page.locator('#panelColumnSettings').waitFor({ state: 'detached', timeout: 5_000 }).then(() => true, () => false);
-      await showSettings(page, widgetId, state.column);
-      return isClosed ? [] : says('there is no way back to the widget');
-    },
-  },
+  { id: 'dragColumn-*', does: twoLinesDown },
+  { id: 'btnDragPivotField-*', does: twoLinesDown },
   {
     id: 'btnAddPivotField-*',
-    use: (page, state, widgetId, found, says) => changeAndUndo(page, state, widgetId, says, async () => {
+    does: async (page, found) => {
       await found.first().click();
       await page.locator('[id^="btnPickPivotField-"]:not([aria-disabled="true"])').first().click();
       return 'a field added';
-    }),
+    },
   },
   {
     id: 'btnSlicerStart',
-    use: (page, state, widgetId, found, says) => changeAndUndo(page, state, widgetId, says, async () => {
+    does: async (page, found) => {
       await found.click();
       await page.locator('[id^="itemSlicerStart-"]').last().click();
       await page.keyboard.press('Escape');
       return 'a first value picked';
-    }),
-  },
-  {
-    id: 'btnSlicerUseFilterBar',
-    use: async (page, _state, _widgetId, found, says) => {
-      await found.click();
-      const isOpen = await page.locator('#btnDoneFilters').waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false);
-      if (isOpen) await page.locator('#btnDoneFilters').click();
-      return isOpen ? [] : says('the filter bar does not open');
     },
   },
   {
     id: 'txtIframeUrl',
-    use: (page, state, widgetId, found, says) => changeAndUndo(page, state, widgetId, says, async () => {
+    does: async (_page, found) => {
       await found.fill('https://example.org/');
       await found.press('Enter');
       return 'another address typed';
-    }),
+    },
   },
-  ...['dragColumn-*', 'btnDragPivotField-*'].map((id) => ({
-    id,
-    // With the keyboard, as somebody without a mouse does: taken with Space, two lines down, put with Space.
-    use: (page: Page, state: WidgetState, widgetId: string, found: Locator, says: (text: string) => string[]) => changeAndUndo(page, state, widgetId, says, async () => {
-      await found.first().focus();
-      for (const key of ['Space', 'ArrowDown', 'ArrowDown', 'Space']) {
-        await page.keyboard.press(key);
-        await page.waitForTimeout(250);
-      }
-      return 'moved two lines down';
-    }),
-  })),
   {
     id: 'btnText-*',
-    use: (page, state, widgetId, found, says) => changeAndUndo(page, state, widgetId, says, async () => {
+    does: async (page) => {
       await page.locator('#txtWidgetTextContent').focus();
-      await page.keyboard.press('Control+a');
-      await found.first().click();
-      return 'the text made a heading';
-    }),
+      for (const key of ['Control+Home', 'ArrowRight', 'ArrowRight', 'Shift+End']) await page.keyboard.press(key); // "# Sales"
+      await page.locator('#btnText-italic').click();
+      return 'the heading set in italics';
+    },
+  },
+  { id: 'selectSlicerSort', does: async (_page, found) => { await found.selectOption('desc'); return 'the last name put first'; } },
+  { id: 'selectMapDimension', does: async (_page, found) => { await found.selectOption('country_code'); return 'the country picked'; } },
+  // The steps of the question, of a list of products.
+  { id: 'btnAddFilter', steps: 6, does: async (page) => { await addVisualFilter(page, 0, 'list_price', 'greater_than', '500'); return 'only the expensive ones asked for'; } },
+  { id: 'btnAddAggregation', steps: 6, does: async (page) => { await addAggregation(page, 0, 'AVG', 'list_price'); return 'the average price asked for'; } },
+  { id: 'btnAddSort', steps: 6, does: async (page) => { await addVisualSort(page, 0, 'list_price', 'DESC'); return 'the most expensive one put first'; } },
+  { id: 'btnAddComputed', steps: 6, does: async (page) => { await addComputedColumn(page, 0, 'margin', 'list_price', '-', 'unit_cost'); return 'the margin calculated'; } },
+  { id: 'btnAddFormula', steps: 6, does: async (page) => { await addFormula(page, 0, 'price_with_tax', 'ROUND(list_price * 1.19, 2)'); return 'the price with tax written as a formula'; } },
+];
+
+/** Clicks from the middle of the widget outwards, until something is picked: a bar, a row, a country, a flow. */
+async function clickOnWhatItDraws(page: Page, widgetId: string): Promise<void> {
+  const box = (await page.locator(`[id="widgetViz-${widgetId}"]`).boundingBox())!;
+  const at = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9];
+  for (const y of at) {
+    for (const x of at) {
+      await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+      if (await page.locator('#selectionBar').waitFor({ state: 'visible', timeout: 400 }).then(() => true, () => false)) return;
+    }
+  }
+  throw new Error('no click picks anything');
+}
+
+async function clearSelections(page: Page): Promise<void> {
+  await page.locator('#btnClearSelections').click();
+  await page.locator('#selectionBar').waitFor({ state: 'detached', timeout: 5_000 });
+}
+
+/** Settings that show elsewhere than on the widget at once. `check` waits for it, and leaves everything as it was. */
+const SHOWS_ELSEWHERE: Array<{ id: string; what: string; check: (page: Page, widgetId: string) => Promise<void> }> = [
+  ...['chkChartClicksFilter', 'chkTableClicksFilter', 'chkMapClicksFilter', 'chkSankeyClicksFilter'].map((id) => ({
+    id, what: 'a click on the widget picks nothing',
+    check: async (page: Page, widgetId: string) => {
+      await clickOnWhatItDraws(page, widgetId);
+      await clearSelections(page);
+    },
+  })),
+  {
+    id: 'chkSlicerMultiSelect', what: 'a second value does not take the place of the first',
+    check: async (page, widgetId) => {
+      const values = page.locator(`[id^="slicerValue-${widgetId}-"]`);
+      for (const i of [0, 1]) {
+        await values.nth(i).click();
+        await expect(values.nth(i)).toHaveAttribute('aria-pressed', 'true');
+      }
+      await expect(values.nth(0)).toHaveAttribute('aria-pressed', 'false');
+      await clearSelections(page);
+    },
+  },
+  {
+    id: 'selectMapDimension', what: 'the pointer calls a point by another name',
+    check: async (page, widgetId) => {
+      const at = await page.evaluate((id) => {
+        const map = (document.getElementById(id)!.closest('rb-map') as Element & { getMapInstance(): any }).getMapInstance();
+        const points: Array<{ x: number; y: number }> = [];
+        map.eachLayer((layer: any) => { if (layer.getLatLng && layer.getRadius) points.push(map.latLngToContainerPoint(layer.getLatLng())); });
+        const box = map.getContainer().getBoundingClientRect();
+        const point = points.find((p) => p.x > 60 && p.x < box.width - 10)!; // not under the buttons of the map
+        return { x: box.x + point.x, y: box.y + point.y };
+      }, `widgetMap-${widgetId}`);
+      await page.mouse.move(at.x - 1, at.y);
+      await page.waitForTimeout(100); // the map looks at the pointer now and then, not at each step
+      await page.mouse.move(at.x, at.y);
+      await expect(page.locator(`[id="widgetMap-${widgetId}"] .leaflet-tooltip`)).toHaveText(/^[A-Z]{2}City/); // its name, then the other columns
+      await page.mouse.move(1, 1);
+    },
+  },
+  {
+    id: 'txtIframeUrl', what: 'the widget shows another page',
+    check: (page, widgetId) => expect(page.locator(`[id="widget-${widgetId}"] iframe`)).toHaveAttribute('src', 'https://example.org/'),
+  },
+  // They stand at the end of a table that is wider than its tile.
+  ...[['btnAddComputed', 'margin'], ['btnAddFormula', 'price_with_tax']].map(([id, column]) => ({
+    id, what: 'the table has no such column',
+    check: (page: Page, widgetId: string) => page.locator(`[id="tabCell-${widgetId}-0-${column}"]`).waitFor({ state: 'attached', timeout: 10_000 }),
+  })),
+  {
+    id: 'btnForDashboard-*', what: 'the dashboard does not say it',
+    check: async (page) => { await expect.poll(async () => (await savedCanvas(page)).dashboardSettings?.currency, { timeout: 8_000 }).not.toBe('USD'); },
   },
 ];

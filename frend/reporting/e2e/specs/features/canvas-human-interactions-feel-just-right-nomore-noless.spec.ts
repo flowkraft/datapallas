@@ -9,8 +9,9 @@
 // ones that `/explore-data/feels-just-right` shows next to the real widgets. A red step carries the name of its state: look there.
 //
 //   States       a person goes to the state by clicks. The settings in sight are the contract's, in its order; "More options" holds its
-//                own; no trap is open; the widget says what it should and is saved as the state says. Then each setting in sight is
-//                used once: something happens, nothing breaks, one Undo brings the state back.
+//                own; no trap is open; the widget says what it should and is saved as the state says. The Data tab is looked at in
+//                the same way, once for each kind of widget. Each setting is used in the one state where it means most, also those
+//                under "More options" and the steps of the Data tab: the widget looks different, nothing breaks, Undo brings it back.
 //   Journeys     a person with a purpose, from an empty canvas to a published dashboard that somebody reads.
 //   Code         a mistake in the code of a widget: it is told, the widget stays, Publish refuses it, and it is corrected.
 //   Two sides    Visual and Finetune are two sides of one question: nothing that was written on one of them is lost.
@@ -39,7 +40,7 @@ import {
 } from '../../helpers/dashboard-demos/canvas-mechanics-helper';
 import { type ErrorWatch, forgive, openPublished, watchForErrors } from '../../helpers/dashboard-demos/published-dashboard-checks';
 import { publishDashboard } from '../../helpers/explore-data-test-helper';
-import { goTo, isRefused, leave, tryOnce, whatIsNotRight } from '../../helpers/just-right-helper';
+import { goTo, isRefused, leave, lookAt } from '../../helpers/just-right-helper';
 import {
   CODE_JOURNEYS, JOURNEYS, ROUND_TRIPS, roundTrip, roundTripOfASlicer, roundTripWithAScript, wordsOnThePage, type Step, type Story,
 } from '../../helpers/just-right-stories';
@@ -111,7 +112,7 @@ test.describe('The Canvas feels just right: no more, no less', () => {
     });
   }
 
-  /** Goes to a state, looks at it, and uses each setting in sight once. What is wrong is reported, and the next state goes on. */
+  /** Goes to a state, looks at it, and uses the settings that are used there. What is wrong is reported, and the next state goes on. */
   async function isLookedAt(state: WidgetState): Promise<boolean> {
     return test.step(state.name, async () => {
       errors.messages.length = 0;
@@ -119,13 +120,7 @@ test.describe('The Canvas feels just right: no more, no less', () => {
       let isDone = false;
       try {
         const widgetId = await goTo(page, state);
-        wrong.push(...(await whatIsNotRight(page, state, widgetId)));
-        for (const control of state.visible) {
-          const said = await tryOnce(page, state, widgetId, control);
-          wrong.push(...said);
-          if (said.length > 0) break; // the state is not as it was: the settings after this one would be blamed for it
-        }
-        wrong.push(...(await whatIsNotRight(page, state, widgetId)).map((one) => `after its settings were used: ${one}`));
+        wrong.push(...(await lookAt(page, state, widgetId)));
         await leave(page, widgetId);
         isDone = true;
       } catch (e) {

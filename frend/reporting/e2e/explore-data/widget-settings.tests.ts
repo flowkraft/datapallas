@@ -486,6 +486,14 @@ describe("WIDGET SETTINGS — the other types", () => {
     const shown = person("detail", settle("detail", {}, one), { hiddenColumns: [] }, one);
     expect(shown.hiddenColumns).toEqual([]);
   });
+  it("an ID somebody asks for by its name is shown in a record", () => {
+    const hidden = (dataSource: DataSource) => settle("detail", {}, facts(dataSource, answer({ order_id: 1, region: "North", amount: 2 }))).hiddenColumns;
+    const sql = (generatedSql: string): DataSource => ({ mode: "sql", generatedSql });
+    expect(hidden(ask({ columns: ["order_id", "region", "amount"] }))).toBeUndefined();
+    expect(hidden(sql("SELECT o.order_id, c.region, o.amount FROM orders o JOIN customers c ON c.id = o.customer_id"))).toBeUndefined();
+    expect(hidden(sql("SELECT o.*, c.region FROM orders o JOIN customers c ON c.id = o.customer_id"))).toEqual(["order_id"]);
+    expect(hidden(sql("SELECT c.region, o.* FROM orders o JOIN customers c ON c.id = o.customer_id"))).toEqual(["order_id"]);
+  });
 });
 
 describe("WIDGET SETTINGS — another table", () => {

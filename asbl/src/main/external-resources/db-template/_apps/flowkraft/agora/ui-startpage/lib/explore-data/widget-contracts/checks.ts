@@ -4,7 +4,7 @@
 //  - are the widget's settings the state's settings?
 // Plain TypeScript, no React, no Playwright: the page calls it on its own panel, the spec on what it read in the browser.
 import type { DataSource } from "@/lib/stores/canvas-store";
-import { dataSourceOf, type ContractControl, type WidgetState } from "./form";
+import { dataSourceOf, type ContractControl, type PanelContract, type WidgetState } from "./form";
 
 // ── The controls ────────────────────────────────────────────────────────────
 
@@ -16,13 +16,15 @@ export interface SeenControl {
   underMoreOptions: boolean;
 }
 
-/** The part of the panel a contract speaks about: the settings, without "Visualize as" and without the Data tab. */
+/** The settings under Display, without "Visualize as": what the contract of a state speaks about. */
 export const SETTINGS_AREA = "widgetSettings";
-/** The closed part of it. */
+/** The question by clicks under Data: what `DATA_TABS` speaks about. */
+export const QUESTION_AREA = "widgetQuestion";
+/** The closed part of either. */
 export const MORE_OPTIONS = "moreOptions";
 
 /**
- * The controls of the settings area, from top to bottom, those of a closed "More options" included. It stands alone (no
+ * The controls of an area, from top to bottom, those of a closed "More options" included. It stands alone (no
  * import, no outer name), so the spec can also run it inside the browser: `page.evaluate(controlsOnScreen, [SETTINGS_AREA, MORE_OPTIONS])`.
  */
 export function controlsOnScreen([areaId, moreOptionsId]: [string, string]): SeenControl[] {
@@ -68,7 +70,7 @@ export interface ControlVerdict {
 const PLACE = { visible: "in sight", more: "under More options" };
 
 /** For each control of the contract, whether the screen has it: there, in its place, in order, under its own words. */
-export function controlVerdicts(state: WidgetState, seen: SeenControl[]): ControlVerdict[] {
+export function controlVerdicts(state: PanelContract, seen: SeenControl[]): ControlVerdict[] {
   const at = (c: ContractControl) => seen.findIndex((s) => sameControl(c.id, s.id));
   const check = (list: ContractControl[], more: boolean): ControlVerdict[] => {
     let last = -1;
@@ -89,7 +91,7 @@ export function controlVerdicts(state: WidgetState, seen: SeenControl[]): Contro
 }
 
 /** Everything on the screen that differs from the contract, each in a sentence. Empty: just right. */
-export function controlDifferences(state: WidgetState, seen: SeenControl[]): string[] {
+export function controlDifferences(state: PanelContract, seen: SeenControl[]): string[] {
   const contract = [...state.visible, ...state.moreOptions];
   const out = controlVerdicts(state, seen).map((v) => v.problem).filter(Boolean);
   for (const s of seen) {

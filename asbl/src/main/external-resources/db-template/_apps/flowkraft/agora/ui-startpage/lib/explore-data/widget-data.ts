@@ -241,6 +241,8 @@ export interface WidgetFacts {
   isAggregated: boolean | undefined;
   /** True when a person wrote the question, in SQL or as a script. */
   isOwnQuery: boolean;
+  /** True when a person said by name which columns they want. An id among them is meant, too. */
+  isColumnsNamed: boolean;
   /** True when the question puts its rows in an order. */
   isSorted: boolean;
   /** Which one, where a person can tell: empty for SQL that does more than clicks can say. */
@@ -272,6 +274,14 @@ function countValues(result: QueryResult | null, names: string[]): CardinalityMa
   return Object.fromEntries(names.map((name) => [name, counted![name]]));
 }
 
+/** `SELECT *`, and `o.*` among others: whatever the table has. */
+const EVERYTHING = /(\bselect\s+(distinct\s+)?|,\s*)("?\w+"?\.)?\*/i;
+
+function namesColumns(query: VisualQuery | undefined, dataSource: DataSource | null): boolean {
+  if (query) return query.kind === "cube" || query.columns !== undefined || isAggregated(query) === true;
+  return dataSource?.mode === "sql" && Boolean(dataSource.generatedSql) && !EVERYTHING.test(dataSource.generatedSql!);
+}
+
 export function factsOf(
   widget: Asking & Pick<Widget, "shape">,
   result: QueryResult | null,
@@ -299,6 +309,7 @@ export function factsOf(
     rowCount: result?.data?.length === 0 ? 0 : rows?.totalRows,
     isAggregated: aggregated,
     isOwnQuery,
+    isColumnsNamed: namesColumns(query, dataSource),
     isSorted: isSorted(query, dataSource),
     sort: sortOf(query),
   };

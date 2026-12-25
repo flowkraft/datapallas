@@ -38,7 +38,6 @@ function FirstStep() {
 export function Canvas() {
   const { widgets, editMode, selectedWidgetId, selectWidget, updateLayout, dashboardSettings: said } = useCanvasStore();
   const containerRef = useRef<HTMLDivElement>(null);
-  const laidOutIdsRef = useRef("");
   const pressedOnRef = useRef<Element | null>(null);
   const [containerWidth, setContainerWidth] = useState(800);
 
@@ -88,9 +87,11 @@ export function Canvas() {
 
   // The tile a person holds, and how all of them stood when it was taken: the grid itself only knows the last step of the way.
   const heldRef = useRef<{ id: string; before: Layout } | null>(null);
+  const byHandRef = useRef(false);
   const gridRef = useRef<HTMLDivElement>(null);
   const hold = (before: Layout, tile: LayoutItem | null) => {
     heldRef.current = tile && { id: tile.i, before };
+    byHandRef.current = true;
     // The last tile made smaller makes the canvas shorter: scrolled to its end, it would slide away under the hand.
     if (gridRef.current) gridRef.current.style.minHeight = `${gridRef.current.offsetHeight}px`;
   };
@@ -117,15 +118,12 @@ export function Canvas() {
       const write = () => updateLayout(
         newLayout.map((l) => ({ i: l.i, x: l.x, y: l.y, w: l.w, h: l.h }))
       );
-      // When a widget has come or gone, the grid closes the gap and reports the new places. That is
-      // the add or the delete completing, not a second edit: it must not become an undo step of its
-      // own (it would hide the delete from Ctrl+Z and clear Redo). A drag or a resize keeps the same
-      // widgets and is the user's edit.
-      const ids = newLayout.map((l) => l.i).sort().join(",");
-      const membershipChanged = ids !== laidOutIdsRef.current;
-      laidOutIdsRef.current = ids;
-      if (membershipChanged) asDerivedWrite(write);
-      else write();
+      // A drag or a resize is a step of its own. When a widget has come, gone, or become wider because it shows something
+      // else now, the grid only makes room for that: the same step completing. As a second one it would hide the first from
+      // Ctrl+Z and clear Redo.
+      if (byHandRef.current) write();
+      else asDerivedWrite(write);
+      byHandRef.current = false;
     },
     [editMode, updateLayout]
   );

@@ -16,6 +16,7 @@ import { VALUE_STATES } from "./value-states";
 
 export * from "./form";
 export * from "./checks";
+export * from "./data-tab";
 export * from "./settings-chain";
 
 /** Every state, in the order of the page. */

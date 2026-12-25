@@ -78,7 +78,7 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
   };
 
   return (
-    <div className="space-y-3">
+    <div id="widgetQuestion" className="space-y-3">
       <Note widgetId={widgetId} side={side} dataSource={dataSource} trial={trial} cubes={cubes} />
       <DataStep schema={schema} cubes={cubes} source={source} onPickTable={(t) => askTable(widgetId, t, schema)}
         onPickCube={type === "slicer" ? undefined : (cubeId) => askCube(widgetId, cubeId)}>

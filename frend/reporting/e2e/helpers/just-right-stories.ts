@@ -15,11 +15,15 @@ import {
 } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/widget-contracts';
 import {
   addAggregation,
+  addComputedColumn,
   addGroupBy,
   addSlicer,
   addTableToCanvas,
   addVisualFilter,
+  aggregateOnlyWhere,
+  changeAggregation,
   openDataTab,
+  openMoreOptions,
   editorLines,
   enterTextIntoEditor,
   getLastWidgetId,
@@ -28,10 +32,14 @@ import {
   runGroovyScript,
   runSqlQuery,
   setTimeBucket,
+  setVisualLimit,
+  showAggregationAs,
   switchToWidget,
   waitForAnswer,
 } from './explore-data-test-helper';
-import { openDslEditor, setProgressGoal } from './widget-settings-helper';
+import {
+  openDslEditor, setDashboardSettings, setGaugeConfig, setProgressGoal, setTabulatorOptions, setValueFormat,
+} from './widget-settings-helper';
 import { showSettings, whatIsNotRight } from './just-right-helper';
 
 /** `test.step`, or whatever else tells what a person does next. */
@@ -59,9 +67,10 @@ export const JOURNEYS: Story[] = [
   {
     title: 'A first dashboard: from an empty canvas to Publish, touching almost nothing',
     build: async (page, step) => {
-      await step('opens the orders, and leaves them as they come', async () => {
+      await step('opens the orders, and says what their amounts are in: that is asked once, and holds for the whole dashboard', async () => {
         await addTableToCanvas(page, ORDERS);
         await waitForAnswer(page);
+        await setTabulatorOptions(page, { currency: 'USD' });
         await isJustRight(page, 'table-very-many-rows', await shown(page));
       });
       await step('asks for the amount per channel, and the chart is there by itself', async () => {
@@ -79,10 +88,11 @@ export const JOURNEYS: Story[] = [
     build: async (page, step) => {
       let number = '';
       let list = '';
-      await step('puts one number on the canvas', async () => {
+      await step('puts one number on the canvas, in dollars', async () => {
         await addTableToCanvas(page, ORDERS);
         await addAggregation(page, 0, 'SUM', 'total_amount');
         await waitForAnswer(page);
+        await setValueFormat(page, { currency: 'USD' });
         number = await getLastWidgetId(page);
         await isJustRight(page, 'value-one-number', await shown(page));
       });
@@ -122,6 +132,7 @@ export const JOURNEYS: Story[] = [
         await waitForAnswer(page);
         await switchToWidget(page, 'gauge');
         await waitForAnswer(page);
+        await setGaugeConfig(page, { currency: 'USD' });
         widget = await getLastWidgetId(page);
         await isJustRight(page, 'gauge-one-number', await shown(page));
       });
@@ -143,10 +154,11 @@ export const JOURNEYS: Story[] = [
   {
     title: 'The sales of one channel: the reader picks it, and the whole page follows',
     build: async (page, step) => {
-      await step('the total', async () => {
+      await step('the total, in dollars', async () => {
         await addTableToCanvas(page, ORDERS);
         await addAggregation(page, 0, 'SUM', 'total_amount');
         await waitForAnswer(page);
+        await setValueFormat(page, { currency: 'USD' });
         await isJustRight(page, 'value-one-number', await shown(page));
       });
       await step('how it went, month by month', async () => {
@@ -204,7 +216,11 @@ export const CODE_JOURNEYS: Story[] = [
     right: "chart {\n  type 'bar'\n  palette 'warm'\n}", reads: ['Total amount by channel'],
   }),
   codeJourney({
-    of: 'a table', as: 'tabulator', make: amountPerChannel,
+    of: 'a table', as: 'tabulator',
+    make: async (page) => {
+      await setDashboardSettings(page, { currency: 'USD' });
+      await amountPerChannel(page);
+    },
     wrong: "tabulator {\n  totals 'yes'\n}", says: "Line 2: totals takes true or false, not 'yes'.",
     right: 'tabulator {\n  totals true\n}', reads: ['Channel', '$66,080,882.34'],
   }),
@@ -311,43 +327,132 @@ function pictureOf(id: string): string {
 
 // ── Visual and Finetune ─────────────────────────────────────────────────────
 
+type Does = (page: Page) => Promise<unknown>;
+
+/** One question on its way: asked by clicks, changed in SQL, found again as clicks, changed there, found again in SQL. */
+interface RoundTrip {
+  asked: Does;
+  /** What is changed in the SQL of the clicks, and the clicks that say it afterwards. */
+  written: { what: string; sql: (asked: string) => string; found: Does };
+  /** What is changed by clicks then, and the SQL that says it. */
+  clicked: { what: string; does: Does; found: RegExp };
+}
+
 const total = (page: Page) => addAggregation(page, 0, 'SUM', 'total_amount');
 
-/** For each kind of widget: how it is asked for by clicks. */
-export const ROUND_TRIPS: Record<string, (page: Page) => Promise<void>> = {
-  value: total,
-  gauge: (page) => addAggregation(page, 0, 'AVG', 'total_amount'),
-  progress: total,
-  trend: async (page) => { await total(page); await addGroupBy(page, 'order_ts'); },
-  chart: async (page) => { await total(page); await addGroupBy(page, 'channel'); },
-  tabulator: async (page) => { await total(page); await addGroupBy(page, 'channel'); },
-  pivot: async (page) => { await total(page); await addGroupBy(page, 'channel'); await addGroupBy(page, 'status'); },
-  detail: async () => undefined,
-  map: async (page) => { await total(page); await addGroupBy(page, 'country_code'); },
-  sankey: async (page) => { await total(page); await addGroupBy(page, 'channel'); await addGroupBy(page, 'status'); },
+/** The boxes and lists of the clicks have these values. */
+const has = (values: Record<string, string>): Does => async (page) => {
+  for (const [id, value] of Object.entries(values)) await expect(page.locator(`[id="${id}"]`), id).toHaveValue(value);
+};
+const isGroupedBy = (...columns: string[]): Does => (page) =>
+  expect.poll(() => page.locator('[id^="btnRemoveGroupBy-"]').evaluateAll((rows) => rows.map((row) => row.id.slice('btnRemoveGroupBy-'.length)))).toEqual(columns);
+
+/** For each kind of widget another change on the way there and on the way back: together they are what a question is made of. */
+export const ROUND_TRIPS: Record<string, RoundTrip> = {
+  value: {
+    asked: total,
+    written: { what: 'a condition', sql: (asked) => withLine(asked, "WHERE status = 'returned'"), found: has({ 'selectFilterCol-0': 'status', 'selectFilterOp-0': 'equals' }) },
+    clicked: { what: 'a second condition', does: (page) => addVisualFilter(page, 1, 'channel', 'equals', 'sales_rep'), found: /'returned'[\s\S]* AND [\s\S]*'sales_rep'/ },
+  },
+  gauge: {
+    asked: (page) => addAggregation(page, 0, 'AVG', 'total_amount'),
+    written: { what: 'the largest one instead of the average', sql: () => 'SELECT MAX(total_amount) AS largest FROM dash_demo.orders', found: has({ 'selectAggFunc-0': 'MAX' }) },
+    clicked: { what: 'the one in the middle', does: (page) => changeAggregation(page, 0, 'MEDIAN', 'total_amount'), found: /MEDIAN|PERCENTILE/ },
+  },
+  progress: {
+    asked: total,
+    written: {
+      what: 'how many customers instead of how much', sql: () => 'SELECT COUNT(DISTINCT customer_id) AS customers FROM dash_demo.orders',
+      found: has({ 'selectAggFunc-0': 'COUNT DISTINCT', 'selectAggField-0': 'customer_id' }),
+    },
+    clicked: { what: 'only those who sent something back', does: (page) => aggregateOnlyWhere(page, 0, 'status', 'equals', 'returned'), found: /COUNT\(DISTINCT CASE WHEN [\s\S]*'returned'/ },
+  },
+  trend: {
+    asked: async (page) => { await total(page); await addGroupBy(page, 'order_ts'); },
+    written: {
+      what: 'by month instead of by quarter', sql: () => "SELECT DATE_TRUNC('month', order_ts) AS order_ts, SUM(total_amount) AS total FROM dash_demo.orders GROUP BY 1",
+      found: has({ 'selectTimeBucket-order_ts': 'month' }),
+    },
+    clicked: { what: 'by year', does: (page) => setTimeBucket(page, 'order_ts', 'year'), found: /'%Y'\) AS "order_ts"/ },
+  },
+  chart: {
+    asked: async (page) => { await total(page); await addGroupBy(page, 'channel'); },
+    written: {
+      what: 'the three largest', sql: (asked) => asked.replace(/\nLIMIT \d+/, '\nORDER BY "total_amount_sum" DESC\nLIMIT 3'),
+      found: has({ 'selectSortCol-0': 'total_amount_sum', 'selectSortDir-0': 'DESC', inputLimit: '3' }),
+    },
+    clicked: { what: 'the two largest', does: (page) => setVisualLimit(page, 2), found: /DESC[\s\S]*LIMIT 2$/ },
+  },
+  tabulator: {
+    asked: async (page) => { await total(page); await addGroupBy(page, 'channel'); },
+    written: {
+      what: 'also by status', sql: () => 'SELECT channel, status, SUM(total_amount) AS total FROM dash_demo.orders GROUP BY channel, status', found: isGroupedBy('channel', 'status'),
+    },
+    clicked: { what: 'only by status', does: (page) => page.locator('#btnRemoveGroupBy-channel').click(), found: /GROUP BY "status"/ },
+  },
+  pivot: {
+    asked: async (page) => { await total(page); await addGroupBy(page, 'channel'); await addGroupBy(page, 'status'); },
+    written: {
+      what: 'a second number', sql: () => 'SELECT channel, status, SUM(total_amount) AS total, COUNT(*) AS orders FROM dash_demo.orders GROUP BY channel, status',
+      found: has({ 'selectAggFunc-0': 'SUM', 'selectAggFunc-1': 'COUNT' }),
+    },
+    clicked: { what: 'that number as a share', does: (page) => showAggregationAs(page, 1, 'share'), found: /COUNT\(\*\)[\s\S]* OVER \(/ },
+  },
+  detail: {
+    asked: async () => undefined,
+    written: {
+      what: 'four columns of the largest order', sql: () => 'SELECT order_id, channel, order_ts, total_amount FROM dash_demo.orders ORDER BY total_amount DESC',
+      found: async (page) => {
+        await has({ 'selectSortCol-0': 'total_amount', 'selectSortDir-0': 'DESC' })(page);
+        await expect(page.locator('[id^="btnColumn-"][aria-pressed="true"]')).toHaveCount(4);
+      },
+    },
+    clicked: { what: 'the smallest one', does: (page) => page.locator('#selectSortDir-0').selectOption('ASC'), found: /ORDER BY [^\n]*"total_amount" ASC/ },
+  },
+  map: {
+    asked: async (page) => {
+      await addComputedColumn(page, 0, 'without_discount', 'total_amount', '-', 'discount_amount');
+      await addAggregation(page, 0, 'SUM', 'without_discount');
+      await addGroupBy(page, 'country_code');
+    },
+    written: { what: 'the calculated column adds instead', sql: (asked) => asked.replace(/(total_amount"?) - /g, '$1 + '), found: has({ 'selectComputedOp-0': '+' }) },
+    clicked: { what: 'it adds the tax', does: (page) => page.locator('#selectComputedRight-0').selectOption('tax_amount'), found: /total_amount"? \+ "?tax_amount/ },
+  },
+  sankey: {
+    asked: async (page) => { await total(page); await addGroupBy(page, 'channel'); await addGroupBy(page, 'status'); },
+    written: {
+      what: 'one condition or another', sql: (asked) => withLine(asked, "WHERE channel = 'web' OR status = 'returned'"),
+      found: async (page) => {
+        await has({ 'selectFilterCol-0': 'channel', 'selectFilterCol-1': 'status' })(page);
+        await expect(page.locator('#btnFilterJoin-1')).toHaveText('or');
+      },
+    },
+    clicked: { what: 'both of them', does: (page) => page.locator('#btnFilterJoin-1').click(), found: /'web'[\s\S]* AND [\s\S]*'returned'/ },
+  },
 };
 
 /**
  * Visual, Finetune with SQL that does not work and then SQL that does, back to Visual, a change there, Finetune again: nothing that was
- * written is lost, and both sides say the same question.
+ * written is lost, both sides say the same question, and the widget follows each of them.
  */
 export async function roundTrip(page: Page, type: string, step: Step): Promise<void> {
+  const { asked, written, clicked } = ROUND_TRIPS[type];
   let widget = '';
-  let asked = '';
+  let sql = '';
   let first = '';
   await step('asked by clicks', async () => {
     await addTableToCanvas(page, ORDERS);
-    await ROUND_TRIPS[type](page);
+    await asked(page);
     await waitForAnswer(page);
     widget = await getLastWidgetId(page);
     if (await page.locator(`#btnVisualizeAs-${type}[aria-pressed="false"]`).count()) await switchToWidget(page, type as Parameters<typeof switchToWidget>[1]);
     if (type === 'progress') await setProgressGoal(page, 100_000_000); // without a goal it shows no number
     await openDataTab(page);
     first = await looksLike(page, widget);
-    asked = await glanceAtFinetune(page);
+    sql = await glanceAtFinetune(page);
   });
   await step('Finetune: SQL that does not work changes nothing, and is still there later', async () => {
-    const wrong = asked.replace(/orders/, 'ordres');
+    const wrong = sql.replace(/orders/, 'ordres');
     await writeSql(page, wrong);
     await goToVisualTab(page);
     await expect(page.locator('#visualNote')).toContainText('does not work');
@@ -356,26 +461,25 @@ export async function roundTrip(page: Page, type: string, step: Step): Promise<v
     expect((await editorLines(page, 'sqlEditorInput')).join('\n'), 'what was written').toBe(wrong);
     await expect(page.locator('#queryErrorLine')).toBeVisible();
   });
-  let returned = '';
-  await step('Finetune: only the orders that came back, in SQL', async () => {
-    await runSqlQuery(page, withCondition(asked, "status = 'returned'"));
+  let second = '';
+  await step(`Finetune, in SQL: ${written.what}`, async () => {
+    await runSqlQuery(page, written.sql(sql));
     await waitForAnswer(page);
     await expect(page.locator('#queryErrorLine')).toBeHidden();
-    returned = await looksLike(page, widget);
-    expect(returned, 'the widget follows the SQL').not.toBe(first);
+    second = await looksLike(page, widget);
+    expect(second, 'the widget follows the SQL').not.toBe(first);
   });
-  await step('Visual says it in clicks, and only the sales reps are picked there', async () => {
+  await step(`Visual says it in clicks, and there: ${clicked.what}`, async () => {
     await goToVisualTab(page);
-    await expect(page.locator('#selectFilterCol-0')).toHaveValue('status');
     await expect(page.locator(`#btnVisualizeAs-${type}`), 'the kind of widget stays').toHaveAttribute('aria-pressed', 'true');
-    await addVisualFilter(page, 1, 'channel', 'equals', 'sales_rep');
+    await openMoreOptions(page);
+    await written.found(page);
+    await clicked.does(page);
     await waitForAnswer(page);
-    expect(await looksLike(page, widget), 'the widget follows the clicks').not.toBe(returned);
+    expect(await looksLike(page, widget), 'the widget follows the clicks').not.toBe(second);
   });
-  await step('Finetune has both', async () => {
-    const both = await glanceAtFinetune(page);
-    expect(both).toContain("'returned'");
-    expect(both).toContain("'sales_rep'");
+  await step('Finetune has it', async () => {
+    expect(await glanceAtFinetune(page)).toMatch(clicked.found);
   });
 }
 
@@ -461,8 +565,5 @@ async function writeSql(page: Page, sql: string): Promise<void> {
   await page.keyboard.press('Escape');
 }
 
-/** The SQL of the clicks with a condition more, written where it belongs. */
-function withCondition(sql: string, condition: string): string {
-  const own = sql.trimEnd().replace(/;$/, '');
-  return /\n(GROUP BY|ORDER BY|LIMIT)/.test(own) ? own.replace(/\n(GROUP BY|ORDER BY|LIMIT)/, `\nWHERE ${condition}\n$1`) : `${own}\nWHERE ${condition}`;
-}
+/** The SQL of the clicks with a line more, where conditions belong. */
+const withLine = (sql: string, line: string): string => sql.replace(/\n(GROUP BY|ORDER BY|LIMIT)|$/, (end) => `\n${line}${end}`);

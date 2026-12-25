@@ -1,0 +1,60 @@
+// The Data tab, for each kind of widget: which steps of a question by clicks are in sight, which wait under "More options".
+//
+// The order is always the one in which a person asks: from where, which of it, how much, per what, in which order, how many. What
+// differs is only how far down that list the kind of widget goes before the rest is folded away. The state named here is the one
+// that shows it. A record asks as a list of rows does. A cube brings its own tree of fields (`RbCubeRenderer`).
+import type { ContractControl, PanelContract, Trap } from "./form";
+
+type Step = ContractControl[];
+
+const FROM: Step = [{ id: "btnPickTableOrCube", label: "Table or cube", why: "What the question reads, and the way to another one." }];
+const SEVERAL_TABLES: Step = [{ id: "btnHintUseCube", label: "Use a cube", why: "Somebody who misses a column of another table learns here where it is." }];
+const COLUMNS: Step = [
+  { id: "btnColumn-*", label: "Columns shown", why: "A list of rows shows the columns that are wanted: a click leaves one out, or brings it back." },
+  ...SEVERAL_TABLES,
+  { id: "btnOneColumn", label: "Only one", why: "With this many columns, two that are wanted are picked faster than nine others are left out." },
+];
+const FILTER: Step = [{ id: "btnAddFilter", label: "Filter", why: "Which rows count: only what was completed, only this year." }];
+const SUMMARIZE: Step = [{ id: "btnAddAggregation", label: "Summarize", why: "How much, how many: the number the widget is about." }];
+const ONE_NUMBER: Step = [
+  ...SUMMARIZE,
+  { id: "selectAggFunc-*", label: "What to do", why: "A sum, an average, how many." },
+  { id: "selectAggField-*", label: "Which column", why: "Of which number." },
+  { id: "btnAggMore-*", label: "Summarize", why: "Only some of the rows, or shown as its share or its change: rare, behind one click." },
+  { id: "btnRemoveAgg-*", label: "Summarize", why: "Takes the number away again." },
+];
+const OFFERED: ContractControl = { id: "btnGroupBy-*", label: "Group by", why: "Per what: the columns that suit, one click each." };
+const OTHER_COLUMNS: ContractControl = { id: "btnMoreGroupBy", label: "Group by", why: "All the other columns, for whoever wants one of those." };
+const GROUPED: ContractControl = { id: "btnRemoveGroupBy-*", label: "Group by", why: "What it is grouped by now, and how that goes away." };
+const PART_OF_THE_DATE: ContractControl = { id: "selectTimeBucket-*", label: "Which part of the date", why: "By month or by week: the Canvas picks what suits the range." };
+const GROUP: Step = [OFFERED, OTHER_COLUMNS];
+const SORT: Step = [{ id: "btnAddSort", label: "Sort", why: "The largest first, or by name." }];
+const LIMIT: Step = [{ id: "inputLimit", label: "How many rows at most", why: "The first ten. Empty, it says where the Canvas stops by itself." }];
+const CALCULATED: Step = [
+  { id: "btnAddComputed", label: "Calculated columns", why: "One column less another: what the table does not hold. Most questions need none." },
+  { id: "btnAddFormula", label: "Calculated columns", why: "The same, for whoever would write it in a spreadsheet." },
+];
+
+const tab = (inSight: Step[], more: Step[], trap: Trap): PanelContract => ({ visible: inSight.flat(), moreOptions: more.flat(), traps: [trap] });
+const NO_LIST: Trap = { what: "A limit", why: "One number is no list, there is nothing to cut.", control: "inputLimit" };
+
+/** By the id of the state that shows it. */
+export const DATA_TABS: Record<string, PanelContract> = {
+  "table-raw-rows": tab([FROM, COLUMNS, FILTER, SUMMARIZE, GROUP, SORT, LIMIT], [CALCULATED],
+    { what: "The rows of a number", why: "Nothing is summed up yet: there is no number to say something about.", control: "selectAggFunc-*" }),
+  "bar-one-category-one-number": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [GROUPED, ...GROUP], SORT, LIMIT], [CALCULATED],
+    { what: "The columns as buttons", why: "The chart shows what is grouped and summed up. Leaving a column out would change nothing.", control: "btnColumn-*" }),
+  "trend-over-months": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [PART_OF_THE_DATE, GROUPED, OTHER_COLUMNS]], [SORT, LIMIT, CALCULATED],
+    { what: "Another name to group by", why: "A trend compares two dates. A second name would draw another widget.", control: "btnGroupBy-*" }),
+  "value-one-number": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, GROUP], [SORT, CALCULATED], NO_LIST),
+  "gauge-one-number": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER], [GROUP, SORT, CALCULATED], NO_LIST),
+  "progress-toward-a-goal": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER], [GROUP, SORT, CALCULATED], NO_LIST),
+  "pivot-two-names": tab([FROM, SEVERAL_TABLES, FILTER], [ONE_NUMBER, [GROUPED, ...GROUP], SORT, LIMIT, CALCULATED],
+    { what: "The columns as buttons", why: "Its fields are put in rows and columns under Display.", control: "btnColumn-*" }),
+  "map-countries": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [GROUPED, OTHER_COLUMNS], SORT, LIMIT], [CALCULATED],
+    { what: "Another name to group by", why: "A map is colored by one place.", control: "btnGroupBy-*" }),
+  "sankey-of-averages": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [GROUPED, OTHER_COLUMNS]], [SORT, LIMIT, CALCULATED],
+    { what: "Another name to group by", why: "A flow goes from one name to another.", control: "btnGroupBy-*" }),
+  "slicer-few-values": tab([[{ ...FROM[0], label: "Table" }]], [],
+    { what: "The steps of a question", why: "A slicer lists the values of one column, and that column is picked right below.", control: "btnAddFilter" }),
+};
