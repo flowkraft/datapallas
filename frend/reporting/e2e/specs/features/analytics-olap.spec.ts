@@ -617,7 +617,7 @@ async function performWarehousePivotActions(page: Page, baseUrl: string): Promis
 
   // --- STEP 3: Time-series data present ---
   console.log('[WAREHOUSE] Step 3: Time-series analysis');
-  const quarterPattern = /\d{4}[-_]Q\d/;
+  const quarterPattern = /Q\d \d{4}/;
   expect(quarterPattern.test(warehouseBody)).toBe(true);
   console.log('[WAREHOUSE] ✓ Time-series year-quarter format present');
 
@@ -823,10 +823,10 @@ async function performWarehouseOlapGuideSteps(
   // GUIDE STEP 4: Spot the Seasonal Pattern
   // Guide says: "Q4 noticeably higher than Q1" — seasonal factors Q1=0.85, Q4=1.15
   console.log(`[${engineLabel}] Guide Step 4: Seasonal pattern (Q4 > Q1)`);
-  const q1_2023 = await H.getPivotCellValue(page, pivotId, 'Totals', '2023-Q1');
-  const q4_2023 = await H.getPivotCellValue(page, pivotId, 'Totals', '2023-Q4');
-  const q1_2024 = await H.getPivotCellValue(page, pivotId, 'Totals', '2024-Q1');
-  const q4_2024 = await H.getPivotCellValue(page, pivotId, 'Totals', '2024-Q4');
+  const q1_2023 = await H.getPivotCellValue(page, pivotId, 'Totals', 'Q1 2023');
+  const q4_2023 = await H.getPivotCellValue(page, pivotId, 'Totals', 'Q4 2023');
+  const q1_2024 = await H.getPivotCellValue(page, pivotId, 'Totals', 'Q1 2024');
+  const q4_2024 = await H.getPivotCellValue(page, pivotId, 'Totals', 'Q4 2024');
   expect(q4_2023).toBeGreaterThan(q1_2023);
   expect(q4_2024).toBeGreaterThan(q1_2024);
   // Q4/Q1 ratio should be roughly 1.15/0.85 ≈ 1.35
@@ -839,10 +839,10 @@ async function performWarehouseOlapGuideSteps(
   // GUIDE STEP 5: Check Year-over-Year Growth
   // Guide says: "2024 numbers should be ~5% higher" — generator yearGrowth=1.05
   console.log(`[${engineLabel}] Guide Step 5: Year-over-year growth (~5%)`);
-  const q2_2023 = await H.getPivotCellValue(page, pivotId, 'Totals', '2023-Q2');
-  const q3_2023 = await H.getPivotCellValue(page, pivotId, 'Totals', '2023-Q3');
-  const q2_2024 = await H.getPivotCellValue(page, pivotId, 'Totals', '2024-Q2');
-  const q3_2024 = await H.getPivotCellValue(page, pivotId, 'Totals', '2024-Q3');
+  const q2_2023 = await H.getPivotCellValue(page, pivotId, 'Totals', 'Q2 2023');
+  const q3_2023 = await H.getPivotCellValue(page, pivotId, 'Totals', 'Q3 2023');
+  const q2_2024 = await H.getPivotCellValue(page, pivotId, 'Totals', 'Q2 2024');
+  const q3_2024 = await H.getPivotCellValue(page, pivotId, 'Totals', 'Q3 2024');
   const total2023 = q1_2023 + q2_2023 + q3_2023 + q4_2023;
   const total2024 = q1_2024 + q2_2024 + q3_2024 + q4_2024;
   expect(total2024).toBeGreaterThan(total2023);
@@ -1417,7 +1417,7 @@ async function performWarehouseOlapDiverseCombinations(
   await H.changeAggregation(page, pivotId, 'sumAsFractionOfRows');
 
   // Read leaf row (Beverages) percentages across all quarters (should sum to ~100%)
-  const quarters = ['2023-Q1', '2023-Q2', '2023-Q3', '2023-Q4', '2024-Q1', '2024-Q2', '2024-Q3', '2024-Q4'];
+  const quarters = ['Q1 2023', 'Q2 2023', 'Q3 2023', 'Q4 2023', 'Q1 2024', 'Q2 2024', 'Q3 2024', 'Q4 2024'];
   let leafRowPct = 0;
   for (const quarter of quarters) {
     const pct = await H.getPivotCellValue(page, pivotId, 'Beverages', quarter);
@@ -1437,7 +1437,7 @@ async function performWarehouseOlapDiverseCombinations(
   // Read Q4-2024 column percentages across all countries (should sum to ~100%)
   let q4ColPct = 0;
   for (const country of countriesForPct) {
-    const pct = await H.getPivotCellValue(page, pivotId, country, '2024-Q4');
+    const pct = await H.getPivotCellValue(page, pivotId, country, 'Q4 2024');
     q4ColPct += pct;
   }
 

@@ -384,7 +384,7 @@ const PIVOT_CONFIG = `pivotTable('orderExplorer') {
 /** Dashboard HTML template — the sample's template with report-id pointed at
  *  THIS report so the live preview resolves against the config we just built. */
 const DASHBOARD_TEMPLATE_HTML = `<meta charset="utf-8">
-<div class="rb-dashboard-root">
+<div class="rb-dashboard-root" data-currency="USD">
   <style>
     .rb-dashboard-root {
       all: initial;

@@ -4,7 +4,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { controlTypeOf, defaultForType, isTicked, resetControlWarnings, selectValueOf } from './parameter-controls.ts';
+import { controlTypeOf, defaultForType, isTicked, meansAll, resetControlWarnings, selectValueOf } from './parameter-controls.ts';
 
 /** Runs `body` with console.warn caught, and answers what it said. */
 function warningsDuring(body: () => void): string[] {
@@ -132,5 +132,20 @@ describe('given a drop-down and its options', () => {
   test('when the value is zero or false, then it stays a value', () => {
     assert.equal(selectValueOf(0), '0');
     assert.equal(selectValueOf(false), 'false');
+  });
+});
+
+describe('given a list that need not be filled in', () => {
+  test('when its own choices have one for every value, then no second "All" is wanted', () => {
+    assert.equal(meansAll({ label: '-- All --', value: '-- All --' }), true);
+    assert.equal(meansAll({ label: 'All', value: 'all' }), true);
+    assert.equal(meansAll({ label: '-- All customers --', value: '' }), true);
+    assert.equal(meansAll({ label: 'Any', value: null }), true);
+  });
+
+  test('when a choice only starts with those letters, or is the currency ALL, then it is a value', () => {
+    assert.equal(meansAll({ label: 'Allentown', value: 'Allentown' }), false);
+    assert.equal(meansAll({ label: 'All Purpose Flour', value: 7 }), false);
+    assert.equal(meansAll({ label: 'ALL', value: 'ALL' }), false);
   });
 });

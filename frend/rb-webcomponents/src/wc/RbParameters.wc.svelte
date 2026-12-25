@@ -8,7 +8,7 @@
   import { onMount, createEventDispatcher, tick } from 'svelte';
   // Which control each declared type is filled in with lives in its own module, so `npm test`
   // can ask it directly - see src/shared/parameter-controls.test.ts.
-  import { controlTypeOf, isTicked, selectValueOf } from '../shared/parameter-controls';
+  import { controlTypeOf, isTicked, meansAll, selectValueOf } from '../shared/parameter-controls';
   import { pickParamsOf, refreshDataWidgets } from '../shared/slicer-selections';
   import { forgetConfigs, rbClient } from '../shared/rb-client';
   import { changedFilterIds, cleanOptionLabel } from '../shared/story-summary';
@@ -419,11 +419,11 @@
    * in the list, so the select never shows a value it does not hold.
    *
    * One that need not be filled in can be left out: "All" is its first option, unless its own choices
-   * have a word for nothing picked already.
+   * have one already.
    */
   function shownOptions(p: ParamMeta, search: string | undefined, _version: number): { label: string; value: any }[] {
     const own = loadOptions(p);
-    const all = p.required || own.some(o => selectValueOf(o.value) === '') ? own : [{ label: 'All', value: '' }, ...own];
+    const all = p.required || own.some(meansAll) ? own : [{ label: 'All', value: '' }, ...own];
     const wanted = (search || '').trim().toLowerCase();
     if (!wanted) return all;
     const held = String(formValues[p.id] ?? '');

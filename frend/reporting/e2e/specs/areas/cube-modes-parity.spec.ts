@@ -31,7 +31,8 @@ import { Constants } from '../../utils/constants';
 import { FluentTester } from '../../helpers/fluent-tester';
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
 import { getCanvasComponentIds } from '../../helpers/dashboard-test-helper';
-import { createFreshCanvas, addCubeToCanvas, openCubeFolders, switchToWidget, clickWidgetHeader } from '../../helpers/explore-data-test-helper';
+import { canvasIdOf, deleteCanvasViaUI } from '../../helpers/dashboard-demos/canvas-mechanics-helper';
+import { addCubeToCanvas, askCube, clickWidgetHeader, createFreshCanvas, publishDashboard, switchToWidget } from '../../helpers/explore-data-test-helper';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const test = electronBeforeAfterAllTest as any;
@@ -43,46 +44,6 @@ const AGORA_BASE_URL = 'http://localhost:8440';
 const DATA_CANVAS_URL = `${AGORA_BASE_URL}/explore-data`;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-/** Click Publish, confirm, and return what the backend published the canvas as. */
-async function publishDashboard(page: Page): Promise<{ reportId: string; dashboardUrl: string }> {
-  // Let any in-flight preview queries settle before publish, so the server is
-  // not competing for threads while it processes the export.
-  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
-  await page.locator('#btnPublishDashboard').click();
-  const confirmBtn = page.locator('#btnPublishConfirm');
-  await confirmBtn.waitFor({ state: 'visible', timeout: 5_000 });
-
-  const [response] = await Promise.all([
-    page.waitForResponse(
-      r => /\/canvases\/[^/]+\/export$/.test(r.url()) && r.request().method() === 'POST',
-      { timeout: 90_000 },
-    ),
-    confirmBtn.click(),
-  ]);
-  const body = await response.json();
-
-  await page.locator('#publishSuccess').waitFor({ state: 'visible', timeout: 30_000 });
-  await page.locator('#btnPublishClose').click();
-
-  return { reportId: body.reportId, dashboardUrl: body.dashboardUrl };
-}
-
-/** Delete the canvas the way a person does, so a run leaves nothing behind. */
-async function deleteCanvasViaUI(page: Page, canvasName: string): Promise<void> {
-  // The canvas list's delete buttons are named after the canvas id; the test knows its canvas by name.
-  const canvases: Array<{ id: string; name: string }> =
-    await (await page.request.get('http://localhost:9090/api/canvases')).json();
-  const named = canvases.filter((canvas) => canvas.name === canvasName);
-  expect(named, `one canvas is called ${canvasName}`).toHaveLength(1);
-  await page.goto(DATA_CANVAS_URL);
-  await page.waitForLoadState('networkidle');
-  // The delete button is opacity-0 until hover; force bypasses the visibility check
-  await page.locator(`[id="btnDeleteCanvas-${named[0].id}"]`).click({ force: true });
-  await page.locator('#btnConfirmDeleteCanvas').waitFor({ state: 'visible', timeout: 5_000 });
-  await page.locator('#btnConfirmDeleteCanvas').click();
-  await page.waitForTimeout(1_500);
-}
 
 /**
  * The rows as a set of text lines, so two answers are compared by what they say
@@ -178,21 +139,18 @@ test.describe('Cube widgets — the two publishing modes', () => {
       if (!res.ok) throw new Error(`enable showsamples failed: ${res.status} ${await res.text()}`);
     });
 
+    await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
+    const canvasId = canvasIdOf(page);
     try {
       // ── One canvas, one selection: a country's categories and their money ──
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
       await page.locator('#selectConnection').waitFor({ state: 'visible', timeout: 10_000 });
       await page.locator('#selectConnection').selectOption(sampleConnectionCode);
       await page.locator('#schemaBrowserTablesList').waitFor({ state: 'visible', timeout: 15_000 });
 
+      // CategoryName comes from the joined Categories table; Revenue is a measure of the cube itself.
       await addCubeToCanvas(page, cubeId);
+      await askCube(page, { dimensions: ['CategoryName'], measures: ['Revenue'] });
       await switchToWidget(page, 'tabulator');
-
-      // CategoryName comes from the joined Categories table, so its folder is
-      // opened first; Revenue is a measure of the cube itself.
-      await openCubeFolders(page, ['chk-dim-CategoryName']);
-      await page.locator('#chk-dim-CategoryName').check();
-      await page.locator('#chk-meas-Revenue').check();
 
       // A filter as well as ticks: a selection whose filter a mode could lose is
       // the selection worth publishing twice.
@@ -212,8 +170,6 @@ test.describe('Cube widgets — the two publishing modes', () => {
       await page.locator('#btnFilterApply').click();
       await expect(page.locator('#chipFilter-ShipCountry')).toContainText('Ship Country: Germany');
       await page.waitForTimeout(1_500); // autosave debounce
-
-      const canvasId = page.url().split('/').pop()!;
 
       // ── Mode 1: Show In Dashboard unchecked — the frozen SQL ──────────────
       await expect(page.locator('#chkCubeShowInDashboard')).not.toBeChecked();
@@ -306,7 +262,7 @@ test.describe('Cube widgets — the two publishing modes', () => {
       expect(totalOf(everywhere.data, 'Revenue'))
         .toBeGreaterThan(totalOf(frozenAnswer.data, 'Revenue'));
     } finally {
-      await deleteCanvasViaUI(page, canvasName);
+      await deleteCanvasViaUI(page, canvasId);
     }
   });
 });

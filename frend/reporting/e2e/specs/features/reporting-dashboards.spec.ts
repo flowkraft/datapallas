@@ -239,7 +239,7 @@ const PIVOT_DSL = `pivotTable('orderExplorer') {
 
 // Dashboard HTML template — same as dashboard-test but with report-id="my-dashboard"
 const DASHBOARD_HTML = `<meta charset="utf-8">
-<div class="rb-dashboard-root">
+<div class="rb-dashboard-root" data-currency="USD">
   <style>
     .rb-dashboard-root {
       all: initial;

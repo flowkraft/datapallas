@@ -1311,10 +1311,10 @@ export class SelfServicePortalsTestHelper {
           }
           return { value: sum.toFixed(2), debug: `anchor=${anchorIdx} span=${spanCount} colIdx=${colIndex} sum=${sum}` };
         }
-        // No column specified — sum the row total (pvtTotal) cells
+        // No column specified: the row's total is its last cell (without columns the pivot draws no total beside it)
         let sum = 0;
         for (let i = anchorIdx; i < anchorIdx + spanCount && i < rows.length; i++) {
-          const totalCell = rows[i].querySelector('td.pvtTotal');
+          const totalCell = Array.from(rows[i].querySelectorAll('td')).pop();
           if (totalCell) {
             const val = parseFloat(totalCell.textContent?.replace(/[^0-9.-]/g, '') || '0');
             if (!isNaN(val)) sum += val;
@@ -1389,31 +1389,17 @@ export class SelfServicePortalsTestHelper {
     console.log(`Moving dimension '${dimensionName}' from columns to rows...`);
     await page.evaluate(
       ({ id, dimension }) => {
-        const component = document.getElementById(id);
-        if (!component) return;
+        const component = document.getElementById(id) as any;
+        if (!component || !component.moveDimension) return;
 
-        const colsArea = component.querySelector('.pvtCols');
-        if (!colsArea) return;
-
-        const dimensionBtn = Array.from(colsArea.querySelectorAll('.pvtAttr')).find(
-          el => el.textContent?.trim() === dimension
-        ) as HTMLElement;
-
-        if (!dimensionBtn) return;
-
-        const rowsArea = component.querySelector('.pvtRows');
-        if (!rowsArea) return;
-
-        const dragEvent = new DragEvent('dragstart', { bubbles: true });
-        const dropEvent = new DragEvent('drop', { bubbles: true });
-
-        dimensionBtn.dispatchEvent(dragEvent);
-        rowsArea.dispatchEvent(dropEvent);
+        // Call the SAME function that the UI drag operation uses
+        component.moveDimension(dimension, 'rows');
       },
       { id: componentId, dimension: dimensionName }
     );
 
-    await page.waitForTimeout(1500);
+    // Wait for re-render to complete
+    await SelfServicePortalsTestHelper.waitForPivotTableRender(page, componentId);
     console.log(`Dimension '${dimensionName}' moved from columns to rows ✓`);
   }
 

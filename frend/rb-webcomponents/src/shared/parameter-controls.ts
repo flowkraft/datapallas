@@ -95,3 +95,10 @@ export function defaultForType(type: string): boolean | null | '' {
 export function selectValueOf(value: unknown): string {
   return value == null ? '' : String(value);
 }
+
+const MEANS_ALL = /^(-+\s*[Aa]ll\b.*|[Aa]ll)$/;
+
+/** One's own choice for "every value": the empty one, "All", or a menu entry such as "-- All regions --" (not "ALL", a currency). */
+export function meansAll(choice: { label?: unknown; value?: unknown }): boolean {
+  return selectValueOf(choice.value) === '' || MEANS_ALL.test(String(choice.label ?? '').trim());
+}

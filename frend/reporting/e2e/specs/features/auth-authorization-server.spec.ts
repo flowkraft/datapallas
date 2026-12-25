@@ -49,6 +49,7 @@ import {
   createFreshCanvas,
   getLastWidgetId,
   publishDashboard,
+  runSqlQuery,
   selectConnection,
   waitForWidgetData,
 } from '../../helpers/explore-data-test-helper';
@@ -4394,11 +4395,8 @@ async function exploreAndPublishAs(
   user: { username: string; password: string },
   canvasName: string,
   afterPublish?: (publishedReportId: string) => Promise<void>,
-  /**
-   * Anything the canvas must carry INTO the publish — the export reads the stored canvas, so a
-   * widget that cannot be authored through the preview is written here and the page reloaded.
-   */
-  beforePublish?: (canvasId: string) => Promise<void>,
+  /** What the author still does on the canvas before publishing: a filter, the widget's own SQL. */
+  beforePublish?: () => Promise<void>,
 ) {
   let canvasId: string | undefined;
   let reportId: string | undefined;
@@ -4414,7 +4412,7 @@ async function exploreAndPublishAs(
     await addTableToCanvas(page, EXPLORE_TABLE);
     await waitForWidgetData(page, await getLastWidgetId(page));
 
-    if (beforePublish) await beforePublish(canvasId!);
+    if (beforePublish) await beforePublish();
 
     const published = await publishDashboard(page);
     reportId = published.reportId;
@@ -5184,40 +5182,14 @@ test.describe('Auth — Server: the Agora door', () => {
         );
         expect(afterRevoke.status, 'the revoked link opens nothing').not.toBe(200);
       },
-      async (canvasId) => {
-        // The widget is given SQL the canvas cannot preview, which is why it is written into the
-        // stored canvas rather than typed into the SQL editor: ${dp_attr_customer_id} is nobody's
-        // value until a credential supplies one, so an ad-hoc run has nothing to bind it to. The
-        // page is reloaded so the publish that follows exports what was just written.
-        const author = await login(AUTHOR.username, AUTHOR.password);
-        // The canvas saves itself 1.2 s after a change, so the widget the dropped table made reaches
-        // the server shortly after it shows its data, not with it.
-        const stored = async () => {
-          const canvas = await jsonAs(author, `/api/canvases/${canvasId}`);
-          const state =
-            typeof canvas.state === 'string' ? JSON.parse(canvas.state) : (canvas.state ?? {});
-          return { canvas, state };
-        };
-        await expect
-          .poll(async () => (await stored()).state.widgets?.length ?? 0, {
-            message: 'the canvas has the widget the dropped table made',
-            timeout: 15_000,
-          })
-          .toBeGreaterThan(0);
-        const { state } = await stored();
-        state.widgets[0].dataSource = { mode: 'sql', sql: ATTRIBUTE_SQL };
-
-        // Back as the API holds it, a JSON string: the canvas page parses `state` as one, and an
-        // object here left the reloaded canvas on "Loading canvas..." for good. Only what a canvas
-        // update takes (name, description, connectionId, state): a field it does not take is refused.
-        expect(
-          await statusAs(author, 'PUT', `/api/canvases/${canvasId}`, {
-            state: JSON.stringify(state),
-          }),
-          'the canvas keeps the SQL that names the attribute',
-        ).toBe(200);
-
-        await page.reload({ timeout: 60_000, waitUntil: 'networkidle' });
+      async () => {
+        // On the canvas the attribute has no value: the author's own session carries none, so the widget
+        // shows no rows, and says so. The link supplies the value.
+        await runSqlQuery(page, ATTRIBUTE_SQL);
+        await expect(
+          page.locator(`[id="widgetEmpty-${await getLastWidgetId(page)}"]`),
+          'without a link the SQL that names the attribute finds nobody',
+        ).toBeVisible({ timeout: 15_000 });
       },
     );
   });
