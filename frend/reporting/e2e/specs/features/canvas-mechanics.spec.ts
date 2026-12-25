@@ -5159,7 +5159,7 @@ test('(canvas mechanics) M66 A relative date filter counts from the data\'s toda
   });
 });
 
-test('(canvas mechanics) M67 Columns of several tables? A cube carries the joins and the business measures', async () => {
+test('(canvas mechanics) M67 Several tables? A cube carries the joins and the business measures', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M67 Cube as the join layer', async () => {
     // The truths, from the frozen rows: a delivered order is late when it arrived after its promised
@@ -5171,7 +5171,7 @@ test('(canvas mechanics) M67 Columns of several tables? A cube carries the joins
 
     // + a widget on one table says where another table comes from, and the line opens the picker.
     const id = await eNewVisualWidget(page, 'orders');
-    await expect(page.locator('#hintUseCube'), 'the Visual tab names the cube as the join layer').toContainText('Columns of several tables?');
+    await expect(page.locator('#hintUseCube'), 'the Visual tab names the cube as the join layer').toContainText('Several tables?');
     await page.locator('#btnHintUseCube').click();
     await page.locator('[id="itemPickCube-dd-delivery"]').click();
     await expect(page.locator('#btnPickTableOrCube'), 'the widget now reads the cube').toContainText('Demo Delivery');
@@ -9024,6 +9024,27 @@ test('(canvas mechanics) M120 A filter takes in the widget that was left out, mo
     await openDataTab(page);
     await expect(page.locator('#selectFilterCol-0')).toHaveValue('name');
     await expect.poll(async () => (await m65Params(page, canvasId)).days_to_pay?.type, { timeout: 30_000 }).toBe('integer');
+
+    // + the number of a customer, found in the orders, is asked for by the name: that is in the table of the customers.
+    const orders = await eNewVisualWidget(page, 'orders');
+    await addAggregation(page, 0, 'COUNT', 'order_id');
+    await waitForAnswer(page);
+    await switchToWidget(page, 'value');
+    await openFilters(page);
+    const customer = await addFilter(page, { label: 'Customer', column: 'dash_demo.orders.customer_id' });
+    await expect(page.locator(`#btnParamColumn-${customer}`)).toHaveText('dash_demo.customers.customer_id');
+    await expect(page.locator(`#selectParamShown-${customer}`)).toHaveValue('name');
+    await expect(page.locator(`#filterUses-${customer}`)).toContainText('It filters all 3 widgets.');
+    // − about another column of the customers, it lets go of the orders: a number is not compared with a segment.
+    await page.locator(`#btnParamColumn-${customer}`).click();
+    await page.locator('#findColumn input').fill('customers segment');
+    await page.locator('[id="itemColumn-dash_demo.customers.segment"]').click();
+    await expect(page.locator(`#filterUses-${customer}`)).toContainText('It filters 2 of 3 widgets.');
+    const segment = customers.find((c) => c.name === one)!.segment;
+    await page.locator(`#inputParamDefault-${customer}`).selectOption(segment);
+    await closeFilters(page);
+    await g4ScalarIs(page, orders, frozenRows('orders').length, 'all orders, of whichever segment');
+    await g4ScalarIs(page, first, customers.filter((c) => (c.name === one || c.name === another) && c.segment === segment).length, 'the customers of these names and that segment');
   });
 });
 

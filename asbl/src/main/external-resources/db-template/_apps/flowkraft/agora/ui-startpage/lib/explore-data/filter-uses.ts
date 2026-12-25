@@ -46,11 +46,16 @@ function conditionOn(column: string, { param, to }: FilterEntry): VisualQuery["f
 /** The column a filter is about, and every table that has it. */
 export interface FilterColumn { column: string; tables: string[] }
 
-/** A cube follows the filter by the field that shows its column. null: it has none, or none that can be compared with it. */
-function bindingOn({ column, tables }: FilterColumn, { param, to }: FilterEntry, fields: readonly CubeBindableMember[], defaultSchema: string | null | undefined): CubeParamBinding | null {
+/** The fields of a cube that show a column. */
+function fieldsOn({ column, tables }: FilterColumn, fields: readonly CubeBindableMember[], defaultSchema: string | null | undefined): CubeBindableMember[] {
   const plain = (name: string) => name.toLowerCase();
   const names = new Set(tables.flatMap((t) => (t.includes(".") || !defaultSchema ? [t] : [t, `${defaultSchema}.${t}`])).map(plain));
-  const field = fields.find((f) => f.column && names.has(plain(f.column.table)) && plain(f.column.column) === plain(column));
+  return fields.filter((f) => f.column && names.has(plain(f.column.table)) && plain(f.column.column) === plain(column));
+}
+
+/** A cube follows the filter by the field that shows its column. null: it has none, or none that can be compared with it. */
+function bindingOn(on: FilterColumn, { param, to }: FilterEntry, fields: readonly CubeBindableMember[], defaultSchema: string | null | undefined): CubeParamBinding | null {
+  const [field] = fieldsOn(on, fields, defaultSchema);
   const filter = { value: param.id, label: param.label ?? param.id, kinds: kindsOfType(param.type), to: to?.id };
   return field && filtersFor(field, [filter]).length > 0 ? fittingBinding({ member: field.name, param: param.id, operator: to ? undefined : comparedBy(param) }, [...fields], [filter, ...(to ? [{ ...filter, value: to.id, to: undefined }] : [])]) : null;
 }
@@ -83,10 +88,20 @@ export function withCondition(query: VisualQuery, name: string, isMany: boolean)
   return { filters, ...(paramBindings.length > 0 ? { cubeSelection: { ...query.cubeSelection!, paramBindings } } : {}) };
 }
 
-/** The conditions on this filter once it is about another column: a question on a table that has the new one compares that. */
-export const withColumn = (query: VisualQuery, name: string, before: FilterColumn, now: FilterColumn): Partial<VisualQuery> =>
-  query.kind === "cube" || query.from || !query.table || !now.tables.includes(tableKey(refForQuery(query))) ? {}
-    : { filters: query.filters.map((f) => (f.column === before.column && paramNameOf(f.value) === name ? { ...f, column: now.column } : f)) };
+/** The conditions on this filter once it is about another column: a question that has the new one compares that, and any other goes on
+ *  without: the name of a warehouse is not compared with its number. */
+export function withColumn(query: VisualQuery, entry: FilterEntry, before: FilterColumn, now: FilterColumn, fields: readonly CubeBindableMember[] = [], defaultSchema?: string | null): Partial<VisualQuery> {
+  const name = entry.param.id;
+  if (query.kind === "cube") {
+    const was = new Set(fieldsOn(before, fields, defaultSchema).map((f) => f.name)), bound = cubeBindingsOf(query);
+    const kept = bound.filter((b) => b.param !== name || !was.has(b.member));
+    if (kept.length === bound.length) return {};
+    const next = bindingOn(now, entry, fields, defaultSchema);
+    return { cubeSelection: { ...query.cubeSelection!, paramBindings: [...kept, ...(next ? [next] : [])] } };
+  }
+  const has = !query.from && query.table && now.tables.includes(tableKey(refForQuery(query)));
+  return { filters: query.filters.flatMap((f) => (f.column !== before.column || paramNameOf(f.value) !== name ? [f] : has ? [{ ...f, column: now.column }] : [])) };
+}
 
 /** A column of this table, and the tables that say the same thing by the same name: an order's `customer_id` is a customer's. A plain `id`
  *  is each table's own, and so is any other column. */

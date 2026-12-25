@@ -173,9 +173,12 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
     // One value is compared, several are looked up.
     const isMany = by[0].control === "multiselect";
     if (isMany !== (entry.param.control === "multiselect")) inQuestions((now) => withCondition(now, name, isMany));
-    // The values of another column are looked for in that one.
+    // The values of another column are looked for in that one, by every question that has it: as if the filter were new.
     const on = columnOf(entry, parametersConfig?.columns, schema, dialect), next = columnOf({ param: by[0] }, filtersAfter(parametersConfig, parameters, {}, schema, dialect).columns, schema, dialect);
-    if (on && next && on.column !== next.column) inQuestions((now) => withColumn(now, name, on, next));
+    if (!on || !next || on.column === next.column) return;
+    const after = { param: by[0], to: by[1] };
+    inQuestions((now) => withColumn(now, after, on, next, fieldsOf(now), schema?.defaultSchema));
+    follow(after, next);
   };
 
   const changeKind = (entry: FilterEntry, kind: FilterKind) => {

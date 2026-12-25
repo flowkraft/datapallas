@@ -168,6 +168,16 @@ function wordsFor({ columnName }: ColumnSchema, table: TableSchema): string | un
   return same ?? (isItsKey ? others.find(isName) : undefined);
 }
 
+/** The table whose rows a key stands for: the customers for the `customer_id` of an order, so that readers pick a name and not a number.
+ *  The table itself when there is none, or no telling which. */
+function homeOf(column: ColumnSchema, table: TableSchema, schema: SchemaInfo): TableSchema {
+  const { columnName } = column;
+  if (/^id$/i.test(columnName) || !isIdColumn(columnName, table) || wordsFor(column, table)) return table;
+  const homes = schema.tables.filter((t) => t !== table && t.columns.some((c) => c.columnName === columnName) && wordsFor(column, t));
+  const near = homes.filter((t) => t.schemaName === table.schemaName), found = near.length > 0 ? near : homes;
+  return found.length === 1 ? found[0] : table;
+}
+
 const typeOf = (column: ColumnSchema): string => {
   const kind = kindOf(column);
   return kind === "number" ? (/int|serial/i.test(column.typeName) ? "integer" : "decimal") : kind === "text" ? "string" : kind;
@@ -175,19 +185,19 @@ const typeOf = (column: ColumnSchema): string => {
 
 /** A column as what a list offers. */
 export function choicesOfColumn(column: ColumnSchema, table: TableSchema, schema: SchemaInfo): { pick: ColumnChoices; type: string } {
-  const shown = wordsFor(column, table);
-  return { pick: { table: refForTable(table, schema), column: column.columnName, ...(shown ? { shown } : {}) }, type: typeOf(column) };
+  const home = homeOf(column, table, schema), shown = wordsFor(column, home);
+  return { pick: { table: refForTable(home, schema), column: column.columnName, ...(shown ? { shown } : {}) }, type: typeOf(column) };
 }
 
 /** The filter a person means who picks this column, ready to use: what it asks for, its choices and its name follow from the column. */
 export function filterOnColumn(column: ColumnSchema, table: TableSchema, schema: SchemaInfo, dialect: SqlDialect, params: readonly ParamMeta[]): ParamMeta[] {
-  const kind = kindOf(column);
-  const label = nameForReader(column.columnName).replace(/ (ID|time|code)$/, (said, word) => (word === "time" ? " date" : word === "ID" || wordsFor(column, table) ? "" : said));
+  const kind = kindOf(column), { pick } = choicesOfColumn(column, table, schema);
+  const label = nameForReader(column.columnName).replace(/ (ID|time|code)$/, (said, word) => (word === "time" ? " date" : word === "ID" || pick.shown ? "" : said));
   const param: ParamMeta = { id: freeId(idOfLabel(label), params), label, type: typeOf(column) };
   if (kind === "date") return asKind({ param }, "period");
   if (kind === "boolean") return asKind({ param }, "list").map((p) => ({ ...p, choices: [{ value: true, label: "Yes" }, { value: false, label: "No" }] }));
   if (kind === "number" && isMeasure(column, table)) return asKind({ param }, "number");
-  return [{ ...asKind({ param }, "list")[0], choices: columnChoicesSql(choicesOfColumn(column, table, schema).pick, dialect) }];
+  return [{ ...asKind({ param }, "list")[0], choices: columnChoicesSql(pick, dialect) }];
 }
 
 /** A filter that is not about a column: only what it asks for is known. */

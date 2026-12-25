@@ -75,6 +75,21 @@ describe("FILTERS — a filter on a column is ready to use", () => {
     expect([customer.label, customer.type]).toEqual(["Customer", "integer"]);
     expect(choicesOf(customer.choices, SCHEMA, DUCK)).toEqual({ from: "column", pick: { table: { schema: "shop", name: "customers" }, column: "customer_id", shown: "name" } });
   });
+  it("a key in another table is picked by the name of what it stands for, from the table that has it", () => {
+    const from = (tables: typeof SCHEMA.tables, name: string) => {
+      const said = choicesOf(filterOnColumn(columnOfTable(ORDERS, name), ORDERS, { ...SCHEMA, tables }, DUCK, [])[0].choices, { ...SCHEMA, tables }, DUCK);
+      return said.from === "column" ? [`${said.pick.table.schema}.${said.pick.table.name}`, said.pick.shown] : said.from;
+    };
+    expect(from(SCHEMA.tables, "customer_id")).toEqual(["shop.customers", "name"]);
+    // One of the same schema goes before one of another; of two nobody knows which, and one without a name says no more than the number.
+    const old = { ...CUSTOMERS, schemaName: "old" }, others = { ...CUSTOMERS, tableName: "customers_2024" };
+    const nameless = { ...CUSTOMERS, columns: CUSTOMERS.columns.filter((c) => c.columnName !== "name") };
+    expect([[ORDERS, old, CUSTOMERS], [ORDERS, old], [ORDERS, CUSTOMERS, others], [ORDERS, nameless]].map((tables) => from(tables, "customer_id")))
+      .toEqual([["shop.customers", "name"], ["old.customers", "name"], ["shop.orders", undefined], ["shop.orders", undefined]]);
+    expect(from(SCHEMA.tables, "order_id")).toEqual(["shop.orders", undefined]);
+    // It still filters every table that has the key.
+    expect(columnOf({ param: on("customer_id")[0] }, undefined, SCHEMA, DUCK)?.tables).toEqual(["shop.customers", "shop.orders"]);
+  });
   it("a code is shown as what it stands for, and nobody else's name stands for a key", () => {
     const cities = table("geo_cities", { city_id: "INTEGER", city: "VARCHAR", country_code: "VARCHAR", country: "VARCHAR" }) as typeof ORDERS;
     const people = table("employees", { employee_id: "INTEGER", name: "VARCHAR", department_id: "INTEGER", country_code: "VARCHAR" }) as typeof ORDERS;
@@ -268,9 +283,14 @@ describe("FILTERS — the widgets that follow a filter", () => {
     const bound = cube("cube", { paramBindings: [{ member: "Channel", param: "channel", operator: "equals" }, { member: "OrderId", param: "order", operator: "equals" }] });
     expect(operators(withCondition(bound.dataSource!.visualQuery!, "channel", true))).toEqual(["in", "equals"]);
   });
-  it("about another column of its table, it is compared with that one; a table without it keeps its question", () => {
+  it("about another column of its table, it is compared with that one; a question without it goes on unfiltered", () => {
     const [was, now] = ["channel", "status"].map((c) => columnIn("shop.orders", c, SCHEMA));
-    expect(withColumn(follows, "channel", was, now).filters).toEqual([{ ...follows.filters[0], column: "status" }, follows.filters[1]]);
-    expect(withColumn(follows, "channel", was, columnIn("shop.customers", "name", SCHEMA))).toEqual({});
+    const entry = { param: channel }, name = columnIn("Customers", "Name", SCHEMA);
+    expect(withColumn(follows, entry, was, now).filters).toEqual([{ ...follows.filters[0], column: "status" }, follows.filters[1]]);
+    expect(withColumn(follows, entry, was, name).filters).withContext("the name of a customer is no channel").toEqual([follows.filters[1]]);
+    // A cube: by the field that shows the new column, or not at all. What a person bound to another field stays.
+    const own = { member: "OrderId", param: "channel", operator: "equals" }, bound = { member: "Channel", param: "channel", operator: "equals" };
+    const members = (paramBindings: typeof own[], to: typeof now) => withColumn(cube("cube", { paramBindings }).dataSource!.visualQuery!, entry, was, to, FIELDS).cubeSelection?.paramBindings?.map((b) => b.member);
+    expect([members([bound, own], name), members([bound], now), members([own], name)]).toEqual([["OrderId", "Buyer"], [], undefined]);
   });
 });
