@@ -18,7 +18,7 @@ async function putOnCanvas(state: WidgetState, isGone: () => boolean) {
   const s = useCanvasStore.getState();
   const canvas = {
     id: "", name: state.name, description: "", connectionId: SAMPLE_CONNECTION, widgets: [], parametersConfig: { parameters: [] },
-    dashboardSettings: {}, exportedReportCode: null,
+    dashboardSettings: state.dashboard ?? {}, exportedReportCode: null,
   };
   s.loadCanvas(canvas);
   const id = s.addWidget(state.widget);
