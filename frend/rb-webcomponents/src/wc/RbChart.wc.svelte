@@ -219,10 +219,15 @@
         chart.update(how);
         return;
       }
+      // A chart that could not be drawn still holds the canvas.
+      ChartJs.getChart(pen.canvas)?.destroy();
       chart = new ChartJs(pen, config);
       watchTheme();
       dispatch('ready', { chart });
-    } catch (err) {
+    } catch (err: any) {
+      // Said where the chart would be: an empty box tells nobody what to mend.
+      const unknown = /^"(.+)" is not a registered controller/.exec(err?.message ?? '');
+      problem = unknown ? `There is no chart type "${unknown[1]}".` : `The chart could not be drawn: ${err?.message ?? err}`;
       console.error('rb-chart cannot draw its chart:', err);
       dispatch('renderError', { message: String(err) });
     }
