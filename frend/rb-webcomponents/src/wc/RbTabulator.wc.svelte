@@ -11,6 +11,8 @@
   import { colorUnder, onThemeChange } from '../shared/color-under';
   import { columnButton } from '../shared/column-button';
   import { fitColumnsToContent, withColumnFloor } from '../shared/column-widths';
+  import { followDashboard, type DashboardValues } from '../shared/dashboard-values';
+  import { writeNumber, writtenLike } from '../shared/number-format';
   import { highlighter, tableColumns, type Column, type SaidOfColumns, type TableColumns } from '../shared/table-columns';
   import { ownCopy, tabulatorSettingsOf, type TableTheme, type TabulatorConfig } from '../shared/tabulator-config';
   import { failureIn, rbClient } from '../shared/rb-client';
@@ -259,6 +261,9 @@
   }
 
   let container: HTMLDivElement;
+  /** What the dashboard around it says for all its widgets. */
+  let dashboard: DashboardValues = {};
+  let stopFollowing: (() => void) | undefined;
   let table: any = null;
   let isReady = false;
   let isMounted = false;
@@ -282,6 +287,7 @@
     columnOrder: config?.columnOrder,
     totals: config?.totals,
     currency: currency || config?.currency,
+    dashboard,
   } as SaidOfColumns;
   $: clicks = clicksFilter || config?.clicksFilter === true;
   $: look = theme || String(settings.theme ?? '');
@@ -289,7 +295,7 @@
   /** Fills its tile, unless its author gave it a height of its own. */
   $: fills = fillHeight && [settings.height, settings.minHeight, settings.maxHeight].every((h) => h === undefined);
   $: isCut = rowLimit > 0 && (data?.length ?? 0) >= rowLimit;
-  $: note = !isCut ? '' : `First ${data.length.toLocaleString()} rows.`
+  $: note = !isCut ? '' : `First ${writeNumber(data.length)} rows.`
     + (config?.totals ? ' The total is of these.' : '')
     + (interactive ? ' Raise the limit in the Data tab to see more.' : '');
 
@@ -431,7 +437,7 @@
 
   /** What is said of the columns, and what their rows make of them: another kind of value is written, sorted and added up otherwise. */
   const keyOfColumns = ({ columns: all }: TableColumns): string => JSON.stringify(
-    [said, all.map((c: Column) => [c.field, c.title, c.sorter, c.hozAlign, !!c.bottomCalc]).sort()],
+    [said, writtenLike(), all.map((c: Column) => [c.field, c.title, c.sorter, c.hozAlign, !!c.bottomCalc]).sort()],
     (key, value) => (key === 'width' || key === 'columnOrder' ? undefined : value));
   /** Their places and their widths: a person who drags a column has given the table those already. */
   const placesOf = ({ columns: all }: TableColumns): Column[] => all.map(({ field, width }) => ({ field, width }));
@@ -571,6 +577,7 @@
   let stopWatchingTheme = () => {};
 
   onMount(async () => {
+    stopFollowing = followDashboard(container, (values) => { dashboard = values; });
     await tick();
 
     // Read attributes from host custom element (light DOM — just walk up)
@@ -663,7 +670,7 @@
     if (!hasPages()) opts.pagination = false;
     if (opts.paginationCounter === 'rows') {
       opts.paginationCounter = (size: number, first: number, _page: number, all: number) =>
-        (all > 0 ? `Showing ${first.toLocaleString()}-${Math.min(first + size - 1, all).toLocaleString()} of ${all.toLocaleString()} rows` : '');
+        (all > 0 ? `Showing ${writeNumber(first)}-${writeNumber(Math.min(first + size - 1, all))} of ${writeNumber(all)} rows` : '');
     }
 
     if (fills) opts.maxHeight = '100%';
@@ -815,6 +822,7 @@
   afterUpdate(() => { if (isMounted) updateTable(); });
 
   onDestroy(() => {
+    stopFollowing?.();
     stopWatchingTheme();
     if (sizeObserver) {
       clearTimeout(resettled);

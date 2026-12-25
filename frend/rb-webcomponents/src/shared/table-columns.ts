@@ -8,7 +8,7 @@
  */
 import { cellFormatOf, evenDecimals, hasTotal, inCurrency, isWrittenAsNumber, writeCell, type CellFormat } from './cell-format.ts';
 import { nameForReader } from './column-titles.ts';
-import { numberIn } from './number-format.ts';
+import { inDashboard, numberIn, type DashboardNumbers } from './number-format.ts';
 
 type Row = Record<string, unknown>;
 export type Column = Record<string, any>;
@@ -26,6 +26,8 @@ export interface SaidOfColumns {
   totals?: boolean;
   /** The currency of its money that names none. */
   currency?: string;
+  /** What the dashboard says for all its numbers. */
+  dashboard?: DashboardNumbers;
 }
 
 export type HighlightKind = 'scale' | 'bars' | 'above' | 'below';
@@ -68,9 +70,9 @@ function inOrder(columns: Column[], order: string[]): Column[] {
 // ── One column ──────────────────────────────────────────────────────────────
 
 /** The rows are asked for when a cell is drawn, as a table outlives the rows it was made with. */
-function tabulatorColumn(column: Column, rows: () => Row[], { totals, currency }: SaidOfColumns, highlights: Map<string, Highlight>): Column {
+function tabulatorColumn(column: Column, rows: () => Row[], { totals, currency, dashboard = {} }: SaidOfColumns, highlights: Map<string, Highlight>): Column {
   if (Array.isArray(column.columns)) {
-    return { ...column, columns: column.columns.map((c: Column) => tabulatorColumn(c, rows, { totals, currency }, highlights)) };
+    return { ...column, columns: column.columns.map((c: Column) => tabulatorColumn(c, rows, { totals, currency, dashboard }, highlights)) };
   }
   const { highlight, total, ...out } = column;
   const said: CellFormat = {};
@@ -83,7 +85,7 @@ function tabulatorColumn(column: Column, rows: () => Row[], { totals, currency }
   out.title ??= nameForReader(field);
   if (isHighlight(highlight)) highlights.set(field, highlight);
 
-  const formatOf = (values: unknown[]) => evenDecimals(inCurrency(cellFormatOf(field, values, said, out.title), currency), values);
+  const formatOf = (values: unknown[]) => evenDecimals(inDashboard(inCurrency(cellFormatOf(field, values, said, out.title), currency), field, values, dashboard), values);
   let read: Row[] | undefined;
   let how: CellFormat = {};
   const formatIn = (all: Row[]): CellFormat => {

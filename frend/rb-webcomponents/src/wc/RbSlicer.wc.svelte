@@ -8,6 +8,7 @@
   import { rbClient } from '../shared/rb-client';
   import { reportQuery } from '../shared/report-query';
   import { writerOfPicks } from '../shared/cell-format';
+  import { followDashboard } from '../shared/dashboard-values';
   import { nameForReader } from '../shared/column-titles';
 
   // ============================================================================
@@ -92,6 +93,8 @@
   let allValues: { value: string; count?: number }[] = [];
   /** How a value of the field is shown: a day as a day, a yes or no in words, everything else as the data has it. */
   let written: (value: string) => string = (value) => value;
+  let container: HTMLDivElement;
+  let stopFollowing: (() => void) | undefined;
   /** Every value this slicer can show: the list it read while no slicer had a pick (see the greys). */
   let baselineValues: { value: string; count?: number }[] | null = null;
   /** The parameters the last fetch was made with, so the same ones are not fetched twice. */
@@ -118,6 +121,8 @@
 
   // Read attributes from host element (web component mode)
   onMount(async () => {
+    // Its days and yes and no are written as everything else on its dashboard.
+    stopFollowing = followDashboard(container, () => { written = written; });
     const hostEl = findHostElement();
     if (hostEl) {
       if (!field) field = hostEl.getAttribute('field') || '';
@@ -210,10 +215,7 @@
     selfFetchReady = Boolean(reportId && apiBaseUrl);
   });
 
-  onDestroy(() => {
-    // No external library to clean up currently.
-    // Stub for consistency with other rb-* components and future resource cleanup.
-  });
+  onDestroy(() => stopFollowing?.());
 
   function findHostElement(): Element | null {
     const el = document.querySelector(`rb-slicer[component-id="${componentId}"]`);
@@ -509,7 +511,7 @@
      `slicer-<slicer>`, `slicerSearch-<slicer>`, `slicerValue-<slicer>-<value>` (its `data-state` is
      selected / associated / excluded) and `slicerCount-<slicer>`, where <slicer> is the component id a
      dashboard published it under, or its field. -->
-<div id="slicer-{idBase}" class="rb-slicer">
+<div id="slicer-{idBase}" class="rb-slicer" bind:this={container}>
   <div class="slicer-header">
     <span class="slicer-label">{effectiveLabel}</span>
     {#if effectiveShowSearch}

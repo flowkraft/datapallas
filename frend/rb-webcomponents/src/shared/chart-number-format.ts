@@ -11,7 +11,7 @@
  *
  * Pure, so `npm test` asks it directly - see chart-number-format.test.ts.
  */
-import { formatOfColumn, numberIn, writeNumber, writeTick, type NumberFormat } from './number-format.ts';
+import { formatOfColumn, inDashboard, numberIn, writeNumber, writeTick, type DashboardNumbers, type NumberFormat } from './number-format.ts';
 import { numberFormatOf, numbersSaid, setNumberFormat } from './number-settings.ts';
 import { stackPercentOn } from './stack-percent.ts';
 import { readableLabelWriter } from './chart-axes.ts';
@@ -32,14 +32,15 @@ function valuesOf(ds: any, isRow: boolean): unknown[] {
 }
 
 /** What each series of a built chart is written in, in the order of its datasets. */
-function seriesNumbers(config: any, asked: NumberFormat): SeriesNumbers[] {
+function seriesNumbers(config: any, asked: NumberFormat, dashboard: DashboardNumbers): SeriesNumbers[] {
   const datasets: any[] = config?.data?.datasets ?? [];
   const isRow = config?.options?.indexAxis === 'y';
   const axes = datasets.map((ds) => (!hasValueAxis(config.type) ? '' : String((isRow ? ds?.xAxisID : ds?.yAxisID) ?? (isRow ? 'x' : 'y'))));
   const said = numbersSaid(asked);
+  const nameOf = (ds: any) => String(ds?.field ?? ds?.label ?? '');
   const guess = (ds: any, values: unknown[]): NumberFormat =>
     // The series of a chart split by a column are named by that column's values, which say nothing about its numbers.
-    formatOfColumn(String(ds?.field ?? ds?.label ?? ''), values, ds?.splitBy ? undefined : ds?.label);
+    formatOfColumn(nameOf(ds), values, ds?.splitBy ? undefined : ds?.label);
 
   let own = datasets.map((ds): NumberFormat => (said.format ? said : { ...guess(ds, valuesOf(ds, isRow)), ...said }));
   if (!said.format) {
@@ -47,6 +48,7 @@ function seriesNumbers(config: any, asked: NumberFormat): SeriesNumbers[] {
     const sharesOn = (axis: string) => datasets.filter((_, i) => axes[i] === axis && isShare(own[i])).flatMap((ds) => valuesOf(ds, isRow));
     own = own.map((how, i) => (isShare(how) ? { ...guess(datasets[i], sharesOn(axes[i])), ...said } : how));
   }
+  own = own.map((how, i) => inDashboard(how, nameOf(datasets[i]), valuesOf(datasets[i], isRow), dashboard));
   return own.map((how, i) => {
     const agree = own.every((other, j) => axes[j] !== axes[i] || isTrendLine(datasets[j]) || (other.format === how.format && other.currency === how.currency));
     // A plain number needs nothing of ours on its axis, unless it was asked for.
@@ -66,10 +68,10 @@ function valueOfItem(item: any, isRow: boolean): unknown {
  * Write a built chart's numbers, in place. A 100% stacked chart reads in shares and keeps them; its tooltip writes the
  * values behind them in the series' format.
  */
-export function applyNumberFormat(config: any, asked: NumberFormat = {}): void {
+export function applyNumberFormat(config: any, asked: NumberFormat = {}, dashboard: DashboardNumbers = {}): void {
   const datasets: any[] = config?.data?.datasets ?? [];
   if (datasets.length === 0) return;
-  const series = seriesNumbers(config, asked);
+  const series = seriesNumbers(config, asked, dashboard);
   datasets.forEach((ds, i) => setNumberFormat(ds, series[i].own));
   if (stackPercentOn(config.options)) return;
 

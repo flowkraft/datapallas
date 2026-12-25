@@ -19,7 +19,8 @@
   import { gaugeScale, type GaugeScale } from '../shared/gauge-scale';
   import { box, figure, numberColumn, tile } from '../shared/tile';
   import { rbClient } from '../shared/rb-client';
-  import { numberIn, writeNumber, writeTick } from '../shared/number-format';
+  import { inDashboard, numberIn, writeNumber, writeTick, type NumberFormat } from '../shared/number-format';
+  import { followDashboard, type DashboardValues } from '../shared/dashboard-values';
   import { nameForReader } from '../shared/column-titles';
 
   export let reportId: string = "";
@@ -55,6 +56,9 @@
   export let height: string | number | undefined = undefined;
 
   let container: HTMLDivElement;
+  /** What the dashboard around it says for all its widgets. */
+  let dashboard: DashboardValues = {};
+  let stopFollowing: (() => void) | undefined;
   let selfFetchLoading = false;
   let error: string | null = null;
   const dispatch = createEventDispatcher();
@@ -90,7 +94,7 @@
 
       const place = box("flex:1 1 auto;min-height:0;");
       root.appendChild(place);
-      draw(place, label, value, scale);
+      draw(place, label, value, scale, inDashboard(options, field, [value], dashboard));
       dispatch("ready", { value });
     } catch (err: any) {
       const msg = err?.message ?? "Gauge render failed";
@@ -99,7 +103,7 @@
     }
   }
 
-  function draw(place: HTMLElement, label: string, value: number, { min, max, bands }: GaugeScale) {
+  function draw(place: HTMLElement, label: string, value: number, { min, max, bands }: GaugeScale, how: NumberFormat) {
     const w = place.clientWidth || 240;
     const h = place.clientHeight || 130;
     const endsHeight = 18;
@@ -109,8 +113,8 @@
     const cx = w / 2;
     const cy = (h - radius - endsHeight + margin) / 2 + radius;
 
-    const written = writeNumber(value, options);
-    const ends = [min, max].map((end) => writeTick(end, { ...options, prefix: "", suffix: "", compact: options.compact || Math.abs(end) >= 10000 }));
+    const written = writeNumber(value, how);
+    const ends = [min, max].map((end) => writeTick(end, { ...how, prefix: "", suffix: "", compact: how.compact || Math.abs(end) >= 10000 }));
     const svg = shape("svg", {
       width: w, height: h, viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": `${label}: ${written}, between ${ends[0]} and ${ends[1]}`,
     });
@@ -170,6 +174,7 @@
   }
 
   onMount(async () => {
+    stopFollowing = followDashboard(container, (values) => { dashboard = values; if (data?.length) render(); });
     await tick();
     const hostEl = container?.closest("rb-gauge");
     if (hostEl) {
@@ -222,6 +227,7 @@
   afterUpdate(() => { render(); });
 
   onDestroy(() => {
+    stopFollowing?.();
     stopRedraw?.();
     if (container) container.innerHTML = "";
   });

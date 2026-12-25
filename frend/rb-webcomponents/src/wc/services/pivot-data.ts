@@ -9,50 +9,12 @@ import type {
   AggregatorInstance,
   Aggregator,
   Sorter,
-  NumberFormatOptions,
   LocaleStrings,
   Locale,
   SortOrder,
 } from './pivot-types';
 import { calendarPlaces } from '../../shared/chart-rows.ts';
-
-// ============================================================================
-// Number formatting utilities
-// ============================================================================
-
-const addSeparators = (nStr: string, thousandsSep: string, decimalSep: string): string => {
-  const x = String(nStr).split('.');
-  let x1 = x[0];
-  const x2 = x.length > 1 ? decimalSep + x[1] : '';
-  const rgx = /(\d+)(\d{3})/;
-  while (rgx.test(x1)) {
-    x1 = x1.replace(rgx, `$1${thousandsSep}$2`);
-  }
-  return x1 + x2;
-};
-
-export const numberFormat = (opts_in: NumberFormatOptions = {}): ((x: number) => string) => {
-  const defaults: NumberFormatOptions = {
-    digitsAfterDecimal: 2,
-    scaler: 1,
-    thousandsSep: ',',
-    decimalSep: '.',
-    prefix: '',
-    suffix: '',
-  };
-  const opts = { ...defaults, ...opts_in };
-  return (x: number): string => {
-    if (isNaN(x) || !isFinite(x)) {
-      return '';
-    }
-    const result = addSeparators(
-      ((opts.scaler ?? 1) * x).toFixed(opts.digitsAfterDecimal ?? 2),
-      opts.thousandsSep ?? ',',
-      opts.decimalSep ?? '.'
-    );
-    return `${opts.prefix ?? ''}${result}${opts.suffix ?? ''}`;
-  };
-};
+import { writeNumber } from '../../shared/number-format.ts';
 
 // ============================================================================
 // Natural sorting algorithm
@@ -173,25 +135,22 @@ function lastOfAll(a: unknown, b: unknown, compare: Sorter, direction: 1 | -1): 
 // Number formatters
 // ============================================================================
 
-export const usFmt2 = numberFormat();
-export const usFmtInt = numberFormat({ digitsAfterDecimal: 0 });
+const inDecimals = (decimals: number) => (x: number): string => (Number.isFinite(x) ? writeNumber(x, { decimals }) : '');
+
+export const writeWhole = inDecimals(0);
 /**
  * A sum, a minimum or an average: two decimals where there are any, none on a whole number. A sum
  * of tickets read "417.00" in every cell of DD21's heatmap, which also made it wider than its tile.
  */
-export const usFmt = (x: number): string => (Number.isInteger(x) ? usFmtInt(x) : usFmt2(x));
-export const usFmtPct = numberFormat({
-  digitsAfterDecimal: 1,
-  scaler: 100,
-  suffix: '%',
-});
+export const writeAmount = (x: number): string => (Number.isInteger(x) ? writeWhole(x) : inDecimals(2)(x));
+export const writeShare = (x: number): string => (Number.isFinite(x) ? writeNumber(x, { format: 'percent', decimals: 1 }) : '');
 
 // ============================================================================
 // Aggregator Templates - Core pivot table algorithms
 // ============================================================================
 
 export const aggregatorTemplates = {
-  count(formatter = usFmtInt): AggregatorFactory {
+  count(formatter = writeWhole): AggregatorFactory {
     return () =>
       (): AggregatorInstance => ({
         count: 0,
@@ -201,7 +160,7 @@ export const aggregatorTemplates = {
       });
   },
 
-  uniques(fn: (arr: any[]) => any, formatter = usFmtInt): AggregatorFactory {
+  uniques(fn: (arr: any[]) => any, formatter = writeWhole): AggregatorFactory {
     return ([attr]: string[]) =>
       (): AggregatorInstance => ({
         uniq: [] as any[],
@@ -216,7 +175,7 @@ export const aggregatorTemplates = {
       });
   },
 
-  sum(formatter = usFmt): AggregatorFactory {
+  sum(formatter = writeAmount): AggregatorFactory {
     return ([attr]: string[]) =>
       (): AggregatorInstance => ({
         // Nothing until a number came: a cell without one is empty, and not 0.
@@ -232,7 +191,7 @@ export const aggregatorTemplates = {
       });
   },
 
-  extremes(mode: 'min' | 'max' | 'first' | 'last', formatter = usFmt): AggregatorFactory {
+  extremes(mode: 'min' | 'max' | 'first' | 'last', formatter = writeAmount): AggregatorFactory {
     return ([attr]: string[]) =>
       (data?: any): AggregatorInstance => ({
         val: null as any,
@@ -265,7 +224,7 @@ export const aggregatorTemplates = {
       });
   },
 
-  quantile(q: number, formatter = usFmt): AggregatorFactory {
+  quantile(q: number, formatter = writeAmount): AggregatorFactory {
     return ([attr]: string[]) =>
       (): AggregatorInstance => ({
         vals: [] as number[],
@@ -285,7 +244,7 @@ export const aggregatorTemplates = {
       });
   },
 
-  runningStat(mode: 'mean' | 'var' | 'stdev' = 'mean', ddof = 1, formatter = usFmt): AggregatorFactory {
+  runningStat(mode: 'mean' | 'var' | 'stdev' = 'mean', ddof = 1, formatter = writeAmount): AggregatorFactory {
     return ([attr]: string[]) =>
       (): AggregatorInstance => ({
         n: 0,
@@ -318,7 +277,7 @@ export const aggregatorTemplates = {
       });
   },
 
-  sumOverSum(formatter = usFmt): AggregatorFactory {
+  sumOverSum(formatter = writeAmount): AggregatorFactory {
     return ([num, denom]: string[]) =>
       (): AggregatorInstance => ({
         sumNum: 0,
@@ -337,7 +296,7 @@ export const aggregatorTemplates = {
       });
   },
 
-  fractionOf(wrapped: AggregatorFactory, type: 'total' | 'row' | 'col' = 'total', formatter = usFmtPct): AggregatorFactory {
+  fractionOf(wrapped: AggregatorFactory, type: 'total' | 'row' | 'col' = 'total', formatter = writeShare): AggregatorFactory {
     return (x: string[]) =>
       (data?: any, rowKey?: string[], colKey?: string[]): AggregatorInstance => ({
         selector: { total: [[], []], row: [rowKey || [], []], col: [[], colKey || []] }[type],
@@ -354,20 +313,20 @@ export const aggregatorTemplates = {
   },
 
   // Shorthand aliases
-  countUnique(f = usFmtInt): AggregatorFactory {
+  countUnique(f = writeWhole): AggregatorFactory {
     return aggregatorTemplates.uniques((x) => x.length, f);
   },
   listUnique(s = ', '): AggregatorFactory {
     return aggregatorTemplates.uniques((x) => x.join(s), (x: any) => String(x));
   },
-  max(f = usFmt): AggregatorFactory { return aggregatorTemplates.extremes('max', f); },
-  min(f = usFmt): AggregatorFactory { return aggregatorTemplates.extremes('min', f); },
-  first(f = usFmt): AggregatorFactory { return aggregatorTemplates.extremes('first', f); },
-  last(f = usFmt): AggregatorFactory { return aggregatorTemplates.extremes('last', f); },
-  median(f = usFmt): AggregatorFactory { return aggregatorTemplates.quantile(0.5, f); },
-  average(f = usFmt): AggregatorFactory { return aggregatorTemplates.runningStat('mean', 1, f); },
-  var(ddof = 1, f = usFmt): AggregatorFactory { return aggregatorTemplates.runningStat('var', ddof, f); },
-  stdev(ddof = 1, f = usFmt): AggregatorFactory { return aggregatorTemplates.runningStat('stdev', ddof, f); },
+  max(f = writeAmount): AggregatorFactory { return aggregatorTemplates.extremes('max', f); },
+  min(f = writeAmount): AggregatorFactory { return aggregatorTemplates.extremes('min', f); },
+  first(f = writeAmount): AggregatorFactory { return aggregatorTemplates.extremes('first', f); },
+  last(f = writeAmount): AggregatorFactory { return aggregatorTemplates.extremes('last', f); },
+  median(f = writeAmount): AggregatorFactory { return aggregatorTemplates.quantile(0.5, f); },
+  average(f = writeAmount): AggregatorFactory { return aggregatorTemplates.runningStat('mean', 1, f); },
+  var(ddof = 1, f = writeAmount): AggregatorFactory { return aggregatorTemplates.runningStat('var', ddof, f); },
+  stdev(ddof = 1, f = writeAmount): AggregatorFactory { return aggregatorTemplates.runningStat('stdev', ddof, f); },
 };
 
 // ============================================================================
@@ -376,26 +335,26 @@ export const aggregatorTemplates = {
 
 /** The aggregations, by the word a pivot's `aggregation` names them with. */
 export const aggregators: Record<string, AggregatorFactory> = {
-  count: aggregatorTemplates.count(usFmtInt),
-  countUnique: aggregatorTemplates.countUnique(usFmtInt),
+  count: aggregatorTemplates.count(writeWhole),
+  countUnique: aggregatorTemplates.countUnique(writeWhole),
   listUnique: aggregatorTemplates.listUnique(', '),
-  sum: aggregatorTemplates.sum(usFmt),
-  integerSum: aggregatorTemplates.sum(usFmtInt),
-  average: aggregatorTemplates.average(usFmt),
-  median: aggregatorTemplates.median(usFmt),
-  sampleVariance: aggregatorTemplates.var(1, usFmt),
-  sampleStandardDeviation: aggregatorTemplates.stdev(1, usFmt),
-  minimum: aggregatorTemplates.min(usFmt),
-  maximum: aggregatorTemplates.max(usFmt),
-  first: aggregatorTemplates.first(usFmt),
-  last: aggregatorTemplates.last(usFmt),
-  sumOverSum: aggregatorTemplates.sumOverSum(usFmt),
-  sumAsFractionOfTotal: aggregatorTemplates.fractionOf(aggregatorTemplates.sum(), 'total', usFmtPct),
-  sumAsFractionOfRows: aggregatorTemplates.fractionOf(aggregatorTemplates.sum(), 'row', usFmtPct),
-  sumAsFractionOfColumns: aggregatorTemplates.fractionOf(aggregatorTemplates.sum(), 'col', usFmtPct),
-  countAsFractionOfTotal: aggregatorTemplates.fractionOf(aggregatorTemplates.count(), 'total', usFmtPct),
-  countAsFractionOfRows: aggregatorTemplates.fractionOf(aggregatorTemplates.count(), 'row', usFmtPct),
-  countAsFractionOfColumns: aggregatorTemplates.fractionOf(aggregatorTemplates.count(), 'col', usFmtPct),
+  sum: aggregatorTemplates.sum(writeAmount),
+  integerSum: aggregatorTemplates.sum(writeWhole),
+  average: aggregatorTemplates.average(writeAmount),
+  median: aggregatorTemplates.median(writeAmount),
+  sampleVariance: aggregatorTemplates.var(1, writeAmount),
+  sampleStandardDeviation: aggregatorTemplates.stdev(1, writeAmount),
+  minimum: aggregatorTemplates.min(writeAmount),
+  maximum: aggregatorTemplates.max(writeAmount),
+  first: aggregatorTemplates.first(writeAmount),
+  last: aggregatorTemplates.last(writeAmount),
+  sumOverSum: aggregatorTemplates.sumOverSum(writeAmount),
+  sumAsFractionOfTotal: aggregatorTemplates.fractionOf(aggregatorTemplates.sum(), 'total', writeShare),
+  sumAsFractionOfRows: aggregatorTemplates.fractionOf(aggregatorTemplates.sum(), 'row', writeShare),
+  sumAsFractionOfColumns: aggregatorTemplates.fractionOf(aggregatorTemplates.sum(), 'col', writeShare),
+  countAsFractionOfTotal: aggregatorTemplates.fractionOf(aggregatorTemplates.count(), 'total', writeShare),
+  countAsFractionOfRows: aggregatorTemplates.fractionOf(aggregatorTemplates.count(), 'row', writeShare),
+  countAsFractionOfColumns: aggregatorTemplates.fractionOf(aggregatorTemplates.count(), 'col', writeShare),
 };
 
 /** What the pivot's dropdown shows for each aggregation word. */

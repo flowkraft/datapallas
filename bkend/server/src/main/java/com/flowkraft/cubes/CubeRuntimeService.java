@@ -340,8 +340,8 @@ public class CubeRuntimeService {
 			meta.put("parameters", parameters);
 		}
 
-		// What the numbers are in, for the formatter: one cube, one currency (W4.2).
-		meta.put("currency", cube.getCurrency());
+		// What the numbers are in, for the formatter: one cube, one currency (W4.2), and none where the author says none.
+		if (cube.getCurrency() != null) meta.put("currency", cube.getCurrency());
 		// Which of those parameters filter this widget, and on which member (R8): the renderer
 		// draws one fixed chip per binding, so a viewer reading "Germany" on the filter bar can see
 		// that this cube is on Germany too. The values are not here - they are the viewer's, and

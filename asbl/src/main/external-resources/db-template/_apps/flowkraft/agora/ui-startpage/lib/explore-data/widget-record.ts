@@ -2,6 +2,7 @@
 // its columns, its type and the settings in force (`widget-settings.ts`), always together. The canvas store writes the widget
 // these functions return, and nothing else decides any of it.
 import type { DataSource, VisualQuery, Widget, WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
+import type { DashboardNumbers } from "./number-format";
 import { tableKey } from "./table-ref";
 import type { QueryResult, TableSchema } from "./types";
 import { bestType } from "./smart-defaults";
@@ -65,8 +66,8 @@ const withCodeAside = (widget: Widget): Widget => (widget.code?.draft?.trim() ? 
 const unlessSame = <T,>(before: T, now: T): T => (JSON.stringify(before) === JSON.stringify(now) ? before : now);
 
 /** The widget as its data makes it: its columns, the type that suits them best while the data picks it, and the settings
- *  in force (`widget-settings.ts`). `currency`: the one the canvas is in, for money that names none. */
-export function settled(widget: Widget, result: QueryResult | null, table: TableSchema | null, currency?: string): Widget {
+ *  in force (`widget-settings.ts`). `dashboard`: how the whole dashboard writes its numbers. */
+export function settled(widget: Widget, result: QueryResult | null, table: TableSchema | null, dashboard?: DashboardNumbers): Widget {
   // A slicer offers the columns of its table; the other types draw the answer to a question, and so does a slicer with its own SQL.
   const data = widget.type === "slicer" && table ? readTable(table) : readWidgetData(result, questionOf(widget), table);
   let next: Widget = data
@@ -77,7 +78,7 @@ export function settled(widget: Widget, result: QueryResult | null, table: Table
   if (result?.data?.length && isPickedFromData(next.displayConfig, TYPE) && drawsData(next.type)) {
     next = ofType(next, bestType(facts));
   }
-  return { ...next, displayConfig: settle(next.type, next.displayConfig, facts, widget.columns, currency) };
+  return { ...next, displayConfig: settle(next.type, next.displayConfig, facts, widget.columns, dashboard) };
 }
 
 /** True when a widget asks another table or cube than before, or its first one. A person's own SQL about the same table, and clicks on
@@ -93,9 +94,9 @@ function asksAnother(before: DataSource | null, after: DataSource): boolean {
 }
 
 /** A person picks how the widget shows its data: it is that type from now on, whatever the data does. */
-export function pickedType(widget: Widget, type: WidgetType, result: QueryResult | null, table: TableSchema | null, currency?: string): Widget {
+export function pickedType(widget: Widget, type: WidgetType, result: QueryResult | null, table: TableSchema | null, dashboard?: DashboardNumbers): Widget {
   const picked = ofType(widget, type);
-  return settled({ ...picked, displayConfig: chosen(picked.displayConfig, TYPE) }, result, table, currency);
+  return settled({ ...picked, displayConfig: chosen(picked.displayConfig, TYPE) }, result, table, dashboard);
 }
 
 /** The widget with another question. One that asks another table takes the column picks away with it, and nothing is known of
@@ -112,13 +113,13 @@ export function asked(widget: Widget, dataSource: DataSource, tableOf: (ds: Data
 }
 
 /** The widget with the settings as a person changed them: what changed is theirs from now on, the rest follows the data. */
-export function setByPerson(widget: Widget, config: WidgetDisplayConfig, result: QueryResult | null, currency?: string): Widget {
+export function setByPerson(widget: Widget, config: WidgetDisplayConfig, result: QueryResult | null, dashboard?: DashboardNumbers): Widget {
   const own = withPersonsChanges(widget.displayConfig, config);
   const isInCode = JSON.stringify(widget.displayConfig.dslConfig) !== JSON.stringify(config.dslConfig);
   // Who sets up how something is drawn has chosen what it is drawn as. The rows of a table, before any question is
   // asked of them, are only being looked at.
   const isTypeTheirs = changesOwnSettings(widget.type, widget.displayConfig, config) && isAggregated(visualQueryOf(widget.dataSource)) !== false;
-  return { ...(isInCode ? withCodeAside(widget) : widget), displayConfig: settle(widget.type, isTypeTheirs ? chosen(own, TYPE) : own, factsOf(widget, result), null, currency) };
+  return { ...(isInCode ? withCodeAside(widget) : widget), displayConfig: settle(widget.type, isTypeTheirs ? chosen(own, TYPE) : own, factsOf(widget, result), null, dashboard) };
 }
 
 /** What a widget had as another type is not kept: of this widget, or of all. */

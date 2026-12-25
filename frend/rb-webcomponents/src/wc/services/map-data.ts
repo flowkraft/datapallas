@@ -85,7 +85,7 @@ export function pointsOf(rows: Row[], latitudeField: string, longitudeField: str
 }
 
 export const noteOfPoints = (without: number, all: number): string | undefined =>
-  (without > 0 ? `Not on the map: ${without.toLocaleString()} of ${all.toLocaleString()} rows, without a position` : undefined);
+  (without > 0 ? `Not on the map: ${writeNumber(without)} of ${writeNumber(all)} rows, without a position` : undefined);
 
 /** How large a point is drawn, in pixels from its middle: twice the value, twice the area. */
 export function radiusOf(value: number | null, largest: number, points: number): number {

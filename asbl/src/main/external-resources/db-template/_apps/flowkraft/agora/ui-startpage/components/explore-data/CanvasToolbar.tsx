@@ -295,7 +295,7 @@ export function CanvasToolbar({ canvasId, onSave, onUndo, onRedo, canUndo, canRe
             role="dialog"
             aria-modal="true"
           >
-            <h2 className="text-sm font-semibold text-base-content">Unpublish this dashboard?</h2>
+            <h2 className="font-sans! tracking-normal! text-sm font-semibold text-base-content">Unpublish this dashboard?</h2>
             <p id="txtUnpublishConsequences" className="text-xs text-base-content/60 mt-2">
               <span className="font-medium text-base-content">/dashboard/{exportedReportCode}</span>
               {shareLinkCount === 0

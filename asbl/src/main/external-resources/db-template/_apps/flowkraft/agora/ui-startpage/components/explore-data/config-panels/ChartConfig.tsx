@@ -1,7 +1,6 @@
 "use client";
 
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
-import { PALETTES } from "@/lib/explore-data/chart-colors";
 import {
   axesOf, axisEndOf, axisTitleOf, canSort, canStack, type ChartMap, type ChartSort, drawnAs, endsOfNumbers, hasParts, hasShares, isNamed, isPie, isPoints, type Legend,
   legendOf, numbersOf, rightOf, secondAxisOf, seriesOf, splitOf, type Stacking, stackingOf, withAxisEnd, withAxisTitle, withColumns, withKey, withLegend,
@@ -14,8 +13,9 @@ import { bestChart, colorColumns, datesOf, namesOfBoxes, whatChartLacks, whatNum
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 import { hasSettings, isPickedFromData, pickedAgain, TOP_N, withNone } from "@/lib/explore-data/widget-settings";
 import { CHART_ICONS } from "./chart-icons";
-import { AmountSetting, NumberFormatSetting } from "./NumberFormatSetting";
-import { ButtonsSetting, ChoiceGrid, ColumnSetting, IconButtons, ListSetting, NumberSetting, SwatchesSetting, SwitchSetting, TextSetting } from "./parts";
+import { FromDashboard } from "./FromDashboard";
+import { AmountSetting, NumberFormatSetting, type Numbers } from "./NumberFormatSetting";
+import { ButtonsSetting, ChoiceGrid, ColumnSetting, IconButtons, ListSetting, NumberSetting, SwitchSetting, TextSetting } from "./parts";
 import { MoreSettings, TitleSetting } from "./WidgetHeadingConfig";
 
 const CHART_TYPES: { type: ChartKind; label: string }[] = [
@@ -158,33 +158,34 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
   const hasGoal = isNamed(type) && stacking !== "percent";
   const hasLegend = isPie(type) || split !== undefined || isSeveral || map.goalField !== undefined;
 
-  // Without a format every line is written as its own column says (`<rb-chart>`): the money among them is what a currency is for.
+  // Without a format every line is written as its own column says (`<rb-chart>`): the money among them is what a currency is for, and
+  // the one nobody said the currency of comes first.
   const valuesOf = (field: string) => facts.rows.map((r) => r[field]);
   const written = [...numbers, ...(hasPoints ? [x, map.bubbleSizeField] : [])].filter((field): field is string => field !== undefined);
   const kinds = written.map((field) => formatOfColumn(field, valuesOf(field)));
+  const money = kinds.filter((k) => k.format === "currency");
   const picked: NumberFormat = isPickedFromData(config, "dslFormat") ? { format: map.format } : {};
-  const automatic: NumberFormat = { ...(kinds.find((k) => k.format === "currency") ?? kinds[0]), ...picked };
-  const setNumbers = (change: NumberFormat) => {
-    let next = map;
-    for (const [key, value] of Object.entries(change)) next = withKey(next, key, value === false ? undefined : value);
-    write(next);
+  const automatic: NumberFormat = { ...(money.find((k) => !k.currency) ?? money[0] ?? kinds[0]), ...picked };
+  const isCurrencyPicked = isPickedFromData(config, "dslCurrency");
+  const how = { format: picked.format ? undefined : map.format, currency: isCurrencyPicked ? undefined : map.currency, decimals: map.decimals, compact: map.compact };
+  const writing: Numbers = {
+    name: "Chart", how, said: isCurrencyPicked ? { currency: map.currency } : undefined, automatic, isMixed: kinds.some((k) => k.format !== automatic.format),
+    numbers: (map.format ? numbers : written).flatMap(valuesOf),
+    onChange: (change) => write(Object.entries(change).reduce<ChartMap>((next, [key, value]) => withKey(next, key, value), map)),
   };
 
   // A pie that says shares alone has its numbers in the tooltips only: how those are written is a second thought.
-  const numberFormat = (
-    <NumberFormatSetting name="Chart" how={{ ...map, format: isPickedFromData(config, "dslFormat") ? undefined : map.format }}
-      numbers={(map.format ? numbers : written).flatMap(valuesOf)} automatic={automatic} isMixed={kinds.some((k) => k.format !== automatic.format)} onChange={setNumbers} />
-  );
+  const numberFormat = <NumberFormatSetting {...writing} />;
   const isWritten = !hasShares(type) || writtenOf(map) === "number" || writtenOf(map) === "both";
-  const ownNumberFormat = [picked.format ? undefined : map.format, isPickedFromData(config, "dslCurrency") ? undefined : map.currency, map.decimals, map.compact];
-
   const more = [
-    ...(isWritten ? [] : ownNumberFormat),
+    isWritten ? undefined : how.format, how.currency, how.decimals, how.compact, map.palette,
     ...(axes ? [axisTitleOf(map, axes.names), axisTitleOf(map, axes.values), axisTitleOf(map, second), axisMin, axisMax] : []),
     ...(hasOwnNames && split === undefined ? seriesOf(map).map((d) => d.label) : []), isSeveral && hasStack && stacking !== "off" ? stacking : undefined,
     map.goal, isPickedFromData(config, "chartGoal") ? undefined : map.goalField, map.total, map.trendLine || undefined, legendOf(map) === "auto" ? undefined : legendOf(map), map.clicksFilter || undefined,
   ].filter((v) => v !== undefined && v !== "").length;
 
+  // The colors of a waterfall say up and down.
+  const isColored = type !== "waterfall";
   const colorsBy = <ColumnSetting id="selectChartXAxis-1" label="Colors by" value={split} columns={colors} none={isSplitFree ? "Nothing" : undefined} onChange={setSplit} />;
   // The parts of one number are often put on each other, several numbers seldom: revenue and cost add up to nothing.
   const stacked = (
@@ -229,11 +230,6 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
       )}
       {hasStack && split !== undefined && stacked}
       {!hasShares(type) && numberFormat}
-      {/* The colors of a waterfall say up and down. */}
-      {type !== "waterfall" && (
-        <SwatchesSetting id="btnChartPalette" label="Colors" value={map.palette ?? "default"} sets={PALETTES}
-          onChange={(id) => write(withKey(map, "palette", id === "default" ? undefined : id))} />
-      )}
       {hasShares(type) ? (
         <>
           <ButtonsSetting id="btnChartLabels" label={`On the ${called.drawn}`} value={writtenOf(map)} options={WRITTEN_OPTIONS} onChange={(v) => write(withWritten(map, v))} />
@@ -244,7 +240,8 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
           onChange={(on) => { const next = withWritten(map, on ? "number" : "none"); if (on || !hasPoints) write(next); else writeNone("chartLabels", next); }} />
       )}
 
-      <MoreSettings config={config} onChange={onChange} changed={more} isNamedByData>
+      <MoreSettings config={config} onChange={onChange} changed={more} isNamedByData
+        fromDashboard={<FromDashboard numbers={writing} palette={isColored ? { own: map.palette, onChange: (id) => write(withKey(map, "palette", id)) } : undefined} />}>
         {!isWritten && numberFormat}
         {split === undefined && !isParts && numbers.map((field, i) => (
           <TextSetting key={field} id={`inputChartSeriesLabel-${i}`} label={`Name of ${titleOf(field)}`} value={hasOwnNames ? seriesOf(map)[i].label ?? "" : ""} placeholder={titleOf(field)}

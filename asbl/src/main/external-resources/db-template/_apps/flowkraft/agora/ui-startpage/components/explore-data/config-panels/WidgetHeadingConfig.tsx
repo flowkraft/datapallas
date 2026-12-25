@@ -32,10 +32,10 @@ export function TitleSetting({ config, onChange, placeholder = "none" }: Heading
 
 /**
  * "More options" of a widget: its own ones (`parts` are their names in the settings, `changed` how many others are not as they
- * come), then the ones every widget has. `isNamedByData`: it has a title without anybody typing one, and can do without.
+ * come), then the ones every widget has, then what the dashboard says for it (`fromDashboard`). `isNamedByData`: it has a title without anybody typing one, and can do without.
  */
-export function MoreSettings({ config, onChange, parts = [], changed = 0, isNamedByData, children }: HeadingProps & {
-  parts?: string[]; changed?: number; isNamedByData?: boolean; children?: ReactNode;
+export function MoreSettings({ config, onChange, parts = [], changed = 0, isNamedByData, fromDashboard, children }: HeadingProps & {
+  parts?: string[]; changed?: number; isNamedByData?: boolean; fromDashboard?: ReactNode; children?: ReactNode;
 }) {
   const isSet = (part: string) => ![undefined, null, "", false].includes(config[part] as never) && !isPickedFromData(config, part);
   const isUntitled = isRefused(config, TITLE);
@@ -50,6 +50,7 @@ export function MoreSettings({ config, onChange, parts = [], changed = 0, isName
       {/* #30: what the widget says when its query answers no rows; empty, it shows what it always did. */}
       <TextSetting id="inputNoDataMessage" label="When there is no data, say" value={(config.noDataMessage as string) ?? ""} placeholder="No rows to show."
         onChange={(v) => onChange({ ...config, noDataMessage: v })} />
+      {fromDashboard}
     </MoreOptions>
   );
 }

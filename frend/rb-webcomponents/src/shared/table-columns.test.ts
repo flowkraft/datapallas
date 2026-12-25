@@ -57,7 +57,7 @@ describe('how the cells of a column are written', () => {
     assert.equal(shown(product, 'A & B'), 'A &amp; B');
     assert.equal(product.hozAlign, undefined);
     assert.equal(shown(quantity, 2253), '2,253');
-    assert.equal(shown(revenue, 1326265.8), '$1,326,265.80');
+    assert.equal(shown(revenue, 1326265.8), '1,326,265.80');
     assert.equal(shown(late, 0.314), '31.4%');
     assert.equal(shown(discontinued, false), 'No');
     assert.equal(shown(year, 2024), '2024');
@@ -111,7 +111,7 @@ describe('the total of a column', () => {
     const columns = made({ totals: true });
     assert.deepEqual(columns.filter((c) => c.bottomCalc === sumOf).map((c) => c.field), ['quantity', 'revenue']);
     assert.equal(columns[0].bottomCalc(), 'Total');
-    assert.equal(by(columns, 'revenue').bottomCalcFormatter({ getValue: () => 5 }), '$5.00', 'written as its cells are');
+    assert.equal(by(columns, 'revenue').bottomCalcFormatter({ getValue: () => 5 }), '5.00', 'written as its cells are');
     assert.equal(made().some((c) => c.bottomCalc), false);
   });
 

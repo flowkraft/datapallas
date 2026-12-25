@@ -94,15 +94,19 @@ import {
   addPivotField,
   closeColumnSettings,
   dragPivotChip,
+  type NumberFormat,
   openColumnSettings,
   openDslEditor,
+  pickOption,
   setChart,
   setChartType,
   setClicksFilter,
   setColumn,
+  setDashboardSettings,
   setGaugeConfig,
   setGaugeField,
   setMapConfig,
+  setNumberFormat,
   setPivot,
   setProgressConfig,
   setSankeyConfig,
@@ -517,14 +521,11 @@ async function dSetDetailColumn(
   page: Page,
   widgetId: string,
   field: string,
-  settings: { title: string; format: string; decimals: number },
+  { title, ...how }: { title: string } & NumberFormat,
 ): Promise<void> {
   await openColumnSettings(page, widgetId, field);
-  await page.locator('#txtColumnTitle').fill(settings.title);
-  await page.locator('#selectColumnFormat').selectOption(settings.format);
-  const decimals = page.locator('#inputColumnDecimals');
-  await decimals.waitFor({ state: 'visible', timeout: 5_000 });
-  await decimals.fill(String(settings.decimals));
+  await page.locator('#txtColumnTitle').fill(title);
+  await setNumberFormat(page, 'Column', how);
   await closeColumnSettings(page);
 }
 
@@ -2113,8 +2114,8 @@ test('(canvas mechanics) M10 Detail column settings', async () => {
     const detail = page.locator(`[id="widgetViz-${detailId}"]`);
     await expect(detail).toContainText('Acme', { timeout: 30_000 });
 
-    // + the settings of one field: a new title, currency, 0 decimals.
-    await dSetDetailColumn(page, detailId, 'score', { title: 'Final score', format: 'currency', decimals: 0 });
+    // + the settings of one field: a new title, an amount in dollars, 0 decimals.
+    await dSetDetailColumn(page, detailId, 'score', { title: 'Final score', format: 'currency', currency: 'USD', decimals: 0 });
     await expect(detail, 'the new title shows').toContainText('Final score');
     await expect(detail, 'the value is currency with no decimals').toContainText(/\$\s?12,346(?![.\d])/);
 
@@ -3173,23 +3174,39 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       await g2TableShows(page, widgetId, /12,345\.68/, 'the plain number');
       expect(await g2Stored(page, canvasId, 'score'), 'no column settings yet').toBeUndefined();
 
-      // + "Currency": the value gets a $ and the currency list appears.
+      // + "Currency": nobody said which one, so the amount has no sign, and the column asks.
+      const currency = page.locator('#selectColumnCurrency');
       await g2Edit(page, widgetId, 'score', async () => {
-        await expect(page.locator('#selectColumnCurrency'), '− a plain number has no currency').toHaveCount(0);
+        await expect(currency, '− a plain number has no currency').toHaveCount(0);
         await page.locator('#selectColumnFormat').selectOption('currency');
-        await expect(page.locator('#selectColumnCurrency')).toBeVisible();
+        await expect(currency.locator('option:checked')).toHaveText('Which one?');
       });
-      await g2TableShows(page, widgetId, /\$12,345\.68/, 'the value is currency');
+      await g2TableShows(page, widgetId, /(?<![$€])12,345\.68/, 'an amount without a sign');
 
-      // + Which currency: EUR.
+      // + EUR: the answer is the whole dashboard's, and the column follows it.
       await g2Edit(page, widgetId, 'score', async () => {
-        await page.locator('#selectColumnCurrency').selectOption('EUR');
+        await currency.selectOption('EUR');
+        await expect(currency, 'its place is under "More options" now').toBeHidden();
       });
       await g2TableShows(page, widgetId, /€12,345\.68/, 'euro sign');
 
+      // + this column in dollars, and back to the dashboard's euros with one click.
+      await g2Edit(page, widgetId, 'score', async () => {
+        await openMoreOptions(page);
+        await currency.selectOption('USD');
+        await expect(page.locator('#btnFromDashboard-currency')).toHaveText('Back to EUR');
+      });
+      await g2TableShows(page, widgetId, /\$12,345\.68/, 'its own currency');
+      await g2Edit(page, widgetId, 'score', async () => {
+        await openMoreOptions(page);
+        await page.locator('#btnFromDashboard-currency').click();
+        await expect(page.locator('#btnFromDashboard-currency')).toHaveCount(0);
+      });
+      await g2TableShows(page, widgetId, /€12,345\.68/, 'the euro is back');
+
       // + Decimals 0.
       await g2Edit(page, widgetId, 'score', async () => {
-        await page.locator('#inputColumnDecimals').fill('0');
+        await setNumberFormat(page, 'Column', { decimals: 0 });
       });
       await g2TableShows(page, widgetId, /€12,346(?![.\d])/, 'no decimals');
 
@@ -3203,19 +3220,20 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
 
       // + Short numbers; − switched off, the full number is back.
       await g2Edit(page, widgetId, 'score', async () => {
-        await page.locator('#chkColumnCompact').check();
+        await setNumberFormat(page, 'Column', { compact: true });
       });
       await g2TableShows(page, widgetId, /€12K/, 'the short number');
       await g2TableLacks(page, widgetId, /12,346/, 'the long number is gone');
       await g2Edit(page, widgetId, 'score', async () => {
-        await page.locator('#chkColumnCompact').uncheck();
+        await setNumberFormat(page, 'Column', { compact: false });
       });
       await g2TableShows(page, widgetId, /12,346/, 'the long number is back');
 
       // + "Percent": a %, and neither a currency nor short numbers to choose.
       await g2Edit(page, widgetId, 'score', async () => {
         await page.locator('#selectColumnFormat').selectOption('percent100');
-        await expect(page.locator('#selectColumnCurrency'), '− percent has no currency').toHaveCount(0);
+        await openMoreOptions(page);
+        await expect(currency, '− percent has no currency').toHaveCount(0);
         await expect(page.locator('#chkColumnCompact'), '− and no short form').toHaveCount(0);
       });
       await g2TableShows(page, widgetId, /12,346%/, 'percent');
@@ -3223,6 +3241,7 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       // + "As in the data": the number as the query gave it, with nothing left to say about its decimals.
       await g2Edit(page, widgetId, 'score', async () => {
         await page.locator('#selectColumnFormat').selectOption('raw');
+        await openMoreOptions(page);
         await expect(page.locator('#inputColumnDecimals')).toHaveCount(0);
       });
       await g2TableShows(page, widgetId, /net 12345\.678 \/yr/, 'as in the data');
@@ -3230,7 +3249,8 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       // + every setting was stored.
       await expect
         .poll(async () => g2Stored(page, canvasId, 'score'), { message: 'the settings are stored', timeout: 20_000 })
-        .toMatchObject({ format: 'raw', currency: 'EUR', decimals: 0, prefix: 'net ', suffix: ' /yr' });
+        .toMatchObject({ format: 'raw', decimals: 0, prefix: 'net ', suffix: ' /yr' });
+      expect((await g2Stored(page, canvasId, 'score'))?.currency, 'the currency is the dashboard\'s, the column has none').toBeUndefined();
       expect((await g2Stored(page, canvasId, 'score'))?.compact, 'the switched off short form is not stored').toBeUndefined();
 
       // + the same settings open from the list of columns in the panel, and going back keeps what was set.
@@ -5994,7 +6014,7 @@ test('(canvas mechanics) M82 Dashboard settings: refresh every N minutes; a page
       await page.locator('#btnDashboardSettings').click();
       await expect(page.locator('#dashboardSettings')).toBeVisible();
       await page.locator('#inputAutoRefresh').fill('ten');
-      await expect(page.locator('#autoRefreshError')).toBeVisible();
+      await expect(page.locator('#inputAutoRefresh-problem')).toBeVisible();
       await page.locator('#inputAutoRefresh').fill('1');
       await expect(page.locator('#autoRefreshHint')).toContainText('every 1 minute');
       await page.locator('#btnCloseDashboardSettings').click();
@@ -6566,17 +6586,12 @@ test('(canvas mechanics) M91 One colour set for every chart of a dashboard, in t
     await waitForAnswer(page);
     await switchToWidget(page, 'chart');
     await setChartType(page, 'bar');
-    await openDisplayTab(page);
-    await page.locator('#btnChartPalette-pastel').click();
+    await setChart(page, { palette: 'pastel' });
     await expect.poll(async () => (await pChartColors(page, own))[0],
       { message: 'the other chart takes its own colours', timeout: 20_000, intervals: [500] }).toBe(pastel);
 
     // + the settings dialog: warm for every chart. The plain chart turns warm, the other keeps its own.
-    await page.locator('#btnDashboardSettings').click();
-    await expect(page.locator('#dashboardSettings')).toBeVisible();
-    await page.locator('#btnDashboardPalette-warm').click();
-    await page.locator('#btnCloseDashboardSettings').click();
-    await expect(page.locator('#dashboardSettings')).toHaveCount(0);
+    await setDashboardSettings(page, { palette: 'warm' });
     await expect.poll(async () => [(await pChartColors(page, plain))[0], (await pChartColors(page, own))[0]],
       { message: 'the plain chart turns warm, the other keeps pastel', timeout: 20_000, intervals: [500] })
       .toEqual([warm, pastel]);
@@ -6597,9 +6612,7 @@ test('(canvas mechanics) M91 One colour set for every chart of a dashboard, in t
     await page.locator('#btnCanvasName').waitFor({ state: 'visible', timeout: 30_000 });
 
     // + back to Default: the plain chart is in the house colours again.
-    await page.locator('#btnDashboardSettings').click();
-    await page.locator('#btnDashboardPalette-default').click();
-    await page.locator('#btnCloseDashboardSettings').click();
+    await setDashboardSettings(page, { palette: 'default' });
     await expect.poll(async () => (await pChartColors(page, plain))[0],
       { message: 'Default gives the house colours back', timeout: 20_000, intervals: [500] }).toBe(houseColour);
   });
@@ -8283,6 +8296,148 @@ test('(canvas mechanics) M110 A sales region draws a bar chart, not a US map', a
     const stored = await eStoredWidgets(page, canvasId, (w) => w[0]?.type === 'chart');
     expect(stored[0].type, 'saved as a chart').toBe('chart');
   });
+});
+
+test('(canvas mechanics) M111 An amount nobody named the currency of: no sign, one question, one answer for the whole dashboard', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  let reportId: string | undefined;
+  try {
+    await withFreshCanvas(page, 'E2E mech M111 First currency', async (canvasId) => {
+      const total = Math.round(pOrders.reduce((sum, o) => sum + Number(o.total_amount), 0)).toLocaleString('en-US');
+
+      // Somebody's first dashboard: what the orders came to, and what each channel brought.
+      const table = await eNewVisualWidget(page, 'orders');
+      await addAggregation(page, 0, 'SUM', 'total_amount');
+      await addGroupBy(page, 'channel');
+      await waitForAnswer(page);
+      await switchToWidget(page, 'tabulator');
+      const sum = await eNewVisualWidget(page, 'orders');
+      await addAggregation(page, 0, 'SUM', 'total_amount');
+      await waitForAnswer(page);
+      await switchToWidget(page, 'value');
+      const amount = page.locator(`[id="widgetViz-${sum}"]`);
+
+      // + "Total amount" is money, and nothing says whose: the amounts have no sign, and the widget asks, in front.
+      await expect(amount).toHaveText(total, { timeout: 15_000 });
+      expect(await fTabulatorText(page, `widgetViz-${table}`), 'nor have those of the table').not.toMatch(/[$€]/);
+      await openDisplayTab(page);
+      const currency = page.locator('#selectValueCurrency');
+      await expect(currency.locator('option:checked')).toHaveText('Which one?');
+
+      // + left open, it is published as it is: a clean number.
+      let tiles: string[] = [];
+      await expect.poll(async () => (tiles = (await getCanvasComponentIds(page, canvasId)).value ?? []).length,
+        { message: 'the saved canvas names the tile', timeout: 30_000, intervals: [1_000] }).toBe(1);
+      const published = await publishDashboard(page);
+      reportId = published.reportId;
+      await openPublished(page, reportId);
+      await expect.poll(async () => pPublishedText(page, tiles[0]), { message: 'published without a sign', timeout: 60_000, intervals: [1_000] }).toBe(total);
+      await page.goBack();
+      await page.locator(`[id="widgetHeader-${sum}"]`).waitFor({ state: 'visible', timeout: 60_000 });
+
+      // + the answer counts for all of them, and the question goes away.
+      await fSelectWidget(page, sum);
+      await openDisplayTab(page);
+      await pickOption(currency, 'EUR');
+      await expect(amount).toHaveText(`€${total}`, { timeout: 15_000 });
+      await g2TableShows(page, table, /€[\d,]+\.\d\d/, 'the table has the sign too');
+      await expect(currency, 'its place is under "More options" now').toBeHidden();
+
+      // + it is one step: undone, no amount has a sign any more.
+      await page.locator('#btnCanvasUndo').click();
+      await expect(amount).toHaveText(total, { timeout: 15_000 });
+      await g2TableLacks(page, table, /€/, 'the table lost it as well');
+      await page.locator('#btnCanvasRedo').click();
+      await expect(amount).toHaveText(`€${total}`, { timeout: 15_000 });
+
+      // + the canvas keeps it once, for the dashboard, and the page says it once too.
+      await expect.poll(async () => {
+        const state = JSON.parse((await readCanvas(page, canvasId)).state);
+        return [state.dashboardSettings?.currency, ...state.widgets.map((w: { displayConfig?: { currency?: string } }) => w.displayConfig?.currency ?? 'none')];
+      }, { message: 'one currency, the dashboard\'s', timeout: 30_000, intervals: [1_000] }).toEqual(['EUR', 'none', 'none']);
+      await publishDashboard(page);
+      await openPublished(page, reportId);
+      await expect(page.locator('.rb-dashboard-root')).toHaveAttribute('data-currency', 'EUR');
+      await expect.poll(async () => pPublishedText(page, tiles[0]), { message: 'published in euros', timeout: 60_000, intervals: [1_000] }).toBe(`€${total}`);
+    });
+  } finally {
+    if (reportId) await deleteReportAsAdmin(reportId);
+  }
+});
+
+test('(canvas mechanics) M112 What is said once for the dashboard, a widget with a value of its own, and the next dashboard', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  let reportId: string | undefined;
+  try {
+    await withFreshCanvas(page, 'E2E mech M112 Dashboard settings', async (canvasId) => {
+      const total = pOrders.reduce((sum, o) => sum + Number(o.total_amount), 0);
+      const inEuros = (n: number, decimals: number) =>
+        n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR', minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+
+      // The same amount twice.
+      const ids: string[] = [];
+      for (let i = 0; i < 2; i++) {
+        ids.push(await eNewVisualWidget(page, 'orders'));
+        await addAggregation(page, 0, 'SUM', 'total_amount');
+        await waitForAnswer(page);
+        await switchToWidget(page, 'value');
+      }
+      const amounts = ids.map((id) => page.locator(`[id="widgetViz-${id}"]`));
+
+      // + the gear: euros, with one decimal, written as in Germany. Both amounts are.
+      await setDashboardSettings(page, { currency: 'EUR', decimals: 1, locale: 'de-DE' });
+      for (const amount of amounts) await expect(amount).toHaveText(inEuros(total, 1), { timeout: 15_000 });
+
+      // + the second one without decimals. It says so itself, and the first follows the dashboard as before.
+      await openDisplayTab(page);
+      await setNumberFormat(page, 'Value', { decimals: 0 });
+      await expect(amounts[1]).toHaveText(inEuros(total, 0), { timeout: 15_000 });
+      await expect(amounts[0]).toHaveText(inEuros(total, 1));
+      // + another value for the dashboard leaves it alone.
+      await setDashboardSettings(page, { decimals: 2 });
+      await expect(amounts[0]).toHaveText(inEuros(total, 2), { timeout: 15_000 });
+      await expect(amounts[1]).toHaveText(inEuros(total, 0));
+      // + back to the dashboard's with one click.
+      await openMoreOptions(page);
+      await page.locator('#btnFromDashboard-decimals').click();
+      await expect(amounts[1]).toHaveText(inEuros(total, 2), { timeout: 15_000 });
+      await expect(page.locator('#btnFromDashboard-decimals')).toHaveCount(0);
+      // + and the other way round: what one widget says is good for all of them.
+      await setNumberFormat(page, 'Value', { decimals: 0 });
+      await page.locator('#btnForDashboard-decimals').click();
+      for (const amount of amounts) await expect(amount).toHaveText(inEuros(total, 0), { timeout: 15_000 });
+
+      // + published, the page is written the same way for every reader.
+      let tiles: string[] = [];
+      await expect.poll(async () => (tiles = (await getCanvasComponentIds(page, canvasId)).value ?? []).length,
+        { message: 'the saved canvas names both tiles', timeout: 30_000, intervals: [1_000] }).toBe(2);
+      await expect.poll(async () => JSON.parse((await readCanvas(page, canvasId)).state).dashboardSettings,
+        { message: 'the canvas keeps the settings', timeout: 30_000, intervals: [1_000] }).toEqual({ currency: 'EUR', decimals: 0, locale: 'de-DE' });
+      const published = await publishDashboard(page);
+      reportId = published.reportId;
+      await openPublished(page, reportId);
+      for (const tile of tiles) {
+        await expect.poll(async () => pPublishedText(page, tile), { message: 'published as on the Canvas', timeout: 60_000, intervals: [1_000] }).toBe(inEuros(total, 0));
+      }
+
+      // + the next dashboard of the same person starts with them.
+      await page.goto(CANVAS_LIST_URL);
+      await page.locator('#btnNewCanvas').click();
+      await page.locator('#selectConnection').waitFor({ state: 'visible', timeout: 30_000 });
+      const nextId = canvasIdOf(page);
+      try {
+        await page.locator('#btnDashboardSettings').click();
+        await expect(page.locator('#selectDashboardCurrency')).toHaveValue('EUR');
+        await expect(page.locator('#inputDashboardDecimals')).toHaveValue('0');
+        await expect(page.locator('#selectDashboardLocale')).toHaveValue('de-DE');
+        await page.locator('#btnCloseDashboardSettings').click();
+      } finally {
+        await deleteCanvasViaUI(page, nextId);
+      }
+    });
+  } finally {
+    if (reportId) await deleteReportAsAdmin(reportId);
+  }
 });
 
 });

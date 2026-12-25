@@ -7,7 +7,8 @@
  * drill modal. That is what makes the same measure read the same everywhere, instead of each
  * component guessing from the column's name.
  */
-import { writeNumber } from './number-format.ts';
+import { writeDate } from './cell-format.ts';
+import { writeNumber, type NumberFormat } from './number-format.ts';
 
 /**
  * The format a measure is written in: the one its cube declares, and `number` for a measure that
@@ -22,9 +23,6 @@ export function measureFormatOf(declared: unknown): string {
 /** The grains a time dimension can be asked for; `''` is "as is". */
 export type CubeGranularity = 'day' | 'week' | 'month' | 'quarter' | 'year' | '';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 /** The first ten characters of a date, however the driver spelt the rest of it. */
 function dayOf(value: unknown): string {
   const text = String(value ?? '');
@@ -36,36 +34,24 @@ function dayOf(value: unknown): string {
  * A date column's label at the grain it was asked for: `2024`, `Q1 2024`, `Mar 2024`,
  * `Week of Mar 11, 2024`, `Mar 14, 2024`. "As is" is the value the database returned.
  *
- * The date is read as text and never through `new Date`, which would move a day's worth of it
- * into whatever time zone the browser happens to be in.
+ * Only its day is read, which is that day everywhere: read with its time, it would be the day before in some time zones.
  */
 export function formatTime(value: unknown, granularity: string): string {
   if (value === null || value === undefined || value === '') return '';
   const day = dayOf(value);
   if (!day) return String(value);
 
-  const year = day.slice(0, 4);
-  const month = Number(day.slice(5, 7));
-  const date = Number(day.slice(8, 10));
-
   switch (granularity) {
-    case 'year': return year;
-    case 'quarter': return 'Q' + String(Math.floor((month - 1) / 3) + 1) + ' ' + year;
-    case 'month': return MONTHS[month - 1] + ' ' + year;
-    case 'week': return 'Week of ' + MONTHS[month - 1] + ' ' + date + ', ' + year;
-    case 'day': return MONTHS[month - 1] + ' ' + date + ', ' + year;
+    case 'year': case 'quarter': case 'month': case 'day': return writeDate(day, granularity);
+    case 'week': return `Week of ${writeDate(day)}`;
     default: return String(value);
   }
 }
 
 /** What one column is: a measure with a format, a date at a grain, or anything else. */
-export interface CubeColumnFormat {
-  /** The measure's declared `format`, or `''`. */
-  format?: string;
+export interface CubeColumnFormat extends NumberFormat {
   /** The grain a time dimension was asked for, or `''`; `undefined` for a column that is not one. */
   granularity?: string;
-  /** The cube's currency, for a `currency` format. */
-  currency?: string;
 }
 
 /**

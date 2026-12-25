@@ -137,7 +137,7 @@ describe('dates', () => {
 
 describe('a goal', () => {
   test('one number is a line, a column is a mark over each bar with its name in the legend', () => {
-    assert.equal(config({ type: 'bar', goal: 100 }).options.plugins[GOAL_LINE_PLUGIN_ID].text, 'Goal $100.00');
+    assert.equal(config({ type: 'bar', goal: 100 }).options.plugins[GOAL_LINE_PLUGIN_ID].text, 'Goal 100.00');
     const { data, options } = config({ type: 'bar', goalField: 'target' });
     assert.ok(isGoal(data.datasets[1]));
     assert.equal(data.datasets[1].label, 'Target');

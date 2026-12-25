@@ -1,4 +1,5 @@
 // The controls of a chart, with the reason for each, as every state that has it writes them.
+import { FROM_DASHBOARD } from "./dashboard-controls";
 import type { ContractControl, LeftOut } from "./form";
 
 export const TYPE: ContractControl = { id: "btnChartType-*", label: "Chart type", why: "The first thing people try: the same numbers as rows, a pie or a line." };
@@ -8,12 +9,12 @@ export const TOP: ContractControl = { id: "inputChartTopN", label: "Show the top
 export const OTHER: ContractControl = { id: "chkChartOthers", label: "Add up the rest as Other", why: "With it the bars add up to the whole again." };
 export const STACKED: ContractControl = { id: "btnChartStacked-*", label: "Stacked", why: "The parts on each other show the whole, side by side they are easy to compare, and as 100 % one sees the shares." };
 export const FORMAT: ContractControl = { id: "selectChartFormat", label: "Number format", why: "Money should read as money, on the axis and on the bars." };
-export const CURRENCY: ContractControl = { id: "selectChartCurrency", label: "Currency", why: "The amounts are money, and nothing in the data says whose." };
-export const DECIMALS: ContractControl = { id: "inputChartDecimals", label: "Decimals", why: "Cents or no cents, on the bars and in the tooltips." };
-export const SHORT: ContractControl = { id: "chkChartCompact", label: "Short numbers (1.2K)", why: "Leaves room for the bars when the numbers are long." };
-export const COLORS: ContractControl = { id: "btnChartPalette-*", label: "Colors", why: "To match the company's colors or the other widgets." };
+export const [CURRENCY, DECIMALS, SHORT] = [FROM_DASHBOARD.currency("Chart"), FROM_DASHBOARD.decimals("Chart"), FROM_DASHBOARD.short("Chart")];
+export const COLORS: ContractControl = { id: "btnChartPalette-*", label: "Colors", why: "The dashboard has one set of colors for all its charts. One chart can stand out with another." };
+/** The last ones: what the whole dashboard has said already. */
+export const OF_MONEY = [CURRENCY, DECIMALS, SHORT, COLORS];
 export const NUMBERS: ContractControl = { id: "chkChartLabels", label: "Write the numbers on the chart", why: "For a reader who wants the exact number, and for a picture in a report." };
-export const LOOK = [FORMAT, CURRENCY, DECIMALS, SHORT, COLORS, NUMBERS];
+export const LOOK = [FORMAT, NUMBERS];
 
 export const X_TITLE: ContractControl = { id: "inputChartXTitle", label: "X axis title", why: "Says what stands along it when the title does not." };
 export const Y_TITLE: ContractControl = { id: "inputChartYTitle", label: "Y axis title", why: "Says what stands along it, and in which unit." };

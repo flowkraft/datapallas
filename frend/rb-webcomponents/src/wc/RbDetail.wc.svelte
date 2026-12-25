@@ -19,6 +19,8 @@
   import { nameForReader } from '../shared/column-titles';
   import { columnButton } from '../shared/column-button';
   import { cellFormatOf, inCurrency, writeCell, type CellFormat } from '../shared/cell-format';
+  import { inDashboard, writeNumber } from '../shared/number-format';
+  import { followDashboard, type DashboardValues } from '../shared/dashboard-values';
   import { rbClient } from '../shared/rb-client';
 
   export let reportId: string = "";
@@ -53,6 +55,9 @@
   export let height: string | number | undefined = undefined;
 
   let container: HTMLDivElement;
+  /** What the dashboard around it says for all its widgets. */
+  let dashboard: DashboardValues = {};
+  let stopFollowing: (() => void) | undefined;
   let selfFetchLoading = false;
   let error: string | null = null;
   const dispatch = createEventDispatcher();
@@ -77,7 +82,7 @@
         const note = document.createElement("div");
         note.style.cssText = "font-size:11px;color:color-mix(in oklab, currentColor 60%, transparent);margin-bottom:6px;";
         note.className = "rb-detail-note";
-        note.textContent = `Row ${idx + 1} of ${data.length.toLocaleString()}${rowLimit > 0 && data.length >= rowLimit ? ' or more' : ''}.`
+        note.textContent = `Row ${idx + 1} of ${writeNumber(data.length)}${rowLimit > 0 && data.length >= rowLimit ? ' or more' : ''}.`
           + (interactive ? ' Filter or sort in the Data tab to show another one.' : '');
         wrap.appendChild(note);
       }
@@ -103,7 +108,8 @@
 
         const dd = document.createElement("dd");
         dd.style.cssText = "margin:0;color:inherit;word-break:break-word;";
-        const how = inCurrency(cellFormatOf(key, data.map((r) => r?.[key]), formats[key], titles[key]), options.currency);
+        const held = data.map((r) => r?.[key]);
+        const how = inDashboard(inCurrency(cellFormatOf(key, held, formats[key], titles[key]), options.currency), key, held, dashboard);
         dd.innerHTML = writeCell(val, how, key) || "—";
         dl.appendChild(dt);
         dl.appendChild(dd);
@@ -120,6 +126,7 @@
   }
 
   onMount(async () => {
+    stopFollowing = followDashboard(container, (values) => { dashboard = values; if (data?.length) render(); });
     await tick();
     const hostEl = container?.closest("rb-detail");
     if (hostEl) {
@@ -172,6 +179,7 @@
   afterUpdate(() => { render(); });
 
   onDestroy(() => {
+    stopFollowing?.();
     if (container) container.innerHTML = "";
   });
 

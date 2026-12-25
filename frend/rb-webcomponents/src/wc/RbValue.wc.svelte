@@ -29,7 +29,8 @@
   import { reportQuery } from '../shared/report-query';
   import { NO_VALUE } from '../shared/kpi-format';
   import { writeDate } from '../shared/cell-format';
-  import { formatOfColumn, writeNumber, type NumberFormat } from '../shared/number-format';
+  import { formatOfColumn, inDashboard, writeNumber, type NumberFormat } from '../shared/number-format';
+  import { followDashboard, type DashboardValues } from '../shared/dashboard-values';
   import { numberSettings } from '../shared/number-settings';
   import { rbClient } from '../shared/rb-client';
 
@@ -89,6 +90,10 @@
 
   // Internal state
   let container: HTMLSpanElement;
+
+  /** What the dashboard around it says for all its widgets. */
+  let dashboard: DashboardValues = {};
+  let stopFollowing: (() => void) | undefined;
   let loading = true;
   let error: string | null = null;
 
@@ -101,16 +106,16 @@
   $: rows = data && data.length > 0 ? data : fetched;
   /** The column the value is read from: the one that is named, else the first one there is. */
   $: column = field || own.field || Object.keys(rows[0] ?? {})[0] || '';
-  $: displayValue = written(rows[0]?.[column], how, column);
+  $: displayValue = written(rows[0]?.[column], how, column, dashboard);
   // How long it is, for a card that keeps it in one line (`--rb-value-length` in its style sheet).
   $: container?.closest<HTMLElement>('rb-value')?.style.setProperty('--rb-value-length', String(displayValue.length || 1));
 
-  function written(value: unknown, as: NumberFormat, name: string): string {
+  function written(value: unknown, as: NumberFormat, name: string, all: DashboardValues): string {
     if (value === null || value === undefined || value === '') return '';
     if (as.format === 'date') return (as.prefix ?? '') + writeDate(value) + (as.suffix ?? '');
-    if (as.format) return writeNumber(value, as);
     // Text without a format stays text: "007" is no 7.
-    return writeNumber(value, { ...as, ...(typeof value === 'number' ? formatOfColumn(name, [value]) : { format: 'raw' }) });
+    const own = as.format ? as : { ...as, ...(typeof value === 'number' ? formatOfColumn(name, [value]) : { format: 'raw' }) };
+    return writeNumber(value, inDashboard(own, name, [value], all));
   }
 
   async function fetchAndDisplay() {
@@ -139,6 +144,7 @@
   }
 
   onMount(async () => {
+    stopFollowing = followDashboard(container, (values) => { dashboard = values; });
     await tick();
 
     // Read attributes from host element (light DOM)
@@ -197,6 +203,7 @@
   }
 
   onDestroy(() => {
+    stopFollowing?.();
     if (_reportRoot) _reportRoot.removeEventListener('submit', _onReportSubmit as EventListener);
   });
 

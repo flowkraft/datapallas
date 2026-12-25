@@ -24,7 +24,9 @@ import { cellFormatOf, formatOfCells, hasTotal, type CellFormat } from "./cell-f
 import { titleOfColumn, type ColumnSettingsMap } from "./column-settings";
 import { listsOf, pivotOf, withPivotKey, type PivotDslOptions } from "./dsl-sync/pivot-mapping";
 import { gaugeEnds, type GaugeBand } from "./gauge-scale";
-import { addsUp, currencyOfName, DEFAULT_CURRENCY, formatOfColumn, kindOfName, namesBadNews, namesGoal, namesLimit, NUMBER_FORMATS, numberIn } from "./number-format";
+import {
+  addsUp, currencyOfName, type DashboardNumbers, formatOfColumn, kindOfName, namesBadNews, namesGoal, namesLimit, NUMBER_FORMATS, type NumberFormat, numberIn,
+} from "./number-format";
 import { type MapRegion, regionsOf } from "./places";
 import { keptLayout, pivotProblem, repairedLayout, suggestedOrder, type PivotProblem } from "./pivot-layout";
 
@@ -163,8 +165,8 @@ const namesOf = (columns: ColumnSchema[]) => columns.map((c) => c.columnName);
 
 // ── The settings of each type ───────────────────────────────────────────────
 
-/** `currency`: the one the canvas is in (`currencyInUse`), for money that names none. */
-type Settle = (config: Settings, facts: WidgetFacts, picker: ColumnPicker, currency?: string) => void;
+/** `dashboard`: how the whole dashboard writes its numbers. It is not written on the widget, which follows it. */
+type Settle = (config: Settings, facts: WidgetFacts, picker: ColumnPicker, dashboard: DashboardNumbers) => void;
 
 function settleNumber(
   config: Settings, facts: WidgetFacts, picker: ColumnPicker, { columns = facts.numbers, ...how }: { suggested?: string; columns?: ColumnSchema[] } = {},
@@ -175,7 +177,6 @@ function settleNumber(
   write(config, "field", value, fromData);
 }
 
-
 /** What is said of the numbers of a column elsewhere: the format a cube gives its measure, the one set in a table. */
 function saidOf(config: Settings, field: string | undefined): CellFormat {
   const { format, currency, decimals, compact } = (config.columnSettings as ColumnSettingsMap | undefined)?.[field ?? ""] ?? {};
@@ -184,9 +185,10 @@ function saidOf(config: Settings, field: string | undefined): CellFormat {
 
 /**
  * How the one number of a widget is written: what the person set, else what is said of its column, else what the column's name
- * and values say. Nobody needs the cents of a large number that stands alone: from 1,000 on it is written without decimals.
+ * and values say, else what the dashboard does. Nobody needs the cents of a large number that stands alone: from 1,000 on it is
+ * written without decimals, unless the dashboard says how many. Nobody says whose money it is but a person, a cube or a name.
  */
-function settleFormat(config: Settings, facts: WidgetFacts, currency: string | undefined): void {
+function settleFormat(config: Settings, facts: WidgetFacts, dashboard: DashboardNumbers): void {
   const field = config.field as string | undefined;
   if (field === undefined) return;
   const values = facts.rows.map((r) => r[field]);
@@ -201,20 +203,20 @@ function settleFormat(config: Settings, facts: WidgetFacts, currency: string | u
   };
   settleOne("format", said.format ?? named.format);
   const isMoney = config.format === "currency";
-  settleOne("currency", isMoney
-    ? said.currency ?? named.currency ?? currencyOfName(field) ?? currency ?? config.currency ?? DEFAULT_CURRENCY : undefined);
+  settleOne("currency", isMoney ? said.currency ?? named.currency ?? currencyOfName(field) : undefined);
   settleOne("compact", said.compact);
 
   const numbers = values.map(numberIn).filter((n): n is number => n !== null);
-  const isLong = !config.compact && (isMoney || (config.format === "number" && numbers.some((n) => !Number.isInteger(n))));
+  const isShort = config.compact ?? dashboard.compact;
+  const isLong = !isShort && dashboard.decimals === undefined && (isMoney || (config.format === "number" && numbers.some((n) => !Number.isInteger(n))));
   // Once without decimals it stays so for the smaller numbers a filter leaves.
   const isLarge = config.decimals === 0 || numbers.some((n) => Math.abs(n) >= 1000);
   settleOne("decimals", said.decimals ?? (isLong && isLarge ? 0 : undefined));
 }
 
-const settleValue: Settle = (config, facts, picker, currency) => {
+const settleValue: Settle = (config, facts, picker, dashboard) => {
   settleNumber(config, facts, picker, { suggested: facts.numbers[0]?.columnName ?? facts.columns[0].columnName });
-  settleFormat(config, facts, currency);
+  settleFormat(config, facts, dashboard);
 };
 
 /** The columns of numbers, those that name a goal or a limit last: they say how much it should be, not how much it is. */
@@ -247,6 +249,16 @@ export function limitOf(typed: "goal" | "max", config: Settings, facts: WidgetFa
   return numberIn(typeof column === "string" ? facts?.rows[0]?.[column] : config[typed]) ?? undefined;
 }
 
+/** How a widget writes its one number: what is said for it alone, and what its data does. The format shows either way. */
+export function numbersOfTile(config: Settings): { how: NumberFormat; said: NumberFormat } {
+  const { format, currency, decimals, compact } = config as NumberFormat;
+  const isData = (part: string) => isPickedFromData(config, part);
+  return {
+    how: { format, ...(isData("currency") ? {} : { currency }), ...(isData("decimals") ? {} : { decimals }), ...(isData("compact") ? {} : { compact }) },
+    said: { ...(isData("currency") ? { currency } : {}), ...(isData("decimals") ? { decimals } : {}) },
+  };
+}
+
 /** Is more of it worse? What a person says, else what the name of the column does: a cost, late orders, an error rate. */
 function settleDirection(config: Settings): void {
   const isBad = namesBadNews(String(config.field ?? ""));
@@ -254,10 +266,10 @@ function settleDirection(config: Settings): void {
   if (own === undefined || own === isBad) write(config, "higherIsWorse", isBad || undefined, true);
 }
 
-const settleGauge: Settle = (config, facts, picker, currency) => {
+const settleGauge: Settle = (config, facts, picker, dashboard) => {
   const before = config.field;
   settleNumber(config, facts, picker, { columns: actualFirst(facts) });
-  settleFormat(config, facts, currency);
+  settleFormat(config, facts, dashboard);
   settleDirection(config);
   settleLimit(config, facts, picker, "max", namesLimit);
   const isFromColumn = config.maxField !== undefined;
@@ -284,28 +296,28 @@ const settleGauge: Settle = (config, facts, picker, currency) => {
 /** The ranges with their colors, and without where they end. */
 const evenBands = (bands: GaugeBand[]): GaugeBand[] => bands.map(({ to: _to, ...rest }) => rest);
 
-const settleProgress: Settle = (config, facts, picker, currency) => {
+const settleProgress: Settle = (config, facts, picker, dashboard) => {
   settleNumber(config, facts, picker, { columns: actualFirst(facts) });
-  settleFormat(config, facts, currency);
+  settleFormat(config, facts, dashboard);
   settleLimit(config, facts, picker, "goal", namesGoal);
   // All of a share is 100%. For any other number the goal is the person's to say.
   const all = config.goalField !== undefined ? undefined : config.format === "percent" ? 1 : config.format === "percent100" ? 100 : undefined;
   if (config.goalField !== undefined || personsOwn(config, "goal") === undefined) write(config, "goal", all, true);
 };
 
-const settleTrend: Settle = (config, facts, picker, currency) => {
+const settleTrend: Settle = (config, facts, picker, dashboard) => {
   const date = picker.pick(personsOwn(config, "dateField"), datesOf(facts));
   write(config, "dateField", date.value, date.fromData);
   // A year is a number too, and not the one to follow.
   settleNumber(config, facts, picker, { columns: facts.numbers.filter((c) => c.columnName !== config.dateField) });
-  settleFormat(config, facts, currency);
+  settleFormat(config, facts, dashboard);
   settleDirection(config);
 };
 
 /** A map or a flow that counts its rows has no number to write. */
-function settleCount(config: Settings, facts: WidgetFacts, currency: string | undefined): void {
+function settleCount(config: Settings, facts: WidgetFacts, dashboard: DashboardNumbers): void {
   if (config.field === undefined) for (const part of NUMBER) write(config, part, undefined, false);
-  else settleFormat(config, facts, currency);
+  else settleFormat(config, facts, dashboard);
 }
 
 /** The title the data gives a widget, unless a person gave it one or wants none. */
@@ -314,7 +326,7 @@ function settleTitle(config: Settings, title: string | undefined): void {
 }
 const columnTitle = (config: Settings, field: string | undefined) => (field === undefined ? "" : titleOfColumn(field, config.columnSettings as ColumnSettingsMap | undefined));
 
-const settleSankey: Settle = (config, facts, picker, currency) => {
+const settleSankey: Settle = (config, facts, picker, dashboard) => {
   const ends = namesOf(endsOf(facts));
   const ownTarget = personsOwn(config, "targetField");
   const source = picker.pick(personsOwn(config, "sourceField"), ends, { taken: [ownTarget] });
@@ -323,7 +335,7 @@ const settleSankey: Settle = (config, facts, picker, currency) => {
   write(config, "targetField", target.value, target.fromData);
   const parts = flowNumbers(facts);
   settleNumber(config, facts, picker, { columns: parts.length > 0 ? parts : facts.numbers });
-  settleCount(config, facts, currency);
+  settleCount(config, facts, dashboard);
 
   const number = columnTitle(config, config.field as string | undefined) || "Rows";
   const [from, to] = [source.value, target.value].map((column) => inText(columnTitle(config, column)));
@@ -340,7 +352,7 @@ function nameOfPoints(facts: WidgetFacts): string | undefined {
   return tells.find((n) => /name|title/i.test(n)) ?? tells[0] ?? names.find((n) => !isIdColumn(n));
 }
 
-const settleMap: Settle = (config, facts, picker, currency) => {
+const settleMap: Settle = (config, facts, picker, dashboard) => {
   const own = (part: string) => {
     const value = personsOwn(config, part);
     return value === "auto" ? undefined : value; // "Auto" gives the choice back to the data
@@ -378,7 +390,7 @@ const settleMap: Settle = (config, facts, picker, currency) => {
   // Points are as large as an amount or a count, and all the same where there is none; the author can want that too.
   const fitting = isRegion ? placeNumbers(facts, place.value) : flowNumbers(facts);
   if (isRegion || !isRefused(config, "field")) settleNumber(config, facts, picker, { columns: isRegion && fitting.length === 0 ? facts.numbers : fitting });
-  settleCount(config, facts, currency);
+  settleCount(config, facts, dashboard);
 
   const field = config.field as string | undefined;
   const number = columnTitle(config, field) || "Rows";
@@ -409,14 +421,10 @@ export function columnsWithTotal(config: Settings, facts: WidgetFacts): string[]
 }
 
 /** A number that only names the row is nothing to read on a record; a code is, as the code of a country. */
-const settleDetail: Settle = (config, facts, _picker, currency) => {
-  if (!Array.isArray(personsOwn(config, "hiddenColumns"))) {
-    const ids = namesOf(facts.columns).filter((n) => isIdColumn(n) && !/(^|_)code$/i.test(n));
-    write(config, "hiddenColumns", ids.length > 0 ? ids : undefined, true);
-  }
-  if (personsOwn(config, "currency") === undefined) {
-    write(config, "currency", openMoney(config, facts).length > 0 ? currency ?? config.currency : undefined, true);
-  }
+const settleDetail: Settle = (config, facts) => {
+  if (Array.isArray(personsOwn(config, "hiddenColumns"))) return;
+  const ids = namesOf(facts.columns).filter((n) => isIdColumn(n) && !/(^|_)code$/i.test(n));
+  write(config, "hiddenColumns", ids.length > 0 ? ids : undefined, true);
 };
 
 /** Writes a setting of the DSL the data suggests, unless a person set it. */
@@ -427,10 +435,8 @@ function suggest(config: Settings, dsl: Dsl, part: "dslFormat" | "dslCurrency", 
   mark(config, part, suggested !== undefined);
 }
 
-const settleTable: Settle = (config, facts, _picker, currency) => {
-  const dsl: Dsl = isTableDsl(dslOf(config)) ? { ...dslOf(config) } : { options: { layout: "fitColumns", autoColumns: true } };
-  suggest(config, dsl, "dslCurrency", "currency", openMoney(config, facts).length > 0 ? currency ?? dsl.currency : undefined);
-  config.dslConfig = dsl;
+const settleTable: Settle = (config) => {
+  if (!isTableDsl(dslOf(config))) config.dslConfig = { options: { layout: "fitColumns", autoColumns: true } };
 };
 
 /** More bars than this nobody reads: the first ones of their order are drawn, and the chart says of how many. */
@@ -451,7 +457,7 @@ function namesOfChart(facts: WidgetFacts): string[] {
   return dims.length === 2 && dates.length === 0 && colors.length === 1 && colors[0] === dims[0] ? dims.reverse() : dims;
 }
 
-const settleChart: Settle = (config, facts, picker, currency) => {
+const settleChart: Settle = (config, facts, picker) => {
   // What another type left in `dslConfig` says nothing about a chart.
   if (!isChartDsl(dslOf(config))) delete config.dslConfig;
   let map = chartOf(config);
@@ -554,12 +560,7 @@ const settleChart: Settle = (config, facts, picker, currency) => {
   const said = y.map((d) => saidOf(config, d.field));
   const agreed = <K extends keyof CellFormat>(key: K) => (said.every((s) => s[key] === said[0][key]) ? said[0]?.[key] : undefined);
   suggest(config, dsl, "dslFormat", "format", agreed("format"));
-  const isNamedMoney = (column: string | undefined) => column !== undefined && kindOfName(column) === "currency";
-  // The other numbers of a point are always written as their own columns say.
-  const beside = isPoints(type) ? [xOf(map), map.bubbleSizeField] : [];
-  const isMoney = (dsl.format ? dsl.format === "currency" : y.some((d) => isNamedMoney(d.field))) || beside.some(isNamedMoney);
-  const isInCurrency = [...y.map((d) => d.field), ...beside].some((column) => column !== undefined && currencyOfName(column) !== undefined);
-  suggest(config, dsl, "dslCurrency", "currency", isMoney && !isInCurrency ? agreed("currency") ?? currency ?? dsl.currency : undefined);
+  suggest(config, dsl, "dslCurrency", "currency", agreed("currency"));
   config.dslConfig = dsl;
 
   // A chart without a title says nothing about what its bars are. One that is written into the drawing, in code, is enough.
@@ -605,7 +606,7 @@ function settleLook(config: Settings, facts: WidgetFacts, chart: ChartMap): void
   config.dslConfig = map;
 }
 
-const settlePivot: Settle = (config, facts, picker, currency) => {
+const settlePivot: Settle = (config, facts, picker) => {
   if (!isPivotDsl(dslOf(config))) delete config.dslConfig;
   let dsl: PivotDslOptions = { ...listsOf(pivotOf(config)), ...pivotOf(config) };
   const isOwn = personsOwn(config, "pivotLayout") !== undefined;
@@ -623,8 +624,6 @@ const settlePivot: Settle = (config, facts, picker, currency) => {
     dsl = withPivotKey(dsl, key, suggestedOrder(facts, dsl[side] ?? []));
     mark(config, part, dsl[key] !== undefined);
   }
-  const isMoney = openMoney(config, facts).some((name) => dsl.values?.includes(name));
-  suggest(config, dsl, "dslCurrency", "currency", isMoney ? currency ?? dsl.currency : undefined);
   config.dslConfig = dsl;
 };
 
@@ -645,33 +644,19 @@ const SETTLE: Partial<Record<WidgetType, Settle>> = {
 
 /**
  * The settings in force of a widget of this type, for this data. `before`: the columns the widget had until now, to tell a
- * new column from one that was there; `currency`: the one the canvas is in (`currencyInUse`). Without data nothing can be said,
- * and the settings stay as they are.
+ * new column from one that was there; `dashboard`: how the whole dashboard writes its numbers. Without data nothing can be said, and
+ * the settings stay as they are.
  */
 export function settle(
-  type: WidgetType, config: Settings, facts: WidgetFacts | null, before: ColumnSchema[] | null = null, currency?: string,
+  type: WidgetType, config: Settings, facts: WidgetFacts | null, before: ColumnSchema[] | null = null, dashboard: DashboardNumbers = {},
 ): Settings {
   const run = SETTLE[type];
   if (!run || !facts) return config;
   const next: Settings = { ...config };
-  run(next, facts, new ColumnPicker(facts, before), currency);
+  run(next, facts, new ColumnPicker(facts, before), dashboard);
   return same(sorted(next), sorted(config)) ? config : next;
 }
 const sorted = (config: Settings) => Object.entries(config).sort(([a], [b]) => (a < b ? -1 : 1));
-
-/**
- * The currency a canvas is in: the one a person chose, or a cube says, wherever one is named. The money of every other widget
- * is in it too, so nobody has to choose it twice. With two currencies on a canvas there is no such one.
- */
-export function currencyInUse(widgets: { displayConfig: Settings }[]): string | undefined {
-  const named = new Set<unknown>();
-  for (const { displayConfig } of widgets) {
-    named.add(personsOwn(displayConfig, "currency")).add(personsOwn(displayConfig, "dslCurrency"));
-    for (const { currency } of Object.values((displayConfig.columnSettings as ColumnSettingsMap | undefined) ?? {})) named.add(currency);
-  }
-  named.delete(undefined);
-  return named.size === 1 ? (Array.from(named)[0] as string) : undefined;
-}
 
 // ── What a person changes ───────────────────────────────────────────────────
 
@@ -744,9 +729,9 @@ const OWN: Partial<Record<WidgetType, string[]>> = {
   sankey: ["sourceField", "targetField", "field", ...NUMBER, "palette", "valueLabels", "clicksFilter"],
   map: ["mapType", "region", "regionField", "latitudeField", "longitudeField", "field", ...NUMBER, "palette", "legend", "clicksFilter"],
   detail: ["hiddenColumns", "columnOrder", "columnTitles", "columnFormats", "rowIndex", "currency"],
-  tabulator: ["dslConfig", "dslCurrency"],
+  tabulator: ["dslConfig"],
   chart: ["dslConfig", ...Object.keys(CHART_PARTS), "dslFormat", "dslCurrency"],
-  pivot: ["dslConfig", "pivotLayout", "pivotRowOrder", "pivotColOrder", "dslCurrency"],
+  pivot: ["dslConfig", "pivotLayout", "pivotRowOrder", "pivotColOrder"],
   slicer: ["dslConfig"],
 };
 const SOMEBODYS = new Set(Object.values(OWN).flat());

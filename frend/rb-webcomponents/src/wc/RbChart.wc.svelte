@@ -10,6 +10,7 @@
   import { goalLinePlugin } from '../shared/chart-goal';
   import { buildChart, type ChartGiven, type ChartSettings } from '../shared/chart-build';
   import { PALETTES, paletteOf, seenThrough } from '../shared/chart-colors';
+  import { followDashboard, type DashboardValues } from '../shared/dashboard-values';
   import { numberSettings } from '../shared/number-settings';
   import { rbClient } from '../shared/rb-client';
 
@@ -69,6 +70,9 @@
   let configDsl = '';
 
   let container: HTMLDivElement;
+  /** What the dashboard around it says for all its widgets. */
+  let dashboard: DashboardValues = {};
+  let stopFollowing: (() => void) | undefined;
   let canvas: HTMLCanvasElement;
   let chart: any = null;
   /** What is not drawn and why, under the chart. */
@@ -83,7 +87,7 @@
   $: clicks = clicksFilter || own.clicksFilter === true;
   $: clickedField = crossFilterField || own.labelField || '';
   /** Everything a drawing is made of: another one of these is another drawing. */
-  $: wanted = { settings, data, plugins, responsive, fillHeight };
+  $: wanted = { settings, data, plugins, responsive, fillHeight, dashboard };
 
   /**
    * What the chart DSL could not make sense of in this chart's own configuration.
@@ -149,12 +153,6 @@
   //   rb-chart { --rb-chart-grid: …; --rb-chart-palette: c1,c2,… }
   // ──────────────────────────────────────────────────────────────────────────
 
-  /** The colour set the dashboard this chart sits on names for all its charts (`data-palette`, #31). */
-  function dashboardPalette(): string {
-    const host = (container?.getRootNode() as ShadowRoot | undefined)?.host ?? container;
-    return host?.closest?.('[data-palette]')?.getAttribute('data-palette') ?? '';
-  }
-
   function hostOf(ChartJs: any) {
     const styles = getComputedStyle(container);
     const said = (name: string) => styles.getPropertyValue(name).trim();
@@ -167,11 +165,12 @@
       // The author's own pick first: a named set beats the host's CSS contract and the house colours,
       // because it is this chart's own setting rather than the page's. A chart that names none is
       // drawn in the set its dashboard names for all its charts (#31), if any.
-      colors: paletteOf(settings.palette) ?? paletteOf(dashboardPalette()) ?? (pageColors.length ? pageColors : PALETTES[0].colors),
+      colors: paletteOf(settings.palette) ?? paletteOf(dashboard.palette) ?? (pageColors.length ? pageColors : PALETTES[0].colors),
       fills: fillHeight,
       isWide: container.clientWidth > 1.4 * container.clientHeight,
       // A report opens with a movement; a chart its host is changing answers at once.
       animates: Boolean(reportId),
+      dashboard,
       plugins,
       legendItems: (kind: string) => legendOf(ChartJs.overrides?.[kind]) ?? legendOf(ChartJs.defaults),
     };
@@ -309,6 +308,7 @@
   let isReady = false;
 
   onMount(async () => {
+    stopFollowing = followDashboard(container, (values) => { dashboard = values; });
     patchResizeObserver();
     await tick();
 
@@ -355,6 +355,7 @@
   afterUpdate(drawWhatChanged);
 
   onDestroy(() => {
+    stopFollowing?.();
     themeObserver?.disconnect();
     destroyChart();
   });

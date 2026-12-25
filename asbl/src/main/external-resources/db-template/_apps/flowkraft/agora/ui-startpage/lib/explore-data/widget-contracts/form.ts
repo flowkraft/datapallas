@@ -8,7 +8,7 @@
 // could not be caught being wrong. Two things read them, and both get everything from this folder:
 //  - the page that shows every state (`/explore-data/feels-just-right`, development only), to look at and to try;
 //  - `canvas-human-interactions-feel-just-right-nomore-noless.spec.ts`, which goes to each state by clicks.
-import type { DataSource, TimeBucket, VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
+import type { DashboardSettings, DataSource, TimeBucket, VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
 
 /** The data of a state, asked the way a person asks for it: a table and what is done with it, or SQL. */
 export type Question =
@@ -60,6 +60,8 @@ export interface WidgetState {
   widget: WidgetType;
   /** The same for every type: shown once, on one of them. */
   isShared?: true;
+  /** What the settings of the whole dashboard say, its currency for one. None: nothing yet. */
+  dashboard?: DashboardSettings;
   /** The data. None: the widget was just added. */
   question?: Question;
   /** The widget's settings, what the Canvas picked for the data and what a person set: the page prepares them, the spec compares

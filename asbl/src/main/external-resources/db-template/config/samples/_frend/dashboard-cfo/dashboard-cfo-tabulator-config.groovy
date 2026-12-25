@@ -18,6 +18,7 @@ tabulator('topCustomers') {
       label "Revenue"
       field "revenue"
       format "currency"
+      currency "USD"
       decimals 0
       widthGrow 2
     }

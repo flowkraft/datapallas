@@ -6,7 +6,7 @@ import * as path from "path";
 import type { Widget, WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 import { settled } from "@/lib/explore-data/widget-record";
-import { currencyInUse, isPickedFromData, openMoney, settle, settingsForType, withoutColumns, withPersonsChanges } from "@/lib/explore-data/widget-settings";
+import { isPickedFromData, numbersOfTile, openMoney, settle, settingsForType, withoutColumns, withPersonsChanges } from "@/lib/explore-data/widget-settings";
 import { answer, bySql } from "./helpers/data-of";
 
 const REPO = path.resolve(__dirname, "../../../..");
@@ -34,7 +34,7 @@ describe("NUMBER FORMAT — what a tile starts with", () => {
   for (const type of ["value", "gauge", "progress"] as const) {
     it(`${type}: money, shares, counts and names, by the column's name and values`, () => {
       const start = (name: string, value: unknown) => how(settle(type, {}, one(name, value)));
-      expect(start("revenue", 612.5)).toEqual({ format: "currency", currency: "USD", decimals: undefined, compact: undefined });
+      expect(start("revenue", 612.5)).withContext("nobody said whose").toEqual({ format: "currency", currency: undefined, decimals: undefined, compact: undefined });
       expect(start("price_eur", 612.5)).toEqual({ format: "currency", currency: "EUR", decimals: undefined, compact: undefined });
       expect(start("late_rate", 0.12).format).toBe("percent");
       expect(start("late_percent", 12).format).toBe("percent100");
@@ -59,7 +59,7 @@ describe("NUMBER FORMAT — what a tile starts with", () => {
   it("short numbers have decimals of their own", () => {
     const facts = one("revenue", 58153.27);
     const short = change("value", settle("value", {}, facts), { compact: true }, facts);
-    expect(how(short)).toEqual({ format: "currency", currency: "USD", decimals: undefined, compact: true });
+    expect(how(short)).toEqual({ format: "currency", currency: undefined, decimals: undefined, compact: true });
     expect(change("value", short, { compact: false }, facts).decimals).toBe(0);
   });
   it("a text and a date have no number format", () => {
@@ -100,20 +100,42 @@ describe("NUMBER FORMAT — what a person chose", () => {
     expect(how(settle("gauge", settingsForType("gauge", own), facts))).toEqual({ format: "currency", currency: "EUR", decimals: 1, compact: undefined });
     expect(withoutColumns(own)).toEqual({ currency: "EUR" });
   });
-  it("the money of a canvas that names no currency is in the one a person chose or a cube says", () => {
-    const widget = (displayConfig: WidgetDisplayConfig) => ({ type: "value", displayConfig, dataSource: { mode: "sql", generatedSql: "SELECT 1" } }) as unknown as Widget;
-    const euros = widget(change("value", start(), { currency: "EUR" }, facts));
-    const dollars = widget(start());
-    expect(currencyInUse([dollars, euros])).toBe("EUR");
-    expect(currencyInUse([dollars])).toBeUndefined();
-    expect(currencyInUse([dollars, widget({ columnSettings: { NetSales: { format: "currency", currency: "EUR" }, city: {} } })])).toBe("EUR");
-    expect(currencyInUse([euros, widget({ dslConfig: { type: "bar", currency: "CHF" } })])).toBeUndefined();
-    const rows = answer([{ revenue: 5 }]);
-    expect(settled(widget({}), rows, null, "EUR").displayConfig.currency).toBe("EUR");
-    expect(settled(dollars, rows, null, "EUR").displayConfig.currency).toBe("EUR");
-    expect(settled(euros, rows, null, "USD").displayConfig.currency).toBe("EUR");
-    expect(settled(settled(dollars, rows, null, "EUR"), rows, null).displayConfig.currency).toBe("EUR");
-    expect(settled(widget({}), answer([{ price_gbp: 5 }]), null, "EUR").displayConfig.currency).toBe("GBP");
+});
+
+describe("NUMBER FORMAT — what the dashboard says, a widget does not write down", () => {
+  const large = one("revenue", 58153.27);
+  /** Without what is not said. */
+  const numbers = (config: WidgetDisplayConfig) => JSON.parse(JSON.stringify(numbersOfTile(config)));
+  it("its currency is no setting of a widget; the one in the name of a column or of a cube is, and is told apart from a person's", () => {
+    const start = settle("value", {}, large, null, { currency: "EUR" });
+    expect([start.currency, numbers(start)]).toEqual([undefined, { how: { format: "currency" }, said: { decimals: 0 } }]);
+    expect(numbers(settle("value", {}, one("price_gbp", 5), null, { currency: "EUR" }))).toEqual({ how: { format: "currency" }, said: { currency: "GBP" } });
+    expect(numbers(change("value", start, { currency: "CHF" }, large)).how).toEqual({ format: "currency", currency: "CHF" });
+  });
+  it("its decimals and its short numbers take the place of those that suit the number, both ways", () => {
+    const decimals = (config: WidgetDisplayConfig, dashboard: object) => settle("value", config, large, null, dashboard).decimals;
+    const start = settle("value", {}, large);
+    expect([decimals(start, {}), decimals(start, { decimals: 2 }), decimals(start, { compact: true })]).toEqual([0, undefined, undefined]);
+    expect(decimals(settle("value", {}, large, null, { decimals: 2 }), {})).withContext("automatic again").toBe(0);
+    expect(decimals({ ...start, compact: false }, { compact: true })).withContext("this one in full").toBe(0);
+  });
+  it("a chart, a table, a record and a pivot name none either, and say which of their money nobody does", () => {
+    const facts = bySql(answer([{ city: "Bern", revenue: 5.25, price_gbp: 2 }, { city: "Rome", revenue: 7.5, price_gbp: 3 }]));
+    for (const type of ["chart", "tabulator", "pivot", "detail"] as const) {
+      const start = settle(type, {}, facts, null, { currency: "EUR" });
+      expect([start.currency, (start.dslConfig as Record<string, unknown> | undefined)?.currency]).withContext(type).toEqual([undefined, undefined]);
+    }
+    expect(openMoney({}, facts)).toEqual(["revenue"]);
+    expect(openMoney({ columnSettings: { revenue: { format: "currency", currency: "CHF" } } }, facts)).toEqual([]);
+    const table = settle("tabulator", {}, facts);
+    const own = change("tabulator", table, { dslConfig: { ...(table.dslConfig as object), currency: "CHF" } as never }, facts);
+    expect((settle("tabulator", own, facts, null, { currency: "EUR" }).dslConfig as Record<string, unknown>).currency).withContext("a person's stays").toBe("CHF");
+  });
+  it("the next answer of a widget keeps to it", () => {
+    const widget = { type: "value", displayConfig: {}, dataSource: { mode: "sql", generatedSql: "SELECT 1" } } as unknown as Widget;
+    const rows = answer([{ revenue: 58153.27 }]);
+    expect(settled(widget, rows, null, { currency: "EUR", decimals: 2 }).displayConfig.decimals).toBeUndefined();
+    expect(settled(widget, rows, null, { currency: "EUR" }).displayConfig.decimals).toBe(0);
   });
 });
 
@@ -125,14 +147,6 @@ describe("NUMBER FORMAT — a chart", () => {
   it("writes each line as its column says, and names no format for it", () => {
     expect(picks(settle("chart", {}, facts))).toEqual([undefined, undefined]);
   });
-  it("is in the currency of the canvas when it shows money that names none", () => {
-    const start = settle("chart", {}, facts, null, "EUR");
-    expect(picks(start)).toEqual([undefined, "EUR"]);
-    expect(picks(settle("chart", settle("chart", {}, facts), facts, null, "EUR"))).toEqual([undefined, "EUR"]);
-    expect(picks(settle("chart", start, facts))).toEqual([undefined, "EUR"]);
-    const counts = bySql(answer([{ city: "Bern", orders: 2 }, { city: "Rome", orders: 3 }]));
-    expect(picks(settle("chart", {}, counts, null, "EUR"))).toEqual([undefined, undefined]);
-  });
   it("follows what the cube says where all its lines agree", () => {
     const columnSettings = { revenue: { format: "currency", currency: "CHF" }, orders: { format: "number" } };
     expect(picks(settle("chart", { columnSettings }, facts))).toEqual([undefined, undefined]);
@@ -142,20 +156,5 @@ describe("NUMBER FORMAT — a chart", () => {
     expect([isPickedFromData(start, "dslFormat"), isPickedFromData(start, "dslCurrency")]).toEqual([true, true]);
     const own = change("chart", start, { dslConfig: { ...dsl(start), format: "raw" } as never }, single);
     expect(picks(own)[0]).toBe("raw");
-  });
-});
-
-describe("NUMBER FORMAT — the columns of a table", () => {
-  it("are in one currency where they name none, and only a table or a record with such a column has one", () => {
-    const facts = bySql(answer([{ city: "Bern", revenue: 5.25, price_gbp: 2 }, { city: "Rome", revenue: 7.5, price_gbp: 3 }]));
-    const currencyOf = (config: WidgetDisplayConfig) => (config.dslConfig as Record<string, unknown>).currency;
-    const start = settle("tabulator", {}, facts);
-    expect([openMoney(start, facts), currencyOf(start)]).toEqual([["revenue"], undefined]);
-    expect(currencyOf(settle("tabulator", start, facts, null, "EUR"))).toBe("EUR");
-    expect(settle("detail", {}, facts, null, "EUR").currency).toBe("EUR");
-    const own = change("tabulator", start, { dslConfig: { ...(start.dslConfig as object), currency: "CHF" } as never }, facts);
-    expect(currencyOf(settle("tabulator", own, facts, null, "EUR"))).toBe("CHF");
-    const said = { columnSettings: { revenue: { format: "currency", currency: "CHF" } } };
-    expect([openMoney(said, facts), currencyOf(settle("tabulator", said, facts, null, "EUR"))]).toEqual([[], undefined]);
   });
 });

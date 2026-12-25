@@ -9,6 +9,8 @@ import {
   duplicateCanvas, updateCanvas, listDemoCanvases, createCanvasFromDemo, fetchShowSamples,
 } from "@/lib/rb-api";
 import { listShareLinks } from "@/lib/rb-api";
+import { lastDashboard } from "@/lib/explore-data/dashboard-settings";
+import { persistedStateOf } from "@/lib/stores/canvas-store";
 import { ShareDialog } from "@/components/explore-data/export/ShareDialog";
 
 /** The report code a canvas has published, read the way the editor page reads it. */
@@ -56,6 +58,9 @@ export default function DataCanvasListPage() {
 
   const handleCreate = async () => {
     const canvas = await apiCreateCanvas("Untitled Canvas");
+    // It writes its numbers as the last dashboard does.
+    const settings = lastDashboard();
+    if (Object.keys(settings).length > 0) await updateCanvas(canvas.id, { state: persistedStateOf([], { parameters: [] }, settings) });
     router.push(`/explore-data/${canvas.id}`);
   };
 

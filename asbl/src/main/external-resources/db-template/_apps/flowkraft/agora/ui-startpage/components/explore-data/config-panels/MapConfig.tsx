@@ -5,8 +5,9 @@ import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 import { PALETTES, seenThrough } from "@/lib/explore-data/chart-colors";
 import { type MapRegion, regionsOf } from "@/lib/explore-data/places";
 import { flowNumbers, isLatitude, isLongitude, isPinned, isPlace, needsQuestion, placeNumbers } from "@/lib/explore-data/smart-defaults";
-import { withNone } from "@/lib/explore-data/widget-settings";
-import { NumberFormatSetting } from "./NumberFormatSetting";
+import { numbersOfTile, withNone } from "@/lib/explore-data/widget-settings";
+import { FromDashboard, saidHere } from "./FromDashboard";
+import { NumberFormatSetting, type Numbers } from "./NumberFormatSetting";
 import { ButtonsSetting, ColumnSetting, ListSetting, SwatchesSetting, SwitchSetting } from "./parts";
 import { MoreSettings, TitleSetting } from "./WidgetHeadingConfig";
 
@@ -51,11 +52,12 @@ export function MapConfig({ config, facts, onChange }: MapConfigProps) {
   };
 
   const amounts = isRegion ? placeNumbers(facts, place) : flowNumbers(facts);
-  const numbers = facts.numbers.filter((c) => amounts.includes(c) || c.columnName === field);
+  const columns = facts.numbers.filter((c) => amounts.includes(c) || c.columnName === field);
   const values = (column: string | undefined) => (column === undefined ? [] : facts.rows.map((r) => r[column]));
   // CA, DE and IN are countries and states both.
   const maps = isRegion ? regionsOf(values(place)) : [];
   const isEither = isRegion && (maps.length > 1 || (config.region ?? "world_countries") !== (maps[0] ?? "world_countries"));
+  const numbers: Numbers | undefined = field === undefined ? undefined : { name: "Map", ...numbersOfTile(config), numbers: values(field), onChange: set };
   return (
     <div id="configPanel-map" className="space-y-1.5">
       {kinds}
@@ -64,13 +66,14 @@ export function MapConfig({ config, facts, onChange }: MapConfigProps) {
       )}
       {!isRegion && <ColumnSetting id="selectMapLatField" label="Latitude" {...coordinate("latitudeField", isLatitude)} />}
       {!isRegion && <ColumnSetting id="selectMapLonField" label="Longitude" {...coordinate("longitudeField", isLongitude)} />}
-      <ColumnSetting id="selectMapMetric" label="Value" value={field} columns={numbers} none={isRegion || numbers.length === 0 ? undefined : mapType === "pin" ? "None, all the same size" : "How many there are"}
+      <ColumnSetting id="selectMapMetric" label="Value" value={field} columns={columns} none={isRegion || columns.length === 0 ? undefined : mapType === "pin" ? "None, all the same size" : "How many there are"}
         onChange={(v) => (v ? set({ field: v }) : onChange(withNone(config, "field")))} />
       {title}
-      {field && <NumberFormatSetting name="Map" how={config} numbers={values(field)} onChange={set} />}
+      {numbers && <NumberFormatSetting {...numbers} />}
       <SwatchesSetting id="btnMapPalette" label="Colors" value={(config.palette as string | undefined) ?? "default"} sets={SHADES}
         onChange={(id) => set({ palette: id === "default" ? undefined : id })} />
-      <MoreSettings config={config} onChange={onChange} isNamedByData parts={["clicksFilter", ...(isEither ? ["region"] : [])]} changed={config.legend === false ? 1 : 0}>
+      <MoreSettings config={config} onChange={onChange} isNamedByData parts={["clicksFilter", ...(isEither ? ["region"] : [])]} changed={(config.legend === false ? 1 : 0) + saidHere(numbers?.how ?? {})}
+        fromDashboard={numbers && <FromDashboard numbers={numbers} />}>
         {isEither && <ListSetting id="selectMapRegion" label="Map of" value={(config.region as string | undefined) ?? ""} options={REGIONS} onChange={(v) => set({ region: v })} />}
         {(mapType !== "pin" || !!field) && (
           <SwitchSetting id="chkMapLegend" label="Legend" value={config.legend !== false} onChange={(on) => set({ legend: on ? undefined : false })} />

@@ -32,7 +32,7 @@ describe('a waterfall', () => {
   test('a step says how much it is, with its sign', () => {
     const { data, options } = config({ type: 'waterfall' }, steps(10, -4));
     const says = (dataIndex: number) => options.plugins.tooltip.callbacks.label({ dataset: data.datasets[0], dataIndex, raw: data.datasets[0].data[dataIndex] });
-    assert.deepEqual([0, 1, 2].map(says), ['Revenue: $10.00', 'Revenue: -$4.00', 'Revenue: $6.00']);
+    assert.deepEqual([0, 1, 2].map(says), ['Revenue: 10.00', 'Revenue: -4.00', 'Revenue: 6.00']);
   });
 
   test('the total has the name its author gives it, or is not there', () => {
@@ -78,7 +78,7 @@ describe('a funnel', () => {
   test('a step says how much of the first one is left, and of the one before', () => {
     const { data, options } = config({ type: 'funnel' }, steps(80, 40, 20));
     const says = (dataIndex: number) => options.plugins.tooltip.callbacks.label({ dataset: data.datasets[0], dataIndex });
-    assert.deepEqual([0, 1, 2].map(says), [['$80.00'], ['$40.00', '50% of a'], ['$20.00', '25% of a', '50% of b']]);
+    assert.deepEqual([0, 1, 2].map(says), [['80.00'], ['40.00', '50% of a'], ['20.00', '25% of a', '50% of b']]);
   });
 });
 
@@ -121,7 +121,7 @@ describe('a pie', () => {
   });
 
   test('says why it is not drawn: a part below zero, or nothing at all', () => {
-    assert.equal(pie(steps(5, -3)).problem, 'A pie cannot show a number below zero: b is -$3.00. A bar chart can.');
+    assert.equal(pie(steps(5, -3)).problem, 'A pie cannot show a number below zero: b is -3.00. A bar chart can.');
     assert.equal(pie(steps(0, 0)).problem, 'There is nothing to share out: every number is 0.');
     assert.equal(pie(steps(5, 0)).problem, undefined);
     assert.equal(build({ type: 'bar' }, steps(5, -3)).problem, undefined);

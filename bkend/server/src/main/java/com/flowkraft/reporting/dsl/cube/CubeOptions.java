@@ -58,11 +58,11 @@ public class CubeOptions {
      * has to say {@code format 'currency'} and a number is shown as money without every measure
      * repeating which money.
      *
-     * <p>The default is {@code USD}, because a formatter has to be handed some code and there is
-     * no way to guess one: the viewer's locale says where the viewer is, not what the numbers are.
-     * A cube whose amounts are not dollars says so in one line.
+     * <p>There is no default: nothing says which money a number is but its author, and the
+     * viewer's locale says where the viewer is. The amounts of a cube that does not say stand
+     * without a sign, or in the currency of the dashboard they are on.
      */
-    private String currency = "USD";
+    private String currency;
 
     // Semantic members
     private List<Map<String, Object>> dimensions = new ArrayList<>();

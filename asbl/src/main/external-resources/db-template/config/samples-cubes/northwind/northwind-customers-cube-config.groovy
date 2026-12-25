@@ -36,6 +36,7 @@ cube {
   table '"Customers"'
   label 'Northwind Customer Management'
   description 'Customer base, order activity and revenue analysis for CRM and sales-ops'
+  currency 'USD'
 
   // ── Dimensions: Customers (cube source) ────────────────────────────────
   dimension('CustomerID') {

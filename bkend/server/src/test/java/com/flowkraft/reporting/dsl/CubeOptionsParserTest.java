@@ -767,10 +767,9 @@ public class CubeOptionsParserTest {
 		assertEquals("${table}.Lat", depot.get("latitude"));
 		assertEquals("${table}.Lng", depot.get("longitude"));
 
-		// A cube that says nothing about money is still in something: a formatter with no currency
-		// to write has to guess, and the answer is the same everywhere instead.
-		assertEquals("USD", CubeOptionsParser.parseGroovyCubeDslCode("cube { table 'Orders' }").getCurrency(),
-				"A cube that does not say is in USD");
+		// Nobody guesses which money a number is: a cube that does not say has none.
+		assertNull(CubeOptionsParser.parseGroovyCubeDslCode("cube { table 'Orders' }").getCurrency(),
+				"A cube that does not say");
 		assertTrue(messages(CubeOptionsParser.parseGroovyCubeDslCode(
 				"cube { table 'Orders'; currency 'euros' }"), "warning").stream()
 						.anyMatch(line -> line.contains("is not a currency code")),

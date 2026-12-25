@@ -495,7 +495,6 @@ class CubeRuntimeServiceTest {
 		assertFalse(names(meta, "hierarchies").isEmpty(), "The author's hierarchies are offered");
 
 		// What the money in this cube is, so the formatter writes it the same way everywhere (W4.2).
-		// A cube that says nothing is in USD, so the key is always there to read.
 		assertEquals("USD", meta.get("currency"));
 	}
 
@@ -1686,9 +1685,9 @@ class CubeRuntimeServiceTest {
 		// The card whose cube has the question in it.
 		Map<String, Object> ofItsOwnCube = runtime.meta("sales-board", "cube14");
 		assertEquals(List.of("componentId", "cubeId", "label", "description", "dimensions", "measures",
-				"segments", "hierarchies", "parameters", "currency", "initial", "display", "viewStorage",
+				"segments", "hierarchies", "parameters", "initial", "display", "viewStorage",
 				"myView", "myViewDropped"), new ArrayList<>(ofItsOwnCube.keySet()),
-				"and a card that does ask one is the whole of /meta, parameters included");
+				"and a card that does ask one is the whole of /meta, parameters included. Its cube names no currency");
 		assertEquals(List.of("customerId"), idsOf(ofItsOwnCube),
 				"the name its condition uses, and none of the other three");
 

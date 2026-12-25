@@ -83,7 +83,8 @@ export async function selectConnection(
 
 // ── Canvas lifecycle helpers ──────────────────────────────────────────────────
 
-/** Navigate to the canvas list, create a fresh canvas, and optionally rename it.
+/** Navigate to the canvas list, create a fresh canvas, and optionally rename it. It starts as somebody's first one does: a new canvas has
+ *  the currency, the formats and the colors its author chose last, and those of the test before are nobody's choice here.
  *  Does NOT select a connection — call selectConnection() afterwards. */
 export async function createFreshCanvas(
   page: Page,
@@ -94,6 +95,7 @@ export async function createFreshCanvas(
   await page.goto(canvasUrl);
   await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
   await page.locator('#btnNewCanvas').waitFor({ state: 'visible', timeout: 15_000 });
+  await page.evaluate(() => localStorage.removeItem('rb-last-dashboard'));
   await page.locator('#btnNewCanvas').click();
   await page.waitForURL(/\/explore-data\/[^/]+$/, { timeout: 15_000 });
   await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});

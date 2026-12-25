@@ -62,15 +62,15 @@ describe('several values', () => {
       ['', 'Status', 'Totals'],
       ['completed', 'returned'],
       ['Channel', 'Order count', 'Average total amount', 'Order count', 'Average total amount', 'Order count'],
-      ['store', '2', '$250.00', '', '', '2'],
-      ['web', '3', '$100.17', '1', '$40.00', '4'],
+      ['store', '2', '250.00', '', '', '2'],
+      ['web', '3', '100.17', '1', '40.00', '4'],
       ['Totals', '5', '', '1', '', '6'],
     ]);
   });
 
   test('stand under each other when nothing is in the rows', () => {
     const lines = linesOf(draw({ data: answer.slice(0, 2), cols: ['status'], values: ['order_id_count', 'total_amount_avg'] }));
-    assert.deepEqual(lines.slice(2), [['Order count', '3', '1', '4'], ['Average total amount', '$100.17', '$40.00', '']]);
+    assert.deepEqual(lines.slice(2), [['Order count', '3', '1', '4'], ['Average total amount', '100.17', '40.00', '']]);
   });
 });
 
@@ -82,7 +82,7 @@ describe('a number that does not add up', () => {
 
   test('has the average of all rows as its total when the rows are there', () => {
     const data = [{ kind: 'a', price: 10 }, { kind: 'a', price: 20 }, { kind: 'b', price: 60 }];
-    assert.deepEqual(linesOf(draw({ data, rows: ['kind'], values: ['price'] })), [['Kind', 'Average price'], ['a', '$15.00'], ['b', '$60.00'], ['Totals', '$30.00']]);
+    assert.deepEqual(linesOf(draw({ data, rows: ['kind'], values: ['price'] })), [['Kind', 'Average price'], ['a', '15.00'], ['b', '60.00'], ['Totals', '30.00']]);
   });
 
   test('is a key: how many different ones there are, never their average', () => {
@@ -105,7 +105,7 @@ describe('a number that does not add up', () => {
 
   test('is added up when somebody says so', () => {
     const data = [{ kind: 'a', price: 10 }, { kind: 'a', price: 20 }];
-    assert.deepEqual(linesOf(draw({ data, rows: ['kind'], values: ['price'], aggregation: 'sum' })).pop(), ['Totals', '$30.00']);
+    assert.deepEqual(linesOf(draw({ data, rows: ['kind'], values: ['price'], aggregation: 'sum' })).pop(), ['Totals', '30.00']);
   });
 });
 

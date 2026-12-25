@@ -205,12 +205,6 @@ describe("CHART — parts, steps, points and boxes", () => {
     const facts = rows({ product: "a", price: 3, rating: 4, growth: -2, sold: 9 }, { product: "b", price: 5, rating: 3, growth: 1, sold: 7 });
     expect(settled(facts, { type: "bubble" }).bubbleSizeField).toBe("sold");
   });
-  it("a chart of points has the currency of the canvas when any of its numbers is money", () => {
-    const facts = rows({ product: "a", rating: 4, returns: 3, revenue: 9 }, { product: "b", rating: 3, returns: 2, revenue: 7 });
-    const currency = (own: ChartMap) => chartOf(settle("chart", { dslConfig: own } as never, facts, null, "EUR")).currency;
-    const data = { labelField: "rating", datasets: [{ field: "returns" }] };
-    expect([currency({ type: "bubble", data }), currency({ type: "scatter", data }), currency({ type: "scatter", data: { ...data, labelField: "revenue" } })]).toEqual(["EUR", undefined, "EUR"]);
-  });
   it("the boxes stand at a name with many rows, not at one for each", () => {
     const people = rows(...["junior", "senior"].flatMap((level) => Array.from({ length: 6 }, (_, i) => ({ name: `${level} ${i}`, level, salary: 100 + i }))));
     expect(xOf(settled(people, { type: "boxplot" }))).toBe("level");

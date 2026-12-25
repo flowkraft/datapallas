@@ -36,12 +36,13 @@ function idsInTheSources(): string[] {
           out.add(`${(m[1] ?? m[2]).replace(/\$\{[^}]*\}/g, "*")}-*`);
         }
         // One setting for how numbers are written, with its controls named after the widget (`NumberFormatSetting.tsx`).
-        for (const [, name] of Array.from(src.matchAll(/<NumberFormatSetting name="(\w+)"/g))) {
+        for (const [, name] of Array.from(src.matchAll(/: Numbers(?: \| undefined)? = [^;]*?\{\s*name: "(\w+)"/g))) {
           [`select${name}Format`, `select${name}Currency`, `input${name}Decimals`, `chk${name}Compact`].forEach((id) => out.add(id));
         }
+        // One currency for all the money of a table, a record or a pivot.
+        for (const [, name] of Array.from(src.matchAll(/moneyIn\("(\w+)"/g))) out.add(`select${name}Currency`);
         // The button of what is under "More options" is named after it (`MoreOptions` in `parts.tsx`).
         for (const [, id = "moreOptions"] of Array.from(src.matchAll(/<MoreOptions (?:id="(\w+)")?/g))) out.add(`btn${id[0].toUpperCase()}${id.slice(1)}`);
-        for (const [, name] of Array.from(src.matchAll(/<CurrencySetting name="(\w+)"/g))) out.add(`select${name}Currency`);
         for (const [, name] of Array.from(src.matchAll(/<AroundTheNumber name="(\w+)"/g))) {
           [`input${name}Prefix`, `input${name}Suffix`].forEach((id) => out.add(id));
         }

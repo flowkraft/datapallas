@@ -20,7 +20,9 @@ export const SETTINGS_CHAIN: SettingNames[] = [
   { label: "When there is no data, say", control: "inputNoDataMessage", option: "none: the Canvas and the page write it", dsl: "none: it belongs to the widget", backend: "displayConfig.noDataMessage" },
   { label: "Text", control: "txtWidgetTextContent", option: "none: the Canvas and the page write it", dsl: "none: it belongs to the widget", backend: "displayConfig.textContent" },
   { label: "Address", control: "txtIframeUrl", option: "none: the Canvas and the page write it", dsl: "none: it belongs to the widget", backend: "displayConfig.iframeUrl" },
-  // The same four in every widget that writes numbers and in a column of a table: `selectGaugeFormat`, rb-gauge format.
+  // The same four in every widget that writes numbers and in a column of a table: `selectGaugeFormat`, rb-gauge format. Without a word
+  // of its own a widget takes the last three, and a chart its colors, from the dashboard: `selectDashboardCurrency`, the attributes
+  // data-currency, data-decimals, data-compact and data-palette around the widgets, `dashboardSettings` in the backend.
   { label: "Number format", control: "selectChartFormat", option: "rb-chart format", dsl: "format", backend: "ChartOptions.settings.format" },
   { label: "Currency", control: "selectChartCurrency", option: "rb-chart currency", dsl: "currency", backend: "ChartOptions.settings.currency" },
   { label: "Decimals", control: "inputChartDecimals", option: "rb-chart decimals", dsl: "decimals", backend: "ChartOptions.settings.decimals" },

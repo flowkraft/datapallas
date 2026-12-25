@@ -6,7 +6,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { currencyOfName, formatOfColumn, kindOfName, namesBadNews, namesGoal, namesLimit, numberIn, writeNumber, writeTick } from './number-format.ts';
+import { currencyOfName, formatOfColumn, inDashboard, kindOfName, namesBadNews, namesGoal, namesLimit, numberIn, writeLike, writeNumber, writeTick, writtenLike } from './number-format.ts';
 
 const reads = (value: unknown, how: object | undefined, text: string) =>
   assert.equal(writeNumber(value, how as any).replace(/\u00a0/g, ' '), text, JSON.stringify([value, how]));
@@ -40,13 +40,17 @@ describe('a number', () => {
 });
 
 describe('money', () => {
-  test('is dollars with cents, unless it is told otherwise', () => {
-    reads(1234.5, { format: 'currency' }, '$1,234.50');
+  test('has its cents, and a sign only when somebody named its currency', () => {
+    reads(1234.5, { format: 'currency' }, '1,234.50');
     reads(1234.5, { format: 'currency', currency: 'EUR' }, '€1,234.50');
     reads(1234.5, { format: 'currency', currency: 'EUR', decimals: 0 }, '€1,235');
     reads(1234.5, { format: 'currency', currency: 'JPY' }, '¥1,235');
     reads(-1234.5, { format: 'currency', currency: 'EUR' }, '-€1,234.50');
     reads(12, { format: 'currency', currency: 'SEK' }, 'SEK 12.00');
+  });
+
+  test('in short has no sign either', () => {
+    reads(1234567, { format: 'currency', compact: true }, '1.2M');
   });
 
   test('in a currency nobody knows is still written', () => {
@@ -90,7 +94,7 @@ describe('what is no number', () => {
 describe('the ticks of an axis', () => {
   test('have the decimals they need and no more', () => {
     assert.equal(writeTick(20000, { format: 'currency', currency: 'EUR' }), '€20,000');
-    assert.equal(writeTick(0.30000000000000004, { format: 'currency' }), '$0.3');
+    assert.equal(writeTick(0.30000000000000004, { format: 'currency' }), '0.3');
     assert.equal(writeTick(0.409, { format: 'percent' }), '40.9%');
     assert.equal(writeTick(1250, { compact: true }), '1.25K');
     assert.equal(writeTick(0.5, { decimals: 0 }), '0.5');
@@ -154,5 +158,46 @@ describe('a number that says how much there should be, or can be', () => {
   test('and what is worse the more there is of it', () => {
     for (const name of ['shipping_cost', 'costs_sum', 'LateOrders', 'error_rate', 'Refunds']) assert.ok(namesBadNews(name), name);
     for (const name of ['cost_savings', 'errors_fixed', 'current_not_overdue', 'latest_total', 'revenue', '']) assert.ok(!namesBadNews(name), name);
+  });
+});
+
+describe('the page is written like a language', () => {
+  const inGerman = (check: () => void) => { writeLike('de-DE'); try { check(); } finally { writeLike(undefined); } };
+
+  test('its numbers, on a tile and on an axis', () => inGerman(() => {
+    reads(1234.5, {}, '1.234,5');
+    reads(1234.5, { format: 'currency', currency: 'EUR' }, '1.234,50 €');
+    assert.equal(writeTick(0.5, { format: 'percent' }), '50\u00a0%');
+  }));
+
+  test('and as the reader does when nobody knows the language', () => {
+    for (const nobody of ['', undefined, 'no language', 'xx-XX']) {
+      writeLike(nobody);
+      assert.equal(writtenLike(), undefined, String(nobody));
+    }
+  });
+});
+
+describe('on a dashboard', () => {
+  const all = { currency: 'EUR', decimals: 1, compact: true };
+
+  test('a number has what the dashboard says, unless its widget says something else', () => {
+    assert.deepEqual(inDashboard({ format: 'currency' }, 'amount', [1.25], all), { format: 'currency', ...all });
+    assert.deepEqual(inDashboard({ format: 'currency', currency: 'GBP', decimals: 0, compact: false }, 'amount', [1.25], all), { format: 'currency', currency: 'GBP', decimals: 0, compact: false });
+    assert.deepEqual(inDashboard({ format: 'currency' }, 'amount', [1.25], {}), { format: 'currency' });
+  });
+
+  test('a column that names its currency is in that one', () => {
+    assert.equal(inDashboard({ format: 'currency' }, 'price_usd', [1], all).currency, 'USD');
+  });
+
+  test('a count has no decimals, a share no currency and no short form', () => {
+    assert.deepEqual(inDashboard({ format: 'number' }, 'orders', [3, 4], all), { format: 'number', compact: true });
+    assert.deepEqual(inDashboard({}, 'average', [3, 4.5], all), { compact: true, decimals: 1 });
+    assert.deepEqual(inDashboard({ format: 'percent' }, 'margin', [0.25], all), { format: 'percent', decimals: 1 });
+  });
+
+  test('a year, a day and a name stay as they are', () => {
+    for (const format of ['raw', 'date', 'country']) assert.deepEqual(inDashboard({ format }, 'year', [2026], all), { format });
   });
 });

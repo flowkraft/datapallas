@@ -33,6 +33,7 @@ cube {
   table '"Orders"'
   label 'Northwind Sales Analysis'
   description 'Sales transactions by customer, employee, product, time and geography'
+  currency 'USD'
 
   // ── Dimensions: Orders (cube source) ───────────────────────────────────
   dimension('OrderID') {

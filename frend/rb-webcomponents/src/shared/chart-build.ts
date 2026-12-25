@@ -19,7 +19,7 @@ import { chartRows, OTHER_COLOR, type DataSettings, type DrawnRows } from './cha
 import { asFunnel, asWaterfall } from './chart-steps.ts';
 import { nameForReader } from './column-titles.ts';
 import { numberFormatOf } from './number-settings.ts';
-import { writeNumber, type NumberFormat } from './number-format.ts';
+import { writeNumber, writtenLike, type DashboardNumbers, type NumberFormat } from './number-format.ts';
 import { applyStackPercent, STACK_PERCENT_KEY } from './stack-percent.ts';
 import { VALUE_LABELS_PLUGIN_ID, type LabelText } from './value-labels.ts';
 
@@ -54,6 +54,8 @@ export interface ChartHost {
   /** False while a person is changing the chart: it is there at once. */
   animates?: boolean;
   plugins?: any[];
+  /** What the dashboard says for all its numbers. */
+  dashboard?: DashboardNumbers;
   /** Chart.js's own way to make the items of a legend, for a type of chart. */
   legendItems?: (type: string) => ((chart: any) => any[]) | undefined;
 }
@@ -102,7 +104,7 @@ export function buildChart(settings: ChartSettings, given: ChartGiven, host: Cha
   config.plugins = host.plugins ?? [];
 
   applyStackPercent(config);
-  applyNumberFormat(config, numbersOf(settings));
+  applyNumberFormat(config, numbersOf(settings), host.dashboard);
   if (NAMED.has(type) && settings.stacked !== 'percent') {
     applyGoal(config, { value: settings.goal, values: drawn.goals, label: settings.goalLabel || (settings.goalField && nameForReader(settings.goalField)) }, host.text);
   }
@@ -134,7 +136,7 @@ const numbersOf = ({ format, currency, decimals, compact }: ChartSettings): Numb
 // ── What a chart is when nobody said otherwise ──────────────────────────────
 
 function defaultsOf(type: string, isRow: boolean, datasets: any[], settings: ChartSettings, host: ChartHost): Dict {
-  const options: Dict = { responsive: true, plugins: {} };
+  const options: Dict = { responsive: true, locale: writtenLike(), plugins: {} };
   if (host.fills) options.maintainAspectRatio = false;
   if (host.animates === false) options.animation = false;
   // The slices stand apart by a small gap, on a light page and on a dark one.
@@ -181,7 +183,7 @@ function asKind(type: string, { data, options }: Built, settings: ChartSettings,
     case 'area': return { type: 'line', data: { ...data, datasets: asAreas(data.datasets, options) }, options };
     case 'combo': return { type: 'bar', data: { ...data, datasets: asCombo(data.datasets) }, options };
     case 'scatter':
-    case 'bubble': return asPoints(type, { data, options }, drawn.points, settings.trendLine === true, numbersOf(settings));
+    case 'bubble': return asPoints(type, { data, options }, drawn.points, settings.trendLine === true, numbersOf(settings), host.dashboard);
     case 'boxplot': return asBoxPlot({ data, options });
     case 'waterfall': return asWaterfall({ data, options }, settings.total === false ? false : typeof settings.total === 'string' ? settings.total : 'Total', color);
     case 'funnel': return asFunnel({ data, options }, color);

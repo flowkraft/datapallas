@@ -61,12 +61,41 @@ async function pickColumn(page: Page, list: string, column: string, keptAt: stri
 /** How a widget or a column writes its numbers, as `displayConfig`, `dslConfig` and `columnSettings` all keep it. */
 export interface NumberFormat { format?: string; currency?: string; decimals?: number; compact?: boolean }
 
-/** `name` is the one in the ids of the controls: `Value`, `Gauge`, `Progress`, `Trend`, `Chart`, `Map`, `Sankey`, `Column`. What is not named stays as it is. */
+/**
+ * A currency, decimals or short numbers named here are this widget's own. What all of them share is said once, with `setDashboardSettings`.
+ * `name` is the one in the ids of the controls: `Value`, `Gauge`, `Progress`, `Trend`, `Chart`, `Map`, `Sankey`, `Column`. What is not named stays as it is.
+ */
 export async function setNumberFormat(page: Page, name: string, { format, currency, decimals, compact }: NumberFormat): Promise<void> {
   if (format !== undefined) await pickOption(await reach(page, `#select${name}Format`), format);
   if (currency !== undefined) await pickOption(await reach(page, `#select${name}Currency`), currency);
   if (decimals !== undefined) await type(await reach(page, `#input${name}Decimals`), String(decimals));
   if (compact !== undefined) await (await reach(page, `#chk${name}Compact`)).setChecked(compact);
+}
+
+/** What the whole dashboard has, in the words of `DashboardSettings`: every widget follows it that has no value of its own. */
+export interface DashboardValues {
+  currency?: string;
+  decimals?: number;
+  compact?: boolean;
+  /** How numbers and dates are written: `de-DE`; '' is as each reader's browser writes them. */
+  locale?: string;
+  palette?: string;
+  autoRefreshMinutes?: number;
+}
+
+/** Says something once for the whole dashboard, in the settings behind the gear of the toolbar. */
+export async function setDashboardSettings(page: Page, values: DashboardValues, captureBeforeClose?: () => Promise<void>): Promise<void> {
+  await page.locator('#btnDashboardSettings').click();
+  await page.locator('#dashboardSettings').waitFor({ state: 'visible', timeout: 10_000 });
+  if (values.currency !== undefined) await pickOption(page.locator('#selectDashboardCurrency'), values.currency);
+  if (values.decimals !== undefined) await type(page.locator('#inputDashboardDecimals'), String(values.decimals));
+  if (values.compact !== undefined) await page.locator('#chkDashboardCompact').setChecked(values.compact);
+  if (values.locale !== undefined) await pickOption(page.locator('#selectDashboardLocale'), values.locale);
+  if (values.palette !== undefined) await press(page.locator(`#btnDashboardPalette-${values.palette}`));
+  if (values.autoRefreshMinutes !== undefined) await type(page.locator('#inputAutoRefresh'), String(values.autoRefreshMinutes));
+  await captureBeforeClose?.();
+  await page.locator('#btnCloseDashboardSettings').click();
+  await page.locator('#dashboardSettings').waitFor({ state: 'hidden', timeout: 5_000 });
 }
 
 /** A number on the scale of the widget: a percentage is typed as it is read, 80 for 0.8. An empty box shows in gray what is in force already. */
@@ -241,7 +270,7 @@ export async function setChart(page: Page, chart: ChartSettings): Promise<void> 
   if (chart.others !== undefined) await (await reach(page, '#chkChartOthers')).setChecked(chart.others);
   if (chart.stacked !== undefined) await press(await reach(page, `#btnChartStacked-${chart.stacked}`));
   await setNumberFormat(page, 'Chart', chart);
-  if (chart.palette !== undefined) await press(page.locator(`#btnChartPalette-${chart.palette}`));
+  if (chart.palette !== undefined) await press(await reach(page, `#btnChartPalette-${chart.palette}`));
   if (chart.written !== undefined) {
     const buttons = page.locator(`#btnChartLabels-${chart.written}`);
     if (await buttons.isVisible()) await press(buttons);
@@ -355,7 +384,7 @@ export interface TableSettings {
 
 export async function setTabulatorOptions(page: Page, table: TableSettings): Promise<void> {
   await openPanelOf(page, 'tabulator');
-  if (table.currency !== undefined) await pickOption(page.locator('#selectTableCurrency'), table.currency);
+  if (table.currency !== undefined) await pickOption(await reach(page, '#selectTableCurrency'), table.currency);
   if (table.totals !== undefined) await page.locator('#chkTableTotals').setChecked(table.totals);
   if (table.pageSize !== undefined) await type(await reach(page, '#inputTabulatorPageSize'), table.pageSize === 'all' ? '' : String(table.pageSize));
   if (table.search !== undefined) await (await reach(page, '#chkTableSearch')).setChecked(table.search);
@@ -427,7 +456,7 @@ export async function setPivot(page: Page, pivot: PivotSettings): Promise<void> 
   const { rows, cols, values } = pivot;
   if (rows && cols && values) await layPivotOut(page, { rows, cols, vals: values });
   else if (rows || cols || values) throw new Error('A pivot is laid out by its rows, its columns and its values together.');
-  if (pivot.currency !== undefined) await pickOption(page.locator('#selectPivotCurrency'), pivot.currency);
+  if (pivot.currency !== undefined) await pickOption(await reach(page, '#selectPivotCurrency'), pivot.currency);
   if (pivot.aggregation !== undefined) await pickOption(page.locator('#selectPivotAggregation'), pivot.aggregation);
   if (pivot.heat !== undefined) await page.locator('#chkPivotHeatmap').setChecked(pivot.heat !== null);
   if (pivot.rowTotals !== undefined) await page.locator('#chkPivotRowTotals').setChecked(pivot.rowTotals);

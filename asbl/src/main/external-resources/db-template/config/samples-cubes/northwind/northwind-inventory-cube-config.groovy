@@ -27,6 +27,7 @@ cube {
   table '"Products"'
   label 'Northwind Product Inventory'
   description 'Product catalog with stock levels, categories and suppliers'
+  currency 'USD'
 
   // ── Dimensions: Products (cube source) ─────────────────────────────────
   dimension('ProductID') {

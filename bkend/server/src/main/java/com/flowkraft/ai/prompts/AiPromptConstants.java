@@ -34,6 +34,7 @@ For more details and examples read: https://datapallas.com/docs/bi-analytics/per
     public static final String DASHBOARD_HTML_RULES = """
 1. **Visually self-contained** — this HTML will be injected into an existing page's DOM, so it MUST NOT leak styles or be affected by parent styles. Follow these CSS isolation rules strictly:
    - Wrap the entire dashboard in a single root `<div class="rb-dashboard-root">` container.
+   - Name the currency of its amounts there, once for all of them: `<div class="rb-dashboard-root" data-currency="EUR">`. When nothing says which currency it is, leave it out: the amounts then stand without a sign.
    - Start the `<style>` block with `.rb-dashboard-root { all: initial; display: block; font-family: system-ui, -apple-system, sans-serif; box-sizing: border-box; }` to reset all inherited styles.
    - Add `.rb-dashboard-root *, .rb-dashboard-root *::before, .rb-dashboard-root *::after { box-sizing: inherit; }` to reset box-sizing for all children.
    - **Every CSS selector MUST be scoped** under `.rb-dashboard-root` (e.g., `.rb-dashboard-root h1 {}`, `.rb-dashboard-root .kpi-card {}`). Never use bare element selectors like `h1 {}`, `p {}`, `div {}`.

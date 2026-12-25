@@ -101,8 +101,7 @@ public class DashboardFileGenerator {
         }
 
         return new GeneratedFiles(
-            generateTemplate(widgets, !safeParams.isEmpty(), reportId, apiBaseUrl,
-                    autoRefreshMinutesOf(dashboardSettings), dashboardPaletteOf(dashboardSettings)),
+            generateTemplate(widgets, !safeParams.isEmpty(), reportId, apiBaseUrl, rootAttributesOf(dashboardSettings)),
             codeOfAll(byType(widgets, "chart")),
             codeOfAll(byType(widgets, "tabulator")),
             codeOfAll(byType(widgets, "pivot")),
@@ -126,32 +125,45 @@ public class DashboardFileGenerator {
 
     // ── HTML Template ─────────────────────────────────────────────────────────
 
-    /**
-     * Minutes between the published dashboard asking all its data again (#22): a whole number from 1
-     * up, or 0 for never - which is what anything else the settings hold means.
-     */
-    static int autoRefreshMinutesOf(Map<String, Object> dashboardSettings) {
-        Object minutes = dashboardSettings == null ? null : dashboardSettings.get("autoRefreshMinutes");
-        if (!(minutes instanceof Number number)) return 0;
-        double value = number.doubleValue();
-        return value >= 1 && value == Math.floor(value) && value <= 24 * 60 ? (int) value : 0;
-    }
-
     /** The named colour sets a chart can be drawn in, the ones rb-chart knows (#31, D5). */
     static final Set<String> NAMED_PALETTES = Set.of("warm", "cool", "pastel", "mono");
 
     /**
-     * The colour set every chart of the dashboard is drawn in unless it names its own (#31): one of
-     * the named sets, or "" for the house colours - which is what anything else means.
+     * What the settings of the dashboard put on the root of its page, where every web component reads them
+     * (`dashboard-values.ts`): how often it asks all its data again (#22, rb-report), the currency, decimals and short
+     * numbers of the widgets that say none themselves, the language its numbers and dates are written in, and the
+     * colour set of its charts (#31). One that says nothing, or something nobody can read, is not written: then it is
+     * as it comes, never, plain, in the reader's own language, in the house colours.
      */
-    static String dashboardPaletteOf(Map<String, Object> dashboardSettings) {
-        Object palette = dashboardSettings == null ? null : dashboardSettings.get("palette");
-        return palette instanceof String name && NAMED_PALETTES.contains(name) ? name : "";
+    static String rootAttributesOf(Map<String, Object> dashboardSettings) {
+        Map<String, Object> settings = dashboardSettings == null ? Map.of() : dashboardSettings;
+        StringBuilder out = new StringBuilder();
+        attribute(out, "data-auto-refresh", wholeNumber(settings.get("autoRefreshMinutes"), 1, 24 * 60));
+        attribute(out, "data-currency", worded(settings.get("currency"), "[A-Za-z]{3}"));
+        attribute(out, "data-decimals", wholeNumber(settings.get("decimals"), 0, 10));
+        attribute(out, "data-compact", Boolean.TRUE.equals(settings.get("compact")) ? "true" : null);
+        attribute(out, "data-locale", worded(settings.get("locale"), "[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*"));
+        attribute(out, "data-palette", settings.get("palette") instanceof String name && NAMED_PALETTES.contains(name) ? name : null);
+        return out.toString();
+    }
+
+    private static void attribute(StringBuilder out, String name, Object value) {
+        if (value != null) out.append(' ').append(name).append("=\"").append(value).append('"');
+    }
+
+    private static Integer wholeNumber(Object value, int least, int most) {
+        if (!(value instanceof Number number)) return null;
+        double v = number.doubleValue();
+        return v >= least && v <= most && v == Math.floor(v) ? (int) v : null;
+    }
+
+    private static String worded(Object value, String shape) {
+        return value instanceof String word && word.matches(shape) ? word : null;
     }
 
     private static String generateTemplate(List<Map<String, Object>> widgets,
                                            boolean hasParameters, String reportId, String apiBaseUrl,
-                                           int autoRefreshMinutes, String palette) {
+                                           String rootAttributes) {
         List<Map<String, Object>> sorted = widgets.stream()
             .sorted(Comparator.comparingInt((Map<String, Object> w) -> gridInt(w, "y"))
                               .thenComparingInt(w -> gridInt(w, "x")))
@@ -183,13 +195,7 @@ public class DashboardFileGenerator {
         // names a theme and the palette comes from it, and on somebody else's site or straight off
         // disk, where nothing names a theme and the page looks exactly as it did (D10).
         return "<meta charset=\"utf-8\">\n" +
-               // A dashboard its author set to refresh says how often on its root, where rb-report
-               // reads it (#22). Nothing at all on every other dashboard, which is written as it was.
-               // So does one with a colour set for all its charts (#31), where rb-chart reads it.
-               "<div class=\"rb-dashboard-root\""
-                   + (autoRefreshMinutes > 0 ? " data-auto-refresh=\"" + autoRefreshMinutes + "\"" : "")
-                   + (palette.isEmpty() ? "" : " data-palette=\"" + palette + "\"")
-                   + ">\n" +
+               "<div class=\"rb-dashboard-root\"" + rootAttributes + ">\n" +
                "  <style>\n" +
                "    .rb-dashboard-root {\n" +
                "      all: initial;\n" +

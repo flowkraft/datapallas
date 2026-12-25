@@ -12,6 +12,7 @@
    * says so when they are still coming, could not be read, or are only the first of more.
    */
   import { createEventDispatcher } from 'svelte';
+  import { writeNumber } from '../shared/number-format';
 
   /** The ids of the panel's parts: `<prefix>Modal`, `<prefix>Title`, `<prefix>Error`, `<prefix>Truncated`. */
   export let idPrefix: string = 'drill';
@@ -40,7 +41,7 @@
     <div class="rb-drill-note">Answering…</div>
   {:else}
     {#if truncated}
-      <div id="{idPrefix}Truncated" class="rb-drill-note">First {data.length.toLocaleString()} rows.</div>
+      <div id="{idPrefix}Truncated" class="rb-drill-note">First {writeNumber(data.length)} rows.</div>
     {/if}
     <rb-tabulator data={data} columns={columns}></rb-tabulator>
   {/if}

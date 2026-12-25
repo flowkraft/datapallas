@@ -1,6 +1,7 @@
 // The states of a detail: one row as a record, a line for each column.
+import { FROM_DASHBOARD } from "./dashboard-controls";
 import type { ContractControl, LeftOut, WidgetState } from "./form";
-import { AROUND_THE_TILE, COLUMN_AROUND, COLUMN_BACK, COLUMN_NUMBER, COLUMN_TITLE, OWN_COLUMNS } from "./table-states";
+import { AROUND_THE_TILE, COLUMN_AROUND, COLUMN_BACK, COLUMN_FORMAT, COLUMN_TITLE, OWN_COLUMNS } from "./table-states";
 
 const TITLE: ContractControl = { id: "inputWidgetTitle", label: "Title", why: "Whose record it is, in the owner's words." };
 const SHOW_ALL: ContractControl = { id: "btnShowAllColumns", label: "Columns", why: "The ids are hidden, a record is read and not joined. One click brings them back." };
@@ -59,8 +60,8 @@ export const DETAIL_STATES: WidgetState[] = [
     column: "credit_limit",
     shows: "The record, and beside it how this one number is written.",
     widgetSays: ["Credit limit"],
-    visible: [COLUMN_BACK, COLUMN_TITLE, ...COLUMN_NUMBER.filter((c) => c.id !== "selectColumnCurrency")],
-    moreOptions: COLUMN_AROUND,
+    visible: [COLUMN_BACK, COLUMN_TITLE, COLUMN_FORMAT],
+    moreOptions: [...COLUMN_AROUND, FROM_DASHBOARD.short("Column")],
     leftOut: [{ what: "The currency", why: "The credit limit is a number until somebody says it is money: then it asks whose.", code: "currency" }, { what: "The width of the lines", why: "They share the tile. There is nothing to set." }],
     traps: [{ what: "Highlight", why: "One number is not higher or lower than others.", control: "selectColumnHighlight" }],
   },

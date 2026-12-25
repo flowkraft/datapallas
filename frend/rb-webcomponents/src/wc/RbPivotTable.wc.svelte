@@ -9,6 +9,8 @@
   import { NO_NAME, summaryOf } from '../shared/pivot-fields';
   import { nameForReader } from '../shared/column-titles';
   import type { CellFormat } from '../shared/cell-format';
+  import { followDashboard, type DashboardValues } from '../shared/dashboard-values';
+  import { writeNumber } from '../shared/number-format';
   import { PivotData, aggregators as defaultAggregators, aggregationLabel, getSort, sortAs } from './services/pivot-data';
   import { pivotTableHTML, pivotTableOf, pivotTableTSV } from './services/pivot-table';
   import { getChartConfigForRenderer, renderers, pivotTypes } from './services/pivot-renderers';
@@ -162,6 +164,9 @@
   // ============================================================================
   
   let container: HTMLDivElement;
+  /** What the dashboard around it says for all its widgets. */
+  let dashboard: DashboardValues = {};
+  let stopFollowing: (() => void) | undefined;
   let outputContainer: HTMLDivElement;
   let chartCanvas: HTMLCanvasElement;
   let chartInstance: any = null;
@@ -266,6 +271,7 @@
     columnTitles,
     columnFormats,
     currency,
+    dashboard,
     isWorkedOut: usedEngine !== 'browser' && !!reportId && serverMetadata !== null,
   });
 
@@ -367,6 +373,7 @@
   // ============================================================================
   
   onMount(async () => {
+    stopFollowing = followDashboard(container, (values) => { dashboard = values; });
     await tick();
     injectStyles();
     
@@ -446,6 +453,7 @@
   });
 
   onDestroy(() => {
+    stopFollowing?.();
     destroyChart();
   });
 
@@ -1053,7 +1061,7 @@
   tabindex="-1"
 >
   {#if rowLimit > 0 && data.length >= rowLimit}
-    <div class="pvtCut" id={componentId ? `widgetPivotNote-${componentId}` : undefined}>First {data.length.toLocaleString()} rows. The numbers are of these.{interactive ? ' Raise the limit in the Data tab to count more.' : ''}</div>
+    <div class="pvtCut" id={componentId ? `widgetPivotNote-${componentId}` : undefined}>First {writeNumber(data.length)} rows. The numbers are of these.{interactive ? ' Raise the limit in the Data tab to count more.' : ''}</div>
   {/if}
   {#if !fieldList}
     <div class="pvtOutput" bind:this={outputContainer}></div>

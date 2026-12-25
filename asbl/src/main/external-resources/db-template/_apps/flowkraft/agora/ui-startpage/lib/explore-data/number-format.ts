@@ -6,17 +6,17 @@
  * the web components (`rb-webcomponents/src/shared/number-format.ts`) are built apart. `number-format.tests.ts` fails when
  * the two differ: change both.
  *
- * Pure: no page, no locale of its own. Numbers are written the way the reader's browser writes them.
+ * Numbers are written the way the reader's browser writes them, or as `writeLike` says for the whole page.
  */
 
 /** The settings of a number, by the names every widget has for them. None of them is needed. */
 export interface NumberFormat {
   /**
-   * `number`: 1,234.5 · `currency`: $1,234.50 · `percent`: 0.34 is 34% · `percent100`: 34 is 34% · `raw`: as the data has it.
+   * `number`: 1,234.5 · `currency`: €1,234.50 · `percent`: 0.34 is 34% · `percent100`: 34 is 34% · `raw`: as the data has it.
    * Anything else, and nothing at all, is a `number`.
    */
   format?: string;
-  /** The currency of `currency`, as its ISO code (`EUR`). */
+  /** The currency of `currency`, as its ISO code (`EUR`). Money nobody named one for is written without a sign: 1,234.50. */
   currency?: string;
   /** How many decimals. Without it: the cents of a currency, and at most two for anything else. */
   decimals?: number;
@@ -30,8 +30,22 @@ export interface NumberFormat {
 /** The names `format` takes. */
 export const NUMBER_FORMATS = ['number', 'currency', 'percent', 'percent100', 'raw'];
 
-/** The currency of money nobody named a currency for. */
-export const DEFAULT_CURRENCY = 'USD';
+/** What a dashboard says once for all its numbers. */
+export type DashboardNumbers = Pick<NumberFormat, 'currency' | 'decimals' | 'compact'>;
+
+/** The language everything on this page is written like: `de-DE` writes 1.234,56. Nothing: as the reader's browser does. */
+let language: string | undefined;
+
+/** Writes the numbers, the dates and the names of countries of this page like a language, from now on. One nobody knows is none. */
+export function writeLike(tag: string | undefined): void {
+  try {
+    language = tag ? Intl.NumberFormat.supportedLocalesOf(tag)[0] : undefined;
+  } catch {
+    language = undefined;
+  }
+}
+
+export const writtenLike = (): string | undefined => language;
 
 const WRAPPED_NUMBER = /^(-?)\s*(?:[A-Z]{3}\s|[^\w\s.+-])?\s*([-+]?(?:\d[\d,]*)?\.?\d+(?:[eE][+-]?\d+)?)\s*(?:[A-Z]{3}|[^\w\s.+-])?$/;
 
@@ -83,13 +97,12 @@ function written(value: number, how: NumberFormat, isTick: boolean): string {
   const n = !isTiny && Number(shown.toFixed(most)) === 0 ? 0 : value;
   const options: Intl.NumberFormatOptions = { ...digits, ...(isShort ? { notation: 'compact' } : {}) };
 
-  if (isShare) return (how.format === 'percent100' ? n / 100 : n).toLocaleString(undefined, { ...options, style: 'percent' });
-  if (!isMoney) return n.toLocaleString(undefined, options);
-  const currency = how.currency || DEFAULT_CURRENCY;
+  if (isShare) return (how.format === 'percent100' ? n / 100 : n).toLocaleString(language, { ...options, style: 'percent' });
+  if (!isMoney || !how.currency) return n.toLocaleString(language, options);
   try {
-    return n.toLocaleString(undefined, { ...options, style: 'currency', currency });
+    return n.toLocaleString(language, { ...options, style: 'currency', currency: how.currency });
   } catch {
-    return `${currency} ${n.toLocaleString(undefined, options)}`; // not a code anybody knows
+    return `${how.currency} ${n.toLocaleString(language, options)}`; // not a code anybody knows
   }
 }
 
@@ -97,8 +110,9 @@ const isWhole = (n: unknown): n is number => typeof n === 'number' && Number.isI
 
 /** Two for most, none for the yen. */
 function centsOf(currency: string | undefined): number {
+  if (!currency) return 2;
   try {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency || DEFAULT_CURRENCY }).resolvedOptions().maximumFractionDigits ?? 2;
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
   } catch {
     return 2;
   }
@@ -108,6 +122,26 @@ function centsOf(currency: string | undefined): number {
 function decimalsIn(n: number): number {
   const [, decimals = ''] = String(Number(n.toFixed(6))).split('.');
   return Math.min(decimals.length, 6);
+}
+
+/**
+ * How the numbers of a column are written on a dashboard: as its widget says, and for what that leaves out, as the dashboard says
+ * for all of them. A name that says its currency (`price_usd`) is right before the dashboard is. Orders and customers are whole,
+ * whatever decimals the amounts beside them have; an id is no number to shorten.
+ */
+export function inDashboard<T extends NumberFormat>(how: T, name: string, values: unknown[], dashboard: DashboardNumbers): T {
+  const format = how.format || 'number';
+  if (!['number', 'currency', 'percent', 'percent100'].includes(format)) return how;
+  const isShare = format === 'percent' || format === 'percent100';
+  const isCounted = format === 'number' && values.every((v) => Number.isInteger(numberIn(v) ?? 0));
+  const currency = format === 'currency' ? currencyOfName(name) ?? dashboard.currency : undefined;
+  const all: DashboardNumbers = {
+    ...(currency ? { currency } : {}),
+    ...(!isShare && dashboard.compact ? { compact: true } : {}),
+    ...(!isCounted && dashboard.decimals !== undefined ? { decimals: dashboard.decimals } : {}),
+  };
+  const own = Object.fromEntries(Object.entries(how).filter(([, v]) => v !== undefined && v !== ''));
+  return { ...how, ...all, ...own };
 }
 
 // ── What a column's name and values say ─────────────────────────────────────

@@ -22,7 +22,8 @@
   import { readableLabelWriter } from '../shared/chart-axes';
   import { colorAt, PALETTES, paletteOf } from '../shared/chart-colors';
   import { nameForReader } from '../shared/column-titles';
-  import { numberIn, writeNumber, type NumberFormat } from '../shared/number-format';
+  import { inDashboard, numberIn, writeNumber } from '../shared/number-format';
+  import { followDashboard, type DashboardValues } from '../shared/dashboard-values';
   import { rbClient } from '../shared/rb-client';
   import { redrawOnResize } from '../shared/redraw-on-resize';
   import { reportQuery } from '../shared/report-query';
@@ -71,6 +72,9 @@
   export let height: string | number | undefined = undefined;
 
   let stopRedraw: (() => void) | undefined;
+  /** What the dashboard around it says for all its widgets. */
+  let dashboard: DashboardValues = {};
+  let stopFollowing: (() => void) | undefined;
   let container: HTMLDivElement;
   let selfFetchLoading = false;
   let error: string | null = null;
@@ -79,7 +83,7 @@
 
   $: clicks = clicksFilter || options?.clicksFilter === true;
   /** Everything a drawing is made of: another one of these is another drawing. */
-  $: wanted = { data, options, clicks };
+  $: wanted = { data, options, clicks, dashboard };
 
   /** The columns, when nobody said which: the first two names, and the first number. */
   function columnsOf(rows: Row[]) {
@@ -112,8 +116,9 @@
     try {
       const { sourceField, targetField, field } = columnsOf(data);
       if (!sourceField || !targetField) return say("A Sankey diagram needs two columns of names: where each flow comes from and where it goes.");
+      const how = inDashboard(options, field, data.map((row) => row[field]), dashboard);
       const [w, h] = [container.clientWidth || 600, container.clientHeight || 400];
-      const { nodes, flows, isChain, note: missing } = flowsOf(data, { sourceField, targetField, field }, Math.floor((h - 16) / LINE), options);
+      const { nodes, flows, isChain, note: missing } = flowsOf(data, { sourceField, targetField, field }, Math.floor((h - 16) / LINE), how);
       if (flows.length === 0) return say("Nothing flows here: every number is zero or less.");
       note = missing ?? "";
 
@@ -132,10 +137,10 @@
       const readable = readableLabelWriter(nodes.map((n) => n.name)) ?? ((name: unknown) => String(name ?? ""));
       const called = ({ name, label }: FlowNode) => (name === undefined ? label : readable(name));
       const numberName = options.label || (field ? nameForReader(field) : "Rows");
-      const written = (value: number) => writeNumber(value, options);
+      const written = (value: number) => writeNumber(value, how);
       const share = (part: number, all: number) => writeNumber(part / all, { format: "percent", decimals: part / all < 0.1 ? 1 : 0 });
       // The same name has the same color on both sides.
-      const colors = paletteOf(options.palette) ?? paletteOf(container.closest('[data-palette]')?.getAttribute('data-palette') ?? '') ?? PALETTES[0].colors;
+      const colors = paletteOf(options.palette) ?? paletteOf(dashboard.palette) ?? PALETTES[0].colors;
       const names = [...new Set(nodes.map(called))];
       const colorOf = (node: any) => (place(node).name === undefined ? OTHERS : colorAt(colors, names.indexOf(called(place(node)))));
 
@@ -238,6 +243,7 @@
   afterUpdate(drawWhatChanged);
 
   onMount(async () => {
+    stopFollowing = followDashboard(container, (values) => { dashboard = values; });
     await tick();
 
     const hostEl = container?.closest("rb-sankey");
@@ -297,6 +303,7 @@
   }
 
   onDestroy(() => {
+    stopFollowing?.();
     stopRedraw?.();
     if (container) container.innerHTML = "";
   });

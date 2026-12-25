@@ -13,7 +13,7 @@ const ROW_HEIGHT = 80;
 const GRID_MARGIN: readonly [number, number] = [12, 12];
 
 export function Canvas() {
-  const { widgets, editMode, selectedWidgetId, selectWidget, updateLayout } = useCanvasStore();
+  const { widgets, editMode, selectedWidgetId, selectWidget, updateLayout, dashboardSettings: said } = useCanvasStore();
   const containerRef = useRef<HTMLDivElement>(null);
   const laidOutIdsRef = useRef("");
   const pressedOnRef = useRef<Element | null>(null);
@@ -106,6 +106,9 @@ export function Canvas() {
     <div
       id="canvasGridArea"
       ref={containerRef}
+      // What the dashboard says for all its widgets, where each of them looks for it, as on its published page (`dashboard-values.ts`).
+      data-dashboard=""
+      data-currency={said.currency} data-decimals={said.decimals} data-compact={said.compact} data-locale={said.locale} data-palette={said.palette}
       className="flex-1 overflow-auto bg-base-100 p-4"
       onMouseDownCapture={(e) => { pressedOnRef.current = e.target as Element; }}
       // A click beside the widgets selects none of them. A press that began in one and ended outside, like text that was marked, is no such click.

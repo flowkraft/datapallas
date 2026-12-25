@@ -120,7 +120,7 @@ Generate a Cube DSL configuration based on the requirement above. Use the exampl
 3. **Measures** — aggregations the user will compute:
    - Supported types: `count`, `countUnique`, `sum`, `average`, `minimum`, `maximum`, and `calculated` for a formula over other measures (`sql '${Revenue} / NULLIF(${Orders}, 0)'`).
    - Use `drillDown` to list dimension names for drill-down from a KPI.
-   - Use `format 'currency'` for monetary values.
+   - Use `format 'currency'` for monetary values, and say once for the cube which currency they are in, when it is known: `currency 'EUR'`, under its description.
    - Use `where` for a measure over some rows only (e.g., only count completed orders); several `where` lines all apply.
 
 4. **Joins** — the tables this one is joined to:

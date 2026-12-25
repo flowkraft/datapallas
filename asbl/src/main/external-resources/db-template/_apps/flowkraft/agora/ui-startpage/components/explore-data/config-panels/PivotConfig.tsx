@@ -14,11 +14,11 @@ import { useCanvasStore, type WidgetDisplayConfig } from "@/lib/stores/canvas-st
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 import { titleOfColumn, type ColumnSettingsMap } from "@/lib/explore-data/column-settings";
 import { listsOf, pivotOf, withPivotKey, type PivotDslOptions, type PivotOrder } from "@/lib/explore-data/dsl-sync/pivot-mapping";
-import { DEFAULT_CURRENCY } from "@/lib/explore-data/number-format";
 import { canSummarize, fieldsFor, hasTotals, offersFor, pivotProblem, wideColumns } from "@/lib/explore-data/pivot-layout";
 import { datesOf } from "@/lib/explore-data/smart-defaults";
 import { isPickedFromData, openMoney } from "@/lib/explore-data/widget-settings";
-import { CurrencySetting } from "./NumberFormatSetting";
+import { FromDashboard } from "./FromDashboard";
+import { moneyIn, WhichCurrency } from "./NumberFormatSetting";
 import { ButtonsSetting, ListSetting, SwitchSetting } from "./parts";
 import { PivotFields } from "./PivotFields";
 import { MoreSettings, TitleSetting } from "./WidgetHeadingConfig";
@@ -64,7 +64,7 @@ export function PivotConfig({ config, facts, onChange }: PivotConfigProps) {
   const set = (dslConfig: PivotDslOptions) => onChange({ ...config, dslConfig });
   const setKey = <K extends keyof PivotDslOptions>(key: K, value: PivotDslOptions[K]) => set(withPivotKey(pivot, key, value));
 
-  const money = openMoney(config, facts).filter((name) => values.includes(name));
+  const money = moneyIn("Pivot", openMoney(config, facts).filter((name) => values.includes(name)), pivot.currency, (currency) => setKey("currency", currency));
   const heat = HEATS.find((h) => h.value === pivot.type)?.value;
   const [hasRowTotals, hasColTotals] = [pivot.rowTotals ?? true, pivot.colTotals ?? true];
   // Without a value the rows are counted, where they can be: these are numbers too.
@@ -85,7 +85,7 @@ export function PivotConfig({ config, facts, onChange }: PivotConfigProps) {
         onOpen={(field) => { const { selectedWidgetId, openColumnSettings } = useCanvasStore.getState(); if (selectedWidgetId) openColumnSettings(selectedWidgetId, field); }}
       />
       <TitleSetting config={config} onChange={onChange} />
-      {money.length > 0 && <CurrencySetting name="Pivot" value={pivot.currency ?? DEFAULT_CURRENCY} onChange={(currency) => setKey("currency", currency)} />}
+      {money && <WhichCurrency {...money} />}
       {canSummarize(pivot, facts) && (
         <ListSetting id="selectPivotAggregation" label="Summarize by" value={pivot.aggregation ?? ""} options={withWord(SUMMARIES, pivot.aggregation ?? "")}
           onChange={(word) => setKey("aggregation", word || undefined)} />
@@ -98,8 +98,8 @@ export function PivotConfig({ config, facts, onChange }: PivotConfigProps) {
         <SwitchSetting id="chkPivotColTotals" label="Column totals" value={hasColTotals} onChange={(on) => setKey("colTotals", on ? undefined : false)} />
       )}
       <MoreSettings config={config} onChange={onChange} changed={[
-        hasRows && isOrdered("pivotRowOrder"), hasCols && isOrdered("pivotColOrder"), heat !== undefined && heat !== "heatmap", pivot.subtotals, pivot.fieldList,
-      ].filter(Boolean).length}>
+        hasRows && isOrdered("pivotRowOrder"), hasCols && isOrdered("pivotColOrder"), heat !== undefined && heat !== "heatmap", pivot.subtotals, pivot.fieldList, pivot.currency,
+      ].filter(Boolean).length} fromDashboard={money && <FromDashboard numbers={money} hasMoneyOnly />}>
         {hasRows && (pivot.subtotals || (rows.length > 1 && isSummed)) && (
           <SwitchSetting id="chkPivotSubtotals" label="Subtotals" value={pivot.subtotals === true} onChange={(on) => setKey("subtotals", on || undefined)} />
         )}

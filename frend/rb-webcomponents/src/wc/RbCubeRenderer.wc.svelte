@@ -22,8 +22,9 @@
   import { onMount, onDestroy, tick, createEventDispatcher } from 'svelte';
   // One formatter for every host: the table, the single value, the chart and the time labels all
   // show a number the way the cube declares it (W4.2), so two hosts cannot disagree about it.
-  import { formatCell, measureFormatOf, dimensionText, totalColumnWidth } from '../shared/cube-format';
-  import { DEFAULT_CURRENCY, writeNumber, writeTick } from '../shared/number-format';
+  import { formatCell, measureFormatOf, dimensionText, totalColumnWidth, type CubeColumnFormat } from '../shared/cube-format';
+  import { inDashboard, writeNumber, writeTick, type DashboardNumbers } from '../shared/number-format';
+  import { followDashboard, type DashboardValues } from '../shared/dashboard-values';
   import { COLUMN_FLOOR_PX } from '../shared/column-widths';
   import { cubeShowMeSteps, fieldOf } from '../shared/cube-tour';
   import { showMeWindowTop, panelScroll } from '../shared/show-me-view';
@@ -120,6 +121,9 @@
   const dispatch = createEventDispatcher();
 
   let container: HTMLDivElement;
+  /** What the dashboard around it says for all its widgets. */
+  let dashboard: DashboardValues = {};
+  let stopFollowing: (() => void) | undefined;
 
   /** The label the picker shows for a file's unnamed cube; the event and the API get `''`. */
   const DEFAULT_CUBE = '(default)';
@@ -2390,17 +2394,18 @@
 
   // ── W4.2: the formats the cube declares, wherever the answer is drawn ───────
 
-  /** The currency a `currency` format is in: the cube says it once, and every host keeps it. */
-  $: cubeCurrency = String(activeCube?.currency || DEFAULT_CURRENCY);
+  /** The currency a `currency` format is in: the cube says it once, and every host keeps it. One that says none is in the dashboard's. */
+  $: cubeCurrency = String(activeCube?.currency || '');
+  $: numbers = cubeCurrency ? { ...dashboard, currency: cubeCurrency } : dashboard;
 
   /**
    * How one column of the answer is shown: a measure in its declared format, a ticked time
    * dimension at the grain it was asked at. A time field nobody asked a grain of - a drill's own
    * date, say - is shown as the database returned it rather than rounded to a month it never said.
    */
-  function columnFormat(name: string): { format?: string; granularity?: string; currency?: string } {
+  function columnFormat(name: string, all: DashboardNumbers = numbers): CubeColumnFormat {
     if (measureByName(name)) {
-      return { format: measureFormatOf(measureByName(name)?.format), currency: cubeCurrency };
+      return inDashboard({ format: measureFormatOf(measureByName(name)?.format) }, '', runtimeRows.map((row) => row?.[name]), all);
     }
     const dim = dimensionByName(name);
     if (dim?.type === 'time') {
@@ -2418,7 +2423,7 @@
    * answers the number the server ran a second query for, which is the only right one for a
    * distinct count, an average, a ratio or a cut answer.
    */
-  function columnsOf(dimensions: string[], measures: string[], totals: Record<string, any> | null): any[] {
+  function columnsOf(dimensions: string[], measures: string[], totals: Record<string, any> | null, all: DashboardNumbers): any[] {
     const columns: any[] = [];
     for (const name of dimensions) {
       const shape = columnFormat(name);
@@ -2431,15 +2436,14 @@
       columns.push(column);
     }
     for (const name of measures) {
-      const shape = columnFormat(name);
       const column: any = {
         title: measureTitle(name),
         field: name,
         hozAlign: 'right',
-        formatter: (cell: any) => formatCell(cell.getValue(), shape),
+        formatter: (cell: any) => formatCell(cell.getValue(), columnFormat(name, all)),
       };
       if (totals) {
-        const total = writeNumber(totals[name], shape);
+        const total = writeNumber(totals[name], columnFormat(name, all));
         Object.assign(column, writtenTotal(total));
         // A column as wide as its values cut its total: it is at least as wide as the total.
         column.minWidth = Math.max(COLUMN_FLOOR_PX, totalColumnWidth(total));
@@ -2453,14 +2457,14 @@
   $: wantsTotals = shapeOf(shownDisplay, [], selectedDimensions, selectedMeasures, activeCube,
     offersShapeChoice) === 'table';
 
-  $: resultColumns = columnsOf(askedDimensions, askedMeasures, runtimeTotals);
+  $: resultColumns = columnsOf(askedDimensions, askedMeasures, runtimeTotals, numbers);
 
   /** The chart says its numbers in the same words as the table does (W4.2). */
   $: chartOptions = {
     scales: {
       y: {
         ticks: {
-          callback: (value: any) => writeTick(value, columnFormat(askedMeasures[0] ?? '')),
+          callback: (value: any) => writeTick(value, columnFormat(askedMeasures[0] ?? '', numbers)),
         },
       },
     },
@@ -2469,7 +2473,7 @@
         callbacks: {
           label: (item: any) => {
             const name = askedMeasures[Number(item?.datasetIndex ?? 0)] ?? '';
-            return measureTitle(name) + ': ' + writeNumber(item?.parsed?.y ?? item?.raw, columnFormat(name));
+            return measureTitle(name) + ': ' + writeNumber(item?.parsed?.y ?? item?.raw, columnFormat(name, numbers));
           },
         },
       },
@@ -2495,7 +2499,7 @@
     longitudeField: geoName ? geoName + '_lng' : '',
     field: askedMeasures[0] ?? '',
     label: measureTitle(askedMeasures[0] ?? ''),
-    ...columnFormat(askedMeasures[0] ?? ''),
+    ...columnFormat(askedMeasures[0] ?? '', numbers),
   };
 
   // ── W4.6: the rows behind one number ────────────────────────────────────────
@@ -3037,6 +3041,7 @@
   $: facts = showEverything ? cubeFacts(activeCube) : [];
 
   onMount(async () => {
+    stopFollowing = followDashboard(container, (values) => { dashboard = values; });
     await tick();
     const hostEl = container?.closest('rb-cube-renderer');
     if (hostEl) {
@@ -3073,6 +3078,7 @@
   });
 
   onDestroy(() => {
+    stopFollowing?.();
     document.removeEventListener(SQL_VENDOR_EVENT, onPageSqlVendor);
     document.removeEventListener(SQL_VENDOR_ASK, onPageSqlVendorAsk);
     if (toastTimer) clearTimeout(toastTimer);

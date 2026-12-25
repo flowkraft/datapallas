@@ -12,11 +12,11 @@
  */
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
-import { DEFAULT_CURRENCY } from "@/lib/explore-data/number-format";
 import { tableOf, withTableKey, withTableOption, type TabulatorDslOptions } from "@/lib/explore-data/dsl-sync/tabulator-mapping";
 import { columnsWithTotal, openMoney } from "@/lib/explore-data/widget-settings";
 import { ColumnList } from "./ColumnList";
-import { CurrencySetting } from "./NumberFormatSetting";
+import { FromDashboard } from "./FromDashboard";
+import { moneyIn, WhichCurrency } from "./NumberFormatSetting";
 import { ListSetting, NumberSetting, SwitchSetting } from "./parts";
 import { MoreSettings, TitleSetting } from "./WidgetHeadingConfig";
 
@@ -61,17 +61,17 @@ export function TabulatorConfig({ config, facts, onChange }: TabulatorConfigProp
   const theme = options.theme ?? "";
   const themes = THEMES.some((t) => t.value === theme) ? THEMES : [...THEMES, { value: theme, label: theme }];
   const hasTotals = table.totals === true;
+  const money = moneyIn("Table", openMoney(config, facts), table.currency, (currency) => set(withTableKey(table, "currency", currency)));
   return (
     <div id="configPanel-tabulator" className="space-y-1.5">
       <ColumnList type="tabulator" config={config} facts={facts} onChange={onChange} />
       <TitleSetting config={config} onChange={onChange} />
-      {openMoney(config, facts).length > 0 && (
-        <CurrencySetting name="Table" value={table.currency ?? DEFAULT_CURRENCY} onChange={(currency) => set({ ...table, currency })} />
-      )}
+      {money && <WhichCurrency {...money} />}
       {(hasTotals || (!isOneRow && columnsWithTotal(config, facts).length > 0)) && (
         <SwitchSetting id="chkTableTotals" label="Totals" value={hasTotals} onChange={(on) => set(withTableKey(table, "totals", on || undefined))} />
       )}
-      <MoreSettings config={config} onChange={onChange} changed={[hasPages, hasSearch, theme !== "", table.clicksFilter].filter(Boolean).length}>
+      <MoreSettings config={config} onChange={onChange} changed={[hasPages, hasSearch, theme !== "", table.clicksFilter, table.currency].filter(Boolean).length}
+        fromDashboard={money && <FromDashboard numbers={money} hasMoneyOnly />}>
         {(hasPages || (facts.rowCount ?? 0) > FEW_ROWS) && (
           <NumberSetting id="inputTabulatorPageSize" label="Rows per page" value={hasPages ? options.paginationSize : undefined} placeholder={hasPages ? "as many as fit" : "all"} rules={{ whole: true, atLeast: 1, atMost: 1000 }} onChange={setPageSize} />
         )}

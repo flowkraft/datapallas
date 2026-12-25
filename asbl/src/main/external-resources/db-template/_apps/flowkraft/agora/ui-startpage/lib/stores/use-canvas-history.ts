@@ -5,15 +5,19 @@ const MAX_HISTORY = 50;
 /** Who types on after this many milliseconds has thought about it: what comes next is another step. */
 const PAUSE = 1500;
 
-type Snapshot = Pick<CanvasState, "widgets" | "parametersConfig" | "connectionId">;
+type Snapshot = Pick<CanvasState, "widgets" | "parametersConfig" | "connectionId" | "dashboardSettings">;
+
+const snapshotText = ({ widgets, parametersConfig, connectionId, dashboardSettings }: Snapshot) =>
+  JSON.stringify({ widgets, parametersConfig, connectionId, dashboardSettings });
 
 function takeSnapshot(): Snapshot {
-  const { widgets, parametersConfig, connectionId } = useCanvasStore.getState();
-  return JSON.parse(JSON.stringify({ widgets, parametersConfig, connectionId }));
+  return JSON.parse(snapshotText(useCanvasStore.getState()));
 }
 
 function applySnapshot(snap: Snapshot) {
-  useCanvasStore.setState((now) => ({ widgets: snap.widgets, connectionId: snap.connectionId, ...withFilters(now, snap.parametersConfig) }));
+  useCanvasStore.setState((now) => ({
+    widgets: snap.widgets, connectionId: snap.connectionId, dashboardSettings: snap.dashboardSettings, ...withFilters(now, snap.parametersConfig),
+  }));
 }
 
 export function useCanvasHistory() {
@@ -25,12 +29,12 @@ export function useCanvasHistory() {
   const typedInRef = useRef<Element | null>(null);
   const typedAtRef = useRef(0);
 
-  // Auto-record: subscribe to Zustand and push snapshot when widgets/parametersConfig change
+  // Auto-record: subscribe to Zustand and push snapshot when what it holds changes
   useEffect(() => {
     const unsub = useCanvasStore.subscribe((state) => {
       if (skipRef.current) return;
 
-      const key = JSON.stringify({ w: state.widgets, p: state.parametersConfig, c: state.connectionId });
+      const key = snapshotText(state);
       if (key === lastSnapshotRef.current) return;
 
       // A widget restored by redo asks its query again, and the answer writes its columns and
@@ -48,8 +52,7 @@ export function useCanvasHistory() {
       typedAtRef.current = Date.now();
 
       if (lastSnapshotRef.current && !stillTyping) {
-        const prev = JSON.parse(lastSnapshotRef.current);
-        pastRef.current.push({ widgets: prev.w, parametersConfig: prev.p, connectionId: prev.c });
+        pastRef.current.push(JSON.parse(lastSnapshotRef.current));
         if (pastRef.current.length > MAX_HISTORY) pastRef.current.shift();
         futureRef.current = [];
       }
@@ -57,8 +60,7 @@ export function useCanvasHistory() {
       lastSnapshotRef.current = key;
     });
 
-    const { widgets, parametersConfig, connectionId } = useCanvasStore.getState();
-    lastSnapshotRef.current = JSON.stringify({ w: widgets, p: parametersConfig, c: connectionId });
+    lastSnapshotRef.current = snapshotText(useCanvasStore.getState());
 
     return unsub;
   }, []);
@@ -70,7 +72,7 @@ export function useCanvasHistory() {
     futureRef.current.push(takeSnapshot());
     const prev = pastRef.current.pop()!;
     applySnapshot(prev);
-    lastSnapshotRef.current = JSON.stringify({ w: prev.widgets, p: prev.parametersConfig, c: prev.connectionId });
+    lastSnapshotRef.current = snapshotText(prev);
     skipRef.current = false;
   }, []);
 
@@ -80,7 +82,7 @@ export function useCanvasHistory() {
     pastRef.current.push(takeSnapshot());
     const next = futureRef.current.pop()!;
     applySnapshot(next);
-    lastSnapshotRef.current = JSON.stringify({ w: next.widgets, p: next.parametersConfig, c: next.connectionId });
+    lastSnapshotRef.current = snapshotText(next);
     skipRef.current = false;
   }, []);
 

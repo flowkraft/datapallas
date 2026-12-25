@@ -1,13 +1,12 @@
 // The states of a map: places in the shade of their number, points, or a heat map.
+import { FROM_DASHBOARD, IN_DOLLARS, whichCurrency } from "./dashboard-controls";
 import type { ContractControl, LeftOut, WidgetState } from "./form";
 
 const KIND: ContractControl = { id: "btnMapType-*", label: "Show", why: "The data has countries or positions, or both, and each is another map: whole countries, single points, or where most of them are." };
 const VALUE: ContractControl = { id: "selectMapMetric", label: "Value", why: "What makes a point large or a cell dark. Without one all points are the same, and a heat map counts them." };
 const TITLE: ContractControl = { id: "inputWidgetTitle", label: "Title", why: "It says what the map shows by itself, and an owner has better words for it." };
 const FORMAT: ContractControl = { id: "selectMapFormat", label: "Number format", why: "The legend and the tooltips are written in it." };
-const CURRENCY: ContractControl = { id: "selectMapCurrency", label: "Currency", why: "The amounts are money, and nothing in the data says whose." };
-const DECIMALS: ContractControl = { id: "inputMapDecimals", label: "Decimals", why: "Nobody needs the cents of a country's revenue." };
-const SHORT: ContractControl = { id: "chkMapCompact", label: "Short numbers (1.2K)", why: "A legend is small." };
+const [CURRENCY, DECIMALS, SHORT] = [FROM_DASHBOARD.currency("Map"), FROM_DASHBOARD.decimals("Map"), FROM_DASHBOARD.short("Map")];
 const COLORS: ContractControl = { id: "btnMapPalette-*", label: "Colors", why: "To match the company's colors or the other widgets. A map takes one color, from pale to full." };
 const MAP_OF: ContractControl = { id: "selectMapRegion", label: "Map of", why: "CA is Canada and California: the name of the column decides, and it can be wrong." };
 const LEGEND: ContractControl = { id: "chkMapLegend", label: "Legend", why: "On a very small map it covers a country." };
@@ -34,12 +33,13 @@ export const MAP_STATES: WidgetState[] = [
     id: "map-countries",
     name: "Map: a country and a number",
     widget: "map",
+    dashboard: IN_DOLLARS,
     question: { table: "dash_demo.orders", summarize: [{ aggregation: "SUM", field: "total_amount" }], groupBy: ["country_code"] },
-    settings: { mapType: "region", regionField: "country_code", region: "world_countries", field: "total_amount_sum", format: "currency", currency: "USD", decimals: 0 },
+    settings: { mapType: "region", regionField: "country_code", region: "world_countries", field: "total_amount_sum", format: "currency" },
     shows: "Each country in a shade of one color, darker with more money, and what the palest and the fullest shade stand for. It needs no internet.",
     widgetSays: ["Total amount by country", "$"],
-    visible: [TITLE, FORMAT, CURRENCY, DECIMALS, SHORT, COLORS],
-    moreOptions: MORE,
+    visible: [TITLE, FORMAT, COLORS],
+    moreOptions: [...MORE, CURRENCY, DECIMALS, SHORT],
     leftOut: [ONE_OF_EACH, ...LEFT_OUT],
     traps: [NO_POINTS, NO_STREETS],
   },
@@ -51,7 +51,7 @@ export const MAP_STATES: WidgetState[] = [
     settings: { mapType: "region", regionField: "country", region: "world_countries", field: "orders", format: "number" },
     shows: "Germany and France, close up. Under the map a line says what is not on it, and how much of the whole that is.",
     widgetSays: ["Orders by country", "Not on the map: Atlantis, Narnia and EMEA (940 of 1,140)"],
-    visible: [TITLE, FORMAT, DECIMALS, COLORS],
+    visible: [TITLE, FORMAT, COLORS],
     moreOptions: MORE,
     leftOut: [ONE_OF_EACH, ...LEFT_OUT],
     traps: [NO_POINTS],
@@ -64,7 +64,7 @@ export const MAP_STATES: WidgetState[] = [
     settings: { mapType: "region", regionField: "state", region: "us_states", field: "orders", format: "number" },
     shows: "The whole US with Alaska and Hawaii below it: the column is called \"state\", so CA is California.",
     widgetSays: ["Orders by state"],
-    visible: [TITLE, FORMAT, DECIMALS, COLORS],
+    visible: [TITLE, FORMAT, COLORS],
     moreOptions: [MAP_OF, ...MORE],
     leftOut: [ONE_OF_EACH, ...LEFT_OUT],
     traps: [NO_POINTS],
@@ -73,12 +73,13 @@ export const MAP_STATES: WidgetState[] = [
     id: "map-below-zero",
     name: "Map: numbers below zero",
     widget: "map",
+    dashboard: IN_DOLLARS,
     question: { sql: "SELECT * FROM (VALUES ('Germany', -120000.5), ('United Kingdom', 88000), ('France', -4000), ('Spain', 52000), ('Italy', 0)) AS t(country, profit)" },
-    settings: { mapType: "region", regionField: "country", region: "world_countries", field: "profit", format: "currency", currency: "USD", decimals: 0 },
+    settings: { mapType: "region", regionField: "country", region: "world_countries", field: "profit", format: "currency" },
     shows: "Losses in red and gains in blue. A small loss is pale red, so it is still seen to be one.",
     widgetSays: ["Profit by country", "-$120,001"],
-    visible: [TITLE, FORMAT, CURRENCY, DECIMALS, SHORT, COLORS],
-    moreOptions: MORE,
+    visible: [TITLE, FORMAT, COLORS],
+    moreOptions: [...MORE, CURRENCY, DECIMALS, SHORT],
     leftOut: [ONE_OF_EACH, ...LEFT_OUT, { what: "The color of a loss", why: "It is red, or blue where the map is red itself.", code: "colorScale" }],
     traps: [NO_POINTS],
   },
@@ -90,8 +91,8 @@ export const MAP_STATES: WidgetState[] = [
     settings: { mapType: "pin", regionField: "name", latitudeField: "latitude", longitudeField: "longitude", field: "capacity_units", format: "number" },
     shows: "A point where each warehouse is, larger with more capacity, on a street map.",
     widgetSays: ["Capacity units by name", "120,000", "OpenStreetMap"],
-    visible: [KIND, VALUE, TITLE, FORMAT, DECIMALS, SHORT, COLORS],
-    moreOptions: MORE,
+    visible: [KIND, VALUE, TITLE, FORMAT, COLORS],
+    moreOptions: [...MORE, SHORT],
     leftOut: [{ what: "Place, Latitude, Longitude", why: "There is one of each.", code: "regionField, latitudeField, longitudeField" }, ...LEFT_OUT],
     traps: [{ what: "Map of", why: "There is no country or state to color.", control: "selectMapRegion" }],
   },
@@ -113,11 +114,11 @@ export const MAP_STATES: WidgetState[] = [
     name: "Map: a heat map of many positions",
     widget: "map",
     question: { sql: "SELECT 41 + ((i * 37) % 130) / 10.0 AS latitude, -4 + ((i * 53) % 220) / 10.0 AS longitude, (i * i) % 9000 + 100 AS revenue FROM range(1, 1401) t(i)" },
-    settings: { mapType: "grid", latitudeField: "latitude", longitudeField: "longitude", field: "revenue", format: "currency", currency: "USD", decimals: 0 },
+    settings: { mapType: "grid", latitudeField: "latitude", longitudeField: "longitude", field: "revenue", format: "currency" },
     shows: "The map in squares, each in a shade by the revenue in it. The map cuts the squares itself; nobody has to group anything.",
-    widgetSays: ["Revenue", "$"],
-    visible: [KIND, { ...VALUE, why: "What is added up in a square: the revenue, or how many points there are." }, TITLE, FORMAT, CURRENCY, DECIMALS, SHORT, COLORS],
-    moreOptions: [LEGEND, ...END],
+    widgetSays: ["Revenue"],
+    visible: [KIND, { ...VALUE, why: "What is added up in a square: the revenue, or how many points there are." }, TITLE, FORMAT, whichCurrency("Map"), COLORS],
+    moreOptions: [LEGEND, ...END, DECIMALS, SHORT],
     leftOut: [{ what: "The size of a square", why: "It fits the part of the world the points are on. A query with its own groups is drawn in those." }, ...LEFT_OUT],
     traps: [{ what: "Clicks filter the dashboard", why: "A square has no name to filter by.", control: "chkMapClicksFilter" }],
   },
@@ -130,8 +131,8 @@ export const MAP_STATES: WidgetState[] = [
     noInternet: true,
     shows: "The points on the outlines of the countries, which the product has itself, and a line that says what is missing.",
     widgetSays: ["Capacity units by name", "The street map could not be loaded."],
-    visible: [KIND, VALUE, TITLE, FORMAT, DECIMALS, SHORT, COLORS],
-    moreOptions: MORE,
+    visible: [KIND, VALUE, TITLE, FORMAT, COLORS],
+    moreOptions: [...MORE, SHORT],
     leftOut: [{ what: "A warning in the panel", why: "The line under the map says it, to its readers too." }],
     traps: [{ what: "Map of", why: "There is no country or state to color.", control: "selectMapRegion" }],
   },

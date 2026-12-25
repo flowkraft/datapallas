@@ -5,7 +5,6 @@ import { thatFit, type Bindable, type Kind } from "./question-steps";
 import { paramRefOf } from "./sql-builder";
 import type { ColumnSettings, ColumnSettingsMap } from "./column-settings";
 import { nameForReader } from "./column-titles";
-import { DEFAULT_CURRENCY } from "./number-format";
 
 /**
  * What a cube's field tree says, in the canvas's own words.
@@ -233,9 +232,9 @@ export function cubeInFile(config: unknown, cubeName: string): Record<string, un
   return named?.[cubeName] ?? file;
 }
 
-/** What a measure's declared `format` means to the widget that shows it: the same word, and for money the cube's currency. */
-function settingsOfFormat(format: string, currency: string): ColumnSettings | null {
-  if (format === "currency") return { format, currency };
+/** What a measure's declared `format` means to the widget that shows it: the same word, and for money the cube's currency, if it says one. */
+function settingsOfFormat(format: string, currency: string | undefined): ColumnSettings | null {
+  if (format === "currency") return { format, ...(currency ? { currency } : {}) };
   return format === "percent" || format === "number" ? { format } : null;
 }
 
@@ -261,7 +260,7 @@ export function seedCubeColumnSettings(
   if (!cube) return null;
   type Member = { name?: string; label?: string; format?: string };
   const said = (members: unknown, name: string) => ((members as Member[] | undefined) ?? []).find((m) => m?.name === name);
-  const currency = String((cube.currency as string | undefined) || DEFAULT_CURRENCY);
+  const currency = (cube.currency as string | undefined) || undefined;
   const out: ColumnSettingsMap = { ...(existing ?? {}) };
   let added = false;
   const seed = (name: string, member: Member | undefined, how: ColumnSettings | null) => {

@@ -25,6 +25,7 @@ cube {
   table 'vw_sales_detail'
   label 'Northwind Sales Warehouse'
   description 'OLAP sales analysis with pre-computed measures over the DuckDB data warehouse'
+  currency 'USD'
 
   // ── Dimensions: Transaction-level (for per-transaction browsing) ──────
   // Pick SalesKey (and optionally DateKey) when you want one row per individual

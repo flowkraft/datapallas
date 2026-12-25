@@ -2,8 +2,9 @@
 
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
-import { isPickedFromData, limitOf, tileName, withNone } from "@/lib/explore-data/widget-settings";
-import { AROUND, AmountSetting, AroundTheNumber, NumberFormatSetting } from "./NumberFormatSetting";
+import { isPickedFromData, limitOf, numbersOfTile, tileName, withNone } from "@/lib/explore-data/widget-settings";
+import { FromDashboard, saidHere } from "./FromDashboard";
+import { AROUND, AmountSetting, AroundTheNumber, NumberFormatSetting, type Numbers } from "./NumberFormatSetting";
 import { ColumnSetting } from "./parts";
 import { MoreSettings, TitleSetting } from "./WidgetHeadingConfig";
 
@@ -16,6 +17,7 @@ interface ProgressConfigProps {
 export function ProgressConfig({ config, facts, onChange }: ProgressConfigProps) {
   const field = config.field as string | undefined;
   const set = (patch: WidgetDisplayConfig) => onChange({ ...config, ...patch });
+  const numbers: Numbers = { name: "Progress", ...numbersOfTile(config), numbers: facts.rows.map((r) => r[field ?? ""]), onChange: set };
   const goal = limitOf("goal", config, facts);
   const isAutomatic = isPickedFromData(config, "goal");
   const others = facts.numbers.filter((c) => c.columnName !== field);
@@ -31,8 +33,8 @@ export function ProgressConfig({ config, facts, onChange }: ProgressConfigProps)
         <AmountSetting id="inputProgressGoal" label="Goal" format={config.format} value={isAutomatic ? undefined : goal}
           automatic={isAutomatic ? goal : undefined} placeholder="How much is 100%?" above={{ value: 0 }} onChange={(v) => set({ goal: v })} />
       )}
-      <NumberFormatSetting name="Progress" how={config} numbers={facts.rows.map((r) => r[field ?? ""])} onChange={set} />
-      <MoreSettings config={config} onChange={onChange} parts={AROUND}>
+      <NumberFormatSetting {...numbers} />
+      <MoreSettings config={config} onChange={onChange} parts={AROUND} changed={saidHere(numbers.how)} fromDashboard={<FromDashboard numbers={numbers} />}>
         <AroundTheNumber name="Progress" how={config} onChange={set} />
       </MoreSettings>
     </div>

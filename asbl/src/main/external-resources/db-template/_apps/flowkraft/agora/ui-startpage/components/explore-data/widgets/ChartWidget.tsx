@@ -30,8 +30,6 @@ import { WidgetBody } from "./WidgetBody";
 export function ChartWidget({ widgetId }: { widgetId: string }) {
   const answer = useWidgetData(widgetId);
   const widget = useCanvasStore((s) => s.widgets.find((w) => w.id === widgetId));
-  // The colour set the dashboard names for every chart that names none of its own (#31).
-  const dashboardPalette = useCanvasStore((s) => s.dashboardSettings.palette);
   const { el: chartEl, attach: attachChart } = useRbElement();
   const ready = useRbElementReady("rb-chart");
   // This chart's own clicks, when its author ticked the box in the Display tab.
@@ -48,8 +46,8 @@ export function ChartWidget({ widgetId }: { widgetId: string }) {
 
   useEffect(() => {
     if (!chartEl || !rows?.length || isTooMuch) return;
-    Object.assign(chartEl, { data: { chartConfig, reportData: rows }, palette: chartConfig.palette ?? dashboardPalette ?? "", fillHeight: true });
-  }, [chartEl, rows, isTooMuch, chartConfig, dashboardPalette]);
+    Object.assign(chartEl, { data: { chartConfig, reportData: rows }, palette: chartConfig.palette ?? "", fillHeight: true });
+  }, [chartEl, rows, isTooMuch, chartConfig]);
 
   const problem = isTooMuch
     ? `${rows!.length.toLocaleString("en-US")} rows are too many for a chart. Group them in the Data tab, or add a filter.`

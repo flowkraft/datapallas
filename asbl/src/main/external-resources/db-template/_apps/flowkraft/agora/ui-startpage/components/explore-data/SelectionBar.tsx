@@ -9,6 +9,8 @@ export function SelectionBar() {
   const selections = useCanvasStore((s) => s.exploreSelections);
   const toggleSelection = useCanvasStore((s) => s.toggleExploreSelection);
   const clearSelections = useCanvasStore((s) => s.clearExploreSelections);
+  // A day that is picked is written as the dashboard writes its days.
+  useCanvasStore((s) => s.dashboardSettings.locale);
 
   // Whenever something is picked, whatever picked it: a slicer, or a click on a widget whose
   // author ticked "Clicks filter the dashboard". The same bar says the same thing on the

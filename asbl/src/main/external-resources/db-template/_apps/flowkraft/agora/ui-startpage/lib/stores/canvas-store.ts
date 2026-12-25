@@ -6,7 +6,9 @@ import type { AggregateCondition, AggregateWhere } from "@/lib/explore-data/aggr
 import type { DataShape } from "@/lib/explore-data/widget-data";
 import { questionOf, visualQueryOf } from "@/lib/explore-data/widget-data";
 import { asked, forgetFormer, pickedType, setByPerson, settled, WIDGET_SIZES, TYPE_FROM_DATA } from "@/lib/explore-data/widget-record";
-import { currencyInUse, drawsData } from "@/lib/explore-data/widget-settings";
+import { drawsData } from "@/lib/explore-data/widget-settings";
+import { rememberDashboard } from "@/lib/explore-data/dashboard-settings";
+import { writeLike } from "@/lib/explore-data/number-format";
 import { clearWidgetExecCache, forgetWidgetExec } from "@/lib/explore-data/widget-exec-cache";
 import { queryTookMs } from "@/lib/explore-data/canvas-door";
 import { startPicksOf } from "@/lib/explore-data/slicer-filters";
@@ -310,6 +312,14 @@ export interface ParametersConfig {
  *  settings dialog (`DashboardSettingsDialog`) and stored beside `parametersConfig` in the canvas
  *  state. Absent on every canvas saved before it existed, which means every default. */
 export interface DashboardSettings {
+  /** The currency of its money, for every column whose name does not say another one. Absent: nobody said, and money has no sign. */
+  currency?: string;
+  /** How many decimals its numbers have. Absent: as many as each of them needs. */
+  decimals?: number;
+  /** Large numbers are written short: 1.2K. */
+  compact?: boolean;
+  /** Its numbers and dates are written as in this language ("de-DE"). Absent: as each reader's browser does. */
+  locale?: string;
   /** Minutes between the published dashboard asking all its data again (#22). Absent: never. */
   autoRefreshMinutes?: number;
   /** The colour set every chart is drawn in unless it names its own (#31); absent: the house colours. */
@@ -598,9 +608,9 @@ function withAsks(state: CanvasState, widget: Widget, result: QueryResult | null
 }
 
 /** The widget with everything that follows from its answer. */
-function settledNow(state: CanvasState, widget: Widget, result = resultOf(state, widget.id), currency = currencyInUse(state.widgets)): Widget {
+function settledNow(state: CanvasState, widget: Widget, result = resultOf(state, widget.id)): Widget {
   const read = withAsks(state, widget, result);
-  return settled(read, result, tableAsked(state, read), currency);
+  return settled(read, result, tableAsked(state, read), state.dashboardSettings);
 }
 
 const withWidget = (state: CanvasState, id: string, change: (widget: Widget) => Widget) =>
@@ -747,7 +757,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
   },
 
   pickWidgetType: (id, type) => {
-    set({ widgets: withWidget(get(), id, (w) => pickedType(w, type, resultOf(get(), id), tableAsked(get(), w), currencyInUse(get().widgets))) });
+    set({ widgets: withWidget(get(), id, (w) => pickedType(w, type, resultOf(get(), id), tableAsked(get(), w), get().dashboardSettings)) });
   },
 
   removeWidget: (id) => {
@@ -795,16 +805,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
 
   updateWidgetDisplayConfig: (id, config) => {
     const state = get();
-    const before = currencyInUse(state.widgets);
-    const widgets = withWidget(state, id, (w) => setByPerson(w, config, resultOf(state, id), before));
-    // Another currency is the one of all money on the canvas that names none.
-    const currency = currencyInUse(widgets);
-    set({
-      widgets: currency === before ? widgets : widgets.map((w) => {
-        const result = resultOf(state, w.id);
-        return result ? settledNow(state, w, result, currency) : w;
-      }),
-    });
+    set({ widgets: withWidget(state, id, (w) => setByPerson(w, config, resultOf(state, id), state.dashboardSettings)) });
   },
 
   setWidgetQueryLoading: (widgetId) => {
@@ -912,8 +913,11 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
 
   setParametersConfig: (next) => set(withFilters(get(), next)),
 
-  setDashboardSettings: (next) => {
-    set({ dashboardSettings: next });
+  setDashboardSettings: (dashboardSettings) => {
+    const state = { ...get(), dashboardSettings };
+    rememberDashboard(get().dashboardSettings, dashboardSettings);
+    // How many decimals suit a number depends on what the dashboard says of them.
+    set({ dashboardSettings, widgets: state.widgets.map((w) => (resultOf(state, w.id) ? settledNow(state, w) : w)) });
   },
 
   setExportedReportCode: (code) => set({ exportedReportCode: code }),
@@ -961,3 +965,6 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     return { id, name, description, connectionId, widgets, parametersConfig, dashboardSettings };
   },
 }));
+
+// Whatever changes the dashboard's language, an undo too: what the panels write next is written in it. Asked before any of them.
+useCanvasStore.subscribe((state) => writeLike(state.dashboardSettings.locale));

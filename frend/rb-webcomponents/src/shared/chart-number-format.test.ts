@@ -61,8 +61,8 @@ describe('a chart that says nothing', () => {
   test('money: whole on the axis, cents in the tooltip', () => {
     const config = chart('bar', [{ label: 'Amount', field: 'total_amount_sum', data: [800997.01, 5] }]);
     applyNumberFormat(config);
-    assert.equal(tick(config, 'y', 300000), '$300,000');
-    assert.equal(says(config, 0, 800997.01), 'Amount: $800,997.01');
+    assert.equal(tick(config, 'y', 300000), '300,000');
+    assert.equal(says(config, 0, 800997.01), 'Amount: 800,997.01');
   });
 
   test('a number nobody named is a number, on Chart.js\' own axis', () => {
@@ -88,8 +88,8 @@ describe('a chart that says nothing', () => {
     ]);
     applyNumberFormat(config);
     assert.equal(config.options.scales.y, undefined);
-    assert.equal(tick(config, 'y1', 300000), '$300,000');
-    assert.equal(says(config, 1, 800997.01), 'Revenue: $800,997.01');
+    assert.equal(tick(config, 'y1', 300000), '300,000');
+    assert.equal(says(config, 1, 800997.01), 'Revenue: 800,997.01');
     assert.equal(says(config, 0, 3), 'Orders: 3');
   });
 
@@ -97,7 +97,7 @@ describe('a chart that says nothing', () => {
     const config = chart('bar', [{ label: 'Orders', field: 'orders', data: [3] }, { label: 'Revenue', field: 'revenue', data: [5] }]);
     applyNumberFormat(config);
     assert.equal(config.options.scales, undefined);
-    assert.equal(says(config, 1, 5), 'Revenue: $5.00');
+    assert.equal(says(config, 1, 5), 'Revenue: 5.00');
   });
 
   test('shares on one axis are fractions or points together', () => {
@@ -135,14 +135,14 @@ describe('a chart that says nothing', () => {
       { label: 'full price', field: 'revenue', splitBy: 'offer', data: [20] },
     ]);
     applyNumberFormat(config);
-    assert.equal(tick(config, 'y', 20), '$20');
+    assert.equal(tick(config, 'y', 20), '20');
   });
 
   test('a step of a waterfall says what it stands for, and a series with nothing there says nothing', () => {
     const config = chart('bar', [{ label: 'Amount', field: 'amount', data: [[0, 40], [40, 30]], rbAmounts: [40, -10] }]);
     applyNumberFormat(config);
-    assert.equal(tick(config, 'y', 40), '$40');
-    assert.equal(says(config, 0, [40, 30] as any, { dataIndex: 1 }), 'Amount: -$10.00');
+    assert.equal(tick(config, 'y', 40), '40');
+    assert.equal(says(config, 0, [40, 30] as any, { dataIndex: 1 }), 'Amount: -10.00');
     const { filter } = config.options.plugins.tooltip;
     assert.deepEqual([40, null].map((raw) => filter({ dataset: config.data.datasets[0], raw })), [true, false]);
   });
@@ -153,7 +153,7 @@ describe('a chart that says nothing', () => {
     assert.equal(says(scatter, 0, 1330, { formattedValue: '(2.8, 1,330)' }), 'Units sold: 1,330');
     const boxes = chart('boxplot', [{ label: 'price', field: 'price', data: [[1, 2, 3], [4, 5]] }]);
     applyNumberFormat(boxes);
-    assert.equal(tick(boxes, 'y', 4), '$4');
+    assert.equal(tick(boxes, 'y', 4), '4');
   });
 
   test('series and slices kept the database\'s way are named for a reader', () => {

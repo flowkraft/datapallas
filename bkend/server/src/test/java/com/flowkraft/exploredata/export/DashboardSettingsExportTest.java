@@ -10,9 +10,9 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * What the canvas's dashboard settings put into the published template (#22): a dashboard set to
- * refresh says how often on its root, where rb-report reads it, and every other dashboard is
- * written exactly as before.
+ * What the canvas's dashboard settings put into the published template (#22): how often it refreshes, how its numbers
+ * and dates are written and its colours stand on its root, where the web components read them, and every other
+ * dashboard is written exactly as before.
  */
 class DashboardSettingsExportTest {
 
@@ -53,6 +53,19 @@ class DashboardSettingsExportTest {
 				.contains("<div class=\"rb-dashboard-root\" data-auto-refresh=\"5\" data-palette=\"cool\">"));
 		for (Object palette : List.of("default", "neon", "\"><script>", 3)) {
 			assertFalse(templateWith(Map.of("palette", palette)).contains("data-palette"), String.valueOf(palette));
+		}
+	}
+
+	@Test
+	void what_is_said_once_for_all_numbers_and_dates_is_on_its_root() throws Exception {
+		Map<String, Object> said = new HashMap<>(Map.of("currency", "EUR", "decimals", 0, "compact", true, "locale", "de-DE"));
+		assertTrue(templateWith(said).contains("<div class=\"rb-dashboard-root\" data-currency=\"EUR\" data-decimals=\"0\""
+				+ " data-compact=\"true\" data-locale=\"de-DE\">"));
+		for (Map<String, Object> unread : List.of(Map.<String, Object>of("currency", "euros"), Map.<String, Object>of("currency", "\">x"),
+				Map.<String, Object>of("decimals", 1.5), Map.<String, Object>of("decimals", 11), Map.<String, Object>of("decimals", -1),
+				Map.<String, Object>of("compact", false), Map.<String, Object>of("compact", "true"),
+				Map.<String, Object>of("locale", "\"><script>"), Map.<String, Object>of("locale", ""))) {
+			assertTrue(templateWith(unread).contains("<div class=\"rb-dashboard-root\">"), String.valueOf(unread));
 		}
 	}
 

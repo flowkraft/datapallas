@@ -109,15 +109,6 @@ export interface PivotTableState {
 }
 
 // Number format options
-export interface NumberFormatOptions {
-  digitsAfterDecimal?: number;
-  scaler?: number;
-  thousandsSep?: string;
-  decimalSep?: string;
-  prefix?: string;
-  suffix?: string;
-}
-
 // Locale strings
 export interface LocaleStrings {
   renderError: string;

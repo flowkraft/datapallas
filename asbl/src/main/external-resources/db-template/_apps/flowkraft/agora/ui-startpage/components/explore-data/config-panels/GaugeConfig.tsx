@@ -3,8 +3,9 @@
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 import { gaugeBands, type GaugeBand } from "@/lib/explore-data/gauge-scale";
-import { isPickedFromData, limitOf, tileName, withNone } from "@/lib/explore-data/widget-settings";
-import { AROUND, AmountSetting, AroundTheNumber, NumberFormatSetting } from "./NumberFormatSetting";
+import { isPickedFromData, limitOf, numbersOfTile, tileName, withNone } from "@/lib/explore-data/widget-settings";
+import { FromDashboard, saidHere } from "./FromDashboard";
+import { AROUND, AmountSetting, AroundTheNumber, NumberFormatSetting, type Numbers } from "./NumberFormatSetting";
 import { ButtonsSetting, ColumnSetting, SwitchSetting } from "./parts";
 import { MoreSettings, TitleSetting } from "./WidgetHeadingConfig";
 
@@ -20,6 +21,7 @@ export function GaugeConfig({ config, facts, onChange }: GaugeConfigProps) {
   const { format } = config;
   const field = config.field as string | undefined;
   const set = (patch: WidgetDisplayConfig) => onChange({ ...config, ...patch });
+  const numbers: Numbers = { name: "Gauge", ...numbersOfTile(config), numbers: facts.rows.map((r) => r[field ?? ""]), onChange: set };
 
   const [min, max] = [config.min as number | undefined, limitOf("max", config, facts)];
   const own = (part: "min" | "max") => (isPickedFromData(config, part) ? undefined : (config[part] as number | undefined));
@@ -49,7 +51,7 @@ export function GaugeConfig({ config, facts, onChange }: GaugeConfigProps) {
         <AmountSetting id="inputGaugeMax" label="Maximum" format={format} value={own("max")} automatic={max}
           above={{ value: own("min"), name: "the minimum" }} onChange={(v) => set({ max: v })} />
       )}
-      <NumberFormatSetting name="Gauge" how={config} numbers={facts.rows.map((r) => r[field ?? ""])} onChange={set} />
+      <NumberFormatSetting {...numbers} />
       <ButtonsSetting id="btnGaugeBands" label="Colored ranges" value={String(bands.length)} options={HOW_MANY}
         onChange={(n) => set({ bands: n === "0" ? undefined : Array.from({ length: Number(n) }, () => ({})) })} />
       {bands.slice(0, -1).map((band, i) => (
@@ -65,7 +67,7 @@ export function GaugeConfig({ config, facts, onChange }: GaugeConfigProps) {
       {bands.length > 0 && (
         <SwitchSetting id="chkGaugeHigherIsWorse" label="Higher is worse" value={config.higherIsWorse === true} onChange={(v) => set({ higherIsWorse: v })} />
       )}
-      <MoreSettings config={config} onChange={onChange} parts={AROUND}>
+      <MoreSettings config={config} onChange={onChange} parts={AROUND} changed={saidHere(numbers.how)} fromDashboard={<FromDashboard numbers={numbers} />}>
         <AroundTheNumber name="Gauge" how={config} onChange={set} />
       </MoreSettings>
     </div>

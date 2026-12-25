@@ -79,7 +79,7 @@ describe('what its settings say', () => {
 
 describe('a cell', () => {
   test('is written as its column', () => {
-    assert.equal(writeCell(1326265.8, { format: 'currency' }), '$1,326,265.80');
+    assert.equal(writeCell(1326265.8, { format: 'currency' }), '1,326,265.80');
     assert.equal(writeCell(true, { format: 'boolean' }), 'Yes');
     assert.equal(writeCell(0, { format: 'boolean' }), 'No');
     assert.equal(writeCell(null, { format: 'number' }), '');
@@ -136,6 +136,7 @@ describe('a date', () => {
 
   test('its parts have names', () => {
     assert.deepEqual([0, 1, 7].map((n) => writeDate(n, 'day-of-week')), ['Sunday', 'Monday', 'Sunday']);
+    assert.deepEqual([1, 12].map((n) => writeDate(n, 'month-of-year')), ['January', 'December']);
     assert.equal(writeDate(9, 'hour-of-day'), '09:00');
     assert.equal(writeDate(3, 'month-of-year'), 'March');
     assert.equal(writeDate(4, 'quarter-of-year'), 'Q4');

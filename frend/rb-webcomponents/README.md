@@ -117,6 +117,20 @@ published dashboard:
 
 ---
 
+## Said Once for the Whole Page
+
+What several components share stands on the element around them, `<div class="rb-dashboard-root">`. A component that says it
+itself keeps its own.
+
+| Attribute | Example | What it does |
+|---|---|---|
+| `data-currency` | `EUR` | the currency of every amount that names none. Without one an amount has no sign |
+| `data-decimals` | `0` | how many decimals numbers have. Without it, as many as suit the number |
+| `data-compact` | `true` | large numbers are short: 1.2K |
+| `data-locale` | `de-DE` | the language numbers and dates are written in. Without it, the reader's own |
+| `data-palette` | `warm` | the colors of the charts: `warm`, `cool`, `pastel`, `mono` |
+| `data-auto-refresh` | `5` | how often all data is asked again, in minutes |
+
 ## Refreshing Data
 
 Every data widget has a `reload(params)` method: it asks for its config and rows again, with these parameters.

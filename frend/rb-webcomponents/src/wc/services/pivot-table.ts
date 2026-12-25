@@ -8,6 +8,7 @@
 import { PivotData, aggregators as knownAggregators, aggregationLabel } from './pivot-data.ts';
 import type { HeatmapMode, PivotDataProps } from './pivot-types.ts';
 import { cellFormatOf, evenDecimals, formatOfCells, inCurrency, writeCell, writeCellText, type CellFormat } from '../../shared/cell-format.ts';
+import { inDashboard, writeNumber, type DashboardNumbers } from '../../shared/number-format.ts';
 import { dateLabelWriter, readableLabelWriter } from '../../shared/chart-axes.ts';
 import { nameForReader, titleOfSummary } from '../../shared/column-titles.ts';
 import { NO_NAME, hasTrueTotal, isOnePerCell, keysOf, summaryOf, tooMuch } from '../../shared/pivot-fields.ts';
@@ -20,6 +21,8 @@ export interface PivotTableAsk extends PivotDataProps {
   columnTitles?: Record<string, string>;
   /** The currency of money that names none. */
   currency?: string;
+  /** What the dashboard says for all its numbers. */
+  dashboard?: DashboardNumbers;
   /** The server worked the cells out: one row per cell, a count in `aggregated_value` or in the value's own column. */
   isWorkedOut?: boolean;
 }
@@ -111,7 +114,7 @@ function numberWriter(ask: PivotTableAsk, pivot: PivotData, word: string, field:
   // Cells that happen to hold a 0 and a 1 are amounts here and no yes and no, and the average of years is no year.
   const isAmount = how.format === 'boolean' || (how.format === 'raw' && cells.some((cell) => typeof cell === 'number' && !Number.isInteger(cell)));
   if (isAmount && !said?.format) how = { ...how, format: 'number' };
-  const even = evenDecimals(how, cells);
+  const even = evenDecimals(inDashboard(how, field, cells, ask.dashboard ?? {}), cells);
   return (value) => (typeof value === 'number' && !Number.isFinite(value) ? '' : writeCellText(value, even, field));
 }
 
@@ -246,9 +249,9 @@ const span = (attribute: 'colspan' | 'rowspan', size: number) => (size > 1 ? ` $
 /** Too wide to be read, in words: which field stands on top with too many names, or that there is too much of everything. */
 function tooMuchSaid(table: PivotTable, { columns, rows, widest }: { columns: number; rows: number; widest: number }): string {
   const field = table.cols[widest];
-  if (!field) return `This pivot has ${rows.toLocaleString()} rows, more than can be read here. Filter the data, or take a field out of the rows.`;
+  if (!field) return `This pivot has ${writeNumber(rows)} rows, more than can be read here. Filter the data, or take a field out of the rows.`;
   const names = keysOf(table.colKeys.map((key) => ({ [field]: key[widest] })), [field]).length;
-  return `${table.titleOf(field)} has ${names.toLocaleString()} values, and side by side they make ${columns.toLocaleString()} columns: too many to read. `
+  return `${table.titleOf(field)} has ${writeNumber(names)} values, and side by side they make ${writeNumber(columns)} columns: too many to read. `
     + `Put ${table.titleOf(field)} in the rows, or filter the data.`;
 }
 

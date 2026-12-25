@@ -20,7 +20,8 @@
   import { changeOf, type Direction } from '../shared/kpi-format';
   import { columnsOf, timeLine } from '../shared/time-line';
   import { box, figure, note, tile } from '../shared/tile';
-  import { writeNumber } from '../shared/number-format';
+  import { inDashboard, writeNumber } from '../shared/number-format';
+  import { followDashboard, type DashboardValues } from '../shared/dashboard-values';
   import { nameForReader } from '../shared/column-titles';
   import { rbClient } from '../shared/rb-client';
 
@@ -54,6 +55,9 @@
   export let height: string | number | undefined = undefined;
 
   let container: HTMLDivElement;
+  /** What the dashboard around it says for all its widgets. */
+  let dashboard: DashboardValues = {};
+  let stopFollowing: (() => void) | undefined;
   let selfFetchLoading = false;
   let error: string | null = null;
   const dispatch = createEventDispatcher();
@@ -81,7 +85,8 @@
       }
 
       const current = values[last];
-      const number = figure(writeNumber(current, options));
+      const how = inDashboard(options, columns.field, values, dashboard);
+      const number = figure(writeNumber(current, how));
       if (componentId) number.id = `trendValue-${componentId}`;
       const said = box("flex:none;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;", number);
       root.appendChild(said);
@@ -92,7 +97,7 @@
       }
 
       const prior = values[last - 1];
-      const { text, direction } = changeOf(current, prior, options);
+      const { text, direction } = changeOf(current, prior, how);
       const color = colorOf(direction, isUnfinished);
       const arrow = { up: "▲ ", down: "▼ ", flat: "" }[direction];
       const change = box(`flex:none;font-size:12px;font-weight:500;margin-top:2px;color:${color};`, `${arrow}${text} vs ${nameAt ? nameAt(last - 1) : "the row before"}`);
@@ -153,6 +158,7 @@
   }
 
   onMount(async () => {
+    stopFollowing = followDashboard(container, (values) => { dashboard = values; if (data?.length) render(); });
     await tick();
     const hostEl = container?.closest("rb-trend");
     if (hostEl) {
@@ -203,6 +209,7 @@
   afterUpdate(() => { render(); });
 
   onDestroy(() => {
+    stopFollowing?.();
     stopRedraw?.();
     if (container) container.innerHTML = "";
   });

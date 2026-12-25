@@ -71,7 +71,8 @@
   import { PALETTES, paletteOf } from '../shared/chart-colors';
   import { nameForReader } from '../shared/column-titles';
   import { findLatitudeColumn, findLongitudeColumn, isStateColumnName } from "../shared/map-column-names";
-  import { numberIn, writeNumber, type NumberFormat } from '../shared/number-format';
+  import { inDashboard, numberIn, writeNumber, type NumberFormat } from '../shared/number-format';
+  import { followDashboard, type DashboardValues } from '../shared/dashboard-values';
   import { placeName, regionsOf } from '../shared/places';
   import { rbClient } from '../shared/rb-client';
   import { isLightColor } from '../shared/readable-text';
@@ -136,6 +137,11 @@
   export let height: string | number | undefined = undefined;
 
   let container: HTMLDivElement;
+  /** What the dashboard around it says for all its widgets. */
+  let dashboard: DashboardValues = {};
+  let stopFollowing: (() => void) | undefined;
+  /** How its number is written. */
+  let how: NumberFormat = {};
   let selfFetchLoading = false;
   let error: string | null = null;
   let problem = "";
@@ -147,7 +153,7 @@
 
   $: clicks = clicksFilter || options?.clicksFilter === true;
   /** Everything a drawing is made of: another one of these is another drawing. */
-  $: wanted = { data, options };
+  $: wanted = { data, options, dashboard };
 
   let L: any = null;
   let map: any = null;
@@ -203,6 +209,7 @@
 
       const rows = data ?? [];
       const columns = columnsOf(rows);
+      how = inDashboard(options, columns.field, rows.map((row) => row[columns.field]), dashboard);
       const type = options.mapType && options.mapType !== "auto" ? options.mapType : columns.latitude && columns.longitude ? "pin" : "region";
       const isRegion = type === "region";
       const region = isRegion ? regionOf(rows, columns.place) : null;
@@ -322,18 +329,17 @@
 
   /** The one color of the map: the author's pick, the dashboard's, or the first of the charts'. */
   function color(): string {
-    const page = container.closest('[data-palette]')?.getAttribute('data-palette') ?? '';
-    return (paletteOf(options.palette) ?? paletteOf(page) ?? PALETTES[0].colors)[0];
+    return (paletteOf(options.palette) ?? paletteOf(dashboard.palette) ?? PALETTES[0].colors)[0];
   }
 
   type Columns = ReturnType<typeof columnsOf>;
   const labelOf = ({ field }: Columns) => options.label || (field ? nameForReader(field) : "Rows");
-  const written = (value: number | null) => (value === null ? "No data" : writeNumber(value, options));
+  const written = (value: number | null) => (value === null ? "No data" : writeNumber(value, how));
 
   function drawRegions(rows: Row[], columns: Columns, region: MapRegion, outlines: Outline[]) {
     everything = frameOf(outlines);
     const { places, unknown } = placesOf(rows, region, columns.place, columns.field);
-    note = noteOfUnknown(places, unknown, columns.field, options) ?? "";
+    note = noteOfUnknown(places, unknown, columns.field, how) ?? "";
     if (rows.length > 0 && places.size === 0) problem = `None of these is ${region === "us_states" ? "a US state" : "a country"} the map knows.`;
     const shades = shadesFor([...places.values()].map((p) => p.value), color(), options.colorScale);
     legendOf(columns, shades);
@@ -379,7 +385,7 @@
       legendOf(columns, shades);
       for (const cell of cells) {
         const corners = [[cell.south, cell.west], [cell.north, cell.east]];
-        const count = `${cell.rows.length.toLocaleString()} ${cell.rows.length === 1 ? "row" : "rows"}`;
+        const count = `${writeNumber(cell.rows.length)} ${cell.rows.length === 1 ? "row" : "rows"}`;
         shapes.addLayer(L.rectangle(corners, {
           renderer: pointsRenderer, stroke: false, fillOpacity: 0.85,
           fillColor: cell.value === null || !shades ? "rgba(128, 128, 128, 0.3)" : shades.of(cell.value),
@@ -393,7 +399,7 @@
     const hasSizes = !!columns.field && numbers.some((n) => n !== numbers[0]);
     if (hasSizes) legendOf(columns, null, [numbers.reduce((a, b) => Math.min(a, b), Infinity), largest].map((n) => [n, radiusOf(n, largest, points.length)]) as [number, number][]);
     const others = Object.keys(rows[0]).filter((c) => ![columns.latitude, columns.longitude, columns.place, columns.field].includes(c)).slice(0, MOST_LINES);
-    const formats = others.map((c) => cellFormatOf(c, rows.map((r) => r[c])));
+    const formats = others.map((c) => inDashboard(cellFormatOf(c, rows.map((r) => r[c])), c, rows.map((r) => r[c]), dashboard));
     for (const { lat, lon, value, row } of points) {
       const lines = others.map((c, i): [string, string] => [nameForReader(c), writeCellText(row[c], formats[i], c)]).filter(([, text]) => text !== "");
       if (columns.field) lines.unshift([labelOf(columns), written(value)]);
@@ -449,6 +455,7 @@
   afterUpdate(drawWhatChanged);
 
   onMount(async () => {
+    stopFollowing = followDashboard(container, (values) => { dashboard = values; });
     await tick();
     const hostEl = container?.closest("rb-map");
     if (hostEl) {
@@ -499,6 +506,7 @@
   }
 
   onDestroy(() => {
+    stopFollowing?.();
     drawing++;
     resizes?.disconnect();
     themes?.disconnect();

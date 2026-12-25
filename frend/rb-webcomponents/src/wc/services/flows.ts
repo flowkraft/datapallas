@@ -103,7 +103,7 @@ export function flowsOf(rows: Row[], columns: { sourceField: string; targetField
   const placesOn = (side: Side) => {
     const { names, others } = kept(drawn, side, Math.max(2, room));
     const places = new Map(names.map((name) => [name, nodes.push({ name, label: name, side }) - 1]));
-    const last = others > 0 ? nodes.push({ label: `Other (${others.toLocaleString()})`, side }) - 1 : -1;
+    const last = others > 0 ? nodes.push({ label: `Other (${writeNumber(others)})`, side }) - 1 : -1;
     return (name: string) => places.get(name) ?? last;
   };
   const [placeFrom, placeTo] = [placesOn('from'), placesOn('to')];

@@ -5,9 +5,11 @@
 import type { ReactNode } from "react";
 import { writeCellText } from "@/lib/explore-data/cell-format";
 import { CURRENCIES } from "@/lib/explore-data/currencies";
-import { DEFAULT_CURRENCY, numberIn, type NumberFormat } from "@/lib/explore-data/number-format";
+import { withDashboard } from "@/lib/explore-data/dashboard-settings";
+import { inDashboard, numberIn, type NumberFormat } from "@/lib/explore-data/number-format";
 import type { Limit } from "@/lib/explore-data/number-box";
-import { ListSetting, NumberSetting, SwitchSetting, TextSetting } from "./parts";
+import { type DashboardSettings, useCanvasStore } from "@/lib/stores/canvas-store";
+import { ListSetting, NumberSetting, TextSetting } from "./parts";
 
 /** 0.34 as 34 %, and 34 as 34 %: what the number becomes says which of the two it is. */
 const FORMATS = [
@@ -18,14 +20,17 @@ const FORMATS = [
   { value: "raw", label: "As in the data" },
 ];
 
-type NumberSettings = Pick<NumberFormat, "format" | "currency" | "decimals" | "compact">;
+export type NumberSettings = Pick<NumberFormat, "format" | "currency" | "decimals" | "compact">;
 
-interface NumberFormatSettingProps {
+/** How a widget, or one column of it, writes its numbers. */
+export interface Numbers {
   /** The widget, in the ids of the controls: `select<name>Format`, `select<name>Currency`, `input<name>Decimals`, `chk<name>Compact`. */
   name: string;
   label?: string;
-  /** What is set. */
+  /** What is said here, and nowhere else. */
   how: NumberSettings;
+  /** What its data says: the currency in the name of a column or of a cube, the decimals that suit its number. */
+  said?: Pick<NumberFormat, "currency" | "decimals">;
   /** The numbers of the widget. */
   numbers: unknown[];
   /** How they are written as long as no format is chosen, for a widget that can leave it open. */
@@ -37,11 +42,41 @@ interface NumberFormatSettingProps {
   onChange: (change: NumberSettings) => void;
 }
 
-/** Which currency: the best known ones, and the one that is set. */
-export function CurrencySetting({ name, value, onChange }: { name: string; value: string; onChange: (code: string) => void }) {
+/** The dashboard's currency, decimals and short numbers, beside what one widget says and what its data does. */
+export function useNumbers({ how, said, numbers, automatic }: Pick<Numbers, "how" | "said" | "numbers" | "automatic">) {
+  const dashboard = useCanvasStore((s) => s.dashboardSettings);
+  const format = how.format ?? automatic?.format ?? "number";
+  /** What holds as long as nothing is said here. */
+  const base = { currency: said?.currency ?? automatic?.currency ?? dashboard.currency, decimals: dashboard.decimals, compact: dashboard.compact === true };
+  return { dashboard, format, base, largest: largestOf(numbers), currency: how.currency ?? base.currency, isShort: how.compact ?? base.compact };
+}
+
+/** The money of a table, a record or a pivot whose columns do not say whose it is: one currency for all of it. */
+export function moneyIn(name: string, columns: string[], own: string | undefined, onChange: (currency: string | undefined) => void): Numbers | undefined {
+  if (columns.length === 0) return undefined;
+  return { name, how: { currency: own }, automatic: { format: "currency" }, numbers: [], onChange: ({ currency }) => onChange(currency) };
+}
+
+/** Which currency: the best known ones, and the one that is set. `none`: what none at all is called, where there can be none. */
+export function CurrencySetting({ id, value, none, onChange }: { id: string; value: string | undefined; none?: string; onChange: (code: string) => void }) {
   const options = CURRENCIES.map((c) => ({ value: c.code, label: `${c.code} ${c.name}` }));
-  if (!options.some((o) => o.value === value)) options.unshift({ value, label: value });
-  return <ListSetting id={`select${name}Currency`} label="Currency" value={value} options={options} onChange={onChange} />;
+  if (value && !options.some((o) => o.value === value)) options.unshift({ value, label: value });
+  if (none) options.unshift({ value: "", label: none });
+  return <ListSetting id={id} label="Currency" value={value ?? ""} options={options} onChange={onChange} />;
+}
+
+/** Money, and nobody said whose: only then it is asked. The first answer, on whichever widget, is the one of the whole dashboard. */
+export function WhichCurrency(props: Numbers) {
+  const { name } = props;
+  const { format, currency } = useNumbers(props);
+  if (format !== "currency" || currency) return null;
+  return <CurrencySetting id={`select${name}Currency`} value={undefined} none="Which one?" onChange={(currency) => sayForDashboard({ currency })} />;
+}
+
+/** Changes the settings of the whole dashboard. */
+export function sayForDashboard(change: DashboardSettings): void {
+  const { dashboardSettings, setDashboardSettings } = useCanvasStore.getState();
+  setDashboardSettings(withDashboard(dashboardSettings, change));
 }
 
 /** A number on the scale of the widget's own, as its goal or the end of its gauge. A percentage is typed as it is read: 80 for 0.8. */
@@ -89,16 +124,16 @@ function largestOf(values: unknown[]): number | undefined {
   return largest;
 }
 
-export function NumberFormatSetting({ name, label = "Number format", how, numbers, automatic, isMixed, others = [], onChange }: NumberFormatSettingProps) {
-  const largest = largestOf(numbers);
+/** In front of every widget that writes a number. The other settings of one are the dashboard's: they are the last ones (`FromDashboard`). */
+export function NumberFormatSetting(props: Numbers) {
+  const { name, label = "Number format", how, said, automatic, isMixed, others = [], onChange } = props;
+  const { dashboard, format: inForce, largest, currency } = useNumbers(props);
   const isOpen = !how.format && automatic !== undefined;
-  const inForce: NumberFormat = { ...(isOpen ? automatic : { format: "number" }), ...how, format: how.format ?? automatic?.format ?? "number" };
-  const currency = how.currency ?? automatic?.currency ?? DEFAULT_CURRENCY;
-  const isShort = how.compact === true;
   /** The largest number of the widget in this format. */
-  const as = (format: string | undefined) => ` (${writeCellText(largest ?? 1234.5, {
-    format, currency, compact: isShort, decimals: format === inForce.format ? how.decimals : undefined,
-  })})`;
+  const as = (format: string | undefined) => {
+    const [value, decimals] = [largest ?? 1234.5, format === inForce ? how.decimals ?? (dashboard.decimals === undefined ? said?.decimals : undefined) : undefined];
+    return ` (${writeCellText(value, inDashboard({ format, currency, decimals, compact: how.compact }, "", [value], dashboard))})`;
+  };
 
   const isFraction = largest !== undefined && Math.abs(largest) <= 1;
   const [number, money, percent, percent100, raw] = FORMATS;
@@ -109,23 +144,11 @@ export function NumberFormatSetting({ name, label = "Number format", how, number
   ];
   // What was written in the code view has its place in the lists too.
   if (how.format && !options.some((o) => o.value === how.format)) options.push({ value: how.format, label: how.format });
-
-  const canBeShort = inForce.format === "number" || inForce.format === "currency";
-  const hasDecimals = canBeShort || inForce.format === "percent" || inForce.format === "percent100";
   return (
     <>
       <ListSetting id={`select${name}Format`} label={label} value={how.format ?? (isOpen ? "" : "number")} options={options}
         onChange={(v) => onChange({ format: v || undefined })} />
-      {inForce.format === "currency" && (
-        <CurrencySetting name={name} value={currency} onChange={(v) => onChange({ currency: v })} />
-      )}
-      {hasDecimals && (
-        <NumberSetting id={`input${name}Decimals`} label="Decimals" value={how.decimals} rules={{ whole: true, atLeast: 0, atMost: 10 }}
-          onChange={(v) => onChange({ decimals: v })} />
-      )}
-      {canBeShort && (isShort || Math.abs(largest ?? 0) >= 1000) && (
-        <SwitchSetting id={`chk${name}Compact`} label="Short numbers (1.2K)" value={isShort} onChange={(on) => onChange({ compact: on })} />
-      )}
+      <WhichCurrency {...props} />
     </>
   );
 }

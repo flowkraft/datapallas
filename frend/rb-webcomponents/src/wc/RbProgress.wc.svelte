@@ -17,7 +17,8 @@
   import { reportQuery } from '../shared/report-query';
   import { rbClient } from '../shared/rb-client';
   import { shareOfGoal } from '../shared/kpi-format';
-  import { numberIn, writeNumber } from '../shared/number-format';
+  import { inDashboard, numberIn, writeNumber } from '../shared/number-format';
+  import { followDashboard, type DashboardValues } from '../shared/dashboard-values';
   import { box, figure, note, numberColumn, tile } from '../shared/tile';
   import { nameForReader } from '../shared/column-titles';
 
@@ -50,6 +51,9 @@
   export let height: string | number | undefined = undefined;
 
   let container: HTMLDivElement;
+  /** What the dashboard around it says for all its widgets. */
+  let dashboard: DashboardValues = {};
+  let stopFollowing: (() => void) | undefined;
   let selfFetchLoading = false;
   let error: string | null = null;
   const dispatch = createEventDispatcher();
@@ -74,13 +78,14 @@
       // How much is all of it is for the author to say: 100 made up here showed "1,354,458.6 / 100".
       const goal = numberIn(options.goalField ? row[options.goalField] : options.goal);
       // In a narrow tile the goal goes under the number, and the percentage stays beside it.
-      const number = figure(writeNumber(value, options));
+      const how = inDashboard(options, field, [value, goal], dashboard);
+      const number = figure(writeNumber(value, how));
       if (componentId) number.id = `progressValue-${componentId}`;
       const said = box("flex:1 1 auto;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;", number);
       const line = box("display:flex;align-items:baseline;column-gap:8px;", said);
       root.appendChild(line);
       if (goal === null || goal <= 0) {
-        root.appendChild(note(goal === null ? "No goal set" : `The goal is ${writeNumber(goal, options)}: it has to be more than zero.`));
+        root.appendChild(note(goal === null ? "No goal set" : `The goal is ${writeNumber(goal, how)}: it has to be more than zero.`));
         dispatch("ready", { value, goal, pct: null });
         return;
       }
@@ -88,9 +93,9 @@
       // "45% of 80%" would be 36%: a percentage says its goal in words, and has no second percentage.
       const all = options.format === "percent" ? 1 : options.format === "percent100" ? 100 : 0;
       if (all) {
-        if (goal !== all) said.appendChild(note(`goal ${writeNumber(goal, options)}`));
+        if (goal !== all) said.appendChild(note(`goal ${writeNumber(goal, how)}`));
       } else {
-        said.appendChild(note(`of ${writeNumber(goal, options)}`));
+        said.appendChild(note(`of ${writeNumber(goal, how)}`));
         if (value >= 0) line.appendChild(box("font-size:14px;font-weight:600;color:inherit;", shareOfGoal(value / goal)));
       }
 
@@ -114,6 +119,7 @@
   }
 
   onMount(async () => {
+    stopFollowing = followDashboard(container, (values) => { dashboard = values; if (data?.length) render(); });
     await tick();
     const hostEl = container?.closest("rb-progress");
     if (hostEl) {
@@ -165,6 +171,7 @@
   afterUpdate(() => { render(); });
 
   onDestroy(() => {
+    stopFollowing?.();
     if (container) container.innerHTML = "";
   });
 

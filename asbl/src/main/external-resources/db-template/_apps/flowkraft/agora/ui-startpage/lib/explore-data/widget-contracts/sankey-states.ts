@@ -1,13 +1,12 @@
 // The states of a Sankey: how much goes from one group to another.
+import { FROM_DASHBOARD, IN_DOLLARS, whichCurrency } from "./dashboard-controls";
 import type { ContractControl, LeftOut, WidgetState } from "./form";
 
 const FROM: ContractControl = { id: "selectSankeySource", label: "From", why: "Either name can stand on the left. Picked in the other place, the two change places." };
 const TO: ContractControl = { id: "selectSankeyTarget", label: "To", why: "Either name can stand on the right. Picked in the other place, the two change places." };
 const TITLE: ContractControl = { id: "inputWidgetTitle", label: "Title", why: "It says what flows from where to where by itself, and an owner has better words for it." };
 const FORMAT: ContractControl = { id: "selectSankeyFormat", label: "Number format", why: "The number beside each name and in the tooltips is written in it." };
-const CURRENCY: ContractControl = { id: "selectSankeyCurrency", label: "Currency", why: "The amounts are money, and nothing in the data says whose." };
-const DECIMALS: ContractControl = { id: "inputSankeyDecimals", label: "Decimals", why: "Nobody needs the cents of a large amount." };
-const SHORT: ContractControl = { id: "chkSankeyCompact", label: "Short numbers (1.2K)", why: "Leaves room for the flows when the numbers are long." };
+const [CURRENCY, DECIMALS, SHORT] = [FROM_DASHBOARD.currency("Sankey"), FROM_DASHBOARD.decimals("Sankey"), FROM_DASHBOARD.short("Sankey")];
 const COLORS: ContractControl = { id: "btnSankeyPalette-*", label: "Colors", why: "To match the company's colors or the other widgets." };
 const NUMBERS: ContractControl = { id: "chkSankeyLabels", label: "Write the numbers on the chart", why: "Beside each name. Without them the names alone say what matters on a small one." };
 const MORE: ContractControl[] = [
@@ -31,11 +30,11 @@ export const SANKEY_STATES: WidgetState[] = [
     name: "Sankey: two names and a number",
     widget: "sankey",
     question: { cube: "dd-sales", dimensions: ["Channel", "Category"], measures: ["Revenue"] },
-    settings: { sourceField: "Channel", targetField: "Category", field: "Revenue", format: "currency", currency: "EUR", decimals: 0, columnSettings: { Revenue: { format: "currency", currency: "EUR" } } },
+    settings: { sourceField: "Channel", targetField: "Category", field: "Revenue", format: "currency", columnSettings: { Revenue: { format: "currency", currency: "EUR" } } },
     shows: "How the revenue of each channel divides over the categories, the largest on top, with each name's own number beside it.",
     widgetSays: ["Revenue from channel to category", "€"],
-    visible: [FROM, TO, TITLE, FORMAT, CURRENCY, DECIMALS, SHORT, COLORS, NUMBERS],
-    moreOptions: MORE,
+    visible: [FROM, TO, TITLE, FORMAT, COLORS, NUMBERS],
+    moreOptions: [...MORE, CURRENCY, DECIMALS, SHORT],
     leftOut: [ONE_NUMBER, ...LEFT_OUT],
     traps: [NO_LOOP],
   },
@@ -47,7 +46,7 @@ export const SANKEY_STATES: WidgetState[] = [
     settings: VISITS,
     shows: "A visit on its way: what one row ends at, another one starts from, so the steps stand one behind the other.",
     widgetSays: ["Visits", "Search", "Order"],
-    visible: [FROM, TO, TITLE, FORMAT, DECIMALS, COLORS, NUMBERS],
+    visible: [FROM, TO, TITLE, FORMAT, COLORS, NUMBERS],
     moreOptions: MORE,
     leftOut: [ONE_NUMBER, ...LEFT_OUT],
     traps: [NO_LOOP],
@@ -60,7 +59,7 @@ export const SANKEY_STATES: WidgetState[] = [
     settings: VISITS,
     shows: "Where they start on the left and where they end on the right. A name that is both stands on both sides, in the same color, and nothing is left out.",
     widgetSays: ["Visits", "Home", "Basket"],
-    visible: [FROM, TO, TITLE, FORMAT, DECIMALS, COLORS, NUMBERS],
+    visible: [FROM, TO, TITLE, FORMAT, COLORS, NUMBERS],
     moreOptions: MORE,
     leftOut: [ONE_NUMBER, ...LEFT_OUT],
     traps: [{ what: "An error about a circle", why: "People do go back to the page they came from. It is no mistake in the data.", widgetNeverSays: "circular" }],
@@ -69,12 +68,13 @@ export const SANKEY_STATES: WidgetState[] = [
     id: "sankey-many-names",
     name: "Sankey: more names than there is room for",
     widget: "sankey",
+    dashboard: IN_DOLLARS,
     question: { sql: "SELECT channel, 'Product ' || (order_id % 60) AS product, SUM(total_amount) AS revenue FROM dash_demo.orders GROUP BY 1, 2" },
-    settings: { sourceField: "channel", targetField: "product", field: "revenue", format: "currency", currency: "USD", decimals: 0 },
+    settings: { sourceField: "channel", targetField: "product", field: "revenue", format: "currency" },
     shows: "The largest products by name, and the rest as one, so that the flows still add up.",
     widgetSays: ["Revenue from channel to product", "Other ("],
-    visible: [FROM, TO, TITLE, FORMAT, CURRENCY, DECIMALS, SHORT, COLORS, NUMBERS],
-    moreOptions: MORE,
+    visible: [FROM, TO, TITLE, FORMAT, COLORS, NUMBERS],
+    moreOptions: [...MORE, CURRENCY, DECIMALS, SHORT],
     leftOut: [ONE_NUMBER, { what: "How many names", why: "As many as can be read one under the other. A larger widget shows more." }, ...LEFT_OUT],
     traps: [NO_LOOP],
   },
@@ -83,11 +83,11 @@ export const SANKEY_STATES: WidgetState[] = [
     name: "Sankey: a number below zero and a name that is missing",
     widget: "sankey",
     question: { sql: "SELECT * FROM (VALUES ('web', 'Toys', 900), ('web', 'Books', -300), ('store', 'Toys', 500), ('store', NULL, 40)) AS t(channel, category, revenue)" },
-    settings: { sourceField: "channel", targetField: "category", field: "revenue", format: "currency", currency: "USD" },
+    settings: { sourceField: "channel", targetField: "category", field: "revenue", format: "currency" },
     shows: "What flows, \"(none)\" for the name that is missing, and a line that says which flow is below zero and not drawn.",
-    widgetSays: ["Revenue from channel to category", "(none)", "Below zero and not drawn: web → Books (-$300.00)"],
-    visible: [FROM, TO, TITLE, FORMAT, CURRENCY, DECIMALS, COLORS, NUMBERS],
-    moreOptions: MORE,
+    widgetSays: ["Revenue from channel to category", "(none)", "Below zero and not drawn: web → Books (-300.00)"],
+    visible: [FROM, TO, TITLE, FORMAT, whichCurrency("Sankey"), COLORS, NUMBERS],
+    moreOptions: [...MORE, DECIMALS],
     leftOut: [ONE_NUMBER, ...LEFT_OUT],
     traps: [NO_LOOP],
   },
@@ -96,7 +96,7 @@ export const SANKEY_STATES: WidgetState[] = [
     name: "Sankey: a number that does not add up",
     widget: "sankey",
     question: { table: "dash_demo.orders", summarize: [{ aggregation: "AVG", field: "total_amount" }], groupBy: ["channel", "status"] },
-    settings: { sourceField: "status", targetField: "channel", field: "total_amount_avg", format: "currency", currency: "USD", decimals: 0 },
+    settings: { sourceField: "status", targetField: "channel", field: "total_amount_avg", format: "currency" },
     shows: "Why there is no Sankey of averages, and one click that shows them in a chart that can.",
     widgetSays: ["A sankey needs sums or counts, not averages.", "Show it as a bar chart"],
     visible: [TITLE],

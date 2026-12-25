@@ -11,7 +11,8 @@ import { tableOf } from "@/lib/explore-data/dsl-sync/tabulator-mapping";
 import { numberIn } from "@/lib/explore-data/number-format";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 import type { VisualQuery, WidgetDisplayConfig } from "@/lib/stores/canvas-store";
-import { AmountSetting, NumberFormatSetting } from "./NumberFormatSetting";
+import { FromDashboard, saidHere } from "./FromDashboard";
+import { AmountSetting, NumberFormatSetting, type Numbers } from "./NumberFormatSetting";
 import { ButtonsSetting, ListSetting, MoreOptions, NumberSetting, SwatchesSetting, TextSetting } from "./parts";
 
 const TEXTS = [
@@ -76,6 +77,8 @@ export function ColumnSettingsPanel({ type, field, config, facts, query, onChang
     ...(isYesNo ? [{ value: "boolean", label: "Yes / No" }] : []),
   ];
 
+  const writing: Numbers = { name: "Column", how: own, numbers: values, automatic, others, onChange: set };
+
   const { highlight } = own;
   const isLimit = highlight?.kind === "above" || highlight?.kind === "below";
   const numbers = isTable && isNumber && isLimit ? (values.map(numberIn) as number[]) : [];
@@ -100,7 +103,7 @@ export function ColumnSettingsPanel({ type, field, config, facts, query, onChang
 
       <TextSetting id="txtColumnTitle" label="Title" value={own.columnTitle ?? ""} placeholder={nameForReader(field)} onChange={(v) => set({ columnTitle: v })} />
       {isNumber ? (
-        <NumberFormatSetting name="Column" how={own} numbers={values} automatic={automatic} others={others} onChange={set} />
+        <NumberFormatSetting {...writing} />
       ) : isDate ? (
         <ListSetting id="selectColumnFormat" label="Date format" value={own.format === "raw" ? "raw" : own.dateUnit ?? (own.format ? "day" : "")}
           options={[
@@ -131,7 +134,7 @@ export function ColumnSettingsPanel({ type, field, config, facts, query, onChang
         </>
       )}
       {(isTable || isNumber) && (
-        <MoreOptions changed={[...around, ...(isTable ? ["width"] as const : [])].filter((part) => own[part] !== undefined).length}>
+        <MoreOptions changed={[...around, ...(isTable ? ["width"] as const : [])].filter((part) => own[part] !== undefined).length + (isNumber ? saidHere(own) : 0)}>
           {isNumber && (
             <>
               <TextSetting id="txtColumnPrefix" label="Prefix" value={own.prefix ?? ""} onChange={(v) => set({ prefix: v })} />
@@ -139,6 +142,7 @@ export function ColumnSettingsPanel({ type, field, config, facts, query, onChang
             </>
           )}
           {isTable && <NumberSetting id="inputColumnWidth" label="Width" unit="px" value={own.width} rules={{ whole: true, atLeast: 40, atMost: 1000 }} onChange={(width) => set({ width })} />}
+          {isNumber && <FromDashboard numbers={writing} />}
         </MoreOptions>
       )}
     </div>

@@ -4,7 +4,7 @@
  *
  * This file stands in two places, as `number-format.ts` does, and for the same reason: change both.
  */
-import { NUMBER_FORMATS, addsUp, currencyOfName, formatOfColumn, namesCount, numberIn, wordsOf, writeNumber, type NumberFormat } from './number-format';
+import { NUMBER_FORMATS, addsUp, currencyOfName, formatOfColumn, namesCount, numberIn, wordsOf, writeNumber, writtenLike, type NumberFormat } from './number-format';
 
 /** The names `format` takes for a column: `country` writes `DE` as Germany. */
 export const CELL_FORMATS = [...NUMBER_FORMATS, 'date', 'duration', 'coordinate', 'boolean', 'url', 'email', 'image', 'country'];
@@ -109,14 +109,15 @@ export function evenDecimals(how: CellFormat, values: unknown[]): CellFormat {
 
 // ── Dates and durations ─────────────────────────────────────────────────────
 
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** The name of a day of the week, Sunday first, and of a month, as the page is written. The first of October 2023 was a Sunday. */
+const dayName = (n: number) => new Date(2023, 9, 1 + n).toLocaleDateString(writtenLike(), { weekday: 'long' });
+const monthName = (n: number) => new Date(2023, n - 1, 1).toLocaleDateString(writtenLike(), { month: 'long' });
 
 /** The number of a part of a date, in words, or undefined when it is none. Some databases count the days from 1 to 7. */
 const PART_NAMES: Record<string, (n: number) => string | undefined> = {
-  'day-of-week': (n) => (n >= 0 && n <= 7 ? DAYS[n % 7] : undefined),
+  'day-of-week': (n) => (n >= 0 && n <= 7 ? dayName(n % 7) : undefined),
   'hour-of-day': (n) => (n >= 0 && n <= 23 ? `${String(n).padStart(2, '0')}:00` : undefined),
-  'month-of-year': (n) => MONTHS[n - 1],
+  'month-of-year': (n) => (n >= 1 && n <= 12 ? monthName(n) : undefined),
   'quarter-of-year': (n) => (n >= 1 && n <= 4 ? `Q${n}` : undefined),
 };
 
@@ -157,12 +158,12 @@ export function writeDate(value: unknown, unit?: DateUnit): string {
   }
   const date = dateIn(value);
   if (!Number.isFinite(date.getTime())) return String(value);
-  if (unit === 'year') return date.toLocaleDateString(undefined, { year: 'numeric' });
+  if (unit === 'year') return date.toLocaleDateString(writtenLike(), { year: 'numeric' });
   if (unit === 'quarter') return `Q${Math.floor(date.getMonth() / 3) + 1} ${date.getFullYear()}`;
-  if (unit === 'month') return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short' });
+  if (unit === 'month') return date.toLocaleDateString(writtenLike(), { year: 'numeric', month: 'short' });
   const day = { year: 'numeric', month: 'short', day: 'numeric' } as const;
-  if (unit === 'hour' || unit === 'minute') return date.toLocaleString(undefined, { ...day, hour: '2-digit', minute: '2-digit', hour12: false });
-  return date.toLocaleDateString(undefined, day);
+  if (unit === 'hour' || unit === 'minute') return date.toLocaleString(writtenLike(), { ...day, hour: '2-digit', minute: '2-digit', hour12: false });
+  return date.toLocaleDateString(writtenLike(), day);
 }
 
 /** The words that say what a number of time counts, with its seconds and how it is written. */
@@ -222,7 +223,7 @@ function countryOf(text: string): string {
   if (!/^[a-z]{2}$/i.test(text)) return text;
   const code = text.toUpperCase();
   try {
-    return new Intl.DisplayNames(undefined, { type: 'region' }).of(code === 'UK' ? 'GB' : code) ?? text;
+    return new Intl.DisplayNames(writtenLike(), { type: 'region' }).of(code === 'UK' ? 'GB' : code) ?? text;
   } catch {
     return text;
   }

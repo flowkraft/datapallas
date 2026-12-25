@@ -5,7 +5,7 @@
  * Pure, so `npm test` asks it directly - see chart-points.test.ts.
  */
 import { nameForReader } from './column-titles.ts';
-import { formatOfColumn, numberIn, writeNumber, writeTick, type NumberFormat } from './number-format.ts';
+import { formatOfColumn, inDashboard, numberIn, writeNumber, writeTick, type DashboardNumbers, type NumberFormat } from './number-format.ts';
 import { numberFormatOf, numbersSaid } from './number-settings.ts';
 
 type Row = Record<string, unknown>;
@@ -62,7 +62,7 @@ const radiusOf = (size: number | undefined, largest: number): number =>
  * Points as Chart.js draws them. `columns` says where each number comes from; data drawn already has none. `asked` is how the
  * chart writes its numbers: its `format` is that of the numbers it draws upwards, the rest holds for all three.
  */
-export function asPoints(type: string, { data, options }: Dict, columns: PointColumns | undefined, isTrend: boolean, asked: NumberFormat = {}): Dict {
+export function asPoints(type: string, { data, options }: Dict, columns: PointColumns | undefined, isTrend: boolean, asked: NumberFormat = {}, dashboard: DashboardNumbers = {}): Dict {
   const all: Point[] = data.datasets.flatMap((ds: any) => (Array.isArray(ds.data) ? ds.data : []));
   const largest = all.reduce((most, p) => Math.max(most, p?.size ?? 0), 0);
   const datasets: any[] = type !== 'bubble' ? data.datasets.map((ds: any) => ({ pointRadius: 3.5, pointHoverRadius: 5, ...ds }))
@@ -71,7 +71,10 @@ export function asPoints(type: string, { data, options }: Dict, columns: PointCo
 
   const { format, currency, ...rest } = numbersSaid(asked);
   const said = { ...(currency ? { currency } : {}), ...(format ? {} : rest) };
-  const howOf = (column: string | undefined, pick: (p: Point) => unknown): NumberFormat | undefined => (column ? { ...formatOfColumn(column, all.map(pick)), ...said } : undefined);
+  const howOf = (column: string | undefined, pick: (p: Point) => unknown): NumberFormat | undefined => {
+    const values = all.map(pick);
+    return column ? inDashboard({ ...formatOfColumn(column, values), ...said }, column, values, dashboard) : undefined;
+  };
   const [across, bySize] = [howOf(columns.x, (p) => p.x), howOf(columns.size, (p) => p.size)];
   const isPlain = across?.format === 'number' || across?.format === 'raw';
   const titles = [...new Set(datasets.map((ds) => ds.rbTitle ?? ds.label))];

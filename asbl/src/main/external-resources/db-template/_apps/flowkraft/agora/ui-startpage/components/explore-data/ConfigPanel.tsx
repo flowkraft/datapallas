@@ -70,6 +70,8 @@ export function ConfigPanel() {
   const { updateWidgetDisplayConfig, pickWidgetType, openColumnSettings, openPanel } = useCanvasStore.getState();
   const asksForColumn = useCanvasStore((s) => s.openColumn);
   const activeTab = useCanvasStore((s) => s.panelTab);
+  // Its lists show numbers and days as they will be written.
+  useCanvasStore((s) => s.dashboardSettings.locale);
   // What the data of the widget is: read here, decided in the store. The panel never fetches and never picks anything.
   const columns: ColumnSchema[] = selectedWidget?.columns ?? EMPTY_COLS;
   const result = answer?.result ?? null;

@@ -32,7 +32,7 @@ describe('a point', () => {
     const { title, label } = options.plugins.tooltip.callbacks;
     const item = { raw: data.datasets[0].data[0], dataset: data.datasets[0] };
     assert.equal(title([item]), 'Desk');
-    assert.deepEqual(label(item), ['Units sold: 1,200', 'Rating: 4', 'Revenue: $400.00']);
+    assert.deepEqual(label(item), ['Units sold: 1,200', 'Rating: 4', 'Revenue: 400.00']);
   });
 
   test('its two axes say which number they have, unless the author says something else', () => {
@@ -43,7 +43,7 @@ describe('a point', () => {
   });
 
   test('money along the bottom reads as money', () => {
-    assert.equal(config({ labelField: 'revenue' }).options.scales.x.ticks.callback(400), '$400');
+    assert.equal(config({ labelField: 'revenue' }).options.scales.x.ticks.callback(400), '400');
   });
 
   test('has one currency for all its money, and the format of the chart for what it draws upwards', () => {
