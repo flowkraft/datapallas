@@ -112,6 +112,7 @@ describe("TEXT — a button writes the signs, and clicked again takes them back"
     expect([click("Sales[]\nof the year", "heading"), click("Sales[]", "heading", 2)]).toEqual(["# Sales[]\nof the year", "Sales[]"]);
     expect([click("[web\nshops]", "list"), click("[web\nshops]", "list", 2)]).toEqual(["[- web\n- shops]", "[web\nshops]"]);
     expect(click("- web[]", "heading")).withContext("one or the other").toBe("# web[]");
+    expect([click("[web\n\nshops]", "list"), click("[web\n\nshops]", "list", 2)]).withContext("an empty line stays one").toEqual(["[- web\n\n- shops]", "[web\n\nshops]"]);
   });
   it("a link waits for its address", () => {
     const { text, from, to } = withMark({ text: "see our site", from: 8, to: 12 }, "link");

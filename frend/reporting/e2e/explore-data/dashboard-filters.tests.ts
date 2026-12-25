@@ -4,7 +4,7 @@ import { dayInWords, periodOf, readDay, startValue, USUAL_DAYS, USUAL_PERIODS, w
 import {
   asKind, choicesOf, columnChoicesSql, entriesOf, filterInWords, filterOfKind, filterOnColumn, FILTER_KINDS, idOfLabel, kindOfFilter, readList, writeList,
 } from "@/lib/explore-data/filter-kinds";
-import { columnIn, columnOf, conditionsFor, filtersAfter, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withCondition, withoutFilter } from "@/lib/explore-data/filter-uses";
+import { columnIn, columnOf, conditionsFor, filtersAfter, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition, withoutFilter } from "@/lib/explore-data/filter-uses";
 import { askTable } from "@/lib/explore-data/question-clicks";
 import { shownValue, startText, valuesFor } from "@/lib/explore-data/filter-values";
 import { dialectFor } from "@/lib/explore-data/sql-dialects";
@@ -223,5 +223,10 @@ describe("FILTERS — the widgets that follow a filter", () => {
     const many = withCondition(follows, "channel", true).filters!;
     expect([many[0].operator, many[1].operator]).toEqual(["in", "equals"]);
     expect(withCondition({ ...follows, filters: many }, "channel", false).filters).toEqual(follows.filters);
+  });
+  it("about another column of its table, it is compared with that one; a table without it keeps its question", () => {
+    const [was, now] = ["channel", "status"].map((c) => columnIn("shop.orders", c, SCHEMA));
+    expect(withColumn(follows, "channel", was, now).filters).toEqual([{ ...follows.filters[0], column: "status" }, follows.filters[1]]);
+    expect(withColumn(follows, "channel", was, columnIn("shop.customers", "name", SCHEMA))).toEqual({});
   });
 });

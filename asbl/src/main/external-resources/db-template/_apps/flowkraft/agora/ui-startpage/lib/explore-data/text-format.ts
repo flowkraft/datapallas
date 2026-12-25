@@ -30,7 +30,9 @@ export function withMark({ text, from, to }: Marked, mark: Mark): Marked {
   const { sign, is } = BEFORE[mark];
   const start = text.lastIndexOf("\n", from - 1) + 1, next = text.indexOf("\n", to), end = next < 0 ? text.length : next;
   const lines = text.slice(start, end).split("\n");
-  const isMarked = lines.every((line) => is.test(line));
-  const now = lines.map((line) => (isMarked ? line.replace(is, "") : sign + line.replace(BEFORE.heading.is, "").replace(BEFORE.list.is, ""))).join("\n");
+  // An empty line between two paragraphs stays one.
+  const isLeft = (line: string) => lines.length > 1 && !line.trim();
+  const isMarked = lines.every((line) => isLeft(line) || is.test(line));
+  const now = lines.map((line) => (isLeft(line) ? line : isMarked ? line.replace(is, "") : sign + line.replace(BEFORE.heading.is, "").replace(BEFORE.list.is, ""))).join("\n");
   return { text: text.slice(0, start) + now + text.slice(end), from: lines.length > 1 ? start : start + now.length, to: start + now.length };
 }

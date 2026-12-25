@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useEscape } from "@/lib/hooks/use-escape";
-import { asDerivedWrite, useCanvasStore, type ParamChoice, type ParamMeta } from "@/lib/stores/canvas-store";
+import { asDerivedWrite, useCanvasStore, type ParamChoice, type ParamMeta, type VisualQuery } from "@/lib/stores/canvas-store";
 import { fetchDslExample } from "@/lib/explore-data/ai-prompt-builder";
 import {
   asKind, entriesOf, filterOfKind, filterOnColumn, freeId, idOfLabel, kindOfFilter, rangeToIdOf, replaced, FILTER_KINDS, type FilterEntry, type FilterKind,
 } from "@/lib/explore-data/filter-kinds";
-import { columnIn, columnOf, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withCondition, filtersAfter, withoutFilter, type FilterColumn } from "@/lib/explore-data/filter-uses";
+import { columnIn, columnOf, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition, filtersAfter, withoutFilter, type FilterColumn } from "@/lib/explore-data/filter-uses";
 import { ask, askOfCube } from "@/lib/explore-data/question-clicks";
 import { tablesOf } from "@/lib/explore-data/question-sides";
 import { dialectFor } from "@/lib/explore-data/sql-dialects";
@@ -147,12 +147,17 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
   });
 
   const change = (entry: FilterEntry, by: ParamMeta[]) => {
-    write(replaced(params, entry, by));
+    const parameters = replaced(params, entry, by), name = entry.param.id;
+    write(parameters);
+    const inQuestions = (as: (now: VisualQuery) => Partial<VisualQuery>) => asDerivedWrite(() => {
+      for (const { id, dataSource } of widgetsReading([name], widgets)) if (dataSource?.mode === "visual" && dataSource.visualQuery?.kind !== "cube") ask(id, as);
+    });
     // One value is compared, several are looked up.
     const isMany = by[0].control === "multiselect";
-    if (isMany !== (entry.param.control === "multiselect")) asDerivedWrite(() => {
-      for (const { id, dataSource } of widgetsReading([entry.param.id], widgets)) if (dataSource?.mode === "visual" && dataSource.visualQuery?.kind !== "cube") ask(id, (now) => withCondition(now, entry.param.id, isMany));
-    });
+    if (isMany !== (entry.param.control === "multiselect")) inQuestions((now) => withCondition(now, name, isMany));
+    // The values of another column are looked for in that one.
+    const on = columnOf(entry, parametersConfig?.columns, schema, dialect), next = columnOf({ param: by[0] }, filtersAfter(parametersConfig, parameters, {}, schema, dialect).columns, schema, dialect);
+    if (on && next && on.column !== next.column) inQuestions((now) => withColumn(now, name, on, next));
   };
 
   const changeKind = (entry: FilterEntry, kind: FilterKind) => {

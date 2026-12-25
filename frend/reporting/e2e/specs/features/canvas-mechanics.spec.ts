@@ -51,6 +51,7 @@ import {
   addFilterBarParam,
   addFormula,
   addGroupBy,
+  addPercentageOfRows,
   addSlicer,
   addTableToCanvas,
   addUIElement,
@@ -62,6 +63,7 @@ import {
   bindCubeMember,
   bindVisualFilterToParam,
   createFreshCanvas,
+  duplicateWidget,
   editorLines,
   getLastWidgetId,
   glanceAtFinetune,
@@ -84,6 +86,7 @@ import {
   setTimeBucket,
   setVisualLimit,
   showAggregationAs,
+  showColumns,
   switchToWidget,
   visualizeAs,
   waitForAnswer,
@@ -125,7 +128,10 @@ import {
   type DashboardFilter,
   openFilters,
 } from '../../helpers/dashboard-filters-helper';
-import { placeWidget } from '../../helpers/widget-place-helper';
+import {
+  placeOf,
+  placeWidget,
+} from '../../helpers/widget-place-helper';
 import {
   AGORA_APP_ID,
   AGORA_BASE_URL,
@@ -2033,6 +2039,14 @@ test.describe('Canvas mechanics', () => {
         const kept = await cReadTabulator(page, tabId);
         expect(kept.options.initialSort, 'the table keeps its last good config').toEqual([{ column: 'list_price', dir: 'desc' }]);
         expect(await cFirstRowCell(page, tabId, 'list_price')).toBeCloseTo(dearest, 2);
+
+        // + a setting changed above it writes the code anew, and the unfinished code is not lost: one click brings it back.
+        await setTabulatorOptions(page, { search: true });
+        await expect(page.locator('#dslSyncError')).toHaveCount(0);
+        await expect(page.locator('#dslEditorInput')).toContainText('headerFilter');
+        await page.locator('#btnBringBackCode').click();
+        await expect(page.locator('#dslEditorInput')).toContainText('initialSort([[');
+        await expect(page.locator('#dslSyncError'), 'as wrong as it was').toBeVisible({ timeout: 20_000 });
       });
     } finally {
       if (reportId) await deleteReportAsAdmin(reportId);
@@ -2521,11 +2535,9 @@ test('(canvas mechanics) M23 Visual filter operators', async () => {
     // − "Type a value instead" takes the condition away from the dashboard's filter, and a value can be picked again.
     await addDashboardFilters(page, [{ ...B_CHANNEL_FILTER, startsWith: 'web' }]);
     const id = await eNewVisualWidget(page, 'orders');
-    await addVisualFilter(page, 0, 'channel', 'equals');
-    await bindVisualFilterToParam(page, 0, 'channel');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await waitForAnswer(page);
-    await expect(page.locator('#inputFilterValue-0-against'), 'the condition follows the filter Channel').toHaveText('Channel');
+    await expect(page.locator('#inputFilterValue-0-against'), 'a new widget on the orders follows the filter Channel').toHaveText('Channel');
     await expect
       .poll(async () => eScalar(await eWidgetRows(page, id)), { timeout: 20_000 })
       .toBe(orders.filter((r) => r.channel === 'web').length);
@@ -3138,6 +3150,12 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       await expect(page.locator('#dlgFilterBarConfig')).not.toBeVisible();
       // − with a filter in place the empty-bar tile is gone.
       await expect(page.locator('#btnConfigureFilterBar')).toHaveCount(0);
+
+      // + a slicer that would list every single day says where a period is picked, and opens the dialog there.
+      await addSlicer(page, 'dash_demo.orders', 'order_ts');
+      await page.locator('#btnSlicerUseFilterBar').click();
+      await expect(page.locator('#dlgFilterBarConfig')).toBeVisible();
+      await page.locator('#btnDoneFilters').click();
     });
   });
 
@@ -3941,6 +3959,30 @@ test('(canvas mechanics) M52 Sankey colour palette', async () => {
     await expect.poll(() => g4SankeyColour(page, id), { timeout: 15_000 }).toBe('#509ee3');
     const stored = await eStoredWidgets(page, canvasId, (w) => w[0]?.type === 'sankey' && w[0]?.displayConfig?.palette === undefined);
     expect(stored[0].displayConfig.palette, 'the colours of the dashboard, nothing of its own').toBeUndefined();
+
+    // + each name carries its number, and is on its own once the numbers are switched off.
+    const web = pCount((o) => o.channel === 'web');
+    const flow = page.locator(`[id="widgetSankey-${id}"] svg`);
+    await expect(flow).toContainText(`Web${web.toLocaleString('en-US')}`);
+    await (await reach(page, '#chkSankeyLabels')).uncheck();
+    await expect(flow).not.toContainText(web.toLocaleString('en-US'));
+    await expect(flow).toContainText('Web');
+
+    // − a click on a name filters nothing until the author wants it to; + then it filters what stands beside it, as a slicer does.
+    const kpi = await eNewVisualWidget(page, 'orders');
+    await addAggregation(page, 0, 'COUNT', 'order_id');
+    await waitForAnswer(page);
+    await switchToWidget(page, 'value');
+    await g4ScalarIs(page, kpi, pOrders.length, 'every order');
+    const first = flow.locator('rect').first();
+    await selectWidget(page, id);
+    await first.click();
+    await expect(page.locator('#selectionBar')).toHaveCount(0);
+    await openDisplayTab(page);
+    await (await reach(page, '#chkSankeyClicksFilter')).check();
+    await first.click();
+    await expect(page.locator('[id="btnRemoveSelection-status-completed"]')).toBeVisible({ timeout: 15_000 });
+    await g4ScalarIs(page, kpi, pCount((o) => o.status === 'completed'), 'the completed orders, the name that was clicked');
   });
 });
 
@@ -4856,6 +4898,15 @@ async function m64Series(chart: Locator): Promise<{ first: string; types: string
   });
 }
 
+/** What is written along the right axis of a chart. */
+async function m64RightTitle(chart: Locator): Promise<string> {
+  return chart.evaluate((el) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const title = (((el.getRootNode() as ShadowRoot).host ?? el) as any).getChartInstance?.()?.options?.scales?.y1?.title;
+    return title?.display ? String(title.text) : '';
+  });
+}
+
 test('(canvas mechanics) M64 A combo chart names its series, draws each as bars or a line, and puts one on a right axis', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M64 Combo series', async (canvasId) => {
@@ -4902,6 +4953,14 @@ test('(canvas mechanics) M64 A combo chart names its series, draws each as bars 
       .poll(async () => m64Series(inCanvas), { timeout: 20_000, intervals: [500] })
       .toEqual(set);
 
+    // + the axis on the right is named by hand; the one on the left has no name of its own.
+    const rightTitle = await reach(page, '#inputChartRightTitle');
+    await rightTitle.fill('Number of orders');
+    await rightTitle.press('Enter');
+    await expect
+      .poll(async () => m64RightTitle(inCanvas), { message: 'the name stands along the right axis', timeout: 20_000, intervals: [500] })
+      .toBe('Number of orders');
+
     // + Published, the chart draws the same series the same way.
     const published = await publishDashboard(page);
     const dashboard = await openPublished(page, published.reportId);
@@ -4909,6 +4968,7 @@ test('(canvas mechanics) M64 A combo chart names its series, draws each as bars 
       .poll(async () => m64Series(dashboard.locator('[id^="widgetChart-"]')),
             { message: 'the published chart draws the series as set', timeout: 60_000, intervals: [1_000] })
       .toEqual(set);
+    expect(await m64RightTitle(dashboard.locator('[id^="widgetChart-"]')), 'and names its right axis').toBe('Number of orders');
   });
 });
 
@@ -5598,12 +5658,10 @@ test('(canvas mechanics) M76 A date range: one control, two dates, presets from 
       await expect(bar.locator(`label[for="${to}"]`), 'and not drawn again on its own').toHaveCount(0);
       await expect(bar.locator(`#${from}_preset`), 'the defaults are days of the author\'s own').toHaveValue('');
 
-      // + a count of orders in the period: one pick fills both ends.
+      // + a count of orders in the period: a new widget on the orders follows both its days.
       const kpi = await eNewVisualWidget(page, 'orders');
-      await addVisualFilter(page, 0, 'order_ts', 'between');
-      await bindVisualFilterToParam(page, 0, from);
       await expect(page.locator('#inputFilterValue-0-against')).toHaveText('Period');
-      await expect(page.locator('#inputFilterValueTo-0-against'), 'its last day came along').toHaveText('Period (to)');
+      await expect(page.locator('#inputFilterValueTo-0-against'), 'and its last day').toHaveText('Period (to)');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await waitForAnswer(page);
       await switchToWidget(page, 'value');
@@ -5681,10 +5739,12 @@ test('(canvas mechanics) M77 Cascading filters: a city list that follows the cou
       await expect(page.locator('#paramOptionsUses-city')).toContainText('Asked again when Country changes');
       await closeFilters(page);
 
-      // + a count of the cities the city filter keeps: one, Berlin.
+      // + a count of the cities the filters keep: one, Berlin. It follows the country by itself; the list of the cities is a SELECT of our own,
+      //   made from no column, and is pointed to by hand.
       const kpi = await eNewVisualWidget(page, 'geo_cities');
-      await addVisualFilter(page, 0, 'city', 'equals');
-      await bindVisualFilterToParam(page, 0, 'city');
+      await expect(page.locator('#inputFilterValue-0-against')).toHaveText('Country');
+      await addVisualFilter(page, 1, 'city', 'equals');
+      await bindVisualFilterToParam(page, 1, 'city');
       await addAggregation(page, 0, 'COUNT', 'city_id');
       await waitForAnswer(page);
       await switchToWidget(page, 'value');
@@ -5693,7 +5753,7 @@ test('(canvas mechanics) M77 Cascading filters: a city list that follows the cou
       // + another country: the list is France's, and Berlin, no longer offered, is no filter any more.
       await bar.locator('#country').selectOption('FR');
       await expect.poll(async () => m77Offered(bar, 'city'), { timeout: 20_000 }).toEqual(citiesOf('FR'));
-      await g4ScalarIs(page, kpi, cities.length, 'no city picked: every city');
+      await g4ScalarIs(page, kpi, citiesOf('FR').length, 'no city picked: every city of France');
       await bar.locator('#city').selectOption('Lyon');
       await g4ScalarIs(page, kpi, 1, 'Lyon');
 
@@ -5738,8 +5798,6 @@ test('(canvas mechanics) M78 A long select can be searched; Apply and Reset on t
       await bar.locator('#city').selectOption('Lyon');
 
       const kpi = await eNewVisualWidget(page, 'geo_cities');
-      await addVisualFilter(page, 0, 'city', 'equals');
-      await bindVisualFilterToParam(page, 0, 'city');
       await addAggregation(page, 0, 'COUNT', 'city_id');
       await waitForAnswer(page);
       await switchToWidget(page, 'value');
@@ -6174,6 +6232,14 @@ test('(canvas mechanics) M84 A title and a subtitle over a widget, in the Canvas
       await expect(page.locator(`[id="widgetSubtitle-${chart}"]`), 'shown as typed, never as markup')
         .toHaveText('Every order, <b>as placed</b>');
       await expect(page.locator(`[id="widgetTitle-${kpi}"]`), 'a KPI with no title is called after its column').toHaveText('Order count');
+      // + where the number speaks for itself, that name is switched off, and on again.
+      await selectWidget(page, kpi);
+      await openDisplayTab(page);
+      const named = await reach(page, '#chkWidgetTitle');
+      await named.uncheck();
+      await expect(page.locator(`[id="widgetTitle-${kpi}"]`), 'the number alone').toHaveCount(0);
+      await named.check();
+      await expect(page.locator(`[id="widgetTitle-${kpi}"]`)).toHaveText('Order count');
 
       // + the published tiles say the same.
       let ids: Record<string, string[]> = {};
@@ -6405,6 +6471,30 @@ test('(canvas mechanics) M88 Tables: a line of totals, search, dragged columns, 
       await setTabulatorOptions(page, { totals: true });
       await expect.poll(async () => tTotal(page.locator(`[id="widgetViz-${table}"]`), 'order_id_count'),
         { message: 'the Canvas totals row', timeout: 30_000, intervals: [1_000] }).toBe(String(pOrders.length));
+      // + the line at the end averages the counts instead, or leaves this column out. The column is as wide as it is told to be.
+      await openColumnSettings(page, table, 'order_id_count');
+      const total = (kind: 'sum' | 'avg' | 'none') => page.locator(`#btnColumnTotal-${kind}`).click();
+      const atTheEnd = async () => tTotal(canvasTable, 'order_id_count').catch(() => '');
+      await total('avg');
+      await expect.poll(atTheEnd, { message: 'the average of the counts', timeout: 15_000 }).toBe(String(pOrders.length / pChannels.length));
+      await total('none');
+      await expect.poll(atTheEnd, { message: 'nothing under this column', timeout: 15_000 }).toBe('');
+      await total('sum');
+      await expect.poll(atTheEnd, { message: 'their sum again', timeout: 15_000 }).toBe(String(pOrders.length));
+      const width = await reach(page, '#inputColumnWidth');
+      const drawnWide = async () => canvasTable.locator('.tabulator-col[tabulator-field="order_id_count"]').evaluate((col) => (col as HTMLElement).offsetWidth);
+      await width.fill('300');
+      await width.press('Enter');
+      await expect.poll(drawnWide, { message: 'as wide as typed', timeout: 15_000 }).toBe(300);
+      // − a column nobody could read is refused, and said so; an empty box gives the width back to the table.
+      await width.fill('5');
+      await width.press('Enter');
+      await expect(page.locator('#inputColumnWidth-problem')).toContainText('40 is the least');
+      expect(await drawnWide(), 'the last good width stays').toBe(300);
+      await width.fill('');
+      await width.press('Enter');
+      await expect.poll(drawnWide, { message: 'the table decides again', timeout: 15_000 }).not.toBe(300);
+      await closeColumnSettings(page);
 
       // + a search box over each column narrows the rows.
       await setTabulatorOptions(page, { search: true });
@@ -6881,6 +6971,23 @@ test('(canvas mechanics) M95 Duplicate a widget; duplicate, rename and search ca
         (els) => els.map((el) => el.id.slice('btnDemoCanvas-'.length)))).sort(),
         { message: 'one version of each shipped demo is offered', timeout: 10_000 }).toEqual(oneEach);
       await expect(page.locator('#dlgNewFromDemo'), 'no "(low-code)" in the names').not.toContainText('(low-code)');
+      // + it is searched by name; nothing found says so. Both ways out leave everything as it was.
+      await page.locator('#inputSearchDemos').fill('inventory');
+      await expect(page.locator('[id^="btnDemoCanvas-"]')).toHaveCount(1);
+      await expect(page.locator('#btnDemoCanvas-g-dd-inventory-low-code')).toBeVisible();
+      await page.locator('#inputSearchDemos').fill('no such demo');
+      await expect(page.locator('#dlgNewFromDemo')).toContainText('No demo matches.');
+      await page.locator('#btnCloseNewFromDemo').click();
+      await expect(page.locator('#dlgNewFromDemo'), 'Cancel closes it').toHaveCount(0);
+      const openDemos = async () => {
+        await page.locator('#btnNewCanvasMore').click();
+        await page.locator('#btnNewFromDemo').click();
+        await expect(page.locator('#dlgNewFromDemo')).toBeVisible();
+      };
+      await openDemos();
+      await page.locator('#overlayNewFromDemo').click({ position: { x: 10, y: 400 } });
+      await expect(page.locator('#dlgNewFromDemo'), 'and so does a click beside it').toHaveCount(0);
+      await openDemos();
       await page.locator('#btnDemoCanvas-g-dd-fulfillment-low-code').click();
       await page.waitForURL(/\/explore-data\/canvas-/, { timeout: 30_000 });
       const fromDemo = page.url().split('/explore-data/')[1].split(/[?#]/)[0];
@@ -7240,10 +7347,11 @@ test('(canvas mechanics) M100 A date range chosen in the filter form, and its hi
       await expect(bar.locator('#order_date_to')).toHaveValue('2026-09-30');
       await expect(bar.locator('#order_date_from_preset'), 'the defaults are days of the author\'s own').toHaveValue('');
 
-      // + a count of orders between the two days, both ends bound.
+      // + a count of orders between the two days. The period is made from no column, so its condition is added by hand: one pick fills both ends.
       const kpi = await eNewVisualWidget(page, 'orders');
       await addVisualFilter(page, 0, 'order_ts', 'between');
       await bindVisualFilterToParam(page, 0, from);
+      await expect(page.locator('#inputFilterValueTo-0-against'), 'its last day came along').toHaveText('Order date (to)');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await waitForAnswer(page);
       await switchToWidget(page, 'value');
@@ -7715,6 +7823,19 @@ async function mColouredRegions(map: Locator): Promise<Record<string, number> | 
   });
 }
 
+/** The colours the regions with a number are drawn in, each once and whatever its strength. */
+async function mFills(map: Locator): Promise<string[]> {
+  return map.evaluate((el) => {
+    const fills = new Set<string>();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ((el.closest('rb-map') ?? el) as any).getMapInstance?.()?.eachLayer((layer: any) => {
+      const said = String(layer.getTooltip?.()?.getContent?.()?.textContent ?? '');
+      if (layer.feature && /:\s*[\d.,]+$/.test(said)) fills.add(String(layer.options?.fillColor).replace(/, [\d.]+\)$/, ')'));
+    });
+    return [...fills];
+  });
+}
+
 test('(canvas mechanics) M105 A map of US states', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   let reportId: string | undefined;
@@ -7770,6 +7891,17 @@ test('(canvas mechanics) M105 A map of US states', async () => {
       await setMapConfig(page, { region: 'us_states' });
       await expect.poll(() => eMapShapes(page, mapId), { timeout: 60_000, intervals: [1_000] }).toBe(US_SHAPES);
 
+      // + its colours, from another set, and what they stand for: the fewest and the most orders of a state, until that is switched off.
+      const legend = page.locator(`[id="widgetMapLegend-${mapId}"]`);
+      const counts = Object.values(STATES);
+      for (const n of [Math.min(...counts), Math.max(...counts)]) await expect(legend).toContainText(String(n));
+      await openDisplayTab(page);
+      await page.locator('#btnMapPalette-warm').click();
+      await expect.poll(() => mFills(page.locator(`[id="widgetViz-${mapId}"]`)), { message: 'every state in red', timeout: 30_000 })
+        .toEqual(['rgba(214, 39, 40)']);
+      await (await reach(page, '#chkMapLegend')).uncheck();
+      await expect(legend).toHaveCount(0);
+
       // The region, the location and the metric, as the canvas stores them.
       const stored = await eStoredWidgets(page, canvasId,
         (w) => w[0]?.type === 'map' && w[0]?.displayConfig?.region === 'us_states' && w[0]?.displayConfig?.field === 'orders');
@@ -7788,6 +7920,8 @@ test('(canvas mechanics) M105 A map of US states', async () => {
       await expect.poll(() => coloured(pubMap),
         { message: 'published, the states coloured with their orders', timeout: 60_000, intervals: [1_000] })
         .toBe(canonical(STATES));
+      expect(await mFills(pubMap), 'in the same colour').toEqual(['rgba(214, 39, 40)']);
+      await expect(page.locator(`[id="widgetMapLegend-${maps[0]}"]`), 'and without a legend').toHaveCount(0);
     });
   } finally {
     if (reportId) await deleteReportAsAdmin(reportId);
@@ -8448,7 +8582,8 @@ test('(canvas mechanics) M112 What is said once for the dashboard, a widget with
         await expect(page.locator('#selectDashboardCurrency')).toHaveValue('EUR');
         await expect(page.locator('#inputDashboardDecimals')).toHaveValue('0');
         await expect(page.locator('#selectDashboardLocale')).toHaveValue('de-DE');
-        await page.locator('#btnCloseDashboardSettings').click();
+        await page.locator('#overlayDashboardSettings').click({ position: { x: 20, y: 600 } });
+        await expect(page.locator('#dashboardSettings'), 'a click beside it closes it').toHaveCount(0);
       } finally {
         await deleteCanvasViaUI(page, nextId);
       }
@@ -8456,6 +8591,529 @@ test('(canvas mechanics) M112 What is said once for the dashboard, a widget with
   } finally {
     if (reportId) await deleteReportAsAdmin(reportId);
   }
+});
+
+// A filter names a column. A widget made after it asks for what the filter picks, wherever that column is in its table.
+test('(canvas mechanics) M113 A new widget follows the filters that are there already', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  let reportId: string | undefined;
+  try {
+    await withFreshCanvas(page, 'E2E mech M113 Filters first', async (canvasId) => {
+      const inChannel = (channel: string) => pCount((o) => o.channel === channel);
+      await addDashboardFilters(page, [{ ...B_CHANNEL_FILTER, startsWith: 'web' }, { label: 'Country', column: 'dash_demo.geo_cities.country_code' }]);
+
+      // + the orders follow both without a word: the channel is their own, and a country code means the same in every table.
+      const kpi = await eNewVisualWidget(page, 'orders');
+      await expect(page.locator('#selectFilterCol-0')).toHaveValue('channel');
+      await expect(page.locator('#inputFilterValue-0-against')).toHaveText('Channel');
+      await expect(page.locator('#selectFilterCol-1')).toHaveValue('country_code');
+      await expect(page.locator('#inputFilterValue-1-against')).toHaveText('Country');
+      await addAggregation(page, 0, 'COUNT', 'order_id');
+      await waitForAnswer(page);
+      await switchToWidget(page, 'value');
+      await g4ScalarIs(page, kpi, inChannel('web'), 'the web orders, of every country');
+
+      // − what the author takes away stays away: the second number counts every channel.
+      const all = await eNewVisualWidget(page, 'orders');
+      await page.locator('#btnRemoveFilter-0').click();
+      await expect(page.locator('#selectFilterCol-0')).toHaveValue('country_code');
+      await addAggregation(page, 0, 'COUNT', 'order_id');
+      await waitForAnswer(page);
+      await switchToWidget(page, 'value');
+      await g4ScalarIs(page, all, pOrders.length, 'the orders of every channel');
+
+      // − a table with neither column has nothing to follow.
+      const products = await eNewVisualWidget(page, 'products');
+      await expect(page.locator('[id^="selectFilterCol-"]')).toHaveCount(0);
+      // + one Undo takes the new widget away with all it came with, and Redo brings it back.
+      await page.locator('#btnCanvasUndo').click();
+      await expect(page.locator(`[id="widget-${products}"]`)).toHaveCount(0);
+      await page.locator('#btnCanvasRedo').click();
+      await expect(page.locator(`[id="widget-${products}"]`)).toHaveCount(1);
+
+      // + published, the reader picks another channel, and only the number that listens to it changes.
+      let ids: string[] = [];
+      await expect.poll(async () => (ids = (await getCanvasComponentIds(page, canvasId)).value ?? []).length,
+        { message: 'the saved canvas names both numbers', timeout: 30_000, intervals: [1_000] }).toBe(2);
+      const published = await publishDashboard(page);
+      reportId = published.reportId;
+      const dashboard = await openPublished(page, reportId);
+      await pPublishedNumberIs(page, ids[0], inChannel('web'), 'the page starts with the web');
+      await dashboard.locator('#channel').selectOption('marketplace');
+      await reloadDashboard(dashboard);
+      await pPublishedNumberIs(page, ids[0], inChannel('marketplace'), 'the orders of the marketplace');
+      await pPublishedNumberIs(page, ids[1], pOrders.length, 'every order, as before');
+    });
+  } finally {
+    if (reportId) await deleteReportAsAdmin(reportId);
+  }
+});
+
+test('(canvas mechanics) M114 Numbers land beside each other, everything else below; what was moved by hand stays there', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M114 Where widgets land', async () => {
+    const numbers: string[] = [];
+    const places = async () => Promise.all(numbers.map(async (id) => placeOf(page, id)));
+    for (const amount of ['total_amount', 'tax_amount', 'shipping_fee', 'subtotal', 'discount_amount']) {
+      numbers.push(await eNewVisualWidget(page, 'orders'));
+      await addAggregation(page, 0, 'SUM', amount);
+      await waitForAnswer(page);
+      await switchToWidget(page, 'value');
+    }
+    // + four numbers make a row, the fifth begins the next one.
+    const row = [0, 3, 6, 9].map((x) => ({ x, y: 0, w: 3, h: 2 }));
+    await expect.poll(places, { timeout: 15_000 }).toEqual([...row, { x: 0, y: 2, w: 3, h: 2 }]);
+
+    // + drawn as a table it takes the whole width, below the numbers.
+    await switchToWidget(page, 'tabulator');
+    await expect.poll(places, { timeout: 15_000 }).toEqual([...row, { x: 0, y: 2, w: 12, h: 4 }]);
+    await switchToWidget(page, 'value');
+    await expect.poll(places, { timeout: 15_000 }).toEqual([...row, { x: 0, y: 2, w: 3, h: 2 }]);
+
+    // − put under the second number by hand, it stays there whatever it is drawn as.
+    await placeWidget(page, { x: 3, y: 2, w: 3, h: 2 });
+    await switchToWidget(page, 'detail');
+    await expect.poll(async () => { const { x, y } = await placeOf(page, numbers[4]); return { x, y }; }, { timeout: 15_000 }).toEqual({ x: 3, y: 2 });
+  });
+});
+
+test('(canvas mechanics) M115 How many percent of the rows: returned, delivered late, and of none at all', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M115 Percentage of rows', async () => {
+    const share = (ok: (o: Record<string, string>) => boolean, of: Array<Record<string, string>> = pOrders) => (100 * of.filter(ok).length) / of.length;
+    const isReturned = (o: Record<string, string>) => o.status === 'returned';
+    const isLate = (o: Record<string, string>) => o.delivered_ts !== '' && o.delivered_ts.slice(0, 10) > o.promised_date.slice(0, 10);
+
+    // + of all the orders, how many percent came back. The tile says so itself.
+    const id = await eNewVisualWidget(page, 'orders');
+    await addPercentageOfRows(page, 0, 'status', 'equals', 'returned');
+    await waitForAnswer(page);
+    await switchToWidget(page, 'value');
+    const returned = `${share(isReturned).toFixed(2)}%`;
+    await expect(cViz(page, id)).toHaveText(returned, { timeout: 30_000 });
+    await expect(page.locator(`[id="widgetTitle-${id}"]`)).toHaveText('% returned');
+
+    // − of no orders at all there is no percentage, and nobody reads 0% there.
+    await openDataTab(page);
+    await addVisualFilter(page, 0, 'carrier', 'contains', 'no such carrier');
+    await expect(cViz(page, id)).toHaveText('—', { timeout: 30_000 });
+    await page.locator('#btnRemoveFilter-0').click();
+    await expect(cViz(page, id)).toHaveText(returned, { timeout: 30_000 });
+
+    // + a second one compares two columns: delivered after the day that was promised. Both per channel, in a table.
+    await addPercentageOfRows(page, 1, 'delivered_ts', 'greater_than', { column: 'promised_date' });
+    await addGroupBy(page, 'channel');
+    await waitForAnswer(page);
+    await switchToWidget(page, 'tabulator');
+    const rows = await pWaitRows(page, id, (r) => r.length === pChannels.length && 'pct_of_rows_delivered_ts_after_promised_date' in r[0], 'a row per channel');
+    for (const row of rows) {
+      const ofChannel = pOrders.filter((o) => o.channel === row.channel);
+      expect(Number(row.pct_of_rows_returned), `${row.channel}, returned`).toBeCloseTo(share(isReturned, ofChannel), 2);
+      expect(Number(row.pct_of_rows_delivered_ts_after_promised_date), `${row.channel}, late`).toBeCloseTo(share(isLate, ofChannel), 2);
+    }
+
+    // + a look at its SQL, and the clicks are what they were.
+    expect(await glanceAtFinetune(page)).toContain('THEN 100 ELSE 0 END');
+    await expect(page.locator('#selectAggFunc-0')).toHaveValue('PERCENT');
+    await expect(page.locator('#inputAggWhereValue-1-against')).toHaveText('promised_date');
+  });
+});
+
+test('(canvas mechanics) M116 A goal and the end of a scale that come with the data, units, and a rise that is bad news', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  let reportId: string | undefined;
+  try {
+    await withFreshCanvas(page, 'E2E mech M116 Goal from the data', async (canvasId) => {
+      const written = (n: number) => n.toLocaleString('en-US');
+      const [all, completed] = [pOrders.length, pCount((o) => o.status === 'completed')];
+
+      // The completed orders and all of them, in one answer.
+      const progress = await eNewVisualWidget(page, 'orders');
+      await addAggregation(page, 0, 'COUNT', 'order_id');
+      await aggregateOnlyWhere(page, 0, 'status', 'equals', 'completed');
+      await addAggregation(page, 1, 'COUNT', 'order_id');
+      await waitForAnswer(page);
+      await switchToWidget(page, 'progress');
+      await setWidgetTitle(page, 'Completed orders');
+      // − nobody guesses what 100% is: the widget asks.
+      await expect(page.locator(`[id="widgetNeeds-${progress}"]`)).toContainText('How much is 100%?');
+      // + the other number of the answer is the goal, and there is no goal to type any more. The unit is on both.
+      await page.locator('#selectProgressGoalField').selectOption('order_id_count');
+      await expect(page.locator('#inputProgressGoal')).toHaveCount(0);
+      await (await reach(page, '#inputProgressSuffix')).fill(' orders');
+      await page.locator('#inputProgressPrefix').fill('~');
+      const reached = [`~${written(completed)} orders`, `of ~${written(all)} orders`, `${Math.round((100 * completed) / all)}%`];
+      for (const words of reached) await expect(cViz(page, progress)).toContainText(words, { timeout: 15_000 });
+
+      // + the same as a gauge: its scale ends at a round number, until the other column says where. The units came along.
+      const gauge = await duplicateWidget(page, 'Completed orders');
+      await switchToWidget(page, 'gauge');
+      await openDisplayTab(page);
+      await expect(cViz(page, gauge)).toContainText('50K', { timeout: 15_000 });
+      await page.locator('#selectGaugeMaxField').selectOption('order_id_count');
+      await expect(page.locator('#inputGaugeMax')).toHaveCount(0);
+      await expect(cViz(page, gauge)).toContainText(`${all / 1000}K`, { timeout: 15_000 });
+      await expect(await reach(page, '#inputGaugePrefix')).toHaveValue('~');
+      await page.locator('#inputGaugePrefix').fill('');
+      await page.locator('#inputGaugeSuffix').fill(' done');
+      await expect(cViz(page, gauge)).toContainText(`${written(completed)} done`, { timeout: 15_000 });
+      await expect(cViz(page, gauge)).not.toContainText('~');
+
+      // + the tickets of a month against the month before: fewer of them is bad news, until the author says that more is worse.
+      const trend = await eNewVisualWidget(page, 'support_tickets');
+      await addAggregation(page, 0, 'COUNT', 'ticket_id');
+      await addGroupBy(page, 'opened_ts');
+      await setTimeBucket(page, 'opened_ts', 'month');
+      await waitForAnswer(page);
+      await switchToWidget(page, 'trend');
+      const perMonth: Record<string, number> = {};
+      for (const { opened_ts } of frozenRows('support_tickets')) perMonth[opened_ts.slice(0, 7)] = (perMonth[opened_ts.slice(0, 7)] ?? 0) + 1;
+      const [before, last] = Object.keys(perMonth).sort().slice(-2).map((month) => perMonth[month]);
+      const [isGood, isBad] = last < before ? ['rgb(220, 38, 38)', 'rgb(22, 163, 74)'] : ['rgb(22, 163, 74)', 'rgb(220, 38, 38)'];
+      const news = cViz(page, trend).getByText(/^[▲▼] /);
+      await expect(news).toHaveAttribute('style', new RegExp(isGood.replace(/[()]/g, '\\$&')), { timeout: 15_000 });
+      await setTrendConfig(page, { higherIsWorse: true });
+      await expect(news, 'the same change, the other colour').toHaveAttribute('style', new RegExp(isBad.replace(/[()]/g, '\\$&')), { timeout: 15_000 });
+      await page.locator('#inputTrendPrefix').fill('+');
+      await page.locator('#inputTrendSuffix').fill(' tickets');
+      await expect(cViz(page, trend)).toContainText(`+${written(last)} tickets`, { timeout: 15_000 });
+
+      // + published, all three read the same.
+      let ids: Record<string, string[]> = {};
+      await expect.poll(async () => {
+        ids = await getCanvasComponentIds(page, canvasId);
+        return ['progress', 'gauge', 'trend'].every((type) => (ids[type] ?? []).length === 1);
+      }, { message: 'the saved canvas names the three', timeout: 30_000, intervals: [1_000] }).toBe(true);
+      const published = await publishDashboard(page);
+      reportId = published.reportId;
+      await openPublished(page, reportId);
+      for (const words of reached) await expect(page.locator(`[id="widgetProgress-${ids.progress[0]}"]`)).toContainText(words, { timeout: 60_000 });
+      await expect(page.locator(`[id="widgetGauge-${ids.gauge[0]}"]`)).toContainText(`${written(completed)} done`, { timeout: 60_000 });
+      await expect(page.locator(`[id="widgetTrend-${ids.trend[0]}"]`)).toContainText(`+${written(last)} tickets`, { timeout: 60_000 });
+    });
+  } finally {
+    if (reportId) await deleteReportAsAdmin(reportId);
+  }
+});
+
+/** The columns a table shows, from left to right. */
+const m117Heads = async (page: Page, id: string): Promise<string[]> =>
+  page.locator(`[id="widgetViz-${id}"] .tabulator-header .tabulator-col[tabulator-field]`).evaluateAll((cols) =>
+    cols.filter((col) => (col as HTMLElement).offsetWidth > 0).map((col) => col.getAttribute('tabulator-field') ?? ''));
+
+test('(canvas mechanics) M117 A wide table: hide all, find a few, put them in order; all columns again', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M117 Wide table', async () => {
+    // Every order with its customer: a query that brings more columns than anybody reads.
+    await addWidgetFromQuery(page);
+    const wide = await getLastWidgetId(page);
+    await runSqlQuery(page, 'SELECT o.*, c.name, c.segment, c.signup_date, c.credit_limit\nFROM dash_demo.orders o\n'
+      + 'JOIN dash_demo.customers c ON c.customer_id = o.customer_id\nORDER BY o.order_id LIMIT 40');
+    await openDisplayTab(page);
+    await expect.poll(async () => m117Heads(page, wide), { timeout: 30_000 }).toContain('credit_limit');
+    const every = await m117Heads(page, wide);
+
+    // + Hide all leaves one, the find box brings the wanted ones in sight, and their eyes put them back.
+    await page.locator('#btnHideAllColumns').click();
+    await expect.poll(async () => m117Heads(page, wide), { message: 'a table is never without a column', timeout: 15_000 }).toEqual(['order_id']);
+    const find = page.locator('#inputFindColumn');
+    await find.fill('amount');
+    await expect(page.locator('#columnList [id^="btnToggleColumn-"]')).toHaveCount(every.filter((c) => c.includes('amount')).length);
+    await page.locator('#btnToggleColumn-total_amount').click();
+    await find.fill('segment');
+    await page.locator('#btnToggleColumn-segment').click();
+    await find.fill('');
+    await expect.poll(async () => m117Heads(page, wide), { timeout: 15_000 }).toEqual(['order_id', 'total_amount', 'segment']);
+    // − Show all is one click too.
+    await page.locator('#btnShowAllColumns').click();
+    await expect.poll(async () => m117Heads(page, wide), { timeout: 15_000 }).toEqual(every);
+
+    // + a table asked for three columns: the last is taken by its grip and put first.
+    const few = await eNewVisualWidget(page, 'orders');
+    await showColumns(page, ['order_id', 'channel', 'total_amount']);
+    await waitForAnswer(page);
+    await openDisplayTab(page);
+    await expect.poll(async () => m117Heads(page, few), { timeout: 15_000 }).toEqual(['order_id', 'channel', 'total_amount']);
+    const from = (await page.locator('#dragColumn-total_amount').boundingBox())!;
+    const to = (await page.locator('#dragColumn-order_id').boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + 2, { steps: 15 });
+    await page.mouse.up();
+    await expect.poll(async () => m117Heads(page, few), { timeout: 15_000 }).toEqual(['total_amount', 'order_id', 'channel']);
+
+    // + and "All" on the Data tab asks for the whole table again.
+    await openDataTab(page);
+    await page.locator('#btnAllColumns').click();
+    await waitForAnswer(page);
+    await expect.poll(async () => (await m117Heads(page, few)).length, { timeout: 30_000 }).toBe(Object.keys(pOrders[0]).length);
+  });
+});
+
+test('(canvas mechanics) M118 A column that is not in the database any more: the tile says which, and goes on without it', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M118 Column gone', async (canvasId) => {
+    const id = await eNewVisualWidget(page, 'orders');
+    await addAggregation(page, 0, 'COUNT', 'order_id');
+    await addGroupBy(page, 'channel');
+    await addGroupBy(page, 'carrier');
+    await waitForAnswer(page);
+    await switchToWidget(page, 'tabulator');
+    await pWaitRows(page, id, (r) => r.length > pChannels.length && 'carrier' in r[0], 'a row per channel and carrier');
+    await eStoredWidgets(page, canvasId, (w) => w[0]?.type === 'tabulator' && JSON.stringify(w[0].dataSource).includes('carrier'));
+
+    // From here on the database is one whose orders have no carrier: neither its tables nor its queries know the column.
+    const SCHEMA = /\/connections\/[^/]+\/schema$/;
+    const ASK = /\/queries\/run-sql$/;
+    const [answer] = await Promise.all([page.waitForResponse(SCHEMA), page.reload()]);
+    const schema = await answer.json();
+    const orders = schema.tables.find((t: { tableName: string; schemaName?: string }) => t.tableName === 'orders' && t.schemaName === 'dash_demo');
+    orders.columns = orders.columns.filter((c: { columnName: string }) => c.columnName !== 'carrier');
+    await page.route(SCHEMA, (route) => route.fulfill({ json: schema }));
+    await page.route(ASK, (route) => (/carrier/.test(route.request().postData() ?? '')
+      ? route.fulfill({ status: 400, json: { error: 'QUERY_FAILED', message: 'Binder Error: Referenced column "carrier" not found in FROM clause!' } })
+      : route.fallback()));
+    try {
+      await page.reload();
+      const says = page.locator(`[id="widgetError-${id}"]`);
+      const perChannel = async (message: string) => pWaitRows(page, id, (r) => r.length === pChannels.length && !('carrier' in r[0]), message);
+
+      // + the tile names the column. From there to its question, which says it again and takes it out.
+      await expect(says).toContainText('has no column “carrier” any more', { timeout: 60_000 });
+      await page.locator(`[id="btnOpenQuestion-${id}"]`).click();
+      await expect(page.locator('#columnsAreGone')).toContainText('carrier');
+      await page.locator('#btnTakeOut').click();
+      await perChannel('a row per channel');
+      await expect(says).toHaveCount(0);
+      await expect(page.locator('#btnRemoveGroupBy-carrier')).toHaveCount(0);
+
+      // − it was the author's question: Undo brings it back, and with it what is wrong. + The tile takes it out by itself, too.
+      await page.locator('#btnCanvasUndo').click();
+      await expect(says).toContainText('carrier', { timeout: 30_000 });
+      await page.locator(`[id="btnTakeOut-${id}"]`).click();
+      await perChannel('a row per channel, again');
+      await expect(says).toHaveCount(0);
+    } finally {
+      await page.unroute(SCHEMA);
+      await page.unroute(ASK);
+    }
+  });
+});
+
+test('(canvas mechanics) M119 A server and a database that do not answer: said in words, and tried again with one click', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M119 Try again', async (canvasId) => {
+    const kpi = await eNewVisualWidget(page, 'orders');
+    await addAggregation(page, 0, 'COUNT', 'order_id');
+    await waitForAnswer(page);
+    await switchToWidget(page, 'value');
+    await g4ScalarIs(page, kpi, pOrders.length, 'every order');
+    await eStoredWidgets(page, canvasId, (w) => w[0]?.type === 'value');
+
+    const CANVAS = new RegExp(`/canvases/${canvasId}$`);
+    const ASK = /\/queries\/run-sql$/;
+    const isDown = (route: Route) => route.fulfill({ status: 503, json: { error: 'UNAVAILABLE', message: 'Connection refused' } });
+    await page.route(CANVAS, isDown);
+    await page.route(ASK, isDown);
+    try {
+      // − the canvas cannot be read: nobody is shown an empty one, where the first change would write over it.
+      await page.reload();
+      await expect(page.locator('#canvasUnread')).toContainText('did not answer', { timeout: 60_000 });
+      await expect(page.locator('#canvasGridArea')).toHaveCount(0);
+
+      // + one click and it is there. The database is still down, and the tile says so.
+      await page.unroute(CANVAS);
+      await page.locator('#btnOpenAgain').click();
+      await expect(page.locator(`[id="widgetError-${kpi}"]`)).toContainText('The database did not answer', { timeout: 60_000 });
+
+      // + and once it is back, one click on the tile is enough.
+      await page.unroute(ASK);
+      await page.locator(`[id="btnTryAgain-${kpi}"]`).click();
+      await g4ScalarIs(page, kpi, pOrders.length, 'every order again');
+      await expect(page.locator(`[id="widgetError-${kpi}"]`)).toHaveCount(0);
+    } finally {
+      await page.unroute(CANVAS);
+      await page.unroute(ASK);
+    }
+  });
+});
+
+test('(canvas mechanics) M120 A filter takes in the widget that was left out, moves to another column, starts with names typed by hand', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M120 One filter, many widgets', async (canvasId) => {
+    const customers = frozenRows('customers');
+    const add = async () => {
+      const id = await eNewVisualWidget(page, 'customers');
+      await addAggregation(page, 0, 'COUNT', 'customer_id');
+      await waitForAnswer(page);
+      await switchToWidget(page, 'value');
+      return id;
+    };
+    const first = await add();
+    const second = await add();
+    const uses = page.locator('#filterUses-segment');
+
+    // + a filter made from a column filters what is there already. One of the two is then let go by its author.
+    await addDashboardFilters(page, [{ label: 'Customers', column: 'dash_demo.customers.segment', pick: 'several' }]);
+    await selectWidget(page, first);
+    await openDataTab(page);
+    await page.locator('#btnRemoveFilter-0').click();
+    await waitForAnswer(page);
+    await openFilters(page);
+    await expect(uses).toContainText('It filters 1 of 2 widgets.');
+    // + the dialog offers to take it in again.
+    await page.locator('#btnFilterMore-segment').click();
+    await expect(uses).toContainText('It filters all 2 widgets.');
+
+    // + the filter is about another column from now on, and so are the conditions of both widgets, not only the list of its choices.
+    await page.locator('#btnParamColumn-segment').click();
+    await page.locator('#findColumn input').fill('customers name');
+    await page.locator('[id="itemColumn-dash_demo.customers.name"]').click();
+    await expect(page.locator('#btnParamColumn-segment')).toHaveText('dash_demo.customers.name');
+    // + too many names to tick: the first ones picked are typed, with a comma between them.
+    const [one, another] = [...new Set(customers.map((c) => c.name))].filter((name) => name && !name.includes(','));
+    const start = page.locator('#inputParamDefault-segment');
+    await start.selectOption('some');
+    await page.locator('#inputParamDefault-segment-choices').fill(`${one}, ${another}`);
+    await page.locator('#inputParamDefault-segment-choices').press('Enter');
+    // + and a number that is asked for can be held to whole ones.
+    await addFilter(page, { label: 'Days to pay', asks: 'number', startsWith: 30 });
+    await page.locator('#btnMoreFilterOptions').click();
+    await page.locator('#chkParamWhole-days_to_pay').click();
+    await closeFilters(page);
+
+    const named = customers.filter((c) => c.name === one || c.name === another).length;
+    await g4ScalarIs(page, first, named, 'the customers of these two names');
+    await g4ScalarIs(page, second, named, 'in the other widget too');
+    await selectWidget(page, second);
+    await openDataTab(page);
+    await expect(page.locator('#selectFilterCol-0')).toHaveValue('name');
+    await expect.poll(async () => (await m65Params(page, canvasId)).days_to_pay?.type, { timeout: 30_000 }).toBe('integer');
+  });
+});
+
+test('(canvas mechanics) M121 A note written with its buttons, in the Canvas and published', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  let reportId: string | undefined;
+  try {
+    await withFreshCanvas(page, 'E2E mech M121 A note', async () => {
+      const kpi = await eNewVisualWidget(page, 'orders');
+      await addAggregation(page, 0, 'COUNT', 'order_id');
+      await waitForAnswer(page);
+      await switchToWidget(page, 'value');
+      await g4ScalarIs(page, kpi, pOrders.length, 'something to publish');
+
+      // + nobody has to know the signs: a line is typed and made a heading, words are marked and made bold, two lines made a list.
+      await addUIElement(page, 'text');
+      const note = await getLastWidgetId(page);
+      const box = page.locator('#txtWidgetTextContent');
+      const button = (mark: string) => page.locator(`#btnText-${mark}`).click();
+      await box.click();
+      await page.keyboard.type('Sales this week');
+      await button('heading');
+      await page.keyboard.press('Control+End');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      await page.keyboard.type('Orders first');
+      await page.keyboard.press('Shift+Home');
+      await button('bold');
+      await page.keyboard.press('Control+End');
+      await page.keyboard.press('Enter');
+      await page.keyboard.type('web');
+      await page.keyboard.press('Enter');
+      await page.keyboard.type('shops');
+      await page.keyboard.press('Shift+ArrowUp');
+      await page.keyboard.press('Shift+Home');
+      await button('list');
+      await expect(box).toHaveValue('# Sales this week\n\n**Orders first**\n- web\n- shops');
+      // − the same button takes its sign away again.
+      await button('list');
+      await expect(box).toHaveValue('# Sales this week\n\n**Orders first**\nweb\nshops');
+      await button('list');
+      // + a link has its words, and waits for its address.
+      await page.keyboard.press('Control+End');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      await button('link');
+      await page.keyboard.type('https://example.com');
+      await expect(box).toHaveValue(/\[.+\]\(https:\/\/example\.com\)$/);
+
+      /** What a reader sees of the note: its heading, its bold words, its list and its link. */
+      const reads = async (at: Locator) => {
+        await expect.poll(async () => at.evaluate((el) => {
+          const text = (tag: string) => Array.from(el.querySelectorAll(tag)).map((e) => e.textContent?.trim() ?? '');
+          return { heading: text('h1'), bold: text('strong'), list: text('li'), link: el.querySelector('a')?.getAttribute('href') };
+        }), { timeout: 60_000, intervals: [1_000] }).toEqual({ heading: ['Sales this week'], bold: ['Orders first'], list: ['web', 'shops'], link: 'https://example.com' });
+      };
+      await reads(page.locator(`[id="widget-${note}"]`));
+
+      const published = await publishDashboard(page);
+      reportId = published.reportId;
+      await reads((await openPublished(page, reportId)).locator('[id^="widgetText-"]'));
+    });
+  } finally {
+    if (reportId) await deleteReportAsAdmin(reportId);
+  }
+});
+
+test('(canvas mechanics) M122 A widget in the hand: a new one is in sight, the others go back, and the canvas stands still', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  await withFreshCanvas(page, 'E2E mech M122 In the hand', async () => {
+    const tables: string[] = [];
+    for (const table of ['orders', 'customers', 'products']) tables.push(await eNewVisualWidget(page, table));
+    const [orders, , products] = tables;
+    const places = async () => Promise.all(tables.map(async (id) => placeOf(page, id)));
+    const area = page.locator('#canvasGridArea');
+    const scrolled = () => area.evaluate((e) => Math.round(e.scrollTop));
+    const scrollTo = async (end: 'top' | 'bottom') => {
+      await area.evaluate((e, to) => { e.scrollTop = to === 'top' ? 0 : e.scrollHeight; }, end);
+      await page.waitForTimeout(400);
+    };
+
+    // + the third table stands below what the window shows, and is scrolled to by itself.
+    await expect.poll(scrolled, { timeout: 15_000 }).toBeGreaterThan(0);
+    const [shown, tile] = [(await area.boundingBox())!, (await page.locator(`[id="widget-${products}"]`).boundingBox())!];
+    expect(tile.y + tile.height, 'all of it is in sight').toBeLessThanOrEqual(shown.y + shown.height + 1);
+    const stood = [0, 4, 8].map((y) => ({ x: 0, y, w: 12, h: 4 }));
+    expect(await places()).toEqual(stood);
+
+    // + the first one, carried over the second, pushes it up; − brought back before it is let go, everything stands where it stood.
+    await scrollTo('top');
+    const header = (await page.locator(`[id="widgetHeader-${orders}"]`).boundingBox())!;
+    const hand = { x: header.x + 50, y: header.y + header.height / 2 };
+    await page.mouse.move(hand.x, hand.y);
+    await page.mouse.down();
+    await page.mouse.move(hand.x, hand.y + 320, { steps: 15 });
+    await expect.poll(async () => (await places())[1].y, { message: 'the second one makes room', timeout: 5_000 }).toBe(0);
+    await page.mouse.move(hand.x, hand.y, { steps: 15 });
+    await page.waitForTimeout(300);
+    await page.mouse.up();
+    await expect.poll(places, { timeout: 5_000 }).toEqual(stood);
+
+    // + the last one made smaller: the canvas stays where it is under the hand, and is shorter once it is let go.
+    await scrollTo('bottom');
+    const before = await scrolled();
+    const grip = (await page.locator(`[id="widgetResizeGrip-${products}"]`).boundingBox())!;
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + grip.width / 2, grip.y - 180, { steps: 12 });
+    await page.waitForTimeout(400);
+    expect(await scrolled(), 'nothing slides away while it is held').toBe(before);
+    await page.mouse.up();
+    await expect.poll(async () => (await places())[2].h, { timeout: 5_000 }).toBeLessThan(4);
+
+    // − held at the lower edge the canvas goes on to its last row and no further.
+    await scrollTo('top');
+    const end = () => area.evaluate((e) => e.scrollHeight);
+    const long = await end();
+    await page.mouse.move(hand.x, hand.y);
+    await page.mouse.down();
+    await page.mouse.move(hand.x, shown.y + shown.height - 15, { steps: 12 });
+    await page.waitForTimeout(3_000);
+    expect(await end(), 'it does not grow without end').toBeLessThan(long + shown.height);
+    await page.mouse.up();
+    await expect.poll(async () => (await places())[0].y, { message: 'the table is below the others', timeout: 5_000 }).toBeGreaterThan(0);
+  });
 });
 
 });

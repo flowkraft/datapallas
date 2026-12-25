@@ -56,6 +56,11 @@ export const withCondition = (query: VisualQuery, name: string, isMany: boolean)
   filters: query.filters.map((f) => (paramNameOf(f.value) === name ? { ...f, operator: (isMany ? AS_MANY : AS_ONE)[f.operator] ?? f.operator } : f)),
 });
 
+/** The conditions on this filter once it is about another column: a question on a table that has the new one compares that. */
+export const withColumn = (query: VisualQuery, name: string, before: FilterColumn, now: FilterColumn): Partial<VisualQuery> =>
+  query.kind === "cube" || query.from || !query.table || !now.tables.includes(tableKey(refForQuery(query))) ? {}
+    : { filters: query.filters.map((f) => (f.column === before.column && paramNameOf(f.value) === name ? { ...f, column: now.column } : f)) };
+
 /** A column of this table, and the tables that say the same thing by the same name: an order's `customer_id` is a customer's. A plain `id`
  *  is each table's own, and so is any other column. */
 export function columnIn(table: string, column: string, schema: SchemaInfo | null | undefined): FilterColumn {

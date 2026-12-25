@@ -108,40 +108,41 @@ export async function addFilter(page: Page, filter: DashboardFilter): Promise<st
 
 /** What it starts with, by the control its kind has. */
 async function startWith(row: Locator, id: string, start: string | number | boolean | string[]): Promise<void> {
-  const box = `#inputParamDefault-${id}`;
+  const box = row.locator(`#inputParamDefault-${id}`);
   const kind = await row.locator(`#selectParamKind-${id}`).inputValue();
-  if (kind === 'yesno') return row.locator(box).setChecked(start === true);
+  if (kind === 'yesno') return box.setChecked(start === true);
   if (kind === 'list') {
-    if (!Array.isArray(start)) { await row.locator(box).selectOption(String(start)); return; }
-    await row.locator(box).selectOption('some');
+    if (!Array.isArray(start)) { await box.selectOption(String(start)); return; }
+    await box.selectOption('some');
     for (const value of start) await row.locator(`[id="inputParamDefault-${id}-${value}"]`).check();
     return;
   }
   if (kind === 'period') {
-    if (!Array.isArray(start)) { await row.locator(box).selectOption(String(start)); return; }
-    await row.locator(box).selectOption('own');
-    await row.locator(`${box}-from`).fill(start[0]);
-    await row.locator(`${box}-to`).fill(start[1]);
+    if (!Array.isArray(start)) { await box.selectOption(String(start)); return; }
+    await box.selectOption('own');
+    await row.locator(`#inputParamDefault-${id}-from`).fill(start[0]);
+    await row.locator(`#inputParamDefault-${id}-to`).fill(start[1]);
     return;
   }
-  if (kind === 'day') return startOnDay(row, box, String(start));
-  await row.locator(box).fill(String(start));
-  await row.locator(box).press('Tab');
+  if (kind === 'day') return startOnDay(row, id, String(start));
+  await box.fill(String(start));
+  await box.press('Tab');
 }
 
 /** A day of the list, one counted from today, or one of the calendar. */
-async function startOnDay(row: Locator, box: string, stored: string): Promise<void> {
+async function startOnDay(row: Locator, id: string, stored: string): Promise<void> {
+  const box = row.locator(`#inputParamDefault-${id}`);
   const day = readDay(stored);
   if (day.is === 'own') {
-    await row.locator(box).selectOption('own');
-    await row.locator(`${box}-day`).fill(day.day);
+    await box.selectOption('own');
+    await row.locator(`#inputParamDefault-${id}-day`).fill(day.day);
   } else if (day.is === 'ago') {
-    await row.locator(box).selectOption('ago');
-    await row.locator(`${box}-many`).fill(String(day.many));
-    await row.locator(`${box}-many`).press('Tab');
-    await row.locator(`${box}-unit`).selectOption(day.unit);
-    if (day.unit !== 'day') await row.locator(`${box}-at`).selectOption(day.at);
+    await box.selectOption('ago');
+    await row.locator(`#inputParamDefault-${id}-many`).fill(String(day.many));
+    await row.locator(`#inputParamDefault-${id}-many`).press('Tab');
+    await row.locator(`#inputParamDefault-${id}-unit`).selectOption(day.unit);
+    if (day.unit !== 'day') await row.locator(`#inputParamDefault-${id}-at`).selectOption(day.at);
   } else {
-    await row.locator(box).selectOption(stored);
+    await box.selectOption(stored);
   }
 }

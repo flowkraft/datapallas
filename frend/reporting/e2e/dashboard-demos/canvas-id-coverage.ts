@@ -1,31 +1,28 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 // canvas-id-coverage.ts
-// Every id of the Canvas and of a dashboard's reader, and the test that uses it (TODO 12b).
+// Every id of the Canvas and of a dashboard's reader, and the test that uses it.
 //
-// It reads the UI sources (the inventory TODO 5h made: `app/explore-data/**`,
-// `components/explore-data/**` and the reader controls of `frend/rb-webcomponents`) for every control
-// with an id, then reads the e2e code for who reaches each id, and writes
-// `.docs/plan-dashboard-patterns-and-stories/canvas-id-coverage.md`: one row per id.
+// It reads the UI sources (`app/explore-data/**`, `components/explore-data/**` and the reader controls of `frend/rb-webcomponents`) for
+// every control with an id, then the e2e code for who reaches each id, and writes one row per id.
 //
 // WHO USES AN ID
-//   - A test uses the ids in its own body, and every id of every helper function it calls, and so on
-//     down the call chain (a test that calls `setGaugeConfig` uses the ids `setGaugeConfig` clicks).
-//   - A recipe (DDnn) uses what `recipe-runner.ts` reaches for each of its steps: the runner's
-//     `case 'visualQuery':` branch counts for a recipe only if that recipe has a visualQuery step.
+//   - A test uses the ids in its own body, and every id of every helper function it calls, and so on down the call chain (a test that
+//     calls `setGaugeConfig` uses the ids `setGaugeConfig` clicks).
+//   - A recipe (DDnn) uses what `recipe-runner.ts` reaches for each of its steps: the runner's `case 'visualQuery':` branch counts for a
+//     recipe only if that recipe has a visualQuery step.
 //
 // IT FAILS (exit 1) WHEN
-//   1. an id in scope has no row (cannot happen from the scan itself; it happens when an id appears
-//      in the table's own file and not in the sources: the table is regenerated, never edited);
-//   2. a row names a test that does not use the id (the table is derived from the same call chain, so
-//      this is the check that the derivation and a second, direct grep of the test's file agree);
-//   3. the e2e code written by Phase C reaches a control by anything but its id (the third-party
-//      exceptions below aside, which are listed in the generated file, with where each is used);
-//   4. an id has no test at all: it needs an Mnn test in `canvas-mechanics.spec.ts`.
+//   1. a row names a test that does not use the id (the table is derived from the call chain, and this is the check that the derivation
+//      and a second, direct look at the test agree);
+//   2. the code of the Canvas tests reaches a control by anything but its id (the exceptions below aside, which are listed in the table,
+//      with where each is used), or names an id no source writes;
+//   3. an id has no test at all: it needs an Mnn test in `canvas-mechanics.spec.ts`.
 //
-// Run (on a copy, in node:20-slim):  npx tsx e2e/dashboard-demos/canvas-id-coverage.ts
+// Run (on a copy, in frend/reporting):  CANVAS_ID_COVERAGE_OUT=/tmp/ids.md npx tsx e2e/dashboard-demos/canvas-id-coverage.ts
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 
 // ── Where things are (the script runs with frend/reporting as the working directory) ─────────────
@@ -35,8 +32,7 @@ const ROOT = path.resolve(REPORTING, '../..');
 const AGORA = path.join(ROOT, 'asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage');
 const WC = path.join(ROOT, 'frend/rb-webcomponents/src/wc');
 const E2E = path.join(REPORTING, 'e2e');
-const PLAN = path.join(ROOT, '.docs/plan-dashboard-patterns-and-stories');
-const OUT = process.env.CANVAS_ID_COVERAGE_OUT ?? path.join(PLAN, 'canvas-id-coverage.md');
+const OUT = process.env.CANVAS_ID_COVERAGE_OUT ?? path.join(os.tmpdir(), 'canvas-id-coverage.md');
 
 const UI_ROOTS: Array<{ dir: string; only?: string[]; exts: string[] }> = [
   { dir: path.join(AGORA, 'app/explore-data'), exts: ['.tsx', '.ts'] },
@@ -44,13 +40,13 @@ const UI_ROOTS: Array<{ dir: string; only?: string[]; exts: string[] }> = [
   {
     dir: WC,
     exts: ['.svelte'],
-    only: ['RbParameters.wc.svelte', 'RbTabulator.wc.svelte', 'RbPivotTable.wc.svelte', 'RbChart.wc.svelte', 'RbMap.wc.svelte', 'RbDetail.wc.svelte'],
+    only: ['RbParameters.wc.svelte', 'RbTabulator.wc.svelte', 'RbPivotTable.wc.svelte', 'RbChart.wc.svelte', 'RbMap.wc.svelte', 'RbDetail.wc.svelte', 'RbSlicer.wc.svelte'],
   },
 ];
-/** The Slicer has no UI path (5h). */
-const EXCLUDED_UI = ['SlicerConfig.tsx', 'SlicerWidget.tsx'];
+/** The page of all states is there in development only, and nobody builds a dashboard on it. */
+const EXCLUDED_DIRS = ['feels-just-right'];
 
-/** The e2e code that reaches the Canvas: existing specs (who they are is in the row), and Phase C's. */
+/** The tests that use the Canvas; the row of an id says which of them reach it. */
 const TEST_FILES = [
   'specs/features/canvas-mechanics.spec.ts',
   'specs/features/canvas-human-interactions-feel-just-right-nomore-noless.spec.ts',
@@ -63,6 +59,9 @@ const TEST_FILES = [
 ];
 const HELPER_FILES = [
   'helpers/explore-data-test-helper.ts',
+  'helpers/widget-settings-helper.ts',
+  'helpers/dashboard-filters-helper.ts',
+  'helpers/widget-place-helper.ts',
   'helpers/just-right-helper.ts',
   'helpers/just-right-stories.ts',
   'helpers/dashboard-demos-test-helper.ts',
@@ -71,36 +70,42 @@ const HELPER_FILES = [
   'helpers/dashboard-demos/published-dashboard-checks.ts',
   'helpers/dashboard-demos/canvas-mechanics-helper.ts',
 ];
-/** Phase C's own code: the selectors in it are held to "ids only". */
-const NEW_FILES = [
+/** The code that is about the Canvas and nothing else: the selectors in it are held to "ids only". */
+const CANVAS_FILES = [
+  'helpers/explore-data-test-helper.ts',
+  'helpers/widget-settings-helper.ts',
+  'helpers/dashboard-filters-helper.ts',
+  'helpers/widget-place-helper.ts',
   'helpers/dashboard-demos/recipe-runner.ts',
   'helpers/dashboard-demos/canvas-mechanics-helper.ts',
   'specs/features/canvas-dashboard-demos.spec.ts',
   'specs/features/canvas-mechanics.spec.ts',
 ];
-/** And the part of the shared helper that Phase C appended, from this marker to the end of the file. */
-const APPENDED_FROM = ['helpers/explore-data-test-helper.ts', '// ── Display settings and dialogs the Dashboard Demos\' recipes need (TODO 10)'];
 
 /**
  * Ids that no user can reach, each with the reason (read in the code, in the test group that tried).
  * They are rows of the table, marked as exceptions, not holes: no test-only trigger is invented for them.
  */
 const NO_USER_PATH = new Map<string, string>([
-  ['btnRemoveSelection-*', 'the selection bar belongs to the Slicer, which the Elements tab no longer offers'],
-  ['btnClearSelections', 'the selection bar belongs to the Slicer, which the Elements tab no longer offers'],
   ['btnRetryWidget-*', 'shown only after a widget crashes, and no user action crashes one (a test-only trigger is not invented)'],
 ]);
 
-/** What a selector may name besides an id: third-party or custom elements that carry no id of ours. */
+/** What a selector may name besides an id: a library's nodes, and marks a reader sees and the page only tells by a class or an attribute. */
 const EXCEPTIONS: Array<{ token: RegExp; why: string }> = [
   { token: /^rb-[a-z-]+$/, why: 'a widget\'s own web-component tag: it is the widget, and its component id is the id the dashboard gives it' },
   { token: /^canvas$/, why: 'the <canvas> a chart draws on (Chart.js has no ids)' },
   { token: /^\.cm-content$/, why: 'CodeMirror\'s editable line holder, reached inside an element with an id' },
-  { token: /^\.react-grid-item$/, why: 'react-grid-layout\'s item node (a library node, no id)' },
+  { token: /^\.react-grid-(item|placeholder)$/, why: 'react-grid-layout\'s item node, and the place it holds for a tile in the hand (library nodes, no id)' },
+  { token: /^\.tabulator(-[a-z]+)*$/, why: 'Tabulator\'s own nodes: its header, rows, cells and header filters, by the name of the column' },
+  { token: /^(svg|rect)$/, why: 'what a drawing is made of, inside the widget that has the id' },
+  { token: /^input$/, why: 'the box Tabulator puts into a header filter' },
+  { token: /^\.(rb-dashboard-root|grid-item)$/, why: 'the root and the tiles of a published page, which are found by what they are' },
+  { token: /^\[title="The value of /, why: 'the dashboard filter a value follows, by the words it shows for it, inside the box that has the id' },
+  { token: /^\[data-rb-highlight/, why: 'the mark a table puts on a highlighted cell' },
   { token: /^\.react-resizable-handle(-[a-z]+)?$/, why: 'react-grid-layout\'s resize handle (a library node, no id)' },
   { token: /^\.leaflet-[a-z-]+$/, why: 'the map slicer\'s own nodes (Leaflet, no ids)' },
   { token: /^body$/, why: 'the page itself' },
-  { token: /^option$/, why: 'a native select\'s <option>, reached inside the select that has the id' },
+  { token: /^(option|optgroup)$/, why: 'a native select\'s <option> or its group, reached inside the select that has the id' },
   { token: /^iframe$/, why: 'the published iframe element, asserted on its attributes' },
 ];
 
@@ -120,17 +125,31 @@ const TAGS = new Set([
   'RadioGroupItem', 'Textarea', 'Input',
 ]);
 const CLICKABLE = new Set(['div', 'span', 'li', 'td']);
+/** The settings of the panel and the boxes of its rows (`config-panels/parts.tsx`, `query-builder/step-parts.tsx`): the id is that of the control in them. */
+const SETTINGS = new Set([
+  'TextSetting', 'ListSetting', 'ColumnSetting', 'SwitchSetting', 'NumberSetting', 'AmountSetting', 'CurrencySetting', 'AxisTitle', 'Setting', 'List', 'TypedValue',
+  'IconButtons', 'SmallButton', 'CodeToggle', 'CodeEditor', 'CommandItem', 'CommandInput',
+]);
+/** Several buttons or swatches: the id of each begins with the one that is given. */
+const FAMILIES = new Set(['ButtonsSetting', 'SwatchesSetting', 'ChoiceGrid', 'IconButtons']);
 
 function walk(dir: string, exts: string[], only?: string[]): string[] {
   const out: string[] = [];
   if (!fs.existsSync(dir)) return out;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...walk(p, exts, only));
-    else if (exts.some((e) => entry.name.endsWith(e)) && (!only || only.includes(entry.name)) && !EXCLUDED_UI.includes(entry.name)) out.push(p);
+    if (entry.isDirectory()) { if (!EXCLUDED_DIRS.includes(entry.name)) out.push(...walk(p, exts, only)); }
+    else if (exts.some((e) => entry.name.endsWith(e)) && (!only || only.includes(entry.name))) out.push(p);
   }
   return out.sort();
 }
+
+/** Words read off the page where a person finds the thing by its words, and it is nothing to click. */
+const BY_THEIR_WORDS = new Map<string, string>([
+  ['title', 'a tile is found by its title'],
+  ["'No canvases yet'", 'what an empty list says'],
+  ['/^[▲▼] /', 'the change a trend writes, on the Canvas and published'],
+]);
 
 function inComment(src: string, pos: number): boolean {
   const ls = src.lastIndexOf('\n', pos - 1) + 1;
@@ -176,7 +195,7 @@ function shapeOf(expr: string): string {
   if (tpl) return tpl[1].replace(/\$\{[^}]*\}/g, '*');
   const lit = /^(["'])([\s\S]*)\1$/.exec(e);
   if (lit) return lit[2].replace(/\{[^}]*\}/g, '*'); // svelte writes id="a-{x}"
-  const call = /^[\w.]+\(\s*((["'`])[\s\S]*\2)\s*\)$/.exec(e); // pagerId(`btnX-${n}`)
+  const call = /^[\w.]+\((?:\s*\w+,)?\s*((["'`])[\s\S]*\2)\s*\)$/.exec(e); // pagerId(`btnX-${n}`), pickerId(isPicker, "btnX")
   if (call) return shapeOf(call[1]);
   // a + b + 'c': literals stay, everything else is a wildcard
   const parts = e.split(/\s\+\s/).map((p) => {
@@ -205,6 +224,16 @@ function display(file: string): string {
   return file.startsWith(AGORA) ? path.relative(AGORA, file) : path.relative(ROOT, file);
 }
 
+/** Controls whose ids are put together from a name that is said once: how a number is written, one currency for a table, a unit beside a number, a "More options". */
+function namedControlsIn(src: string): string[] {
+  const out: string[] = [];
+  for (const [, name] of src.matchAll(/: Numbers(?: \| undefined)? = [^;]*?\{\s*name: "(\w+)"/g)) out.push(`select${name}Format`, `select${name}Currency`, `input${name}Decimals`, `chk${name}Compact`);
+  for (const [, name] of src.matchAll(/moneyIn\("(\w+)"/g)) out.push(`select${name}Currency`);
+  for (const [, name] of src.matchAll(/<AroundTheNumber name="(\w+)"/g)) out.push(`input${name}Prefix`, `input${name}Suffix`);
+  for (const [, id = 'moreOptions'] of src.matchAll(/<MoreOptions (?:id="(\w+)")?/g)) out.push(`btn${id[0].toUpperCase()}${id.slice(1)}`);
+  return out;
+}
+
 function uiIds(): UiId[] {
   const out: UiId[] = [];
   for (const root of UI_ROOTS) {
@@ -216,13 +245,16 @@ function uiIds(): UiId[] {
         if (inComment(src, pos) || skip.some(([a, b]) => pos > a && pos < b)) continue;
         const tag = m[1];
         const body = tagText(src, pos);
-        let control = TAGS.has(tag);
-        if (!control && CLICKABLE.has(tag) && (body.includes('onClick') || body.includes('on:click'))) control = true;
+        let control = TAGS.has(tag) || SETTINGS.has(tag) || FAMILIES.has(tag);
+        // A box that only keeps a click from what is behind it is no control.
+        const acts = body.replace(/onClick=\{\((\w+)\) => \1\.stopPropagation\(\)\}/g, '');
+        if (!control && CLICKABLE.has(tag) && (acts.includes('onClick') || acts.includes('on:click'))) control = true;
         if (!control || body.includes('asChild')) continue;
         const expr = idExpression(body);
         if (expr === null) continue;
-        out.push({ shape: shapeOf(expr), file: display(file), line: src.slice(0, pos).split('\n').length, tag });
+        out.push({ shape: FAMILIES.has(tag) ? `${shapeOf(expr)}-*` : shapeOf(expr), file: display(file), line: src.slice(0, pos).split('\n').length, tag });
       }
+      for (const id of namedControlsIn(src)) out.push({ shape: id, file: display(file), line: 1, tag: 'select' });
     }
   }
   // Elements the code builds with the DOM api (a web component's gear buttons): `btn.id = …`
@@ -248,7 +280,7 @@ function stripComments(code: string): string {
     if (quote) {
       out += c;
       if (c === '\\') { out += next ?? ''; i += 2; continue; }
-      if (c === quote) quote = null;
+      if (c === quote || (c === '\n' && quote !== '`')) quote = null;
       i++;
     } else if (c === '"' || c === "'" || c === '`') {
       quote = c; out += c; i++;
@@ -271,9 +303,10 @@ function stripComments(code: string): string {
 /** Every string or template literal of a file that names an id: `#id`, `[id="…"]`, `[id$="…"]`. */
 function selectorsIn(code: string): Array<{ shape: string; text: string; offset: number; suffix?: boolean }> {
   const out: Array<{ shape: string; text: string; offset: number; suffix?: boolean }> = [];
-  for (const m of code.matchAll(/(["'`])((?:\\.|(?!\1)[^\\])*)\1/g)) {
+  // a quote in a regular expression (`/['"]/`) opens nothing: a quoted text ends on its line, only a template goes on
+  for (const m of code.matchAll(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`/g)) {
     // a template's `${ … }` (which may hold braces, brackets, calls) is one wildcard
-    const text = m[2].replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, '*');
+    const text = m[0].slice(1, -1).replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, '*');
     const off = m.index!;
     for (const h of text.matchAll(/#([A-Za-z*][\w*-]*)/g)) {
       out.push({ shape: h[1], text, offset: off });
@@ -283,8 +316,25 @@ function selectorsIn(code: string): Array<{ shape: string; text: string; offset:
     }
   }
   // `#${id}` has no text to match a control by: it would reach every id.
-  return out.filter((o) => /[^*]/.test(o.shape) && !/^[0-9a-fA-F]{3,8}$/.test(o.shape)); // not a colour
+  return out.filter((o) => /[A-Za-z0-9]/.test(o.shape) && !/^[0-9a-fA-F]{3,8}$/.test(o.shape)); // not a colour
 }
+
+/** The parts of a selector, each one element: split at spaces, `>` and `,`, but not inside brackets; a template's `${ … }` is a wildcard. */
+function partsOf(selector: string): string[] {
+  const text = selector.replace(/\$\{(?:[^{}]|\{[^{}]*\})*\}/g, '*');
+  const out: string[] = [];
+  let part = '';
+  let depth = 0;
+  for (const c of text) {
+    if (c === '[' || c === '(') depth++;
+    else if (c === ']' || c === ')') depth--;
+    if (depth === 0 && /[\s>,]/.test(c)) { if (part) out.push(part); part = ''; } else part += c;
+  }
+  return part ? [...out, part] : out;
+}
+
+/** Its id, wherever in the part it stands (`select#x`, `[id^="x-"]:checked`), the id of what it labels, or the id a widget has in its dashboard. */
+const NAMES_AN_ID = /#[\w*-]+|\[(?:id[\^$]?|for|component-id)=/;
 
 function globToRegex(shape: string): RegExp {
   return new RegExp('^' + shape.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$');
@@ -309,7 +359,7 @@ function blockEnd(src: string, open: number): number {
     const c = src[i];
     if (quote) {
       if (c === '\\') i++;
-      else if (c === quote) quote = null;
+      else if (c === quote || (c === '\n' && quote !== '`')) quote = null;
     } else if (c === '"' || c === "'" || c === '`') quote = c;
     else if (c === '{') depth++;
     else if (c === '}') { depth--; if (depth === 0) return i + 1; }
@@ -326,8 +376,8 @@ function functionsOf(file: string, src: string): Fn[] {
     let paren = 1;
     while (i < src.length && paren > 0) { if (src[i] === '(') paren++; else if (src[i] === ')') paren--; i++; }
     let bodyOpen = src.indexOf('{', i);
-    // an object-literal return type (`): { a: string } {`) is not the body: the body follows it
-    for (;;) { const t = blockEnd(src, bodyOpen); if (!/^[\s>|\w\[\]]*\{/.test(src.slice(t, t + 60))) break; bodyOpen = src.indexOf('{', t); }
+    // an object-literal return type (`): { a: string } {`) is not the body: the body follows it on the same line
+    for (;;) { const t = blockEnd(src, bodyOpen); if (!/^[ >|\w\[\]]*\{/.test(src.slice(t, t + 60))) break; bodyOpen = src.indexOf('{', t); }
     void open;
     out.push({ name: m[1], file, body: src.slice(bodyOpen, blockEnd(src, bodyOpen)), start: m.index! });
   }
@@ -447,7 +497,7 @@ function main(): void {
       for (const seg of segmentsOf(fn)) {
         if (seg.label !== null) {
           if (fn.name === 'doStep' && !rf.kinds.has(seg.label)) continue;
-          if (fn.name === 'doDisplayConfig' && !rf.widgets.has(seg.label)) continue;
+          if (fn.name === 'setLook' && !rf.widgets.has(seg.label)) continue;
         }
         sel.push(...idsOfText(seg.body));
         for (const name of calls(seg.body, names)) {
@@ -467,20 +517,20 @@ function main(): void {
   // 3. second, direct check: a row's test must really reach the id (derived above; re-checked by file text)
   const rows = [...shapes.entries()].map(([shape, where]) => ({ shape, where, who: [...(usedBy.get(shape) ?? [])].sort() }));
 
-  // 4. selectors in Phase C's own code
+  // 4. selectors in the code of the Canvas tests
   const exceptionsUsed = new Map<string, Set<string>>();
-  for (const f of NEW_FILES) {
+  for (const f of CANVAS_FILES) {
     const p = path.join(E2E, f);
     if (!fs.existsSync(p)) continue;
-    let code = stripComments(fs.readFileSync(p, 'utf8'));
-    if (f === APPENDED_FROM[0]) code = code.slice(code.indexOf(APPENDED_FROM[1]));
+    const code = stripComments(fs.readFileSync(p, 'utf8'));
     const lineOf = (offset: number) => code.slice(0, offset).split('\n').length;
     for (const m of code.matchAll(/\.(?:locator|\$|\$\$|waitForSelector|frameLocator)\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/g)) {
       const sel = m[2];
       if (!/[#.\[\s>:]|^[a-z-]+$/.test(sel)) continue;
-      for (const token of sel.split(/\s*>\s*|\s+/).filter(Boolean)) {
-        if (/^#[\w${}-]+$/.test(token) || /^\[id[\^$]?=/.test(token)) continue;
-        const stripped = token.replace(/\[[^\]]*\]$/, '').replace(/:[a-z-]+(\([^)]*\))?$/, '');
+      for (const token of partsOf(sel)) {
+        // `${id}-against`: the id is in the variable
+        if (NAMES_AN_ID.test(token) || token.startsWith('*')) continue;
+        const stripped = token.startsWith('[') ? token : token.replace(/(?<=.)[[:].*$/, '');
         const ex = EXCEPTIONS.find((e) => e.token.test(stripped));
         if (ex) {
           if (!exceptionsUsed.has(ex.why)) exceptionsUsed.set(ex.why, new Set());
@@ -490,11 +540,11 @@ function main(): void {
         problems.push(`${f}:${lineOf(m.index!)} reaches a control by \`${token}\` in \`${sel}\`: use its id`);
       }
     }
-    for (const m of code.matchAll(/\.(getBy\w+|\$x)\(/g)) problems.push(`${f}:${lineOf(m.index!)} uses ${m[1]}: use an id`);
+    for (const m of code.matchAll(/\.(getBy\w+|\$x)\(([^,)]*)/g)) if (!BY_THEIR_WORDS.has(m[2])) problems.push(`${f}:${lineOf(m.index!)} uses ${m[1]}: use an id`);
     for (const m of code.matchAll(/locator\(\s*(["'`])(?:xpath=|text=|css=)/g)) problems.push(`${f}:${lineOf(m.index!)} uses a non-id engine`);
   }
 
-  // 4b. every id Phase C's code reaches exists in the UI source (a typo in an id is a test that waits for nothing)
+  // 4b. every id that code reaches exists in the UI source (a typo in an id is a test that waits for nothing)
   const wide: string[] = [];
   for (const f of [
     ...walk(path.join(AGORA, 'app'), ['.tsx', '.ts']),
@@ -508,28 +558,31 @@ function main(): void {
       const e = idExpression(src.slice(m.index!, m.index! + 400));
       if (e) wide.push(shapeOf(e));
     }
-    for (const m of src.matchAll(/\b[A-Za-z]*[iI]d\s*:\s*(["'`][^"'`]+["'`])/g)) wide.push(shapeOf(m[1]));
+    wide.push(...namedControlsIn(src));
+    for (const m of src.matchAll(/<(\w+)(?:<\w+>)?\s+id=/g)) if (FAMILIES.has(m[1])) wide.push(`${shapeOf(idExpression(src.slice(m.index!, m.index! + 400)) ?? '""')}-*`);
+    // an id handed on by name: `{ id: "x" }`, `function Line({ id = "x" })`, `const DASHBOARD_ID = 'x'`
+    for (const m of src.matchAll(/\b[A-Za-z_]*(?:[iI]d|ID)\s*[:=]\s*(["'`][^"'`]+["'`])/g)) wide.push(shapeOf(m[1]));
+    for (const m of src.matchAll(/\bconst [A-Z_]+ = (["'][\w-]+["'])/g)) wide.push(shapeOf(m[1]));
     for (const m of src.matchAll(/setAttribute\(\s*["']id["']\s*,\s*([^)]+)\)/g)) wide.push(shapeOf(m[1]));
     for (const m of src.matchAll(/\.id\s*=\s*([^;\n]+);/g)) wide.push(shapeOf(m[1].includes('?') ? m[1].split(':').pop()!.trim() : m[1]));
   }
   const wideShapes = [...new Set(wide)].filter((w) => /[^*]/.test(w));
   const idsAsked = new Map<string, string>();
-  for (const f of NEW_FILES) {
+  for (const f of CANVAS_FILES) {
     const p = path.join(E2E, f);
     if (!fs.existsSync(p)) continue;
-    let code = stripComments(fs.readFileSync(p, 'utf8'));
-    if (f === APPENDED_FROM[0]) code = code.slice(code.indexOf(APPENDED_FROM[1]));
+    const code = stripComments(fs.readFileSync(p, 'utf8'));
     for (const sel of selectorsIn(code)) idsAsked.set(`${sel.suffix ? '$' : ''}${sel.shape}`, f);
   }
-  {
-    const appended = stripComments(fs.readFileSync(path.join(E2E, APPENDED_FROM[0]), 'utf8'));
-    for (const sel of selectorsIn(appended.slice(appended.indexOf(APPENDED_FROM[1])))) idsAsked.set(`${sel.suffix ? '$' : ''}${sel.shape}`, APPENDED_FROM[0]);
-  }
-  // a report parameter the test's own fixture declares (`parameter('pick') { … }`): the page builds its id from the parameter
+  // a filter the test makes itself (by a column, by a name it types, in code): the page builds the control's id from the filter's
   const fixtureIds = new Set<string>();
-  for (const f of NEW_FILES) {
+  for (const f of CANVAS_FILES) {
     const p = path.join(E2E, f);
-    if (fs.existsSync(p)) for (const m of fs.readFileSync(p, 'utf8').matchAll(/parameter\(\s*id:\s*'(\w+)'/g)) fixtureIds.add(m[1]);
+    if (!fs.existsSync(p)) continue;
+    const src = fs.readFileSync(p, 'utf8');
+    for (const [, id] of src.matchAll(/(?:parameter\(\s*(?:id:\s*)?|\bid: |\bfill\()\\?['"](\w+)/g)) fixtureIds.add(id);
+    for (const [, label] of src.matchAll(/\blabel: '([^']+)'/g)) fixtureIds.add(label.toLowerCase().replace(/\W+/g, '_'));
+    for (const [, column] of src.matchAll(/\bcolumn: '[\w.]*?(\w+)'/g)) fixtureIds.add(column.replace(/_(\w)/g, (_m, c) => c.toUpperCase()));
   }
   for (const [key, file] of idsAsked) {
     const suffix = key.startsWith('$');
@@ -564,7 +617,7 @@ function main(): void {
   lines.push('');
   lines.push('Generated by `frend/reporting/e2e/dashboard-demos/canvas-id-coverage.ts`. Never edit by hand: run it again.');
   lines.push('');
-  lines.push('One row per id of TODO 5h\'s scope (the Canvas and the reader\'s controls). An id built from a value in the code is written with `*` where the value goes. A DDnn is a demo recipe (what `recipe-runner.ts` reaches for the steps that recipe has); an Mnn or D01 is a test of `canvas-mechanics.spec.ts`; the rest are the existing Canvas e2e, named by file.');
+  lines.push('One row per id of the Canvas and of the reader\'s controls. An id built from a value in the code is written with `*` where the value goes. A DDnn is a demo recipe (what `recipe-runner.ts` reaches for the steps that recipe has); an Mnn or D01 is a test of `canvas-mechanics.spec.ts`; the rest are the other tests of the Canvas, named by file.');
   lines.push('');
   lines.push('| id | element | how a user exercises it | where it is asserted |');
   lines.push('|---|---|---|---|');
@@ -583,7 +636,7 @@ function main(): void {
   lines.push('');
   lines.push('## Third-party exceptions');
   lines.push('');
-  lines.push('Selectors in Phase C\'s e2e code that are not an id, because the element is not ours and has none:');
+  lines.push('Selectors of the Canvas tests that are not an id, because the element is not ours and has none:');
   lines.push('');
   if (exceptionsUsed.size === 0) lines.push('(none used)');
   for (const [why, where] of exceptionsUsed) {
