@@ -34,16 +34,18 @@
 //   (bar is the smart-defaults #1 pick for categorical data)
 //
 // DATA CONTEXT B — Temporal (1 date dim + 1 measure, time series):
-//   SQL: SELECT strftime('%Y-%m', OrderDate) as order_month, SUM(Freight) as total_freight
+//   SQL: SELECT strftime('%Y-%m', OrderDate / 1000, 'unixepoch') as order_month, SUM(Freight) as total_freight
 //        FROM Orders GROUP BY order_month ORDER BY order_month
+//   (the SQLite sample keeps a date as milliseconds, which strftime reads only as seconds)
 //   Compatible subtypes: line, area, waterfall
 //   (line is the smart-defaults #1 pick for temporal data)
 //
 // DATA CONTEXT C — Multi-measure (2+ numeric measures):
-//   SQL: SELECT ProductID, SUM(Quantity) as qty, SUM(UnitPrice*Quantity) as revenue
+//   SQL: SELECT SUM(Quantity) as qty, SUM(UnitPrice*Quantity) as revenue
 //        FROM [Order Details] GROUP BY ProductID
 //   Compatible subtypes: combo, scatter, bubble
-//   (scatter is the smart-defaults #1 pick for multi-measure data)
+//   (scatter is the smart-defaults #1 pick for numbers without a name; with the ProductID beside
+//   them it is combo, a bar and a line per product)
 //
 // DATA CONTEXT D — Distribution (raw rows grouped by category):
 //   SQL: SELECT p.CategoryID, od.Quantity
@@ -63,14 +65,14 @@
 //
 //   AREA A — Creation & Rendering:         all 10 widget types, rb-* visible
 //   AREA B — Data Tab: Visual Mode:        summarize/group-by/sort on chart+tabulator
-//   AREA C — Data Tab: Finetune SQL/Script: SQL mode, query edit, detect columns
+//   AREA C — Data Tab: Finetune SQL/Script: SQL and a script, and back to the clicks
 //   AREA D — Display Tab: Widget Config:    widget-specific IDs, value assertions
 //   AREA E — DSL Customization:            chart/tabulator/pivot bidirectional DSL
 //   AREA F — Widget Interactions:          delete, move
 //
 // Principles:
 //   • No .catch() swallowing — every assertion must fail the test on real failure
-//   • Use specific IDs (#selectValueField, aria-pressed, etc.) not structural selectors
+//   • Use specific IDs (#inputGaugeMin, aria-pressed, etc.) not structural selectors
 //   • test names / test.step() not console.log for area/widget labels
 //   • Real data contexts: scalar SQL for number/gauge/progress, categorical SQL for
 //     chart/map, temporal SQL for trend, 2-dim SQL for pivot/sankey
@@ -115,20 +117,21 @@ import { FluentTester } from '../../helpers/fluent-tester';
 import { ConnectionsTestHelper } from '../../helpers/areas/connections-test-helper';
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
 import {
-  type WidgetType,
-  type EditorInputMode,
-  WEB_COMPONENT,
   createFreshCanvas,
   toConnectionCode,
   selectConnection,
   addTableToCanvas,
+  addWidgetFromQuery,
   enterTextIntoEditor,
   editorLines,
   runSqlQuery,
+  runGroovyScript,
+  goToVisualTab,
+  glanceAtVisual,
+  glanceAtFinetune,
   switchToWidget,
   visualizeAs,
   openDisplayTab,
-  openDataTab,
   assertWidgetRenders,
   clickWidgetHeader,
   getLastWidgetId,
@@ -136,7 +139,7 @@ import {
   addGroupBy,
 } from '../../helpers/explore-data-test-helper';
 import { addFilter, closeFilters, openFilters } from '../../helpers/dashboard-filters-helper';
-import { openDslEditor } from '../../helpers/widget-settings-helper';
+import { openDslEditor, setProgressGoal } from '../../helpers/widget-settings-helper';
 
 // The worker's own fixtures (beforeAfterAll: the app), so beforeAll can make what every test shares.
 const test = electronBeforeAfterAllTest as any;
@@ -174,7 +177,7 @@ async function waitNetworkQuiet(page: Page): Promise<void> {
 }
 
 // ── SQL data contexts ──────────────────────────────────────────────────────────
-// These produce the right column shapes for each widget family.
+// These produce the right column shapes for each widget family. The sample keeps a date as milliseconds.
 
 const SQL_SCALAR = `SELECT SUM(Freight) as total_freight FROM Orders`;
 
@@ -186,14 +189,14 @@ const SQL_CATEGORICAL = `
 `.trim();
 
 const SQL_TEMPORAL = `
-  SELECT strftime('%Y-%m', OrderDate) as order_month, SUM(Freight) as total_freight
+  SELECT strftime('%Y-%m', OrderDate / 1000, 'unixepoch') as order_month, SUM(Freight) as total_freight
   FROM Orders
   GROUP BY order_month
   ORDER BY order_month
 `.trim();
 
 const SQL_TWO_DIMS = `
-  SELECT ShipCountry, strftime('%Y', OrderDate) as order_year, SUM(Freight) as total_freight
+  SELECT ShipCountry, strftime('%Y', OrderDate / 1000, 'unixepoch') as order_year, SUM(Freight) as total_freight
   FROM Orders
   GROUP BY ShipCountry, order_year
   ORDER BY ShipCountry, order_year
@@ -207,19 +210,20 @@ const SQL_SANKEY = `
   LIMIT 50
 `.trim();
 
-const SQL_CHART_TEMPORAL = `
-  SELECT strftime('%Y-%m', OrderDate) as order_month, SUM(Freight) as total_freight
-  FROM Orders
-  GROUP BY order_month
-  ORDER BY order_month
-`.trim();
-
-const SQL_CHART_MULTIMEASURE = `
+/** Two numbers of each product, with its number beside them. */
+const SQL_CHART_BY_PRODUCT = `
   SELECT ProductID, SUM(Quantity) as qty, SUM(UnitPrice*Quantity) as revenue
   FROM [Order Details]
   GROUP BY ProductID
   ORDER BY revenue DESC
   LIMIT 30
+`.trim();
+
+/** The same two numbers, and nothing that names them. */
+const SQL_CHART_MULTIMEASURE = `
+  SELECT SUM(Quantity) as qty, SUM(UnitPrice*Quantity) as revenue
+  FROM [Order Details]
+  GROUP BY ProductID
 `.trim();
 
 
@@ -323,9 +327,8 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[A-2] START — chart: create canvas, categorical SQL, assert rb-chart renders');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'A2 — Chart | Categorical SQL ShipCountry+Freight');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, SQL_CATEGORICAL);
-    await openDataTab(page);
     await switchToWidget(page, 'chart');
     await assertWidgetRenders(page, 'chart');
     console.log('[A-2] DONE — chart widget visible');
@@ -336,9 +339,8 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[A-3] START — pivot: create canvas, 2-dim SQL, assert rb-pivot-table renders');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'A3 — Pivot | 2-dim SQL ShipCountry×Year');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, SQL_TWO_DIMS);
-    await openDataTab(page);
     await switchToWidget(page, 'pivot');
     await assertWidgetRenders(page, 'pivot');
     console.log('[A-3] DONE — pivot widget visible');
@@ -349,9 +351,8 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[A-4] START — number: create canvas, scalar SQL, assert rb-value renders');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'A4 — Number | Scalar SUM(Freight)');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, SQL_SCALAR);
-    await openDataTab(page);
     await switchToWidget(page, 'value');
     await assertWidgetRenders(page, 'value');
     console.log('[A-4] DONE — number widget visible');
@@ -362,9 +363,8 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[A-5] START — map: create canvas, categorical SQL, assert rb-map renders');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'A5 — Map | ShipCountry region SQL');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, SQL_CATEGORICAL);
-    await openDataTab(page);
     await switchToWidget(page, 'map');
     await assertWidgetRenders(page, 'map');
     console.log('[A-5] DONE — map widget visible');
@@ -375,9 +375,8 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[A-6] START — sankey: create canvas, 2-dim Sankey SQL, assert rb-sankey renders');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'A6 — Sankey | CustomerID→ShipCountry flow');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, SQL_SANKEY);
-    await openDataTab(page);
     await switchToWidget(page, 'sankey');
     await assertWidgetRenders(page, 'sankey');
     console.log('[A-6] DONE — sankey widget visible');
@@ -388,9 +387,8 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[A-7] START — gauge: create canvas, scalar SQL, assert rb-gauge renders');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'A7 — Gauge | Scalar SUM(Freight)');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, SQL_SCALAR);
-    await openDataTab(page);
     await switchToWidget(page, 'gauge');
     await assertWidgetRenders(page, 'gauge');
     console.log('[A-7] DONE — gauge widget visible');
@@ -401,9 +399,8 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[A-8] START — trend: create canvas, temporal SQL, assert rb-trend renders');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'A8 — Trend | Temporal order_month+Freight');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, SQL_TEMPORAL);
-    await openDataTab(page);
     await switchToWidget(page, 'trend');
     await assertWidgetRenders(page, 'trend');
     console.log('[A-8] DONE — trend widget visible');
@@ -414,10 +411,11 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[A-9] START — progress: create canvas, scalar SQL, assert rb-progress renders');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'A9 — Progress | Scalar SUM(Freight)');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, SQL_SCALAR);
-    await openDataTab(page);
     await switchToWidget(page, 'progress');
+    // How far along is a question of a goal: without one there is no bar.
+    await setProgressGoal(page, 5000);
     await assertWidgetRenders(page, 'progress');
     console.log('[A-9] DONE — progress widget visible');
   });
@@ -455,7 +453,6 @@ test.describe('Data Canvas Visualizations', () => {
       await expect.poll(async () => (await visualizeAs(page)).best, { timeout: 15_000 }).toEqual(['tabulator']);
 
       // Add aggregation via Data tab Visual mode
-      await openDataTab(page);
       await addAggregation(page, 0, 'SUM', 'Freight');
 
       // One number now: a value, and no chart.
@@ -489,116 +486,67 @@ test.describe('Data Canvas Visualizations', () => {
   // AREA C — Data Tab: Finetune SQL / Script
   //
   // Tests Finetune tab workflow:
-  //   C-1: Switch to SQL mode, write scalar query, detect columns.
-  //        Assert columns appear and widget updates to number (scalar shape).
-  //   C-2: Switch to Script mode — verify editor is accessible.
-  //   C-3: Switch back to Visual mode — verify group-by UI reappears.
+  //   C-1: Write a scalar query over the rows of a table and run it.
+  //        The widget becomes a number (scalar shape), also after a look at Visual.
+  //   C-2: Write a script and run it; it is still there after a look at the SQL side.
+  //   C-3: Visual mode of a table — the Summarize UI is there.
+  //   C-4: Visual, SQL and Script one after the other, and nothing is lost on the way.
   // ══════════════════════════════════════════════════════════════════════
   test('C-1 + C-2: SQL mode scalar query → number #1, then Script mode on the same canvas', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
     await test.step('C-1: SQL mode — scalar query → number widget #1 in palette', async () => {
-      console.log('[C-1] START — SQL mode: type scalar query, run it, detect columns, assert palette');
+      console.log('[C-1] START — SQL mode: type scalar query, run it, assert palette');
       await createFreshCanvas(page, DATA_CANVAS_URL, 'C1 — SQL Finetune | Scalar KPI palette');
       await selectConnection(page, connectionName, DB_VENDOR);
       await addTableToCanvas(page, 'Orders');
+      await runSqlQuery(page, SQL_SCALAR);
 
-      // Switch to Finetune tab → SQL mode
-      await page.locator('#btnQueryTab-finetune').click();
-      await page.waitForTimeout(500);
-      await page.locator('#selectQueryMode').selectOption('sql');
-      await page.waitForTimeout(300);
-
-      // Write a scalar query
-      const editor = page.locator('#sqlEditorInput');
-      await editor.waitFor({ state: 'visible', timeout: 5_000 });
-      await editor.click();
-      await page.keyboard.press('Control+a');
-      await enterTextIntoEditor(page, SQL_SCALAR);
-
-      // Run Query — useWidgetData writes the result to canvas-store's
-      // queryResults[widgetId].  ConfigPanel's store-watch effect sees the
-      // new entry and auto-populates `columns` via inferColumnsFromRow, so
-      // the dashed "#btnDetectColumns" hint box no longer appears (it was
-      // only shown while columns.length === 0).  We just wait a tick for
-      // the effect to run, then assert the palette.
-      await page.locator('#btnRunSqlQuery').click();
-      await page.waitForTimeout(2_000);
-      await openDisplayTab(page);
-      await page.waitForTimeout(500);  // give the store → columns effect time to flush
-
-      // DO NOT click #btnQueryTab-visual here: it calls forceVisualMode() which reverts
-      // dataSource.mode to "visual" and causes ConfigPanel to reload the 14 Orders schema
-      // columns, wiping out the just-detected scalar columns.
       // One row with one number: a value is the best, a gauge and a progress bar fit too.
-      await expect.poll(async () => (await visualizeAs(page)).best, { timeout: 10_000 }).toEqual(['value']);
-      expect((await visualizeAs(page)).fits).toEqual(expect.arrayContaining(['gauge', 'progress']));
+      const isOneNumber = async () => {
+        await expect.poll(async () => (await visualizeAs(page)).best, { timeout: 10_000 }).toEqual(['value']);
+        expect((await visualizeAs(page)).fits).toEqual(expect.arrayContaining(['gauge', 'progress']));
+      };
+      await isOneNumber();
+      // A look at the clicks changes nothing: they say the same as the SQL, and not the rows of Orders again.
+      expect(await glanceAtVisual(page), 'the clicks say all of it').toBeNull();
+      await isOneNumber();
       console.log('[C-1] DONE — scalar SQL detected, palette shows number as #1 KPI widget');
     });
     await test.step('C-2: Script mode — editor accepts Groovy, Run Script executes and widget renders', async () => {
       console.log('[C-2] START — Script mode: type Groovy, click Run Script, assert tabulator renders');
-      // C-1 ended on the Display tab — switch back to Data tab first so the
-      // QueryBuilder sub-tabs (#btnQueryTab-finetune) are visible and clickable.
-      await openDataTab(page);
-      await page.waitForTimeout(300);
-      await page.locator('#btnQueryTab-finetune').click();
-      await page.waitForTimeout(500);
-      await page.locator('#selectQueryMode').selectOption('script');
-      await page.waitForTimeout(300);
-
-      // Script editor must render with its own container ID
-      const scriptEditor = page.locator('#scriptEditorInput');
-      await scriptEditor.waitFor({ state: 'visible', timeout: 5_000 });
-
       // Valid single-widget Groovy script: queries db via ctx.dbSql.rows(), returns List<Map>.
       // Returns categorical data (ShipCountry + total_freight) suitable for any widget.
       const groovyScript = [
         "def data = ctx.dbSql.rows('SELECT ShipCountry, ROUND(SUM(Freight), 2) AS total_freight FROM Orders GROUP BY ShipCountry ORDER BY total_freight DESC')",
         'return data',
       ].join('\n');
-      await scriptEditor.click();
-      await page.keyboard.press('Control+a');
-      await enterTextIntoEditor(page, groovyScript);
-      await page.waitForTimeout(300);
-
-      // Switch to tabulator widget so the script result has a widget to render into
-      await openDataTab(page);
-      await switchToWidget(page, 'tabulator');
-
-      // Run Script — backend executes Groovy, result stored in dataSource.scriptResult,
-      // useWidgetData picks it up, rb-tabulator renders with the script-provided data.
-      const runBtn = page.locator('#btnRunScript');
-      await runBtn.waitFor({ state: 'visible', timeout: 5_000 });
-      await expect(runBtn).toBeEnabled({ timeout: 3_000 });
-      await runBtn.click();
+      await runGroovyScript(page, groovyScript);
 
       // Widget must render with script-provided data
+      await switchToWidget(page, 'tabulator');
       await assertWidgetRenders(page, 'tabulator');
+      await expect(page.locator(`[id="widgetViz-${await getLastWidgetId(page)}"]`), 'the rows of the script').toContainText('Germany');
 
       // Script persists after switching SQL → back to script
-      await page.locator('#btnQueryTab-finetune').click();
-      await page.waitForTimeout(300);
-      await page.locator('#selectQueryMode').selectOption('sql');
-      await page.waitForTimeout(200);
-      await page.locator('#selectQueryMode').selectOption('script');
-      await page.waitForTimeout(300);
+      await page.locator('#btnQueryLanguage-sql').click();
+      await expect(page.locator('#sqlEditorInput')).toBeVisible();
+      await page.locator('#btnQueryLanguage-script').click();
       await expect(page.locator('#scriptEditorInput')).toBeVisible();
+      expect((await editorLines(page, 'scriptEditorInput')).join('\n'), 'the script as it was').toBe(groovyScript);
       console.log('[C-2] DONE — Groovy script executed, tabulator rendered with script data, editor persisted');
     });
   });
 
   test('C-3: Visual mode on fresh canvas — Summarize UI always accessible', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    console.log('[C-3] START — fresh canvas, raw Orders drop, click Visual tab, assert #btnAddAggregation visible');
+    console.log('[C-3] START — fresh canvas, raw Orders drop, assert #btnAddAggregation visible');
     // Use a fresh canvas so Visual mode is never contaminated by prior SQL/script state.
     await createFreshCanvas(page, DATA_CANVAS_URL, 'C3 — Visual Mode | Summarize UI');
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
-    // Data tab opens on Visual mode by default after addTableToCanvas
-    await page.locator('#btnQueryTab-visual').click();
-    await page.waitForTimeout(500);
-    const addAggBtn = page.locator('#btnAddAggregation');
-    await addAggBtn.waitFor({ state: 'visible', timeout: 10_000 });
-    await expect(addAggBtn).toBeVisible();
+    // The panel of a new table opens on the Data tab, in Visual mode.
+    await expect(page.locator('#btnQueryTab-visual')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#btnAddAggregation')).toBeVisible({ timeout: 10_000 });
     console.log('[C-3] DONE — Visual mode Summarize UI visible');
   });
 
@@ -610,60 +558,31 @@ test.describe('Data Canvas Visualizations', () => {
     await createFreshCanvas(page, DATA_CANVAS_URL, 'C4 — State Preservation | Round-trip modes');
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
-    await page.locator('#btnQueryTab-visual').click();
-    await page.waitForTimeout(500);
+    await addAggregation(page, 0, 'SUM', 'Freight');
+    await addGroupBy(page, 'ShipCountry');
 
-    // Add SUM(Freight) aggregation
-    const addAggBtn = page.locator('#btnAddAggregation');
-    await addAggBtn.waitFor({ state: 'visible', timeout: 10_000 });
-    await addAggBtn.click();
-    await page.waitForTimeout(300);
-    await page.locator('#selectAggFunc-0').selectOption('SUM');
-    await page.locator('#selectAggField-0').selectOption('Freight');
-    await page.waitForTimeout(300);
-
-    // Add ShipCountry group-by
-    await page.locator('#btnGroupBy-ShipCountry').click();
-    await page.waitForTimeout(500);
-
-    // Assert visual query is established before any mode switch
-    await expect(page.locator('#selectAggFunc-0')).toHaveValue('SUM');
-    await expect(page.locator('#selectAggField-0')).toHaveValue('Freight');
-    await expect(page.locator('#btnRemoveGroupBy-ShipCountry')).toBeVisible();
+    // The visual query: as it is put together, and as it must be after every look at another mode.
+    const isIntact = async () => {
+      await expect(page.locator('#selectAggFunc-0')).toHaveValue('SUM');
+      await expect(page.locator('#selectAggField-0')).toHaveValue('Freight');
+      await expect(page.locator('#btnRemoveGroupBy-ShipCountry')).toBeVisible();
+    };
+    await isIntact();
     console.log('[C-4] Visual query established: SUM(Freight) + ShipCountry group-by confirmed');
 
-    // ── Transition 1: Visual → SQL ────────────────────────────────────
-    await page.locator('#btnQueryTab-finetune').click();
-    await page.waitForTimeout(500);
-    await page.locator('#selectQueryMode').selectOption('sql');
-    await page.waitForTimeout(300);
-
-    // SQL editor must contain the generated SQL — proves visual query
-    // was serialised and carried to the SQL editor, not lost.
-    const sqlEditor = page.locator('#sqlEditorInput');
-    await sqlEditor.waitFor({ state: 'visible', timeout: 5_000 });
-    await expect(sqlEditor).toContainText('ShipCountry');
-    await expect(sqlEditor).toContainText('Freight');
-    console.log('[C-4] Visual→SQL: SQL editor contains ShipCountry and Freight ✓');
-
-    // ── Transition 2: SQL → Visual ────────────────────────────────────
-    await page.locator('#btnQueryTab-visual').click();
-    await page.waitForTimeout(500);
-
-    // Visual query must be INTACT — aggregation + group-by must survive
-    // the round-trip through SQL mode. A regression here means SQL mode
-    // is overwriting dataSource.visualQuery on unmount.
-    await expect(page.locator('#selectAggFunc-0')).toHaveValue('SUM');
-    await expect(page.locator('#selectAggField-0')).toHaveValue('Freight');
-    await expect(page.locator('#btnRemoveGroupBy-ShipCountry')).toBeVisible();
-    console.log('[C-4] SQL→Visual: visual query intact (SUM/Freight/ShipCountry still present) ✓');
+    // ── Transitions 1 + 2: Visual → SQL → Visual ─────────────────────────
+    // The SQL editor must contain the generated SQL — proves the visual query was serialised
+    // and carried to the SQL editor, not lost. A regression back in Visual means that SQL mode
+    // writes over the visual query.
+    const sql = await glanceAtFinetune(page);
+    expect(sql).toContain('ShipCountry');
+    expect(sql).toContain('Freight');
+    await isIntact();
+    console.log('[C-4] Visual→SQL→Visual: the SQL names ShipCountry and Freight, visual query intact ✓');
 
     // ── Transition 3: Visual → Script ─────────────────────────────────
     await page.locator('#btnQueryTab-finetune').click();
-    await page.waitForTimeout(500);
-    await page.locator('#selectQueryMode').selectOption('script');
-    await page.waitForTimeout(300);
-
+    await page.locator('#btnQueryLanguage-script').click();
     const scriptEditor = page.locator('#scriptEditorInput');
     await scriptEditor.waitFor({ state: 'visible', timeout: 5_000 });
 
@@ -685,15 +604,9 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[C-4] Visual→Script: script editor visible and accepts input ✓');
 
     // ── Transition 4: Script → Visual ─────────────────────────────────
-    await page.locator('#btnQueryTab-visual').click();
-    await page.waitForTimeout(500);
-
-    // Visual query must STILL be intact after Script mode visit.
-    // A regression here means script mode's onChange is leaking into
-    // visualQuery or forceVisualMode is being called on tab switch.
-    await expect(page.locator('#selectAggFunc-0')).toHaveValue('SUM');
-    await expect(page.locator('#selectAggField-0')).toHaveValue('Freight');
-    await expect(page.locator('#btnRemoveGroupBy-ShipCountry')).toBeVisible();
+    // The script asks the same as the clicks, so they must STILL be intact.
+    await goToVisualTab(page);
+    await isIntact();
     console.log('[C-4] Script→Visual: visual query intact after Script round-trip ✓');
     console.log('[C-4] DONE — all mode transitions preserved canvas state');
   });
@@ -707,8 +620,8 @@ test.describe('Data Canvas Visualizations', () => {
   //
   // Key assertions (no structural selectors — use named IDs):
   //   chart    → aria-pressed="true" on #btnChartType-bar (categorical → bar)
-  //   value    → #selectValueField has a value
-  //   trend    → #selectTrendDate + #selectTrendValue have values
+  //   value    → the one number is in the title, and nothing to choose
+  //   trend    → the one date and the one number picked, and nothing to choose
   //   map      → a map of countries by itself (ShipCountry), and nothing asks for points there are none of
   //   gauge    → #inputGaugeMin/#inputGaugeMax present, and the ends picked for the number in them
   //   progress → #inputProgressGoal asks for the goal
@@ -722,9 +635,8 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[D-chart-cat] START — categorical SQL, assert bar auto-selected, verify line toggle');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'D — Chart | Bar auto-select categorical');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, SQL_CATEGORICAL);
-    await openDataTab(page);
     await switchToWidget(page, 'chart');
     await openDisplayTab(page);
     await expect(page.locator('#configPanel-chart')).toBeVisible({ timeout: 5_000 });
@@ -753,9 +665,8 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[D-chart-temp] START — temporal SQL, assert line auto-selected');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'D — Chart | Line auto-select temporal');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
-    await runSqlQuery(page, SQL_CHART_TEMPORAL);
-    await openDataTab(page);
+    await addWidgetFromQuery(page);
+    await runSqlQuery(page, SQL_TEMPORAL);
     await switchToWidget(page, 'chart');
     await openDisplayTab(page);
     const lineBtn = page.locator('#btnChartType-line');
@@ -766,74 +677,59 @@ test.describe('Data Canvas Visualizations', () => {
 
   test('D-chart: multi-measure data → scatter is #1', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    console.log('[D-chart-multi] START — multi-measure SQL, assert scatter auto-selected');
+    console.log('[D-chart-multi] START — two numbers per product, assert combo with its name, scatter without');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'D — Chart | Scatter auto-select multi-measure');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Order Details');
+    await addWidgetFromQuery(page);
+    // Two numbers of each product: with the product they are bars and a line by it …
+    await runSqlQuery(page, SQL_CHART_BY_PRODUCT);
+    await openDisplayTab(page);
+    await expect(page.locator('#btnChartType-combo')).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
+
+    // … and on their own a point each.
     await runSqlQuery(page, SQL_CHART_MULTIMEASURE);
-    await openDataTab(page);
-    await switchToWidget(page, 'chart');
     await openDisplayTab(page);
     const scatterBtn = page.locator('#btnChartType-scatter');
     await scatterBtn.waitFor({ state: 'visible', timeout: 5_000 });
     await expect(scatterBtn).toHaveAttribute('aria-pressed', 'true');
-    console.log('[D-chart-multi] DONE — scatter is #1 for multi-measure data');
+    console.log('[D-chart-multi] DONE — scatter is #1 for numbers without a name');
   });
 
-  test('D-value: scalar → #selectValueField has value', async () => {
+  test('D-value: scalar → its one number, no list of one column', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    console.log('[D-value] START — scalar SQL, assert #selectValueField pre-selected to total_freight');
+    console.log('[D-value] START — scalar SQL, assert total_freight is the value by itself');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'D — Number | Auto-pick total_freight');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, SQL_SCALAR);
-    await openDataTab(page);
     await switchToWidget(page, 'value');
     await openDisplayTab(page);
     await expect(page.locator('#configPanel-value')).toBeVisible({ timeout: 5_000 });
-    const fieldSelect = page.locator('#selectValueField');
-    await fieldSelect.waitFor({ state: 'visible', timeout: 3_000 });
-    // Auto-pick should have pre-selected total_freight
-    const val = await fieldSelect.inputValue();
-    expect(val).toBeTruthy();
-    expect(val).toBe('total_freight');
+    // total_freight is the only number: it is drawn, the title names it, and nothing to choose.
+    await expect(page.locator('#selectValueField'), 'one number, and nothing to choose').toHaveCount(0);
+    await expect(page.locator('#inputWidgetTitle')).toHaveAttribute('placeholder', 'Total freight');
+    await expect(page.locator(`[id="widgetViz-${await getLastWidgetId(page)}"]`), 'the number itself').toContainText(/\d/);
     console.log('[D-value] DONE — number field auto-picked');
   });
 
-  test('D-trend: temporal → #selectTrendDate + #selectTrendValue have values', async () => {
+  test('D-trend: temporal → date and number picked, no lists of one column', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    console.log('[D-trend] START — temporal SQL, assert #selectTrendDate + #selectTrendValue pre-selected');
+    console.log('[D-trend] START — temporal SQL, assert order_month + total_freight by themselves');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'D — Trend | Auto-pick date+value fields');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, SQL_TEMPORAL);
-    await openDataTab(page);
     await switchToWidget(page, 'trend');
     await openDisplayTab(page);
     await expect(page.locator('#configPanel-trend')).toBeVisible({ timeout: 5_000 });
-    const dateSelect  = page.locator('#selectTrendDate');
-    const valueSelect = page.locator('#selectTrendValue');
-    await dateSelect.waitFor({ state: 'visible', timeout: 3_000 });
-    await valueSelect.waitFor({ state: 'visible', timeout: 3_000 });
-    const dateVal  = await dateSelect.inputValue();
-    const valueVal = await valueSelect.inputValue();
-    const dateDump = await dateSelect.evaluate((el: HTMLSelectElement) => ({
-      value: el.value,
-      selectedIndex: el.selectedIndex,
-      options: Array.from(el.options).map(o => ({ value: o.value, text: o.text, selected: o.selected })),
-      outerHTML: el.outerHTML.slice(0, 500),
-    }));
-    console.log('[DIAG-dateSelect]', JSON.stringify(dateDump));
-    const valueDump = await valueSelect.evaluate((el: HTMLSelectElement) => ({
-      value: el.value,
-      selectedIndex: el.selectedIndex,
-      options: Array.from(el.options).map(o => ({ value: o.value, text: o.text, selected: o.selected })),
-    }));
-    console.log('[DIAG-valueSelect]', JSON.stringify(valueDump));
-    expect(dateVal).toBeTruthy();
-    expect(valueVal).toBeTruthy();
-    expect(dateVal).toBe('order_month');
-    expect(valueVal).toBe('total_freight');
+    // One date and one number: both are picked, and nothing to choose.
+    await expect(page.locator('#selectTrendDate, #selectTrendValue'), 'one of each, and nothing to choose').toHaveCount(0);
+    const trend = page.locator(`[id="widgetViz-${await getLastWidgetId(page)}"]`);
+    await expect.poll(() => trend.evaluate((el) => {
+      const { dateField, field } = (el as unknown as { options?: { dateField?: string; field?: string } }).options ?? {};
+      return [dateField, field];
+    }), { timeout: 10_000 }).toEqual(['order_month', 'total_freight']);
+    await expect(trend, 'the last month beside the one before').toContainText(/vs \w{3} \d{4}/);
     console.log('[D-trend] DONE — trend date/value fields auto-picked');
   });
 
@@ -842,9 +738,8 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[D-map] START — categorical SQL, assert a map of countries by itself');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'D — Map | Region auto-select ShipCountry');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, SQL_CATEGORICAL);
-    await openDataTab(page);
     await switchToWidget(page, 'map');
     await openDisplayTab(page);
     await expect(page.locator('#configPanel-map')).toBeVisible({ timeout: 5_000 });
@@ -860,9 +755,8 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[D-gauge] START — scalar SQL, assert min/max inputs present');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'D — Gauge | Auto-pick field + min/max');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, SQL_SCALAR);
-    await openDataTab(page);
     await switchToWidget(page, 'gauge');
     await openDisplayTab(page);
     await expect(page.locator('#configPanel-gauge')).toBeVisible({ timeout: 5_000 });
@@ -882,9 +776,8 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[D-progress] START — scalar SQL, assert goal input present');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'D — Progress | Auto-pick field + goal');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, SQL_SCALAR);
-    await openDataTab(page);
     await switchToWidget(page, 'progress');
     await openDisplayTab(page);
     await expect(page.locator('#configPanel-progress')).toBeVisible({ timeout: 5_000 });
@@ -895,6 +788,8 @@ test.describe('Data Canvas Visualizations', () => {
     await goalInput.fill('10000');
     await page.waitForTimeout(300);
     await expect(goalInput).toHaveValue('10000');
+    // With a goal there is something to draw.
+    await assertWidgetRenders(page, 'progress');
     console.log('[D-progress] DONE — goal input present');
   });
 
@@ -903,9 +798,8 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[D-sankey] START — Sankey SQL, assert source and target have values');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'D — Sankey | Auto-pick source/target/value');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, SQL_SANKEY);
-    await openDataTab(page);
     await switchToWidget(page, 'sankey');
     await openDisplayTab(page);
     await expect(page.locator('#configPanel-sankey')).toBeVisible({ timeout: 5_000 });
@@ -927,9 +821,8 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[D-pivot] START — 2-dim SQL, assert #configPanel-pivot visible');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'D — Pivot | 2-dim config panel');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, SQL_TWO_DIMS);
-    await openDataTab(page);
     await switchToWidget(page, 'pivot');
     await openDisplayTab(page);
     await expect(page.locator('#configPanel-pivot')).toBeVisible({ timeout: 5_000 });
@@ -963,23 +856,23 @@ test.describe('Data Canvas Visualizations', () => {
   // ══════════════════════════════════════════════════════════════════════
   // AREA E — DSL Customization (auto-save persistence)
   //
-  // Chart, tabulator, pivot → BidirectionalDslCustomizer in the config panel.
+  // Chart, tabulator, pivot → the code view of the Display tab.
   // Parameters (filter-bar) → FilterBarConfigPanel modal (canvas-level filterDsl).
   //
   // Each step: open DSL editor, assert widget-type-specific keys present in the
-  // serialized DSL, append a unique marker comment, wait for auto-save
-  // (useDslSync 600ms + canvas auto-save 1200ms + margin = 3000ms), navigate
-  // away to the canvas list, navigate back to the same canvas URL, re-open the
-  // DSL editor, assert the marker survived the round-trip through the server.
+  // serialized DSL, change one word of it, wait for auto-save (the code is read
+  // a moment after the typing stops, the canvas saves itself after that; 3 s are
+  // plenty), navigate away to the canvas list, navigate back to the same canvas
+  // URL, re-open the DSL editor, assert the change survived the round-trip
+  // through the server.
   // ══════════════════════════════════════════════════════════════════════
   test('E-1: chart — DSL content + auto-save persist (navigate away/back)', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
     console.log('[E-1] START — chart DSL: assert canonical type key, flip type bar→line, navigate away/back, assert type persists as line');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'E1 — Chart | DSL persist');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, SQL_CATEGORICAL);
-    await openDataTab(page);
     await switchToWidget(page, 'chart');
     await openDisplayTab(page);
     await expect(page.locator('#configPanel-chart')).toBeVisible({ timeout: 5_000 });
@@ -991,12 +884,9 @@ test.describe('Data Canvas Visualizations', () => {
     // Chart DSL must contain the canonical command-chain type — `type 'bar'`
     // (no parens). Per DSLPrinciplesReadme, `type('bar')` is the BAD form.
     //
-    // Read the editor line-by-line and join with newlines. CodeMirror 6 renders
-    // each line as a separate `.cm-line` div; `.cm-content`.textContent joins
-    // them WITHOUT newlines, producing a single-line blob that is invalid
-    // Groovy (adjacent command-chain calls like `type 'bar' data { … }` parse
-    // as `type('bar').data(…)`). The line-by-line read preserves the line
-    // structure, which is what we need for the paste-back round-trip.
+    // Read it line by line and join with newlines: the text of the editor's element
+    // has none, and `type 'bar' data { … }` on one line is another program
+    // (`type('bar').data(…)`).
     const dslBeforeLines = await editorLines(page, 'dslEditorInput');
     const dslBefore = dslBeforeLines.join('\n');
     expect(dslBefore).toMatch(/type\s+'bar'/);
@@ -1004,22 +894,8 @@ test.describe('Data Canvas Visualizations', () => {
     // AI help button present (chart has AI DSL support)
     await expect(page.locator('#btnAiHelpDsl')).toBeVisible({ timeout: 3_000 });
 
-    // Flip the chart type from 'bar' → 'line' by simulating a real
-    // OS clipboard paste: write the new DSL to the system clipboard,
-    // then dispatch a TRUSTED Ctrl+V keystroke. The browser fires a
-    // real `paste` DOM event with `clipboardData` populated from the
-    // system clipboard — exactly the path a real user takes (verified
-    // by hand). CodeMirror 6's dedicated paste handler reads the
-    // clipboard text and dispatches an atomic transaction → onChange
-    // → saveDslText → /dsl/chart/parse → updateConfig.
-    //
-    // Why not the alternatives:
-    //  - `keyboard.insertText`: synthetic InputEvent, filtered by CM6.
-    //  - synthetic `ClipboardEvent`: untrusted clipboardData, filtered.
-    //  - `view.dispatch` via @uiw/react-codemirror: doesn't expose
-    //     `cmView` on the DOM where vanilla CM6 does (verified diag).
-    //  - `locator.fill`: uses execCommand('insertText'), which CM6's
-    //     MutationObserver reconciler rejects (verified by no-op).
+    // Flip the chart type from 'bar' → 'line' with a real paste, as a person does who edits
+    // it elsewhere: the new DSL on the system clipboard, then a trusted Ctrl+V.
     const newDsl = dslBefore.replace(/type\s+'bar'/, "type 'line'");
     await page.evaluate(async (text) => { await navigator.clipboard.writeText(text); }, newDsl);
     await page.locator('#dslEditorInput').click();
@@ -1031,9 +907,7 @@ test.describe('Data Canvas Visualizations', () => {
     await page.waitForTimeout(300);
     await expect(page.locator('#dslEditorContainer')).not.toBeVisible();
 
-    // Wait for useDslConfig.saveDslText (POST /dsl/chart/parse) to complete
-    // + canvas auto-save to fire. The save chain is fire-and-forget on each
-    // onChange, no debounce, so 3s is generous.
+    // The code is read (POST /dsl/chart/parse), then the canvas saves itself.
     await page.waitForTimeout(3_000);
 
     // Navigate away to canvas list, then back to the same canvas
@@ -1051,7 +925,7 @@ test.describe('Data Canvas Visualizations', () => {
     await openDslEditor(page);
 
     // Semantic edit must survive the round-trip through auto-save + server reload
-    const dslAfter = await page.locator('#dslEditorInput').textContent() ?? '';
+    const dslAfter = (await editorLines(page, 'dslEditorInput')).join('\n');
     expect(dslAfter).toMatch(/type\s+'line'/);
     expect(dslAfter).not.toMatch(/type\s+'bar'/);   // no stale leftover
     console.log('[E-1] DONE — chart DSL type=line persisted through navigation');
@@ -1105,7 +979,7 @@ test.describe('Data Canvas Visualizations', () => {
     await expect(page.locator('#configPanel-tabulator')).toBeVisible({ timeout: 5_000 });
     await openDslEditor(page);
 
-    const dslAfter = await page.locator('#dslEditorInput').textContent() ?? '';
+    const dslAfter = (await editorLines(page, 'dslEditorInput')).join('\n');
     expect(dslAfter).toMatch(/layout\s+'fitDataStretch'/);
     expect(dslAfter).not.toMatch(/layout\s+'fitColumns'/);
     console.log('[E-2] DONE — tabulator DSL layout=fitDataStretch persisted through navigation');
@@ -1116,9 +990,8 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[E-3] START — pivot DSL: say how to summarize, navigate away/back, assert it persists');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'E3 — Pivot | DSL persist');
     await selectConnection(page, connectionName, DB_VENDOR);
-    await addTableToCanvas(page, 'Orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, SQL_TWO_DIMS);
-    await openDataTab(page);
     await switchToWidget(page, 'pivot');
 
     const canvasUrl = page.url();
@@ -1161,7 +1034,7 @@ test.describe('Data Canvas Visualizations', () => {
     await expect(page.locator('#configPanel-pivot')).toBeVisible({ timeout: 5_000 });
     await openDslEditor(page);
 
-    const dslAfter = await page.locator('#dslEditorInput').textContent() ?? '';
+    const dslAfter = (await editorLines(page, 'dslEditorInput')).join('\n');
     expect(dslAfter).toMatch(/aggregation\s+'count'/);
     console.log('[E-3] DONE — pivot DSL aggregation=count persisted through navigation');
   });
@@ -1222,21 +1095,7 @@ test.describe('Data Canvas Visualizations', () => {
   // F-1: Delete widget via Delete key — verify it disappears.
   // F-2: Move widget — drag it to the right, verify the new column is saved and redrawn.
   //
-  // Duplicating a widget is NOT tested because the canvas does not offer it today
-  // (the canvas store has add, change type, remove, position, data source, display
-  // settings and select; nothing copies a widget). It would be a good backlog
-  // addition. A suggested way to build it: a store action duplicateWidget(id) that
-  // copies the widget's data source and display settings under a new id (no query
-  // result copied, so the copy runs its own query), places the copy next to the
-  // original and lets the grid's compactor settle it, offered as a button in the
-  // widget header plus Ctrl+D. Its test: two widgets show the same data, editing
-  // one leaves the other alone, and both survive reopening the canvas.
-  //
-  // It works as a copy and paste of a widget: an independent copy with the same
-  // fields and formatting, landing slightly offset. That fits because our widgets
-  // are self-contained - each carries its own query and settings. There are no
-  // shared master items (copies that stay linked to a master) and no
-  // sheet-versus-dashboard split (where one duplicates a sheet, not the tile).
+  // Duplicating a widget is tested in canvas-mechanics (M95).
   // ══════════════════════════════════════════════════════════════════════════
   test('F-1: delete widget via Delete key', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
@@ -1269,8 +1128,8 @@ test.describe('Data Canvas Visualizations', () => {
     await createFreshCanvas(page, DATA_CANVAS_URL, 'F2 — Move | Detail widget dragged right');
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Categories');
-    // A Detail widget is 4 of the grid's 12 columns wide; a table is born 12 wide (canvas-store
-    // WIDGET_DEFAULTS), so it has no room to go sideways and a drag could never move it.
+    // A Detail widget is 4 of the grid's 12 columns wide; a table is born 12 wide (widget-record.ts
+    // WIDGET_SIZES), so it has no room to go sideways and a drag could never move it.
     await switchToWidget(page, 'detail');
     await assertWidgetRenders(page, 'detail');
     const canvasId = page.url().split('/').pop()!;

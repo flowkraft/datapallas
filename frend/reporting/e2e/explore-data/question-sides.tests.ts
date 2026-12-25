@@ -195,6 +195,8 @@ describe("STEPS — every click makes a question that can be answered", () => {
     expect(first(question({ groupBy: ["order_ts"], groupByBuckets: { order_ts: "month" } })).sort).toEqual([{ column: "order_ts", direction: "DESC" }]);
     expect(first(question({ sort: [{ column: "channel", direction: "ASC" }] })).sort).withContext("a person's own order").toEqual([{ column: "channel", direction: "ASC" }]);
     expect([needsOrder(first(question())), needsOrder(question()), needsOrder({ groupBy: [], limit: 10 })]).toEqual([true, false, false]);
+    // SQL without a limit asks for all rows: no order is needed for that, and the step is not in use.
+    expect([10, 0, undefined].map((limit) => [needsOrder(question({ limit })), stepsUsed(["limit"], question({ limit }))])).toEqual([[true, 1], [false, 0], [false, 0]]);
   });
   it("a running total without its dates is the plain number again", () => {
     const soFar = question({ summarize: [{ aggregation: "SUM", field: "total_amount", runningTotal: true }], groupBy: ["order_ts"], groupByBuckets: { order_ts: "month" } });

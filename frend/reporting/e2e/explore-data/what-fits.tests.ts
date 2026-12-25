@@ -203,6 +203,10 @@ describe("WHAT FITS — the best one", () => {
     expect(best({ is_active: 0, revenue: 5.5 }, { is_active: 1, revenue: 7.5 })).toEqual(["chart", "bar"]);
     expect(best({ rating: 1, answers: 5 }, { rating: 2, answers: 7 }, { rating: 3, answers: 7 })).toEqual(["chart", "bar"]);
     expect(best({ price: 1.5, stock: 3 }, { price: 1.7, stock: 5 })).toEqual(["chart", "scatter"]);
+    // An amount or a count names the rows only where they come in its order: the customers with one order, with two, with three.
+    expect(best({ orders: 1, customers: 50 }, { orders: 2, customers: 31 }, { orders: 3, customers: 8 })).toEqual(["chart", "bar"]);
+    expect(best({ qty: 128, revenue: 17000 }, { qty: 70, revenue: 7100 }, { qty: 84, revenue: 2500 })).toEqual(["chart", "scatter"]);
+    expect(best({ revenue: 900, profit: 120 }, { revenue: 400, profit: 90 }, { revenue: 700, profit: 60 })).toEqual(["chart", "scatter"]);
     // None and all of them are shares, not a yes and a no.
     const rates = sql({ status: "open", return_rate: 0 }, { status: "returned", return_rate: 1 });
     expect(rates.numbers.map((c) => c.columnName)).toEqual(["return_rate"]);

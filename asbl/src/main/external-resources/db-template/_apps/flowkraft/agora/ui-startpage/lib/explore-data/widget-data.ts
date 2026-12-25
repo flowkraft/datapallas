@@ -8,7 +8,7 @@ import type { DataSource, TimeBucket, VisualQuery, Widget } from "@/lib/stores/c
 import type { ColumnSchema, QueryResult, TableSchema } from "./types";
 import { computedColumnSchemas } from "./computed-columns";
 import { formatOfCells } from "./cell-format";
-import { kindOfName } from "./number-format";
+import { kindOfName, namesCount } from "./number-format";
 import { aggregateColumnName, columnKindsOf, columnShownAs, columnShownBy, inShownNames } from "./sql-builder";
 import {
   classifyColumn, hasLatLonColumns, hintOf, isCoordinate, isDatePart, isIdColumn, isTemporalExtraction, splitDimsAndMeasures,
@@ -138,18 +138,22 @@ function answeredColumns(rows: Record<string, unknown>[], table: TableSchema | n
 
 /** The numbers that name their rows, where nobody says what the rows are grouped by (SQL, a script): a year, a yes or no kept
  *  as 1 and 0, and one that stands before all the amounts and tells the rows apart: a rating, a floor, or beside a name that comes
- *  back the months since somebody signed up. */
+ *  back the months since somebody signed up. An amount or a count does that only where the rows come in its order: the customers with
+ *  one order, with two, with three. Out of order it is a number like the one after it. */
 function numbersThatName(columns: string[], numbers: string[], rows: Record<string, unknown>[]): string[] {
   const first = columns.find((c) => numbers.includes(c));
   const names = columns.filter((c) => !numbers.includes(c));
   const count = (of: string[]) => new Set(rows.map((r) => JSON.stringify(of.map((c) => r[c])))).size;
   const tellsApart = (number: string) => count([...names, number]) === rows.length
     && (names.length === 0 || (count(names) < rows.length && count([number]) * 2 <= rows.length));
+  const isInOrder = (values: unknown[]) => values.every((v, i) => i === 0 || Number(values[i - 1]) <= Number(v))
+    || values.every((v, i) => i === 0 || Number(values[i - 1]) >= Number(v));
   const naming = numbers.filter((name) => {
     const values = rows.map((r) => r[name]).filter((v) => v !== null && v !== undefined && v !== "");
     if (values.length < 2 || !values.every(Number.isInteger)) return false;
     const isYesOrNo = values.every((v) => v === 0 || v === 1) && new Set(values).size === 2 && kindOfName(name) !== "share";
-    return isDatePart(name, values as number[]) || isYesOrNo || (name === first && tellsApart(name));
+    return isDatePart(name, values as number[]) || isYesOrNo
+      || (name === first && tellsApart(name) && (names.length > 0 || !(namesCount(name) || kindOfName(name) === "currency") || isInOrder(values)));
   });
   return naming.length < numbers.length ? naming : [];
 }

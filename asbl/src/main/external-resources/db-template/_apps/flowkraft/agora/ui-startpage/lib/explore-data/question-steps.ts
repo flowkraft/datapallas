@@ -51,7 +51,7 @@ export function stepsOf(type: WidgetType, isFromData = false): { first: Step[]; 
 /** How many of these steps the question uses. */
 export const stepsUsed = (steps: Step[], query: VisualQuery): number => steps.filter((step) => (
   step === "filter" ? query.filters.length > 0 : step === "summarize" ? query.summarize.length > 0 : step === "group" ? query.groupBy.length > 0
-    : step === "sort" ? query.sort.length > 0 : step === "limit" ? query.limit !== undefined || Boolean(query.limitParam) : (query.computed ?? []).some((c) => partOf(query, c) === null))).length;
+    : step === "sort" ? query.sort.length > 0 : step === "limit" ? Boolean(query.limit || query.limitParam) : (query.computed ?? []).some((c) => partOf(query, c) === null))).length;
 
 /* ---- columns ---- */
 

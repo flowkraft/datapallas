@@ -2110,6 +2110,14 @@ test('(canvas mechanics) M09 Finetune → Visual', async () => {
     await g4RowsWhere(page, id, (r) => r.length === 4, 'a row more');
     expect(await glanceAtFinetune(page), 'Finetune shows the SQL of the clicks').toMatch(/LIMIT 4\s*$/);
 
+    // + SQL that names no limit asks for all rows, and the box of the limit says so.
+    await runSqlQuery(page, 'SELECT channel, COUNT(*) AS orders FROM dash_demo.orders GROUP BY channel');
+    await g4RowsWhere(page, id, (r) => r.length === D_ORDER_CHANNELS, 'a row per channel again');
+    await goToVisualTab(page);
+    const limit = await reach(page, '#inputLimit');
+    await expect(limit, 'nobody typed a limit').toHaveValue('');
+    await expect(limit).toHaveAttribute('placeholder', 'all');
+
     // − SQL that clicks cannot say stays as it is: Visual says why, and the widget keeps its answer (M60 goes on from there).
     await runSqlQuery(page, 'SELECT channel, ROW_NUMBER() OVER (ORDER BY COUNT(*) DESC) AS place FROM dash_demo.orders GROUP BY channel');
     expect(await glanceAtVisual(page), 'Visual says that clicks cannot').toContain('more than clicks can say');
