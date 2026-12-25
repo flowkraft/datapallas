@@ -92,6 +92,23 @@ function titlesOfCounts(query: VisualQuery | undefined): Record<string, string> 
     .map((name) => [name, nameForReader(name).replace(/^Count %$/, `% of ${inText(table)}`).replace(/^Count\b/, `Number of ${inText(table)}`)]));
 }
 
+/** A word, not a number, a day or a yes: what a title can say of the rows that are left. */
+const isWord = (value: string) => /[a-z]/i.test(value) && !/^(true|false)$/i.test(value) && !value.includes("${") && value.length <= 24;
+
+/** The rows a question keeps, where one word or a few say it: "overdue" for `status is overdue`. Two numbers of the same name are told apart
+ *  by it. Undefined for everything else a condition can be, and for one that a filter of the dashboard decides. */
+function rowsKept(query: VisualQuery | undefined): string | undefined {
+  if (!query) return undefined;
+  const conditions = query.kind === "cube"
+    ? (query.cubeSelection?.filters ?? []).filter((f) => f.operator === "equals" || f.operator === "in").map((f) => f.values)
+    : query.filters.some((f) => f.join === "or") ? []
+      : query.filters.filter((f) => !f.switchParam && !f.valueColumn && (f.operator === "equals" || f.operator === "in"))
+        .map((f) => (f.operator === "in" ? f.value.split(",").map((v) => v.trim()) : [f.value]));
+  const words = conditions.filter((values) => values.length > 0 && values.every(isWord)).flat();
+  if (words.length === 0 || words.length > 3) return undefined;
+  return words.map((word) => (/^[a-z0-9]+(_[a-z0-9]+)+$/.test(word) ? word.replace(/_/g, " ") : word)).join(", ");
+}
+
 /** The columns a question can use: the table's own and the ones the question works out for itself. */
 export function sourceColumnsOf(table: TableSchema | null | undefined, query: VisualQuery | undefined): ColumnSchema[] {
   if (!table || query?.kind === "cube") return [];
@@ -270,6 +287,8 @@ export interface WidgetFacts {
   tableTitle: string | undefined;
   /** The columns that count its rows, by what they are called in a title: "Number of orders" says more than "Count". */
   countTitles: Record<string, string>;
+  /** The rows the question keeps, where a word says it: `status is overdue` is "overdue". */
+  rowsKept: string | undefined;
 }
 
 type Asking = Pick<Widget, "columns" | "dataSource"> & Partial<Pick<Widget, "type" | "displayConfig" | "asks">>;
@@ -337,5 +356,6 @@ export function factsOf(
     sort: sortOf(query),
     tableTitle: titleOfTable(query),
     countTitles: titlesOfCounts(query),
+    rowsKept: rowsKept(query),
   };
 }

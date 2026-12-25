@@ -498,6 +498,18 @@ describe("WIDGET SETTINGS — the other types", () => {
     expect(settle("value", {}, counted({ table: "inventory" }, { count: 3 })).widgetTitle).withContext("no plural").toBeUndefined();
     expect(settle("value", settle("value", {}, all), total).widgetTitle).withContext("another number").toBeUndefined();
   });
+  it("a number of some of the rows says which, where a word does", () => {
+    const only = (...filters: VisualQuery["filters"]) => settle("value", {}, facts(ask({ summarize: [sum("amount")], filters }), answer({ amount_sum: 2 }))).widgetTitle;
+    const status = { column: "status", operator: "equals", value: "overdue" };
+    expect(only(status)).toBe("Amount (overdue)");
+    expect(only({ ...status, operator: "in", value: "open, partially_paid" })).toBe("Amount (open, partially paid)");
+    expect(settle("chart", {}, facts(ask({ summarize: [sum("amount")], groupBy: ["region"], filters: [status] }), answer({ region: "North", amount_sum: 2 }, { region: "South", amount_sum: 3 }))).widgetTitle).toBe("Amount by region (overdue)");
+    const silent: VisualQuery["filters"][] = [
+      [{ ...status, value: "${status}" }], [{ ...status, value: "12" }], [{ ...status, value: "true" }], [{ ...status, operator: "not_equals" }],
+      [status, { ...status, value: "open", join: "or" }], [{ ...status, switchParam: "late", switchOn: "on" }], [{ ...status, operator: "in", value: "a, b, c, d" }],
+    ];
+    for (const filters of silent) expect(only(...filters)).withContext(JSON.stringify(filters)).toBeUndefined();
+  });
   it("IDs are hidden in a record, until the person says which columns", () => {
     const one = facts(ask({}), answer({ order_id: 1, region: "North", amount: 2 }));
     expect(settle("detail", {}, one).hiddenColumns).toEqual(["order_id"]);

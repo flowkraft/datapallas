@@ -324,9 +324,10 @@ function settleCount(config: Settings, facts: WidgetFacts, dashboard: DashboardN
   else settleFormat(config, facts, dashboard);
 }
 
-/** The title the data gives a widget, unless a person gave it one or wants none. */
-function settleTitle(config: Settings, title: string | undefined): void {
-  if (personsOwn(config, "widgetTitle") === undefined && !isRefused(config, "widgetTitle")) write(config, "widgetTitle", title, true);
+/** The title the data gives a widget, unless a person gave it one or wants none. Of some of the rows it says which: "Amount (overdue)". */
+function settleTitle(config: Settings, facts: WidgetFacts, title: string | undefined): void {
+  if (personsOwn(config, "widgetTitle") !== undefined || isRefused(config, "widgetTitle")) return;
+  write(config, "widgetTitle", title && facts.rowsKept ? `${title} (${facts.rowsKept})` : title, true);
 }
 /** What a column is called in the title of a widget: as a person said, and a count after what it counts. */
 function titled(config: Settings, facts: WidgetFacts, field: string | undefined): string {
@@ -334,10 +335,10 @@ function titled(config: Settings, facts: WidgetFacts, field: string | undefined)
   const said = config.columnSettings as ColumnSettingsMap | undefined;
   return said?.[field]?.columnTitle || facts.countTitles[field] || titleOfColumn(field, said);
 }
-/** A tile is called after its number and needs a title of its own only where "Count" would not say of what. */
+/** A tile is called after its number and needs a title of its own only where that does not say of what. */
 function settleTileTitle(config: Settings, facts: WidgetFacts): void {
   const field = config.field as string | undefined;
-  settleTitle(config, field !== undefined && facts.countTitles[field] ? titled(config, facts, field) : undefined);
+  settleTitle(config, facts, field !== undefined && (facts.countTitles[field] || facts.rowsKept) ? titled(config, facts, field) : undefined);
 }
 /** What a table, a record or a pivot shows: the rows of its table, or its numbers by the names that group them, time first. */
 function titleOfRows(config: Settings, facts: WidgetFacts, numbers = namesOf(facts.numbers), names = namesOf(facts.dims)): string | undefined {
@@ -363,7 +364,7 @@ const settleSankey: Settle = (config, facts, picker, dashboard) => {
   const [from, to] = [source.value, target.value].map((column) => inText(titled(config, facts, column)));
   // "From status" and "to status" say it themselves.
   const isSaid = flowEnds(facts.columns.filter((c) => c.columnName === source.value || c.columnName === target.value)) !== null;
-  settleTitle(config, !from || !to || needsQuestion("sankey", config, facts) ? undefined : isSaid ? number : `${number} from ${from} to ${to}`);
+  settleTitle(config, facts, !from || !to || needsQuestion("sankey", config, facts) ? undefined : isSaid ? number : `${number} from ${from} to ${to}`);
 };
 
 /** The column that names a point: the one a person would call its name, else one that is another word in every row. */
@@ -419,7 +420,7 @@ const settleMap: Settle = (config, facts, picker, dashboard) => {
   // "Ship country code" is a name for a database: a map is by ship country.
   const by = inText(titled(config, facts, place.value)).replace(/ (code|name|iso ?\d?)$/i, "");
   const isNamed = type === "grid" || place.value === undefined || needsQuestion("map", config, facts);
-  settleTitle(config, field === undefined && !isRegion ? undefined : isNamed ? (isRegion ? undefined : number) : `${number} by ${by}`);
+  settleTitle(config, facts, field === undefined && !isRegion ? undefined : isNamed ? (isRegion ? undefined : number) : `${number} by ${by}`);
 };
 
 /** The columns of money that names no currency: what a table, a record or a pivot is asked its currency for. */
@@ -444,7 +445,7 @@ export function columnsWithTotal(config: Settings, facts: WidgetFacts): string[]
 
 /** A number that only names the row is nothing to read on a record, unless it was asked for by name; a code is, as the code of a country. */
 const settleDetail: Settle = (config, facts) => {
-  settleTitle(config, titleOfRows(config, facts));
+  settleTitle(config, facts, titleOfRows(config, facts));
   if (Array.isArray(personsOwn(config, "hiddenColumns"))) return;
   const ids = facts.isColumnsNamed ? [] : namesOf(facts.columns).filter((n) => isIdColumn(n) && !/(^|_)code$/i.test(n));
   write(config, "hiddenColumns", ids.length > 0 ? ids : undefined, true);
@@ -459,7 +460,7 @@ function suggest(config: Settings, dsl: Dsl, part: "dslFormat" | "dslCurrency", 
 }
 
 const settleTable: Settle = (config, facts) => {
-  settleTitle(config, titleOfRows(config, facts));
+  settleTitle(config, facts, titleOfRows(config, facts));
   if (!isTableDsl(dslOf(config))) config.dslConfig = { options: { layout: "fitColumns", autoColumns: true } };
 };
 
@@ -602,7 +603,7 @@ const settleChart: Settle = (config, facts, picker) => {
   const isDrawn = !innerTitleOf(map) && !needsQuestion("chart", config, facts);
   // A name the data gave stands in the middle of the title in small letters, one a person gave as they wrote it.
   const named = isPickedFromData(config, "chartNames") ? withSeries(map, seriesOf(map).map(({ label: _label, ...d }) => d)) : map;
-  settleTitle(config, isDrawn ? titleOfChart(named, facts, (column) => titled(config, facts, column)) : undefined);
+  settleTitle(config, facts, isDrawn ? titleOfChart(named, facts, (column) => titled(config, facts, column)) : undefined);
 };
 
 /** How the bars, the lines and the areas stand: in which order and how many, on each other or side by side, on one axis or on two. */
@@ -661,7 +662,7 @@ const settlePivot: Settle = (config, facts, picker) => {
   }
   config.dslConfig = dsl;
   const { rows, cols, values } = listsOf(dsl);
-  settleTitle(config, isListed || values.length === 0 ? undefined : titleOfRows(config, facts, values, [...rows, ...cols]));
+  settleTitle(config, facts, isListed || values.length === 0 ? undefined : titleOfRows(config, facts, values, [...rows, ...cols]));
 };
 
 /** SQL of a person's own names the column it lists: the first one of its answer. Of a table the person picks one. */
