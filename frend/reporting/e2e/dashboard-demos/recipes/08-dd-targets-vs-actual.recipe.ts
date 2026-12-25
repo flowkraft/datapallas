@@ -56,8 +56,8 @@ WHERE year(t.month) = year(CAST(\${year} AS DATE))
     { kind: 'displayConfig', widget: 'progress', config: { title: 'EMEA vs target', format: 'percent', goal: 1 } },
     { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 2 } },
 
-    // NA vs target (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd08-progress-na' },
+    // NA vs target: the same question about another region
+    { kind: 'duplicate', key: 'w-dd08-progress-na', of: 'EMEA vs target' },
     {
       kind: 'sql',
       sql: `SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target
@@ -73,12 +73,11 @@ LEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,
 WHERE year(t.month) = year(CAST(\${year} AS DATE))
   AND t.region = 'NA'`,
     },
-    { kind: 'visualizeAs', widget: 'progress' },
-    { kind: 'displayConfig', widget: 'progress', config: { title: 'NA vs target', format: 'percent', goal: 1 } },
+    { kind: 'displayConfig', widget: 'progress', config: { title: 'NA vs target' } },
     { kind: 'place', grid: { x: 3, y: 1, w: 3, h: 2 } },
 
-    // APAC vs target (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd08-progress-apac' },
+    // APAC vs target: the same question about another region
+    { kind: 'duplicate', key: 'w-dd08-progress-apac', of: 'EMEA vs target' },
     {
       kind: 'sql',
       sql: `SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target
@@ -94,12 +93,11 @@ LEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,
 WHERE year(t.month) = year(CAST(\${year} AS DATE))
   AND t.region = 'APAC'`,
     },
-    { kind: 'visualizeAs', widget: 'progress' },
     { kind: 'displayConfig', widget: 'progress', config: { title: 'APAC vs target' } },
     { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 2 } },
 
-    // LATAM vs target (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd08-progress-latam' },
+    // LATAM vs target: the same question about another region
+    { kind: 'duplicate', key: 'w-dd08-progress-latam', of: 'EMEA vs target' },
     {
       kind: 'sql',
       sql: `SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target
@@ -115,8 +113,7 @@ LEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,
 WHERE year(t.month) = year(CAST(\${year} AS DATE))
   AND t.region = 'LATAM'`,
     },
-    { kind: 'visualizeAs', widget: 'progress' },
-    { kind: 'displayConfig', widget: 'progress', config: { title: 'LATAM vs target', format: 'percent', goal: 1 } },
+    { kind: 'displayConfig', widget: 'progress', config: { title: 'LATAM vs target' } },
     { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 2 } },
 
     // Monthly revenue vs target (SQL: it reads several tables together)

@@ -17,6 +17,20 @@ export interface StepWords {
 }
 
 export function wordsOf(recipe: Recipe, index: number): StepWords | undefined {
+  const words = wordsOfStep(recipe, index);
+  return words && { ...words, caption: withLabels(words.caption, recipe.steps) };
+}
+
+/** A filter goes by what is written beside it on the dashboard, not by the id it has in the SQL. */
+function withLabels(caption: string, steps: Step[]): string {
+  const filters = steps.flatMap((step) => (step.kind === 'filters' ? step.filters : []));
+  return caption.replace(/the filter (\w+)/g, (said, id) => {
+    const label = filters.find((filter) => (filter.id ?? filter.label.toLowerCase().replace(/\W+/g, '_')) === id)?.label;
+    return label ? `the filter **${label}**` : said;
+  });
+}
+
+function wordsOfStep(recipe: Recipe, index: number): StepWords | undefined {
   const step = recipe.steps[index];
   const widget = inside(titleOfWidget(recipe.steps, index));
   switch (step.kind) {
@@ -120,7 +134,7 @@ function conditionInWords({ column, operator, value, valueTo, than, onlyWhile }:
   const said = operator === 'between' ? `is between ${from} and ${to}`
     : inTheLast ? `is in the last ${from} ${inTheLast[1]}`
       : from ? `${COMPARED[operator] ?? operator.replace(/_/g, ' ')} ${from}` : COMPARED[operator] ?? `is ${operator.replace(/_/g, ' ')}`;
-  return `${column} ${said}${onlyWhile ? ` (only while ${onlyWhile.filter} is ${onlyWhile.is})` : ''}`;
+  return `${column} ${said}${onlyWhile ? ` (only while the filter ${onlyWhile.filter} is ${onlyWhile.is})` : ''}`;
 }
 
 function cubeInWords(cube: CubeAsk): string {
@@ -130,7 +144,7 @@ function cubeInWords(cube: CubeAsk): string {
   if (cube.limit !== undefined) parts.push(`stop after ${cube.limit} rows`);
   if (cube.without?.length) parts.push(`under **Dashboard filters**, take away ${listed(cube.without)}`);
   if (cube.follows?.length) {
-    parts.push(`under **Dashboard filters**, let ${listed(cube.follows.map(({ member, filter, filterTo }) => `${filter}${filterTo ? ` and ${filterTo}` : ''} narrow ${member}`))}`);
+    parts.push(`under **Dashboard filters**, let ${listed(cube.follows.map(({ member, filter, filterTo }) => `the filter ${filter}${filterTo ? ` and the filter ${filterTo}` : ''} narrow ${member}`))}`);
   }
   return parts.join('; ');
 }
@@ -142,7 +156,7 @@ const SETTINGS: Record<string, string> = {
   xTitle: 'the words on the axes', yTitle: 'the words on the axes', axisMin: 'the ends of the axis', axisMax: 'the ends of the axis', format: 'how numbers are written', currency: 'the currency', decimals: 'how numbers are written',
   field: 'the number', value: 'the number', date: 'the date', goal: 'the goal', min: 'the ends of the scale', max: 'the ends of the scale', bands: 'the colored ranges',
   higherIsWorse: 'that more is worse', columns: 'the names of the columns', hide: 'which columns are hidden', pageSize: 'how many rows a page has', total: 'the bar of the total',
-  rows: 'the rows', cols: 'the columns', values: 'the cells', heat: 'the colors of the cells', source: 'where it comes from', target: 'where it goes',
+  rows: 'the rows', cols: 'the columns', values: 'the cells', heat: 'the colors of the cells', rowTotals: 'the totals', colTotals: 'the totals', source: 'where it comes from', target: 'where it goes',
 };
 
 function lookInWords(look: Look): string {

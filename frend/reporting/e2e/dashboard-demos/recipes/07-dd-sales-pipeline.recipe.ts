@@ -53,17 +53,12 @@ Referral deals win about twice as often as paid-search deals (51% against 25%), 
     { kind: 'displayConfig', widget: 'value', config: { title: 'Open pipeline' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 3 } },
 
-    // Weighted pipeline
-    { kind: 'pickTable', key: 'w-dd07-kpi-weighted-pipeline', table: 'dash_demo.crm_opportunities' },
+    // Weighted pipeline: the same deals, each worth what its chance is
+    { kind: 'duplicate', key: 'w-dd07-kpi-weighted-pipeline', of: 'Open pipeline' },
     {
       kind: 'visualQuery',
       query: {
         computed: [{ name: 'weighted', formula: 'amount * probability_pct / 100' }],
-        filters: [
-          { column: 'stage', operator: 'not_in', value: 'won, lost' },
-          { column: 'expected_close_date', operator: 'between', value: '${closeFrom}', valueTo: '${closeTo}' },
-          { column: 'owner_employee_id', operator: 'equals', value: '${repEmployeeId}' },
-        ],
         summarize: [{ aggregation: 'SUM', field: 'weighted' }],
       },
     },
