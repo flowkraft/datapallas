@@ -157,6 +157,7 @@ POST /api/jobs | path: - | params: - | body: JobRequest {burst, files, input, in
 POST /api/jobs/logs/tailer | path: - | params: - | body: TailCommandInfo {command, fileName} | answer: Mono<ResponseEntity<Void>>
 POST /api/jobs/resume | path: - | params: - | body: JobResumeRequest {cleanupPath, jobFilePath} | answer: ResponseEntity<Map<String, Object>>
 POST /api/jobs/input-files | path: - | params: files (part) | body: - | answer: Flux<FileInfo>
+POST /api/queries/render-html | path: - | params: - | body: Map | answer: Mono<ResponseEntity<?>>
 POST /api/queries/run-script | path: - | params: - | body: Map | answer: Mono<ResponseEntity<Map<String, Object>>>
 POST /api/queries/run-sql | path: - | params: - | body: Map | answer: Mono<ResponseEntity<Map<String, Object>>>
 POST /api/reports | path: - | params: - | body: Map | answer: Mono<ResponseEntity<ConfigurationFileInfo>>

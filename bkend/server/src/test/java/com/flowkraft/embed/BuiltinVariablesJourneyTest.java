@@ -45,11 +45,13 @@ import com.flowkraft.exploredata.export.ScriptAssembler;
 import com.flowkraft.iam.IamRepository;
 import com.flowkraft.iam.IamService;
 import com.flowkraft.iam.Role;
+import com.flowkraft.iam.dashboards.DashboardGrants;
 import com.flowkraft.iam.limits.LimitSettings;
 import com.flowkraft.iam.limits.LimitsService;
 import com.flowkraft.iam.model.AppUser;
 import com.flowkraft.iam.model.Tenant;
 import com.flowkraft.iam.model.UserGroup;
+import com.flowkraft.reporting.services.ReportingService;
 import com.flowkraft.reports.ReportsService;
 import com.flowkraft.system.services.FileSystemService;
 import com.sourcekraft.documentburster.common.settings.Settings;
@@ -118,6 +120,8 @@ class BuiltinVariablesJourneyTest {
 	private static final String BORIS_EMAIL = "msmith@example.com";
 	/** A real account with no email address at all — the person a filter on email must show nothing to. */
 	private static final String NOBODY = "kpatel";
+	/** Who only looks at the dashboards granted to them. */
+	private static final String VIEWER = "vlooker";
 	/** Fixture accounts, created by this test inside its own throwaway installation. */
 	private static final String PASSWORD = "builtin-variables-fixture-pw";
 
@@ -137,6 +141,7 @@ class BuiltinVariablesJourneyTest {
 	private static final String PLAIN_DASHBOARD = "plain-dashboard";
 	private static final String ECHO_DASHBOARD = "echo-dashboard";
 	private static final String DECLARED_DASHBOARD = "declared-dashboard";
+	private static final String HTML_DASHBOARD = "html-dashboard";
 
 	private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -196,6 +201,14 @@ class BuiltinVariablesJourneyTest {
 							"    parameter('dp_user_id') { type 'string'; label 'Pretend' }",
 							"}",
 							""));
+
+			// A dashboard whose widget draws itself with the HTML it was published with.
+			writeDashboard(HTML_DASHBOARD, "SELECT id, owner FROM af_deals\nWHERE owner = ${dp_user_id}");
+			Path htmlDashboard = root.resolve("config/reports/" + HTML_DASHBOARD);
+			Files.writeString(htmlDashboard.resolve(ReportingService.htmlFileOf(HTML_DASHBOARD, "tabulator_a")),
+					"<#list rows as r><i>${r.id}</i></#list> ${params.region!'everywhere'}");
+			Files.writeString(htmlDashboard.resolve(HTML_DASHBOARD + "-report-parameters-spec.groovy"),
+					"reportParameters {\n    parameter('region') { type 'string'; label 'Region' }\n}\n");
 		} catch (Exception installationFailed) {
 			throw new ExceptionInInitializerError(installationFailed);
 		}
@@ -215,6 +228,9 @@ class BuiltinVariablesJourneyTest {
 
 	@Autowired
 	private LimitsService limitsService;
+
+	@Autowired
+	private DashboardGrants dashboardGrants;
 
 	@Autowired
 	private UserVariables userVariables;
@@ -359,6 +375,39 @@ class BuiltinVariablesJourneyTest {
 				"Anna asking to be Boris still gets Anna's rows");
 		assertEquals(3, rows(anna, EMAIL_DASHBOARD, "dp_user_email=" + BORIS_EMAIL + "&dp_user_id=" + BORIS),
 				"and the same with every person variable she can think of");
+	}
+
+	/**
+	 * "Your own HTML" is drawn by the server, so whose HTML it is counts: the author's, as published. What a viewer writes into a request
+	 * is a filter value at most, and that is shown as text.
+	 */
+	@Test
+	void aViewerOfAWidgetWithItsOwnHtmlGetsTheHtmlItWasPublishedWith() throws Exception {
+
+		createIfMissing(VIEWER, null, Role.DASHBOARD_VIEWER);
+		dashboardGrants.setGroupDashboards(groupIdOf(GROUP).id(), List.of(HTML_DASHBOARD), null);
+		limitsService.setUserGroups(VIEWER, List.of(groupIdOf(GROUP).id()));
+		Session viewer = new Session(VIEWER, PASSWORD);
+		String data = "/api/reports/" + HTML_DASHBOARD + "/data?componentId=tabulator_a";
+
+		assertEquals("<i>1</i><i>2</i><i>3</i> everywhere", json(anna.get(data)).path("renderedHtml").asText(), "Anna's own rows");
+		assertEquals("<i>4</i><i>5</i> &lt;b&gt;EMEA",
+				json(boris.get(data + "&region=<b>EMEA")).path("renderedHtml").asText(), "Boris's, and a filter's value is text");
+
+		JsonNode published = json(viewer.get(data));
+		assertEquals(" everywhere", published.path("renderedHtml").asText(), "no deal is the viewer's");
+		assertEquals("{\"region\":null}", published.path("params").toString(), "what the scripts in it get");
+		for (String sent : List.of("html", "renderedHtml", "widgetHtml", "template", "params")) {
+			JsonNode answer = json(viewer.get(data + "&" + sent + "=<script>mine</script>"));
+			assertEquals(published.path("renderedHtml"), answer.path("renderedHtml"), sent);
+			assertEquals(published.path("params"), answer.path("params"), sent);
+		}
+
+		// The call an author's Canvas makes with its HTML is not theirs.
+		Map<String, Object> mine = Map.of("connectionId", CONNECTION, "html", "<b>mine</b>", "data", List.of());
+		assertEquals(HttpStatus.OK, anna.exchange(HttpMethod.POST, "/api/queries/render-html", mine, MediaType.APPLICATION_JSON).getStatusCode());
+		assertEquals(HttpStatus.FORBIDDEN,
+				viewer.exchange(HttpMethod.POST, "/api/queries/render-html", mine, MediaType.APPLICATION_JSON).getStatusCode());
 	}
 
 	@Test

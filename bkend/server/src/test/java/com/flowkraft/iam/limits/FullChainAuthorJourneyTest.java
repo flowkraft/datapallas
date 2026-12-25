@@ -283,6 +283,22 @@ class FullChainAuthorJourneyTest {
 		JsonNode pivotOfATable = json(author.postJson("/api/queries/pivot", pivotBody()));
 		assertTrue(cellCount(pivotOfATable) > 0, "a pivot with no cells is not a pivot: " + pivotOfATable);
 
+		// 3b — the HTML of a widget they are writing, filled with the rows of that query and with a filter.
+		String country = rows.path("data").path(0).path("Country").asText();
+		long ofIt = rows.path("data").findValuesAsText("Country").stream().filter(country::equals).count();
+		Map<String, Object> page = new LinkedHashMap<>(Map.of("connectionId", CONNECTION_A,
+				"html", "<b>${rows?filter(r -> r.Country == params.country)?size}</b> since ${params.year + 1}, ${params.day}",
+				"data", JSON.convertValue(rows.path("data"), List.class),
+				"params", Map.of("country", country, "year", "2025", "day", "2025-02-03"),
+				"parameters", List.of(Map.of("id", "country", "type", "string"), Map.of("id", "year", "type", "integer"), Map.of("id", "day", "type", "date"))));
+		assertEquals("{\"renderedHtml\":\"<b>" + ofIt + "</b> since 2026, 2025-02-03\",\"params\":{\"country\":\"" + country + "\",\"year\":2025,\"day\":\"2025-02-03\"}}",
+				author.postJson("/api/queries/render-html", page).getBody());
+		page.put("html", "<p>\n${params.contry}");
+		ResponseEntity<String> mistake = author.postJson("/api/queries/render-html", page);
+		assertEquals(HttpStatus.BAD_REQUEST, mistake.getStatusCode());
+		assertEquals("Line 2: The dashboard has no filter \"contry\". It has: country, year, day.",
+				JSON.readTree(mistake.getBody()).path("message").asText());
+
 		// 4 — the report itself, pointed at the connection they are allowed to use.
 		ResponseEntity<String> created = author.postJson("/api/reports",
 				Map.of("reportId", NEW_REPORT, "templateName", NEW_REPORT,
@@ -360,6 +376,9 @@ class FullChainAuthorJourneyTest {
 		refused(author.postJson("/api/queries/pivot", pivotBodyOn(CONNECTION_C)), "a pivot by table");
 		refused(author.postJson("/api/queries/run-script",
 				Map.of("connectionId", CONNECTION_C, "script", "return [[one: 1]]")), "run-script");
+		refused(author.postJson("/api/queries/render-html",
+				Map.of("connectionId", CONNECTION_C, "html", "${params.day}", "params", Map.of("day", "{dataToday}"),
+						"parameters", List.of(Map.of("id", "day", "type", "date")))), "render-html");
 		refused(author.putJson("/api/reports/" + NEW_REPORT + "/datasource",
 				datasourceOn(NEW_REPORT, CONNECTION_C)), "the datasource save");
 

@@ -4,9 +4,11 @@ import com.flowkraft.common.ApiAreas;
 import com.flowkraft.common.ErrorAnswer;
 import com.flowkraft.iam.limits.ConnectionNotAllowedException;
 import com.flowkraft.iam.limits.LimitsService;
+import com.flowkraft.queries.WidgetHtml;
 import com.flowkraft.queries.services.QueriesService;
 import com.flowkraft.scripts.ScriptsService;
 import com.sourcekraft.documentburster.common.reportparameters.ReportParameter;
+import com.sourcekraft.documentburster.common.reportparameters.ReportParametersHelper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +54,9 @@ public class QueriesController {
 
     @Autowired
     private LimitsService limitsService;
+
+    @Autowired
+    private WidgetHtml widgetHtml;
 
     /** POST /api/queries/run-sql — execute an ad-hoc SQL query. */
     @Operation(summary = "Runs ad-hoc SQL on a connection")
@@ -130,6 +135,33 @@ public class QueriesController {
         } catch (Exception e) {
             log.debug("Inline script failed on '{}': {}", connectionId, e.getMessage());
             return Mono.just(failed(e));
+        }
+    }
+
+    /**
+     * POST /api/queries/render-html — the HTML an author is writing for a widget of a canvas, filled with the rows the widget has
+     * ({@code data}, as run-sql and run-script answered them) and with the dashboard's filters. A mistake in it answers 400, with its line.
+     *
+     * <p>Only who builds dashboards has HTML of their own drawn. A published dashboard draws the HTML it was published with.
+     */
+    @Operation(summary = "Fills the HTML an author writes for a widget with its rows and the filters")
+    @PostMapping("/render-html")
+    public Mono<ResponseEntity<?>> renderHtml(@RequestBody Map<String, Object> request) throws Exception {
+        String connectionId = (String) request.get("connectionId");
+        String html = (String) request.get("html");
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) request.get("data");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> params = (Map<String, Object>) request.get("params");
+
+        limitsService.assertConnectionAllowed(connectionId);
+
+        try {
+            return Mono.just(ResponseEntity.ok(widgetHtml.fill(html != null ? html : "", rows != null ? rows : List.of(), ReportParametersHelper
+                    .typedValues(declaredParameters(request.get("parameters")), queriesService.withRelativeDays(connectionId, params)))));
+        } catch (WidgetHtml.Mistake mistake) {
+            return Mono.just(failed(mistake));
         }
     }
 

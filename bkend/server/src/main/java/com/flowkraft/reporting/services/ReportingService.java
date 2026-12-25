@@ -36,6 +36,7 @@ import com.flowkraft.cubes.CubeDates;
 import com.flowkraft.cubes.DashboardParameters;
 import com.flowkraft.queries.ConnectionFactory;
 import com.flowkraft.queries.SqlOptionRows;
+import com.flowkraft.queries.WidgetHtml;
 import com.flowkraft.queries.WidgetLimits;
 import com.flowkraft.queries.services.QueriesService;
 import com.flowkraft.reporting.dtos.ReportFullConfigDto;
@@ -69,6 +70,9 @@ public class ReportingService {
 
 	@Autowired
 	private WidgetLimits widgetLimits = WidgetLimits.NONE;
+
+	@Autowired
+	WidgetHtml widgetHtml;
 
 	/** The data's today, read from the data. Held as a field so a test can pin the day. */
 	private CubeDataToday cubeDataToday = new CubeDataToday();
@@ -137,7 +141,7 @@ public class ReportingService {
 	 */
 	public Map<String, String> withRequiredValues(Map<String, String> parameters, Path spec) {
 
-		List<RequiredFilter> required = requiredFilters(spec);
+		List<RequiredFilter> required = specOf(spec).required();
 		if (required.isEmpty())
 			return parameters;
 
@@ -182,44 +186,47 @@ public class ReportingService {
 	record RequiredFilter(String id, String label, String defaultValue) {
 	}
 
-	/** What one read of a spec found, and the file's state when it was read. */
-	private record RequiredFilters(java.nio.file.attribute.FileTime modified, long size, List<RequiredFilter> filters) {
+	/** What one read of a spec found, and the file's state when it was read. {@code parameters} are shared: nobody changes them. */
+	private record Spec(java.nio.file.attribute.FileTime modified, long size, List<ReportParameter> parameters, List<RequiredFilter> required) {
+
+		static final Spec NONE = new Spec(null, 0, List.of(), List.of());
 	}
 
 	/**
 	 * The specs read so far, by path. Every tile of a dashboard asks for its data on its own, so a
 	 * page of ten tiles would parse the same spec ten times; it is read again only when the file
-	 * changes. Only plain values are kept: the parsed parameters are not shared with anyone.
+	 * changes.
 	 */
-	private final Map<Path, RequiredFilters> requiredBySpec = new ConcurrentHashMap<>();
+	private final Map<Path, Spec> specs = new ConcurrentHashMap<>();
 
-	/** The required filters a spec declares, in its order; none when there is no spec or it cannot be read. */
-	List<RequiredFilter> requiredFilters(Path spec) {
+	/** The filters a spec declares, in its order; none when there is no spec or it cannot be read. */
+	private Spec specOf(Path spec) {
 
 		if (spec == null || !Files.isRegularFile(spec))
-			return List.of();
+			return Spec.NONE;
 		try {
 			java.nio.file.attribute.FileTime modified = Files.getLastModifiedTime(spec);
 			long size = Files.size(spec);
-			RequiredFilters known = requiredBySpec.get(spec);
+			Spec known = specs.get(spec);
 			if (known != null && known.modified().equals(modified) && known.size() == size)
-				return known.filters();
+				return known;
 
 			List<RequiredFilter> filters = new ArrayList<>();
-			for (ReportParameter parameter : ReportParametersHelper.parseGroovyParametersDslCode(Files.readString(spec))) {
+			List<ReportParameter> parameters = ReportParametersHelper.parseGroovyParametersDslCode(Files.readString(spec));
+			for (ReportParameter parameter : parameters) {
 				if (parameter.id == null || !Boolean.TRUE.equals(parameter.required))
 					continue;
 				String label = parameter.label != null && !parameter.label.isBlank() ? parameter.label : parameter.id;
 				filters.add(new RequiredFilter(parameter.id, label, parameter.defaultValue));
 			}
-			List<RequiredFilter> read = List.copyOf(filters);
-			requiredBySpec.put(spec, new RequiredFilters(modified, size, read));
+			Spec read = new Spec(modified, size, List.copyOf(parameters), List.copyOf(filters));
+			specs.put(spec, read);
 			return read;
 		} catch (Exception unreadable) {
 			// The same spec is read by /config, which says so to the viewer; the data is not held
 			// back for it here.
-			log.warn("Could not read the required filters of " + spec + ": " + unreadable.getMessage());
-			return List.of();
+			log.warn("Could not read the filters of " + spec + ": " + unreadable.getMessage());
+			return Spec.NONE;
 		}
 	}
 
@@ -653,7 +660,7 @@ public class ReportingService {
 				widget ? widgetLimits.timeoutSeconds() : 0);
 		if (widget && widgetLimits.over(result.data)) {
 			result.data = widgetLimits.overRow();
-			result.reportColumnNames = new java.util.ArrayList<>(List.of("ERROR_MESSAGE"));
+			result.reportColumnNames = new ArrayList<>(ERROR);
 			result.totalRows = 0;
 		}
 		log.debug("fetchReportData - fetchData returned, reportData size=" + (result.data != null ? result.data.size() : "null"));
@@ -720,10 +727,54 @@ public class ReportingService {
 				// Don't fail the entire request — data is still returned, HTML rendering is optional
 			}
 		}
-		
+		if (widget)
+			fillHtml(Paths.get(cfgFilePath), componentId, parameters, result);
+
 		log.debug("fetchReportData - END, returning result with renderedHtml=" + (result.renderedHtml != null ? result.renderedHtml.length() + " chars" : "null"));
 		return result;
 	}
+
+	/** The HTML of a widget that draws itself with its own ("Your own HTML"), beside the settings of its dashboard. */
+	public static String htmlFileOf(String reportCode, String componentId) {
+		return reportCode + "-" + componentId + "-widget.html";
+	}
+
+	/**
+	 * A widget with its own HTML gets it with its rows, filled with them and with the filters. It is the HTML the dashboard was
+	 * published with: what a request says of HTML is not read by anyone. When it does not work the widget says so in place of its rows,
+	 * as with every other failure.
+	 */
+	void fillHtml(Path settings, String componentId, Map<String, String> parameters, ReportDataResult result) throws Exception {
+
+		// A name of a widget and nothing else: never a path.
+		if (!componentId.matches("[A-Za-z0-9_-]+") || result.data == null || ERROR.equals(result.reportColumnNames))
+			return;
+		Path folder = settings.toAbsolutePath().getParent();
+		Path html = folder.resolve(htmlFileOf(folder.getFileName().toString(), componentId));
+		if (!Files.isRegularFile(html))
+			return;
+
+		Path spec = specBeside(settings.toString());
+		Map<String, String> sent = withRequiredValues(parameters, spec);
+		if (sent != null && sent.values().stream().anyMatch(CubeDates::mentions))
+			sent = withRelativeDays(sent, connectionCodeOf(settings.toString()));
+		try {
+			WidgetHtml.Filled filled = widgetHtml.fill(Files.readString(html), result.data,
+					ReportParametersHelper.typedValues(specOf(spec).parameters(), sent));
+			result.renderedHtml = filled.renderedHtml();
+			result.params = filled.params();
+		} catch (WidgetHtml.Mistake mistake) {
+			log.warn("The HTML of the widget '{}' in {} does not work: {}", componentId, html.getFileName(), mistake.getMessage());
+			LinkedHashMap<String, Object> row = new LinkedHashMap<>();
+			row.put(ERROR.get(0), "The HTML of this widget does not work. " + mistake.getMessage());
+			result.data = new ArrayList<>(List.of(row));
+			result.reportColumnNames = new ArrayList<>(ERROR);
+			result.totalRows = 0;
+		}
+	}
+
+	/** The one column of an answer that says what went wrong instead of its rows. */
+	private static final List<String> ERROR = List.of("ERROR_MESSAGE");
 
 	/**
 	 * The settings.xml of a report named by its code: in config/reports, else config/samples, else a frend-only
