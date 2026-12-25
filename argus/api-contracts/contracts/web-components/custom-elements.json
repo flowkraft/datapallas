@@ -1535,7 +1535,7 @@
               "name": "reload",
               "parameters": [
                 {
-                  "name": "asked",
+                  "name": "params",
                   "type": {
                     "text": "Record<string, string>"
                   },
@@ -1599,6 +1599,12 @@
             },
             {
               "name": "fetchError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            },
+            {
+              "name": "renderError",
               "type": {
                 "text": "CustomEvent<{ message }>"
               }

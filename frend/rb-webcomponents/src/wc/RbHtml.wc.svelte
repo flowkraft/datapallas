@@ -83,7 +83,11 @@
     stops = [followDashboard(box, (values) => { palette = values.palette; seeLook(); }), onThemeChange(seeLook)];
     seeLook();
     frame = lockedFrame(box, {
-      tell: (told) => { mistake = told.mistake; dispatch("drawn", told); },
+      tell: (told) => {
+        mistake = told.mistake;
+        dispatch("drawn", told);
+        if (mistake) dispatch("renderError", { message: mistake.says });
+      },
       keepsGoodOne: true,
     });
 
@@ -99,8 +103,8 @@
     }
   });
 
-  async function fetchRows(asked: Record<string, string>) {
-    const qs = reportQuery(asked);
+  async function fetchRows(withParams: Record<string, string>) {
+    const qs = reportQuery(withParams);
     if (testMode) qs.set("testMode", "true");
     if (componentId) qs.set("componentId", componentId);
     const result: any = await client().data(reportId, qs);
@@ -112,8 +116,8 @@
   }
 
   /** Asks for its rows again, with these parameters over its own. */
-  export async function reload(asked: Record<string, string> = {}) {
-    if (reportId && apiBaseUrl) await fetchRows({ ...reportParams, ...asked });
+  export async function reload(params: Record<string, string> = {}) {
+    if (reportId && apiBaseUrl) await fetchRows({ ...reportParams, ...params });
   }
 
   onDestroy(() => {

@@ -3,7 +3,9 @@ import type { ContractControl, LeftOut, Question, WidgetState } from "./form";
 
 const HTML: ContractControl = { id: "htmlEditorInput", label: "HTML", why: "It says what is drawn, and how. It starts with a few lines that show the widget's own rows." };
 const TITLE: ContractControl = { id: "inputWidgetTitle", label: "Title", why: "It says what the data is by itself, and an owner has better words for it." };
-const VISIBLE = [HTML, TITLE];
+const EXAMPLE: ContractControl = { id: "btnShowHtmlExample", label: "Show Example", why: "Who never wrote such lines sees some that work, and can copy them." };
+const AI: ContractControl = { id: "btnAiHelpHtml", label: "Hey AI, Help Me…", why: "Who writes no HTML says what they want, and gets the question to give to any AI, with the columns and some rows in it." };
+const VISIBLE = [EXAMPLE, HTML, AI, TITLE];
 const MORE: ContractControl[] = [
   { id: "chkWidgetTitle", label: "Show the title", why: "The HTML may have a heading of its own." },
   { id: "inputWidgetSubtitle", label: "Subtitle", why: "Room for the period or the source, under the title." },
