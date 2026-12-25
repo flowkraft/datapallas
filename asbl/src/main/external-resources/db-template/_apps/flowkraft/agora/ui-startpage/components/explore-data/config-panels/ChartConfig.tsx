@@ -183,7 +183,7 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
   const isWritten = !hasShares(type) || writtenOf(map) === "number" || writtenOf(map) === "both";
   const more = [
     ...(hasOrder ? [isPickedFromData(config, "chartSort") ? undefined : map.sort, isAutomaticTop ? undefined : map.topN, map.others || undefined] : []),
-    hasShares(type) || isPickedFromData(config, "chartLabels") ? undefined : map.valueLabels,
+    hasPoints && !isPickedFromData(config, "chartLabels") ? map.valueLabels : undefined,
     isWritten ? undefined : how.format, how.currency, how.decimals, how.compact, map.palette,
     ...(axes ? [axisTitleOf(map, axes.names), axisTitleOf(map, axes.values), axisTitleOf(map, second), axisMin, axisMax] : []),
     isSeveral && hasStack && stacking !== "off" ? stacking : undefined,
@@ -203,6 +203,12 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
   const stacked = (
     <ButtonsSetting id="btnChartStacked" label="Stacked" value={stacking} options={isBelowZero && stacking !== "percent" ? STACK_OPTIONS.slice(0, 2) : STACK_OPTIONS}
       onChange={(v: Stacking) => write(withStacking(map, v))} />
+  );
+
+  // The numbers on the bars go on and off often. The names of points come by themselves where they fit, and wait under "More options".
+  const onChart = (what: "names" | "numbers") => (
+    <SwitchSetting id="chkChartLabels" label={`Write the ${what} on the chart`} value={writtenOf(map) !== "none"}
+      onChange={(on) => { const next = withWritten(map, on ? "number" : "none"); if (on || !hasPoints) write(next); else writeNone("chartLabels", next); }} />
   );
 
   return (
@@ -230,6 +236,7 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
       {title}
       {hasStack && split !== undefined && stacked}
       {!hasShares(type) && numberFormat}
+      {!hasShares(type) && !hasPoints && type !== "boxplot" && onChart("numbers")}
       {hasShares(type) && (
         <>
           <ButtonsSetting id="btnChartLabels" label={`On the ${called.drawn}`} value={writtenOf(map)} options={WRITTEN_OPTIONS} onChange={(v) => write(withWritten(map, v))} />
@@ -252,10 +259,7 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
         {hasOrder && isNamed(type) && (map.others === true || (isCut && numbers.every(addsUp))) && (
           <SwitchSetting id="chkChartOthers" label="Add up the rest as Other" value={map.others === true} onChange={(on) => write(withKey(map, "others", on || undefined))} />
         )}
-        {!hasShares(type) && (!hasPoints || facts.dims.length > 0) && type !== "boxplot" && (
-          <SwitchSetting id="chkChartLabels" label={`Write the ${hasPoints ? "names" : "numbers"} on the chart`} value={writtenOf(map) !== "none"}
-            onChange={(on) => { const next = withWritten(map, on ? "number" : "none"); if (on || !hasPoints) write(next); else writeNone("chartLabels", next); }} />
-        )}
+        {hasPoints && facts.dims.length > 0 && onChart("names")}
         {hasStack && split === undefined && stacked}
         {axes && (
           <>

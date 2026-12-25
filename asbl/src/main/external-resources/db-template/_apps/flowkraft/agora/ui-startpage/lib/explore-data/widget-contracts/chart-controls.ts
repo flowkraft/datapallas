@@ -13,7 +13,7 @@ export const [CURRENCY, DECIMALS, SHORT] = [FROM_DASHBOARD.currency("Chart"), FR
 export const COLORS: ContractControl = { id: "btnChartPalette-*", label: "Colors", why: "The dashboard has one set of colors for all its charts. One chart can stand out with another." };
 /** The last ones: what the whole dashboard has said already. */
 export const OF_MONEY = [CURRENCY, DECIMALS, SHORT, COLORS];
-export const NUMBERS: ContractControl = { id: "chkChartLabels", label: "Write the numbers on the chart", why: "For a reader who wants the exact number, and for a picture in a report. The axis and the tooltips say enough for most." };
+export const NUMBERS: ContractControl = { id: "chkChartLabels", label: "Write the numbers on the chart", why: "Many readers want the exact number, and a printed page has no tooltips. Off from the start: the axis says enough, and a full chart stays calm." };
 
 export const X_TITLE: ContractControl = { id: "inputChartXTitle", label: "X axis title", why: "Says what stands along it when the title does not." };
 export const Y_TITLE: ContractControl = { id: "inputChartYTitle", label: "Y axis title", why: "Says what stands along it, and in which unit." };

@@ -36,9 +36,9 @@ export function SankeyConfig({ config, facts, onChange }: SankeyConfigProps) {
       <ColumnSetting id="selectSankeyField" label="Value" value={field} columns={columns} onChange={(v) => set({ field: v })} />
       <TitleSetting config={config} onChange={onChange} />
       {numbers && <NumberFormatSetting {...numbers} />}
+      <SwitchSetting id="chkSankeyLabels" label="Write the numbers on the chart" value={config.valueLabels !== false} onChange={(on) => set({ valueLabels: on ? undefined : false })} />
       <SwatchesSetting id="btnSankeyPalette" label="Colors" value={(config.palette as string | undefined) ?? "default"} sets={PALETTES}
         onChange={(id) => set({ palette: id === "default" ? undefined : id })} />
-      <SwitchSetting id="chkSankeyLabels" label="Write the numbers on the chart" value={config.valueLabels !== false} onChange={(on) => set({ valueLabels: on ? undefined : false })} />
       <MoreSettings config={config} onChange={onChange} isNamedByData parts={["clicksFilter"]} changed={saidHere(numbers?.how ?? {})}
         fromDashboard={numbers && <FromDashboard numbers={numbers} />}>
         <SwitchSetting id="chkSankeyClicksFilter" label="Clicks filter the dashboard" value={config.clicksFilter === true}
