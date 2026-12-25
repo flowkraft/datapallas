@@ -16,9 +16,11 @@ export type HubWindowState = {
   planAgent: string | null;
   /** The Kanban boards' screens are switched off (/api/agent-boards answered 404): the tabs show the chat box in place of the slides. */
   boardsOff: boolean;
+  /** The page has a button for the chat box in its own bar (ChatButton.tsx): none floats over it. */
+  docked: boolean;
 };
 
-const START: HubWindowState = { open: false, min: false, max: false, tab: FIRST_TAB, builder: "hermes", chat: null, plan: null, planAgent: null, boardsOff: false };
+const START: HubWindowState = { open: false, min: false, max: false, tab: FIRST_TAB, builder: "hermes", chat: null, plan: null, planAgent: null, boardsOff: false, docked: false };
 let state: HubWindowState = START;
 const subs = new Set<() => void>();
 const set = (patch: Partial<HubWindowState>) => { state = { ...state, ...patch }; subs.forEach((f) => f()); };
@@ -80,6 +82,7 @@ export function toggleChatBox() {
 }
 export const showChat = (agent: string) => set({ chat: { agent, hidden: false } });
 export const closeChat = () => set({ chat: null });
+export const setChatDocked = (docked: boolean) => set({ docked });
 
 /** For the tests: the window as it is at the start. */
 export const resetHubWindow = () => set(START);

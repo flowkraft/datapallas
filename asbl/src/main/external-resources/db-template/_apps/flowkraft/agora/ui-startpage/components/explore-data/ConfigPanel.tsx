@@ -144,8 +144,7 @@ export function ConfigPanel() {
   return (
     <div id="configPanel" className="relative w-80 shrink-0 border-l border-base-300 bg-base-200/30 flex flex-col overflow-hidden">
       <CollapseButton />
-      {/* Room under the last setting: the round chat button stands over the corner of the panel. */}
-      <div className="p-4 pb-20 space-y-3 overflow-y-auto flex-1">
+      <div className="p-4 space-y-3 overflow-y-auto flex-1">
         {isDataWidget && (
           <VisualizeAs type={selectedWidget.type} facts={facts} onPick={pickType} />
         )}

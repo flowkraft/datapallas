@@ -9,6 +9,7 @@ import { usePublishStatusStore } from "@/lib/stores/publish-status-store";
 import { unpublishDashboard } from "@/lib/rb-api";
 import { listShareLinks } from "@/lib/rb-api";
 // lucide-react removed — icons replaced with inline heroicons below
+import { ChatButton } from "@/components/hub-window/ChatButton";
 import { ExportDialog } from "./export/ExportDialog";
 import { ShareDialog } from "./export/ShareDialog";
 import { DashboardSettingsDialog } from "./DashboardSettingsDialog";
@@ -187,6 +188,8 @@ export function CanvasToolbar({ canvasId, onSave, onUndo, onRedo, canUndo, canRe
             <div className="w-px h-5 bg-border mx-1" />
           </>
         )}
+
+        <ChatButton />
 
         {/* Edit/Preview toggle */}
         <button
