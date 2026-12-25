@@ -145,10 +145,10 @@ const BARS = 20;
 const LETTERS_UNDER_BARS = 110;
 
 /** True for the names of products or customers: under the bars they would lie aslant and be cut off, beside them there is room. Steps, ages
- *  and weekdays go from left to right. */
+ *  and weekdays go from left to right. A second name that says no more than the first ("the warehouse of the product") is not drawn. */
 function hasLongNames(f: WidgetFacts): boolean {
-  const [name] = f.dims;
-  if (isRaw(f) || f.dims.length !== 1 || isInOrder(f, name.columnName)) return false;
+  const name = f.dims.length < 2 ? f.dims[0] : f.dims.find((d) => count(f, d.columnName) === f.rowCount);
+  if (isRaw(f) || !name || isInOrder(f, name.columnName)) return false;
   const seen = new Set<string>();
   for (const row of f.rows) if (seen.size < BARS) seen.add(String(row[name.columnName] ?? ""));
   return Array.from(seen).join("").length > LETTERS_UNDER_BARS;

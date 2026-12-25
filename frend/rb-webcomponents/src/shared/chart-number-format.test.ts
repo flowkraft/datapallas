@@ -37,6 +37,20 @@ describe('a chart whose settings say how', () => {
     assert.equal(says(config, 0, 25000), 'n: 25K');
   });
 
+  test('an axis of a few whole ones has no halves', () => {
+    const precisionOf = (data: unknown[], options: any = {}, axis = 'y') => {
+      const config = chart('bar', [{ label: 'late', data }], options);
+      applyNumberFormat(config);
+      return config.options.scales?.[axis]?.ticks?.precision;
+    };
+    assert.equal(precisionOf([3, null, 1]), 0);
+    assert.equal(precisionOf([3, 1], { indexAxis: 'y' }, 'x'), 0);
+    assert.equal(precisionOf([3, 1], { scales: { y: { ticks: { precision: 1 } } } }), 1, 'somebody said so in code');
+    assert.equal(precisionOf([3, 1.5]), undefined);
+    assert.equal(precisionOf([3000, 1]), undefined);
+    assert.equal(precisionOf([null]), undefined);
+  });
+
   test('a pie has no axis: its tooltip names the slice', () => {
     const config = chart('pie', [{ data: [0.25] }], {}, ['web']);
     applyNumberFormat(config, { format: 'percent' });
@@ -99,21 +113,21 @@ describe('a chart that says nothing', () => {
 
   test('a count on the left axis and money on the right: each axis by its own series', () => {
     const config = chart('bar', [
-      { label: 'Orders', field: 'orders', data: [3] },
+      { label: 'Orders', field: 'orders', data: [30] },
       { label: 'Revenue', field: 'revenue', data: [800997.01], yAxisID: 'y1' },
     ]);
     applyNumberFormat(config);
     assert.equal(config.options.scales.y, undefined);
     assert.equal(tick(config, 'y1', 300000), '300,000');
     assert.equal(says(config, 1, 800997.01), 'Revenue: 800,997.01');
-    assert.equal(says(config, 0, 3), 'Orders: 3');
+    assert.equal(says(config, 0, 30), 'Orders: 30');
   });
 
   test('the same two on one axis: the axis says nothing, each point says its own', () => {
-    const config = chart('bar', [{ label: 'Orders', field: 'orders', data: [3] }, { label: 'Revenue', field: 'revenue', data: [5] }]);
+    const config = chart('bar', [{ label: 'Orders', field: 'orders', data: [30] }, { label: 'Revenue', field: 'revenue', data: [50] }]);
     applyNumberFormat(config);
     assert.equal(config.options.scales, undefined);
-    assert.equal(says(config, 1, 5), 'Revenue: 5.00');
+    assert.equal(says(config, 1, 50), 'Revenue: 50.00');
   });
 
   test('shares on one axis are fractions or points together', () => {

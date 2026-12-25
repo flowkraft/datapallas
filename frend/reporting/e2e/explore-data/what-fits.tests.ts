@@ -230,6 +230,9 @@ describe("WHAT FITS — the best one", () => {
     const of = (name: (i: number) => string, many = 12) => sql(...Array.from({ length: many }, (_, i) => ({ product: name(i), revenue: 900 - i })));
     expect([bestChart(of((i) => `Cobalt Workstation ${i}`)), bestChart(of((i) => `P-${i}`)), bestChart(of((i) => `Cobalt Workstation ${i}`, 4))]).toEqual(["row", "bar", "bar"]);
     expect(bestChart(of((i) => `P-${i}`, 400))).withContext("twenty of them are drawn").toBe("bar");
+    const kept = (i: number) => ["Oslo", "Lima"][i % 2];
+    const stock = (names: number) => sql(...Array.from({ length: 12 }, (_, i) => ({ product: `Cobalt Workstation ${i % names}`, warehouse: kept(i), in_stock: 90 - i })));
+    expect([bestChart(stock(12)), bestChart(stock(6))]).withContext("the warehouse of each product, and each product in two of them").toEqual(["row", "bar"]);
   });
   it("two names with hundreds of values each are a table: no picture tells so many colors apart", () => {
     const many = Array.from({ length: 120 }, (_, i) => ({ customer: `Customer ${i}`, product: `Product ${(i * 7) % 90}`, revenue: i }));

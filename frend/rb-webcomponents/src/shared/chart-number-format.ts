@@ -88,6 +88,13 @@ export function applyNumberFormat(config: any, asked: NumberFormat = {}, dashboa
     scale.ticks.callback ??= tickWriter(onAxis);
     if (isShare(onAxis) && scale.min === undefined && scale.suggestedMin === undefined) scale.beginAtZero ??= true;
   }
+  // Two orders and three, but never two and a half: only an axis as short as that would say so.
+  for (const axis of new Set(series.map((s) => s.axis))) {
+    const values = datasets.filter((_, i) => series[i].axis === axis).flatMap((ds) => valuesOf(ds, isRow)).map(numberIn);
+    if (!axis || !values.some((v) => v !== null) || !values.every((v) => v === null || (Number.isInteger(v) && Math.abs(v) < 10))) continue;
+    const scales = (options.scales = { ...(options.scales || {}) });
+    scales[axis] = { ...(scales[axis] || {}), ticks: { precision: 0, ...(scales[axis]?.ticks || {}) } };
+  }
 
   // The tooltip of a pie names the slice, and says how much of all it is.
   const isPie = isSlices(config.type);

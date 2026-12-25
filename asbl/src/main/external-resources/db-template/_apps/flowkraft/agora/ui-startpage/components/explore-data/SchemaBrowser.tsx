@@ -96,10 +96,12 @@ export function SchemaBrowser({
 
   // ── Search filtering ──
   const searchTerm = search.trim().toLowerCase();
-  const filteredCubes = useMemo(
-    () => (searchTerm ? cubes.filter((c) => c.name.toLowerCase().includes(searchTerm)) : cubes),
-    [cubes, searchTerm],
-  );
+  const filteredCubes = useMemo(() => {
+    if (!searchTerm) return cubes;
+    const has = (text: string | undefined) => Boolean(text?.toLowerCase().includes(searchTerm));
+    // "Demo Inventory" is what somebody means who looks for "stock": what a cube says of itself counts, after the names.
+    return [...cubes.filter((c) => has(c.name)), ...cubes.filter((c) => !has(c.name) && has(c.description))];
+  }, [cubes, searchTerm]);
   const filteredTables = useMemo(() => {
     const all = (schema?.tables ?? []).map((table) => ({ table, ref: refForTable(table, schema!) }));
     return searchTerm ? all.filter(({ ref }) => tableKey(ref).toLowerCase().includes(searchTerm)) : all;
