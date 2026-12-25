@@ -86,9 +86,18 @@ export function useCanvasHistory() {
     skipRef.current = false;
   }, []);
 
+  /** Another canvas is open, or this one just now: what was on the screen before it is no step of it. */
+  const startOver = useCallback(() => {
+    pastRef.current = [];
+    futureRef.current = [];
+    typedInRef.current = null;
+    lastSnapshotRef.current = snapshotText(useCanvasStore.getState());
+  }, []);
+
   return {
     undo,
     redo,
+    startOver,
     canUndo: pastRef.current.length > 0,
     canRedo: futureRef.current.length > 0,
   };

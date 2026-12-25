@@ -90,6 +90,7 @@ export default function CanvasEditorPage({ params }: PageProps) {
       }
       if (!isHere) return;
       canvasIntoStore(canvasId, canvas);
+      history.startOver();
       setLoading(false);
     };
     load();
