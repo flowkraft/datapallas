@@ -2,17 +2,13 @@
 
 // Every state of the Canvas' widgets on one page: the real widget, its real panel, and what that panel owes a person.
 // The checks are not a picture: each frame says what is on its screen, and the shared checks compare it with the contract.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   controlDifferences, controlVerdicts, settingDifferences, wordDifferences, WIDGET_STATES, type ControlVerdict, type WidgetState,
 } from "@/lib/explore-data/widget-contracts";
-import { WIDGET_NAMES } from "@/components/explore-data/widget-names";
-import type { WidgetType } from "@/lib/stores/canvas-store";
 import { onReport, type FrameReport } from "./frame-report";
-
-/** The part of the page a state stands in: its widget, or "any" for what is the same for every widget. */
-type Part = WidgetType | "any";
-const partName = (part: Part) => (part === "any" ? "Every widget" : WIDGET_NAMES[part]);
+import { PARTS, showNamed, useShown } from "./shown-states";
+import { partName, StatesNav } from "./StatesNav";
 
 /** What the checks say of a frame. `wrong`: how many things differ; `missing`: how many controls are still to be built. */
 interface Judgement {
@@ -42,26 +38,25 @@ function judge(state: WidgetState, report: FrameReport): Judgement | null {
 
 export function StatesPage() {
   const [judged, setJudged] = useState<Record<string, Judgement | null>>({});
-  const groups = useMemo(() => {
-    const out = new Map<Part, WidgetState[]>();
-    WIDGET_STATES.forEach((s) => {
-      const part = s.isShared ? "any" : s.widget;
-      out.set(part, [...(out.get(part) ?? []), s]);
-    });
-    return Array.from(out);
-  }, []);
-  const seen = Object.values(judged).filter((j) => j !== null);
+  const shown = useShown();
+  const parts = PARTS.map(([part, states]) => ({ part, states: states.filter((s) => shown.has(s.id)) })).filter(({ states }) => states.length > 0);
+  const seen = Object.entries(judged).flatMap(([id, j]) => (j && shown.has(id) ? [j] : []));
   const right = seen.filter((j) => j.wrong === 0 && j.missing === 0).length;
 
+  // An address that names a state shows it, ticked or not: the spec names one for each step that is red.
+  useEffect(() => {
+    const goThere = () => {
+      const name = decodeURIComponent(window.location.hash.slice(1));
+      if (showNamed(name)) requestAnimationFrame(() => document.getElementById(name)?.scrollIntoView());
+    };
+    goThere();
+    window.addEventListener("hashchange", goThere);
+    return () => window.removeEventListener("hashchange", goThere);
+  }, []);
+
   return (
-    <div id="statesPage" className="mx-auto flex max-w-[1560px] gap-8 px-6 py-8">
-      <nav aria-label="Widgets" className="sticky top-24 hidden w-36 shrink-0 self-start text-sm xl:block">
-        {groups.map(([part, states]) => (
-          <a key={part} href={`#${part}`} className="flex justify-between rounded-md px-2 py-1 text-base-content/70 hover:bg-base-200 hover:text-base-content">
-            {partName(part)} <span className="tabular-nums text-base-content/40">{states.length}</span>
-          </a>
-        ))}
-      </nav>
+    <div id="statesPage" className="mx-auto flex max-w-[1680px] flex-col gap-8 px-6 py-8 xl:flex-row">
+      <StatesNav shown={shown} />
       <div className="min-w-0 flex-1">
         <header className="mb-10 max-w-2xl">
           <h1 className="text-3xl">The Canvas, state by state</h1>
@@ -70,10 +65,13 @@ export function StatesPage() {
             &ldquo;Start over&rdquo; puts a state back as it was.
           </p>
           <p id="statesSummary" className="mt-3 text-sm text-base-content/60">
-            {seen.length === 0 ? "Looking at the first ones…" : `${right} of the ${seen.length} looked at are just right. ${WIDGET_STATES.length} in all.`}
+            {shown.size === 0 ? "" : seen.length === 0 ? "Looking at the first ones…" : `${right} of the ${seen.length} looked at are just right. ${shown.size === WIDGET_STATES.length ? `${shown.size} in all` : `${shown.size} of ${WIDGET_STATES.length} are shown`}.`}
           </p>
         </header>
-        {groups.map(([part, states]) => (
+        {shown.size === 0 && (
+          <p id="noStateShown" className="text-base-content/70">Nothing is ticked. Tick a widget in the list, or only some of its states.</p>
+        )}
+        {parts.map(({ part, states }) => (
           <section key={part} id={part} className="scroll-mt-24">
             <h2 className="mb-6 border-b border-base-300 pb-2 text-2xl">{partName(part)}</h2>
             {states.map((state) => (
