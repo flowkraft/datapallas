@@ -16,6 +16,7 @@
 
 import type { ColumnSchema, TableSchema, QueryResult } from "../../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/types";
 import type { WidgetType } from "../../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/stores/canvas-store";
+import { DATA_TYPES } from "../../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/smart-defaults/what-fits";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // TABLE SCHEMAS — what the user sees when they click a table in the left panel
@@ -519,3 +520,5 @@ export const NUMBER_PER_PLACE: VisualizeAs = { best: "map", fits: ["tabulator", 
 export const NUMBER_PER_DATE_AND_NAME: VisualizeAs = { best: "chart", fits: ["tabulator", "chart", "pivot", "detail"] };
 export const NUMBER_PER_TWO_NAMES: VisualizeAs = { best: "chart", fits: ["tabulator", "chart", "pivot", "detail", "sankey"] };
 export const NUMBER_PER_THREE_NAMES: VisualizeAs = { best: "tabulator", fits: ["tabulator", "chart", "pivot", "detail", "sankey"] };
+/** With a country among the names a map fits too: the amounts of one country add up. */
+export const withMap = ({ best, fits }: VisualizeAs): VisualizeAs => ({ best, fits: DATA_TYPES.filter((type) => type === "map" || fits.includes(type)) });

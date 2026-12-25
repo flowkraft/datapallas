@@ -382,7 +382,8 @@ export function classifyColumn(
   if (isTemporalLike(col)) return "temporal";
   if (BOOLEAN_TYPES.has(type)) return "boolean";
   if (NUMERIC_TYPES.has(type)) return "measure";
-  if (TEXT_FREE_TYPES.has(type)) return "text-free";
+  // One database keeps a description as CLOB, the next as VARCHAR: it is the same free text.
+  if (TEXT_FREE_TYPES.has(type) || isDescription(col) || isComment(col)) return "text-free";
 
   // String-like column. If we have a distinct count, use it to pick kind:
   if (cardinality && typeof cardinality[col.columnName] === "number") {

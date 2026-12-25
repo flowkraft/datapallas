@@ -225,7 +225,8 @@ export interface WidgetFacts {
   dims: ColumnSchema[];
   numbers: ColumnSchema[];
   shape: DataShape;
-  /** How many different values each column that names something has, in the rows the widget has. */
+  /** How many different values each column that names something has, in the rows the widget has. No value is one of them, unless there
+   *  is nothing else in the column: 0. */
   cardinality: CardinalityMap;
   /** The columns that are a part of a date (day of the week, month of the year): names, not a time line. */
   extractions: Set<string>;
@@ -264,7 +265,9 @@ function countValues(result: QueryResult | null, names: string[]): CardinalityMa
   let counted = COUNTED.get(result);
   if (!counted) COUNTED.set(result, (counted = {}));
   for (const name of names) {
-    if (counted[name] === undefined) counted[name] = new Set(result.data.map((r) => r[name])).size;
+    if (counted[name] !== undefined) continue;
+    const values = new Set(result.data.map((r) => r[name] ?? null));
+    counted[name] = values.size === 1 && values.has(null) ? 0 : values.size;
   }
   return Object.fromEntries(names.map((name) => [name, counted![name]]));
 }

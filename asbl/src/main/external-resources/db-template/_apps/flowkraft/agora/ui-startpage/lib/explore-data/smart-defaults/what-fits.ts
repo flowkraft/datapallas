@@ -61,6 +61,8 @@ export function groupable(f: WidgetFacts): ColumnSchema[] {
   const kinds = new Map(f.shape.dims.map((d) => [d.name, d.kind]));
   return f.dims.filter((c) => {
     const kind = kinds.get(c.columnName);
+    // Nobody filled it: it names nothing.
+    if (f.cardinality[c.columnName] === 0) return false;
     if (kind === "text-free") return count(f, c.columnName) * 2 < (f.rowCount ?? 0);
     return kind !== "measure" && (kind !== "id" || isPlace(c));
   });

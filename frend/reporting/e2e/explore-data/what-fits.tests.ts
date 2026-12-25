@@ -155,14 +155,17 @@ describe("WHAT FITS — every type in every state", () => {
 describe("WHAT FITS — what people ask", () => {
   const { ordersSchema, customersSchema, productsSchema, employeesSchema, categoriesSchema, suppliersSchema, shippersSchema, orderDetailsSchema } = northwind;
   const rows = (table: TableSchema, count: number, different?: Record<string, number>) => opened(table, rowsFor(table, count, different));
-  /** With a country among the names a map fits too: the amounts of one country add up. */
-  const withMap = ({ best, fits }: VisualizeAs): VisualizeAs => ({ best, fits: DATA_TYPES.filter((type) => type === "map" || fits.includes(type)) });
+  /** The categories where the database keeps their description as VARCHAR (SQLite, DuckDB) and not as CLOB. */
+  const shortText = { ...categoriesSchema, columns: categoriesSchema.columns.map((c) => (c.typeName === "CLOB" ? { ...c, typeName: "VARCHAR" } : c)) };
+  const withPicture = { ...categoriesSchema, columns: [...categoriesSchema.columns, column("Picture", "BLOB")] };
   const ASKED: [string, WidgetFacts, VisualizeAs, string?][] = [
     ["Nancy opens the customers to phone her German accounts", rows(customersSchema, 25, northwind.customersCardinality), northwind.ROWS_WITH_PLACES],
     ["a new hire puts the orders on the canvas", rows(ordersSchema, 79, northwind.ordersCardinality), northwind.ROWS_WITH_PLACES_AND_DATES],
     ["the warehouse opens the products", rows(productsSchema, 20, northwind.productsCardinality), northwind.ROWS_WITH_NAMES],
     ["HR opens the employees", rows(employeesSchema, 3, northwind.employeesCardinality), northwind.ROWS_WITH_PLACES_AND_DATES],
     ["an analyst opens the categories, a name and a description", rows(categoriesSchema, 8), northwind.ROWS_WITH_ONE_NAME],
+    ["an analyst opens them in another database", rows(shortText, 8), northwind.ROWS_WITH_ONE_NAME],
+    ["an analyst opens them with their pictures, which nobody has added yet", rows(withPicture, 8, { Picture: 0 }), northwind.ROWS_WITH_ONE_NAME],
     ["procurement opens the suppliers", rows(suppliersSchema, 6, { Region: 3 }), northwind.ROWS_WITH_PLACES],
     ["a developer opens the order details: keys and numbers", rows(orderDetailsSchema, 60, { Discount: 5 }), northwind.ROWS_OF_NUMBERS],
     ["Andrew: what did we spend on freight?", bySql(northwind.totalFreightKpiResult), northwind.ONE_NUMBER],
@@ -175,10 +178,10 @@ describe("WHAT FITS — what people ask", () => {
     ["marketing: how many products per category?", bySql(northwind.productsPerCategoryResult), northwind.NUMBER_PER_NAME, "bar"],
     ["operations: which shipper handles most orders?", bySql(northwind.ordersByShipperResult), northwind.NUMBER_PER_NAME, "bar"],
     ["marketing: which day of the week has most orders?", bySql(northwind.ordersByDayOfWeekResult), northwind.NUMBER_PER_NAME, "bar"],
-    ["the regional manager: freight per country and month", bySql(northwind.salesByCountryAndMonthResult), withMap(northwind.NUMBER_PER_DATE_AND_NAME), "line"],
+    ["the regional manager: freight per country and month", bySql(northwind.salesByCountryAndMonthResult), northwind.withMap(northwind.NUMBER_PER_DATE_AND_NAME), "line"],
     ["the sales director: freight per employee and month", bySql(northwind.employeePerformanceByMonthResult), northwind.NUMBER_PER_DATE_AND_NAME, "line"],
     ["an analyst: which customer buys which product?", bySql(northwind.customerProductFlowResult), northwind.NUMBER_PER_TWO_NAMES, "bar"],
-    ["an analyst: which customer ships to which country?", bySql(northwind.customerCountryFlowResult), withMap(northwind.NUMBER_PER_TWO_NAMES), "bar"],
+    ["an analyst: which customer ships to which country?", bySql(northwind.customerCountryFlowResult), northwind.withMap(northwind.NUMBER_PER_TWO_NAMES), "bar"],
     ["three names and a number", DATA["a number per three names"], northwind.NUMBER_PER_THREE_NAMES],
   ];
   for (const [question, facts, { best, fits }, chart] of ASKED) {

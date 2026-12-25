@@ -41,6 +41,8 @@ const COUNTRIES = ["Germany", "USA", "Sweden", "France", "UK", "Mexico", "Austri
 /** Rows for a table: as many different values per column as `different` says, else another one in every row. */
 export function rowsFor(table: TableSchema, count: number, different: Record<string, number> = {}): Row[] {
   return Array.from({ length: count }, (_, row) => Object.fromEntries(table.columns.map(({ columnName, typeName }) => {
+    // A column nobody filled.
+    if (different[columnName] === 0) return [columnName, null];
     const n = row % (different[columnName] ?? count);
     if (/^(DATE|TIMESTAMP)/.test(typeName)) return [columnName, new Date(Date.UTC(2024, 0, 1 + n)).toISOString().slice(0, 10)];
     if (/^BOOLEAN/.test(typeName)) return [columnName, n % 2 === 0];

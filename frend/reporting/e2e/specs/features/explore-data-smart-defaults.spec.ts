@@ -7,7 +7,7 @@
 //       data contexts.
 //
 // REFERENCE IMPLEMENTATIONS:
-//   - RB smart-defaults:  asbl/.../ui-startpage/lib/data-canvas/smart-defaults/
+//   - RB smart-defaults:  asbl/.../ui-startpage/lib/explore-data/smart-defaults/
 //
 // SAMPLE DATA:
 //   - Northwind tables:    bkend/common/.../db/northwind/NorthwindDataGenerator.java
@@ -168,7 +168,6 @@ import { Constants } from '../../utils/constants';
 import { FluentTester } from '../../helpers/fluent-tester';
 import { ConnectionsTestHelper, DB_VENDORS_SUPPORTED } from '../../helpers/areas/connections-test-helper';
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
-import type { WidgetType } from '../../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/stores/canvas-store';
 import { nameForReader } from '../../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/column-titles';
 import {
   NUMBER_PER_DATE,
@@ -184,9 +183,25 @@ import {
   ROWS_WITH_PLACES,
   ROWS_WITH_PLACES_AND_DATES,
   TWO_NUMBERS_IN_ONE_ROW,
+  withMap,
   type VisualizeAs,
 } from '../../explore-data/fixtures/northwind.fixture';
-import { createFreshCanvas, toConnectionCode, selectConnection, addTableToCanvas, runSqlQuery, visualizeAs } from '../../helpers/explore-data-test-helper';
+import {
+  createFreshCanvas,
+  toConnectionCode,
+  selectConnection,
+  addTableToCanvas,
+  addWidgetFromQuery,
+  runSqlQuery,
+  addAggregation,
+  addGroupBy,
+  setTimeBucket,
+  switchToWidget,
+  openDisplayTab,
+  visualizeAs,
+  type DatePart,
+  type WidgetType,
+} from '../../helpers/explore-data-test-helper';
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 const AGORA_APP_ID = 'flowkraft-data-canvas';
@@ -215,6 +230,8 @@ interface Branch extends VisualizeAs {
   tableNameClickHouse?: string;
   /** Group-by columns (triggers Summarize step in visual mode) */
   groupBy?: string[];
+  /** The part of a date a group-by column is cut to; without it the Canvas picks one that fits the data. */
+  dateParts?: Record<string, DatePart>;
   /** Aggregation items (triggers Summarize step in visual mode) */
   summarize?: { aggregation: string; field: string }[];
   /** SQL override for scalar / single-row branches */
@@ -319,7 +336,7 @@ const ALL_BRANCHES: Branch[] = [
     tableName: 'Orders',
     groupBy: ['ShipCountry', 'OrderDate'],
     summarize: [{ aggregation: 'SUM', field: 'Freight' }],
-    ...NUMBER_PER_DATE_AND_NAME,
+    ...withMap(NUMBER_PER_DATE_AND_NAME),
     // a date and a name → a line per name
     defaultConfig: { chartType: 'line' },
   },
@@ -331,7 +348,7 @@ const ALL_BRANCHES: Branch[] = [
     tableName: 'Orders',
     groupBy: ['CustomerID', 'ShipCountry'],
     summarize: [{ aggregation: 'SUM', field: 'Freight' }],
-    ...NUMBER_PER_TWO_NAMES,
+    ...withMap(NUMBER_PER_TWO_NAMES),
     // two names → bars
     defaultConfig: { chartType: 'bar' },
   },
@@ -354,13 +371,10 @@ const ALL_BRANCHES: Branch[] = [
     tableName: 'Orders',
     groupBy: ['OrderDate'],
     summarize: [{ aggregation: 'SUM', field: 'Freight' }],
-    // NOTE: This branch needs groupByBuckets: { OrderDate: 'day-of-week' }
-    // to trigger the extraction path. The Summarize step would need
-    // bucket selection which is not yet wired in configureSummarize().
-    // For now, the default auto-bucket will produce a temporal truncation
-    // (month), so this branch tests the normal temporal path.
-    ...NUMBER_PER_DATE,
-    defaultConfig: { chartType: 'line' },
+    // The days of the week come round again: seven names, and no time line.
+    dateParts: { OrderDate: 'day-of-week' },
+    ...NUMBER_PER_NAME,
+    defaultConfig: { chartType: 'bar' },
   },
 
   // ── Boolean dim + measure → bar ──────────────────────────────────────────
@@ -392,7 +406,7 @@ const ALL_BRANCHES: Branch[] = [
     tableName: 'Orders',
     groupBy: ['ShipCountry', 'ShipCity', 'OrderDate'],
     summarize: [{ aggregation: 'SUM', field: 'Freight' }],
-    ...NUMBER_PER_THREE_NAMES,
+    ...withMap(NUMBER_PER_THREE_NAMES),
   },
 
   // ── Raw Order Details — all measures, no dims ────────────────────────────
@@ -412,9 +426,9 @@ const ALL_BRANCHES: Branch[] = [
     ...ROWS_WITH_PLACES_AND_DATES,
   },
 
-  // ── 1 category dim + 2 measures → bar grouped ───────────────────────────
+  // ── 1 category dim + 2 measures → bars and a line ───────────────────────
   {
-    name: 'Revenue + freight by city — 1 dim + 2 measures (grouped bar)',
+    name: 'Freight + orders by city — 1 dim + 2 measures (combo)',
     rule: 'Rule 5', shape: 'C1-multi',
     tableName: 'Orders',
     groupBy: ['ShipCity'],
@@ -423,7 +437,8 @@ const ALL_BRANCHES: Branch[] = [
       { aggregation: 'COUNT', field: 'OrderID' },
     ],
     ...NUMBER_PER_NAME,
-    defaultConfig: { chartType: 'bar' },
+    // a count beside amounts is on a scale of its own → bars and a line over them
+    defaultConfig: { chartType: 'combo' },
   },
 
   // Pins on a map (latitude + longitude) and bubbles (three numbers per row) need columns Northwind
@@ -488,38 +503,13 @@ function resolveTableName(branch: Branch, vendor: string): string {
 }
 
 
-/**
- * Configure the Summarize step for aggregated branches.
- * Interacts with the QueryBuilder's Summarize UI in the Data tab.
- *
- * The SummarizeStep renders group-by chips and metric chips with
- * "Add" buttons. We click "Add", then select columns from dropdowns.
- */
+/** Asks the question of an aggregated branch in Visual, as a person does: the numbers, then what they are grouped by. */
 async function configureSummarize(page: Page, branch: Branch): Promise<void> {
-  if (!branch.groupBy?.length && !branch.summarize?.length) return;
-
-  // Add aggregation metrics first — the group-by section only renders after
-  // at least one aggregation exists (SummarizeStep renders it conditionally).
-  for (let i = 0; i < (branch.summarize ?? []).length; i++) {
-    const agg = branch.summarize![i];
-    await page.locator('#btnAddAggregation').click();
-    await page.locator(`#selectAggFunc-${i}`).selectOption(agg.aggregation);
-    await page.locator(`#selectAggField-${i}`).selectOption(agg.field);
-    await page.waitForTimeout(300);
+  for (const [i, { aggregation, field }] of (branch.summarize ?? []).entries()) await addAggregation(page, i, aggregation, field);
+  for (const column of branch.groupBy ?? []) {
+    await addGroupBy(page, column);
+    if (branch.dateParts?.[column]) await setTimeBucket(page, column, branch.dateParts[column]);
   }
-
-  // Add group-by columns — each available column renders as #btnGroupBy-{col}.
-  // We fail hard if the button is missing: a swallowed error here would produce
-  // a raw-table palette instead of the aggregated one, silently passing wrong assertions.
-  for (const col of (branch.groupBy ?? [])) {
-    const groupByBtn = page.locator(`#btnGroupBy-${col}`);
-    await groupByBtn.waitFor({ state: 'visible', timeout: 5_000 });
-    await groupByBtn.click();
-    await page.waitForTimeout(300);
-  }
-
-  // Wait for palette to recompute
-  await page.waitForTimeout(2000);
 }
 
 /** LAYER 1 ASSERTION: "Visualize as" offers what fits the data, and marks the best one. */
@@ -535,6 +525,12 @@ async function assertVisualizeAs(
   }, { timeout: 20_000 }).toEqual({ best: [best], fits: [...fits].sort() });
 }
 
+/** One of the settings the widget is drawn with, where the panel has no list because there is nothing to choose. */
+async function drawnFrom(page: Page, setting: string): Promise<string | undefined> {
+  return page.locator('[id^="widgetViz-"]').last()
+    .evaluate((el, name) => (el as unknown as { options?: Record<string, string> }).options?.[name], setting);
+}
+
 /**
  * LAYER 2 ASSERTION: the first settings of a type.
  *
@@ -545,7 +541,7 @@ async function assertVisualizeAs(
  *   chart   → chartType (aria-pressed on #btnChartType-{val})
  *   value   → valueField (the column shown, by its name for the reader where the title goes; the list #selectValueField is only
  *             there with two or more)
- *   trend   → trendDateField, trendValueField (#selectTrendDate, #selectTrendValue)
+ *   trend   → trendDateField, trendValueField (what it is drawn from; the lists are only there with two or more)
  *   map     → mapType (what the map is drawn as; the buttons #btnMapType-{val} are only there when more than one fits)
  *   gauge   → gaugeField (as valueField), gaugeMin (#inputGaugeMin), gaugeMax (#inputGaugeMax): the ends picked for it, which
  *             the empty boxes show
@@ -558,17 +554,9 @@ async function assertDefaultConfig(
   widgetType: WidgetType,
   expectedConfig: Record<string, string>,
 ): Promise<void> {
-  const widgetBtn = page.locator(`#btnVisualizeAs-${widgetType}`);
-  await widgetBtn.waitFor({ state: 'visible', timeout: 5_000 });
-  await widgetBtn.click();
-
-  await expect(widgetBtn).toHaveAttribute('aria-pressed', 'true', { timeout: 3_000 });
-
-  // Switch to Display tab
-  const displayTab = page.locator('#btnDisplayTab');
-  await displayTab.waitFor({ state: 'visible', timeout: 5_000 });
-  await displayTab.click();
-  await page.waitForTimeout(500);
+  await switchToWidget(page, widgetType);
+  await expect(page.locator(`#btnVisualizeAs-${widgetType}`)).toHaveAttribute('aria-pressed', 'true', { timeout: 3_000 });
+  await openDisplayTab(page);
 
   // Wait for the config panel's inner content to render before asserting.
   // Clicking the widget button often triggers a re-query (e.g. switching to
@@ -580,7 +568,7 @@ async function assertDefaultConfig(
   const configPanelSentinel: Partial<Record<WidgetType, string>> = {
     chart:    `#configPanel-chart [id^="btnChartType-"]`,
     value:    `#configPanel-value`,
-    trend:    `#selectTrendDate`,
+    trend:    `#configPanel-trend`,
     map:      `#configPanel-map`,
     gauge:    `#inputGaugeMax`,
     progress: `#inputProgressGoal`,
@@ -620,18 +608,17 @@ async function assertDefaultConfig(
 
       // ── Trend widget ───────────────────────────────────────────────────────
       case 'trendDateField': {
-        await expect(page.locator('#selectTrendDate')).toHaveValue(expectedValue, { timeout: 3_000 });
+        await expect.poll(() => drawnFrom(page, 'dateField'), { timeout: 5_000 }).toBe(expectedValue);
         break;
       }
       case 'trendValueField': {
-        await expect(page.locator('#selectTrendValue')).toHaveValue(expectedValue, { timeout: 3_000 });
+        await expect.poll(() => drawnFrom(page, 'field'), { timeout: 5_000 }).toBe(expectedValue);
         break;
       }
 
       // ── Map widget ─────────────────────────────────────────────────────────
       case 'mapType': {
-        await expect.poll(() => page.locator('[id^="widgetViz-"]').last().evaluate((el) => (el as unknown as { options?: { mapType?: string } }).options?.mapType),
-          { timeout: 5_000 }).toBe(expectedValue);
+        await expect.poll(() => drawnFrom(page, 'mapType'), { timeout: 5_000 }).toBe(expectedValue);
         break;
       }
 
@@ -734,21 +721,16 @@ test.describe('Smart Defaults E2E', () => {
             // Select the DB connection in SchemaBrowser
             await selectConnection(page, connectionName, dbVendor);
 
-            // Add the table to the canvas
-            await addTableToCanvas(page, tableName);
-            console.log(`[BRANCH] table added: ${tableName}`);
-
-            // Configure aggregation if this is an aggregated branch
+            // A query of its own, or a table and what is asked of it
             if (branch.sql) {
               console.log(`[BRANCH] running SQL data context: ${branch.sql.slice(0, 80)}...`);
+              await addWidgetFromQuery(page);
               await runSqlQuery(page, branch.sql);
               console.log(`[BRANCH] SQL executed`);
-            } else if (branch.groupBy || branch.summarize) {
-              console.log(`[BRANCH] configuring Summarize: groupBy=[${(branch.groupBy ?? []).join(', ')}], agg=[${(branch.summarize ?? []).map(a => `${a.aggregation}(${a.field})`).join(', ')}]`);
-              await configureSummarize(page, branch);
-              console.log(`[BRANCH] Summarize configured`);
             } else {
-              console.log(`[BRANCH] raw table drop (no aggregation)`);
+              await addTableToCanvas(page, tableName);
+              console.log(`[BRANCH] table added: ${tableName}, summarize: groupBy=[${(branch.groupBy ?? []).join(', ')}], agg=[${(branch.summarize ?? []).map(a => `${a.aggregation}(${a.field})`).join(', ')}]`);
+              await configureSummarize(page, branch);
             }
 
             // ── LAYER 1: Assert "Visualize as" palette ──
@@ -760,7 +742,7 @@ test.describe('Smart Defaults E2E', () => {
             if (branch.defaultConfig) {
               console.log(`[BRANCH] LAYER 2 — asserting default config for "${branch.best}": ${JSON.stringify(branch.defaultConfig)}`);
               await assertDefaultConfig(
-                page, branch.best, branch.defaultConfig,
+                page, branch.best as WidgetType, branch.defaultConfig,
               );
               console.log(`[BRANCH] LAYER 2 DONE — default config correct`);
             }
