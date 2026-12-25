@@ -6,14 +6,14 @@
 // `smart-defaults/classification.ts`, never here.
 import type { DataSource, TimeBucket, VisualQuery, Widget } from "@/lib/stores/canvas-store";
 import type { ColumnSchema, QueryResult, TableSchema } from "./types";
-import { computedColumnSchemas } from "./computed-columns";
 import { formatOfCells } from "./cell-format";
 import { isPercentOfRows } from "./aggregations";
 import { inText } from "./column-settings";
 import { nameForReader } from "./column-titles";
 import { kindOfName, namesCount } from "./number-format";
 import { percentOfRowsName } from "./percent-of-rows";
-import { aggregateColumnName, columnKindsOf, columnShownAs, columnShownBy, inShownNames } from "./sql-builder";
+import { columnsFor } from "./question-steps";
+import { aggregateColumnName, columnShownAs, columnShownBy, inShownNames } from "./sql-builder";
 import {
   classifyColumn, hasLatLonColumns, hintOf, isCoordinate, isDatePart, isIdColumn, isTemporalExtraction, splitDimsAndMeasures,
   type CardinalityMap, type ColumnKind,
@@ -125,7 +125,7 @@ function rowsKept(query: VisualQuery | undefined): string | undefined {
 /** The columns a question can use: the table's own and the ones the question works out for itself. */
 export function sourceColumnsOf(table: TableSchema | null | undefined, query: VisualQuery | undefined): ColumnSchema[] {
   if (!table || query?.kind === "cube") return [];
-  return [...table.columns, ...computedColumnSchemas(query?.computed, columnKindsOf(table.columns))];
+  return columnsFor(query ?? {}, table.columns);
 }
 
 function named(columns: ColumnSchema[], name: string): ColumnSchema | undefined {

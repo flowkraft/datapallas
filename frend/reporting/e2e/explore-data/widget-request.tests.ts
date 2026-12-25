@@ -47,6 +47,15 @@ describe("REQUEST — the published dashboard asks what the canvas asks", () => 
     expect(snapshot({ country: "DE" })).not.toBe(snapshot({ country: "US" }));
     for (const ds of [null, { mode: "sql" }, { mode: "script", script: " " }] as (DataSource | null)[]) expect(requestOf(canvas([]), widget("chart", ds))).toBeNull();
   });
+  it("a sum that would count a number of a linked table again and again is not asked: it says why, and nothing of it is published", async () => {
+    const way = [{ from: ["order_id"], table: "invoices", key: ["order_id"] }], total = { name: "invoice_total", column: "total", way };
+    const wrong = widget("value", { ...byClicks({ linked: [total], summarize: [{ aggregation: "SUM", field: "invoice_total" }], groupBy: [] }), generatedSql: "SELECT 1" });
+    const asked = requestOf(canvas([wrong]), wrong)!;
+    await expectAsync(asked.send()).toBeRejectedWithError(/^The sum of “Order: total” would be wrong here\. Several rows of orders share one row of invoices/);
+    expect(asPublished(canvas([wrong]), wrong).dataSource!.generatedSql).toBeUndefined();
+    const right = widget("value", byClicks({ linked: [total], summarize: [{ aggregation: "MAX", field: "invoice_total" }], groupBy: [] }));
+    expect(flat(requestOf(canvas([right]), right)!.written.generatedSql)).toContain("LEFT JOIN");
+  });
   it("what is typed and has not run is not asked for", () => {
     const chart = widget("chart", byClicks()), half = { ...chart, dataSource: { ...chart.dataSource!, draft: { language: "sql" as const, text: "SELEC" } } };
     expect(requestOf(canvas([half]), half)!.exec).toEqual(requestOf(canvas([chart]), chart)!.exec);

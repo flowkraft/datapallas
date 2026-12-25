@@ -14,6 +14,7 @@ import { SLICER_MAX_VALUES, type SlicerDslOptions } from "./dsl-sync/slicer-mapp
 import {
   selectableFieldsForTables, slicerFieldOf, slicerFilterPlanFor, slicerNarrowingLines, slicerParamValues, tablesReadBy, wrapWithSlicerFilters, type SlicerFilterPlan,
 } from "./slicer-filters";
+import { wrongSumIn } from "./repeated-numbers";
 import { drawsRows } from "./smart-defaults";
 import { buildDistinctValuesSql, buildSql, columnKindsOf, extractParamTypes, sqlForDataSource, type BuildSqlOptions } from "./sql-builder";
 import { dialectFor } from "./sql-dialects";
@@ -139,6 +140,9 @@ export function requestOf(canvas: Canvas, widget: Widget): WidgetRequest | null 
   // A question by clicks takes these conditions into its own WHERE, before it sums: the only place that is right for a single number.
   const raw = mode === "visual" ? sqlForDataSource(dataSource, { ...how, slicerFilters: plan.filters }) : sqlOf(dataSource);
   if (!raw?.trim()) return null;
+  // The lists of the Data tab offer no such sum, but a canvas is also made by an agent, a script or by hand. No number is better than a wrong one.
+  const wrong = mode === "visual" && dataSource.visualQuery?.kind !== "cube" ? wrongSumIn(dataSource.visualQuery!, how.columnKinds) : null;
+  if (wrong) return { exec: { mode: "sql", executeVersion, sql: raw, filterSnapshot: "" }, written: { tables }, send: () => Promise.reject(new Error(wrong)) };
   // SQL of a person's own is theirs: it is read as it stands, and the conditions are asked of its answer.
   const asked = plan.wrapFields.length > 0 ? wrapWithSlicerFilters(raw, plan.wrapFields, dialectFor(connectionType)) : raw;
 

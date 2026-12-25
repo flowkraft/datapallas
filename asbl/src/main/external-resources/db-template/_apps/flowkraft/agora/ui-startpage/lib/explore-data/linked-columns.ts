@@ -59,7 +59,7 @@ export const linkedColumnSchemas = (linked: readonly LinkedColumn[], schema: Sch
   const last = way[way.length - 1], table = last && findTable(schema, asTableRef(last.table, last.tableSchema));
   const found = table?.columns.find((c) => c.columnName === column);
   // Empty for a row without a partner, whatever its own table says.
-  return found ? [{ ...found, columnName: name, isNullable: true, linked: { title: titleOfWay(way), column } }] : [];
+  return found ? [{ ...found, columnName: name, isNullable: true, linked: { title: titleOfWay(way), column }, repeated: "all" }] : [];
 });
 
 const DESCRIBED = new WeakMap<readonly LinkedColumn[], { table: TableSchema; schema: SchemaInfo; is: TableSchema }>();

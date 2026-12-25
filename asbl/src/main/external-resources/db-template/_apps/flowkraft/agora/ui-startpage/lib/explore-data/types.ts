@@ -50,6 +50,8 @@ export interface ColumnSchema {
   semanticHint?: SemanticHint;
   /** A column of a linked table in a question (`linked-columns.ts`): whose it is, "Customer", and what it is called there. */
   linked?: { title: string; column: string };
+  /** A number of a linked table, or one calculated from it, that several rows of the question share: adding it up is wrong (`repeated-numbers.ts`). */
+  repeated?: "all" | "part";
 }
 
 export type SemanticHint =

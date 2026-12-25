@@ -48,6 +48,9 @@ export function nameOfLink({ from, table }: Link): string {
 /** The whole way in words: "Customer › City". */
 export const titleOfWay = (links: readonly Link[]): string => links.map((link) => nameForReader(nameOfLink(link))).join(" › ");
 
+/** A column of a linked table as people read it: never "country" alone, always whose it is. */
+export const saidOfLinked = ({ title, column }: { title: string; column: string }): string => `${title}: ${column}`;
+
 /** The shortest name for each of these ways that no way before it has, and that is not taken: `customer`, `city`, `customer_city`. */
 export function shortNames(ways: readonly (readonly Link[])[], taken: readonly string[] = []): string[] {
   const used = new Set(taken.map((name) => name.toLowerCase()));

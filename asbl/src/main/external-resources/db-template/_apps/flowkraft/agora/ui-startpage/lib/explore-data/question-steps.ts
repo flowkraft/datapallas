@@ -16,6 +16,7 @@ import { wordsOf } from "./number-format";
 import { classifyColumn, isIdColumn, isPlace, nicerBinWidth } from "./smart-defaults";
 import { aggregateColumnName, columnClassOf, columnKindsOf, isParamRef, paramRefOf, sortableColumns } from "./sql-builder";
 import { computedColumnSchemas, isFormulaColumn, isNumberOperand, sameAs, secondPartOf, type ComputedColumn } from "./computed-columns";
+import { isWrongOf, repeatedIn } from "./repeated-numbers";
 import type { ColumnSchema, TableSchema } from "./types";
 
 export type Filter = VisualQuery["filters"][number];
@@ -63,8 +64,14 @@ export function kindOf(column: ColumnSchema | undefined): Kind {
 }
 
 /** The columns a step can use: the ones of the table, and the ones the question calculates. */
-export const columnsFor = (query: Pick<VisualQuery, "computed">, table: ColumnSchema[]): ColumnSchema[] =>
-  (query.computed?.length ? [...table, ...computedColumnSchemas(query.computed, columnKindsOf(table))] : table);
+export function columnsFor({ computed }: Pick<VisualQuery, "computed">, table: ColumnSchema[]): ColumnSchema[] {
+  if (!computed?.length) return table;
+  const kinds = columnKindsOf(table), linked = new Set(table.filter((c) => c.linked).map((c) => c.columnName));
+  return [...table, ...computedColumnSchemas(computed, kinds).map((c) => {
+    const repeated = repeatedIn(computed.find((one) => one.name.trim() === c.columnName)!, linked, kinds);
+    return repeated ? { ...c, repeated } : c;
+  })];
+}
 
 const named = (columns: ColumnSchema[], name: string) => columns.find((c) => c.columnName === name);
 
@@ -224,10 +231,10 @@ export const comparableWith = (column: string, columns: ColumnSchema[]): ColumnS
 
 const OF_NUMBERS = ["SUM", "AVG", "MEDIAN"];
 
-/** The columns this aggregation means something for. "*", the rows themselves, is for a count and stands beside them. */
+/** The columns this aggregation means something for, and is right for. "*", the rows themselves, is for a count and stands beside them. */
 export function fieldsOf(aggregation: string, columns: ColumnSchema[]): ColumnSchema[] {
   const fn = aggregation.toUpperCase();
-  if (OF_NUMBERS.includes(fn)) return columns.filter((c) => kindOf(c) === "number");
+  if (OF_NUMBERS.includes(fn)) return columns.filter((c) => kindOf(c) === "number" && !isWrongOf(fn, c.repeated));
   return fn === "MIN" || fn === "MAX" ? columns.filter((c) => kindOf(c) !== "boolean") : columns;
 }
 
@@ -249,9 +256,10 @@ export function withAggregation(measure: Measure, aggregation: string, columns: 
 export function nextMeasure(measures: Measure[], columns: ColumnSchema[], table?: TableSchema): Measure {
   const isThere = (aggregation: string, field: string) => measures.some((m) => m.aggregation.toUpperCase() === aggregation && m.field === field);
   if (!isThere("COUNT", "*")) return { aggregation: "COUNT", field: "*" };
-  const numbers = measuresOf(columns, table);
-  const free = numbers.find((c) => !isThere("SUM", c.columnName)) ?? numbers.find((c) => !isThere("AVG", c.columnName));
-  if (free) return { aggregation: isThere("SUM", free.columnName) ? "AVG" : "SUM", field: free.columnName };
+  for (const aggregation of ["SUM", "AVG"]) {
+    const free = measuresOf(fieldsOf(aggregation, columns), table).find((c) => !isThere(aggregation, c.columnName));
+    if (free) return { aggregation, field: free.columnName };
+  }
   const other = columns.find((c) => !isThere("COUNT DISTINCT", c.columnName));
   return { aggregation: "COUNT DISTINCT", field: (other ?? columns[0])?.columnName ?? "*" };
 }

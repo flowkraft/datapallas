@@ -4,9 +4,13 @@
 import { nameOfLink } from "@/lib/explore-data/link-names";
 import { linkedColumn, withLinkedColumns, type LinkedColumn } from "@/lib/explore-data/linked-columns";
 import { linksOf, waysFrom, type LinkRules, type ToldLink } from "@/lib/explore-data/linked-tables";
+import type { ComputedColumn } from "@/lib/explore-data/computed-columns";
+import { columnsFor, fieldsOf, nextMeasure, withAggregation, type Measure } from "@/lib/explore-data/question-steps";
+import { wrongSumIn } from "@/lib/explore-data/repeated-numbers";
 import { hasValueTwice, valueTwiceSql } from "@/lib/explore-data/smart-defaults/probes";
 import { keysAreUnique } from "@/lib/explore-data/sql-dialects";
-import type { ForeignKeySchema, SchemaInfo } from "@/lib/explore-data/types";
+import type { ForeignKeySchema, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
+import type { VisualQuery } from "@/lib/stores/canvas-store";
 import { CUBE_DEMO, DASH_DEMO, NORTHWIND, NORTHWIND_DUCKDB, tableNamed, tablesOf, withoutKeys } from "./fixtures/sample-schemas";
 
 const KEYS: LinkRules = { keysAreUnique: true };
@@ -356,5 +360,71 @@ describe("LINKED TABLES — the table as a question sees it", () => {
     expect(withLinkedColumns(orders, linked, DASH_DEMO)).toBe(withLinkedColumns(orders, linked, DASH_DEMO));
     expect(withLinkedColumns(orders, [], DASH_DEMO)).toBe(orders);
     expect(withLinkedColumns(tableNamed(DASH_DEMO, "invoices"), linked, DASH_DEMO).tableName).withContext("another table with the same columns linked").toBe("invoices");
+  });
+});
+
+describe("LINKED TABLES — only sums that are right", () => {
+  const lines = tableNamed(CUBE_DEMO, "shop_order_lines"), ways = waysFrom(lines, CUBE_DEMO, KEYS);
+  const take = (title: string, column: string): LinkedColumn => {
+    const way = ways.find((w) => w.title === title)!;
+    return linkedColumn(way.links, way.name, column, lines.columns.map((c) => c.columnName));
+  };
+  const LINKED = [take("Order", "shipping_fee"), take("Product", "cost_price"), take("Order", "order_date"), take("Order", "status")];
+  const question = (more: Partial<VisualQuery> = {}): VisualQuery => ({ kind: "table", table: "shop_order_lines", linked: LINKED, filters: [], summarize: [], groupBy: [], sort: [], ...more });
+  const seen = (query: VisualQuery) => columnsFor(query, withLinkedColumns(lines, query.linked, CUBE_DEMO).columns);
+  const offered = (aggregation: string, query = question()) => fieldsOf(aggregation, seen(query)).map((c) => c.columnName);
+  const formula = (text: string): ComputedColumn => ({ name: "it", left: "", operator: "", right: "", formula: text });
+  const step = (left: string, operator: string, right: string): ComputedColumn => ({ name: "it", left, operator, right });
+  /** Which of the three can be taken of this calculated column. */
+  const taken = (one: ComputedColumn) => ["SUM", "AVG", "MEDIAN"].filter((aggregation) => offered(aggregation, question({ computed: [one] })).includes("it"));
+  const ALL = ["SUM", "AVG", "MEDIAN"];
+
+  it("a number of a linked table is counted, the largest and the smallest of it are found, and it is never added up", () => {
+    const own = ["order_id", "line_no", "product_id", "qty", "unit_price", "discount_pct"];
+    for (const aggregation of ALL) expect(offered(aggregation)).withContext(aggregation).toEqual(own);
+    for (const aggregation of ["COUNT", "COUNT DISTINCT", "MIN", "MAX"]) expect(offered(aggregation)).withContext(aggregation).toEqual([...own, "order_shipping_fee", "product_cost_price", "order_date", "order_status"]);
+  });
+  it("the quantity times the cost of the product is an amount of the line, and adds up", () => {
+    for (const one of [step("qty", "*", "product_cost_price"), step("product_cost_price", "*", "qty"), step("unit_price", "/", "product_cost_price"),
+      formula("(unit_price - product_cost_price) * qty"), formula("ROUND(qty * PRODUCT_COST_PRICE * (1 - discount_pct / 100), 2)"), formula("-(qty * product_cost_price)"),
+      formula("IF(order_status = 'Delivered', qty * unit_price, 0)"), formula("IF(order_status = 'Delivered', 1, 0)"), formula("qty + 5"), formula("order_shipping_fee / qty")]) {
+      expect(taken(one)).withContext(JSON.stringify(one)).toEqual(ALL);
+    }
+  });
+  it("what is calculated from linked numbers alone is as wrong to add up as they are", () => {
+    for (const one of [step("product_cost_price", "*", "2"), step("order_shipping_fee", "+", "product_cost_price"), formula("ROUND(order_shipping_fee, 0)"), formula("-order_shipping_fee"),
+      formula("IF(qty > 2, order_shipping_fee, 0)"), formula("CASE(qty > 2, 0, qty > 1, order_shipping_fee, 1)"), formula("CASE(qty > 2, 0, order_shipping_fee)"),
+      formula("DAYS(order_date, TODAY())"), formula("COALESCE(order_shipping_fee, 0)"), formula("order_shipping_fee * product_cost_price / 100")]) {
+      expect(taken(one)).withContext(JSON.stringify(one)).toEqual([]);
+    }
+  });
+  it("beside a number of the row it still comes once for each row: it has an average, and no sum", () => {
+    for (const one of [step("unit_price", "-", "product_cost_price"), formula("qty * unit_price + order_shipping_fee"), formula("(unit_price + order_shipping_fee) * 2"),
+      formula("(qty + order_shipping_fee) * (qty + product_cost_price)"), formula("COALESCE(unit_price, product_cost_price)"), formula("IF(qty > 1, unit_price, product_cost_price)")]) {
+      expect(taken(one)).withContext(JSON.stringify(one)).toEqual(["AVG", "MEDIAN"]);
+    }
+  });
+  it("the days from a date of the order to one of the row are a number of the row", () => {
+    const shipments: TableSchema = { ...lines, columns: [...lines.columns, { columnName: "sent_on", typeName: "DATE", isNullable: true }] };
+    const [one] = columnsFor({ computed: [formula("DAYS(order_date, sent_on)")] }, withLinkedColumns(shipments, LINKED, CUBE_DEMO).columns).slice(-1);
+    expect([one.columnName, one.repeated]).toEqual(["it", undefined]);
+  });
+  it("a new number starts with one that adds up, and changing what is done with it leaves the wrong ones", () => {
+    const only: TableSchema = { ...lines, columns: lines.columns.filter((c) => c.columnName === "qty") }, columns = withLinkedColumns(only, LINKED, CUBE_DEMO).columns;
+    const [count, sum, average, other] = [0, 1, 2, 3].reduce<Measure[]>((all) => [...all, nextMeasure(all, columns, only)], []);
+    expect([count.field, sum.aggregation, sum.field, average.aggregation, average.field, other.aggregation]).toEqual(["*", "SUM", "qty", "AVG", "qty", "COUNT DISTINCT"]);
+    expect(withAggregation({ aggregation: "MAX", field: "order_shipping_fee" }, "SUM", columns, only)).toEqual({ aggregation: "SUM", field: "qty" });
+    expect(withAggregation({ aggregation: "SUM", field: "qty" }, "MAX", columns, only).field).toBe("qty");
+  });
+  it("a question that asks for one all the same says why it has no answer", () => {
+    const says = (aggregation: string, field: string, computed: ComputedColumn[] = []) => wrongSumIn(question({ computed, summarize: [{ aggregation: "COUNT", field: "*" }, { aggregation, field }] }));
+    expect(says("SUM", "order_shipping_fee")).toBe("The sum of “Order: shipping_fee” would be wrong here. Several rows of shop_order_lines share one row of shop_orders, and each would count it again. Ask shop_orders for it, or take the largest or the smallest.");
+    expect(says("avg", "product_cost_price")).toContain("The average of “Product: cost_price” would be wrong here.");
+    expect(says("MEDIAN", "it", [step("product_cost_price", "*", "2")])).toBe("The median of “it” would be wrong here. It is calculated from numbers of linked tables only, and several rows of shop_order_lines share each of them.");
+    expect(says("SUM", "it", [step("unit_price", "+", "order_shipping_fee")])).toBe("The sum of “it” would be wrong here. A number of a linked table is added in it, and several rows of shop_order_lines share that number. Multiply it by a number of shop_order_lines, or leave it out.");
+    for (const [aggregation, field] of [["SUM", "qty"], ["MAX", "order_shipping_fee"], ["COUNT", "order_shipping_fee"], ["SUM", "it"], ["AVG", "sum"]]) {
+      expect(says(aggregation, field, [step("qty", "*", "product_cost_price"), { ...step("unit_price", "+", "order_shipping_fee"), name: "sum" }])).withContext(`${aggregation} ${field}`).toBeNull();
+    }
+    expect(wrongSumIn({ ...question({ summarize: [{ aggregation: "SUM", field: "order_shipping_fee" }] }), linked: undefined })).toBeNull();
   });
 });
