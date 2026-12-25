@@ -160,8 +160,8 @@ public class QueriesController {
         try {
             return Mono.just(ResponseEntity.ok(widgetHtml.fill(html != null ? html : "", rows != null ? rows : List.of(), ReportParametersHelper
                     .typedValues(declaredParameters(request.get("parameters")), queriesService.withRelativeDays(connectionId, params)))));
-        } catch (WidgetHtml.Mistake mistake) {
-            return Mono.just(failed(mistake));
+        } catch (Exception e) {
+            return Mono.just(failed(e));
         }
     }
 

@@ -21,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.flowkraft.queries.WidgetTimer;
 import com.flowkraft.queries.services.QueriesService;
 import com.sourcekraft.documentburster.common.reportparameters.ReportParameter;
 
@@ -44,7 +45,7 @@ class ScriptsServiceDbSqlTest {
 		when(queries.withRelativeDays(anyString(), any())).thenAnswer(call -> call.getArgument(1));
 		service = new ScriptsService();
 		ReflectionTestUtils.setField(service, "queriesService", queries);
-		ReflectionTestUtils.setField(service, "timeoutSeconds", 10);
+		ReflectionTestUtils.setField(service, "widgetTimer", new WidgetTimer(10));
 	}
 
 	@Test
@@ -174,6 +175,13 @@ class ScriptsServiceDbSqlTest {
 
 		assertEquals(true, rows.get(0).get("none"));
 		assertNull(rows.get(0).get("v"));
+	}
+
+	@Test
+	void aScriptWithoutAnEndIsGivenUpWhenItsTimeIsOver() {
+		ReflectionTestUtils.setField(service, "widgetTimer", new WidgetTimer(1));
+		assertEquals("Script did not finish within 1 seconds",
+				assertThrows(IllegalStateException.class, () -> service.executeScript("c1", "sleep(60_000) { true }", null, null)).getMessage());
 	}
 
 	private static ReportParameter declared(String id, String type, String control) {

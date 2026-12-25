@@ -3,12 +3,10 @@ package com.flowkraft.queries;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
-import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -33,7 +31,7 @@ class WidgetHtmlTest {
 	/** As the server writes its answers. */
 	private static final ObjectMapper JSON = Jackson2ObjectMapperBuilder.json().featuresToDisable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build();
 
-	private final WidgetHtml widgetHtml = new WidgetHtml(JSON, 2);
+	private final WidgetHtml widgetHtml = new WidgetHtml(JSON, new WidgetTimer(60));
 
 	private static Map<String, Object> row(Object... namesAndValues) {
 		Map<String, Object> row = new LinkedHashMap<>();
@@ -188,30 +186,15 @@ class WidgetHtmlTest {
 		assertThrows(WidgetHtml.Mistake.class, () -> filled(wrong));
 	}
 
-	@ParameterizedTest
-	@ValueSource(strings = {
-			"<#list 1.. as i></#list>",
-			"<#list 1.. as i><#attempt>${x}<#recover></#attempt></#list>",
-			"<#assign t = \"<#list 1.. as i></#list>\"?interpret><@t/>",
-			"<#list (1..)?filter(x -> false) as i></#list>",
-			"${('a'?right_pad(60, 'a') + 'b')?matches('(a+)+\\\\1c')?string}" })
-	void whatHasNoEndIsStopped(String endless) {
-		String said = assertTimeoutPreemptively(Duration.ofSeconds(8), () -> saidOf(endless));
-		assertEquals("It was not ready after 2 seconds. Is there a <#list> without an end?", said);
-		assertTimeoutPreemptively(Duration.ofSeconds(8), () -> {
-			while (Thread.getAllStackTraces().keySet().stream().anyMatch(thread -> thread.getName().equals("widget-html")))
-				Thread.sleep(20);
-		}, "nothing goes on in the background");
+	@Test
+	void itHasTheTimeOfAScript() {
+		WidgetHtml hurried = new WidgetHtml(JSON, new WidgetTimer(1));
+		assertEquals("The HTML did not finish within 1 seconds",
+				assertThrows(IllegalStateException.class, () -> hurried.fill("<#list 1.. as i></#list>", ORDERS, FILTERS)).getMessage());
 	}
 
 	@Test
-	void whatGrowsWithoutAnEndIsStoppedToo() {
-		assertEquals("It gets too long. Show fewer rows.", saidOf("<#list 1.. as i>" + "x".repeat(1000) + "</#list>"));
-		assertEquals("A macro calls itself without an end.", saidOf("<#macro m><@m/></#macro><@m/>"));
-	}
-
-	@Test
-	void tenThousandRowsAreReadyInTime() throws Exception {
+	void tenThousandRowsAreAllThere() throws Exception {
 		List<Map<String, Object>> rows = new java.util.ArrayList<>();
 		for (int i = 0; i < 10_000; i++)
 			rows.add(row("id", i, "at", LocalDate.of(2026, 1, 1).plusDays(i % 300), "total", i * 1.5, "note", i % 7 == 0 ? null : "n" + i));
@@ -225,7 +208,7 @@ class WidgetHtmlTest {
 		List<String> pages = Arrays.asList("a", "b", "c", "d", "e", "f").parallelStream().map(name -> {
 			try {
 				return widgetHtml.fill("<#list rows as r>${r.x}${r.gone}</#list>", java.util.Collections.nCopies(500, row("x", name, "gone", null)), Map.of()).renderedHtml();
-			} catch (InterruptedException e) {
+			} catch (Exception e) {
 				throw new IllegalStateException(e);
 			}
 		}).toList();

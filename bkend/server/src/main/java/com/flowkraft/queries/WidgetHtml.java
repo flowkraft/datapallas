@@ -3,6 +3,7 @@ package com.flowkraft.queries;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -17,16 +18,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -63,18 +57,11 @@ import freemarker.template.TemplateScalarModel;
  *
  * <p>Both callers hand over the rows as the browser has them, so a value is written the same on the Canvas and published.
  *
- * <p>The HTML cannot reach the server: it makes no Java object, reads no file and no other template, and ends when its time is over.
+ * <p>The HTML cannot reach the server: it makes no Java object, reads no file and no other template. It has the time a script has
+ * ({@link WidgetTimer}).
  */
 @Component
 public class WidgetHtml {
-
-	private static final Logger log = LoggerFactory.getLogger(WidgetHtml.class);
-
-	/** A list of 10,000 rows takes a part of a second. */
-	private static final int MOST_SECONDS = 10;
-
-	/** What a browser still shows without a long wait. */
-	private static final int MOST_CHARACTERS = 20_000_000;
 
 	private static final Configuration SETTINGS = settings();
 
@@ -94,66 +81,20 @@ public class WidgetHtml {
 
 	private final ObjectMapper json;
 
-	private final int mostSeconds;
+	private final WidgetTimer timer;
 
-	@Autowired
-	public WidgetHtml(ObjectMapper json) {
-		this(json, MOST_SECONDS);
-	}
-
-	WidgetHtml(ObjectMapper json, int mostSeconds) {
+	public WidgetHtml(ObjectMapper json, WidgetTimer timer) {
 		this.json = json;
-		this.mostSeconds = mostSeconds;
+		this.timer = timer;
 	}
 
 	/** @throws Mistake when the HTML does not work */
-	public Filled fill(String html, List<? extends Map<String, ?>> rows, Map<String, ?> params) throws InterruptedException {
+	public Filled fill(String html, List<? extends Map<String, ?>> rows, Map<String, ?> params) throws Exception {
 		List<Map<String, Object>> asked = json.convertValue(rows, new TypeReference<>() {
 		});
 		Map<String, Object> filters = json.convertValue(params, new TypeReference<>() {
 		});
-		FutureTask<String> filling = new FutureTask<>(() -> filled(html, asked, filters));
-		Thread worker = new Thread(filling, "widget-html");
-		worker.setDaemon(true);
-		worker.start();
-		try {
-			return new Filled(filling.get(mostSeconds, TimeUnit.SECONDS), filters);
-		} catch (TimeoutException e) {
-			throw new Mistake(null, "It was not ready after " + mostSeconds + " seconds. Is there a <#list> without an end?");
-		} catch (ExecutionException e) {
-			throw asMistake(e.getCause());
-		} finally {
-			end(worker);
-		}
-	}
-
-	/**
-	 * Freemarker looks for the interruption between two of its tags. One expression can go on for hours without a tag, over a list
-	 * without an end or a search pattern that tries everything: then the thread is ended. It holds nothing that others wait for.
-	 */
-	@SuppressWarnings({ "deprecation", "removal" })
-	private static void end(Thread worker) throws InterruptedException {
-		if (!worker.isAlive())
-			return;
-		worker.interrupt();
-		worker.join(1000);
-		if (!worker.isAlive())
-			return;
-		try {
-			worker.stop();
-		} catch (UnsupportedOperationException laterJava) {
-			log.warn("The HTML of a widget goes on without an end and cannot be stopped");
-		}
-	}
-
-	private static RuntimeException asMistake(Throwable problem) {
-		if (problem instanceof Mistake mistake)
-			return mistake;
-		if (problem instanceof StackOverflowError)
-			return new Mistake(null, "A macro calls itself without an end.");
-		if (problem instanceof OutOfMemoryError)
-			return new Mistake(null, "It gets too long.");
-		return problem instanceof RuntimeException other ? other : new IllegalStateException(problem);
+		return new Filled(timer.run("The HTML", () -> filled(html, asked, filters)), filters);
 	}
 
 	// ── Freemarker ─────────────────────────────────────────────────────────────
@@ -183,45 +124,33 @@ public class WidgetHtml {
 	private static String filled(String html, List<Map<String, Object>> rows, Map<String, Object> params) throws IOException {
 		Names names = new Names(html);
 		Map<String, Object> given = Map.of("rows", names.rows(rows), "params", names.params(params));
-		Page page = new Page();
+		StringWriter page = new StringWriter();
 		try {
-			Template template = new Template("html", new StringReader(withScriptsAsTheyAre(html)), SETTINGS);
-			_CoreAPI.addThreadInterruptedChecks(template);
+			Template template = read(html);
+			_CoreAPI.addThreadInterruptedChecks(template); // a list ends when its time is over
 			Environment environment = template.createProcessingEnvironment(given, page);
 			environment.setTemplateExceptionHandler(names::handle);
 			environment.process();
-		} catch (ParseException e) {
-			throw new Mistake(e.getLineNumber(), shortened(e.getEditorMessage()));
 		} catch (TemplateException e) {
 			throw new Mistake(e.getLineNumber(), names.wordsOf(e));
 		}
 		return page.toString();
 	}
 
-	/** What is written, up to the length a browser can bear. */
-	private static final class Page extends StringWriter {
-
-		@Override
-		public void write(char[] text, int from, int length) {
-			super.write(text, from, length);
-			held();
+	private static Template read(String html) throws IOException {
+		try {
+			return new Template("html", new StringReader(withScriptsAsTheyAre(html)), SETTINGS);
+		} catch (ParseException e) {
+			throw new Mistake(e.getLineNumber(), shortened(e.getEditorMessage()));
 		}
+	}
 
-		@Override
-		public void write(String text) {
-			super.write(text);
-			held();
-		}
-
-		@Override
-		public void write(String text, int from, int length) {
-			super.write(text, from, length);
-			held();
-		}
-
-		private void held() {
-			if (getBuffer().length() > MOST_CHARACTERS)
-				throw new Mistake(null, "It gets too long. Show fewer rows.");
+	/** @throws Mistake when Freemarker cannot read it, whatever the rows are */
+	public static void mustBeReadable(String html) {
+		try {
+			read(html);
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
 		}
 	}
 

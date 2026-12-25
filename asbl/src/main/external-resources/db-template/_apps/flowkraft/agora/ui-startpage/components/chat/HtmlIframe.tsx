@@ -24,16 +24,11 @@ export function HtmlIframe({
   const box = useRef<HTMLDivElement>(null);
   const frame = useRef<LockedFrame>(null);
   const [height, setHeight] = useState(0);
-  const [stopped, setStopped] = useState("");
   const settled = useDebouncedValue(content, 450);
 
   useEffect(() => {
     if (!box.current) return;
-    const drawn = lockedFrame(box.current, {
-      title: label,
-      tellHeight: setHeight,
-      tell: ({ isStopped, mistake }) => setStopped(isStopped ? mistake!.says : ""),
-    });
+    const drawn = lockedFrame(box.current, { title: label, tellHeight: setHeight, tell: () => {} });
     frame.current = drawn;
     return () => drawn.end();
   }, [label]);
@@ -54,7 +49,6 @@ export function HtmlIframe({
       </div>
       {/* White, like the page it was written for: an answer knows nothing of the theme. */}
       <div ref={box} data-testid="md-html-frame-iframe" className="relative w-full bg-white" style={{ height: Math.max(200, height), colorScheme: "light" }} />
-      {stopped && <p role="alert" className="border-t px-3 py-1.5 text-xs">{stopped}</p>}
     </div>
   );
 }

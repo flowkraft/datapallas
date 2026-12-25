@@ -4,20 +4,14 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.flowkraft.queries.WidgetLimits;
+import com.flowkraft.queries.WidgetTimer;
 import com.flowkraft.queries.services.QueriesService;
 import com.sourcekraft.documentburster.common.reportparameters.ReportParameter;
 import com.sourcekraft.documentburster.common.reportparameters.ReportParametersHelper;
@@ -47,18 +41,11 @@ public class ScriptsService {
     @Autowired
     private QueriesService queriesService;
 
-    /** A script is a widget too: it gets the widgets' timeout unless this older key says otherwise. */
-    @Value("${DataPallas.scripts.timeout-seconds:${DataPallas.widgets.timeout-seconds}}")
-    private int timeoutSeconds;
+    @Autowired
+    private WidgetTimer widgetTimer;
 
     @Autowired
     private WidgetLimits widgetLimits = WidgetLimits.NONE;
-
-    private final ExecutorService executor = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "inline-script");
-        t.setDaemon(true);
-        return t;
-    });
 
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> executeScript(String connectionId, String script,
@@ -83,7 +70,7 @@ public class ScriptsService {
                 connectionId,
                 script.length() > 120 ? script.substring(0, 120) + "..." : script);
 
-        Object result = evaluateWithTimeout(shell, script);
+        Object result = widgetTimer.run("Script", () -> shell.evaluate(script));
 
         // The rows it stored win; a script that stored none hands over the rows it ends with
         Object rows = ctx.reportData != null ? ctx.reportData : result;
@@ -93,30 +80,5 @@ public class ScriptsService {
 
         log.debug("Script returned non-List result ({}); returning empty", result == null ? "null" : result.getClass().getName());
         return Collections.emptyList();
-    }
-
-    /**
-     * Run the script off the HTTP thread so a slow or looping script releases the request
-     * instead of pinning a Tomcat worker until it finishes.
-     *
-     * <p>This bounds the <em>request</em>, not the script: Groovy does not have to honour
-     * the interrupt, so a tight loop keeps burning its own thread after we give up on it.
-     * That is deliberate — an inline script is authored by a trusted user of this
-     * installation, and the containment that actually matters is the installation itself,
-     * not a timer.
-     */
-    private Object evaluateWithTimeout(GroovyShell shell, String script) throws Exception {
-        Future<Object> future = executor.submit(() -> shell.evaluate(script));
-        try {
-            return future.get(timeoutSeconds, TimeUnit.SECONDS);
-        } catch (TimeoutException e) {
-            future.cancel(true);
-            throw new IllegalStateException("Script did not finish within " + timeoutSeconds + " seconds");
-        } catch (ExecutionException e) {
-            Throwable cause = e.getCause();
-            if (cause instanceof Exception)
-                throw (Exception) cause;
-            throw new IllegalStateException(cause);
-        }
     }
 }

@@ -21,6 +21,7 @@ import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.flowkraft.cubes.CubeDataToday;
 import com.flowkraft.queries.WidgetHtml;
+import com.flowkraft.queries.WidgetTimer;
 import com.sourcekraft.documentburster.common.db.ReportDataResult;
 
 /**
@@ -61,7 +62,8 @@ class ReportingServiceWidgetHtmlTest {
 		Files.writeString(settings.resolveSibling("orders-report-parameters-spec.groovy"), SPEC);
 		Files.writeString(settings.resolveSibling("reporting.xml"), "<conncode>db-orders</conncode>");
 		service = new ReportingService();
-		service.widgetHtml = new WidgetHtml(Jackson2ObjectMapperBuilder.json().featuresToDisable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build());
+		service.widgetHtml = new WidgetHtml(Jackson2ObjectMapperBuilder.json().featuresToDisable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build(),
+				new WidgetTimer(60));
 		service.useDataToday(new CubeDataToday() {
 			@Override
 			public LocalDate ofDashboards(String connectionId) {

@@ -15,7 +15,7 @@
        el.rowLimit     = 10000             the question read no more rows than these
 
   The frame (`shared/locked-frame.ts`) draws and runs scripts, and cannot reach the page around it. It tells what happens in it with the
-  event `drawn`: { stands, isStopped?, mistake?: { says, line? } }.
+  event `drawn`: { stands, mistake?: { says, line? } }.
 -->
 
 <script lang="ts">
@@ -49,7 +49,7 @@
   const dispatch = createEventDispatcher();
   let box: HTMLDivElement;
   let frame: LockedFrame | undefined;
-  let news: FrameNews = { stands: 'nothing' };
+  let mistake: FrameNews['mistake'];
   let selfFetchLoading = false;
   let error: string | null = null;
   /** The colors and the font of the place it stands in, for the frame. */
@@ -83,8 +83,7 @@
     stops = [followDashboard(box, (values) => { palette = values.palette; seeLook(); }), onThemeChange(seeLook)];
     seeLook();
     frame = lockedFrame(box, {
-      tell: (told) => { news = told; dispatch("drawn", told); },
-      key: `${reportId || "canvas"} ${componentId}`,
+      tell: (told) => { mistake = told.mistake; dispatch("drawn", told); },
       keepsGoodOne: true,
     });
 
@@ -105,7 +104,8 @@
     if (testMode) qs.set("testMode", "true");
     if (componentId) qs.set("componentId", componentId);
     const result: any = await client().data(reportId, qs);
-    [data, params, renderedHtml] = [result?.data ?? [], result?.params ?? {}, result?.renderedHtml ?? ""];
+    [data, params, renderedHtml] = [result?.data ?? [], result?.params ?? {}, result?.renderedHtml ?? null];
+    if (renderedHtml === null && data.length > 0) throw new Error("This widget has no HTML.");
     dispatch("dataFetched", { data, totalRows: result?.totalRows ?? data.length });
   }
 
@@ -135,9 +135,6 @@
     position: absolute; left: 0; right: 0; bottom: 0; max-height: 50%; overflow: auto; padding: 4px 8px; font-size: 11px; line-height: 16px; overflow-wrap: anywhere;
     background: var(--rb-surface, var(--color-base-100, #fff)); border-top: 1px solid color-mix(in oklab, currentColor 20%, transparent);
   }
-  /* Nothing is drawn: it has the tile for itself. */
-  .rb-html-alone { top: 0; max-height: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 0; background: none; text-align: center; font-size: 13px; line-height: 1.45; }
-  .rb-html-again { padding: 4px 8px; font: inherit; font-size: 12px; color: inherit; background: transparent; border: 1px solid color-mix(in oklab, currentColor 30%, transparent); border-radius: 6px; cursor: pointer; }
 </style>
 
 {#if selfFetchLoading}
@@ -149,13 +146,8 @@
 <div class="rb-html-box" style:display={selfFetchLoading || error ? "none" : "flex"}>
   <div class="rb-html-stage">
     <div class="rb-html-frame" bind:this={box} id={componentId ? `widgetHtml-${componentId}` : undefined}></div>
-    {#if news.mistake}
-      <div class="rb-html-note" class:rb-html-alone={news.stands === "nothing"} role="alert" id={componentId ? `widgetHtmlProblem-${componentId}` : undefined}>
-        <span>{news.mistake.says}</span>
-        {#if news.isStopped}
-          <button type="button" class="rb-html-again" id={componentId ? `btnStartAgain-${componentId}` : undefined} on:click={() => frame?.again()}>Start it again</button>
-        {/if}
-      </div>
+    {#if mistake}
+      <div class="rb-html-note" role="alert" id={componentId ? `widgetHtmlProblem-${componentId}` : undefined}>{mistake.says}</div>
     {/if}
   </div>
   {#if isCut(data.length, rowLimit)}

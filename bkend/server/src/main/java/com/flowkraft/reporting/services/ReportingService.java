@@ -763,10 +763,10 @@ public class ReportingService {
 					ReportParametersHelper.typedValues(specOf(spec).parameters(), sent));
 			result.renderedHtml = filled.renderedHtml();
 			result.params = filled.params();
-		} catch (WidgetHtml.Mistake mistake) {
-			log.warn("The HTML of the widget '{}' in {} does not work: {}", componentId, html.getFileName(), mistake.getMessage());
+		} catch (Exception e) {
+			log.warn("The HTML of the widget '{}' in {} does not work: {}", componentId, html.getFileName(), e.getMessage());
 			LinkedHashMap<String, Object> row = new LinkedHashMap<>();
-			row.put(ERROR.get(0), "The HTML of this widget does not work. " + mistake.getMessage());
+			row.put(ERROR.get(0), "The HTML of this widget does not work. " + e.getMessage());
 			result.data = new ArrayList<>(List.of(row));
 			result.reportColumnNames = new ArrayList<>(ERROR);
 			result.totalRows = 0;
