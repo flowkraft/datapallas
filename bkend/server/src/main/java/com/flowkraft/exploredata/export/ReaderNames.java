@@ -11,7 +11,8 @@ import java.util.stream.Collectors;
  * What a column is called in front of a reader when nobody gave it a name: {@code total_amount_sum} is "Total amount",
  * {@code rating_avg} "Average rating", {@code order_id_count} "Order count", {@code ShipCountry} "Ship country". The web components and the
  * Canvas say the same ({@code column-titles.ts}); this one is for the words the exporter writes into the page itself. A percentage of rows
- * is named by its condition: {@code pct_of_rows_returned} is "% returned".
+ * is named by its condition: {@code pct_of_rows_returned} is "% returned", and a sum of some of the rows by its own:
+ * {@code amount_sum_where_status_paid} is "Amount where status paid".
  */
 final class ReaderNames {
 
@@ -35,6 +36,9 @@ final class ReaderNames {
         "count", "%s count", "count distinct", "distinct %s count");
     /** The rows of a condition, of a hundred. */
     private static final Pattern PERCENT = Pattern.compile("pct_of_rows(?:_(.+))?");
+    /** A summary of the rows of a condition: {@code count_where_status_returned}. */
+    private static final Pattern CONDITION = Pattern.compile(
+        "(count|.+_(?:sum|avg|min|max|median|count|count distinct))_where_(.+?)(?:_(pct|running|change|rank|moving))?");
     /** The largest of these is the latest one. */
     private static final Pattern TIME = Pattern.compile("(?i)(.*_)?(ts|time|date|at|day|month|year)");
     private static final Map<String, String> TIMES = Map.of("min", "first %s", "max", "latest %s");
@@ -43,10 +47,10 @@ final class ReaderNames {
 
     static String of(String field) {
         Matcher percent = PERCENT.matcher(field);
-        if (percent.matches()) {
-            // A name has no point and no dash in it: "over 99 5" is over 99.5, and "after 2026 01 31" is after that day.
-            return "% " + inWords(percent.group(1) != null ? percent.group(1) : "of_rows").replaceAll("\\b(\\d{4}) (\\d\\d) (\\d\\d)\\b", "$1-$2-$3")
-                .replaceFirst("\\b(over|under|least|up to) ((?:minus )?)(\\d+) (\\d+)$", "$1 $2$3.$4").replaceAll("\\bminus (?=\\d)", "-");
+        if (percent.matches()) return "% " + conditionInWords(percent.group(1) != null ? percent.group(1) : "of_rows");
+        Matcher some = CONDITION.matcher(field);
+        if (some.matches()) {
+            return of(some.group(1)) + " where " + conditionInWords(some.group(2)) + (some.group(3) != null ? READINGS.get(some.group(3)) : "");
         }
         Matcher summarized = SUMMARIZED.matcher(field);
         boolean isSummary = summarized.matches();
@@ -77,6 +81,12 @@ final class ReaderNames {
             String small = word.toLowerCase(Locale.ROOT);
             return !isAllCapitals && word.matches("[A-Z][A-Z0-9]+") && !WORDS.containsKey(small) ? word : small;
         }).collect(Collectors.joining("_"));
+    }
+
+    /** A condition in a name. A name has no point and no dash in it: "over 99 5" is over 99.5, and "after 2026 01 31" is after that day. */
+    private static String conditionInWords(String name) {
+        return inWords(name).replaceAll("\\b(\\d{4}) (\\d\\d) (\\d\\d)\\b", "$1-$2-$3")
+            .replaceFirst("\\b(over|under|least|up to|than|equal) ((?:minus )?)(\\d+) (\\d+)$", "$1 $2$3.$4").replaceAll("\\bminus (?=\\d)", "-");
     }
 
     private static String inWords(String name) {

@@ -56,6 +56,10 @@ describe('the header of a column named by a query', () => {
   });
 
   test('a percentage of rows is named by its condition', () => {
+    assert.equal(readerTitle('count_where_status_returned'), 'Count where status returned');
+    assert.equal(readerTitle('total_amount_sum_where_channel_web'), 'Total amount where channel web');
+    assert.equal(readerTitle('rating_avg_where_rating_greater_than_3_5'), 'Average rating where rating greater than 3.5');
+    assert.equal(readerTitle('amount_sum_where_status_paid_running'), 'Amount where status paid running total');
     assert.equal(readerTitle('pct_of_rows'), '% of rows');
     assert.equal(readerTitle('pct_of_rows_returned'), '% returned');
     assert.equal(readerTitle('pct_of_rows_web_or_mobile_app'), '% web or mobile app');

@@ -522,6 +522,16 @@ describe("WIDGET SETTINGS — the other types", () => {
     expect(settle("value", {}, counted({ table: "inventory" }, { count: 3 })).widgetTitle).withContext("no plural").toBeUndefined();
     expect(settle("value", settle("value", {}, all), total).widgetTitle).withContext("another number").toBeUndefined();
   });
+  it("a number that looks at some of the rows says at which", () => {
+    const some = (value: string, more: Partial<VisualQuery> = {}, field = "amount", fn = "sum") => {
+      const summed = { ...sum(field, fn), where: { column: "status", operator: "equals", value } };
+      const query = ask({ table: "orders", summarize: [summed], ...more });
+      return settle("value", {}, facts(query, answer({ [`${field === "*" ? "count" : `${field}_${fn}`}_where_status${value && `_${value}`}`]: 2 }))).widgetTitle;
+    };
+    expect([some("paid"), some("paid", {}, "*", "count")]).toEqual(["Amount (paid)", "Number of orders (paid)"]);
+    expect([some(""), some("", {}, "*", "count")]).withContext("while nobody has said which").toEqual(["Amount", "Number of orders"]);
+    expect(some("paid", { filters: [{ column: "region", operator: "equals", value: "North" }] })).toBe("Amount (paid, North)");
+  });
   it("a number of some of the rows says which, where a word does", () => {
     const only = (...filters: VisualQuery["filters"]) => settle("value", {}, facts(ask({ summarize: [sum("amount")], filters }), answer({ amount_sum: 2 }))).widgetTitle;
     const status = { column: "status", operator: "equals", value: "overdue" };

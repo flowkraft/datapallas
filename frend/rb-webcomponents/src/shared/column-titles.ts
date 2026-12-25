@@ -6,7 +6,8 @@
  * summarizes is said in words, and a sum is called after what it adds up: `total_amount_sum` is "Total amount", `UnitPrice_avg`
  * "Average unit price", `amount_sum_running` "Amount running total", `order_ts_max` "Latest order date". Who counts ids counts
  * what they stand for: `order_id_count` is "Order count". A percentage of rows is named by its condition: `pct_of_rows_returned`
- * is "% returned". Any other name, one with a blank in it or a single word, was written for the reader already and is kept.
+ * is "% returned", and a sum of some of the rows by its own: `amount_sum_where_status_paid` is "Amount where status paid". Any other
+ * name, one with a blank in it or a single word, was written for the reader already and is kept.
  *
  * This file stands in two places, word for word, as `number-format.ts` does: change both. `ReaderNames.java` says the same
  * for the words the exporter writes into a page.
@@ -26,6 +27,8 @@ const WORDS: Record<string, string> = { pct: '%', id: 'ID', ids: 'IDs', sku: 'SK
 const SUMMARIZED_RX = /^(.+)_(sum|avg|min|max|median|count|count distinct)(?:_(pct|running|change|rank|moving))?$/;
 /** The rows of a condition, of a hundred: `pct_of_rows_returned`, `pct_of_rows_total_amount_over_100` (`percent-of-rows.ts`). */
 const PERCENT_RX = /^pct_of_rows(?:_(.+))?$/;
+/** A summary of the rows of a condition: `count_where_status_returned`, `amount_sum_where_status_paid_running`. */
+const CONDITION_RX = /^(count|.+_(?:sum|avg|min|max|median|count|count distinct))_where_(.+?)(?:_(pct|running|change|rank|moving))?$/;
 /** The largest of these is the latest one. */
 const TIME_RX = /(^|_)(ts|time|date|at|day|month|year)$/i;
 const SUMMARIES: Record<string, (what: string) => string> = {
@@ -49,20 +52,23 @@ function asQueryName(name: string): string | null {
     .map((word) => (!isAllCapitals && /^[A-Z][A-Z0-9]+$/.test(word) && !WORDS[word.toLowerCase()] ? word : word.toLowerCase())).join('_');
 }
 
+const inWords = (name: string): string => name.split('_').map((word) => WORDS[word] ?? word).join(' ');
+/** A condition in a name. A name has no point and no dash in it: "over 99 5" is over 99.5, and "after 2026 01 31" is after that day. */
+const conditionInWords = (name: string): string => inWords(name).replace(/\b(\d{4}) (\d\d) (\d\d)\b/g, '$1-$2-$3')
+  .replace(/\b(over|under|least|up to|than|equal) (minus )?(\d+) (\d+)$/, '$1 $2$3.$4').replace(/\bminus (?=\d)/g, '-');
+
 /** @returns the reader's header for a column named `field`, or null when the name is one already */
 export function readerTitle(field: string): string | null {
   const percent = PERCENT_RX.exec(field);
-  if (percent) {
-    const rows = (percent[1] ?? 'of rows').split('_').map((word) => WORDS[word] ?? word).join(' ');
-    // A name has no point and no dash in it: "over 99 5" is over 99.5, and "after 2026 01 31" is after that day.
-    return '% ' + rows.replace(/\b(\d{4}) (\d\d) (\d\d)\b/g, '$1-$2-$3').replace(/\b(over|under|least|up to) (minus )?(\d+) (\d+)$/, '$1 $2$3.$4').replace(/\bminus (?=\d)/g, '-');
-  }
+  if (percent) return '% ' + conditionInWords(percent[1] ?? 'of_rows');
+  const [, summed, rows, rowsReading] = CONDITION_RX.exec(field) ?? [];
+  if (summed) return `${readerTitle(summed) ?? summed} where ${conditionInWords(rows)}${rowsReading ? READINGS[rowsReading] : ''}`;
   const [, column, summary, reading] = SUMMARIZED_RX.exec(field) ?? [];
   const written = column ?? field, name = asQueryName(written) ?? written;
   const isQueryName = asQueryName(written) !== null;
   if (!isQueryName && !summary) return null;
   const counted = summary?.startsWith('count') ? name.replace(/_id$/, '') : name;
-  const words = isQueryName ? counted.split('_').map((word) => WORDS[word] ?? word).join(' ') : name;
+  const words = isQueryName ? inWords(counted) : name;
   const isTime = TIME_RX.test(name) && (summary === 'min' || summary === 'max');
   const title = (isTime ? `${summary === 'max' ? 'latest' : 'first'} ${words}` : summary ? SUMMARIES[summary](words) : words) + (reading ? READINGS[reading] : '');
   return title.charAt(0).toUpperCase() + title.slice(1);

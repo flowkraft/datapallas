@@ -331,18 +331,19 @@ function settleCount(config: Settings, facts: WidgetFacts, dashboard: DashboardN
 /** The title the data gives a widget, unless a person gave it one or wants none. Of some of the rows it says which: "Amount (overdue)". */
 function settleTitle(config: Settings, facts: WidgetFacts, title: string | undefined): void {
   if (personsOwn(config, "widgetTitle") !== undefined || isRefused(config, "widgetTitle")) return;
-  write(config, "widgetTitle", title && facts.rowsKept ? `${title} (${facts.rowsKept})` : title, true);
+  const kept = facts.rowsKept;
+  write(config, "widgetTitle", title && kept ? (title.endsWith(")") ? `${title.slice(0, -1)}, ${kept})` : `${title} (${kept})`) : title, true);
 }
 /** What a column is called in the title of a widget: as a person said, and a count after what it counts. */
 function titled(config: Settings, facts: WidgetFacts, field: string | undefined): string {
   if (field === undefined) return "";
   const said = config.columnSettings as ColumnSettingsMap | undefined;
-  return said?.[field]?.columnTitle || facts.countTitles[field] || titleOfColumn(field, said);
+  return said?.[field]?.columnTitle || facts.sumTitles[field] || titleOfColumn(field, said);
 }
 /** A tile is called after its number and needs a title of its own only where that does not say of what. */
 function settleTileTitle(config: Settings, facts: WidgetFacts): void {
   const field = config.field as string | undefined;
-  settleTitle(config, facts, field !== undefined && (facts.countTitles[field] || facts.rowsKept) ? titled(config, facts, field) : undefined);
+  settleTitle(config, facts, field !== undefined && (facts.sumTitles[field] || facts.rowsKept) ? titled(config, facts, field) : undefined);
 }
 /** What a table, a record or a pivot shows: the rows of its table, or its numbers by the names that group them, time first. */
 function titleOfRows(config: Settings, facts: WidgetFacts, numbers = namesOf(facts.numbers), names = namesOf(facts.dims)): string | undefined {

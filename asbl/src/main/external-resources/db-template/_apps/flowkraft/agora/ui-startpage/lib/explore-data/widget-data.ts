@@ -8,9 +8,11 @@ import type { DataSource, TimeBucket, VisualQuery, Widget } from "@/lib/stores/c
 import type { ColumnSchema, QueryResult, TableSchema } from "./types";
 import { computedColumnSchemas } from "./computed-columns";
 import { formatOfCells } from "./cell-format";
+import { isPercentOfRows } from "./aggregations";
 import { inText } from "./column-settings";
 import { nameForReader } from "./column-titles";
 import { kindOfName, namesCount } from "./number-format";
+import { percentOfRowsName } from "./percent-of-rows";
 import { aggregateColumnName, columnKindsOf, columnShownAs, columnShownBy, inShownNames } from "./sql-builder";
 import {
   classifyColumn, hasLatLonColumns, hintOf, isCoordinate, isDatePart, isIdColumn, isTemporalExtraction, splitDimsAndMeasures,
@@ -82,14 +84,18 @@ function titleOfTable(query: VisualQuery | undefined): string | undefined {
 }
 
 /** What counts the rows of a table is the number of them: "Number of orders". A name that is no plural ("inventory") does not say what
- *  one row is, and the count stays a count. */
-function titlesOfCounts(query: VisualQuery | undefined): Record<string, string> {
-  const table = titleOfTable(query);
-  if (!query || !table || !/[^sui]s$/i.test(table)) return {};
-  return Object.fromEntries((query.summarize ?? [])
-    .filter((sum) => sum.aggregation.toUpperCase() === "COUNT" && sum.field === "*" && !sum.name)
-    .map((sum) => aggregateColumnName(query, sum))
-    .map((name) => [name, nameForReader(name).replace(/^Count %$/, `% of ${inText(table)}`).replace(/^Count\b/, `Number of ${inText(table)}`)]));
+ *  one row is, and the count stays a count. A summary of only some of the rows says of which: "Amount (overdue)". */
+function titlesOfSums(query: VisualQuery | undefined): Record<string, string> {
+  if (!query || query.kind === "cube") return {};
+  const table = titleOfTable(query), isPlural = !!table && /[^sui]s$/i.test(table);
+  return Object.fromEntries((query.summarize ?? []).flatMap((sum) => {
+    const isCount = isPlural && sum.aggregation.toUpperCase() === "COUNT" && sum.field === "*";
+    if (sum.name || isPercentOfRows(sum) || !(isCount || sum.where)) return [];
+    const name = nameForReader(aggregateColumnName(query, { ...sum, where: undefined }));
+    const title = isCount ? name.replace(/^Count %$/, `% of ${inText(table)}`).replace(/^Count\b/, `Number of ${inText(table)}`) : name;
+    const some = nameForReader(percentOfRowsName(sum.where)).slice("% ".length);
+    return [[aggregateColumnName(query, sum), some === "of rows" ? title : `${title} (${some})`]];
+  }));
 }
 
 /** A word, not a number, a day or a yes: what a title can say of the rows that are left. */
@@ -285,8 +291,8 @@ export interface WidgetFacts {
   sort: { column: string; isDown: boolean }[];
   /** What the one table the question asks is called: `dash_demo.orders` is "Orders". Undefined for a cube, and where nobody can tell. */
   tableTitle: string | undefined;
-  /** The columns that count its rows, by what they are called in a title: "Number of orders" says more than "Count". */
-  countTitles: Record<string, string>;
+  /** What its counts, and the summaries of only some of its rows, are called in a title: "Number of orders" says more than "Count". */
+  sumTitles: Record<string, string>;
   /** The rows the question keeps, where a word says it: `status is overdue` is "overdue". */
   rowsKept: string | undefined;
 }
@@ -355,7 +361,7 @@ export function factsOf(
     isSorted: isSorted(query, dataSource),
     sort: sortOf(query),
     tableTitle: titleOfTable(query),
-    countTitles: titlesOfCounts(query),
+    sumTitles: titlesOfSums(query),
     rowsKept: rowsKept(query),
   };
 }

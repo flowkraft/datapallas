@@ -95,6 +95,7 @@ class WidgetHeadingExportTest {
 		assertTrue(templateOf(widget("value", Map.of("field", "order_ts_max"))).contains(">Latest order date</p>"));
 		assertTrue(templateOf(widget("value", Map.of("field", "orders_sum_pct"))).contains(">Orders %</p>"));
 		// A percentage of rows is called after its condition; the web components say the same (column-titles.ts).
+		assertTrue(templateOf(widget("value", Map.of("field", "total_amount_sum_where_channel_web"))).contains(">Total amount where channel web</p>"));
 		assertTrue(templateOf(widget("value", Map.of("field", "pct_of_rows_returned"))).contains(">% returned</p>"));
 		assertTrue(templateOf(widget("value", Map.of("field", "pct_of_rows_total_amount_over_99_5"))).contains(">% total amount over 99.5</p>"));
 		assertTrue(templateOf(widget("value", Map.of("field", "pct_of_rows_order_ts_since_2026_01_31"))).contains(">% order date since 2026-01-31</p>"));
