@@ -46,6 +46,22 @@ export function placeFor(type: WidgetType, others: readonly Widget[]): Widget["g
   return placeOfNew(WIDGET_SIZES[type], others.map((w) => w.gridPosition), GRID_COLUMNS, isPair ? last.gridPosition : undefined);
 }
 
+/** The widgets of a saved canvas as the Canvas can open them. An agent, or somebody who writes a canvas by hand, may name a type that does
+ *  not exist, or leave a part out: its data says then how it is drawn, and a person can pick another type. One such widget must not keep
+ *  a whole canvas from opening. */
+export function opened(saved: readonly (Partial<Widget> & Pick<Widget, "id">)[]): Widget[] {
+  const widgets: Widget[] = [];
+  for (const one of saved) {
+    const isKnown = one.type !== undefined && WIDGET_SIZES[one.type] !== undefined;
+    const type = isKnown ? one.type! : "tabulator";
+    widgets.push(isKnown && one.gridPosition && one.displayConfig ? one as Widget : {
+      dataSource: null, columns: null, shape: null, ...one, type,
+      gridPosition: one.gridPosition ?? placeFor(type, widgets), displayConfig: { ...one.displayConfig, ...(isKnown ? {} : TYPE_FROM_DATA) },
+    });
+  }
+  return widgets;
+}
+
 /** A widget that became another type. The one made last takes the place a new one of that type has, for as long as nobody gave it a place
  *  or a size of its own. Any other stays in its row. */
 export function inItsPlace(widgets: readonly Widget[], before: Widget, after: Widget): Widget {

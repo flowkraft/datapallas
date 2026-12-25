@@ -9,6 +9,7 @@ import { useCubes } from "@/lib/explore-data/use-cubes";
 import { useLasting } from "@/lib/explore-data/use-lasting";
 import { asDerivedWrite, useCanvasStore, type WidgetType } from "@/lib/stores/canvas-store";
 import { isTile } from "@/lib/explore-data/widget-settings";
+import { WidgetErrorBoundary } from "./widgets/WidgetErrorBoundary";
 import { WidgetShell } from "./widgets/WidgetShell";
 
 import "react-grid-layout/css/styles.css";
@@ -190,7 +191,9 @@ export function Canvas() {
         >
           {widgets.map((widget) => (
             <div key={widget.id} id={`widgetDragHandle-${widget.id}`}>
-              <WidgetShell widgetId={widget.id} type={widget.type} />
+              <WidgetErrorBoundary resetKey={`widget:${widget.id}:${widget.type}`} widgetId={widget.id}>
+                <WidgetShell widgetId={widget.id} type={widget.type} />
+              </WidgetErrorBoundary>
               {editMode && (
                 <>
                   {/* L-bracket resize hint: two short bars at the bottom-right corner,

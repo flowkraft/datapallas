@@ -3,7 +3,7 @@
 
 import type { DataSource, Widget, WidgetType } from "@/lib/stores/canvas-store";
 import type { ColumnSchema, QueryResult, TableSchema } from "@/lib/explore-data/types";
-import { answered, asked, inItsPlace, pickedType, placeFor, setByPerson, settled, TYPE_FROM_DATA } from "@/lib/explore-data/widget-record";
+import { answered, asked, inItsPlace, opened, pickedType, placeFor, setByPerson, settled, TYPE_FROM_DATA } from "@/lib/explore-data/widget-record";
 
 const column = (columnName: string, typeName: string): ColumnSchema => ({ columnName, typeName, isNullable: true });
 const SALES: TableSchema = {
@@ -58,6 +58,25 @@ describe("WIDGET — its type follows the data until a person picks one", () => 
   it("a widget near the right edge does not grow out of the canvas", () => {
     const w = { ...with_(widget("tabulator", null), ask("sales", [], "amount"), TOTAL), gridPosition: { x: 9, y: 0, w: 3, h: 2 } };
     expect(pickedType(w, "tabulator", TOTAL, SALES).gridPosition).toEqual({ x: 0, y: 0, w: 12, h: 4 });
+  });
+});
+
+describe("WIDGET — a saved canvas opens, whoever wrote it", () => {
+  const source = ask("sales", [], "amount");
+  it("a type that does not exist becomes the one that suits the data, in the place it was given", () => {
+    const [known, other] = opened([widget("value", source, {}), { ...widget("value", source, { widgetTitle: "Sales" }), type: "number" as WidgetType, gridPosition: { x: 3, y: 0, w: 4, h: 3 } }]);
+    expect(known.type).toBe("value");
+    const drawn = settled(other, TOTAL, SALES);
+    expect([drawn.type, drawn.displayConfig.widgetTitle, drawn.gridPosition]).toEqual(["value", "Sales", { x: 3, y: 0, w: 4, h: 3 }]);
+  });
+  it("a widget without a place or settings gets them, and keeps its type", () => {
+    const [first, second] = opened([widget("chart", source, {}), { id: "short", type: "chart", dataSource: source }]);
+    expect(first.gridPosition.w).toBe(12);
+    expect([second.type, second.displayConfig, second.gridPosition]).toEqual(["chart", {}, { x: 0, y: 4, w: 6, h: 4 }]);
+  });
+  it("a widget that lacks nothing is the very same one", () => {
+    const whole = widget("chart", source, {});
+    expect(opened([whole])[0]).toBe(whole);
   });
 });
 

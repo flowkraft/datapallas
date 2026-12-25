@@ -6,7 +6,7 @@ import type { AggregateCondition, AggregateWhere } from "@/lib/explore-data/aggr
 import { dialectFor, type TableRef } from "@/lib/explore-data/sql-dialects";
 import type { DataShape } from "@/lib/explore-data/widget-data";
 import { questionOf, visualQueryOf } from "@/lib/explore-data/widget-data";
-import { answered, asked, forgetFormer, inItsPlace, pickedType, placeFor, setByPerson, settled, TYPE_FROM_DATA } from "@/lib/explore-data/widget-record";
+import { answered, asked, forgetFormer, inItsPlace, opened, pickedType, placeFor, setByPerson, settled, TYPE_FROM_DATA } from "@/lib/explore-data/widget-record";
 import { drawsData } from "@/lib/explore-data/widget-settings";
 import { rememberDashboard } from "@/lib/explore-data/dashboard-settings";
 import { writeLike } from "@/lib/explore-data/number-format";
@@ -651,7 +651,8 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     forgetFormer();
     // The widget somebody works on stays as it stands in front of them.
     const { isPanelOpen, panelTab } = canvas.selectedWidgetId ? get() : DEFAULT_STATE;
-    set({ ...DEFAULT_STATE, isPanelOpen, panelTab, filterValues: startTexts(canvas.parametersConfig?.parameters ?? []), ...canvas, exploreSelections: startPicksOf(canvas.widgets) });
+    const widgets = opened(canvas.widgets);
+    set({ ...DEFAULT_STATE, isPanelOpen, panelTab, filterValues: startTexts(canvas.parametersConfig?.parameters ?? []), ...canvas, widgets, exploreSelections: startPicksOf(widgets) });
   },
 
   resetCanvas: () => set({ ...DEFAULT_STATE }),
