@@ -9,6 +9,7 @@ import {
   changesOwnSettings, isPickedFromData, limitOf, ownSettings, pickedAgain, problemOf, settingsForType, settle, tileDrawnWith, tileTitle, withNone, withoutColumns,
   withPersonsChanges,
 } from "@/lib/explore-data/widget-settings";
+import { withAxisEnd } from "@/lib/explore-data/chart-settings";
 import { bestType } from "@/lib/explore-data/smart-defaults";
 
 const column = (columnName: string, typeName: string): ColumnSchema => ({ columnName, typeName, isNullable: true });
@@ -278,6 +279,13 @@ describe("WIDGET SETTINGS — chart", () => {
     const config = settle("chart", {}, f);
     expect(lines(config)).toEqual([]);
     expect(problemOf("chart", config, f)).toEqual({ says: "A bar chart needs a name or a date, and a number.", instead: { type: "tabulator", called: "table" } });
+  });
+  it("an axis that starts above every number of today fits them again with one click", () => {
+    const f = facts(ask({ groupBy: ["region"], summarize: [sum("amount")] }), answer({ region: "North", amount_sum: 10 }, { region: "South", amount_sum: 30 }));
+    const start = settle("chart", {}, f);
+    const problem = problemOf("chart", { ...start, dslConfig: withAxisEnd(chart(start) as never, "min", 5000) as never }, f);
+    expect(problem?.says).toBe("The axis starts at 5,000, and no number here is above it.");
+    expect([problemOf("chart", problem!.fix!.settings, f), chart(problem!.fix!.settings)]).toEqual([null, chart(start)]);
   });
 });
 

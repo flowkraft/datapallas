@@ -17,7 +17,7 @@ import {
 } from "./smart-defaults";
 import {
   actualNumbers, axisEndOf, axisTitleOf, canSort, canStack, type ChartMap, type ChartSeries, endsOfNumbers, hasParts, innerTitleOf, isInOrder, isNamed, isPie, isPoints,
-  numbersOf, onAnotherScale, optionAt, rightOf, saidAbout, seriesOf, stackingOf, titleOfChart, titleOfNumbers, withAxisTitle, withColumns, withKey, withoutSaid, withRight, withSeries,
+  numbersOf, onAnotherScale, optionAt, rightOf, saidAbout, seriesOf, stackingOf, titleOfChart, titleOfNumbers, withAxisEnd, withAxisTitle, withColumns, withKey, withoutSaid, withRight, withSeries,
   withSeriesKey, withType, xOf,
 } from "./chart-settings";
 import { cellFormatOf, formatOfCells, hasTotal, type CellFormat } from "./cell-format";
@@ -935,7 +935,7 @@ export function problemOf(type: WidgetType, config: Settings, facts: WidgetFacts
   const missing = (NEEDS[type] ?? []).filter(([part]) => isEmpty(valueOf(config, part))).map(([, name]) => name);
   if (missing.length > 0) return { says: `Pick ${missing.join(" and ")} in the panel on the right.` };
   if (type === "gauge") return gaugeProblem(config, facts);
-  if (type === "chart") return axisProblem(chartOf(config), facts);
+  if (type === "chart") return axisProblem(config, facts);
   if (type === "pivot") return withTheWayOut(config, pivotProblem(config, facts));
   return type === "progress" ? goalProblem(config, facts) : null;
 }
@@ -951,17 +951,18 @@ function withTheWayOut(config: Settings, problem: PivotProblem | null): Problem 
   };
 }
 
-/** An axis that starts above every number, or ends below it, has nothing on it. */
-function axisProblem(map: ChartMap, facts: WidgetFacts): Problem | null {
+/** An axis that starts above every number, or ends below it, has nothing on it. The panel takes no such end: the numbers changed since. */
+function axisProblem(config: Settings, facts: WidgetFacts): Problem | null {
+  const map = chartOf(config);
   const all = isNamed(map.type) ? endsOfNumbers(facts, numbersOf(map).filter((n) => !rightOf(map).includes(n))) : undefined;
   if (!all) return null;
   const [min, max] = [axisEndOf(map, "min"), axisEndOf(map, "max")];
   const said = (n: number) => n.toLocaleString("en-US");
+  const fix = (end: "min" | "max") => ({ called: "Fit the axis to the numbers", settings: { ...config, dslConfig: withAxisEnd(map, end, undefined) } });
   if (min !== undefined && min >= all.max && map.data?.seriesField === undefined) {
-    return { says: `The axis starts at ${said(min)}, and no number here is above it. Change the axis minimum in the panel on the right.` };
+    return { says: `The axis starts at ${said(min)}, and no number here is above it.`, fix: fix("min") };
   }
-  return max !== undefined && max <= Math.min(all.min, 0)
-    ? { says: `The axis ends at ${said(max)}, and no number here is below it. Change the axis maximum in the panel on the right.` } : null;
+  return max !== undefined && max <= Math.min(all.min, 0) ? { says: `The axis ends at ${said(max)}, and no number here is below it.`, fix: fix("max") } : null;
 }
 
 /** A goal is the person's to say: any number put in its place would tell a story that is not true. */
