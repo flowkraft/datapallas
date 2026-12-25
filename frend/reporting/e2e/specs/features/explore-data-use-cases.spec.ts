@@ -55,8 +55,12 @@ const optionsUnder = (page: Page, list: string, heading: string): Promise<string
 
 /** "Show in dashboard": the cube itself is published, its tree of fields with it, which moves onto the canvas. */
 async function showTheCubeItself(page: Page): Promise<void> {
+  const ticked = () => page.locator('[id^="chk-meas-"]:checked, [id^="chk-dim-"]:checked').evaluateAll((all) => all.map((one) => one.id).sort());
+  const before = await ticked();
   await page.locator('#chkCubeShowInDashboard').check();
   await expect(page.locator('#cubeOnCanvasNote')).toBeVisible({ timeout: 10_000 });
+  // The same tree, now on the canvas, and what was ticked in it is ticked still.
+  await expect.poll(ticked, { timeout: 15_000 }).toEqual(before);
 }
 
 // ── What the server answers ───────────────────────────────────────────────────
@@ -1918,6 +1922,7 @@ GROUP BY e.LastName, c.CategoryName`,
 
         { kind: 'pickCube', key: 'revenue by category', cubeId: 'northwind-sales' },
         { kind: 'cubeFields', cube: { dimensions: ['CategoryName'], measures: ['Revenue'] } },
+        { kind: 'look', at: 'finetune', sees: ['LEFT JOIN "Categories"', 'GROUP BY'] },
         { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
 
         { kind: 'pickCube', key: 'revenue by country', cubeId: 'northwind-sales' },
@@ -2019,6 +2024,7 @@ GROUP BY e.LastName, c.CategoryName`,
           kind: 'cubeFields',
           cube: { dimensions: ['CategoryName'], measures: ['Revenue'], filters: [{ member: 'ShipCountry', operator: 'in', values: ['Germany'] }] },
         },
+        { kind: 'look', at: 'finetune', sees: ["'Germany'"] },
         { kind: 'visualizeAs', widget: 'tabulator' },
       ], 'D25');
       await expect(page.locator('#chipFilter-ShipCountry')).toContainText('Ship Country: Germany');
@@ -2890,17 +2896,14 @@ GROUP BY e.LastName, c.CategoryName`,
   test('(explore-data) D41 — a cube tile that follows whoever is looking', async () => {
     await page.goto(DATA_CANVAS_URL);
     await setShowSamples(page, true);
-    await withFreshCanvas(page, 'D41 — the tickets that are mine', async (canvasId) => {
+    await withFreshCanvas(page, 'D41 — the tickets that are mine', async () => {
       const known = await knownByTheServer(page);
       const me = known.dp_user_id;
       expect(me.length).toBeGreaterThan(0);
-      /** The SQL the server made of a cube's fields, once the canvas has saved it. */
-      const savedSql = async (index: number): Promise<string> => {
+      /** The SQL the server made of the cube's fields, seen in Finetune. */
+      const sqlOfTheCube = async (): Promise<string> => {
         let sql = '';
-        await expect.poll(async () => {
-          const saved = await (await page.request.get(`${SERVER_URL}/api/canvases/${canvasId}`)).json();
-          return sql = String(JSON.parse(saved.state).widgets[index]?.dataSource?.generatedSql ?? '');
-        }, { timeout: 30_000, intervals: [500] }).toContain('${dp_user_id}');
+        await expect.poll(async () => (sql = await glanceAtFinetune(page)), { timeout: 30_000, intervals: [500] }).toContain('${dp_user_id}');
         return sql;
       };
 
@@ -2917,7 +2920,7 @@ GROUP BY e.LastName, c.CategoryName`,
       const own = await page.locator('#selectCubeBindParam-0 > option').evaluateAll((all) => all.map((one) => (one as HTMLOptionElement).value).filter(Boolean));
       expect(own).toEqual(['team']);
       expect(await optionsUnder(page, '#selectCubeBindParam-0', 'Set by the server')).toEqual(Object.keys(known));
-      const everybodyElse = await savedSql(0);
+      const everybodyElse = await sqlOfTheCube();
       expect(everybodyElse).not.toContain("'${dp_user_id}'");
       expect(everybodyElse).not.toContain(me);
 
@@ -2926,7 +2929,7 @@ GROUP BY e.LastName, c.CategoryName`,
         { kind: 'cubeFields', cube: { dimensions: [], measures: ['Tickets'], follows: [{ member: 'Agent', operator: 'equals', filter: 'dp_user_id' }] } },
         { kind: 'place', grid: { x: 6, y: 0, w: 6, h: 3 } },
       ], 'D41');
-      expect(await savedSql(1)).not.toContain(me);
+      expect(await sqlOfTheCube()).not.toContain(me);
 
       await runSteps(page, [
         { kind: 'pickCube', key: 'the desk', cubeId: 'support-desk' },

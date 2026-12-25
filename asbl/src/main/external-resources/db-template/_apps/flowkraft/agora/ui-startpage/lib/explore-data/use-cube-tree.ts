@@ -47,10 +47,17 @@ export function useCubeTree(widgetId: string, tree: RefObject<HTMLElement | null
   useEffect(() => {
     const el = tree.current as FieldTree | null;
     if (!isReady || !el || !cubeId || asked === shown.current) return;
-    shown.current = asked;
-    const selection = useCanvasStore.getState().widgets.find((w) => w.id === widgetId)?.dataSource?.visualQuery?.cubeSelection ?? NO_FIELDS;
-    el.initialFilters = selection.filters ?? [];
-    el.applySelection?.(selection);
+    let isHere = true;
+    void (async () => {
+      // A tree that a click has just put on the page has its functions a moment later.
+      while (isHere && !el.applySelection) await new Promise((next) => setTimeout(next));
+      if (!isHere) return;
+      shown.current = asked;
+      const selection = useCanvasStore.getState().widgets.find((w) => w.id === widgetId)?.dataSource?.visualQuery?.cubeSelection ?? NO_FIELDS;
+      el.initialFilters = selection.filters ?? [];
+      el.applySelection?.(selection);
+    })();
+    return () => { isHere = false; };
   }, [widgetId, tree, isReady, cubeId, asked]);
 
   return refused?.cubeId === cubeId ? refused.why : null;

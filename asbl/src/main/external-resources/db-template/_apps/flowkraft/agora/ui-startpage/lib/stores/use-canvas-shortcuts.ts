@@ -9,6 +9,9 @@ interface ShortcutHandlers {
 /** Where a key is meant for what is there, and not for the widget behind it. */
 const NOT_THE_CANVAS = '#configPanel, [role="dialog"]';
 
+/** Inputs nothing is typed into: they have no undo of their own, so the key takes back what the click did. */
+const CLICKED = ["checkbox", "radio", "range", "color", "button"];
+
 export function useCanvasShortcuts({ onUndo, onRedo }: ShortcutHandlers) {
   const { editMode, selectedWidgetId, removeWidget, selectWidget } = useCanvasStore();
 
@@ -19,7 +22,9 @@ export function useCanvasShortcuts({ onUndo, onRedo }: ShortcutHandlers) {
       // window with the component itself as its target: the element typed in is the path's first.
       const el = ((e.composedPath?.()[0] ?? e.target) as HTMLElement);
       const tag = el?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const isUndo = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z";
+      const isClicked = tag === "SELECT" || (tag === "INPUT" && CLICKED.includes((el as HTMLInputElement).type));
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) && !(isUndo && isClicked)) return;
       // CodeMirror renders as <div> elements — detect via .cm-editor wrapper
       // or contenteditable on the inner content area.
       if (el?.closest?.(".cm-editor")) return;
