@@ -30,6 +30,8 @@ export interface AggregationDef {
 export const AGGREGATIONS: AggregationDef[] = [
   { value: "COUNT",          label: "Count" },
   { value: "COUNT DISTINCT", label: "Count distinct" },
+  // Of the rows themselves, as a count is: how many in a hundred meet the condition it stands with (`where`).
+  { value: "PERCENT",        label: "Percentage of rows" },
   { value: "SUM",            label: "Sum" },
   { value: "AVG",            label: "Average" },
   { value: "MIN",            label: "Minimum" },
@@ -50,6 +52,9 @@ export const AGGREGATION_VALUES = AGGREGATIONS.map((a) => a.value);
  * - `quickCalc` (`quickCalcOf`): `change` from the bucket before and `moving`, the average over the last buckets, both in a series over one
  *   time bucket, `<name>_change` and `<name>_moving`; `rank` among the groups, the largest 1 and ties sharing one, `<name>_rank`.
  */
+
+/** Does this summary read the rows themselves, and no column of them? */
+export const isPercentOfRows = (measure: { aggregation: string }): boolean => measure.aggregation.toUpperCase() === "PERCENT";
 
 /** The aggregations a running total may be taken of: adding up the buckets of a
  *  SUM or of a COUNT answers the money or the deals so far, while the running
@@ -104,14 +109,16 @@ export interface AggregateCondition {
  * operators and value rules, written by the same code (`sql-builder.ts`,
  * `conditionFor`) - and the aggregate reads `CASE WHEN <condition> THEN <value>
  * END`, so a row the condition does not keep counts as nothing. Unlike a filter
- * it leaves the other aggregates of the query alone. Absent on every aggregate
- * saved before this existed.
+ * it leaves the other aggregates of the query alone. A percentage of rows is the
+ * percentage of the rows that meet it.
  */
 export interface AggregateWhere {
   column: string;
   operator: string;
   value: string;
   valueTo?: string;
+  /** The column it is compared with, in the place of a value: delivered after promised. */
+  valueColumn?: string;
 }
 
 /** True when a condition is finished enough to go into a query: a comparison

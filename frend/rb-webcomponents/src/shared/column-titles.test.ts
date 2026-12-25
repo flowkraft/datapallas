@@ -42,6 +42,18 @@ describe('the header of a column named by a query', () => {
     assert.equal(readerTitle('rating_avg_change'), 'Average rating change');
   });
 
+  test('a percentage of rows is named by its condition', () => {
+    assert.equal(readerTitle('pct_of_rows'), '% of rows');
+    assert.equal(readerTitle('pct_of_rows_returned'), '% returned');
+    assert.equal(readerTitle('pct_of_rows_web_or_mobile_app'), '% web or mobile app');
+    assert.equal(readerTitle('pct_of_rows_Germany'), '% Germany');
+    assert.equal(readerTitle('pct_of_rows_with_shipped_ts'), '% with shipped time');
+    assert.equal(readerTitle('pct_of_rows_total_amount_over_99_5'), '% total amount over 99.5');
+    assert.equal(readerTitle('pct_of_rows_profit_under_minus_5'), '% profit under -5');
+    assert.equal(readerTitle('pct_of_rows_quantity_10_to_20'), '% quantity 10 to 20');
+    assert.equal(readerTitle('pct_of_rows_order_ts_since_2026_01_31'), '% order time since 2026-01-31');
+  });
+
   test('a name written for the reader already is kept', () => {
     assert.equal(readerTitle('On hand'), null);
     assert.equal(readerTitle('Days overdue'), null);

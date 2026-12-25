@@ -1355,6 +1355,65 @@
       "rows": [[1, 397]]
     },
     {
+      "id": "a56-the-percentage-of-rows-that-meet-a-condition",
+      "group": "A",
+      "proves": "the percentage of rows: the average of 100 for each row that meets the condition and 0 for the others. Of 1200 deals 402 are won (33.5), 298 closed after the day they were expected (24.83) and 554 have no close date yet (46.17): a row whose condition is unknown does not meet it",
+      "query": {
+        "table": "crm_deals",
+        "tableSchema": "cube_demo",
+        "filters": [],
+        "summarize": [
+          { "aggregation": "PERCENT", "field": "*", "where": { "column": "stage", "operator": "equals", "value": "Closed Won" } },
+          { "aggregation": "PERCENT", "field": "*", "where": { "column": "close_date", "operator": "greater_than", "value": "", "valueColumn": "expected_close_date" } },
+          { "aggregation": "PERCENT", "field": "*", "where": { "column": "close_date", "operator": "is_null", "value": "" } }
+        ],
+        "groupBy": [],
+        "sort": [],
+        "limit": 0
+      },
+      "columnKinds": { "stage": "string", "close_date": "date", "expected_close_date": "date" },
+      "rows": [[33.5, 24.83, 46.17]]
+    },
+    {
+      "id": "a57-a-percentage-and-an-average-of-no-rows",
+      "group": "A",
+      "proves": "of no rows a percentage and an average are nothing at all, and not 0: NULL on all nine. ClickHouse's own average of no rows is not a number, which its CAST refuses, so the vendor layer writes avgOrNull there",
+      "query": {
+        "table": "crm_deals",
+        "tableSchema": "cube_demo",
+        "filters": [{ "column": "amount", "operator": "greater_than", "value": "999999999" }],
+        "summarize": [
+          { "aggregation": "PERCENT", "field": "*", "where": { "column": "stage", "operator": "equals", "value": "Closed Won" } },
+          { "aggregation": "AVG", "field": "amount" }
+        ],
+        "groupBy": [],
+        "sort": [],
+        "limit": 0
+      },
+      "columnKinds": { "stage": "string", "amount": "number" },
+      "rows": [[null, null]]
+    },
+    {
+      "id": "a58-the-average-of-a-column-with-empty-values",
+      "group": "A",
+      "proves": "a ticket that is still open has no resolution time, and the average leaves it out: ClickHouse casts no NULL to a plain DECIMAL, so the vendor layer casts to Nullable(DECIMAL(31,4)) there",
+      "query": {
+        "table": "support_tickets",
+        "tableSchema": "cube_demo",
+        "filters": [],
+        "summarize": [
+          { "aggregation": "AVG", "field": "resolution_hours" },
+          { "aggregation": "PERCENT", "field": "*", "where": { "column": "sla_breached", "operator": "equals", "value": "1" } }
+        ],
+        "groupBy": ["priority"],
+        "sort": [{ "column": "priority", "direction": "ASC" }],
+        "limit": 0
+      },
+      "columnKinds": { "priority": "string", "resolution_hours": "number", "sla_breached": "number" },
+      "ordered": true,
+      "rows": [["High", 11.46, 31.97], ["Low", 69.93, 31.06], ["Normal", 38.32, 32.42], ["Urgent", 4.52, 44.08]]
+    },
+    {
       "id": "p1a-deals-closed-by-date",
       "group": "A",
       "proves": "a Date dashboard parameter is bound as a date, not as the text it arrives as: the same comparison bound as text is an error on PostgreSQL and the wrong rows on SQLite",

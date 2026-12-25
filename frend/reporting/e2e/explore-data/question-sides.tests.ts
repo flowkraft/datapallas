@@ -8,7 +8,7 @@ import { scriptOf, sqlOfScript } from "@/lib/explore-data/question-script";
 import {
   changedByClicks, editorText, hasClicksBefore, runsByItself, sqlOf, tablesOf, toRun, typed, visualSideOf, withText, writtenAs, type VisualSide,
 } from "@/lib/explore-data/question-sides";
-import { changed, columnsFor, datesToSplit, goneFrom, kindsOfType, needsOrder, nextFilter, nextMeasure, nextSort, partOf, stepsOf, stepsUsed, takingFilter, thatFit, withChange, withColumn, withoutGone, withPart, withSecondPart } from "@/lib/explore-data/question-steps";
+import { changed, columnsFor, datesToSplit, goneFrom, kindsOfType, needsOrder, nextFilter, nextMeasure, nextSort, partOf, readingsOf, stepsOf, stepsUsed, takingFilter, thatFit, withAggregation, withChange, withColumn, withoutGone, withPart, withSecondPart } from "@/lib/explore-data/question-steps";
 import { buildSql, columnKindsOf } from "@/lib/explore-data/sql-builder";
 import { chosenColumns } from "@/lib/explore-data/shown-columns";
 import type { ColumnSchema, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
@@ -166,6 +166,23 @@ describe("STEPS — every click makes a question that can be answered", () => {
     // Only what can be compared with the column is offered.
     const offers = ["string", "date", "datetime", "integer", "decimal", "boolean"].map((type) => ({ type, kinds: kindsOfType(type) }));
     expect((["text", "date", "number", "boolean"] as const).map((kind) => thatFit(offers, kind).map((o) => o.type))).toEqual([["string"], ["date", "datetime"], ["integer", "decimal"], ["boolean"]]);
+  });
+  it("a percentage of rows starts with a condition, counts no column and has no share of a total", () => {
+    const sum = { aggregation: "SUM", field: "total_amount", share: true };
+    const percent = withAggregation(sum, "PERCENT", ORDERS.columns, ORDERS);
+    expect(percent).withContext("a yes or no is an answer at once").toEqual({ aggregation: "PERCENT", field: "*", where: { column: "is_gift", operator: "equals", value: "true" } });
+    expect(withAggregation({ aggregation: "COUNT", field: "*" }, "PERCENT", CUSTOMERS.columns, CUSTOMERS).where).toEqual({ column: "segment", operator: "equals", value: "" });
+    const where = { column: "channel", operator: "equals", value: "web" };
+    expect(withAggregation({ aggregation: "COUNT", field: "*", where }, "PERCENT", ORDERS.columns, ORDERS).where).withContext("the condition that is there").toEqual(where);
+    expect(withAggregation({ aggregation: "PERCENT", field: "*", where }, "COUNT", ORDERS.columns, ORDERS)).toEqual({ aggregation: "COUNT", field: "*", where });
+    expect(readingsOf(percent, true, true).map((r) => r.value)).toEqual(["plain"]);
+    const byChannel = question({ summarize: [percent], sort: [{ column: "pct_of_rows_gift", direction: "DESC" }] });
+    expect(withChange(byChannel, { summarize: [{ ...percent, where }] }, ORDERS.columns).sort).toEqual([{ column: "pct_of_rows_web", direction: "DESC" }]);
+  });
+  it("a condition of a number that compares two columns goes with either of them", () => {
+    const late = question({ summarize: [{ aggregation: "PERCENT", field: "*", where: { column: "order_ts", operator: "greater_than", value: "", valueColumn: "promised_date" } }] });
+    expect(goneFrom(late, ORDERS.columns)).toEqual(["promised_date"]);
+    expect(withoutGone(late, goneFrom(late, ORDERS.columns)).summarize).toEqual([]);
   });
   it("an order goes on by the new name of its sum, and goes with a column that goes", () => {
     const sorted = question({ sort: [{ column: "total_amount_sum", direction: "DESC" }] });

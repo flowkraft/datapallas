@@ -4,9 +4,9 @@ import { useState } from "react";
 import type { ColumnSchema, TableSchema } from "@/lib/explore-data/types";
 import type { TableRef } from "@/lib/explore-data/table-ref";
 import type { VisualQuery } from "@/lib/stores/canvas-store";
-import { HAVING_OPS } from "@/lib/explore-data/aggregations";
+import { HAVING_OPS, isPercentOfRows } from "@/lib/explore-data/aggregations";
 import {
-  aggregationsFor, conditionOn, fieldsOf, isOverTime, isMeasure, kindOf, nextMeasure, readingOf, readingsOf, withAggregation, withReading, type Measure, type Reading,
+  aggregationsFor, fieldsOf, isOverTime, isMeasure, kindOf, nextMeasure, readingOf, readingsOf, rowsToTake, withAggregation, withReading, type Measure, type Reading,
 } from "@/lib/explore-data/question-steps";
 import { useColumnValues } from "@/lib/explore-data/use-column-values";
 import { ConditionRow } from "./ConditionRow";
@@ -30,7 +30,7 @@ export function SummarizeStep({ connectionId, table, source, columns, query, has
   const { summarize } = query;
   const isGrouped = query.groupBy.length > 0;
   return (
-    <Step label="Summarize" add="Count, sum or average" addId="btnAddAggregation" onAdd={() => onChange([...summarize, nextMeasure(summarize, columns, table)])}>
+    <Step label="Summarize" add="Count, sum, average or %" addId="btnAddAggregation" onAdd={() => onChange([...summarize, nextMeasure(summarize, columns, table)])}>
       {summarize.map((measure, i) => (
         <MeasureRow
           key={i} i={i} measure={measure} isGrouped={isGrouped} isOverTime={isOverTime(query)}
@@ -45,13 +45,16 @@ export function SummarizeStep({ connectionId, table, source, columns, query, has
 function MeasureRow({ i, measure, isGrouped, isOverTime: overTime, connectionId, table, source, columns, hasMedian, onChange, onRemove }: Omit<SummarizeStepProps, "query" | "onChange"> & {
   i: number; measure: Measure; isGrouped: boolean; isOverTime: boolean; onChange: (measure: Measure) => void; onRemove: () => void;
 }) {
-  const { where, having } = measure;
+  const { having } = measure, own = table.columns;
   // As the list says it; a canvas written by hand may hold "sum".
   const aggregation = measure.aggregation.toUpperCase();
+  // A percentage of rows is one of the rows that meet a condition: it always has its condition, and never a column.
+  const isPercent = isPercentOfRows(measure), where = measure.where ?? (isPercent ? rowsToTake(own, table) : undefined);
   const reading = readingOf(measure), readings = readingsOf(measure, isGrouped, overTime);
-  const isMoreUsed = reading !== "plain" || where !== undefined || having !== undefined;
+  const isMoreUsed = reading !== "plain" || (where !== undefined && !isPercent) || having !== undefined;
   const [isAsked, setAsked] = useState(false);
   const isOpen = isMoreUsed || isAsked;
+  const hasMore = !isPercent || isGrouped;
 
   // A sum of quantities before a sum of whatever else is a number, as the number of an order.
   const fields = fieldsOf(aggregation, columns);
@@ -59,20 +62,31 @@ function MeasureRow({ i, measure, isGrouped, isOverTime: overTime, connectionId,
   const isSummed = fields.length > 0 && fields.every((c) => kindOf(c) === "number") && fields.some(isUsual);
   const [first, others] = isSummed ? [fields.filter(isUsual), fields.filter((c) => !isUsual(c))] : [fields, []];
 
-  const own = table.columns;
   const isListed = where !== undefined && kindOf(own.find((c) => c.columnName === where.column)) === "text";
   const values = useColumnValues(connectionId, source, isListed ? [where.column] : []);
 
+  const conditionRow = where && (
+    <div className="space-y-0.5">
+      <span className="text-[11px] text-base-content/60">{isPercent ? "where" : "Only the rows where"}</span>
+      <ConditionRow
+        ids={{ column: `selectAggWhereCol-${i}`, operator: `selectAggWhereOp-${i}`, value: `inputAggWhereValue-${i}`, valueTo: `inputAggWhereValueTo-${i}`, remove: `btnRemoveAggWhere-${i}` }}
+        condition={where} columns={own} values={isListed ? values[where.column] : null} comparesColumns remove="Take every row again"
+        onChange={(next) => onChange({ ...measure, where: next })} onRemove={isPercent ? undefined : () => onChange({ ...measure, where: undefined })}
+      />
+    </div>
+  );
+
   return (
-    <Row removeId={`btnRemoveAgg-${i}`} remove="Remove this number" onRemove={onRemove} below={isOpen && (
+    <Row removeId={`btnRemoveAgg-${i}`} remove="Remove this number" onRemove={onRemove} below={(isOpen || isPercent) && (
       <div className="space-y-1 pb-0.5 pl-1">
-        {readings.length > 1 && (
+        {isPercent && conditionRow}
+        {isOpen && readings.length > 1 && (
           <label className="flex items-center gap-1 text-[11px] text-base-content/60">
             <span className="w-16 shrink-0">Show as</span>
             <List id={`selectShowAs-${i}`} label="Show as" value={reading} options={readings} onChange={(r) => onChange(withReading(measure, r as Reading))} />
           </label>
         )}
-        {(isGrouped || having) && (
+        {isOpen && (isGrouped || having) && (
           <div className="flex items-start gap-1 text-[11px] text-base-content/60">
             <span className="w-16 shrink-0 pt-1.5">Keep only</span>
             <List id={`selectHavingOp-${i}`} label="Which groups stay" value={having?.operator ?? ""} options={[{ value: "", label: "every group" }, ...HAVING_OPS]}
@@ -81,28 +95,23 @@ function MeasureRow({ i, measure, isGrouped, isOverTime: overTime, connectionId,
               onChange={(value) => onChange({ ...measure, having: { ...having, value } })} />}
           </div>
         )}
-        {where ? (
-          <div className="space-y-0.5">
-            <span className="text-[11px] text-base-content/60">Only the rows where</span>
-            <ConditionRow
-              ids={{ column: `selectAggWhereCol-${i}`, operator: `selectAggWhereOp-${i}`, value: `inputAggWhereValue-${i}`, valueTo: `inputAggWhereValueTo-${i}`, remove: `btnRemoveAggWhere-${i}` }}
-              condition={where} columns={own} values={isListed ? values[where.column] : null} remove="Take every row again"
-              onChange={(next) => onChange({ ...measure, where: next })} onRemove={() => onChange({ ...measure, where: undefined })}
-            />
-          </div>
-        ) : (
-          <button id={`btnAggWhere-${i}`} type="button" className={LINK} onClick={() => onChange({ ...measure, where: conditionOn(own.find((c) => kindOf(c) === "text") ?? own[0]) })}>
+        {!isPercent && (conditionRow ?? (
+          <button id={`btnAggWhere-${i}`} type="button" className={LINK} onClick={() => onChange({ ...measure, where: rowsToTake(own, table) })}>
             Only some rows
           </button>
-        )}
+        ))}
       </div>
     )}>
-      <List id={`selectAggFunc-${i}`} label="What to do" value={aggregation} options={aggregationsFor(columns, hasMedian || aggregation === "MEDIAN")} className="w-24 shrink-0"
+      <List id={`selectAggFunc-${i}`} label="What to do" value={aggregation} options={aggregationsFor(columns, hasMedian || aggregation === "MEDIAN")} className={isPercent ? "flex-1" : "w-24 shrink-0"}
         onChange={(fn) => onChange(withAggregation(measure, fn, columns, table))} />
-      <span className="shrink-0 text-xs text-base-content/60">of</span>
-      <List id={`selectAggField-${i}`} label="Which column" value={measure.field} options={[...(aggregation === "COUNT" ? [ALL_ROWS] : []), ...asOptions(first)]} others={asOptions(others)}
-        onChange={(field) => onChange({ ...measure, field })} />
-      {!isMoreUsed && (
+      {!isPercent && (
+        <>
+          <span className="shrink-0 text-xs text-base-content/60">of</span>
+          <List id={`selectAggField-${i}`} label="Which column" value={measure.field} options={[...(aggregation === "COUNT" ? [ALL_ROWS] : []), ...asOptions(first)]} others={asOptions(others)}
+            onChange={(field) => onChange({ ...measure, field })} />
+        </>
+      )}
+      {hasMore && !isMoreUsed && (
         <button id={`btnAggMore-${i}`} type="button" title="More about this number" aria-label="More about this number" aria-expanded={isOpen} onClick={() => setAsked(!isAsked)}
           className="shrink-0 rounded p-1 text-base-content/50 hover:bg-base-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary/60">
           {/* Heroicon: ellipsis-horizontal */}

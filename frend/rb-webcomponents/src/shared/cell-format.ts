@@ -4,7 +4,7 @@
  *
  * This file stands in two places, as `number-format.ts` does, and for the same reason: change both.
  */
-import { NUMBER_FORMATS, addsUp, currencyOfName, formatOfColumn, namesCount, numberIn, wordsOf, writeNumber, writtenLike, type NumberFormat } from './number-format.ts';
+import { NUMBER_FORMATS, addsUp, countsToHundred, currencyOfName, formatOfColumn, namesCount, numberIn, wordsOf, writeNumber, writtenLike, type NumberFormat } from './number-format.ts';
 
 /** The names `format` takes for a column: `country` writes `DE` as Germany. */
 export const CELL_FORMATS = [...NUMBER_FORMATS, 'date', 'duration', 'coordinate', 'boolean', 'url', 'email', 'image', 'country'];
@@ -49,6 +49,7 @@ export function formatOfCells(name: string, values: unknown[], label?: unknown):
   const held = values.filter((v) => v !== null && v !== undefined && v !== '');
   if (held.length === 0) return { format: 'raw' };
   if (held.every((v) => typeof v === 'number' || typeof v === 'bigint')) {
+    if (countsToHundred(name)) return { format: 'percent100' };
     if (namesPlace(name, ['lat', 'latitude', 'lon', 'lng', 'longitude'])) return { format: 'coordinate' };
     if (namesMoment(name) && held.every((v) => sinceEpoch(Number(v)) !== undefined)) return { format: 'date' };
     const how = formatOfColumn(name, held, label);

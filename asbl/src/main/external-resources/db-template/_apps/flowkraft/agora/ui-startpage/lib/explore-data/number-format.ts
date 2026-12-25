@@ -172,8 +172,16 @@ const WHEN = new Set(['this', 'last', 'next', 'previous', 'prior', 'current', 'p
 const AGGREGATES = new Set(['sum', 'avg', 'average', 'min', 'max', 'median', 'mean', 'grand', 'sub', 'the', 'of']);
 const SIGNS: Record<string, string> = { '€': 'EUR', euro: 'EUR', euros: 'EUR', '£': 'GBP', '¥': 'JPY', $: 'USD' };
 
+/**
+ * Two names say for certain that their numbers are counted to a hundred, because the Canvas gave them: the percentage of the rows
+ * that meet a condition (`pct_of_rows_returned`), and a sum or a count read as its part of all of them (`amount_sum_pct`).
+ */
+export const countsToHundred = (name: string): boolean =>
+  /^pct_of_rows(_|$)|(^count|_(sum|avg|min|max|median|count|count distinct))(_where_\w+)?_pct$/i.test(name);
+
 /** What a column of this name holds, read word by word: `total_amount_sum` is total, amount and sum. */
 export function kindOfName(name: string): NamedKind {
+  if (countsToHundred(name)) return 'share';
   const words = wordsOf(name);
   const all = words.length > 2 && words[words.length - 1] === 'year' && WHEN.has(words[words.length - 2]) ? words.slice(0, -2) : words;
   const has = (set: Set<string>) => all.some((w) => set.has(w) || (w.length > 3 && w.endsWith('s') && set.has(w.slice(0, -1))));
@@ -262,10 +270,11 @@ export function currencyOfName(name: string): string | undefined {
 
 /**
  * The format a column of numbers is written in when nobody chose one: what its name says, and what its values make of it. A
- * share between -1 and 1 is a fraction (0.34 is 34%), any other is already counted to a hundred. A discount or a margin that
+ * share between -1 and 1 is a fraction (0.34 is 34%), any other is already counted to a hundred, as is one whose name says so. A discount or a margin that
  * never leaves that range is a share too. `label` is what the author calls it: `Profit margin (%)` is no money.
  */
 export function formatOfColumn(name: string, values: unknown[], label?: unknown): NumberFormat {
+  if (countsToHundred(name)) return { format: 'percent100' };
   const numbers = values.map(numberIn).filter((n): n is number => n !== null);
   const isFraction = numbers.length > 0 && numbers.every((n) => Math.abs(n) <= 1);
   const hasDecimals = numbers.some((n) => !Number.isInteger(n));

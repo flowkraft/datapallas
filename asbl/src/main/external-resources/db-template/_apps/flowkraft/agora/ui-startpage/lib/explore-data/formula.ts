@@ -22,6 +22,7 @@
 // division from `decimalDivision`, as the one-step column's does.
 
 import {
+  asDecimal,
   concatExpr,
   dateExpr,
   daysBetweenExpr,
@@ -387,9 +388,9 @@ export function formulaSql(node: FormulaNode, ctx: FormulaSqlContext): string {
           return `(CASE ${whens.join(" ")}${otherwise} END)`;
         }
         // The value is cast to DECIMAL first: PostgreSQL has no ROUND of a double and a number of places.
-        case "ROUND": return `ROUND(CAST(${sql(a[0])} AS DECIMAL(31,4)), ${a.length > 1 ? sql(a[1]) : "0"})`;
+        case "ROUND": return `ROUND(${asDecimal(sql(a[0]), d)}, ${a.length > 1 ? sql(a[1]) : "0"})`;
         // The same band `numericBinExpr` writes for a binned group-by column.
-        case "BIN": return `(FLOOR(CAST(${sql(a[0])} AS DECIMAL(31,4)) / ${sql(a[1])}) * ${sql(a[1])})`;
+        case "BIN": return `(FLOOR(${asDecimal(sql(a[0]), d)} / ${sql(a[1])}) * ${sql(a[1])})`;
         case "DAYS": return daysBetweenExpr(sql(a[0]), sql(a[1]), d);
         case "TODAY": return sqlLiteral(ctx.today, "date", d);
         case "CONCAT":

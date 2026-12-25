@@ -36,6 +36,9 @@
 //                   SQLite and Db2, so the left side is cast first: SQLite
 //                   has no decimal type, where the other eight take
 //                   `DECIMAL(31,4)` (verified on all nine)
+//   asDecimal, averageOf
+//                   ClickHouse casts no NULL to a plain DECIMAL, and its
+//                   average over no rows is not a number (verified)
 //   aliasSafeColumnRef
 //                   ClickHouse resolves an unqualified name in SELECT and
 //                   GROUP BY to a SELECT alias of the same name instead of
@@ -200,6 +203,23 @@ export function dateExpr(column: string, dialect: SqlDialect = DEFAULT_DIALECT):
 }
 
 /**
+ * A number as an exact decimal: 31 digits, Db2's most, 4 of them behind the point.
+ *
+ * Why not ANSI: ClickHouse's CAST refuses a NULL ("Cannot convert NULL value to non-Nullable type") unless the type says that it
+ * takes one, so the average of a column with one empty value in it was an error there.
+ */
+export function asDecimal(expr: string, dialect: SqlDialect = DEFAULT_DIALECT, digits = 31): string {
+  const type = `DECIMAL(${digits},4)`;
+  return `CAST(${expr} AS ${dialect === "clickhouse" ? `Nullable(${type})` : type})`;
+}
+
+/**
+ * The average. Why not ANSI: over no rows ClickHouse's is not a number, which is no decimal either and ends in an error; its
+ * `avgOrNull` answers NULL there, as the average of the other eight does.
+ */
+export const averageOf = (expr: string, dialect: SqlDialect = DEFAULT_DIALECT): string => `${dialect === "clickhouse" ? "avgOrNull" : "AVG"}(${expr})`;
+
+/**
  * Divide one numeric expression by another and get a fractional result, with a
  * zero divisor giving NULL instead of an error — what a computed `÷` column
  * is (`computed-columns.ts`).
@@ -218,8 +238,7 @@ export function decimalDivision(
   right: string,
   dialect: SqlDialect = DEFAULT_DIALECT,
 ): string {
-  const asDecimal = dialect === "sqlite" ? "REAL" : "DECIMAL(31,4)";
-  return `(CAST(${left} AS ${asDecimal}) / NULLIF(${right}, 0))`;
+  return `(${dialect === "sqlite" ? `CAST(${left} AS REAL)` : asDecimal(left, dialect)} / NULLIF(${right}, 0))`;
 }
 
 /**

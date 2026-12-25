@@ -20,6 +20,7 @@
 // file no longer matches what the generator writes today.
 
 import {
+  aggregateColumnName,
   buildDistinctValuesSql,
   buildSql,
   changeExpr,
@@ -87,6 +88,8 @@ import {
 } from "@/lib/explore-data/relative-dates";
 import {
   aliasSafeColumnRef,
+  asDecimal,
+  averageOf,
   bucketExpr,
   concatExpr,
   containsFilter,
@@ -125,9 +128,9 @@ const EVERY_VENDOR: SqlDialect[] = VENDOR_KEYS;
 
 /** The ANSI blocks compare the SQL with the quoting taken off, because the
  *  quote character is the vendor layer's business (block 6), not the standard
- *  SQL's. */
+ *  SQL's. So is how ClickHouse writes an exact decimal and an average (block 40). */
 function unquoted(sql: string): string {
-  return sql.replace(/[`"\[\]]/g, "");
+  return sql.replace(/[`"\[\]]/g, "").replace(/Nullable\((DECIMAL\(\d+,4\))\)/g, "$1").replace(/\bavgOrNull\(/g, "AVG(");
 }
 
 /** A table in a VENDOR LAYER block: every vendor key, and nothing else. */
@@ -1053,7 +1056,7 @@ describe("VENDOR LAYER — a column reference under its own alias", () => {
     expect(bucketExpr("opened_date", "month", "postgres", { name: "support_tickets" }))
       .toBe("TO_CHAR(\"opened_date\", 'YYYY-MM')");
     expect(numericBinExpr("amount", 25000, "clickhouse", { name: "crm_deals" }))
-      .toBe("FLOOR(CAST(\"crm_deals\".\"amount\" AS DECIMAL(31,4)) / 25000) * 25000");
+      .toBe("FLOOR(CAST(\"crm_deals\".\"amount\" AS Nullable(DECIMAL(31,4))) / 25000) * 25000");
     expect(numericBinExpr("amount", 25000, "postgres", { name: "crm_deals" }))
       .toBe("FLOOR(CAST(\"amount\" AS DECIMAL(31,4)) / 25000) * 25000");
   });
@@ -2200,11 +2203,13 @@ describe("ANSI — every aggregate the Summarize step offers", () => {
     "AVG":            "CAST(AVG(CAST(amount AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS amount_avg",
     "MIN":            "MIN(amount) AS amount_min",
     "MAX":            "MAX(amount) AS amount_max",
+    "PERCENT":        "CAST(AVG(CAST(CASE WHEN qty > 5 THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS pct_of_rows_qty_over_5",
   };
 
   const counted = (aggregation: string) => query({
     groupBy: ["title"],
-    summarize: [{ aggregation, field: aggregation === "COUNT" ? "*" : "amount" }],
+    summarize: [aggregation === "PERCENT" ? { aggregation, field: "*", where: { column: "qty", operator: "greater_than", value: "5" } }
+      : { aggregation, field: aggregation === "COUNT" ? "*" : "amount" }],
   } as Partial<VisualQuery>);
 
   // The median is the vendor layer's, one text per vendor: block 38 states it.
@@ -2641,7 +2646,7 @@ describe("VENDOR LAYER — a computed division", () => {
     postgres: "DECIMAL(31,4)",
     mysql: "DECIMAL(31,4)",
     mariadb: "DECIMAL(31,4)",
-    clickhouse: "DECIMAL(31,4)",
+    clickhouse: "Nullable(DECIMAL(31,4))",
     sqlserver: "DECIMAL(31,4)",
     oracle: "DECIMAL(31,4)",
     db2: "DECIMAL(31,4)",
@@ -2650,7 +2655,7 @@ describe("VENDOR LAYER — a computed division", () => {
   it("casts the left side to the decimal type the vendor has", () => {
     for (const [vendor, type] of eachVendor(DECIMAL_TYPE)) {
       expect(unquoted(sqlOn(divided, vendor))).withContext(vendor)
-        .toContain(`(CAST(amount AS ${type}) / NULLIF(qty, 0)) AS unit`);
+        .toContain(unquoted(`(CAST(amount AS ${type}) / NULLIF(qty, 0)) AS unit`));
     }
   });
 
@@ -2682,7 +2687,7 @@ describe("VENDOR LAYER — a computed division", () => {
 
   it("writes the same form wherever the name is read: a filter, an aggregate, a sort key", () => {
     for (const [vendor, type] of eachVendor(DECIMAL_TYPE)) {
-      const expr = `(CAST(amount AS ${type}) / NULLIF(qty, 0))`;
+      const expr = unquoted(`(CAST(amount AS ${type}) / NULLIF(qty, 0))`);
       const filtered = unquoted(sqlOn(query({
         computed: [unit], filters: [{ column: "unit", operator: "greater_than", value: "10" }],
       } as Partial<VisualQuery>), vendor));
@@ -3950,5 +3955,109 @@ describe("VENDOR LAYER — does not contain (#34)", () => {
       expect(not).withContext(vendor).toBe(`NOT (${contains})`);
     }
     expect(STRING_OPS.find((op) => op.value === "not_contains")?.label).toBe("does not contain");
+  });
+});
+
+// ── 40 ───────────────────────────────────────────────────────────────────────
+
+describe("VENDOR LAYER — an exact decimal, and the average of no rows", () => {
+
+  it("says to ClickHouse that a number may be empty: its CAST refuses a NULL otherwise", () => {
+    for (const vendor of EVERY_VENDOR) {
+      const isOwn = vendor === "clickhouse";
+      expect(asDecimal("x", vendor)).withContext(vendor).toBe(isOwn ? "CAST(x AS Nullable(DECIMAL(31,4)))" : "CAST(x AS DECIMAL(31,4))");
+      expect(averageOf("x", vendor)).withContext(vendor).toBe(isOwn ? "avgOrNull(x)" : "AVG(x)");
+    }
+  });
+
+  it("is written so wherever a number is worked out", () => {
+    const asked = query({
+      groupBy: ["title"], groupByNumericBuckets: undefined,
+      computed: [{ name: "half", left: "amount", operator: "/", right: "2" }, { name: "whole", formula: "ROUND(amount)" }],
+      summarize: [{ aggregation: "SUM", field: "half", share: true }, { aggregation: "AVG", field: "whole" }, { aggregation: "MEDIAN", field: "amount" }],
+    } as unknown as Partial<VisualQuery>);
+    const sql = sqlOn(asked, "clickhouse");
+    expect(sql).not.toMatch(/AS DECIMAL/);
+    expect(sql).not.toMatch(/\bAVG\(/);
+    expect(numericBinExpr("amount", 10, "clickhouse")).toContain("AS Nullable(DECIMAL(31,4)))");
+  });
+});
+
+// ── 41 ───────────────────────────────────────────────────────────────────────
+
+describe("ANSI — the percentage of the rows that meet a condition", () => {
+  type Where = NonNullable<VisualQuery["summarize"][number]["where"]>;
+  const percent = (where: Partial<Where> | undefined) => ({ aggregation: "PERCENT", field: "*", ...(where ? { where: { value: "", ...where } as Where } : {}) });
+  const nameOf = (where: Partial<Where> | undefined, others: VisualQuery["summarize"] = []) => {
+    const one = percent(where);
+    return aggregateColumnName(query({ summarize: [...others, one] }), one);
+  };
+
+  it("counts to a hundred, takes a row without a value as one that does not meet it, and is all rows until something is asked", () => {
+    expect(oneAnsiTextFor(query({ summarize: [percent({ column: "title", operator: "equals", value: "Acme" })] })))
+      .toBe("SELECT CAST(AVG(CAST(CASE WHEN title = 'Acme' THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS pct_of_rows_Acme\nFROM crm_deals");
+    expect(oneAnsiTextFor(query({ summarize: [percent({ column: "title", operator: "equals" })] }))).toContain("AVG(CAST(100 AS DECIMAL(31,4)))");
+  });
+
+  it("can compare a column with another one, as a filter can", () => {
+    const late = { column: "closed_on", operator: "greater_than", value: "", valueColumn: "created_at" };
+    for (const vendor of EVERY_VENDOR) {
+      const kept = sqlOn(query({ filters: [late] }), vendor).split("\nWHERE ")[1];
+      expect(sqlOn(query({ summarize: [percent(late)] }), vendor)).withContext(vendor).toContain(`CASE WHEN ${kept} THEN 100 ELSE 0 END`);
+    }
+  });
+
+  it("is kept by its own number and sorted by it", () => {
+    const text = oneAnsiTextFor(query({
+      groupBy: ["title"], sort: [{ column: "pct_of_rows_qty_over_5", direction: "DESC" }],
+      summarize: [{ ...percent({ column: "qty", operator: "greater_than", value: "5" }), having: { operator: ">=", value: "20" } }],
+    }));
+    expect(text).toContain("HAVING CAST(AVG(");
+    expect(text).toContain(">= 20");
+    expect(text).toMatch(/ORDER BY CASE WHEN CAST\(AVG\(.* IS NULL THEN 1 ELSE 0 END, CAST\(AVG\(.* DESC/);
+  });
+
+  it("is named by what its rows are", () => {
+    const names: [Partial<Where> | undefined, string][] = [
+      [{ column: "status", operator: "equals", value: "returned" }, "returned"],
+      [{ column: "status", operator: "not_equals", value: "returned" }, "not_returned"],
+      [{ column: "country", operator: "equals", value: "Österreich" }, "Osterreich"],
+      [{ column: "channel", operator: "in", value: "web, mobile_app" }, "web_or_mobile_app"],
+      [{ column: "channel", operator: "not_in", value: "a, b, c, d" }, "channel_not_one_of_4"],
+      [{ column: "is_late", operator: "equals", value: "true" }, "late"],
+      [{ column: "is_late", operator: "equals", value: "false" }, "not_late"],
+      [{ column: "has_discount", operator: "equals", value: "false" }, "without_discount"],
+      [{ column: "purchased", operator: "equals", value: "true" }, "purchased"],
+      [{ column: "total_amount", operator: "greater_than", value: "99.5" }, "total_amount_over_99_5"],
+      [{ column: "UnitPrice", operator: "less_or_equal", value: "-5" }, "unit_price_up_to_minus_5"],
+      [{ column: "quantity", operator: "equals", value: "1" }, "quantity_1"],
+      [{ column: "quantity", operator: "between", value: "10", valueTo: "20" }, "quantity_10_to_20"],
+      [{ column: "order_ts", operator: "greater_or_equal", value: "2026-01-31" }, "order_ts_since_2026_01_31"],
+      [{ column: "order_ts", operator: "last_n_days", value: "30" }, "order_ts_last_30_days"],
+      [{ column: "order_ts", operator: "this_month" }, "order_ts_this_month"],
+      [{ column: "delivered_ts", operator: "greater_than", valueColumn: "promised_date" }, "delivered_ts_after_promised_date"],
+      [{ column: "actual", operator: "less_than", valueColumn: "target" }, "actual_under_target"],
+      [{ column: "customer_id", operator: "is_null" }, "without_customer"],
+      [{ column: "shipped_ts", operator: "is_not_null" }, "with_shipped_ts"],
+      [{ column: "email", operator: "contains", value: "@gmail" }, "email_with_gmail"],
+      [{ column: "country", operator: "equals", value: "${country}" }, "chosen_country"],
+      [{ column: "total_amount", operator: "greater_or_equal", value: "${least}" }, "total_amount_at_least_least"],
+    ];
+    for (const [where, words] of names) expect(nameOf(where)).withContext(JSON.stringify(where)).toBe(`pct_of_rows_${words}`);
+    expect(nameOf(undefined)).toBe("pct_of_rows");
+    expect(nameOf({ column: "status", operator: "equals" })).withContext("not finished").toBe("pct_of_rows");
+    expect(nameOf({ column: "a_very_long_column_name", operator: "in", value: "one long value, another long value, a third" }).length).toBeLessThan(61);
+  });
+
+  it("says the column too when another one has that name already, and leaves that one its name", () => {
+    const byStatus = percent({ column: "status", operator: "equals", value: "open" }), byPayment = percent({ column: "payment", operator: "equals", value: "open" });
+    const both = query({ summarize: [byStatus, byPayment] });
+    expect(both.summarize.map((m) => aggregateColumnName(both, m))).toEqual(["pct_of_rows_open", "pct_of_rows_payment_open"]);
+  });
+
+  it("tells two counts apart that compare a column with others", () => {
+    const count = (valueColumn: string) => ({ aggregation: "COUNT", field: "*", where: { column: "actual", operator: "less_than", value: "", valueColumn } });
+    const asked = query({ summarize: [count("target"), count("last_year")] });
+    expect(asked.summarize.map((m) => aggregateColumnName(asked, m))).toEqual(["count_where_actual_less_than_target", "count_where_actual_less_than_last_year"]);
   });
 });

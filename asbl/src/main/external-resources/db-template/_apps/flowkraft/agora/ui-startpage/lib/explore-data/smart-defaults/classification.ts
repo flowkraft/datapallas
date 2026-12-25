@@ -16,7 +16,7 @@
 
 import type { ColumnSchema, TableSchema } from "../types";
 import { namesTime } from "../cell-format";
-import { kindOfName } from "../number-format";
+import { countsToHundred, kindOfName } from "../number-format";
 
 export type ColumnKind =
   | "id"
@@ -103,6 +103,8 @@ export function normalizeType(typeName: string): string {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function isIdColumn(columnName: string, table?: TableSchema): boolean {
+  // The percentage of the orders with a promotion code is no code.
+  if (countsToHundred(columnName)) return false;
   if (/(^|_)(id|code|key)$/i.test(columnName)) return true;
   if (table?.primaryKeyColumns?.includes(columnName)) return true;
   // FK hint from the JDBC `getImportedKeys` DTO — catches cases where the FK

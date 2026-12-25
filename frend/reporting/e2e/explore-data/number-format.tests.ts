@@ -42,6 +42,14 @@ describe("NUMBER FORMAT — what a tile starts with", () => {
       expect(start("fiscal_year", 2026).format).toBe("raw");
     });
   }
+  it("a percentage the Canvas worked out itself is counted to a hundred: less than one percent is never read as a fraction", () => {
+    for (const type of ["value", "gauge", "progress"] as const) {
+      expect(settle(type, {}, one("pct_of_rows_returned", 0.4)).format).withContext(type).toBe("percent100");
+      expect(settle(type, {}, one("pct_of_rows_with_order_id", 100)).format).withContext(type).toBe("percent100");
+      expect(settle(type, {}, one("total_amount_sum_pct", 0.02)).format).withContext(type).toBe("percent100");
+      expect(settle(type, {}, one("count_where_status_returned_pct", 0.02)).format).withContext(type).toBe("percent100");
+    }
+  });
   it("a large number stands without decimals, and keeps standing so when a filter makes it small", () => {
     const large = settle("value", {}, one("revenue", 58153.27));
     expect(large.decimals).toBe(0);

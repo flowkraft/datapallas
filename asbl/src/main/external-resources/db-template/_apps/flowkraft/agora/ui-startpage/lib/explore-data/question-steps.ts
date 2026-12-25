@@ -146,6 +146,10 @@ export function conditionOn(column: ColumnSchema | undefined): Pick<Filter, "col
   return { column: column?.columnName ?? "", operator: USUAL[kind], value: kind === "boolean" ? "true" : "" };
 }
 
+/** The condition a number is taken over at first: a yes or no is one at once, then the first text that is no number of an order. */
+export const rowsToTake = (columns: ColumnSchema[], table?: TableSchema): Pick<Filter, "column" | "operator" | "value"> =>
+  conditionOn(columns.find((c) => kindOf(c) === "boolean") ?? columns.find((c) => kindOf(c) === "text" && !isIdColumn(c.columnName, table)) ?? columns[0]);
+
 /** The condition a new filter row starts with: a column nobody filters by yet, one that names things before a date before a number. */
 export function nextFilter(filters: Filter[], columns: ColumnSchema[], table?: TableSchema): Filter {
   const free = columns.filter((c) => !filters.some((f) => f.column === c.columnName));
@@ -214,12 +218,13 @@ export function fieldsOf(aggregation: string, columns: ColumnSchema[]): ColumnSc
   return fn === "MIN" || fn === "MAX" ? columns.filter((c) => kindOf(c) !== "boolean") : columns;
 }
 
-/** The aggregations there is a column for. */
+/** The aggregations there is a column for. The rows themselves can always be counted. */
 export const aggregationsFor = (columns: ColumnSchema[], hasMedian: boolean): AggregationDef[] =>
-  AGGREGATIONS.filter((a) => (a.value !== "MEDIAN" || hasMedian) && (a.value === "COUNT" || fieldsOf(a.value, columns).length > 0));
+  AGGREGATIONS.filter((a) => (a.value !== "MEDIAN" || hasMedian) && (a.value === "COUNT" || a.value === "PERCENT" || fieldsOf(a.value, columns).length > 0));
 
 /** The aggregation of a measure, taken over what it can be taken over. */
 export function withAggregation(measure: Measure, aggregation: string, columns: ColumnSchema[], table?: TableSchema): Measure {
+  if (aggregation === "PERCENT") return withReading({ ...measure, aggregation, field: "*", where: measure.where ?? rowsToTake(table?.columns ?? columns, table) }, "plain");
   const fields = fieldsOf(aggregation, columns);
   const isFit = measure.field === "*" ? aggregation === "COUNT" : fields.some((c) => c.columnName === measure.field);
   const field = isFit ? measure.field : (fields.find((c) => isMeasure(c, table)) ?? fields[0])?.columnName ?? "*";
@@ -240,9 +245,12 @@ export function nextMeasure(measures: Measure[], columns: ColumnSchema[], table?
 
 export type Reading = "plain" | "share" | "runningTotal" | "moving" | "change" | "rank";
 
+/** A percentage of rows has a total of its own. */
+const OF_COLUMNS = AGGREGATIONS.map((a) => a.value).filter((value) => value !== "PERCENT");
+
 const READINGS: { value: Reading; label: string; needs?: "time" | "groups"; of: string[] | null }[] = [
   { value: "plain", label: "the number itself", of: null },
-  { value: "share", label: "% of the total", needs: "groups", of: null },
+  { value: "share", label: "% of the total", needs: "groups", of: OF_COLUMNS },
   { value: "runningTotal", label: "running total", needs: "time", of: RUNNING_TOTAL_AGGREGATIONS },
   { value: "moving", label: "moving average", needs: "time", of: QUICK_CALC_AGGREGATIONS },
   { value: "change", label: "change from the one before", needs: "time", of: QUICK_CALC_AGGREGATIONS },
@@ -329,8 +337,10 @@ function withNames(query: VisualQuery, names: Map<string, string | null>): Visua
     groupBy: query.groupBy.filter((c) => isLeft(c)).map(now),
     groupByBuckets: byName(query.groupByBuckets),
     groupByNumericBuckets: byName(query.groupByNumericBuckets),
-    summarize: query.summarize.filter((m) => isLeft(m.field, m.where?.column))
-      .map((m) => ({ ...m, field: now(m.field), ...(m.where ? { where: { ...m.where, column: now(m.where.column) } } : {}) })),
+    summarize: query.summarize.filter((m) => isLeft(m.field, m.where?.column, m.where?.valueColumn)).map((m) => ({
+      ...m, field: now(m.field),
+      ...(m.where ? { where: { ...m.where, column: now(m.where.column), ...(m.where.valueColumn ? { valueColumn: now(m.where.valueColumn) } : {}) } } : {}),
+    })),
     sort: query.sort.filter((s) => isLeft(s.column)).map((s) => ({ ...s, column: now(s.column) })),
   };
 }
@@ -346,7 +356,7 @@ export function goneFrom(query: VisualQuery, table: ColumnSchema[]): string[] {
   const there = new Set([...table.map((c) => c.columnName), ...computed.map((c) => c.name)].map((name) => name.toLowerCase()));
   const named = [
     ...(query.columns ?? []), ...query.filters.flatMap((f) => [f.column, f.valueColumn]), ...query.groupBy,
-    ...query.summarize.flatMap((m) => [m.field, m.where?.column]), ...computed.flatMap((c) => operandsOf(query, c)),
+    ...query.summarize.flatMap((m) => [m.field, m.where?.column, m.where?.valueColumn]), ...computed.flatMap((c) => operandsOf(query, c)),
     // A question that sums is sorted by its sums too.
     ...(isList ? query.sort.map((s) => s.column) : []),
   ];

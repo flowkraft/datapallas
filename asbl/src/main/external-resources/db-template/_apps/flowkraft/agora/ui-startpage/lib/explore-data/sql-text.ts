@@ -396,6 +396,8 @@ class Parser {
     if (!t || (t.t !== "word" && t.t !== "name")) throw this.lost("a type");
     this.p++;
     let out = t.v.toUpperCase();
+    // ClickHouse says of a type that it takes an empty value.
+    if (out === "NULLABLE" && this.takeOp("(")) { const inner = this.type(); this.needOp(")"); return inner; }
     for (const next of ["PRECISION", "VARYING", "UNSIGNED", "SIGNED"]) if (this.takeWord(next)) out += ` ${next}`;
     if (this.takeOp("(")) {
       const parts: string[] = [];

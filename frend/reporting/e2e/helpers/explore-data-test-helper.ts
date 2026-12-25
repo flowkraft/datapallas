@@ -596,6 +596,21 @@ export async function aggregateOnlyWhere(page: Page, index: number, column: stri
   await page.waitForTimeout(300);
 }
 
+/**
+ * Asks how many rows in a hundred meet a condition: "Percentage of rows" where the status is returned, or where one column is after
+ * another one.
+ */
+export async function addPercentageOfRows(page: Page, index: number, column: string, operator: string, value?: string | { column: string }): Promise<void> {
+  await openDataTab(page);
+  await (await reach(page, '#btnAddAggregation')).click();
+  await page.locator(`#selectAggFunc-${index}`).selectOption('PERCENT');
+  await page.locator(`#selectAggWhereCol-${index}`).selectOption(column);
+  await page.locator(`#selectAggWhereOp-${index}`).selectOption(operator);
+  if (typeof value === 'object') await page.locator(`#inputAggWhereValue-${index}-with`).selectOption(`column:${value.column}`);
+  else if (value !== undefined) await setConditionValue(page, `inputAggWhereValue-${index}`, value);
+  await page.waitForTimeout(300);
+}
+
 /** Opens what else can be said about the number at `index`. Open already: nothing to do. */
 async function openAggregation(page: Page, index: number): Promise<void> {
   await openDataTab(page);

@@ -129,6 +129,9 @@ describe('the format of a column nobody formatted', () => {
     assert.deepEqual(formatOfColumn('Amount EUR', [9.5]), { format: 'currency', currency: 'EUR' });
     assert.deepEqual(formatOfColumn('late_pct', [12.38, 0.4]), { format: 'percent100' });
     assert.deepEqual(formatOfColumn('late_pct', [0.12, 0.004]), { format: 'percent' });
+    assert.deepEqual(formatOfColumn('pct_of_rows_returned', [0.12, 0.4]), { format: 'percent100' });
+    assert.deepEqual(formatOfColumn('total_amount_sum_pct', [0.02]), { format: 'percent100' });
+    assert.deepEqual(formatOfColumn('count_where_status_returned_pct', [0.02]), { format: 'percent100' });
     assert.deepEqual(formatOfColumn('discount', [0, 0.15, 0.25]), { format: 'percent' });
     assert.deepEqual(formatOfColumn('discount', [0.5, 12.25]), { format: 'currency' });
     assert.deepEqual(formatOfColumn('order_id', [10248]), { format: 'raw' });

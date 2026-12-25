@@ -5,7 +5,8 @@
  * (`revenue_this_year` is "Revenue this year", `growth_pct` is "Growth %"). What a query puts behind a column it summarizes is
  * said in words, and a sum is called after what it adds up: `total_amount_sum` is "Total amount", `UnitPrice_avg` "Average
  * UnitPrice", `amount_sum_running` "Amount running total", `order_ts_max` "Latest order time". Who counts ids counts what they
- * stand for: `order_id_count` is "Order count". Any other name was written for the reader already and is kept.
+ * stand for: `order_id_count` is "Order count". A percentage of rows is named by its condition: `pct_of_rows_returned` is
+ * "% returned". Any other name was written for the reader already and is kept.
  *
  * This file stands in two places, word for word, as `number-format.ts` does: change both. `ReaderNames.java` says the same
  * for the words the exporter writes into a page.
@@ -21,6 +22,8 @@ const WORDS: Record<string, string> = { pct: '%', id: 'ID', sku: 'SKU', csat: 'C
 
 /** A column a query summarized: `<column>_<summary>`, and how the summary is read (`sql-builder.ts`). */
 const SUMMARIZED_RX = /^(.+)_(sum|avg|min|max|median|count|count distinct)(?:_(pct|running|change|rank|moving))?$/;
+/** The rows of a condition, of a hundred: `pct_of_rows_returned`, `pct_of_rows_total_amount_over_100` (`percent-of-rows.ts`). */
+const PERCENT_RX = /^pct_of_rows(?:_(.+))?$/;
 /** The largest of these is the latest one. */
 const TIME_RX = /(^|_)(ts|time|date|at|day|month|year)$/i;
 const SUMMARIES: Record<string, (what: string) => string> = {
@@ -36,6 +39,12 @@ const READINGS: Record<string, string> = { pct: ' %', running: ' running total',
 
 /** @returns the reader's header for a column named `field`, or null when the name is one already */
 export function readerTitle(field: string): string | null {
+  const percent = PERCENT_RX.exec(field);
+  if (percent) {
+    const rows = (percent[1] ?? 'of rows').split('_').map((word) => WORDS[word] ?? word).join(' ');
+    // A name has no point and no dash in it: "over 99 5" is over 99.5, and "after 2026 01 31" is after that day.
+    return '% ' + rows.replace(/\b(\d{4}) (\d\d) (\d\d)\b/g, '$1-$2-$3').replace(/\b(over|under|least|up to) (minus )?(\d+) (\d+)$/, '$1 $2$3.$4').replace(/\bminus (?=\d)/g, '-');
+  }
   const [, column, summary, reading] = SUMMARIZED_RX.exec(field) ?? [];
   const name = column ?? field;
   const isQueryName = QUERY_NAME_RX.test(name);

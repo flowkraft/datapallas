@@ -68,6 +68,7 @@ const isMomentType = (to: string) => /^(DATE|DATETIME2?|TIMESTAMP(TZ)?|TIMESTAMP
 
 const flat = (e: Expr, op: "AND" | "OR"): Expr[] =>
   (e.k === "op" && e.op === op ? e.args.reduce<Expr[]>((all, a) => [...all, ...flat(a, op)], []) : [e]);
+const NOT_ROUNDED = "nothing is rounded: how many decimals are shown is set under Display";
 const isNull = (e: Expr | undefined) => e !== undefined && e.k === "word" && e.v === "NULL";
 const isNumber = (e: Expr | undefined, v: number) => e !== undefined && e.k === "number" && e.v === v;
 
@@ -621,15 +622,45 @@ function read(sql: string, ctx: ReadContext, before: VisualQuery | null | undefi
   /* ---- sums ---- */
 
   const isAggregate = (e: Expr): boolean => e.k === "call"
-    && (AGGREGATES.includes(e.name) || ["MEAN", "PERCENTILE_CONT", "QUANTILE", "QUANTILEEXACTINCLUSIVE", "QUANTILE_CONT", "RANK", "DENSE_RANK", "ROW_NUMBER"].includes(e.name) || e.over !== undefined);
+    && (AGGREGATES.includes(e.name) || ["MEAN", "AVGORNULL", "PERCENTILE_CONT", "QUANTILE", "QUANTILEEXACTINCLUSIVE", "QUANTILE_CONT", "RANK", "DENSE_RANK", "ROW_NUMBER"].includes(e.name) || e.over !== undefined);
   const hasAggregate = (e: Expr) => partsOf(e).some(isAggregate);
+
+  /** `AVG(CASE WHEN ... THEN 100 ELSE 0 END)`: the percentage of the rows that meet the condition; `all`: what such a row counts. */
+  const percentIn = (e: Expr, all: number): Aggregate | null => {
+    if (e.k !== "call" || !["AVG", "MEAN", "AVGORNULL"].includes(e.name) || e.over || e.where || e.distinct || !e.args[0]) return null;
+    const of = bare(e.args[0]);
+    if (of.k !== "case" || of.of || of.whens.length !== 1 || !isNumber(of.whens[0].then, all) || !isNumber(of.otherwise, 0)) return null;
+    const where = whereOf(of.whens[0].when);
+    return where ? { aggregation: "PERCENT", field: "*", where } : null;
+  };
+  /** The same worked out by hand: `100.0 * COUNT(CASE WHEN ... THEN 1 END) / COUNT(*)`, `100 * AVG(CASE WHEN ... THEN 1 ELSE 0 END)`. */
+  const percentByHand = (e: Expr, name?: string): Aggregate | null => {
+    let counted: Aggregate | null = null;
+    const spell = (x: Expr): string => {
+      const b = bare(x);
+      if (b.k === "call" && b.name === "ROUND") return spell(b.args[0]);
+      if (b.k === "op" && (b.op === "*" || b.op === "/")) return `(${spell(b.args[0])}${b.op}${spell(b.args[1])})`;
+      if (b.k === "number") return String(b.v);
+      if (!isAggregate(b)) return "?";
+      const share = percentIn(b, 1), sum = share ?? sumOf(b, name);
+      if (!sum || (sum.aggregation !== "COUNT" && !share) || sum.field !== "*") return "?";
+      if (!sum.where) return "N";
+      if (counted) return "?";
+      counted = { aggregation: "PERCENT", field: "*", where: sum.where };
+      return share ? "A" : "C";
+    };
+    const isPercent = ["((100*C)/N)", "((C*100)/N)", "((C/N)*100)", "(100*(C/N))", "(100*A)", "(A*100)"].includes(spell(e));
+    if (isPercent && partsOf(e).some((x) => x.k === "call" && x.name === "ROUND")) note(NOT_ROUNDED);
+    return isPercent ? counted : null;
+  };
 
   /** `COUNT(*)`, `SUM(x)`, `SUM(CASE WHEN ... THEN x END)`, `AVG(a * b)`: one line of the Summarize step. */
   const sumOf = (e: Expr, name?: string): Aggregate | null => {
     if (e.k === "cast" && isNumericType(e.to) && hasAggregate(e.arg)) return sumOf(e.arg, name);
-    if (e.k === "call" && e.name === "ROUND" && hasAggregate(e.args[0])) { note("nothing is rounded: how many decimals are shown is set under Display"); return sumOf(e.args[0], name); }
+    if (e.k === "call" && e.name === "ROUND" && hasAggregate(e.args[0])) { note(NOT_ROUNDED); return sumOf(e.args[0], name); }
+    if (e.k === "op") return percentByHand(e, name);
     if (e.k !== "call" || e.over) return null;
-    let fn = e.name === "MEAN" ? "AVG" : e.name, arg = e.args[0];
+    let fn = e.name === "MEAN" || e.name === "AVGORNULL" ? "AVG" : e.name, arg = e.args[0];
     if (["PERCENTILE_CONT", "QUANTILE", "QUANTILE_CONT", "QUANTILEEXACTINCLUSIVE"].includes(fn)) {
       const half = [...e.args, ...(e.more || [])];
       if (!half.some((x) => isNumber(x, 0.5))) return null;
@@ -644,6 +675,9 @@ function read(sql: string, ctx: ReadContext, before: VisualQuery | null | undefi
     if (fn === "MEDIAN" && arg.k === "cast") arg = arg.arg;
     const spelling = same(arg), known = [...computed, ...madeBefore].find((one) => writes(one) === spelling);
     if (known && !where) return { aggregation: fn, field: worksOut(arg, known.name)! };
+    const percent = percentIn(e, 100);
+    if (percent) return percent;
+    if (fn === "AVG" && !where && isNumber(arg, 100)) return { aggregation: "PERCENT", field: "*" };
     if (arg.k === "case" && !arg.of && arg.whens.length === 1 && !where) {
       const none = !arg.otherwise || isNull(arg.otherwise) || (fn === "SUM" && isNumber(arg.otherwise, 0));
       const then = arg.whens[0].then, condition = none ? whereOf(arg.whens[0].when) : null;
@@ -671,8 +705,8 @@ function read(sql: string, ctx: ReadContext, before: VisualQuery | null | undefi
   };
   const whereOf = (e: Expr): Aggregate["where"] | null => {
     const f = filterIn(e);
-    if (!f || f.valueColumn || f.switchParam) return null;
-    return { column: f.column, operator: f.operator, value: f.value, ...(f.valueTo !== undefined ? { valueTo: f.valueTo } : {}) };
+    if (!f || f.switchParam) return null;
+    return { column: f.column, operator: f.operator, value: f.value, ...(f.valueTo !== undefined ? { valueTo: f.valueTo } : {}), ...(f.valueColumn ? { valueColumn: f.valueColumn } : {}) };
   };
 
   /** One line of the Summarize step, a share, a running total and a rank included. */
@@ -694,7 +728,7 @@ function read(sql: string, ctx: ReadContext, before: VisualQuery | null | undefi
     if (isTotal && over.over.order.length === 0) {
       const share = (x: Expr): string => {
         const b = bare(x);
-        if (b.k === "call" && b.name === "ROUND") { note("nothing is rounded: how many decimals are shown is set under Display"); return share(b.args[0]); }
+        if (b.k === "call" && b.name === "ROUND") { note(NOT_ROUNDED); return share(b.args[0]); }
         if (b === over) return "T";
         if (b.k === "op" && (b.op === "*" || b.op === "/")) return `(${share(b.args[0])}${b.op}${share(b.args[1])})`;
         return b.k === "number" ? String(b.v) : same(b) === spelling ? "S" : "?";

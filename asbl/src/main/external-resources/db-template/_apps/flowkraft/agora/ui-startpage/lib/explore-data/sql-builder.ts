@@ -39,6 +39,8 @@
 import type { DataSource, VisualQuery } from "@/lib/stores/canvas-store";
 import {
   aliasSafeColumnRef,
+  asDecimal,
+  averageOf,
   bucketExpr,
   dateExpr,
   daysBetweenExpr,
@@ -60,7 +62,8 @@ import { rowsFrom } from "./sql-text";
 import { refForQuery } from "./table-ref";
 import { computedColumnsOf, isFormulaColumn, isNumberOperand, isTextComputedColumn, sameDateAs, type ComputedColumn } from "./computed-columns";
 import { formulaSql, parseFormula } from "./formula";
-import { isCompleteCondition, MOVING_AVERAGE_BUCKETS, QUICK_CALC_AGGREGATIONS, type AggregateCondition, type AggregateWhere, type QuickCalc } from "./aggregations";
+import { percentOfRowsName } from "./percent-of-rows";
+import { isCompleteCondition, isPercentOfRows, MOVING_AVERAGE_BUCKETS, QUICK_CALC_AGGREGATIONS, type AggregateCondition, type AggregateWhere, type QuickCalc } from "./aggregations";
 import type { ColumnSchema } from "./types";
 
 /** Returns true if the value is a canvas parameter reference: `${paramName}`. */
@@ -318,7 +321,7 @@ export function numericBinExpr(
 ): string {
   const c = aliasSafeColumnRef(column, table, dialect);
   const w = decimalLiteral(Number.isFinite(width) && width > 0 ? width : 1);
-  return `FLOOR(CAST(${c} AS DECIMAL(31,4)) / ${w}) * ${w}`;
+  return `FLOOR(${asDecimal(c, dialect)} / ${w}) * ${w}`;
 }
 
 /** So many rows of a table are enough to look through. */
@@ -604,8 +607,7 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
     aggregateExprOf(agg, refFor, agg.where ? conditionFor(agg.where) : null, dialect);
 
   /** The name one aggregate is written under in this query. */
-  const aliasOf = (agg: SummarizeEntry): string =>
-    aggregateAlias(agg, runsAsRunningTotal(query, agg), quickCalcOf(query, agg));
+  const aliasOf = (agg: SummarizeEntry): string => aggregateColumnName(query, agg);
 
   if (hasAgg || distinctOnly) {
     for (const col of query.groupBy) {
@@ -638,9 +640,9 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
     if (runsAsRunningTotal(query, agg)) return runningTotalExpr(expr, runningOrder());
     const calc = quickCalcOf(query, agg);
     if (calc === "change") return changeExpr(expr, runningOrder(), dialect);
-    if (calc === "moving") return movingAverageExpr(expr, runningOrder());
+    if (calc === "moving") return movingAverageExpr(expr, runningOrder(), dialect);
     if (calc === "rank") return rankExpr(expr);
-    return agg.share ? percentOfTotalExpr(expr) : expr;
+    return agg.share ? percentOfTotalExpr(expr, dialect) : expr;
   };
 
   if (hasAgg) {
@@ -907,8 +909,8 @@ type SummarizeEntry = {
  * (measured on all nine, G2a). It is the same DECIMAL the aggregates
  * themselves are cast to, so no vendor form is added anywhere.
  */
-export function percentOfTotalExpr(aggregate: string): string {
-  return `(100.0 * CAST(${aggregate} AS DECIMAL(20,4))`
+export function percentOfTotalExpr(aggregate: string, dialect?: SqlDialect): string {
+  return `(100.0 * ${asDecimal(aggregate, dialect, 20)}`
     + ` / NULLIF(SUM(${aggregate}) OVER (), 0))`;
 }
 
@@ -969,6 +971,13 @@ export function runsAsRunningTotal(query: VisualQuery, agg: SummarizeEntry): boo
  * and a running total included. Whatever names a result column before the result is there asks here.
  */
 export function aggregateColumnName(query: VisualQuery, agg: SummarizeEntry): string {
+  if (isPercentOfRows(agg) && !agg.name) {
+    // Of two that would be called the same, "returned" by the status and by the payment, the second one says its column too.
+    const isSame = (m: SummarizeEntry) => m === agg || (isPercentOfRows(m) && JSON.stringify(m.where) === JSON.stringify(agg.where));
+    const at = query.summarize.findIndex(isSame), before = at < 0 ? query.summarize : query.summarize.slice(0, at);
+    const name = percentOfRowsName(agg.where);
+    return before.some((m) => isPercentOfRows(m) && percentOfRowsName(m.where) === name) ? percentOfRowsName(agg.where, true) : name;
+  }
   return aggregateAlias(agg, runsAsRunningTotal(query, agg), quickCalcOf(query, agg));
 }
 
@@ -996,9 +1005,9 @@ export function quickCalcOf(query: VisualQuery, agg: SummarizeEntry): QuickCalc 
  * `MOVING_AVERAGE_BUCKETS - 1` before it, a frame of rows ordered as a running total is
  * (`runningOrder`); the first buckets average what there is. ANSI on all nine, cast as AVG is.
  */
-export function movingAverageExpr(aggregate: string, bucketOrder: string): string {
-  return `CAST(AVG(CAST(${aggregate} AS DECIMAL(31,4))) OVER (ORDER BY ${bucketOrder} `
-    + `ROWS BETWEEN ${MOVING_AVERAGE_BUCKETS - 1} PRECEDING AND CURRENT ROW) AS DECIMAL(31,4))`;
+export function movingAverageExpr(aggregate: string, bucketOrder: string, dialect?: SqlDialect): string {
+  return asDecimal(`${averageOf(asDecimal(aggregate, dialect), dialect)} OVER (ORDER BY ${bucketOrder} `
+    + `ROWS BETWEEN ${MOVING_AVERAGE_BUCKETS - 1} PRECEDING AND CURRENT ROW)`, dialect);
 }
 
 /**
@@ -1049,7 +1058,7 @@ function aggregateAlias(agg: SummarizeEntry, running = false, calc: QuickCalc | 
  * conditions on one column never share a name. Letters, digits and `_` only, as every alias.
  */
 function whereSuffix(where: AggregateWhere): string {
-  const words = [where.column, ...(where.operator === "equals" ? [] : [where.operator]), where.value ?? "", where.valueTo ?? ""];
+  const words = [where.column, ...(where.operator === "equals" ? [] : [where.operator]), where.value ?? "", where.valueTo ?? "", where.valueColumn ?? ""];
   const slug = words.join("_").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
   return `where_${slug}`.slice(0, 60).replace(/_+$/, "");
 }
@@ -1084,7 +1093,7 @@ export function sortableColumns(query: VisualQuery, columns: ColumnSchema[]): Co
     const calc = quickCalcOf(query, agg);
     return calc !== "change" && calc !== "moving";
   }).map((agg) => ({
-    columnName: aggregateAlias(agg, runsAsRunningTotal(query, agg), quickCalcOf(query, agg)),
+    columnName: aggregateColumnName(query, agg),
     typeName: "numeric",
     isNullable: agg.aggregation.toUpperCase().startsWith("COUNT") ? false : true,
   }));
@@ -1104,6 +1113,9 @@ function aggregateExprOf(
 ): string {
   const fn = agg.aggregation.toUpperCase();
   const isCountStar = fn === "COUNT" && agg.field === "*";
+  // The percentage of rows: the average of a hundred for each row that meets the condition and nothing for the others. Of no rows it
+  // is NULL and not 0 %, and while nothing is asked of the rows it is all of them.
+  if (isPercentOfRows(agg)) return aggregateExpr("AVG", where ? `CASE WHEN ${where} THEN 100 ELSE 0 END` : "100", false, dialect);
   // "Count where" / "Sum where" (#9): the value is NULL on a row the condition does not keep,
   // and every aggregate skips a NULL - so COUNT counts the kept rows, SUM adds them up, and AVG,
   // MIN and MAX read them alone. ANSI on all nine; a count of rows counts a 1 per kept row.
@@ -1136,13 +1148,13 @@ function aggregateExpr(fn: string, ref: string, isCountStar: boolean, dialect: S
     case "COUNT_DISTINCT":
       return `COUNT(DISTINCT ${c})`;
     case "SUM":
-      return `CAST(SUM(${c}) AS DECIMAL(31,4))`;
+      return asDecimal(`SUM(${c})`, dialect);
     case "AVG":
-      return `CAST(AVG(CAST(${c} AS DECIMAL(31,4))) AS DECIMAL(31,4))`;
+      return asDecimal(averageOf(asDecimal(c, dialect), dialect), dialect);
     case "MEDIAN": {
       // The vendor's own (#33), cast as AVG is; a vendor with none is never offered it.
       const median = medianExpr(c, dialect);
-      return median ? `CAST(${median} AS DECIMAL(31,4))` : `MEDIAN(${c})`;
+      return median ? asDecimal(median, dialect) : `MEDIAN(${c})`;
     }
     default:
       return `${fn}(${c})`;

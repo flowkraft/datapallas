@@ -108,6 +108,18 @@ describe("SYNC — what the clicks write is read back in the same words, on ever
       .map((reading) => question({ summarize: [{ ...sum, ...reading }], groupBy: ["order_ts"], groupByBuckets: { order_ts: bucket }, sort: [{ column: "order_ts", direction: "ASC" }] })));
     expect(lostOnTheWay(questions, true)).toEqual([]);
   });
+  it("the percentage of the rows that meet a condition, and a sum of only those rows", () => {
+    const wheres = FILTERS.flat().map(({ column, operator, value, valueTo, valueColumn }) => ({ column, operator, value, ...(valueTo ? { valueTo } : {}), ...(valueColumn ? { valueColumn } : {}) }));
+    const percent = { aggregation: "PERCENT", field: "*" };
+    const questions = wheres.flatMap((where, i) => [
+      question({ summarize: [{ ...percent, where }], groupBy: i % 2 ? ["channel"] : [], sort: [] }),
+      question({ summarize: [count, { ...percent, where, having: { operator: ">", value: "20" } }, { ...sum, where }], groupBy: ["country_code"], sort: [] }),
+    ]);
+    questions.push(question({ summarize: [percent] }));
+    expect(lostOnTheWay(questions, true)).toEqual([]);
+    // A condition on one of two dates that a dashboard fills is read with what the filters are: alone it is the same too.
+    expect(lostOnTheWay(questions, false)).toEqual([]);
+  });
   it("two parts of one date: the hours of a weekday, the months of a year", () => {
     const second = (name: string) => [{ name, left: "", operator: "", right: "", formula: "order_ts" }];
     const questions = [["day-of-week", "order_hour", "hour-of-day"], ["month-of-year", "order_year", "year"], ["quarter", "order_weekday", "day-of-week"]].flatMap(([first, name, part], i) => {

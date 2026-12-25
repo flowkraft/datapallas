@@ -30,7 +30,8 @@ export function ConditionRow<C extends Condition>({ ids, condition, columns, val
   remove: string;
   below?: ReactNode;
   onChange: (condition: C) => void;
-  onRemove: () => void;
+  /** Without it the condition stays. */
+  onRemove?: () => void;
 }) {
   const { column, operator, value } = condition;
   const change = (patch: Partial<Condition>) => onChange(changed(condition, patch as Partial<C>, columns));
