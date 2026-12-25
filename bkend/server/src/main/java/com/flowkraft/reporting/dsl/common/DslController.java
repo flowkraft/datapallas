@@ -114,12 +114,18 @@ public class DslController {
             limitsService.assertConnectionAllowed(connectionId);
 
         try {
-            // reportparameters uses a dedicated parser and returns { type?, parameters: [...] }
+            // reportparameters uses a dedicated parser and returns { type?, parameters: [...], problems }
             // (flat list) rather than the { options: {...} } envelope used by DSL widgets.
             if ("reportparameters".equals(type)) {
-                ReportParametersHelper.Spec spec = dslCode.isBlank()
-                        ? null
-                        : ReportParametersHelper.parseGroovyParametersDsl(dslCode);
+                List<DslCheck.Problem> problems = dslCode.isBlank() ? List.of() : DslCheck.problemsIn(ReportParametersWords.class, dslCode, null);
+                ReportParametersHelper.Spec spec = null;
+                try {
+                    if (!dslCode.isBlank())
+                        spec = ReportParametersHelper.parseGroovyParametersDsl(dslCode);
+                } catch (Exception e) {
+                    // What it says of itself is said only when the check, which knows the line, found nothing.
+                    return refused(problems.isEmpty() ? List.of(DslErrors.problemIn(e, dslCode)) : problems);
+                }
                 List<ReportParameter> params = spec == null ? List.of() : spec.parameters;
                 if (connectionId != null && !connectionId.isEmpty()) {
                     reportingService.resolveParameterSqlOptions(params, connectionId);
@@ -131,6 +137,7 @@ public class DslController {
                 if (spec != null && spec.type != null)
                     out.put("type", spec.type);
                 out.put("parameters", paramMaps);
+                out.put("problems", problems);
                 return ResponseEntity.ok(out);
             }
 

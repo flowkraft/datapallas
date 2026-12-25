@@ -54,6 +54,8 @@ final class DslWords {
 		boolean many;
 		boolean columns;
 		boolean mayBeGone;
+		/** Its block has a name before it, {@code parameter('country') { }}, which queries ask for it by. */
+		boolean named;
 		/** What stands in its block; null when anything can. */
 		Block block;
 
@@ -186,6 +188,7 @@ final class DslWords {
 			Class<?> type = form.getParameterTypes()[form.getParameterCount() - 1];
 			Takes says = form.getAnnotation(Takes.class);
 			taken.many |= form.isVarArgs();
+			taken.named |= type == Closure.class && form.getParameterCount() == 2;
 			if (says != null && says.columns()) {
 				taken.columns = true;
 				taken.mayBeGone = says.mayBeGone();

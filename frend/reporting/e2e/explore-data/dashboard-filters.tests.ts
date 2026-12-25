@@ -5,7 +5,7 @@ import {
   asKind, choicesOf, columnChoicesSql, entriesOf, filterInWords, filterOfKind, filterOnColumn, FILTER_KINDS, idOfLabel, kindOfFilter, readList, startsWith, writeList,
 } from "@/lib/explore-data/filter-kinds";
 import { cubeBindableMembers } from "@/lib/explore-data/cube-selection";
-import { bindingsFor, columnIn, columnOf, conditionsFor, filtersAfter, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition, withoutFilter } from "@/lib/explore-data/filter-uses";
+import { bindingsFor, columnIn, columnOf, conditionsFor, filtersAfter, renamedBetween, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition, withoutFilter } from "@/lib/explore-data/filter-uses";
 import { askTable } from "@/lib/explore-data/question-clicks";
 import { shownValue, startText, valuesFor } from "@/lib/explore-data/filter-values";
 import { dialectFor } from "@/lib/explore-data/sql-dialects";
@@ -175,6 +175,19 @@ describe("FILTERS — the value a filter has on the canvas", () => {
     before.loadCanvas({ ...canvas, widgets: [], parametersConfig: { parameters: [{ ...channel, defaultValue: "web" }, { id: "returns", type: "boolean" }] } });
     expect(useCanvasStore.getState().filterValues).toEqual({ channel: "web", returns: "false" });
     useCanvasStore.setState(before, true);
+  });
+});
+
+describe("FILTERS — a filter as code gets another name", () => {
+  const country = { id: "country", label: "Country", type: "string", control: "select" }, day = { id: "day", label: "Day", type: "date" };
+  it("is the same filter when it stands in its place and asks for the same", () => {
+    expect(renamedBetween([country, day], [{ ...country, id: "land", label: "Land" }, day])).toEqual({ country: "land" });
+    expect(renamedBetween([country, day], [{ id: "land", type: "string", control: "select" }, day])).withContext("its label may go too").toEqual({ country: "land" });
+  });
+  it("is another one when it asks for something else, when there is one more or fewer, and when they only changed places", () => {
+    expect(renamedBetween([country, day], [{ id: "least", type: "integer" }, day])).toEqual({});
+    expect(renamedBetween([country, day], [day])).toEqual({});
+    expect(renamedBetween([country, day], [day, country])).toEqual({});
   });
 });
 

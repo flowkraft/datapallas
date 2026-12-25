@@ -178,5 +178,13 @@ export function renamedIn<T>(value: T, names: Record<string, string>): T {
   return Object.fromEntries(Object.entries(value).map(([key, v]) => [key, NAMED.has(key) && typeof v === "string" && names[v] ? names[v] : renamedIn(v, names)])) as T;
 }
 
+/** The filters that only got another name while their code was typed: each still stands in its place and asks for the same. */
+export function renamedBetween(before: readonly ParamMeta[], after: readonly ParamMeta[]): Record<string, string> {
+  if (before.length !== after.length) return {};
+  const was = new Set(before.map((p) => p.id)), is = new Set(after.map((p) => p.id));
+  const asks = (p: ParamMeta) => JSON.stringify(Object.entries({ ...p, id: "", label: "" }).sort());
+  return Object.fromEntries(before.flatMap((p, i) => (!is.has(p.id) && !was.has(after[i].id) && asks(p) === asks(after[i]) ? [[p.id, after[i].id]] : [])));
+}
+
 /** The other filters whose choices name this one follow its new name too. */
 export const renamedChoices = (params: ParamMeta[], names: Record<string, string>): ParamMeta[] => params.map((p) => (typeof p.choices === "string" ? { ...p, choices: renamedIn(p.choices, names) } : p));

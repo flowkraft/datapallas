@@ -7,7 +7,7 @@ import { fetchDslExample } from "@/lib/explore-data/ai-prompt-builder";
 import {
   asKind, entriesOf, filterOfKind, filterOnColumn, freeId, idOfLabel, kindOfFilter, rangeToIdOf, replaced, FILTER_KINDS, type FilterEntry, type FilterKind,
 } from "@/lib/explore-data/filter-kinds";
-import { columnIn, columnOf, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition, filtersAfter, withoutFilter, type FilterColumn } from "@/lib/explore-data/filter-uses";
+import { columnIn, columnOf, renamedBetween, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition, filtersAfter, withoutFilter, type FilterColumn } from "@/lib/explore-data/filter-uses";
 import { cubeBindableMembers } from "@/lib/explore-data/cube-selection";
 import { ask, askOfCube, NO_FIELDS } from "@/lib/explore-data/question-clicks";
 import { tablesOf } from "@/lib/explore-data/question-sides";
@@ -110,7 +110,19 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
   /** The reading that is under way: "Done" pressed meanwhile waits for its answer. */
   const reading = useRef<{ text: string; isRight: Promise<boolean> } | null>(null);
 
-  useEscape(open, onClose);
+  /** Whoever goes away has what they typed read, and the questions let go of the filters their code has no more: not before, for a line that
+   *  is moved is gone for a moment. */
+  const goneByCode = useRef(new Set<string>());
+  const close = () => {
+    void readDsl().then(() => {
+      const has = new Set(useCanvasStore.getState().parametersConfig?.parameters.map((p) => p.id));
+      const gone = [...goneByCode.current].filter((name) => !has.has(name));
+      goneByCode.current.clear();
+      if (gone.length > 0) forget(gone);
+    });
+    onClose();
+  };
+  useEscape(open, close);
 
   // The text is written from the parameters when it is opened, and again when they are changed in the form above.
   const paramsJson = JSON.stringify(params);
@@ -139,7 +151,10 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
     setDslProblems(problems);
     if (problems.length > 0) return false;
     textStandsFor.current = JSON.stringify(parameters);
-    write(parameters);
+    const names = renamedBetween(params, parameters);
+    write(parameters, names);
+    renameInQuestions(names);
+    params.forEach((p) => { if (!names[p.id]) goneByCode.current.add(p.id); });
     return true;
   };
 
@@ -151,7 +166,7 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
   };
 
   /** Who is done with wrong code still open is told so, instead of finding out on the dashboard. */
-  const done = async () => { if (!dslOpen || await readDsl()) onClose(); };
+  const done = async () => { if (!dslOpen || await readDsl()) close(); };
 
   /* What a person does to a filter is one step, with what follows from it in the questions that read it. */
 
@@ -163,7 +178,7 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
 
   /** The questions by clicks that read these filters go on without them. SQL and scripts are a person's own words: they say what they miss. */
   const forget = (names: string[]) => asDerivedWrite(() => {
-    for (const { id, dataSource } of widgetsReading(names, widgets)) {
+    for (const { id, dataSource } of widgetsReading(names, useCanvasStore.getState().widgets)) {
       if (dataSource?.mode !== "visual" || !dataSource.visualQuery) continue;
       askAfter(id, dataSource.visualQuery, (now) => withoutFilter(now, names));
     }
@@ -194,6 +209,11 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
     forget(namesOf(entry).filter((name) => !by.some((p) => p.id === name)));
   };
 
+  /** Every question that reads a filter reads it by its new name, SQL and scripts too. */
+  const renameInQuestions = (names: Record<string, string>) => asDerivedWrite(() => {
+    for (const w of widgetsReading(Object.keys(names), widgets)) updateWidgetDataSource(w.id, renamedIn(w.dataSource!, names));
+  });
+
   /** Another name in SQL: every question and every choice that reads the filter reads it by the new one. */
   const rename = (entry: FilterEntry, id: string): boolean => {
     const from = namesOf(entry);
@@ -202,9 +222,8 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
     const now = [start, ...(entry.to ? [rangeToIdOf(start)!] : [])];
     if (params.some((p) => !from.includes(p.id) && now.some((n) => n.toLowerCase() === p.id.toLowerCase()))) return false;
     const names = Object.fromEntries(from.map((name, i) => [name, now[i]]));
-    const readers = widgetsReading(from, widgets);
     write(renamedChoices(params, names).map((p) => (names[p.id] ? { ...p, id: names[p.id] } : p)), names);
-    asDerivedWrite(() => { for (const w of readers) updateWidgetDataSource(w.id, renamedIn(w.dataSource!, names)); });
+    renameInQuestions(names);
     return true;
   };
 
@@ -268,7 +287,7 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
   return (
     <>
       {/* Backdrop */}
-      <div id="overlayFilterBarConfig" className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px]" onClick={onClose} />
+      <div id="overlayFilterBarConfig" className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px]" onClick={close} />
 
       {/* Modal */}
       {/* The wrapper lets clicks through to the backdrop; only the dialog itself takes them. */}
@@ -286,7 +305,7 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold text-base-content">Dashboard filters</span>
             </div>
-            <button id="btnCloseFilterConfig" onClick={onClose} className="p-1 rounded-md text-base-content/60 hover:bg-base-200 transition-colors">
+            <button id="btnCloseFilterConfig" onClick={close} className="p-1 rounded-md text-base-content/60 hover:bg-base-200 transition-colors">
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
             </button>
           </div>

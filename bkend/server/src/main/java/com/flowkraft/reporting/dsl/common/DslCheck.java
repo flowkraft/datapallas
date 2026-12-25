@@ -94,6 +94,8 @@ public final class DslCheck {
 	private final List<Problem> problems = new ArrayList<>();
 	/** The names the code gives something itself. */
 	private final Set<String> ownNames = new HashSet<>();
+	/** The names of the blocks that have one, in small letters. */
+	private final Set<String> blockNames = new HashSet<>();
 
 	private DslCheck(Class<?> script, Collection<String> columns, boolean isWrittenByTheCanvas) {
 		this.root = DslWords.rootOf(script);
@@ -339,6 +341,10 @@ public final class DslCheck {
 		}
 		if (taken.takesAnything())
 			return;
+		if (taken.named) {
+			named(taken, word);
+			return;
+		}
 		if (taken.kinds.size() == 1 && taken.takes("function") && taken.words.isEmpty()) {
 			say(word.at, word.name, word.name + " is a function of the page, which code here cannot hold.");
 			return;
@@ -350,6 +356,25 @@ public final class DslCheck {
 		boolean isList = word.values.size() > 1 && !taken.many;
 		for (Expression value : isList ? List.<Expression>of() : word.values)
 			value(taken, word, value);
+	}
+
+	/** {@code parameter('country') { … }}: the name is one a query can ask for, {@code ${country}}, and each has its own. */
+	private void named(Taken taken, Word word) {
+		Expression first = word.values.get(0);
+		if (word.values.size() != 2 || !(word.values.get(1) instanceof ClosureExpression body) || first instanceof ClosureExpression) {
+			say(word.at, word.name, word.name + " takes a name and a block: " + word.name + "('country') { … }.");
+			return;
+		}
+		if (first instanceof VariableExpression name && !ownNames.contains(name.getName()))
+			say(first, word.name, "Put " + name.getName() + " in quotes: " + word.name + "('" + name.getName() + "').");
+		else if (first instanceof ConstantExpression constant) {
+			String name = constant.getText();
+			if (!name.matches("[A-Za-z_]\\w*"))
+				say(first, word.name, "'" + name + "' cannot be a name: it has letters, digits and _ only, and begins with a letter.");
+			else if (!blockNames.add(name.toLowerCase(Locale.ROOT)))
+				say(first, word.name, "There is a " + word.name + " '" + name + "' already: each has a name of its own.");
+		}
+		block(taken.block, body.getCode());
 	}
 
 	private void value(Taken taken, Word word, Expression value) {
