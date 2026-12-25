@@ -86,13 +86,17 @@ const ENOUGH: Partial<Record<WidgetType, number>> = { trend: 1, map: 1, sankey: 
 /** So many are offered in one glance; the others are one click away. */
 const OFFERED = 5;
 
-/** The columns still free to group by: first the ones that suit the type (a date for a trend, a place for a map), then the others. */
+/** True when a type is drawn from the groups there are. */
+export const hasEnoughGroups = (type: WidgetType, chosen: number): boolean => chosen >= (ENOUGH[type] ?? Infinity);
+
+/** The columns still free to group by: first the ones that suit the type (a date for a trend, a place for a map), then the others.
+ *  Once there is a group, numbers of rows and customers are no longer put forward for want of something better. */
 export function groupColumns(free: ColumnSchema[], table: TableSchema, type: WidgetType, chosen: number): { first: ColumnSchema[]; others: ColumnSchema[] } {
-  if (chosen >= (ENOUGH[type] ?? Infinity)) return { first: [], others: free };
+  if (hasEnoughGroups(type, chosen)) return { first: [], others: free };
   const isGroup = (c: ColumnSchema) => ["category-low", "boolean", ...(type === "sankey" ? [] : ["temporal"])].includes(classifyColumn(c, table));
   const suits = (c: ColumnSchema) => (type === "trend" ? kindOf(c) === "date" : isPlace(c) || (type !== "map" && isGroup(c)));
   const suited = free.filter(suits);
-  const first = (suited.length > 0 ? suited : free).slice(0, OFFERED);
+  const first = (suited.length > 0 || chosen > 0 ? suited : free).slice(0, OFFERED);
   return { first, others: free.filter((c) => !first.includes(c)) };
 }
 

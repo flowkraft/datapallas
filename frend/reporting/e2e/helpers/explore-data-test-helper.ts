@@ -213,9 +213,13 @@ async function filterCubeField(page: Page, member: string, operator: 'in' | 'bet
   if (operator === 'between') {
     for (const [end, value] of [['from', values[0]], ['to', values[1]]] as const) if (value) await page.locator(`[id="${member}__${end}"]`).fill(value);
   } else {
-    await page.locator(`[id="${member}"]`).click();
-    for (const value of values) await page.locator(`[id="${member}_cb_${value}"]`).check();
-    await page.locator(`[id="${member}_btnOk"]`).click();
+    // Few values are ticked right there, more of them in a window of their own.
+    const list = page.locator(`#cubeFilterValues, [id="${member}"]`);
+    await list.waitFor({ state: 'visible', timeout: 15_000 });
+    const hasWindow = (await list.getAttribute('id')) === member;
+    if (hasWindow) await list.click();
+    for (const value of values) await page.locator(`[id="${member}_cb_${value.replace(/[^a-zA-Z0-9_-]/g, '_')}"]`).check();
+    if (hasWindow) await page.locator(`[id="${member}_btnOk"]`).click();
   }
   await page.locator('#btnFilterApply').click();
 }
@@ -733,13 +737,20 @@ export async function bindVisualFilterToParam(
   await page.waitForTimeout(300);
 }
 
+/** The box of the limit: one line with a plus until somebody wants fewer rows. */
+export async function openLimit(page: Page): Promise<Locator> {
+  await openDataTab(page);
+  const line = await reach(page, '#btnAddLimit, #inputLimit, #inputLimit-against');
+  if ((await line.getAttribute('id')) === 'btnAddLimit') await line.click();
+  return page.locator('#inputLimit');
+}
+
 /**
  * How many rows at most: a number, or `${topN}` for as many as a filter of the dashboard says. A question that groups gets an order with it,
  * if it had none: the first ten of what.
  */
 export async function setVisualLimit(page: Page, n: number | string): Promise<void> {
-  await openDataTab(page);
-  const input = await reach(page, '#inputLimit');
+  const input = await openLimit(page);
   const filter = /^\$\{(\w+)\}$/.exec(String(n))?.[1];
   if (filter) {
     await page.locator('#inputLimit-with').selectOption(`filter:${filter}`);

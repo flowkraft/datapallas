@@ -212,6 +212,9 @@ describe("STEPS — every click makes a question that can be answered", () => {
     expect(offered("chart")).toEqual(["order_ts", "channel", "status", "is_gift", "country_code"]);
     expect([offered("trend"), offered("map")]).toEqual([["order_ts"], ["country_code"]]);
     expect([offered("trend", 1), groupColumns(all, table, "trend", 1).others.length]).withContext("one is enough for a trend").toEqual([[], all.length]);
+    // With nothing better left, the numbers of rows and customers are offered for a first group only.
+    const left = all.filter((c) => /_id$|note/.test(c.columnName)), names = (chosen: number) => groupColumns(left, table, "chart", chosen).first.map((c) => c.columnName);
+    expect([names(0), names(1)]).toEqual([left.map((c) => c.columnName), []]);
   });
   it("a date is grouped by a second part of it: the hours of a weekday, the months of a year", () => {
     const weekdays = question({ groupBy: ["order_ts"], groupByBuckets: { order_ts: "day-of-week" } }), [, date] = ORDERS.columns;

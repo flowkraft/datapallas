@@ -687,9 +687,7 @@ test.describe('Cube Stories — the cube demo page', () => {
     ];
     await inCard(frame, desk.id, '#btnFilter-Team').click();
     await inCard(frame, desk.id, '#cubeFilterPopover').waitFor({ state: 'visible', timeout: 10_000 });
-    await inCard(frame, desk.id, '#Team').click();
     await inCard(frame, desk.id, '#Team_cb_Tier_1').click();
-    await inCard(frame, desk.id, '#Team_btnOk').click();
     await inCard(frame, desk.id, '#btnFilterApply').click();
     await expect
       .poll(async () => difference(withTierOne, await drawnRows(frame, desk.id), false),

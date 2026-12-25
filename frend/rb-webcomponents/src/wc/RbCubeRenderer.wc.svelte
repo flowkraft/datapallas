@@ -141,6 +141,8 @@
 
   /** Ticking a time dimension asks for its month: the answer is readable at once (owner, 2026-09-23). */
   const DEFAULT_GRANULARITY = 'month';
+  /** A field with a value of its own in every row, by the last word of its name: beside an invoice number a date is the day of that invoice. */
+  const OWN_OF_A_ROW = /(^|[^a-z])(no|nr|number|reference)$|[a-z](No|Nr|Number|Reference)$/;
 
   // State
   let selectedCubeName: string = '';
@@ -196,6 +198,10 @@
   /** The open list, as `[value, label]` pairs, and whether the server had to cut it. */
   let filterOptions: Array<[string, string]> = [];
   let filterTruncated = false;
+  /** So few values stand in the popover itself, to be ticked there; more of them have a window with a search box. */
+  const FEW_VALUES = 8;
+  let filterTicks: string[] = [];
+  $: isFewValues = filterKind === 'list' && !filterTruncated && filterOptions.length > 0 && filterOptions.length <= FEW_VALUES;
   let filterLoading = false;
   let filterError = '';
   /** What `initialFilters` was last read for: the prop is adopted once per array and per cube. */
@@ -395,8 +401,20 @@
       expandedSections.delete(key);
     } else {
       expandedSections.add(key);
+      void showOpened(key);
     }
     expandedSections = new Set(expandedSections);
+  }
+
+  /** What a click opened is brought into sight: the last field of a folder, and then the folder itself, which matters more. */
+  async function showOpened(key: string) {
+    await tick();
+    const at = rows.findIndex((r) => r.kind === 'folder' && r.key === key);
+    if (at < 0) return;
+    let last = at;
+    while (rows[last + 1] && rows[last + 1].depth > rows[at].depth) last++;
+    const drawn = container?.querySelectorAll('.rb-tree > :not(.rb-filter-popover)');
+    for (const i of [last, at]) drawn?.[i]?.scrollIntoView({ block: 'nearest' });
   }
 
   function toggleExtras(key: string) {
@@ -467,7 +485,12 @@
   }
 
   function defaultKeyOf(dim: any): string {
-    return dim?.type === 'time' ? dim.name + '.' + DEFAULT_GRANULARITY : dim.name;
+    if (dim?.type !== 'time') return dim.name;
+    const listsRows = [...selectedDimensions].some((key) => {
+      const other = dimensionByName(dimensionNameOf(key));
+      return isTrue(other?.primaryKey) || OWN_OF_A_ROW.test(titleOf(dimensionNameOf(key)).replace(/ [A-Z]/g, (s) => s.toLowerCase()));
+    });
+    return dim.name + '.' + (listsRows ? 'day' : DEFAULT_GRANULARITY);
   }
 
   function dimensionByName(name: string): any {
@@ -648,6 +671,11 @@
     return 'list';
   }
 
+  /** A value as characters an HTML id may hold, the way `<rb-parameters>` writes the ids of its own ticks. */
+  function idOf(value: string): string {
+    return value.replace(/[^a-zA-Z0-9_-]/g, '_');
+  }
+
   /** The label a value is shown by: the fetched one, or the value itself. */
   function labelOf(value: string): string {
     const found = filterOptions.find((o) => o[0] === value);
@@ -753,9 +781,16 @@
     await loadFilterOptions(dim, '');
     // The person may have closed it, or opened another one, while the values were coming.
     if (openFilterFor !== dim.name) return;
+    filterTicks = [...(state?.values || [])];
     filterParams = filterKind === 'number-range'
       ? rangeParams(dim, state, 'decimal')
       : listParam(dim, state);
+  }
+
+  /** The whole popover in sight, with its buttons: it opens under its row, which may be the last one a person sees. */
+  async function showFilter() {
+    await tick();
+    filterPopover?.scrollIntoView({ block: 'nearest' });
   }
 
   function closeFilter() {
@@ -790,6 +825,10 @@
     return asked && typeof asked === 'object' ? asked : filterDraft;
   }
 
+  function tickFilterValue(value: string) {
+    filterTicks = filterTicks.includes(value) ? filterTicks.filter((v) => v !== value) : [...filterTicks, value];
+  }
+
   function applyFilter() {
     ownQuestion();
     const dim = dimensionByName(openFilterFor);
@@ -800,7 +839,11 @@
     const values = draftValues();
     const state: FilterState = { kind: filterKind, values: [], labels: [], from: '', to: '' };
     if (filterKind === 'list' && activeFilters[dim.name]?.negate) state.negate = true;
-    if (filterKind === 'list' || filterKind === 'boolean') {
+    if (isFewValues) {
+      // Every value there is, ticked, is no filter at all.
+      state.values = filterTicks.length === filterOptions.length ? [] : filterOptions.map((o) => o[0]).filter((v) => filterTicks.includes(v));
+      state.labels = state.values.map(labelOf);
+    } else if (filterKind === 'list' || filterKind === 'boolean') {
       const said = String(values[dim.name] ?? '').trim();
       // '*' is the multi-select's "All", which is every value there is - that is no filter at all,
       // and saying it as a list of the values that were fetched would be a different question.
@@ -3353,7 +3396,7 @@
                       title={hasFilter(dim.name)
                         ? 'Filtered by ' + chipValues(activeFilters[dim.name]) + '. Click to change it.'
                         : 'Filter this field'}
-                      on:click={() => openFilter(dim)}>▽</button>
+                      on:click={() => openFilter(dim).then(showFilter)}>▽</button>
             {/if}
             {#if showEverything && extrasOf(dim, 'dimension').length > 0}
               <button type="button" class="rb-more" title="settings"
@@ -3369,7 +3412,16 @@
             <div id="cubeFilterPopover" class="rb-filter-popover" bind:this={filterPopover}
                  style="margin-left: {14 + row.depth * 20}px;">
               <div class="rb-filter-title">{dim.label || dim.name}</div>
-              {#if filterParams.length > 0}
+              {#if filterParams.length > 0 && isFewValues}
+                <div id="cubeFilterValues" role="group" aria-label={dim.label || dim.name}>
+                  {#each filterOptions as [value, label] (value)}
+                    <label class="rb-cube-checkbox rb-filter-value">
+                      <input type="checkbox" id="{dim.name}_cb_{idOf(value)}" checked={filterTicks.includes(value)} on:change={() => tickFilterValue(value)} />
+                      {label}
+                    </label>
+                  {/each}
+                </div>
+              {:else if filterParams.length > 0}
                 <rb-parameters id="cubeFilterParams" bind:this={filterParamsEl}
                                parameters={filterParams}
                                on:valueChange={onFilterValues}
@@ -4111,6 +4163,9 @@
   .rb-filter-title {
     font-weight: 600;
     margin-bottom: 6px;
+  }
+  .rb-filter-value {
+    padding: 2px 0;
   }
   .rb-filter-note {
     font-size: 11px;

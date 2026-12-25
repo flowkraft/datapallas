@@ -10,9 +10,9 @@ type Step = ContractControl[];
 const FROM: Step = [{ id: "btnPickTableOrCube", label: "Table or cube", why: "What the question reads, and the way to another one." }];
 const SEVERAL_TABLES: Step = [{ id: "btnHintUseCube", label: "Use a cube", why: "Somebody who misses a column of another table learns here where it is." }];
 const COLUMNS: Step = [
-  { id: "btnColumn-*", label: "Columns shown", why: "A list of rows shows the columns that are wanted: a click leaves one out, or brings it back." },
   ...SEVERAL_TABLES,
   { id: "btnOneColumn", label: "Only one", why: "With this many columns, two that are wanted are picked faster than nine others are left out." },
+  { id: "btnColumn-*", label: "Raw data", why: "A list of rows shows the columns that are wanted: a click leaves one out, or brings it back." },
 ];
 const FILTER: Step = [{ id: "btnAddFilter", label: "Filter", why: "Which rows count: only what was completed, only this year." }];
 const SUMMARIZE: Step = [{ id: "btnAddAggregation", label: "Summarize", why: "How much, how many: the number the widget is about." }];
@@ -29,14 +29,14 @@ const GROUPED: ContractControl = { id: "btnRemoveGroupBy-*", label: "Group by", 
 const PART_OF_THE_DATE: ContractControl = { id: "selectTimeBucket-*", label: "Which part of the date", why: "By month or by week: the Canvas picks what suits the range." };
 const GROUP: Step = [OFFERED, OTHER_COLUMNS];
 const SORT: Step = [{ id: "btnAddSort", label: "Sort", why: "The largest first, or by name." }];
-const LIMIT: Step = [{ id: "inputLimit", label: "How many rows at most", why: "The first ten. Empty, it says where the Canvas stops by itself." }];
+const LIMIT: Step = [{ id: "btnAddLimit", label: "Limit", why: "The first ten. Where the Canvas stops by itself is said on the button and under the table." }];
 const CALCULATED: Step = [
   { id: "btnAddComputed", label: "Calculated columns", why: "One column less another: what the table does not hold. Most questions need none." },
   { id: "btnAddFormula", label: "Calculated columns", why: "The same, for whoever would write it in a spreadsheet." },
 ];
 
 const tab = (inSight: Step[], more: Step[], trap: Trap): PanelContract => ({ visible: inSight.flat(), moreOptions: more.flat(), traps: [trap] });
-const NO_LIST: Trap = { what: "A limit", why: "One number is no list, there is nothing to cut.", control: "inputLimit" };
+const NO_LIST: Trap = { what: "A limit", why: "One number is no list, there is nothing to cut.", control: "btnAddLimit" };
 
 /** By the id of the state that shows it. */
 export const DATA_TABS: Record<string, PanelContract> = {

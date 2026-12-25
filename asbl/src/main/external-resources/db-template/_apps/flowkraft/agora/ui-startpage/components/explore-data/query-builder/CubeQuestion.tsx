@@ -92,9 +92,10 @@ export function CubeQuestion({ widgetId, query, connectionId, bindings: offers }
       {read?.cubeId === cubeId && read.error ? <Problem>This cube cannot be read: {read.error}</Problem>
         : query.showInDashboard ? <p id="cubeOnCanvasNote" className="text-xs text-base-content/60">Pick its fields in the cube on the canvas.</p>
           : !isTreeHere ? <p role="status" className="text-xs text-base-content/60">Reading the cube…</p> : (
-            <div className="overflow-hidden rounded-md border border-base-300" style={{ height: 380 }}>
+            // As tall as its folders: the panel scrolls, and nothing in it scrolls by itself.
+            <div className="rounded-md border border-base-300 p-1">
               {/* @ts-expect-error — Web component custom element */}
-              <rb-cube-renderer id="cubeQueryBuilderRenderer" ref={tree} style={{ display: "block", width: "100%", height: "100%", overflow: "auto" }} />
+              <rb-cube-renderer id="cubeQueryBuilderRenderer" ref={tree} style={{ display: "block" }} />
             </div>
           )}
       {refused && <Problem id="cubeSqlError">{refused}</Problem>}

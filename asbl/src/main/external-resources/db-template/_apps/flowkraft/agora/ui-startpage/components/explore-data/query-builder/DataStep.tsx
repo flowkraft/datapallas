@@ -8,6 +8,7 @@ import { refForTable, tableKey } from "@/lib/explore-data/table-ref";
 import { getColumnIcon, getColumnIconLabel } from "@/lib/explore-data/column-icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { IconXMark } from "@/components/shared/Icons";
 import { LINK } from "./step-parts";
 
 const ICONS = {
@@ -41,10 +42,12 @@ interface DataStepProps {
   children?: (joins: ReactNode) => ReactNode;
 }
 
-/** The box with the table or the cube, and the list behind it: the one in use first, with a check mark, then all the others. */
+/** The box with the table or the cube, and the list behind it: the one in use first, with a check mark, then all the others. For whoever
+ *  asked for a cube the cubes come first. */
 export function DataStep({ schema, cubes = [], source, onPickTable, onPickCube, children }: DataStepProps) {
   const [isOpen, setOpen] = useState(false);
   const [at, setAt] = useState("");
+  const [isForCubes, setForCubes] = useState(false);
   const tableItems = schema.tables.map((t) => {
     const ref = refForTable(t, schema);
     return { kind: "table" as const, key: tableKey(ref), name: t.tableName, schemaName: ref.schema, table: t };
@@ -70,13 +73,22 @@ export function DataStep({ schema, cubes = [], source, onPickTable, onPickCube, 
     </CommandItem>
   );
   const isOther = (item: Item) => !isNow(item);
-  const open = (is: boolean, first = "") => { setAt(is ? first || (now ? `${now.kind}:${now.key}` : "") : ""); setOpen(is); };
+  const open = (is: boolean, forCubes = false) => {
+    if (is) setForCubes(forCubes); // as it closes it stays as it was
+    setAt(is && forCubes ? `cube:${cubeItems[0].key}` : is && now ? `${now.kind}:${now.key}` : "");
+    setOpen(is);
+  };
+
+  const others = {
+    tables: tableItems.some(isOther) && <CommandGroup heading="Tables">{tableItems.filter(isOther).map(row)}</CommandGroup>,
+    cubes: cubeItems.some(isOther) && <CommandGroup heading="Cubes">{cubeItems.filter(isOther).map(row)}</CommandGroup>,
+  };
 
   // One question reads one table: what joins several is a cube.
   const joins = source?.kind === "table" && cubeItems.length > 0 && (
     <span id="hintUseCube">
       Several tables?{" "}
-      <button id="btnHintUseCube" type="button" className={LINK} onClick={() => open(true, `cube:${cubeItems[0].key}`)}>Use a cube</button>
+      <button id="btnHintUseCube" type="button" className={LINK} onClick={() => open(true, true)}>Use a cube</button>
     </span>
   );
 
@@ -99,9 +111,10 @@ export function DataStep({ schema, cubes = [], source, onPickTable, onPickCube, 
             <CommandInput placeholder={cubeItems.length > 0 ? "Search tables and cubes" : "Search tables"} />
             <CommandList>
               <CommandEmpty>Nothing of this name.</CommandEmpty>
-              {now && <CommandGroup heading="In use">{row(now)}</CommandGroup>}
-              {tableItems.some(isOther) && <CommandGroup heading="Tables">{tableItems.filter(isOther).map(row)}</CommandGroup>}
-              {cubeItems.some(isOther) && <CommandGroup heading="Cubes">{cubeItems.filter(isOther).map(row)}</CommandGroup>}
+              {isForCubes && others.cubes}
+              {now && !isForCubes && <CommandGroup heading="In use">{row(now)}</CommandGroup>}
+              {others.tables}
+              {!isForCubes && others.cubes}
             </CommandList>
           </Command>
         </PopoverContent>
@@ -116,7 +129,8 @@ const NAMES_FIRST = 20;
 
 /**
  * The columns of the table, by name and kind. Where the widget lists rows a name is a button: it takes the column out of the question,
- * and back in. Elsewhere the names only tell what there is, for who asks. `joins`: the way to the columns of several tables.
+ * and back in; the line above says that these are the rows as they are. Elsewhere the names only tell what there is, for who asks.
+ * `joins`: the way to the columns of several tables, right under the table in both.
  */
 export function ColumnNames({ table, chosen, onChoose, joins }: { table: TableSchema; chosen?: string[]; onChoose?: (columns: string[] | undefined) => void; joins?: ReactNode }) {
   const [showsAll, setShowsAll] = useState(false);
@@ -133,9 +147,17 @@ export function ColumnNames({ table, chosen, onChoose, joins }: { table: TableSc
     </button>
   );
   const says = (c: ColumnSchema) => `${c.columnName} (${c.typeName}): ${getColumnIconLabel(c, table)}`;
-  const inside = (c: ColumnSchema): ReactNode => {
-    const Icon = getColumnIcon(c, table);
-    return <><Icon className="h-3 w-3 shrink-0" aria-hidden /><span className="truncate">{c.columnName}</span></>;
+  // Under the mouse, or with the keyboard on it, the icon says what a click does: a cross leaves the column out, a plus brings it back.
+  const inside = (c: ColumnSchema, click?: "out" | "in"): ReactNode => {
+    const Icon = getColumnIcon(c, table), sign = "hidden h-3 w-3 shrink-0 group-hover:block group-focus-visible:block";
+    return (
+      <>
+        <Icon className={`h-3 w-3 shrink-0 ${click ? "group-hover:hidden group-focus-visible:hidden" : ""}`} aria-hidden />
+        {click === "out" && <IconXMark className={sign} />}
+        {click === "in" && <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" aria-hidden="true" className={sign}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>}
+        <span className="truncate">{c.columnName}</span>
+      </>
+    );
   };
   const tint = (c: ColumnSchema) => (isMeasure(c, table) ? "text-emerald-600" : "text-blue-600");
   if (!onChoose) {
@@ -159,31 +181,31 @@ export function ColumnNames({ table, chosen, onChoose, joins }: { table: TableSc
       </div>
     );
   }
+  const count = all.length === 1 ? "1 column" : isCut ? `${chosen.length} of ${all.length} columns` : `all ${all.length} columns`;
   return (
-    <div>
-      <div id="columnNames" role="group" aria-label="Columns shown" className="flex flex-wrap items-center gap-1">
-        {shown.map((c) => (
-          <button key={c.columnName} id={`btnColumn-${c.columnName}`} type="button" aria-pressed={isIn(c.columnName)}
-            title={`${says(c)}. ${isLast(c.columnName) ? "The last one stays." : `Click to ${isIn(c.columnName) ? "leave it out" : "show it"}.`}`}
-            onClick={() => { if (!isLast(c.columnName)) onChoose(withColumn(chosen, all, c.columnName)); }}
-            className={`inline-flex max-w-full items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-primary/60 ${
-              isIn(c.columnName) ? `border-current/30 bg-current/5 hover:bg-current/10 ${tint(c)}` : "border-base-300 text-base-content/40 hover:text-base-content/70"}`}>
-            {inside(c)}
-          </button>
-        ))}
-        {more}
+    <div className="space-y-2">
+      {joins && <p className="text-right text-[11px] text-base-content/60">{joins}</p>}
+      <div role="group" aria-label="Raw data" className="space-y-1.5">
+        <div className="flex min-h-6 flex-wrap items-center gap-x-2 text-xs font-medium text-base-content/70">
+          <span id="rawData">Raw data, {count}</span>
+          <span className="ml-auto flex gap-2 font-normal">
+            {isCut && <button id="btnAllColumns" type="button" className={LINK} onClick={() => onChoose(undefined)}>All</button>}
+            {all.length > 8 && (!chosen || chosen.length > 1) && <button id="btnOneColumn" type="button" title="Leave out all but the first, then click the ones you want" className={LINK} onClick={() => onChoose([(chosen ?? all)[0]])}>Only one</button>}
+          </span>
+        </div>
+        <div id="columnNames" className="flex flex-wrap items-center gap-1">
+          {shown.map((c) => (
+            <button key={c.columnName} id={`btnColumn-${c.columnName}`} type="button" aria-pressed={isIn(c.columnName)}
+              title={`${says(c)}. ${isLast(c.columnName) ? "The last one stays." : `Click to ${isIn(c.columnName) ? "leave it out" : "show it"}.`}`}
+              onClick={() => { if (!isLast(c.columnName)) onChoose(withColumn(chosen, all, c.columnName)); }}
+              className={`group inline-flex max-w-full items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-primary/60 ${
+                isIn(c.columnName) ? `border-current/30 bg-current/5 hover:bg-current/10 ${tint(c)}` : "border-base-300 text-base-content/40 hover:text-base-content/70"}`}>
+              {inside(c, isLast(c.columnName) ? undefined : isIn(c.columnName) ? "out" : "in")}
+            </button>
+          ))}
+          {more}
+        </div>
       </div>
-      {(joins || all.length > 8) && (
-        <p className="mt-1 flex flex-wrap gap-x-2 text-[11px] text-base-content/60">
-          {joins}
-          {all.length > 8 && (
-            <span className="ml-auto flex gap-2">
-              {isCut && <button id="btnAllColumns" type="button" className={LINK} onClick={() => onChoose(undefined)}>All</button>}
-              {(!chosen || chosen.length > 1) && <button id="btnOneColumn" type="button" title="Leave out all but the first, then click the ones you want" className={LINK} onClick={() => onChoose([(chosen ?? all)[0]])}>Only one</button>}
-            </span>
-          )}
-        </p>
-      )}
     </div>
   );
 }

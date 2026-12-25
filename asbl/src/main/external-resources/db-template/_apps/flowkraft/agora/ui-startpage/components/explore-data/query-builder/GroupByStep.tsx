@@ -5,7 +5,7 @@ import type { ColumnSchema, TableSchema } from "@/lib/explore-data/types";
 import type { TableRef } from "@/lib/explore-data/table-ref";
 import type { TimeBucket, VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
 import { getConnectionType } from "@/lib/rb-api";
-import { datesToSplit, groupColumns, isMeasure, partOf, stepFor, withPart, withSecondPart } from "@/lib/explore-data/question-steps";
+import { datesToSplit, groupColumns, hasEnoughGroups, isMeasure, partOf, stepFor, withPart, withSecondPart } from "@/lib/explore-data/question-steps";
 import { guessTimeBucket, isTemporal, probeDateRange, probeNumericRange } from "@/lib/explore-data/smart-defaults";
 import { FIELD, LINK, List, Row, Step, TypedValue, type Option } from "./step-parts";
 
@@ -42,7 +42,7 @@ export function GroupByStep({ connectionId, type, table, source, columns, query,
   // The hours of a weekday, the months of a year: a date grouped by one part is offered once more, in sight where a second part is what
   // people look for.
   const again = datesToSplit(query, table.columns), isPart = (c: ColumnSchema) => PARTS.some((p) => p.value === groupByBuckets[c.columnName]);
-  const first = free.first.length > 0 ? [...free.first, ...again.filter(isPart)] : [];
+  const first = hasEnoughGroups(type, groupBy.length) ? [] : [...free.first, ...again.filter(isPart)];
   const others = [...free.others, ...again.filter((c) => !first.includes(c))];
   // A date column without a time of the day has no hour. Oracle's DATE has one.
   const hasNoHour = (column: ColumnSchema) => /^date$/i.test(column.typeName) && getConnectionType(connectionId) !== "oracle";
