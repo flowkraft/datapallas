@@ -34,16 +34,17 @@ export const MORE_WITH_LEGEND = [X_TITLE, Y_TITLE, ...AXIS_ENDS, GOAL, LEGEND, .
 
 export const x = (label = "X axis"): ContractControl => ({ id: "selectChartXAxis-0", label, why: "Which of the two names stands along the axis is a choice: the other one gives the colors." });
 export const SPLIT: ContractControl = { id: "selectChartXAxis-1", label: "Colors by", why: "Two names, two ways to read the same numbers. Picked here, the two change places." };
-/** One of several numbers. `name`: what the legend calls it. */
-export const number = (i: number, column: string, name: string, isCombo = false): ContractControl[] => [
+/** One of several numbers. */
+export const number = (i: number, column: string, isCombo = false): ContractControl[] => [
   { id: `selectChartYAxis-${i}`, label: i === 0 ? "Y axis" : "and", why: "The first one stands on the left. Picked in the other place, the two change places." },
   ...(isCombo ? [{ id: `btnChartSeriesType-${i}-*`, label: "Drawn as", why: "What is bars and what is a line is the point of a combo chart." }] : []),
   { id: `btnRemoveChartYAxis-${i}`, label: `Take ${column} out`, why: "The question may have more numbers than one chart should." },
-  { id: `inputChartSeriesLabel-${i}`, label: `Name of ${name}`, why: "The legend says it as the column is called, in plain words. With several numbers the legend is read first, and an owner often has a better word." },
+  { id: `inputChartSeriesLabel-${i}`, label: "Value name", why: "The legend says it as the column is called, in plain words. With several numbers the legend is read first, and an owner often has a better word." },
 ];
-/** The name of the only number: it stands in the tooltips, and the title says it already. */
-export const nameOf = (name: string): ContractControl => (
-  { id: "inputChartSeriesLabel-0", label: `Name of ${name}`, why: "The title and the tooltips call it as the column is called, in plain words. An owner may have a better name." });
+/** The name of the only number. */
+export const NAME: ContractControl = {
+  id: "inputChartSeriesLabel-0", label: "Value name",
+  why: "The title and the tooltips call it as the column is called, in plain words. One owner in three has a better name, and typed here all of them follow." };
 
 export const ONE_COLUMN: LeftOut = { what: "X axis, Y axis", why: "There is one name and one number, and nothing to choose. They come with the second name or number.", code: "data.labelField, datasets[].field" };
 export const NO_TOP: LeftOut = { what: "Show the top", why: "The few names there are fit all.", code: "topN" };

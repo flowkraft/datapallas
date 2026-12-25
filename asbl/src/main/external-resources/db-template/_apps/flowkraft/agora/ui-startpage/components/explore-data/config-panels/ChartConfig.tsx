@@ -58,10 +58,10 @@ function AxisTitle({ id, label, axis, automatic, map, onChange }: { id: string; 
 
 const DRAWN_AS = [{ value: "bar", label: "Bars", Icon: CHART_ICONS.bar }, { value: "line", label: "Line", Icon: CHART_ICONS.line }];
 
-/** One number of the chart: its column, and with several of them what the legend calls it, how it is drawn and on which axis. */
+/** One number of the chart: its column, what it is called, and with several of them how it is drawn and on which axis. */
 function SeriesSetting({ map, at, name, columns, label, isApart, onChange, onRight }: {
   map: ChartMap; at: number;
-  /** What the legend calls it. */
+  /** What it is called. */
   name: ReactNode;
   /** What can stand here. One that is drawn somewhere else changes places with it. */
   columns: WidgetFacts["numbers"];
@@ -89,7 +89,7 @@ function SeriesSetting({ map, at, name, columns, label, isApart, onChange, onRig
           </>
         )}
       </ColumnSetting>
-      {isOneOfMany && name}
+      {name}
       {isApart && at > 0 && (
         <SwitchSetting id={`chkChartSeriesRightAxis-${at}`} label={`On its own axis, ${map.type === "row" ? "on top" : "right"}`} value={right.includes(field)}
           onChange={(on) => onRight(on ? [...right, field] : right.filter((n) => n !== field))} />
@@ -186,13 +186,13 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
     hasShares(type) || isPickedFromData(config, "chartLabels") ? undefined : map.valueLabels,
     isWritten ? undefined : how.format, how.currency, how.decimals, how.compact, map.palette,
     ...(axes ? [axisTitleOf(map, axes.names), axisTitleOf(map, axes.values), axisTitleOf(map, second), axisMin, axisMax] : []),
-    ...(hasOwnNames && split === undefined && !isSeveral ? seriesOf(map).map((d) => d.label) : []), isSeveral && hasStack && stacking !== "off" ? stacking : undefined,
+    isSeveral && hasStack && stacking !== "off" ? stacking : undefined,
     map.goal, isPickedFromData(config, "chartGoal") ? undefined : map.goalField, map.total, map.trendLine || undefined, legendOf(map) === "auto" ? undefined : legendOf(map), map.clicksFilter || undefined,
   ].filter((v) => v !== undefined && v !== "").length;
 
-  // Several numbers have a legend, and these are its words. The one number of a chart is named by the title.
-  const nameSetting = (field: string, i: number) => (
-    <TextSetting id={`inputChartSeriesLabel-${i}`} label={`Name of ${titleOf(field)}`} value={hasOwnNames ? seriesOf(map)[i].label ?? "" : ""} placeholder={titleOf(field)}
+  // The legend, the tooltips and the title say it. Parts and colors have names of their own, and the title says the number.
+  const nameSetting = (field: string, i: number) => split === undefined && !isParts && (
+    <TextSetting id={`inputChartSeriesLabel-${i}`} label="Value name" value={hasOwnNames ? seriesOf(map)[i].label ?? "" : ""} placeholder={titleOf(field)}
       onChange={(v) => write(withSeriesKey(map, i, "label", v))} />
   );
 
@@ -256,7 +256,6 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
           <SwitchSetting id="chkChartLabels" label={`Write the ${hasPoints ? "names" : "numbers"} on the chart`} value={writtenOf(map) !== "none"}
             onChange={(on) => { const next = withWritten(map, on ? "number" : "none"); if (on || !hasPoints) write(next); else writeNone("chartLabels", next); }} />
         )}
-        {split === undefined && !isParts && numbers.length === 1 && nameSetting(numbers[0], 0)}
         {hasStack && split === undefined && stacked}
         {axes && (
           <>

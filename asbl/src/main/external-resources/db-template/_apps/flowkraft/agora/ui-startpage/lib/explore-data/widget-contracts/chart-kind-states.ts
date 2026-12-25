@@ -1,7 +1,7 @@
 // The states of the charts that are no bars and no lines: the parts of a whole (pie, donut), steps (waterfall, funnel), points
 // (scatter, bubble) and boxes. What they share with a bar chart is the same control in the same place.
 import {
-  AXIS_ENDS, by, COLORS, CURRENCY, DECIMALS, END, FORMAT, LEFT_OUT, LEGEND, nameOf, OF_MONEY, ORDER, ORDERS, REVENUE, SHORT, TITLE, TOP, TYPE, X_TITLE, Y_TITLE,
+  AXIS_ENDS, by, COLORS, CURRENCY, DECIMALS, END, FORMAT, LEFT_OUT, LEGEND, NAME, OF_MONEY, ORDER, ORDERS, REVENUE, SHORT, TITLE, TOP, TYPE, X_TITLE, Y_TITLE,
 } from "./chart-controls";
 import { IN_DOLLARS } from "./dashboard-controls";
 import type { ContractControl, LeftOut, WidgetState } from "./form";
@@ -100,8 +100,8 @@ export const CHART_KIND_STATES: WidgetState[] = [
     shows: "One point per product, at its two numbers. Both axes say which one they have, and a point says its name.",
     widgetSays: ["List price against unit cost"],
     visible: [TYPE, { id: "selectChartXAxis-0", label: "X axis", why: "Which two numbers are held against each other is the whole question." }, { id: "selectChartYAxis-0", label: "Y axis", why: "Which two numbers are held against each other is the whole question." },
-      BY_KIND("Do they go together in the same way for every kind? One color for each shows it."), TITLE, FORMAT],
-    moreOptions: [POINT_NAMES, nameOf("List price"), X_TITLE, Y_TITLE, ...AXIS_ENDS, TREND, ...END.slice(1), ...OF_MONEY],
+      NAME, BY_KIND("Do they go together in the same way for every kind? One color for each shows it."), TITLE, FORMAT],
+    moreOptions: [POINT_NAMES, X_TITLE, Y_TITLE, ...AXIS_ENDS, TREND, ...END.slice(1), ...OF_MONEY],
     leftOut: [{ what: "Order, Show the top", why: "A point stands where its numbers say." }, { what: "Clicks filter the dashboard", why: "A point is one row, and a dashboard filtered to one row says nothing.", code: "clicksFilter" },
       { what: "Shape and size of the points", why: "Taste, and rare. Another number as the size is a bubble chart.", code: "datasets[].pointStyle, pointRadius" }],
     traps: [{ what: "Order", why: "Points have none.", control: "selectChartOrder" }, { what: "Goal", why: "Rare on a scatter, and a line in the way of the trend.", control: "inputChartGoal" }],
@@ -116,9 +116,9 @@ export const CHART_KIND_STATES: WidgetState[] = [
     shows: "One bubble per category with its name, at its two averages, as large as its number of products. It is the area that counts.",
     widgetSays: ["Average rating against average price"],
     visible: [TYPE, { id: "selectChartXAxis-0", label: "X axis", why: "Which number goes where is the whole question." }, { id: "selectChartYAxis-0", label: "Y axis", why: "Which number goes where is the whole question." },
-      { id: "selectChartBubbleSize", label: "Bubble size", why: "The third number, and what makes it a bubble chart." }, BY_KIND("One color for each name, when the names are few."),
+      NAME, { id: "selectChartBubbleSize", label: "Bubble size", why: "The third number, and what makes it a bubble chart." }, BY_KIND("One color for each name, when the names are few."),
       TITLE, FORMAT],
-    moreOptions: [POINT_NAMES, nameOf("Average rating"), X_TITLE, Y_TITLE, ...AXIS_ENDS, TREND, ...END.slice(1), ...OF_MONEY],
+    moreOptions: [POINT_NAMES, X_TITLE, Y_TITLE, ...AXIS_ENDS, TREND, ...END.slice(1), ...OF_MONEY],
     leftOut: [{ what: "The smallest and the largest bubble", why: "The largest is as large as it can be without hiding the others, and the smallest can still be pointed at." }, { what: "Order, Show the top", why: "A bubble stands where its numbers say." }],
     traps: [{ what: "Order", why: "Bubbles have none.", control: "selectChartOrder" }],
   },
@@ -132,8 +132,8 @@ export const CHART_KIND_STATES: WidgetState[] = [
     shows: "One box per category with half of its products in it, the line at the one in the middle, and a point for each that is far away from all others.",
     widgetSays: ["List price by category"],
     visible: [TYPE, { id: "selectChartXAxis-0", label: "X axis", why: "Which name has the boxes: only those with rows enough for one are there." }, { id: "selectChartYAxis-0", label: "Y axis", why: "The number the boxes are made of." },
-      TITLE, FORMAT],
-    moreOptions: [{ ...ORDER, why: "By the middle of each box, or by name." }, TOP, nameOf("List price"), X_TITLE, Y_TITLE, ...AXIS_ENDS, ...END, ...OF_MONEY],
+      NAME, TITLE, FORMAT],
+    moreOptions: [{ ...ORDER, why: "By the middle of each box, or by name." }, TOP, X_TITLE, Y_TITLE, ...AXIS_ENDS, ...END, ...OF_MONEY],
     leftOut: [{ what: "How far the whiskers go", why: "As far as one and a half times the height of the box, as nearly everywhere. What is further away is a point.", code: "options.coef" },
       { what: "Write the numbers on the chart", why: "Five numbers at each box are a table. The tooltip has them." }, { what: "Boxes of five numbers worked out before", why: "Rare. The single rows are what a person has.", code: "datasets[].data" }],
     traps: [{ what: "Write the numbers on the chart", why: "There is no one number of a box.", control: "chkChartLabels" }],
