@@ -3229,7 +3229,7 @@
             {#if readOnly}
               <span class="rb-chip-text">{chip.text}</span>
             {:else}
-              <button type="button" class="rb-chip-text" title="Change this filter"
+              <button type="button" id="btnChipChange-{chip.member}" class="rb-chip-text" title="Change this filter"
                       on:click={() => openFilter(dimensionByName(chip.member))}>{chip.text}</button>
               <button type="button" id="btnChipRemove-{chip.member}" class="rb-chip-x"
                       title="Remove this filter" on:click={() => removeFilter(chip.member)}>×</button>
@@ -3354,7 +3354,7 @@
                       on:click={() => cycleOrder(meas.name)}>{ORDER_MARK[orderOf(selectedOrder, meas.name)]}</button>
             {/if}
             {#if showEverything && extrasOf(meas, 'measure').length > 0}
-              <button type="button" class="rb-more" title="settings"
+              <button type="button" id="btnSettings-meas-{meas.name}" class="rb-more" title="settings"
                       on:click={() => toggleExtras('measure:' + meas.name)}>
                 {expandedExtras.has('measure:' + meas.name) ? '▾' : '▸'}
               </button>
@@ -3399,7 +3399,7 @@
                       on:click={() => openFilter(dim).then(showFilter)}>▽</button>
             {/if}
             {#if showEverything && extrasOf(dim, 'dimension').length > 0}
-              <button type="button" class="rb-more" title="settings"
+              <button type="button" id="btnSettings-dim-{dim.name}" class="rb-more" title="settings"
                       on:click={() => toggleExtras('dimension:' + dim.name)}>
                 {expandedExtras.has('dimension:' + dim.name) ? '▾' : '▸'}
               </button>

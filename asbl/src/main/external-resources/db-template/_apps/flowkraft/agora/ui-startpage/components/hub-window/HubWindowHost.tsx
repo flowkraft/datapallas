@@ -82,12 +82,12 @@ export function HubWindowHost() {
         </div>
       )}
       {floating && c && c.hidden && !w.docked && (
-        <button type="button" className="btn btn-sm shadow rounded-full fixed right-4 bottom-4 z-[65]" data-testid="hub-chat-bar" title="Show the chat box again (Alt+2)" onClick={() => toggleChatBox()}>
+        <button id="btnShowChatBox" type="button" className="btn btn-sm shadow rounded-full fixed right-4 bottom-4 z-[65]" data-testid="hub-chat-bar" title="Show the chat box again (Alt+2)" onClick={() => toggleChatBox()}>
           💬 {cfg?.name ?? c.agent}<Key k="Alt+2" />
         </button>
       )}
       {bubble && Athena && (
-        <button type="button" className="fixed right-4 bottom-4 z-[65] rounded-full overflow-hidden bg-base-100 border border-base-300 shadow-lg p-1 hover:scale-105 transition-transform"
+        <button id="btnChatWithAthena" type="button" className="fixed right-4 bottom-4 z-[65] rounded-full overflow-hidden bg-base-100 border border-base-300 shadow-lg p-1 hover:scale-105 transition-transform"
           data-testid="hub-athena-bubble" title="Chat with Athena (Alt+2)" aria-label="Chat with Athena" onClick={() => showChat("athena")}>
           <Athena size={48} />
         </button>

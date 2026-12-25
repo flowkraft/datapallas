@@ -52,7 +52,7 @@ export function useCanvasAutosave(canvasId: string, enabled: boolean): { flushSa
     }
 
     // The toolbar says "Saved": nothing more pops up over the canvas for what goes on by itself.
-    const { markSaving, markSaved, markError } = useSaveStatusStore.getState();
+    const { markSaving, markSaved, markDirty, markError } = useSaveStatusStore.getState();
 
     markSaving();
     const req = (async () => {
@@ -60,6 +60,8 @@ export function useCanvasAutosave(canvasId: string, enabled: boolean): { flushSa
         await pushToServer(canvasId);
         lastSnapshotRef.current = JSON.stringify(snapshotPersisted());
         markSaved();
+        // What was changed while it saved waits for its own save: whoever leaves now is asked first.
+        if (timer.current) markDirty();
       } catch (e) {
         const msg = e instanceof Error ? e.message : "Unknown error";
         markError(msg);

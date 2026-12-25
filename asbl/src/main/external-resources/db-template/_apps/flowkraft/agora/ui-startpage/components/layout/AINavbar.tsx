@@ -56,7 +56,7 @@ export function AINavbar() {
         <div className="flex flex-1 items-center gap-2">
 
           {/* Brand */}
-          <Link href={dashboardsOnly ? "/view" : "/"} className="flex items-center gap-2 shrink-0 no-underline text-base-content">
+          <Link id="lnkHome" href={dashboardsOnly ? "/view" : "/"} className="flex items-center gap-2 shrink-0 no-underline text-base-content">
             <span className="logo-lg flex items-center gap-1">
               <span
               className="text-3xl tracking-tight"
@@ -75,6 +75,7 @@ export function AINavbar() {
             {navLinks.map((link) => (
               <li key={link.href}>
                 <Link
+                  id={`lnkMenu-${link.href.slice(1)}`}
                   href={link.href}
                   className={isActive(link.href) ? 'menu-active' : ''}
                 >
@@ -90,7 +91,7 @@ export function AINavbar() {
         <div className="flex items-center gap-1">
 
           {/* Support email */}
-          <a href="mailto:support@datapallas.com" className="btn btn-ghost btn-sm normal-case gap-1">
+          <a id="lnkSupportEmail" href="mailto:support@datapallas.com" className="btn btn-ghost btn-sm normal-case gap-1">
             <IconEmail />
             support@datapallas.com
           </a>
@@ -228,6 +229,7 @@ export function AINavbar() {
           {/* Mobile menu button — nothing to open for a viewer, whose menu would be empty. */}
           {!dashboardsOnly && (
           <button
+            id="btnToggleMenu"
             type="button"
             onClick={() => setIsOpen(!isOpen)}
             className="btn btn-square btn-ghost md:hidden"
@@ -246,6 +248,7 @@ export function AINavbar() {
             {navLinks.map((link) => (
               <li key={link.href}>
                 <Link
+                  id={`lnkSmallMenu-${link.href.slice(1)}`}
                   href={link.href}
                   onClick={() => setIsOpen(false)}
                   className={isActive(link.href) ? 'menu-active' : ''}

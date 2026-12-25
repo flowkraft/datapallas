@@ -94,6 +94,7 @@ describe('a number that does not add up', () => {
     const data = [{ kind: 'a', total_amount: 10, customer: 'x' }, { kind: 'a', total_amount: 20, customer: 'x' }];
     const titled = (aggregation: string, field: string) => linesOf(draw({ data, rows: ['kind'], values: [field], aggregation }))[0][1];
     assert.equal(titled('minimum', 'total_amount'), 'Minimum total amount');
+    assert.equal(titled('minimum', 'total_amount_min'), 'Minimum total amount', 'the query says it already');
     assert.equal(titled('countUnique', 'customer'), 'Distinct customer count');
   });
 

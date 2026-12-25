@@ -35,8 +35,8 @@ function doesRead(ds: DataSource | null | undefined, name: string): boolean {
 /** The widgets whose question reads one of these filters. */
 export const widgetsReading = (names: string[], widgets: readonly Widget[]): Widget[] => widgets.filter((w) => names.some((name) => doesRead(w.dataSource, name)));
 
-/** One value is compared, several are looked up. */
-const comparedBy = (param: ParamMeta) => (param.control === "multiselect" ? "in" : "equals");
+/** One value is compared, several are looked up. A day and a time is where something begins: hardly a row is of that very minute. */
+const comparedBy = (param: ParamMeta) => (param.control === "multiselect" ? "in" : param.type === "datetime" ? "greater_or_equal" : "equals");
 
 /** The condition that makes a question on this column follow the filter. */
 function conditionOn(column: string, { param, to }: FilterEntry): VisualQuery["filters"][number] {

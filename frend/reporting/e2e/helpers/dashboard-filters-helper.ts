@@ -87,7 +87,11 @@ export async function addFilter(page: Page, filter: DashboardFilter): Promise<st
     id = await nameNow();
   }
   const kind = row.locator(`#selectParamKind-${id}`);
-  if (asks && (await kind.inputValue()) !== asks) await kind.selectOption(asks);
+  if (asks && (await kind.inputValue()) !== asks) {
+    await kind.selectOption(asks);
+    // A period has two names, of its first and its last day; what it becomes has one.
+    id = await nameNow();
+  }
 
   if (choices !== undefined) {
     const isSelect = /^\s*(SELECT|WITH)\b/i.test(choices);

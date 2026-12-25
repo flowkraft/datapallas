@@ -74,8 +74,11 @@ export function readerTitle(field: string): string | null {
   return title.charAt(0).toUpperCase() + title.slice(1);
 }
 
-/** What to call a column that is summarized on the spot, by its own name: "Total amount" is "Average total amount" then. */
+/** What to call a column that is summarized on the spot, by its own name: "Total amount" is "Average total amount" then. One that says it
+ *  already keeps its name: the smallest "Minimum salary" is one. */
 export function titleOfSummary(title: string, summary: string): string {
+  const says = SUMMARIES[summary]?.('').trim();
+  if (says && title.toLowerCase().startsWith(`${says} `)) return title;
   const counted = summary.startsWith('count') ? title.replace(/ ID$/, '') : title;
   const inside = /^[A-Z][a-z]/.test(counted) ? counted.charAt(0).toLowerCase() + counted.slice(1) : counted;
   const said = SUMMARIES[summary]?.(inside) ?? title;

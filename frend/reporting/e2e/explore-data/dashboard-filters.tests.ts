@@ -250,6 +250,13 @@ describe("FILTERS — the widgets that follow a filter", () => {
     const [customer] = filterOnColumn(columnOfTable(CUSTOMERS, "customer_id"), CUSTOMERS, SCHEMA, DUCK, []);
     expect(asked("shop.orders", { parameters: [customer] }).map((c) => c.column)).toEqual(["customer_id"]);
   });
+  it("a filter by a day and a time begins there: hardly a row is of that very minute", () => {
+    const since: ParamMeta = { id: "since", type: "datetime" };
+    expect(asked("shop.orders", { parameters: [since], columns: { since: ORDER_DATE } })).toEqual([{ column: "order_ts", operator: "greater_or_equal", value: "${since}" }]);
+    expect(bindingsFor(FIELDS, { parameters: [since], columns: { since: ORDER_DATE } }, SCHEMA, DUCK).map((b) => [b.member, b.operator, b.param])).toEqual([["OrderedAt", "greater_or_equal", "since"]]);
+    // − a filter by a day stays that day.
+    expect(asked("shop.orders", { parameters: [{ id: "since", type: "date" }], columns: { since: ORDER_DATE } }).map((c) => c.operator)).toEqual(["equals"]);
+  });
   it("a widget made from a table, and one that gets another table, start with them", () => {
     const before = useCanvasStore.getState();
     before.loadCanvas({ id: "c", name: "", description: "", connectionId: "", widgets: [], parametersConfig: { parameters: days, columns: { [days[0].id]: ORDER_DATE } }, dashboardSettings: {}, exportedReportCode: null });

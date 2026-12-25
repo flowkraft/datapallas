@@ -16,7 +16,9 @@
 //      and a second, direct look at the test agree);
 //   2. the code of the Canvas tests reaches a control by anything but its id (the exceptions below aside, which are listed in the table,
 //      with where each is used), or names an id no source writes;
-//   3. an id has no test at all: it needs an Mnn test in `canvas-mechanics.spec.ts`.
+//   3. an id has no test at all: it needs an Mnn test in `canvas-mechanics.spec.ts`;
+//   4. a control has no id, here or in the rest of what stands on a page with a dashboard: the menu at the top, Athena's button, every web
+//      component. What cannot have one is in `WITHOUT_ID`, with the reason.
 //
 // Run (on a copy, in frend/reporting):  CANVAS_ID_COVERAGE_OUT=/tmp/ids.md npx tsx e2e/dashboard-demos/canvas-id-coverage.ts
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -42,6 +44,16 @@ const UI_ROOTS: Array<{ dir: string; only?: string[]; exts: string[] }> = [
     exts: ['.svelte'],
     only: ['RbParameters.wc.svelte', 'RbTabulator.wc.svelte', 'RbPivotTable.wc.svelte', 'RbChart.wc.svelte', 'RbMap.wc.svelte', 'RbDetail.wc.svelte', 'RbSlicer.wc.svelte'],
   },
+];
+/** Read for controls without an id only: their own tests are elsewhere. */
+const ALSO_ON_THE_PAGE = ['hub-window/HubWindowHost.tsx', 'hub-window/ChatButton.tsx', 'layout/AINavbar.tsx'].map((file) => path.join(AGORA, 'components', file));
+/** What a person presses and that cannot have an id of its own. `inside`: what follows the tag. */
+const WITHOUT_ID: Array<{ is: (tag: string, inside: string) => boolean; why: string }> = [
+  { is: (tag) => tag.startsWith('<CommandInput'), why: 'cmdk gives this box an id of its own: it is the one box of its list, and the list has the id' },
+  { is: (tag, inside) => tag.startsWith('<CommandItem') && /\bid=/.test(inside.split('</CommandItem>')[0]), why: 'cmdk gives the line an id of its own: the name in it has ours' },
+  { is: (tag) => tag.startsWith('<div className="fixed inset-0 z-30" onClick='), why: 'nothing to see: the page behind an open menu, where a click closes it' },
+  { is: (tag) => tag.startsWith('<Setting part='), why: 'the button in it that goes back to the dashboard\'s own has the id, made from the `part`' },
+  { is: (tag) => tag.includes('{...box}'), why: 'the id comes with the rest it is given (`namedControlsIn` reads it)' },
 ];
 /** The page of all states is there in development only, and nobody builds a dashboard on it. */
 const EXCLUDED_DIRS = ['feels-just-right'];
@@ -121,7 +133,7 @@ interface UiId {
 }
 
 const TAGS = new Set([
-  'button', 'select', 'input', 'textarea', 'a', 'Button', 'Select', 'SelectTrigger', 'SelectItem', 'SelectContent',
+  'button', 'select', 'input', 'textarea', 'a', 'Link', 'summary', 'Button', 'Select', 'SelectTrigger', 'SelectItem', 'SelectContent',
   'SelectValue', 'Checkbox', 'Switch', 'TabsTrigger', 'DropdownMenuItem', 'DialogTrigger', 'PopoverTrigger', 'Slider',
   'RadioGroupItem', 'Textarea', 'Input',
 ]);
@@ -235,25 +247,44 @@ function namedControlsIn(src: string): string[] {
   return out;
 }
 
+/** What a person can press in a source file, with its tag as it is written. */
+function controlsIn(file: string, src: string): Array<{ tag: string; body: string; pos: number; line: number }> {
+  const out: Array<{ tag: string; body: string; pos: number; line: number }> = [];
+  const skip = file.endsWith('.svelte') ? scriptRanges(src) : [];
+  for (const m of src.matchAll(/<([A-Za-z][A-Za-z0-9.]*)(\s|>|\/)/g)) {
+    const pos = m.index!;
+    if (inComment(src, pos) || skip.some(([a, b]) => pos > a && pos < b)) continue;
+    const tag = m[1];
+    const body = tagText(src, pos);
+    let control = TAGS.has(tag) || SETTINGS.has(tag) || FAMILIES.has(tag);
+    // A box that only keeps a click from what is behind it is no control.
+    const acts = body.replace(/onClick=\{\((\w+)\) => \1\.stopPropagation\(\)\}/g, '');
+    if (!control && CLICKABLE.has(tag) && (acts.includes('onClick') || acts.includes('on:click'))) control = true;
+    if (control && !body.includes('asChild')) out.push({ tag, body, pos, line: src.slice(0, pos).split('\n').length });
+  }
+  return out;
+}
+
+/** The controls that have no id and could have one. */
+function withoutId(): string[] {
+  const files = [...UI_ROOTS.flatMap((root) => walk(root.dir, root.exts, root.only)), ...walk(WC, ['.svelte']), ...ALSO_ON_THE_PAGE];
+  return [...new Set(files)].flatMap((file) => {
+    const src = fs.readFileSync(file, 'utf8');
+    return controlsIn(file, src)
+      .filter(({ body, pos }) => idExpression(body) === null && !/\{id\}/.test(body) && !WITHOUT_ID.some(({ is }) => is(body, src.slice(pos + body.length))))
+      .map(({ body, line }) => `${display(file)}:${line} has no id: ${body.replace(/\s+/g, ' ').slice(0, 120)}`);
+  });
+}
+
 function uiIds(): UiId[] {
   const out: UiId[] = [];
   for (const root of UI_ROOTS) {
     for (const file of walk(root.dir, root.exts, root.only)) {
       const src = fs.readFileSync(file, 'utf8');
-      const skip = file.endsWith('.svelte') ? scriptRanges(src) : [];
-      for (const m of src.matchAll(/<([A-Za-z][A-Za-z0-9.]*)(\s|>|\/)/g)) {
-        const pos = m.index!;
-        if (inComment(src, pos) || skip.some(([a, b]) => pos > a && pos < b)) continue;
-        const tag = m[1];
-        const body = tagText(src, pos);
-        let control = TAGS.has(tag) || SETTINGS.has(tag) || FAMILIES.has(tag);
-        // A box that only keeps a click from what is behind it is no control.
-        const acts = body.replace(/onClick=\{\((\w+)\) => \1\.stopPropagation\(\)\}/g, '');
-        if (!control && CLICKABLE.has(tag) && (acts.includes('onClick') || acts.includes('on:click'))) control = true;
-        if (!control || body.includes('asChild')) continue;
+      for (const { tag, body, line } of controlsIn(file, src)) {
         const expr = idExpression(body);
         if (expr === null) continue;
-        out.push({ shape: FAMILIES.has(tag) ? `${shapeOf(expr)}-*` : shapeOf(expr), file: display(file), line: src.slice(0, pos).split('\n').length, tag });
+        out.push({ shape: FAMILIES.has(tag) ? `${shapeOf(expr)}-*` : shapeOf(expr), file: display(file), line, tag });
       }
       for (const id of namedControlsIn(src)) out.push({ shape: id, file: display(file), line: 1, tag: 'select' });
     }
@@ -340,7 +371,7 @@ function partsOf(selector: string): string[] {
 }
 
 /** Its id, wherever in the part it stands (`select#x`, `[id^="x-"]:checked`), the id of what it labels, or the id a widget has in its dashboard. */
-const NAMES_AN_ID = /#[\w*-]+|\[(?:id[\^$]?|for|component-id)=/;
+const NAMES_AN_ID = /#[\w*-]+|\[(?:id[\^$]?=|for=|component-id[=\]])/;
 
 function globToRegex(shape: string): RegExp {
   return new RegExp('^' + shape.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$');
@@ -596,6 +627,9 @@ function main(): void {
     if (fixtureIds.has(shape)) continue;
     if (!wideShapes.some((w) => reaches(shape, w, suffix))) problems.push(`${file} reaches #${shape}, and no UI source builds such an id`);
   }
+
+  // 4c. a control without an id
+  problems.push(...withoutId());
 
   // 5. ids with no test
   const excepted = rows.filter((r) => r.who.length === 0 && NO_USER_PATH.has(r.shape));

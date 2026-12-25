@@ -376,7 +376,7 @@
     {/if}
     <div class="rb-tour-head">
       <div class="rb-tour-title">{title}</div>
-      <button type="button" class="rb-tour-close" aria-label="Close the tour" title="Close (Esc)"
+      <button type="button" id="btnTourClose" class="rb-tour-close" aria-label="Close the tour" title="Close (Esc)"
               on:click={() => finish(false)}>×</button>
     </div>
     <!-- richText escapes everything and turns only **word** into <strong>, so no markup can come in. -->
@@ -386,9 +386,9 @@
       {#key index}<div class="rb-tour-art" aria-hidden="true">{@html celebrateSvg()}</div>{/key}
     {/if}
     <div class="rb-tour-foot">
-      <button type="button" class="rb-tour-btn" disabled={index === 0} on:click={back}>Back</button>
+      <button type="button" id="btnTourBack" class="rb-tour-btn" disabled={index === 0} on:click={back}>Back</button>
       <span class="rb-tour-progress">{index + 1}/{steps.length}</span>
-      <button type="button" bind:this={nextEl} class="rb-tour-btn rb-tour-primary" on:click={next}>{isLast ? 'Finish' : 'Next'}</button>
+      <button type="button" id="btnTourNext" bind:this={nextEl} class="rb-tour-btn rb-tour-primary" on:click={next}>{isLast ? 'Finish' : 'Next'}</button>
     </div>
   </div>
 {/if}

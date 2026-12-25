@@ -243,6 +243,8 @@
   function open() {
     map = L.map(container, { zoomSnap: 0.25, maxBoundsViscosity: 1, scrollWheelZoom: false, dragging: !L.Browser.mobile });
     map.attributionControl.setPrefix(false);
+    // The two buttons are Leaflet's: they get the id of this map as soon as they are there.
+    if (componentId) for (const [way, id] of [["in", "btnMapZoomIn"], ["out", "btnMapZoomOut"]]) container.querySelector(`.leaflet-control-zoom-${way}`)?.setAttribute("id", `${id}-${componentId}`);
     map.setView([20, 0], 2);
     shapes = L.layerGroup().addTo(map);
     pointsRenderer = L.canvas({ padding: 0.3 });

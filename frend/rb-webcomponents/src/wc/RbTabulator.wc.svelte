@@ -388,7 +388,8 @@
 
   // The rows and cells Tabulator draws get ids too, so a reader names "row n of this table"
   // and not Tabulator's classes: tabRow-<cid>-<n> and tabCell-<cid>-<n>-<field>, n the row's
-  // place as drawn on the page (0 is the top row, after the table's own sort and filter). A row
+  // place as drawn on the page (0 is the top row, after the table's own sort and filter), and
+  // tabLink-<cid>-<n>-<field> is the link a cell shows. A row
   // is named when Tabulator first lays it out (rowFormatter), and the drawn rows again after every
   // render and scroll, since Tabulator keeps a row's element when it sorts, filters or scrolls.
   // Only a table with a component id. Ids only — no class, listener, order or option changes.
@@ -400,7 +401,21 @@
     el.id = `tabRow-${componentId}-${n}`;
     row.getCells().forEach((cell: any) => {
       const field = cell.getField();
-      if (field) cell.getElement().id = `tabCell-${componentId}-${n}-${field}`;
+      if (!field) return;
+      const box = cell.getElement(), link = box.querySelector('a');
+      box.id = `tabCell-${componentId}-${n}-${field}`;
+      if (link) link.id = `tabLink-${componentId}-${n}-${field}`;
+    });
+  }
+  /** The name of a column, which sorts, and the box in it that filters: tabHeading-<cid>-<field>, tabHeadingFilter-<cid>-<field>. */
+  function tagHeadings(): void {
+    if (!container || !componentId) return;
+    container.querySelectorAll('.tabulator-header .tabulator-col[tabulator-field]').forEach((heading) => {
+      const field = heading.getAttribute('tabulator-field');
+      if (!field) return;
+      heading.id = `tabHeading-${componentId}-${field}`;
+      const box = heading.querySelector('.tabulator-header-filter input, .tabulator-header-filter select');
+      if (box) box.id = `tabHeadingFilter-${componentId}-${field}`;
     });
   }
   function tagRows(): void {
@@ -774,11 +789,13 @@
         updateTable(); // what arrived while it was built
         coverWhatScrolls();
         tagPagerControls();
+        tagHeadings();
         if (fitPending) fitToContent();
       });
       made.on('dataProcessed', () => { fitPending = true; });
       made.on('renderComplete', () => {
         tagPagerControls();
+        tagHeadings();
         tagRows();
         if (fitPending) requestAnimationFrame(fitToContent);
       });

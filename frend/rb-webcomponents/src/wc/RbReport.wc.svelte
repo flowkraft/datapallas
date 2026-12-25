@@ -1116,7 +1116,7 @@
           on:change={handleParameterChange}
           on:submit={handleParameterSubmit}
         ></rb-parameters>
-        <button class="rb-report-run-btn" on:click={() => fetchData()} disabled={loading}>
+        <button id="btnRunReport-{reportId}" class="rb-report-run-btn" on:click={() => fetchData()} disabled={loading}>
           {loading ? 'Loading...' : 'Run Report'}
         </button>
       </div>
@@ -1194,7 +1194,7 @@
     <div class="rb-report-entity-html">
       {#if showPrintButton}
         <div class="rb-report-print-toolbar">
-          <button class="rb-report-print-btn" on:click={printReport} title="Print or Save as PDF">
+          <button id="btnPrintReport-{reportId}" class="rb-report-print-btn" on:click={printReport} title="Print or Save as PDF">
             <svg class="rb-report-print-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M6 9V2h12v7"/>
               <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>

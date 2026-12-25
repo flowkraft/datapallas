@@ -86,6 +86,7 @@ import {
   selectConnection,
   selectLastWidget,
   selectWidget,
+  setAggregationCondition,
   setConditionValue,
   setTimeBucket,
   setVisualLimit,
@@ -1332,12 +1333,15 @@ test.describe('Canvas mechanics', () => {
         await textBox.fill('Autosave one');
         await expect(page.locator('#saveStatus')).toContainText('Unsaved changes');
         await expect(page.locator('#saveStatus')).toContainText('Saving…', { timeout: 10_000 });
+        // − A change made while it saves is not called saved with it. + It is saved after it.
+        await textBox.fill('Autosave one, and more');
+        await expect(page.locator('#saveStatus')).toContainText('Unsaved changes', { timeout: 10_000 });
         await expect(page.locator('#saveStatus')).toContainText('Saved ·', { timeout: 20_000 });
         await page.unroute(PUT_URL);
 
         // + A reload shows the change.
         await page.reload();
-        await expect(page.locator(`#widget-${textId}`)).toContainText('Autosave one', { timeout: 30_000 });
+        await expect(page.locator(`#widget-${textId}`)).toContainText('Autosave one, and more', { timeout: 30_000 });
 
         // + Ctrl+S saves at once: a PUT leaves within 900 ms of the keys, well before the 1.2 s debounce.
         await aSelectWidget(page, textId);
@@ -6534,7 +6538,7 @@ test('(canvas mechanics) M88 Tables: a line of totals, search, dragged columns, 
       await total('sum');
       await expect.poll(atTheEnd, { message: 'their sum again', timeout: 15_000 }).toBe(String(pOrders.length));
       const width = await reach(page, '#inputColumnWidth');
-      const drawnWide = async () => canvasTable.locator('.tabulator-col[tabulator-field="order_id_count"]').evaluate((col) => (col as HTMLElement).offsetWidth);
+      const drawnWide = async () => page.locator(`[id="tabHeading-${table}-order_id_count"]`).evaluate((col) => (col as HTMLElement).offsetWidth);
       await width.fill('300');
       await width.press('Enter');
       await expect.poll(drawnWide, { message: 'as wide as typed', timeout: 15_000 }).toBe(300);
@@ -6550,7 +6554,7 @@ test('(canvas mechanics) M88 Tables: a line of totals, search, dragged columns, 
 
       // + a search box over each column narrows the rows.
       await setTabulatorOptions(page, { search: true });
-      const channelFilter = canvasTable.locator('.tabulator-col[tabulator-field="channel"] .tabulator-header-filter input');
+      const channelFilter = page.locator(`[id="tabHeadingFilter-${table}-channel"]`);
       await expect(channelFilter, 'a search box over the channels').toBeVisible({ timeout: 30_000 });
       // Tabulator searches as keys are let go: the box is typed into, not just filled.
       await channelFilter.fill('web');
@@ -6576,8 +6580,8 @@ test('(canvas mechanics) M88 Tables: a line of totals, search, dragged columns, 
       const fieldsOf = (at: Locator) => at.locator('.tabulator-header .tabulator-col[tabulator-field]')
         .evaluateAll((cols) => cols.map((c) => c.getAttribute('tabulator-field')));
       expect((await fieldsOf(canvasTable))[0], 'the channels come first').toBe('channel');
-      const from = await canvasTable.locator('.tabulator-col[tabulator-field="order_id_count"] .tabulator-col-title').boundingBox();
-      const to = await canvasTable.locator('.tabulator-col[tabulator-field="channel"] .tabulator-col-title').boundingBox();
+      const from = await page.locator(`[id="tabHeading-${table}-order_id_count"] .tabulator-col-title`).boundingBox();
+      const to = await page.locator(`[id="tabHeading-${table}-channel"] .tabulator-col-title`).boundingBox();
       await page.mouse.move(from!.x + 5, from!.y + from!.height / 2);
       await page.mouse.down();
       await page.waitForTimeout(400);
@@ -6606,7 +6610,7 @@ test('(canvas mechanics) M88 Tables: a line of totals, search, dragged columns, 
         { message: 'the published totals row', timeout: 30_000, intervals: [1_000] }).toBe(String(pOrders.length));
       await expect.poll(async () => tHighlighted(pub, 'above'),
         { message: 'the published highlight', timeout: 30_000, intervals: [1_000] }).toBe(1);
-      const pubFilter = pub.locator('.tabulator-col[tabulator-field="channel"] .tabulator-header-filter input');
+      const pubFilter = page.locator(`[id="tabHeadingFilter-${tables[0]}-channel"]`);
       await pubFilter.fill('web');
       await pubFilter.press('End');
       await expect.poll(async () => pub.locator('.tabulator-row:not(.tabulator-calcs)').count(),
@@ -7979,6 +7983,14 @@ test('(canvas mechanics) M105 A map of US states', async () => {
         .toBe(canonical(STATES));
       expect(await mFills(pubMap), 'in the same colour').toEqual(['rgba(214, 39, 40)']);
       await expect(page.locator(`[id="widgetMapLegend-${maps[0]}"]`), 'and without a legend').toHaveCount(0);
+
+      // + its reader comes nearer with one button, and back with the other.
+      const near = () => pubMap.evaluate((el) => (((el.getRootNode() as ShadowRoot).host ?? el) as unknown as { getMapInstance(): { getZoom(): number } }).getMapInstance().getZoom());
+      const whole = await near();
+      await page.locator(`[id="btnMapZoomIn-${maps[0]}"]`).click();
+      await expect.poll(near, { message: 'one step nearer', timeout: 15_000 }).toBe(whole + 1);
+      await page.locator(`[id="btnMapZoomOut-${maps[0]}"]`).click();
+      await expect.poll(near, { message: 'the whole map again', timeout: 15_000 }).toBe(whole);
     });
   } finally {
     if (reportId) await deleteReportAsAdmin(reportId);
@@ -8453,9 +8465,7 @@ test('(canvas mechanics) M109 A viewer sorts and pages a published table; Unpubl
       // ── A viewer sorts and pages the published table ──────────────────────
       await openPublished(page, reportId);
       await pWaitCells(page, table, (cells) => cells.length === PAGE, `the published table shows ${PAGE} rows a page`);
-      const pub = page.locator(`[component-id="${table}"]`);
-      // The column's header: Tabulator draws it without an id of its own (M88 reaches it the same way).
-      const costHeader = pub.locator('.tabulator-col[tabulator-field="unit_cost"]');
+      const costHeader = page.locator(`[id="tabHeading-${table}-unit_cost"]`);
       /** The product ids of the rows the table draws now, top to bottom. */
       const drawnIds = async (): Promise<string[]> =>
         (await page.locator(`[id^="tabCell-${table}-"][id$="-product_id"]`).allInnerTexts()).map((t) => bDigits(t));
@@ -9227,12 +9237,48 @@ function lTally(rows: Array<Record<string, string>>, group: (r: Record<string, s
   return Object.fromEntries(Object.entries(out).map(([name, n]) => [name, lCents(n)]));
 }
 
-/** Waits until a widget has exactly these groups, each with its number. */
-async function lGroupsAre(page: Page, widgetId: string, [by, number]: [string, string], expected: Record<string, number>, message: string): Promise<void> {
+/** The rows a table shows, each by its columns, in the words and the numbers that stand there. */
+async function kRows(page: Page, id: string): Promise<Array<Record<string, string>>> {
+  return page.locator(`[id^="tabRow-${id}-"]`).evaluateAll((rows, start) => rows.map((row) => Object.fromEntries(
+    Array.from(row.querySelectorAll('[id^="tabCell-"]')).map((cell) => [cell.id.slice(start).replace(/^\d+-/, ''), (cell as HTMLElement).innerText.trim()]),
+  )), `tabCell-${id}-`.length);
+}
+
+/** Waits until a table shows exactly these groups, each with its number: all of them, or as many as it draws at once. */
+async function lGroupsAre(page: Page, id: string, [by, number]: [string, string], expected: Record<string, number>, message: string): Promise<void> {
+  const groups = Object.fromEntries(Object.entries(expected).map(([name, n]) => [asWritten(name), n]));
   await expect
-    .poll(async () => Object.fromEntries((await eWidgetRows(page, widgetId)).map((r) => [String(r[by] ?? ''), lCents(Number(r[number]))])),
-      { message, timeout: 30_000, intervals: [500] })
-    .toEqual(expected);
+    .poll(async () => {
+      const shown = Object.fromEntries((await kRows(page, id)).map((r) => [r[by], Number(r[number]?.replace(/,/g, ''))]));
+      const isPart = Object.keys(shown).length >= 20 && Object.entries(shown).every(([name, n]) => groups[name] === n);
+      return isPart ? groups : shown;
+    }, { message, timeout: 30_000, intervals: [500] })
+    .toEqual(groups);
+}
+
+/** A widget as somebody finds it on a page: where it is drawn, and the name its parts go by there. */
+interface KShown { id: string; at: Locator }
+
+/** It holds afterwards, as in daily work: the canvas opened again shows the same, and so does the dashboard its readers open. Slicers are left out. */
+async function kLater(page: Page, canvasId: string, holds: (where: string, ...widgets: KShown[]) => Promise<void>): Promise<void> {
+  /** The names of the widgets on this page, in the order they were added. */
+  const named = async (widgets: Locator, name: string) =>
+    (await widgets.evaluateAll((all, of) => all.filter((el) => el.tagName !== 'RB-SLICER').map((el) => el.getAttribute(of)!), name)).map((id) => id.replace('widgetViz-', ''));
+  const drawn = page.locator('[id^="widgetViz-"]');
+  const ids = await named(drawn, 'id');
+  await expect(page.locator('#saveStatus')).toContainText('Saved ·', { timeout: 20_000 });
+  await page.goto(`${AGORA_BASE_URL}/explore-data/${canvasId}`);
+  await expect.poll(() => named(drawn, 'id'), { message: 'every widget is there again', timeout: 60_000 }).toEqual(ids);
+  await holds('opened again', ...ids.map((id) => ({ id, at: cViz(page, id) })));
+  const { reportId } = await publishDashboard(page);
+  try {
+    await openPublished(page, reportId);
+    const published = page.locator('#publishedDashboard [component-id]');
+    await expect.poll(async () => (await named(published, 'component-id')).length, { message: 'every widget is published', timeout: 60_000 }).toBe(ids.length);
+    await holds('published', ...(await named(published, 'component-id')).map((id) => ({ id, at: page.locator(`[component-id="${id}"]`) })));
+  } finally {
+    await deleteReportAsAdmin(reportId);
+  }
 }
 
 /** A widget with one number of a table, as a value. */
@@ -9244,9 +9290,9 @@ async function lNumber(page: Page, table: string, func: string, field: string): 
   return id;
 }
 
-test('(canvas mechanics) M123 Linked tables: grouped, filtered and calculated by a column of another table, over one link and over two', async () => {
+test('(canvas mechanics) M123 A person groups, filters and calculates by a column of another table, over one link and over two, without a join', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-  await withFreshCanvas(page, 'E2E mech M123 Linked tables', async () => {
+  await withFreshCanvas(page, 'E2E mech M123 Linked tables', async (canvasId) => {
     // − the cities are linked with nothing: their own columns, under no heading, and the cubes are named for whoever misses one.
     await eNewVisualWidget(page, 'geo_cities');
     await expect(page.locator('#btnAddLinkedColumn')).toHaveCount(0);
@@ -9263,7 +9309,7 @@ test('(canvas mechanics) M123 Linked tables: grouped, filtered and calculated by
     await addAggregation(page, 0, 'SUM', 'total_amount');
     await waitForAnswer(page);
     const total = lCents(pOrders.reduce((sum, o) => sum + lAmount(o), 0));
-    await g4ScalarIs(page, orders, total, 'the amount of all orders');
+    await expect(cViz(page, orders), 'the amount of all orders').toHaveText(Math.round(total).toLocaleString('en-US'), { timeout: 30_000 });
     const segment = await addGroupBy(page, 'customer.segment');
     await waitForAnswer(page);
     await switchToWidget(page, 'tabulator');
@@ -9285,8 +9331,8 @@ test('(canvas mechanics) M123 Linked tables: grouped, filtered and calculated by
     const buyer = await addGroupBy(page, 'customer.segment');
     await waitForAnswer(page);
     await switchToWidget(page, 'tabulator');
-    await lGroupsAre(page, lines, [buyer, 'cost_sum'],
-      lTally(lLines, (l) => lSegment(lOrders.get(l.order_id)!), (l) => Number(l.qty) * Number(lProducts.get(l.product_id)!.unit_cost)), 'the cost per segment, over two links');
+    const costs = lTally(lLines, (l) => lSegment(lOrders.get(l.order_id)!), (l) => Number(l.qty) * Number(lProducts.get(l.product_id)!.unit_cost));
+    await lGroupsAre(page, lines, [buyer, 'cost_sum'], costs, 'the cost per segment, over two links');
 
     // + the same as a formula: the price is picked into it where a person would have to know its name.
     await addFormula(page, 1, 'same_cost', 'qty *');
@@ -9294,13 +9340,18 @@ test('(canvas mechanics) M123 Linked tables: grouped, filtered and calculated by
     await expect(page.locator('#inputComputedFormula-1')).toHaveValue('qty * product_unit_cost');
     await addAggregation(page, 1, 'SUM', 'same_cost');
     await waitForAnswer(page);
-    await pWaitRows(page, lines, (rows) => rows.length > 0 && rows.every((r) => lCents(Number(r.same_cost_sum)) === lCents(Number(r.cost_sum))), 'both cost the same');
+    await lGroupsAre(page, lines, [buyer, 'same_cost_sum'], costs, 'both cost the same');
+
+    await kLater(page, canvasId, async (where, _cities, amounts, cost) => {
+      await lGroupsAre(page, amounts.id, [segment, 'total_amount_sum'], lTally(germans, lSegment, lAmount), `${where}, the amounts`);
+      await lGroupsAre(page, cost.id, [buyer, 'same_cost_sum'], costs, `${where}, the costs`);
+    });
   });
 });
 
-test('(canvas mechanics) M124 A linked column in a filter alone, and in a list of rows alone; who has no partner stays', async () => {
+test('(canvas mechanics) M124 A person lists the orders of enterprises with the name of each customer, and counts tickets by the channel of their order, those without one too', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-  await withFreshCanvas(page, 'E2E mech M124 Linked, without Group by', async () => {
+  await withFreshCanvas(page, 'E2E mech M124 Linked, without Group by', async (canvasId) => {
     const own = Object.keys(pOrders[0]);
     const customerOf = (o: Record<string, unknown>) => lCustomers.get(String(o.customer_id))!;
     const list = await eNewVisualWidget(page, 'orders');
@@ -9308,21 +9359,25 @@ test('(canvas mechanics) M124 A linked column in a filter alone, and in a list o
     // + a filter alone: only the orders of these customers, with the columns of an order and no other.
     await addVisualFilter(page, 0, 'customer.segment', 'equals', 'Enterprise');
     await waitForAnswer(page);
-    const filtered = await pWaitRows(page, list, (rows) => rows.every((o) => customerOf(o).segment === 'Enterprise'), 'the orders of enterprises');
-    expect(Object.keys(filtered[0])).toEqual(own);
+    const headings = () => page.locator(`[id^="tabHeading-${list}-"]`).evaluateAll((all, start) => all.map((h) => h.id.slice(start)), `tabHeading-${list}-`.length);
+    /** Each order that stands there is one of an enterprise, beside the name of its own customer where that is asked for: how many are not. */
+    const ordersAre = (id: string, isNamed: boolean, message: string) => expect.poll(async () => {
+      const rows = await kRows(page, id);
+      return rows.length < 20 ? `${rows.length} rows` : rows.filter((o) => customerOf(o)?.segment !== 'Enterprise' || o.customer_name !== (isNamed ? customerOf(o).name : undefined)).length;
+    }, { message, timeout: 30_000, intervals: [500] }).toBe(0);
+    await ordersAre(list, false, 'the orders of enterprises');
+    expect(await headings()).toEqual(own);
 
     // + one more column: each order has the name of its own customer beside it.
     await pickColumn(page, 'btnAddLinkedColumn', 'customer.name');
     await waitForAnswer(page);
-    const named = await pWaitRows(page, list, (rows) => 'customer_name' in rows[0], 'the name of the customer beside each order');
-    expect(named.filter((o) => o.customer_name !== customerOf(o).name), 'the name of another customer').toEqual([]);
-    expect(Object.keys(named[0])).toEqual([...own, 'customer_name']);
+    await ordersAre(list, true, 'the name of the customer beside each order');
+    expect(await headings()).toEqual([...own, 'customer_name']);
 
     // − a click on its name takes it out again, and the filter stays.
     await page.locator('[id="btnColumn-customer_name"]').click();
     await waitForAnswer(page);
-    const again = await pWaitRows(page, list, (rows) => !('customer_name' in rows[0]), 'the columns of an order');
-    expect(again.every((o) => customerOf(o).segment === 'Enterprise')).toBe(true);
+    await ordersAre(list, false, 'the columns of an order');
 
     // + a ticket about no order is still a ticket: it has a group of its own, and the groups are all tickets together.
     const tickets = await eNewVisualWidget(page, 'support_tickets');
@@ -9333,15 +9388,20 @@ test('(canvas mechanics) M124 A linked column in a filter alone, and in a list o
     const perChannel = lTally(lTickets, (t) => lOrders.get(t.order_id)?.channel ?? '');
     expect(perChannel[''], 'tickets without an order').toBeGreaterThan(0);
     await lGroupsAre(page, tickets, [channel, 'count'], perChannel, 'the tickets per channel of their order');
+
+    await kLater(page, canvasId, async (where, orders, perOrder) => {
+      await ordersAre(orders.id, false, `${where}, the orders of enterprises`);
+      await lGroupsAre(page, perOrder.id, [channel, 'count'], perChannel, `${where}, the tickets`);
+    });
   });
 });
 
-test('(canvas mechanics) M125 The name instead of an id; and a link that nothing in the database says, told once', async () => {
+test('(canvas mechanics) M125 A person sees the name instead of an id, and tells the Canvas once how two tables belong together', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   const kept = `${SERVER_URL}/api/connections/${DASH_DEMO_CONNECTION}/metadata/linked-tables`;
   const { content: toldBefore = '' } = await (await adminFetch(kept)).json();
   try {
-    await withFreshCanvas(page, 'E2E mech M125 Names and links', async () => {
+    await withFreshCanvas(page, 'E2E mech M125 Names and links', async (canvasId) => {
       // + the orders per number of a customer: one click, and they are per name.
       const orders = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', '*');
@@ -9352,7 +9412,9 @@ test('(canvas mechanics) M125 The name instead of an id; and a link that nothing
       await expect(page.locator('#btnRemoveGroupBy-customer_name')).toBeVisible();
       await expect(page.locator('#btnRemoveGroupBy-customer_id')).toHaveCount(0);
       await switchToWidget(page, 'tabulator');
-      await lGroupsAre(page, orders, ['customer_name', 'count'], lTally(pOrders, (o) => lCustomers.get(o.customer_id)!.name), 'the orders per name');
+      const perName = lTally(pOrders, (o) => lCustomers.get(o.customer_id)!.name);
+      await lGroupsAre(page, orders, ['customer_name', 'count'], perName, 'the orders per name');
+      expect(await eWidgetRows(page, orders), 'nobody is missing on the pages after it').toHaveLength(Object.keys(perName).length);
 
       // − that the account manager of a customer is an employee, no name says: the list has the city only.
       const customers = await eNewVisualWidget(page, 'customers');
@@ -9391,27 +9453,34 @@ test('(canvas mechanics) M125 The name instead of an id; and a link that nothing
       expect(Object.keys(await offeredIn(page, 'btnMoreGroupBy'))).not.toContain('Account manager');
       await selectWidget(page, customers);
       await lGroupsAre(page, customers, byJob, perJob, 'the same answer');
+
+      await kLater(page, canvasId, async (where, names, jobs) => {
+        await lGroupsAre(page, names.id, ['customer_name', 'count'], perName, `${where}, the orders per name`);
+        await lGroupsAre(page, jobs.id, byJob, perJob, `${where}, the customers per job`);
+      });
     });
   } finally {
     await adminFetch(kept, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: toldBefore }) });
   }
 });
 
-test('(canvas mechanics) M126 One filter and one slicer move the widgets of three tables', async () => {
+test('(canvas mechanics) M126 A person sets one filter and picks in one slicer, and the numbers of three tables follow', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-  await withFreshCanvas(page, 'E2E mech M126 Filters across tables', async () => {
+  await withFreshCanvas(page, 'E2E mech M126 Filters across tables', async (canvasId) => {
     const orders = await lNumber(page, 'orders', 'COUNT', 'order_id');
     const sold = await lNumber(page, 'order_lines', 'SUM', 'qty');
     const customers = await lNumber(page, 'customers', 'COUNT', 'customer_id');
     const cities = await lNumber(page, 'geo_cities', 'COUNT', 'city_id');
     const orderOf = (l: Record<string, string>) => lOrders.get(l.order_id)!;
     const allCities = frozenRows('geo_cities').length;
-    /** The numbers of the four widgets, for the orders that count: the customers are filtered by their segment alone. */
-    const numbersAre = async (counts: (o: Record<string, string>) => boolean, segment: string | undefined, message: string) => {
-      await g4ScalarIs(page, orders, pCount(counts), `${message}: orders`);
-      await g4ScalarIs(page, sold, lLines.filter((l) => counts(orderOf(l))).reduce((sum, l) => sum + Number(l.qty), 0), `${message}: pieces sold`);
-      await g4ScalarIs(page, customers, [...lCustomers.values()].filter((c) => !segment || c.segment === segment).length, `${message}: customers`);
-      await g4ScalarIs(page, cities, allCities, `${message}: cities`);
+    /** What the four widgets say, for the orders that count: the customers are filtered by their segment alone. */
+    const numbersAre = async (counts: (o: Record<string, string>) => boolean, segment: string | undefined, message: string,
+      [ofOrders, ofPieces, ofCustomers, ofCities] = [orders, sold, customers, cities].map((id) => cViz(page, id))) => {
+      const says = (at: Locator, n: number, of: string) => expect(at, `${message}: ${of}`).toHaveText(n.toLocaleString('en-US'), { timeout: 30_000 });
+      await says(ofOrders, pCount(counts), 'orders');
+      await says(ofPieces, lLines.filter((l) => counts(orderOf(l))).reduce((sum, l) => sum + Number(l.qty), 0), 'pieces sold');
+      await says(ofCustomers, [...lCustomers.values()].filter((c) => !segment || c.segment === segment).length, 'customers');
+      await says(ofCities, allCities, 'cities');
     };
     await numbersAre(() => true, undefined, 'nothing picked');
 
@@ -9442,12 +9511,14 @@ test('(canvas mechanics) M126 One filter and one slicer move the widgets of thre
     await numbersAre(onTheWeb, 'Enterprise', 'enterprises, on the web again');
     await pClick(page, slicer, 'web');
     await numbersAre(isEnterprise, 'Enterprise', 'enterprises again');
+
+    await kLater(page, canvasId, (where, ...widgets) => numbersAre(isEnterprise, 'Enterprise', where, widgets.map(({ at }) => at)));
   });
 });
 
-test('(canvas mechanics) M127 Finetune has the join, and a join written by hand is shown as clicks', async () => {
+test('(canvas mechanics) M127 A person reads the join their clicks make, and goes on by clicks from a join they wrote', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-  await withFreshCanvas(page, 'E2E mech M127 Joins on both sides', async () => {
+  await withFreshCanvas(page, 'E2E mech M127 Joins on both sides', async (canvasId) => {
     const by: [string, string] = ['customer_segment', 'total_amount_sum'];
 
     // + what the clicks write: one join on the keys, that keeps an order without a customer.
@@ -9480,14 +9551,20 @@ test('(canvas mechanics) M127 Finetune has the join, and a join written by hand 
     // + from there it goes on by clicks: another filter on the customer, and the SQL still has one join.
     await addVisualFilter(page, 2, 'customer.country_code', 'equals', 'DE');
     await waitForAnswer(page);
-    await lGroupsAre(page, typed, revenue, lTally(kept.filter((o) => lCustomers.get(o.customer_id)!.country_code === 'DE'), lSegment, lAmount), 'German customers only');
+    const german = lTally(kept.filter((o) => lCustomers.get(o.customer_id)!.country_code === 'DE'), lSegment, lAmount);
+    await lGroupsAre(page, typed, revenue, german, 'German customers only');
     const after = await glanceAtFinetune(page);
     expect(after.match(/JOIN/g)).toHaveLength(1);
     expect(after).toContain("'DE'");
+
+    await kLater(page, canvasId, async (where, first, second) => {
+      await lGroupsAre(page, first.id, by, lTally(pOrders, lSegment, lAmount), `${where}, by clicks`);
+      await lGroupsAre(page, second.id, revenue, german, `${where}, from a join written by hand`);
+    });
   });
 });
 
-test('(canvas mechanics) M128 Published, a linked question says the same, follows a slicer, and opens the rows behind a bar', async () => {
+test('(canvas mechanics) M128 The readers of a dashboard see the orders per segment, pick a channel, and open the orders behind a bar', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   let reportId: string | undefined;
   try {
@@ -9544,9 +9621,9 @@ test('(canvas mechanics) M128 Published, a linked question says the same, follow
   }
 });
 
-test('(canvas mechanics) M129 The names of the columns under a grouped question: a click groups or adds up, a second one takes it out', async () => {
+test('(canvas mechanics) M129 A person groups and adds up by a click on the name of a column, and takes it out by a second one', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-  await withFreshCanvas(page, 'E2E mech M129 Names that work', async () => {
+  await withFreshCanvas(page, 'E2E mech M129 Names that work', async (canvasId) => {
     const id = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', '*');
     await addGroupBy(page, 'channel');
@@ -9555,9 +9632,9 @@ test('(canvas mechanics) M129 The names of the columns under a grouped question:
     await page.locator('#btnShowColumns').click();
     const name = (column: string) => page.locator(`[id="btnUseColumn-${column}"]`);
     const has = async (columns: string[], message: string) => {
-      await expect.poll(async () => Object.keys((await eWidgetRows(page, id))[0]).sort(), { message, timeout: 30_000, intervals: [500] }).toEqual([...columns].sort());
+      await expect.poll(async () => (await page.locator(`[id^="tabHeading-${id}-"]`).evaluateAll((all, start) => all.map((h) => h.id.slice(start)), `tabHeading-${id}-`.length)).sort(),
+        { message, timeout: 30_000, intervals: [500] }).toEqual([...columns].sort());
     };
-
     // + what is in use is marked, and the tooltip says what a click does.
     await expect(name('channel')).toHaveAttribute('aria-pressed', 'true');
     await expect(name('status')).toHaveAttribute('aria-pressed', 'false');
@@ -9567,6 +9644,9 @@ test('(canvas mechanics) M129 The names of the columns under a grouped question:
     await name('status').click();
     await waitForAnswer(page);
     await has(['channel', 'status', 'count'], 'grouped by the status too');
+    const both = lTally(pOrders, (o) => `${asWritten(o.channel)}, ${asWritten(o.status)}`);
+    await expect.poll(async () => Object.fromEntries((await kRows(page, id)).map((r) => [`${r.channel}, ${r.status}`, Number(r.count.replace(/,/g, ''))])),
+      { message: 'the orders of each channel and status', timeout: 30_000 }).toEqual(both);
     await name('subtotal').click();
     await waitForAnswer(page);
     await has(['channel', 'status', 'count', 'subtotal_sum'], 'and the subtotals added up');
@@ -9580,9 +9660,11 @@ test('(canvas mechanics) M129 The names of the columns under a grouped question:
       await expect(name(column)).toHaveAttribute('aria-pressed', 'false');
     }
     await has(['channel', 'count', 'subtotal_sum'], 'per channel again');
-    const [web] = (await eWidgetRows(page, id)).filter((r) => r.channel === 'web');
-    expect([Number(web.count), lCents(Number(web.subtotal_sum))])
-      .toEqual([pPerChannel().web, lTally(pOrders, (o) => o.channel, (o) => Number(o.subtotal)).web]);
+    const numbersAre = async (at: string, message: string) => {
+      await lGroupsAre(page, at, ['channel', 'count'], pPerChannel(), `${message}, the orders`);
+      await lGroupsAre(page, at, ['channel', 'subtotal_sum'], lTally(pOrders, (o) => o.channel, (o) => Number(o.subtotal)), `${message}, their subtotals`);
+    };
+    await numbersAre(id, 'per channel again');
 
     // + the columns of linked tables are here as well, and once picked they stand among the names.
     await expect(page.locator('#btnAddLinkedColumn')).toContainText('of Customer, City and Warehouse');
@@ -9593,12 +9675,15 @@ test('(canvas mechanics) M129 The names of the columns under a grouped question:
     await name('customer_segment').click();
     await waitForAnswer(page);
     await has(['channel', 'count', 'subtotal_sum'], 'without the segment');
+
+    await numbersAre(id, 'without the segment');
+    await kLater(page, canvasId, (where, table) => numbersAre(table.id, where));
   });
 });
 
-test('(canvas mechanics) M130 More groups than a chart has a place for are said, never drawn wrong; a map asks for each country alone', async () => {
+test('(canvas mechanics) M130 A person who asks for more groups than a chart can draw is told so, and has them all in a pivot or a table one click later; a map is right by itself', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-  await withFreshCanvas(page, 'E2E mech M130 Too many groups', async () => {
+  await withFreshCanvas(page, 'E2E mech M130 Too many groups', async (canvasId) => {
     const id = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', '*');
     for (const column of ['channel', 'customer.segment']) await addGroupBy(page, column);
@@ -9626,14 +9711,23 @@ test('(canvas mechanics) M130 More groups than a chart has a place for are said,
     // + or a table, with a row for each three that come together.
     await page.locator('#btnCanvasUndo').click();
     await page.locator(`[id="btnShowAlsoAs-${id}"]`).click();
-    const three = new Set(pOrders.map((o) => [o.channel, lSegment(o), o.status].join())).size;
-    await pWaitRows(page, id, (rows) => rows.length === three && rows.reduce((sum, r) => sum + Number(r.count), 0) === pOrders.length, 'every order is in one row');
+    const three = lTally(pOrders, (o) => [o.channel, lSegment(o), o.status].map(asWritten).join());
+    await expect.poll(async () => (await kRows(page, id)).filter((r) => three[[r.channel, r.customer_segment, r.status].join()] === Number(r.count?.replace(/,/g, ''))).length,
+      { message: 'the first page of them, each with its orders', timeout: 30_000 }).toBe(20);
+    expect(await eWidgetRows(page, id), 'and all the others on the next pages').toHaveLength(Object.keys(three).length);
     // + or the group goes, and the bars are there again.
     await page.locator('#btnCanvasUndo').click();
     await openDataTab(page);
     await page.locator('#btnRemoveGroupBy-status').click();
     await waitForAnswer(page);
     await expect(needs).toHaveCount(0);
+    const barsAre = (at: Locator, message: string) => expect.poll(() => at.evaluate((el) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const data = (el as any).getChartInstance?.()?.data ?? { labels: [], datasets: [] };
+      return Object.fromEntries((data.datasets as Array<{ label: string; data: unknown[] }>).flatMap((of) => (data.labels as unknown[]).map((label, i) => [`${label} ${of.label}`, Number(of.data[i])]))
+        .filter(([, n]) => n !== 0));
+    }), { message, timeout: 30_000, intervals: [500] }).toEqual(lTally(pOrders, (o) => `${o.channel} ${lSegment(o)}`));
+    await barsAre(cViz(page, id), 'the orders of each channel, a color for each segment');
 
     // + an order each would be more rows than are read at once: the map asks the database for the total of each country instead.
     const map = await eNewVisualWidget(page, 'orders');
@@ -9641,14 +9735,22 @@ test('(canvas mechanics) M130 More groups than a chart has a place for are said,
     for (const column of ['country_code', 'order_id']) await addGroupBy(page, column);
     await waitForAnswer(page);
     await switchToWidget(page, 'map');
-    await lGroupsAre(page, map, ['country_code', 'total_amount_sum'], lTally(pOrders, (o) => o.country_code, lAmount), 'the whole amount of each country');
+    const amounts = Object.values(lTally(pOrders, (o) => o.country_code, lAmount)).map(Math.round).sort((a, b) => a - b);
+    const mapSays = (at: Locator, message: string) => expect.poll(async () => Object.values((await mColouredRegions(at)) ?? {}).sort((a, b) => a - b),
+      { message, timeout: 60_000, intervals: [1_000] }).toEqual(amounts);
+    await mapSays(cViz(page, map), 'the whole amount of each country');
     await expect(page.locator('#groupsNotDrawn')).toHaveText('order_id is not drawn here.');
+
+    await kLater(page, canvasId, async (where, chart, world) => {
+      await barsAre(chart.at, `${where}, the bars`);
+      await mapSays(world.at, `${where}, the map`);
+    });
   });
 });
 
-test('(canvas mechanics) M131 A number that is added is drawn, or is said not to be; and one click does not draw a pivot over and over', async () => {
+test('(canvas mechanics) M131 A person who adds a number sees it drawn, or reads that it is not; and one click does not draw a pivot over and over', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-  await withFreshCanvas(page, 'E2E mech M131 No silent number', async () => {
+  await withFreshCanvas(page, 'E2E mech M131 No silent number', async (canvasId) => {
     const id = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', '*');
     await addAggregation(page, 1, 'SUM', 'total_amount');
@@ -9705,6 +9807,12 @@ test('(canvas mechanics) M131 A number that is added is drawn, or is said not to
     await waitForAnswer(page);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     expect(await page.evaluate(() => (window as any).pivotDrawings)).toBeLessThanOrEqual(2);
+
+    // The last row adds up each of the three.
+    const sums = [pOrders.length, ...['total_amount', 'subtotal'].map((field) => pOrders.reduce((sum, o) => sum + Number(o[field]), 0))].map((n, i) => (i === 0 ? n.toLocaleString('en-US') : kAmount(n)));
+    await kLater(page, canvasId, async (where, pivot) => {
+      for (const sum of sums) await expect(pivot.at, `${where}, all three numbers`).toContainText(sum, { timeout: 30_000 });
+    });
   });
 });
 
@@ -9759,9 +9867,9 @@ async function hWidget(page: Page, by: string, html?: string): Promise<string> {
   return id;
 }
 
-test('(canvas mechanics) M132 Your own HTML: it starts with the rows as a list, and says what is written', async () => {
+test('(canvas mechanics) M132 A person writes a widget in HTML of their own, from a list of their rows on', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-  await withFreshCanvas(page, 'E2E mech M132 Own HTML, a list', async () => {
+  await withFreshCanvas(page, 'E2E mech M132 Own HTML, a list', async (canvasId) => {
     const id = await hWidget(page, 'customer.segment');
     // + nobody starts on an empty page: the first text lists the rows, and is there to be changed.
     const list = hListOf(pOrders).filter((line) => !line.startsWith('Channel'));
@@ -9779,25 +9887,30 @@ test('(canvas mechanics) M132 Your own HTML: it starts with the rows as a list, 
     await expect(page.locator('#dslExampleInput')).toContainText('<#list rows as');
     await page.locator('#btnCloseDslExample').click();
     await expect(page.locator('#dslExampleContainer')).toHaveCount(0);
+
+    await kLater(page, canvasId, (where, { id: its }) => hSays(page, its, hListOf(pOrders), where));
   });
 });
 
-test('(canvas mechanics) M133 Your own HTML: a script in it draws the rows', async () => {
+test('(canvas mechanics) M133 A person draws their rows with a script of their own', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-  await withFreshCanvas(page, 'E2E mech M133 Own HTML, a script', async () => {
+  await withFreshCanvas(page, 'E2E mech M133 Own HTML, a script', async (canvasId) => {
     const id = await hWidget(page, 'channel', H_BARS);
     await hBarsAre(page, id, pOrders, 'a bar for each channel');
     // + the script is run again for another answer.
     await openDataTab(page);
     await addVisualFilter(page, 0, 'customer.segment', 'equals', 'Enterprise');
     await waitForAnswer(page);
-    await hBarsAre(page, id, pOrders.filter((o) => lSegment(o) === 'Enterprise'), 'those of enterprises');
+    const enterprises = pOrders.filter((o) => lSegment(o) === 'Enterprise');
+    await hBarsAre(page, id, enterprises, 'those of enterprises');
+
+    await kLater(page, canvasId, (where, { id: its }) => hBarsAre(page, its, enterprises, where));
   });
 });
 
-test('(canvas mechanics) M134 Your own HTML: a filter of the dashboard changes its rows, and it can say which one is picked', async () => {
+test('(canvas mechanics) M134 A person has their own HTML follow a filter of the dashboard, and say which one is picked', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-  await withFreshCanvas(page, 'E2E mech M134 Own HTML, a filter', async () => {
+  await withFreshCanvas(page, 'E2E mech M134 Own HTML, a filter', async (canvasId) => {
     await addDashboardFilters(page, [B_CHANNEL_FILTER]);
     const id = await hWidget(page, 'customer.segment', H_LIST);
     await hSays(page, id, hListOf(pOrders), 'all channels');
@@ -9807,12 +9920,14 @@ test('(canvas mechanics) M134 Your own HTML: a filter of the dashboard changes i
     // − and back: nothing of the filter is left.
     await channel.selectOption('');
     await hSays(page, id, hListOf(pOrders), 'all channels again');
+
+    await kLater(page, canvasId, (where, { id: its }) => hSays(page, its, hListOf(pOrders), where));
   });
 });
 
-test('(canvas mechanics) M135 Your own HTML: a mistake is told in words, the last drawing stays, and it is mended', async () => {
+test('(canvas mechanics) M135 A person who makes a mistake in their HTML is told where, keeps the last drawing, and mends it', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-  await withFreshCanvas(page, 'E2E mech M135 Own HTML, a mistake', async () => {
+  await withFreshCanvas(page, 'E2E mech M135 Own HTML, a mistake', async (canvasId) => {
     const id = await hWidget(page, 'customer.segment', H_LIST);
     const list = hListOf(pOrders);
     await hSays(page, id, list, 'the list');
@@ -9841,12 +9956,14 @@ test('(canvas mechanics) M135 Your own HTML: a mistake is told in words, the las
     await writeOwnHtml(page, H_LIST);
     await hSays(page, id, list, 'the list again');
     await expect(says).toHaveCount(0);
+
+    await kLater(page, canvasId, (where, { id: its }) => hSays(page, its, list, where));
   });
 });
 
-test('(canvas mechanics) M136 Your own HTML: to a table and back, and nothing that was written is lost', async () => {
+test('(canvas mechanics) M136 A person makes a table of their own HTML and goes back, and nothing they wrote is lost', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-  await withFreshCanvas(page, 'E2E mech M136 Own HTML, a table and back', async () => {
+  await withFreshCanvas(page, 'E2E mech M136 Own HTML, a table and back', async (canvasId) => {
     const id = await hWidget(page, 'customer.segment', H_LIST);
     await hSays(page, id, hListOf(pOrders), 'the list');
     // + as a table it is a table like any other: its rows, and none of the HTML.
@@ -9858,10 +9975,12 @@ test('(canvas mechanics) M136 Your own HTML: to a table and back, and nothing th
     await openDisplayTab(page);
     expect((await editorLines(page, 'htmlEditorInput')).join('\n')).toBe(H_LIST);
     await hSays(page, id, hListOf(pOrders), 'the list again');
+
+    await kLater(page, canvasId, (where, { id: its }) => hSays(page, its, hListOf(pOrders), where));
   });
 });
 
-test('(canvas mechanics) M137 Your own HTML is locked in: its script reads nothing of the page around it and leads nowhere else', async () => {
+test('(canvas mechanics) M137 What a person pastes as HTML reads nothing of the page around it and leads nowhere else', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M137 Own HTML, locked in', async (canvasId) => {
     const id = await hWidget(page, 'channel', [
@@ -9879,14 +9998,19 @@ test('(canvas mechanics) M137 Your own HTML is locked in: its script reads nothi
       '</script>',
     ].join('\n'));
     // + it has its rows. − and nothing else.
-    await hSays(page, id, [`${pChannels.length} rows, page locked, storage locked, session locked, frame locked, address locked`], 'what the script could read');
+    const isLocked = async (its: string, where: string) => {
+      await hSays(page, its, [`${pChannels.length} rows, page locked, storage locked, session locked, frame locked, address locked`], `${where}, what the script could read`);
+      await expect(page.locator(`[id="widgetHtml-${its}"] iframe`).last(), 'scripts, and no right more').toHaveAttribute('sandbox', 'allow-scripts');
+    };
+    await isLocked(id, 'on the Canvas');
     expect(new URL(page.url()).pathname).toBe(`/explore-data/${canvasId}`);
-    await expect(page.locator(`[id="widgetHtml-${id}"] iframe`).last(), 'scripts, and no right more').toHaveAttribute('sandbox', 'allow-scripts');
     await expect(cViz(page, id)).toBeVisible();
+
+    await kLater(page, canvasId, (where, { id: its }) => isLocked(its, where));
   });
 });
 
-test('(canvas mechanics) M138 Your own HTML published, after a filter, and by a share link', async () => {
+test('(canvas mechanics) M138 The readers see a widget in HTML of its own, on the published page and by a share link, and it follows their filter', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   let reportId: string | undefined;
   let readerContext: BrowserContext | undefined;
@@ -9931,7 +10055,7 @@ test('(canvas mechanics) M138 Your own HTML published, after a filter, and by a 
   }
 });
 
-test('(canvas mechanics) M139 "Hey AI" for your own HTML: with the data of the widget, and for one that has none yet', async () => {
+test('(canvas mechanics) M139 A person gets a prompt for an AI to write their widget, with its data, or with the tables where it has none yet', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M139 Own HTML, the AI', async () => {
     // + a widget with data: the prompt has the wish, the columns, the first rows, the filters, the text so far and what is wrong in it.
@@ -9967,6 +10091,290 @@ test('(canvas mechanics) M139 "Hey AI" for your own HTML: with the data of the w
     expect(both).toMatch(/"tableName":\s*"dash_demo\.orders"/);
     expect(both).not.toContain('[INSERT');
     await page.locator('#btnCloseAiHelp').click();
+  });
+});
+
+// ── Somebody with a question about their data, on one widget ──────────────────
+
+/** An amount as a table writes it. */
+const kAmount = (n: number): string => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** A chart as it is drawn: each name with its number, in the order they stand, what is written on it, and where its legend is. */
+async function kChart(chart: Locator): Promise<{ drawn: Array<[string, number]>; written: string[]; legend: string }> {
+  return chart.evaluate((el) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const c = (el as any).getChartInstance();
+    const { legend, chartArea: area } = c;
+    const names: string[] = c.config.type === 'bar' ? c.scales.x.ticks.map((t: { label: string }) => t.label) : legend.legendItems.map((i: { text: string }) => i.text);
+    return {
+      drawn: names.map((name, i): [string, number] => [name, c.data.datasets[0].data[i]]),
+      written: c.$rbValueLabels ?? [],
+      legend: legend.height === 0 ? 'none' : legend.bottom <= area.top ? 'above' : legend.top >= area.bottom ? 'under' : 'beside',
+    };
+  });
+}
+
+/** A pivot as it is drawn: what stands in each cell that says something, by its row and its column, and which cells have the strongest color. */
+async function kPivot(pivot: Locator): Promise<{ cells: Record<string, string>; strongest: string[] }> {
+  return pivot.evaluate((el) => {
+    const text = (e: Element | null) => (e as HTMLElement).innerText.trim();
+    const table = el.shadowRoot ?? el;
+    const across = Array.from(table.querySelectorAll('.pvtColLabel')).map(text);
+    const cells: Record<string, string> = {}, strongest: string[] = [];
+    for (const row of Array.from(table.querySelectorAll('tbody tr'))) {
+      Array.from(row.querySelectorAll('.pvtVal')).forEach((td, i) => {
+        const cell = `${text(row.querySelector('.pvtRowLabel'))} ${across[i]}`;
+        if (text(td) !== '') cells[cell] = text(td);
+        if ((td as HTMLElement).style.backgroundColor === 'rgb(80, 158, 227)') strongest.push(cell);
+      });
+    }
+    return { cells, strongest: strongest.sort() };
+  });
+}
+
+test('(canvas mechanics) M140 A person sees what customers write about the least and the most, and the share of each on a donut', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  const tickets = lTally(lTickets, (t) => t.category);
+  const most = Object.entries(tickets).map(([category, n]): [string, number] => [asWritten(category), n]).sort((a, b) => b[1] - a[1]);
+  await withFreshCanvas(page, 'E2E mech M140 What customers write about', async (canvasId) => {
+    const id = await eNewVisualWidget(page, 'support_tickets');
+    await addAggregation(page, 0, 'COUNT', '*');
+    await addGroupBy(page, 'category');
+    await waitForAnswer(page);
+    await switchToWidget(page, 'chart');
+    await setChartType(page, 'bar');
+    const chart = cViz(page, id);
+
+    // + what they write about the least stands first, then what they write about the most.
+    await setChart(page, { order: 'smallest' });
+    await expect.poll(async () => (await kChart(chart)).drawn, { message: 'the least first', timeout: 30_000 }).toEqual([...most].reverse());
+    await setChart(page, { order: 'largest' });
+    await expect.poll(async () => (await kChart(chart)).drawn, { message: 'the most first', timeout: 15_000 }).toEqual(most);
+
+    // + as the slices of a whole: their names above the donut, then under it.
+    await setChartType(page, 'doughnut');
+    for (const [legend, stands] of [['top', 'above'], ['bottom', 'under']] as const) {
+      await setChart(page, { legend });
+      await expect.poll(async () => (await kChart(chart)).legend, { message: `the names at the ${legend}`, timeout: 15_000 }).toBe(stands);
+    }
+
+    // − nothing on the slices. + Then each says how many tickets it is, and its share of all.
+    await setChart(page, { written: 'none' });
+    await expect.poll(async () => (await kChart(chart)).written, { message: 'the slices say nothing', timeout: 15_000 }).toEqual([]);
+    await setChart(page, { written: 'both' });
+    const holds = async (where: string, at: Locator) => {
+      await expect.poll(() => kChart(at), { message: where, timeout: 30_000 }).toEqual({
+        drawn: most, legend: 'under', written: most.flatMap(([, n]) => [n.toLocaleString('en-US'), `${Math.round((100 * n) / lTickets.length)}%`]),
+      });
+    };
+    await holds('the number and the share', chart);
+    await kLater(page, canvasId, (where, { at }) => holds(where, at));
+  });
+});
+
+test('(canvas mechanics) M141 A person sees how many different jobs a level has, its lowest salary, and where each kind of employment pays best', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  const staff: Record<string, Array<Record<string, string>>> = {};
+  for (const e of frozenRows('employees')) (staff[`${e.level} ${asWritten(e.employment_type)}`] ??= []).push(e);
+  const inEach = (say: (some: Array<Record<string, string>>) => string) => Object.fromEntries(Object.entries(staff).map(([cell, some]) => [cell, say(some)]));
+  const lowest = (some: Array<Record<string, string>>) => Math.min(...some.map((e) => Number(e.base_salary_annual)));
+  const best = (cells: string[]) => cells.reduce((a, b) => (lowest(staff[b]) > lowest(staff[a]) ? b : a));
+  const ofKind = ['Full time', 'Part time'].map((kind) => best(Object.keys(staff).filter((cell) => cell.endsWith(kind)))).sort();
+  await withFreshCanvas(page, 'E2E mech M141 Levels and salaries', async (canvasId) => {
+    // Their query lists the people one by one: the pivot sums them up.
+    await addWidgetFromQuery(page);
+    const id = await getLastWidgetId(page);
+    await runSqlQuery(page, 'SELECT level, employment_type, job_title, base_salary_annual FROM dash_demo.employees');
+    await switchToWidget(page, 'pivot');
+    const pivot = cViz(page, id);
+
+    // + how many different jobs, not how many people have one.
+    await setPivot(page, { rows: ['level'], cols: ['employment_type'], values: ['job_title'], aggregation: 'countUnique' });
+    await expect.poll(async () => (await kPivot(pivot)).cells, { message: 'the different jobs', timeout: 30_000 })
+      .toEqual(inEach((some) => String(new Set(some.map((e) => e.job_title)).size)));
+
+    // + the lowest salary. − Nothing is colored yet.
+    await setPivot(page, { rows: ['level'], cols: ['employment_type'], values: ['base_salary_annual'], aggregation: 'minimum' });
+    const salaries = inEach((some) => kAmount(lowest(some)));
+    await expect.poll(() => kPivot(pivot), { message: 'the lowest salaries', timeout: 30_000 }).toEqual({ cells: salaries, strongest: [] });
+
+    // + in colors the one that is the highest of all stands out, and says little of the part-time jobs.
+    await setPivot(page, { heat: 'heatmap' });
+    await expect.poll(async () => (await kPivot(pivot)).strongest, { message: 'the highest of all', timeout: 15_000 }).toEqual([best(Object.keys(staff))]);
+    // + compared with its own column, the best of each kind of employment does.
+    await setPivot(page, { heat: 'columnHeatmap' });
+    const holds = async (where: string, at: Locator) => {
+      await expect.poll(() => kPivot(at), { message: where, timeout: 30_000 }).toEqual({ cells: salaries, strongest: ofKind });
+    };
+    await holds('the highest of each column', pivot);
+    await kLater(page, canvasId, (where, { at }) => holds(where, at));
+  });
+});
+
+test('(canvas mechanics) M142 A person opens the page of somebody in a list, writes to them, sees their photo, and finds the highest salaries by their color', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  // The five best paid, the first of them first.
+  const five = frozenRows('employees').sort((a, b) => Number(b.base_salary_annual) - Number(a.base_salary_annual)).slice(0, 5);
+  const [first] = five;
+  // The pages and the photos of the staff are nowhere: this browser answers for them.
+  const STAFF = 'https://example.com/staff/';
+  await page.context().route(`${STAFF}**`, (route: Route) => (route.request().url().endsWith('.png')
+    ? route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="12"/></svg>' })
+    : route.fulfill({ contentType: 'text/html', body: '<p>Their page</p>' })));
+  try {
+    await withFreshCanvas(page, 'E2E mech M142 The staff list', async (canvasId) => {
+      const id = await eNewVisualWidget(page, 'employees');
+      await switchToWidget(page, 'tabulator');
+      await addFormula(page, 0, 'page', `CONCAT('${STAFF}', [employee_id])`);
+      await addFormula(page, 1, 'mail', "CONCAT('staff', [employee_id], '@example.com')");
+      await addFormula(page, 2, 'photo', `CONCAT('${STAFF}', [employee_id], '.png')`);
+      await showColumns(page, ['name', 'base_salary_annual']);
+      await addVisualSort(page, 0, 'base_salary_annual', 'DESC');
+      await setVisualLimit(page, five.length);
+      await waitForAnswer(page);
+      const cells = (field: string) => page.locator(`[id^="tabCell-"][id$="-${field}"]`);
+      const links = (field: string) => page.locator(`[id^="tabLink-"][id$="-${field}"]`);
+      /** How many photos can be seen: an address without a picture behind it is none. */
+      const photos = () => cells('photo').evaluateAll((all) => all.filter((cell) => (cell.querySelector('img')?.naturalWidth ?? 0) > 0).length);
+      await expect(cells('name')).toHaveText(five.map((e) => e.name), { timeout: 30_000 });
+
+      // − as plain text there is only the address to read. + As a link, a mail address and a picture it can be used.
+      for (const [field, format] of [['page', 'url'], ['mail', 'email'], ['photo', 'image']]) {
+        const usable = () => (field === 'photo' ? photos() : links(field).count());
+        await openColumnSettings(page, id, field);
+        await pickOption(page.locator('#selectColumnFormat'), 'raw');
+        await expect(cells(field).first(), `${field} as text`).toContainText(first.employee_id, { timeout: 15_000 });
+        await expect.poll(usable, { message: `${field} as text`, timeout: 15_000 }).toBe(0);
+        await pickOption(page.locator('#selectColumnFormat'), format);
+        await expect.poll(usable, { message: `${field} as it is used`, timeout: 15_000 }).toBe(five.length);
+        await closeColumnSettings(page);
+      }
+
+      // + the more somebody earns the stronger the color: amber, then blue.
+      const colors = () => cells('base_salary_annual').evaluateAll((all) => all.map((cell) => (getComputedStyle(cell).backgroundColor.match(/[\d.]+/g) ?? []).map(Number)));
+      const colored = async (rgb: string, where: string) => expect.poll(async () => {
+        const strength = (await colors()).map(([, , , alpha]) => alpha);
+        return (await colors()).every((color) => color.slice(0, 3).join() === rgb) && strength.every((s, i) => i === 0 || s < strength[i - 1]);
+      }, { message: where, timeout: 15_000 }).toBe(true);
+      await openColumnSettings(page, id, 'base_salary_annual');
+      await page.locator('#selectColumnHighlight').selectOption('scale');
+      await page.locator('#btnColumnHighlightColor-amber').click();
+      await colored('217,119,6', 'amber');
+      await page.locator('#btnColumnHighlightColor-blue').click();
+      const holds = async (where: string) => {
+        await expect(cells('name'), where).toHaveText(five.map((e) => e.name), { timeout: 30_000 });
+        await expect(cells('base_salary_annual')).toHaveText(five.map((e) => kAmount(Number(e.base_salary_annual))));
+        await colored('80,158,227', `${where}, blue`);
+        // The page of the first one opens beside the list, a mail to them begins, and their photo is there.
+        const [opened] = await Promise.all([page.waitForEvent('popup'), links('page').first().click()]);
+        await expect(opened).toHaveURL(`${STAFF}${first.employee_id}`);
+        await opened.close();
+        await expect(links('mail').first()).toHaveAttribute('href', `mailto:staff${first.employee_id}@example.com`);
+        await expect.poll(photos, { message: `${where}, the photos`, timeout: 15_000 }).toBe(five.length);
+      };
+      await closeColumnSettings(page);
+      await holds('the list');
+      await kLater(page, canvasId, holds);
+    });
+  } finally {
+    await page.context().unroute(`${STAFF}**`);
+  }
+});
+
+test('(canvas mechanics) M143 A person compares the countries by the orders that arrived, sees the smallest order of each, and leaves out the countries with few', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  const arrived = pOrders.filter((o) => o.delivered_ts !== '');
+  const [all, came] = [lTally(pOrders, (o) => o.country_code), lTally(arrived, (o) => o.country_code)];
+  const smallest = (country: string) => Math.min(...arrived.filter((o) => o.country_code === country).map(lAmount));
+  // As many as one of the countries has: "at least" and "at most" keep that one, "less than" does not.
+  const enough = Object.values(came).sort((a, b) => a - b)[Math.floor(Object.keys(came).length / 2)];
+  await withFreshCanvas(page, 'E2E mech M143 Orders that arrived', async (canvasId) => {
+    const id = await eNewVisualWidget(page, 'orders');
+    await addAggregation(page, 0, 'COUNT', '*');
+    await addGroupBy(page, 'country_code');
+    await waitForAnswer(page);
+    await switchToWidget(page, 'tabulator');
+    const says = (rows: string[][], message: string, its = id) => expect.poll(async () => (await kRows(page, its)).map((row) => Object.values(row)).sort(),
+      { message, timeout: 30_000, intervals: [500] }).toEqual(rows.sort());
+    const n = (count: number) => count.toLocaleString('en-US');
+
+    // − every order. + Then only the ones with a day of delivery: fewer in each country.
+    await says(Object.entries(all).map(([country, count]) => [country, n(count)]), 'every order');
+    await addVisualFilter(page, 0, 'delivered_ts', 'is_not_null');
+    await waitForAnswer(page);
+    await says(Object.entries(came).map(([country, count]) => [country, n(count)]), 'the orders that arrived');
+
+    // + and the smallest of each.
+    await addAggregation(page, 1, 'MIN', 'total_amount');
+    await waitForAnswer(page);
+    const countries = (keep: (count: number) => boolean) => Object.entries(came).filter(([, count]) => keep(count)).map(([country, count]) => [country, n(count), kAmount(smallest(country))]);
+    await says(countries(() => true), 'with the smallest order');
+
+    // + the ones with few orders, with one country more or less by the word picked, and then the ones with enough.
+    await setAggregationCondition(page, 0, '<', String(enough));
+    await says(countries((count) => count < enough), `less than ${enough}`);
+    await setAggregationCondition(page, 0, '<=', String(enough));
+    await says(countries((count) => count <= enough), `at most ${enough}`);
+    await setAggregationCondition(page, 0, '>=', String(enough));
+    await says(countries((count) => count >= enough), `at least ${enough}`);
+    await kLater(page, canvasId, (where, { id: its }) => says(countries((count) => count >= enough), where, its));
+  });
+});
+
+test('(canvas mechanics) M144 A person sees how many tickets came in last month, last quarter and since a certain hour, and picks the urgent ones', async () => {
+  test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+  const cameIn = (from: string, to: string, more: (t: Record<string, string>) => boolean = () => true) =>
+    lTickets.filter((t) => t.opened_ts.slice(0, 10) >= from && t.opened_ts.slice(0, 10) <= to && more(t)).length.toLocaleString('en-US');
+  const isUrgent = (t: Record<string, string>) => t.priority === 'urgent';
+  // The periods count from the data's today, 2026-09-30 (M66).
+  const LAST_30 = ['2026-09-01', '2026-09-30'], LAST_MONTH = ['2026-08-01', '2026-08-31'], LAST_QUARTER = ['2026-04-01', '2026-06-30'];
+  const IN_ORDER = ['Low', 'Normal', 'High', 'Urgent'];
+  await withFreshCanvas(page, 'E2E mech M144 Tickets that came in', async (canvasId) => {
+    const [since, from] = await addDashboardFilters(page, [
+      { label: 'Since', asks: 'moment', column: 'dash_demo.support_tickets.opened_ts' },
+      { label: 'Period', column: 'dash_demo.support_tickets.opened_ts', startsWith: 'last_30_days' },
+    ]);
+    const kpi = await lNumber(page, 'support_tickets', 'COUNT', '*');
+    const number = cViz(page, kpi), bar = page.locator('#formReportParameters');
+
+    // + a new number about the tickets follows both filters: the last 30 days to begin with. − No hour is picked, and none is asked for.
+    await expect(number, 'the last 30 days').toHaveText(cameIn(LAST_30[0], LAST_30[1]), { timeout: 30_000 });
+    for (const [period, days] of [['last_month', LAST_MONTH], ['last_quarter', LAST_QUARTER], ['last_30_days', LAST_30]] as const) {
+      await bar.locator(`#${from}_preset`).selectOption(period);
+      await expect(number, period).toHaveText(cameIn(days[0], days[1]), { timeout: 30_000 });
+    }
+
+    // + since yesterday at noon, and since today at half past twelve. The box emptied: the whole period again.
+    for (const hour of ['2026-09-29T12:00', '2026-09-30T12:30', '']) {
+      await bar.locator(`#${since}`).fill(hour);
+      await bar.locator(`#${since}`).press('Enter');
+      await expect(number, `since ${hour}`).toHaveText(cameIn(LAST_30[0], LAST_30[1], (t) => t.opened_ts >= hour.replace('T', ' ')), { timeout: 30_000 });
+    }
+
+    // The priorities to pick from, in the order they have for people: the query says it.
+    await addUIElement(page, 'slicer');
+    const slicer = await getLastWidgetId(page);
+    await runSqlQuery(page, "SELECT priority FROM dash_demo.support_tickets GROUP BY priority ORDER BY MIN(CASE priority WHEN 'low' THEN 1 WHEN 'normal' THEN 2 WHEN 'high' THEN 3 ELSE 4 END)");
+    await openDisplayTab(page);
+    const priorities = page.locator('[id^="slicerValue-"]');
+    // − by the alphabet High comes before Low. + As the data comes they stand from low to urgent.
+    await expect(priorities, 'by the alphabet').toHaveText([...IN_ORDER].sort(), { timeout: 30_000 });
+    await (await reach(page, '#selectSlicerSort')).selectOption('none');
+    await expect(priorities, 'as the data comes').toHaveText(IN_ORDER, { timeout: 15_000 });
+    await pClick(page, slicer, 'urgent');
+    await expect(number, 'the urgent ones').toHaveText(cameIn(LAST_30[0], LAST_30[1], isUrgent), { timeout: 30_000 });
+
+    // + another day it begins with the last 30 days again, and whoever asks for the urgent ones of the last quarter gets them.
+    await kLater(page, canvasId, async (where, { at }) => {
+      await expect(at, where).toHaveText(cameIn(LAST_30[0], LAST_30[1]), { timeout: 30_000 });
+      await expect(priorities, where).toHaveText(IN_ORDER);
+      const filters = where === 'published' ? page.locator('#parameterBarContainer') : bar;
+      await filters.locator(`#${from}_preset`).selectOption('last_quarter');
+      if (where === 'published') await reloadDashboard(filters);
+      await expect(at, `${where}, the last quarter`).toHaveText(cameIn(LAST_QUARTER[0], LAST_QUARTER[1]), { timeout: 30_000 });
+      await priorities.last().click();
+      await expect(at, `${where}, the urgent ones`).toHaveText(cameIn(LAST_QUARTER[0], LAST_QUARTER[1], isUrgent), { timeout: 30_000 });
+    });
   });
 });
 

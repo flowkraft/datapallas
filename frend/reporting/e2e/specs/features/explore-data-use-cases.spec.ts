@@ -3051,7 +3051,11 @@ GROUP BY e.LastName, c.CategoryName`,
           };
         })).catch(() => []), { message: where, timeout: 60_000, intervals: [1_000] }).toEqual(lanes);
       };
-      await check(await getLastWidgetId(page), 'on the canvas');
+      const id = await getLastWidgetId(page);
+      await check(id, 'on the canvas');
+      await expect(page.locator('#saveStatus')).toContainText('Saved ·', { timeout: 20_000 });
+      await page.reload();
+      await check(id, 'opened again');
 
       const dashboard = await publishedFrom(page, ['the way of each order']);
       await page.goto(dashboard.url);
