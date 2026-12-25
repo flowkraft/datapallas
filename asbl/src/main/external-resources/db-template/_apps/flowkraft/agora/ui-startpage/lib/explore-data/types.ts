@@ -15,8 +15,12 @@ export interface SchemaInfo {
 export interface ForeignKeySchema {
   fkName?: string;
   fkColumnName: string;
+  /** The schema of the table it points to, where the database has schemas. */
+  pkTableSchema?: string | null;
   pkTableName?: string;
   pkColumnName?: string;
+  /** Its place in a key of several columns, from 1: each column of the key is one entry. */
+  keySeq?: number;
 }
 
 export interface TableSchema {

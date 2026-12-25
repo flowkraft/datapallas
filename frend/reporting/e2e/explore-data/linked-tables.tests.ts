@@ -1,0 +1,259 @@
+// The links between tables, as the Canvas finds them by itself (`lib/explore-data/linked-tables.ts`): the right ones, all of them on the
+// three sample databases, and no wrong one. A wrong link puts somebody else's name beside an order; a link to a table that has the value
+// twice counts the order twice.
+import { linksOf, nameOfLink, waysFrom, type LinkRules, type ToldLink } from "@/lib/explore-data/linked-tables";
+import type { ForeignKeySchema, SchemaInfo } from "@/lib/explore-data/types";
+import { CUBE_DEMO, DASH_DEMO, NORTHWIND, NORTHWIND_DUCKDB, tableNamed, tablesOf, withoutKeys } from "./fixtures/sample-schemas";
+
+const KEYS: LinkRules = { keysAreUnique: true };
+/** ClickHouse: what it calls a primary key is an order to sort by. */
+const NO_PROMISE: LinkRules = { keysAreUnique: false };
+
+/** Each link of a schema in one line: `orders.customer_id > customers`. A "?" says that the database is to be asked first. */
+const allLinks = (schema: SchemaInfo, rules: LinkRules = KEYS): string[] => schema.tables.flatMap((t) =>
+  linksOf(t, schema, rules).map(({ link, mustAsk }) => `${t.tableName}.${link.from.join("+")} > ${link.table}${link.key.join() === link.from.join() ? "" : `.${link.key.join("+")}`}${mustAsk ? " ?" : ""}`));
+const from = (schema: SchemaInfo, table: string, rules: LinkRules = KEYS): string[] =>
+  allLinks({ ...schema }, rules).filter((l) => l.startsWith(`${table}.`)).map((l) => l.slice(table.length + 1));
+const shop = (text: string): SchemaInfo => ({ notes: null, defaultSchema: null, tables: tablesOf(text) });
+const withForeignKeys = (schema: SchemaInfo, table: string, foreignKeys: ForeignKeySchema[]): SchemaInfo =>
+  ({ ...schema, tables: schema.tables.map((t) => (t.tableName === table ? { ...t, foreignKeys } : t)) });
+
+const NORTHWIND_LINKS = [
+  "CustomerCustomerDemo.CustomerID > Customers", "CustomerCustomerDemo.CustomerTypeID > CustomerDemographics",
+  "EmployeeTerritories.EmployeeID > Employees", "EmployeeTerritories.TerritoryID > Territories",
+  "Order Details.OrderID > Orders", "Order Details.ProductID > Products",
+  "Orders.EmployeeID > Employees", "Orders.CustomerID > Customers",
+  "Products.CategoryID > Categories", "Products.SupplierID > Suppliers",
+  "Territories.RegionID > Region",
+];
+const DASH_LINKS = [
+  "crm_opportunities.customer_id > customers", "crm_opportunities.owner_employee_id > employees.employee_id",
+  "customers.city_id > geo_cities",
+  "employees.department_id > departments", "employees.city_id > geo_cities",
+  "invoice_payments.invoice_id > invoices",
+  "invoices.customer_id > customers", "invoices.order_id > orders", "invoices.subscription_id > subscriptions",
+  "order_lines.order_id > orders", "order_lines.product_id > products",
+  "orders.customer_id > customers", "orders.city_id > geo_cities", "orders.warehouse_id > warehouses",
+  "payroll_lines.employee_id > employees", "rep_quotas.employee_id > employees",
+  "stock_levels.product_id > products", "stock_levels.warehouse_id > warehouses",
+  "stock_movements.product_id > products", "stock_movements.warehouse_id > warehouses",
+  "subscription_changes.subscription_id > subscriptions", "subscriptions.customer_id > customers",
+  "support_agents.employee_id > employees",
+  "support_tickets.customer_id > customers", "support_tickets.order_id > orders", "support_tickets.agent_id > support_agents",
+  "warehouses.city_id > geo_cities",
+  "web_sessions.customer_id > customers", "web_sessions.order_id > orders",
+];
+const CUBE_LINKS = [
+  "crm_deals.account_id > crm_accounts", "crm_deals.rep_id > crm_sales_reps",
+  "erp_invoice_lines.invoice_id > erp_invoices", "erp_invoices.customer_id > erp_customers", "erp_payments.invoice_id > erp_invoices",
+  "logistics_shipments.carrier_id > logistics_carriers", "logistics_shipments.origin_depot_id > logistics_depots.depot_id",
+  "school_enrollments.student_id > school_students", "school_enrollments.course_id > school_courses",
+  "shop_order_lines.order_id > shop_orders", "shop_order_lines.product_id > shop_products", "shop_orders.customer_id > shop_customers",
+  "support_tickets.account_id > crm_accounts", "support_tickets.agent_id > support_agents",
+];
+const asked = (links: string[]) => links.map((l) => `${l} ?`);
+
+describe("LINKED TABLES — every link of the three sample databases, and none besides", () => {
+  it("Northwind, where every table has its key and none a foreign key", () => expect(allLinks(NORTHWIND)).toEqual(NORTHWIND_LINKS));
+  it("the tables of the dashboard demos", () => expect(allLinks(DASH_DEMO)).toEqual(DASH_LINKS));
+  it("the tables of the cubes, where two of them have the key customer_id", () => expect(allLinks(CUBE_DEMO)).toEqual(CUBE_LINKS));
+
+  it("the names alone say the same where no key is declared, and the database is asked", () => {
+    expect(allLinks(withoutKeys(DASH_DEMO))).toEqual(asked(DASH_LINKS));
+    expect(allLinks(withoutKeys(CUBE_DEMO))).toEqual(asked(CUBE_LINKS));
+  });
+  it("Northwind in DuckDB, without a key: all but the one whose name fits no table", () => {
+    const shopOnly = { ...NORTHWIND_DUCKDB, tables: NORTHWIND_DUCKDB.tables.filter((t) => /^[A-Z]/.test(t.tableName)) };
+    expect([...allLinks(shopOnly)].sort()).toEqual(asked(NORTHWIND_LINKS.filter((l) => !l.includes("CustomerDemographics"))).sort());
+  });
+  it("the star schema beside it: the sales have their customer, product and employee, also in the view", () => {
+    const star = ["customer_key > dim_customer ?", "product_key > dim_product ?", "employee_key > dim_employee ?"];
+    expect(from(NORTHWIND_DUCKDB, "fact_sales")).toEqual(star);
+    expect(from(NORTHWIND_DUCKDB, "vw_sales_detail")).withContext("and the sale itself").toEqual(["sales_key > fact_sales ?", ...star]);
+    expect(allLinks(NORTHWIND_DUCKDB).filter((l) => l.startsWith("dim_") || l.startsWith("vw_monthly"))).toEqual([]);
+  });
+});
+
+describe("LINKED TABLES — the rules, in their order", () => {
+  const SMALL = shop(`
+    orders (order_id): order_id INTEGER, customer_id INTEGER, ship_via INTEGER, amount DOUBLE
+    customers (customer_id): customer_id INTEGER, name VARCHAR
+    shippers (shipper_id): shipper_id INTEGER, name VARCHAR`);
+
+  it("1. a declared foreign key links also what the names do not", () => {
+    expect(from(SMALL, "orders")).toEqual(["customer_id > customers"]);
+    const declared = withForeignKeys(SMALL, "orders", [{ fkName: "fk1", fkColumnName: "ship_via", pkTableName: "shippers", pkColumnName: "shipper_id", keySeq: 1 }]);
+    expect(from(declared, "orders")).toEqual(["customer_id > customers", "ship_via > shippers.shipper_id"]);
+  });
+  it("1. and it wins over the names", () => {
+    const archive = shop(`
+      orders (order_id): order_id INTEGER, customer_id INTEGER
+      customers (customer_id): customer_id INTEGER, name VARCHAR
+      people (person_id): person_id INTEGER, name VARCHAR`);
+    const declared = withForeignKeys(archive, "orders", [{ fkName: "fk1", fkColumnName: "customer_id", pkTableName: "people", pkColumnName: "person_id", keySeq: 1 }]);
+    expect(from(declared, "orders")).toEqual(["customer_id > people.person_id"]);
+  });
+  it("1. to a column that is not the other table's key: declared, but the database is asked", () => {
+    const declared = withForeignKeys(SMALL, "orders", [{ fkName: "fk1", fkColumnName: "ship_via", pkTableName: "shippers", pkColumnName: "name", keySeq: 1 }]);
+    expect(from(declared, "orders")).toContain("ship_via > shippers.name ?");
+  });
+  it("1. to the table of that name in another schema, when the database says which", () => {
+    const two: SchemaInfo = { notes: null, defaultSchema: "main", tables: [
+      ...tablesOf("orders (order_id): order_id INTEGER, ref INTEGER\npeople (id): id INTEGER, name VARCHAR", "main"), ...tablesOf("people (id): id INTEGER, name VARCHAR", "crm")] };
+    const to = (pkTableSchema?: string) => linksOf(tableNamed(two, "orders"), withForeignKeys(two, "orders", [{ fkName: "f", fkColumnName: "ref", pkTableSchema, pkTableName: "people", pkColumnName: "id" }]), KEYS);
+    const linked = (schema: SchemaInfo) => linksOf(tableNamed(schema, "orders"), schema, KEYS).map((l) => l.link.tableSchema ?? "the default one");
+    expect(linked(withForeignKeys(two, "orders", [{ fkName: "f", fkColumnName: "ref", pkTableSchema: "crm", pkTableName: "people", pkColumnName: "id" }]))).toEqual(["crm"]);
+    expect(linked(withForeignKeys(two, "orders", [{ fkName: "f", fkColumnName: "ref", pkTableName: "people", pkColumnName: "id" }]))).toEqual(["the default one"]);
+    expect(to("gone")).withContext("a schema nobody can see").toEqual([]);
+  });
+  it("1. a link that a person told is one too, and wins over a guess", () => {
+    const told: ToldLink[] = [{ table: "orders", link: { from: ["ship_via"], table: "shippers", key: ["shipper_id"] } }];
+    expect(from(SMALL, "orders", { ...KEYS, told })).toEqual(["customer_id > customers", "ship_via > shippers.shipper_id"]);
+    const other: ToldLink[] = [{ table: "orders", link: { from: ["customer_id"], table: "shippers", key: ["shipper_id"] } }];
+    expect(from(SMALL, "orders", { ...KEYS, told: other })).toEqual(["customer_id > shippers.shipper_id"]);
+  });
+  it("1. but not when its table or its column is gone", () => {
+    const gone = (link: ToldLink["link"]): LinkRules => ({ ...KEYS, told: [{ table: "orders", link }] });
+    expect(from(SMALL, "orders", gone({ from: ["ship_via"], table: "carriers", key: ["id"] }))).toEqual(["customer_id > customers"]);
+    expect(from(SMALL, "orders", gone({ from: ["ship_via"], table: "shippers", key: ["id"] }))).toEqual(["customer_id > customers"]);
+  });
+  it("2. the key of exactly one other table, however the two write it", () => {
+    expect(from(shop("Orders (Id): Id INTEGER, CustomerID INTEGER\ncustomers (customer_id): customer_id INTEGER, name VARCHAR"), "Orders")).toEqual(["CustomerID > customers.customer_id"]);
+    expect(from(shop("orders (orderid): orderid INTEGER, customerid INTEGER\ncustomers (customerid): customerid INTEGER, name VARCHAR"), "orders")).toEqual(["customerid > customers"]);
+  });
+  it("2. the key is called id, and the column says whose: customer_id", () => {
+    const rails = shop("orders (id): id INTEGER, customer_id INTEGER, billing_address_id INTEGER\ncustomers (id): id INTEGER, name VARCHAR\naddresses (id): id INTEGER, city VARCHAR");
+    expect(allLinks(rails)).toEqual(["orders.customer_id > customers.id", "orders.billing_address_id > addresses.id"]);
+  });
+  it("3. of two tables with that key, the one of the same family", () => {
+    expect(from(CUBE_DEMO, "shop_orders")).toEqual(["customer_id > shop_customers"]);
+    expect(from(CUBE_DEMO, "erp_invoices")).toEqual(["customer_id > erp_customers"]);
+    const people = shop("shop_orders (order_id): order_id INTEGER, customer_id INTEGER\nshop_people (customer_id): customer_id INTEGER, name VARCHAR\nerp_customers (customer_id): customer_id INTEGER, name VARCHAR");
+    expect(from(people, "shop_orders")).withContext("also when it is called otherwise").toEqual(["customer_id > shop_people"]);
+  });
+  it("3. and none when no family says which", () => {
+    const outside = { ...CUBE_DEMO, tables: [...CUBE_DEMO.tables, ...tablesOf("visits (visit_id): visit_id INTEGER, customer_id INTEGER", "cube_demo")] };
+    expect(from(outside, "visits")).toEqual([]);
+  });
+  it("3. the one that is called like the key, before one that only shares it", () => {
+    const details = shop("orders (order_id): order_id INTEGER, customer_id INTEGER\ncustomers (customer_id): customer_id INTEGER, name VARCHAR\ncustomer_notes (customer_id): customer_id INTEGER, note VARCHAR");
+    expect(from(details, "orders")).toEqual(["customer_id > customers"]);
+  });
+  it("4. without a key to go by, the table whose name fits, and the database is asked", () => {
+    expect(from(withoutKeys(SMALL), "orders")).toEqual(["customer_id > customers ?"]);
+    expect(from(shop("orders (order_id): order_id INTEGER, customer_id INTEGER\nvw_customers () VIEW: customer_id INTEGER, name VARCHAR"), "orders")).toEqual(["customer_id > vw_customers ?"]);
+  });
+  it("4. a table that has the column, and another name, is not the one", () =>
+    expect(from(shop("orders (): order_id INTEGER, customer_id INTEGER\nvisits (): visit_id INTEGER, customer_id INTEGER"), "orders")).toEqual([]));
+  it("5. a role before the key", () => {
+    expect(from(CUBE_DEMO, "logistics_shipments")).toContain("origin_depot_id > logistics_depots.depot_id");
+    expect(from(shop("categories (category_id): category_id INTEGER, parent_category_id INTEGER, name VARCHAR"), "categories"))
+      .withContext("to another row of the same table").toEqual(["parent_category_id > categories.category_id"]);
+  });
+  it("5. the key with the most words, before a shorter one it ends with", () =>
+    expect(from(shop("moves (move_id): move_id INTEGER, bank_account_id INTEGER\naccounts (account_id): account_id INTEGER\nbank_accounts (bank_account_id): bank_account_id INTEGER"), "moves"))
+      .toEqual(["bank_account_id > bank_accounts"]));
+  it("6. else nothing is guessed", () => {
+    expect(from(NORTHWIND, "Orders").join()).not.toContain("ShipVia");
+    expect(from(NORTHWIND, "Employees")).toEqual([]);
+    expect(allLinks(DASH_DEMO).join()).not.toContain("manager_id");
+  });
+});
+
+describe("LINKED TABLES — the traps", () => {
+  it("a table's own key says who it is, and not whom it belongs to", () => {
+    for (const schema of [CUBE_DEMO, withoutKeys(CUBE_DEMO)]) {
+      expect(from(schema, "shop_customers")).toEqual([]);
+      expect(from(schema, "erp_customers")).toEqual([]);
+    }
+  });
+  it("where a key promises nothing, the database is asked for every link", () => {
+    expect(allLinks(CUBE_DEMO, NO_PROMISE)).toEqual(asked(CUBE_LINKS));
+    const sorted = shop("orders (customer_id): order_id INTEGER, customer_id INTEGER\nvisits (visit_id): visit_id INTEGER, customer_id INTEGER");
+    expect(from(sorted, "visits", NO_PROMISE)).withContext("orders are sorted by their customer, and that is no key").toEqual([]);
+  });
+  it("a code that is a key in no table links nothing", () => expect(allLinks(DASH_DEMO).join()).not.toContain("country_code"));
+  it("a column called code, name or month is no key of another table", () => {
+    const bare = shop("products (product_id): product_id INTEGER, code VARCHAR, name VARCHAR, month DATE\ncurrencies (code): code VARCHAR, name VARCHAR\nseasons (month): month DATE, season VARCHAR\nlabels (name): name VARCHAR");
+    expect(from(bare, "products")).toEqual([]);
+  });
+  it("a key of two columns is no key by one of them", () => {
+    expect(allLinks(DASH_DEMO).filter((l) => /> (stock_levels|payroll_lines|rep_quotas|order_lines)/.test(l))).toEqual([]);
+    expect(from(shop("visits (id): id INTEGER, store_id INTEGER\nstores (store_id, year): store_id INTEGER, year INTEGER"), "visits")).toEqual([]);
+  });
+  it("a foreign key of two columns is used whole, in its order", () => {
+    const LINES = shop("returns (return_id): return_id INTEGER, order_no INTEGER, line INTEGER\norder_lines (order_id, line_no): order_id INTEGER, line_no INTEGER, qty INTEGER");
+    const fk = (keySeq: number, fkColumnName: string, pkColumnName: string): ForeignKeySchema => ({ fkName: "fk_line", fkColumnName, pkTableName: "order_lines", pkColumnName, keySeq });
+    expect(from(withForeignKeys(LINES, "returns", [fk(2, "line", "line_no"), fk(1, "order_no", "order_id")]), "returns")).toEqual(["order_no+line > order_lines.order_id+line_no"]);
+    expect(from(withForeignKeys(LINES, "returns", [fk(2, "line", "line_no")]), "returns")).withContext("only its second half is known").toEqual([]);
+  });
+  it("two foreign keys to one table are two links, also without names", () => {
+    const trips = shop("trips (trip_id): trip_id INTEGER, start_at INTEGER, end_at INTEGER\nstops (stop_id): stop_id INTEGER, name VARCHAR");
+    const fk = (fkColumnName: string, fkName?: string): ForeignKeySchema => ({ fkName, fkColumnName, pkTableName: "stops", pkColumnName: "stop_id", keySeq: 1 });
+    for (const names of [["a", "b"], [undefined, undefined]]) {
+      expect(from(withForeignKeys(trips, "trips", [fk("start_at", names[0]), fk("end_at", names[1])]), "trips")).toEqual(["start_at > stops.stop_id", "end_at > stops.stop_id"]);
+    }
+  });
+  it("a number and a text are not the same key", () => {
+    const mixed = (type: string) => shop(`orders (order_id): order_id INTEGER, customer_id ${type}\ncustomers (customer_id): customer_id INTEGER, name VARCHAR`);
+    expect(from(mixed("BIGINT"), "orders")).toEqual(["customer_id > customers"]);
+    expect(from(mixed("VARCHAR"), "orders")).toEqual([]);
+  });
+  it("a table of the same name in another schema is not looked at", () => {
+    const both: SchemaInfo = { notes: null, defaultSchema: "main", tables: [...DASH_DEMO.tables, ...CUBE_DEMO.tables] };
+    expect(allLinks(both)).toEqual([...DASH_LINKS, ...CUBE_LINKS]);
+  });
+});
+
+describe("LINKED TABLES — the ways to them", () => {
+  const ways = (schema: SchemaInfo, table: string, rules = KEYS, most?: number) => waysFrom(tableNamed(schema, table), schema, rules, most).map((w) => `${w.title} (${w.name})`);
+
+  it("near tables first, and each under its own way", () =>
+    expect(ways(DASH_DEMO, "orders")).toEqual([
+      "Customer (customer)", "City (city)", "Warehouse (warehouse)", "Customer › City (customer_city)", "Warehouse › City (warehouse_city)",
+    ]));
+  it("a table two links away has the short name when no nearer one has it", () =>
+    expect(ways(CUBE_DEMO, "shop_order_lines")).toEqual(["Order (order)", "Product (product)", "Order › Customer (customer)"]));
+  it("a circle ends", () => {
+    const circle = withForeignKeys(DASH_DEMO, "customers", [{ fkName: "f", fkColumnName: "account_manager_id", pkTableName: "invoices", pkColumnName: "invoice_id", pkTableSchema: "dash_demo", keySeq: 1 }]);
+    const titles = ways(circle, "invoices", KEYS, 9);
+    expect(titles.length).toBeGreaterThan(5);
+    for (const way of waysFrom(tableNamed(circle, "invoices"), circle, KEYS, 9)) {
+      const passed = ["invoices", ...way.links.map((l) => l.table)];
+      expect(new Set(passed).size).withContext(way.title).toBe(passed.length);
+    }
+  });
+  it("to another row of the same table it goes once", () => {
+    const staff = shop("employees (employee_id): employee_id INTEGER, name VARCHAR, manager_employee_id INTEGER\nsales (sale_id): sale_id INTEGER, employee_id INTEGER");
+    expect(ways(staff, "sales")).toEqual(["Employee (employee)", "Employee › Manager employee (manager_employee)"]);
+    expect(ways(staff, "employees")).toEqual(["Manager employee (manager_employee)"]);
+  });
+  it("three links and no further, unless more are asked for", () => {
+    const row = shop(["a (a_id): a_id INTEGER, b_id INTEGER", "b (b_id): b_id INTEGER, c_id INTEGER", "c (c_id): c_id INTEGER, d_id INTEGER", "d (d_id): d_id INTEGER, e_id INTEGER", "e (e_id): e_id INTEGER"].join("\n"));
+    expect(ways(row, "a").length).toBe(3);
+    expect(ways(row, "a", KEYS, 1)).toEqual(["B (b)"]);
+  });
+  it("a way with one link that must be asked for must be asked for", () => {
+    const viewed = shop("lines (line_id): line_id INTEGER, order_id INTEGER\norders () VIEW: order_id INTEGER, customer_id INTEGER\ncustomers (customer_id): customer_id INTEGER, name VARCHAR");
+    expect(waysFrom(tableNamed(viewed, "lines"), viewed, KEYS).map((w) => [w.name, w.mustAsk])).toEqual([["order", true], ["customer", true]]);
+  });
+  it("a table without a link has none", () => expect(ways(DASH_DEMO, "geo_cities")).toEqual([]));
+});
+
+describe("LINKED TABLES — what a link is called", () => {
+  const called = (column: string, table: string) => nameOfLink({ from: [column], table, key: ["id"] });
+  it("by the column, without the word that makes it a key", () => {
+    expect(called("customer_id", "shop_customers")).toBe("customer");
+    expect(called("CustomerID", "Customers")).toBe("customer");
+    expect(called("customerid", "customers")).toBe("customer");
+    expect(called("owner_employee_id", "employees")).toBe("owner_employee");
+    expect(called("ReportsTo", "Employees")).toBe("reports_to");
+    expect(called("fk_customer", "customers")).toBe("customer");
+  });
+  it("by the table, where the column only shortens its name or says nothing", () => {
+    expect(called("ShipVia", "Shippers")).toBe("shipper");
+    expect(called("cust_id", "customers")).toBe("customer");
+    expect(called("ref", "geo_cities")).toBe("ref");
+    expect(nameOfLink({ from: ["order_id", "line_no"], table: "order_lines", key: ["order_id", "line_no"] })).toBe("order_line");
+  });
+});
