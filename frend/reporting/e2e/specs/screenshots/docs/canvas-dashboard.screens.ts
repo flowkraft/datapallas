@@ -32,7 +32,7 @@
 //
 // ═══════════════════════════════════════════════════════════════════════════════
 
-import { test, expect, Browser, Page } from '@playwright/test';
+import { test, expect, Browser } from '@playwright/test';
 
 import { electronBeforeAfterAllTest } from '../../../utils/common-setup';
 import { Constants } from '../../../utils/constants';
@@ -45,15 +45,14 @@ import {
   assertWidgetRenders,
   createFreshCanvas,
   getLastWidgetId,
-  openDataTab,
   runGroovyScript,
   runSqlQuery,
-  selectWidget,
   switchToWidget,
   waitForWidgetData,
 } from '../../../helpers/explore-data-test-helper';
 import { setTrendConfig, setValueFormat, setWidgetTitle } from '../../../helpers/widget-settings-helper';
 import { placeWidget, type GridPos } from '../../../helpers/widget-place-helper';
+import { captureStep, leaveWidgets } from '../../../helpers/canvas-pictures-helper';
 import { publishedFrom } from '../../../helpers/built-dashboard';
 import { captureDocsScreenshot } from '../../../utils/docs-screenshot-helper';
 
@@ -119,24 +118,6 @@ const PLACES = {
   products: { x: 5, y: 6, w: 7, h: 3 },
 } satisfies Record<string, GridPos>;
 
-/**
- * The picture of one step: the widget in its place with a blue ring, and beside it on the Data tab what makes it (`evidence`).
- * The ring is painted for the picture only (a shadow of the element itself, so nothing around it cuts it off).
- */
-async function captureStep(page: Page, file: string, widgetId: string, evidence: string): Promise<void> {
-  await selectWidget(page, widgetId);
-  await openDataTab(page);
-  await page.locator(evidence).scrollIntoViewIfNeeded();
-  const ring = (shadow: string) => page.locator(`[id="widget-${widgetId}"]`).evaluate((tile, value) => {
-    (tile as HTMLElement).style.transition = value ? 'none' : '';
-    (tile as HTMLElement).style.boxShadow = value;
-  }, shadow);
-  await ring('0 0 0 4px #2563eb, 0 0 24px rgba(37, 99, 235, 0.45)');
-  await page.waitForTimeout(1_000);
-  await captureDocsScreenshot(page, file);
-  await ring('');
-}
-
 // ── SPEC ──────────────────────────────────────────────────────────────────────
 
 electronBeforeAfterAllTest(
@@ -198,7 +179,8 @@ electronBeforeAfterAllTest(
       await setWidgetTitle(page, 'Total Revenue');
       await placeWidget(page, PLACES.revenue);
       await assertWidgetRenders(page, 'value');
-      await captureStep(page, '300_30_dashboard-build-1-kpi-revenue.png', await getLastWidgetId(page), '#chk-meas-Revenue');
+      await captureStep(page, await getLastWidgetId(page), '#chk-meas-Revenue',
+        () => captureDocsScreenshot(page, '300_30_dashboard-build-1-kpi-revenue.png'));
 
       // ───────────────────────────────────────────────────────────────────────
       // STEP 4 — KPI #2: Total Orders (a cube, by clicks)
@@ -210,7 +192,8 @@ electronBeforeAfterAllTest(
       await setWidgetTitle(page, 'Total Orders');
       await placeWidget(page, PLACES.orders);
       await assertWidgetRenders(page, 'value');
-      await captureStep(page, '300_40_dashboard-build-2-kpi-orders.png', await getLastWidgetId(page), '#chk-meas-OrderCount');
+      await captureStep(page, await getLastWidgetId(page), '#chk-meas-OrderCount',
+        () => captureDocsScreenshot(page, '300_40_dashboard-build-2-kpi-orders.png'));
 
       // ───────────────────────────────────────────────────────────────────────
       // STEP 5 — KPI #3: the share of the best customers (Finetune, a Groovy script)
@@ -228,7 +211,8 @@ electronBeforeAfterAllTest(
       await setValueFormat(page, 'percent');
       await placeWidget(page, PLACES.pareto);
       await assertWidgetRenders(page, 'value');
-      await captureStep(page, '300_50_dashboard-build-3-kpi-pareto.png', pareto, '#scriptEditorInput');
+      await captureStep(page, pareto, '#scriptEditorInput',
+        () => captureDocsScreenshot(page, '300_50_dashboard-build-3-kpi-pareto.png'));
 
       // ───────────────────────────────────────────────────────────────────────
       // STEP 6 — Trend: Monthly Revenue (Finetune, SQL)
@@ -245,7 +229,8 @@ electronBeforeAfterAllTest(
       await setTrendConfig(page, { currency: 'USD' });
       await placeWidget(page, PLACES.trend);
       await assertWidgetRenders(page, 'trend');
-      await captureStep(page, '300_60_dashboard-build-4-trend.png', trend, '#sqlEditorInput');
+      await captureStep(page, trend, '#sqlEditorInput',
+        () => captureDocsScreenshot(page, '300_60_dashboard-build-4-trend.png'));
 
       // ───────────────────────────────────────────────────────────────────────
       // STEP 7 — Chart: Revenue by Category (a cube, by clicks)
@@ -256,7 +241,8 @@ electronBeforeAfterAllTest(
       await switchToWidget(page, 'chart');
       await placeWidget(page, PLACES.categories);
       await assertWidgetRenders(page, 'chart');
-      await captureStep(page, '300_70_dashboard-build-5-chart.png', await getLastWidgetId(page), '#chk-meas-Revenue');
+      await captureStep(page, await getLastWidgetId(page), '#chk-meas-Revenue',
+        () => captureDocsScreenshot(page, '300_70_dashboard-build-5-chart.png'));
 
       // ───────────────────────────────────────────────────────────────────────
       // STEP 8 — Table: All Products by Revenue (a cube, by clicks)
@@ -268,7 +254,8 @@ electronBeforeAfterAllTest(
       await switchToWidget(page, 'tabulator');
       await placeWidget(page, PLACES.products);
       await assertWidgetRenders(page, 'tabulator');
-      await captureStep(page, '300_80_dashboard-build-6-tabulator.png', await getLastWidgetId(page), '#chk-meas-Revenue');
+      await captureStep(page, await getLastWidgetId(page), '#chk-meas-Revenue',
+        () => captureDocsScreenshot(page, '300_80_dashboard-build-6-tabulator.png'));
 
       // ───────────────────────────────────────────────────────────────────────
       // STEP 9 — The finished canvas (the docs' main picture)
@@ -276,10 +263,7 @@ electronBeforeAfterAllTest(
       // From the canvas and not from the published page: the docs teach how to BUILD it. A click beside the widgets leaves
       // the last one, so none is outlined; everything stands in its place already.
       console.log('[STEP 9] The finished canvas');
-      await page.locator('#canvasGridArea').evaluate((area) => area.scrollTo({ top: 0 }));
-      await page.locator('#canvasGridArea').click({ position: { x: 4, y: 4 } });
-      await expect(page.locator('#configPanel')).toHaveCount(0);
-      await page.waitForTimeout(2_000);
+      await leaveWidgets(page);
       await captureDocsScreenshot(page, '300_90_dashboard-final.png');
 
       // ───────────────────────────────────────────────────────────────────────

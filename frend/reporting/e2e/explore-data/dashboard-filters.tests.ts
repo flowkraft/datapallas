@@ -2,7 +2,7 @@
 // with, which widgets follow it, and what becomes of them when it goes or gets another name.
 import { dayInWords, periodOf, readDay, startValue, USUAL_DAYS, USUAL_PERIODS, writeDay } from "@/lib/explore-data/filter-days";
 import {
-  asKind, choicesOf, columnChoicesSql, entriesOf, filterInWords, filterOfKind, filterOnColumn, FILTER_KINDS, idOfLabel, kindOfFilter, readList, writeList,
+  asKind, choicesOf, columnChoicesSql, entriesOf, filterInWords, filterOfKind, filterOnColumn, FILTER_KINDS, idOfLabel, kindOfFilter, readList, startsWith, writeList,
 } from "@/lib/explore-data/filter-kinds";
 import { columnIn, columnOf, conditionsFor, filtersAfter, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition, withoutFilter } from "@/lib/explore-data/filter-uses";
 import { askTable } from "@/lib/explore-data/question-clicks";
@@ -116,6 +116,15 @@ describe("FILTERS — what a filter asks for", () => {
     expect(asKind(entry, "day").map((p) => [p.id, p.type])).toEqual([["order_date", "date"]]);
     expect(filterInWords(entry, { from: "nothing" })).toBe("Dates, from – to");
     expect(filterInWords({ param: { ...entry.param, defaultValue: "{dataToday:minus 29 days}" }, to: { ...entry.to!, defaultValue: "{dataToday}" } }, { from: "nothing" })).toBe("Dates, from – to, starts with last 30 days");
+  });
+  it("a list that starts with all of them names none, also where the code says so with its *", () => {
+    const list = (defaultValue?: unknown) => ({ param: { id: "runs", type: "integer", control: "multiselect", ...(defaultValue === undefined ? {} : { defaultValue }) } });
+    for (const all of [undefined, "", "*", [], ["*"]]) {
+      expect(startsWith(list(all).param)).withContext(JSON.stringify(all) ?? "nothing").toEqual([]);
+      expect(filterInWords(list(all), { from: "nothing" })).toBe("List of choices");
+    }
+    expect(startsWith(list([1, 2]).param)).toEqual(["1", "2"]);
+    expect(filterInWords(list([1, 2]), { from: "nothing" }, [{ value: 1, label: "Run 1" }])).toBe("List of choices, starts with Run 1, 2");
   });
   it("a list of one's own says of what type its values are", () => {
     expect(readList("5, 10=Ten").choices).toEqual([{ value: 5, label: "5" }, { value: 10, label: "Ten" }]);

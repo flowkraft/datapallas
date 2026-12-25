@@ -294,7 +294,9 @@
   $: if (isMounted) injectCSS(look);
   /** Fills its tile, unless its author gave it a height of its own. */
   $: fills = fillHeight && [settings.height, settings.minHeight, settings.maxHeight].every((h) => h === undefined);
-  $: isCut = rowLimit > 0 && (data?.length ?? 0) >= rowLimit;
+  /** A top 5 has the length its author wanted; the Canvas itself stops a list of rows here, and nobody asked for that. */
+  const LONG_LIST = 500;
+  $: isCut = rowLimit > 0 && (data?.length ?? 0) >= rowLimit && (rowLimit >= LONG_LIST || !!config?.totals);
   $: note = !isCut ? '' : `First ${writeNumber(data.length)} rows.`
     + (config?.totals ? ' The total is of these.' : '')
     + (interactive ? ' Raise the limit in the Data tab to see more.' : '');

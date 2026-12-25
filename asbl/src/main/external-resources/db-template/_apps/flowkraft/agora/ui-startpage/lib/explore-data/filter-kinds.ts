@@ -204,11 +204,14 @@ export function choiceAs(type: string, value: unknown): unknown {
 
 /* ---- in words ---- */
 
+/** The values a filter starts with. None is all of them, and so is the `*` of code. */
+export const startsWith = ({ defaultValue }: ParamMeta): string[] =>
+  (Array.isArray(defaultValue) ? defaultValue : [defaultValue]).filter((v) => v !== undefined && v !== null && v !== "" && v !== "*").map(String);
+
 /** A filter in one line, without its name: what it asks for, about what, and what it starts with. */
 export function filterInWords(entry: FilterEntry, choices: Choices, drawn: readonly ParamChoice[] = []): string {
   const { param, to } = entry, kind = kindOfFilter(entry);
-  const start = Array.isArray(param.defaultValue) ? param.defaultValue.map(String) : param.defaultValue === undefined || param.defaultValue === null || param.defaultValue === "" ? [] : [String(param.defaultValue)];
-  const said = start.map((v) => drawn.find((c) => String(c.value ?? "") === v)?.label ?? (/^\{dataToday/.test(v) ? dayInWords(v) : v));
+  const said = startsWith(param).map((v) => drawn.find((c) => String(c.value ?? "") === v)?.label ?? (/^\{dataToday/.test(v) ? dayInWords(v) : v));
   const about = choices.from === "column" ? `${tableKey(choices.pick.table)}.${choices.pick.column}` : "";
   const what = kind === "list" && about ? about : FILTER_KINDS.find((k) => k.value === kind)!.label;
   const period = kind === "period" ? periodOf(param.defaultValue, to?.defaultValue) : "";

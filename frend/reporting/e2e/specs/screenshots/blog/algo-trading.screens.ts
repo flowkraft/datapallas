@@ -93,7 +93,6 @@ import {
   createFreshCanvas,
   addTableToCanvas,
   addUIElement,
-  arrangeAndHighlight,
   runSqlQuery,
   switchToWidget,
   addAggregation,
@@ -107,10 +106,14 @@ import {
   waitForWidgetData,
   addFilterBarParam,
   publishDashboard,
+  setTimeBucket,
+  showColumns,
+  openDataTab,
   waitForAnswer,
 } from '../../../helpers/explore-data-test-helper';
-import { hideColumns, setChartAxes, setChartType, setGaugeConfig, setValueFormat, setWidgetDsl, setWidgetTitle } from '../../../helpers/widget-settings-helper';
-import { type GridPos } from '../../../helpers/widget-place-helper';
+import { setChartAxes, setChartType, setGaugeConfig, setValueFormat, setWidgetDsl, setWidgetTitle } from '../../../helpers/widget-settings-helper';
+import { placeWidget, type GridPos } from '../../../helpers/widget-place-helper';
+import { leaveWidgets, withRing } from '../../../helpers/canvas-pictures-helper';
 import {
   captureDocsScreenshot as _captureDocsScreenshot,
   captureDocsScreenshotFitToViewport as _captureDocsScreenshotFitToViewport,
@@ -160,7 +163,7 @@ const captureDocsScreenshotOfElement = (
   page: Page,
   filename: string,
   selector: string,
-  opts?: { targetWidth?: number },
+  opts?: { targetWidth?: number; trimBottomEmpty?: boolean },
 ) => _captureDocsScreenshotOfElement(page, darkName(filename), selector, {
   ...(opts ?? {}),
   outDir: ALGO_TRADING_IMAGES_DIR,
@@ -176,55 +179,15 @@ const captureDocsScreenshotOfElementWithHighlight = (
   outDir: ALGO_TRADING_IMAGES_DIR,
 });
 
-// Helper: take a `_zoom.png` companion shot that captures `#canvasWorkArea`
-// (canvas grid + right config panel) with the just-built widget highlighted.
-// The shot's purpose is to show the reader (a) what the widget looks like in
-// its actual grid position and (b) the configuration panel that produced it
-// — both at once. The left tables panel is collapsed for the shot so the
-// canvas + config row gets the maximum horizontal real estate.
-//
-// Idempotent: snapshots and restores left-panel open state + widget boxShadow.
-async function captureWidgetZoom(
-  page: Page,
-  widgetId: string,
-  filename: string,
-): Promise<void> {
-  // 1. Collapse the left tables panel if it's open.
-  const leftCollapseBtn = page.locator('#btnCollapseLeftPanel');
-  const leftWasOpen = await leftCollapseBtn.isVisible({ timeout: 500 }).catch(() => false);
-  if (leftWasOpen) {
-    await leftCollapseBtn.click({ timeout: 5_000 }).catch(() => {});
-    await page.waitForTimeout(500); // canvas grid reflow + Chart.js re-resize
-  }
-
-  // 2. Ring the widget the same way arrangeAndHighlight does, so the reader's
-  // eye lands on the right cell. Saved & restored via a dataset attribute.
-  await page.evaluate((id) => {
-    const el = document.getElementById(`widget-${id}`) as HTMLElement | null;
-    if (!el) return;
-    el.dataset.rbZoomPrevShadow = el.style.boxShadow ?? '';
-    el.style.boxShadow = '0 0 0 4px #2563eb, 0 0 24px rgba(37, 99, 235, 0.45)';
-  }, widgetId);
-  await page.waitForTimeout(200);
-
-  // 3. Capture the canvas + config-panel area as a single image.
-  await captureDocsScreenshotOfElement(page, filename, '#canvasWorkArea');
-
-  // 4. Restore the widget's original boxShadow.
-  await page.evaluate((id) => {
-    const el = document.getElementById(`widget-${id}`) as HTMLElement | null;
-    if (!el) return;
-    el.style.boxShadow = el.dataset.rbZoomPrevShadow ?? '';
-    delete el.dataset.rbZoomPrevShadow;
-  }, widgetId);
-
-  // 5. Re-open the left panel if we closed it, so subsequent test steps
-  // (e.g. addTableToCanvas) find it where they expect.
-  if (leftWasOpen) {
-    await page.locator('#btnExpandLeftPanel').click({ timeout: 5_000 }).catch(() => {});
-    await page.waitForTimeout(300);
-  }
-
+// A picture of `#canvasWorkArea` (the canvas and the panel beside it) with the just-built widget ringed: what it looks like in its place, and on
+// the Data tab the question that makes it. The panel of tables gives its room to the canvas for the picture.
+async function captureWidgetZoom(page: Page, widgetId: string, filename: string): Promise<void> {
+  await openDataTab(page);
+  await page.locator('#btnCollapseLeftPanel').click();
+  await page.waitForTimeout(700);
+  await withRing(page, widgetId, () => captureDocsScreenshotOfElement(page, filename, '#canvasWorkArea'));
+  await page.locator('#btnExpandLeftPanel').click();
+  await page.waitForTimeout(300);
   console.log(`[capture] ${filename}`);
 }
 
@@ -258,19 +221,10 @@ async function ensureDatabaseConnection(
   );
 }
 
-// Capture JUST the right config panel (`#configPanel`) — used to record the
-// Display-tab state immediately after each set* helper applies its value, so
-// the blog reader can see which tab and which fields they need to configure.
-//
-// Designed to be passed as the `captureBeforeReturn` callback to set* helpers
-// (setWidgetTitle, setValueFormat, setChartType, setGaugeConfig). At that callback point the helper has just clicked Display
-// tab and set the value — panel is naturally on Display, no extra clicks.
-function captureConfigPanel(page: Page, filename: string): () => Promise<void> {
-  return async () => {
-    await captureDocsScreenshotOfElement(page, filename, '#configPanel', {
-      trimBottomEmpty: true,
-    });
-  };
+// The panel by itself, with what was just set on its Display tab: which fields the reader fills in, and where.
+async function captureConfigPanel(page: Page, filename: string): Promise<void> {
+  await page.waitForTimeout(700);
+  await captureDocsScreenshotOfElement(page, filename, '#configPanel', { trimBottomEmpty: true });
 }
 
 // Per-block screenshot cleanup. Called once at the very start of each block
@@ -429,30 +383,28 @@ WHERE slippage_bps_signed IS NOT NULL
 ORDER BY ABS(slippage_bps_signed) DESC
 LIMIT 20`;
 
-// ── LAYOUTS ───────────────────────────────────────────────────────────────────
-// Widget insertion order matches layout array index.
+// ── WHERE EACH WIDGET STANDS ──────────────────────────────────────────────────
+// Each is put in its place with the mouse before the next is added, from the top down, so nothing that stands already has to move again.
 
 // D1 layout — matches blog Phase 6.
 // Title row → 6 KPI tiles in one row → Equity Curve full-width → Drawdown full-width.
-// Title h=1 + KPIs h=1 keep the upper rows compact so charts get the vertical room.
-// KPI widths sum to 12 with Total P&L wider (w=3) since "$432,409" is the longest
-// value, and Sharpe Ratio narrower (w=1) since "0.46" is the shortest.
-const D1_LAYOUT: GridPos[] = [
-  { x: 0,  y: 0, w: 12, h: 1 }, // 0. Title
-  { x: 0,  y: 1, w: 3,  h: 1 }, // 1. Total P&L         (widest — $432,409)
-  { x: 3,  y: 1, w: 2,  h: 1 }, // 2. Total Trades
-  { x: 5,  y: 1, w: 2,  h: 1 }, // 3. Max Drawdown
-  { x: 7,  y: 1, w: 2,  h: 1 }, // 4. Best Trade
-  { x: 9,  y: 1, w: 2,  h: 1 }, // 5. Win Rate %
-  { x: 11, y: 1, w: 1,  h: 1 }, // 6. Sharpe Ratio      (narrowest — 0.46)
-  { x: 0,  y: 2, w: 12, h: 4 }, // 7. Equity Curve
-  { x: 0,  y: 6, w: 12, h: 4 }, // 8. Drawdown Ribbon
-];
+// The title takes one row and the KPIs two (a tile of one row has no room for its title), so the charts get the vertical room.
+const D1_PLACES = {
+  title:    { x: 0,  y: 0, w: 12, h: 1 },
+  pnl:      { x: 0,  y: 1, w: 2,  h: 2 },
+  trades:   { x: 2,  y: 1, w: 2,  h: 2 },
+  maxDD:    { x: 4,  y: 1, w: 2,  h: 2 },
+  best:     { x: 6,  y: 1, w: 2,  h: 2 },
+  win:      { x: 8,  y: 1, w: 2,  h: 2 },
+  sharpe:   { x: 10, y: 1, w: 2,  h: 2 },
+  equity:   { x: 0,  y: 3, w: 12, h: 4 },
+  drawdown: { x: 0,  y: 7, w: 12, h: 4 },
+} satisfies Record<string, GridPos>;
 
 // D2 layout — matches blog "Final layout" ASCII PLUS the three Text-Block
 // section headers that mdx Phase 3 / 6.1 / 6.2 explicitly call for.
 //
-// Visual grid (12 cols × 11 rows = 880px, fits in 900px viewport):
+// Visual grid (12 cols × 12 rows):
 //
 //   y=0   ┌───── Title (w=12 h=1) ─────┐
 //   y=1   │  Gross  │  Net   │ Lever   │   (3 KPI tiles, h=3)
@@ -461,73 +413,42 @@ const D1_LAYOUT: GridPos[] = [
 //         │      (h=3)          │ Do  │
 //         │                     │ nut │   (donut h=4 spans rows 4–7)
 //   y=8   │ "Top 5 Winners" │ "Top 5 Losers" │
-//   y=9   │   Winners (h=2) │   Losers (h=2) │
-//
-// Insertion order — matches NATURAL VISUAL TOP-DOWN BUILD: title, then the KPI
-// row left-to-right, then the table+donut row, then the winners/losers row.
-// canvas-store places new widgets at y=max(y+h), so adding in visual order
-// keeps the intermediate (pre-arrangeWidgets) screenshots coherent and means
-// any drag rearrangement a human user does after copying the test's flow is
-// minimal.
-//   0 Title
-//   1 Gross Exposure gauge
-//   2 Net Exposure number
-//   3 Leverage gauge
-//   4 "Current Positions" header (Text Block)
-//   5 Current Positions table
-//   6 Sector Donut chart
-//   7 "Top 5 Winners" header (Text Block)
-//   8 Top 5 Winners table
-//   9 "Top 5 Losers" header (Text Block)
-//  10 Top 5 Losers table
-const D2_LAYOUT: GridPos[] = [
-  { x: 0, y: 0, w: 12, h: 1 }, //  0. Title
-  { x: 0, y: 1, w:  4, h: 3 }, //  1. Gross Exposure gauge
-  { x: 4, y: 1, w:  4, h: 3 }, //  2. Net Exposure number
-  { x: 8, y: 1, w:  4, h: 3 }, //  3. Leverage gauge
-  { x: 0, y: 4, w:  8, h: 1 }, //  4. "Current Positions" header
-  { x: 0, y: 5, w:  8, h: 3 }, //  5. Current Positions table
-  { x: 8, y: 4, w:  4, h: 4 }, //  6. Sector Donut
-  { x: 0, y: 8, w:  6, h: 1 }, //  7. "Top 5 Winners" header
-  { x: 0, y: 9, w:  6, h: 2 }, //  8. Top 5 Winners table
-  { x: 6, y: 8, w:  6, h: 1 }, //  9. "Top 5 Losers" header
-  { x: 6, y: 9, w:  6, h: 2 }, // 10. Top 5 Losers table
-];
+//   y=9   │   Winners (h=3) │   Losers (h=3) │
+const D2_PLACES = {
+  title:           { x: 0, y: 0, w: 12, h: 1 },
+  gross:           { x: 0, y: 1, w:  4, h: 3 },
+  net:             { x: 4, y: 1, w:  4, h: 3 },
+  lev:             { x: 8, y: 1, w:  4, h: 3 },
+  positionsHeader: { x: 0, y: 4, w:  8, h: 1 },
+  pos:             { x: 0, y: 5, w:  8, h: 3 },
+  sector:          { x: 8, y: 4, w:  4, h: 4 },
+  winnersHeader:   { x: 0, y: 8, w:  6, h: 1 },
+  winners:         { x: 0, y: 9, w:  6, h: 3 },
+  losersHeader:    { x: 6, y: 8, w:  6, h: 1 },
+  losers:          { x: 6, y: 9, w:  6, h: 3 },
+} satisfies Record<string, GridPos>;
 
-// `v_positions_marked` has 18 columns. The blog wants only a subset visible
-// per Tabulator widget; these lists are the ones to HIDE for each.
-const D2_HIDE_COLS_POSITIONS = [
-  'account_id', 'instrument_id', 'name', 'sector', 'currency', 'mark_ts',
-  'unrealized_pnl_pct', 'net_value', 'gross_value', 'account_equity',
-  'account_max_leverage',
-]; // keeps: symbol, asset_class, net_qty, avg_cost, mark_price, unrealized_pnl, pct_of_portfolio
-const D2_HIDE_COLS_TOP5 = [
-  'account_id', 'instrument_id', 'name', 'asset_class', 'sector', 'currency',
-  'avg_cost', 'mark_price', 'mark_ts', 'net_value', 'gross_value',
-  'pct_of_portfolio', 'account_equity', 'account_max_leverage',
-]; // keeps: symbol, net_qty, unrealized_pnl, unrealized_pnl_pct
+// `v_positions_marked` has 18 columns. The blog shows only these of them in each table.
+const D2_COLUMNS_POSITIONS = ['symbol', 'asset_class', 'net_qty', 'avg_cost', 'mark_price', 'unrealized_pnl', 'pct_of_portfolio'];
+const D2_COLUMNS_TOP5 = ['symbol', 'net_qty', 'unrealized_pnl', 'unrealized_pnl_pct'];
 
 // D3 layout — matches blog Phase 5 Final Layout ASCII.
-// Insertion order (for arrangeAndHighlight slice indices):
-//   0 Title, 1-6 six KPI tiles, 7 Slippage header text, 8 Slippage chart,
-//   9 Slowest header text, 10 Slowest table, 11 Worst header text, 12 Worst table.
-// Text-block headers carry each table/chart's title (consistent with D2's
-// Top 5 Winners/Losers pattern — no per-widget Title input exists in the UI).
-const D3_LAYOUT: GridPos[] = [
-  { x: 0,  y: 0, w: 12, h: 1 }, // 0. Title
-  { x: 0,  y: 1, w: 2,  h: 1 }, // 1. P50
-  { x: 2,  y: 1, w: 2,  h: 1 }, // 2. P95
-  { x: 4,  y: 1, w: 2,  h: 1 }, // 3. P99
-  { x: 6,  y: 1, w: 2,  h: 1 }, // 4. Fill Rate
-  { x: 8,  y: 1, w: 2,  h: 1 }, // 5. Partial Rate
-  { x: 10, y: 1, w: 2,  h: 1 }, // 6. Rejected Rate
-  { x: 0,  y: 2, w: 12, h: 1 }, // 7. Slippage header (text block)
-  { x: 0,  y: 3, w: 12, h: 4 }, // 8. Slippage histogram
-  { x: 0,  y: 7, w: 6,  h: 1 }, // 9. Slowest header (text block)
-  { x: 0,  y: 8, w: 6,  h: 4 }, // 10. Slowest 20 table
-  { x: 6,  y: 7, w: 6,  h: 1 }, // 11. Worst header (text block)
-  { x: 6,  y: 8, w: 6,  h: 4 }, // 12. Worst 20 table
-];
+// The table and chart headers are text blocks, as the post builds them.
+const D3_PLACES = {
+  title:          { x: 0,  y: 0, w: 12, h: 1 },
+  p50:            { x: 0,  y: 1, w: 2,  h: 2 },
+  p95:            { x: 2,  y: 1, w: 2,  h: 2 },
+  p99:            { x: 4,  y: 1, w: 2,  h: 2 },
+  fill:           { x: 6,  y: 1, w: 2,  h: 2 },
+  partial:        { x: 8,  y: 1, w: 2,  h: 2 },
+  reject:         { x: 10, y: 1, w: 2,  h: 2 },
+  slippageHeader: { x: 0,  y: 3, w: 12, h: 1 },
+  slippage:       { x: 0,  y: 4, w: 12, h: 4 },
+  slowestHeader:  { x: 0,  y: 8, w: 6,  h: 1 },
+  slow20:         { x: 0,  y: 9, w: 6,  h: 4 },
+  worstHeader:    { x: 6,  y: 8, w: 6,  h: 1 },
+  worst:          { x: 6,  y: 9, w: 6,  h: 4 },
+} satisfies Record<string, GridPos>;
 
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -852,7 +773,7 @@ electronBeforeAfterAllTest.describe.serial(
 //
 // Builds the Strategy Performance dashboard step by step and captures a
 // screenshot at each stage: empty canvas → title block → equity curve chart
-// → drawdown chart → 4 visual KPI numbers → 2 SQL KPI numbers → arranged
+// → drawdown chart → 4 visual KPI numbers → 2 SQL KPI numbers → finished
 // canvas → published dashboard.
 
 electronBeforeAfterAllTest(
@@ -891,8 +812,6 @@ electronBeforeAfterAllTest(
       // Naming it "Algo Trader — Strategy Performance" matches the blog
       // tutorial's phase 1 instruction (renaming the canvas before adding widgets).
       await createFreshCanvas(page, DATA_CANVAS_URL, 'Algo Trader — Strategy Performance');
-      const d1CanvasId = page.url().split('/').pop()!;
-      console.log(`[SETUP] D1 canvasId: ${d1CanvasId}`);
 
       await page.locator('#selectConnection').selectOption(TIMESCALE_CONN_CODE);
       await page.locator('#schemaBrowserTablesList').waitFor({ state: 'visible', timeout: 15_000 });
@@ -912,6 +831,7 @@ electronBeforeAfterAllTest(
       await addUIElement(page, 'text', {
         textContent: '# Algo Trader — Strategy Performance',
       });
+      await placeWidget(page, D1_PLACES.title);
       await page.waitForTimeout(1_500);
       // Highlight the freshly-added Text Block widget — `selectLastWidget`
       // resolves the canvas-store-generated widget id, then we ring the
@@ -939,13 +859,13 @@ electronBeforeAfterAllTest(
       // shows the friendly label, the IN-list binds receive only the raw id.
       // Label format: `<strategy.name> #<run_id> (<mode>)` — distinguishes
       // backtest vs paper vs live runs of the same strategy.
+      // type 'integer', as the ids are: a condition on a number takes its value from a filter that holds numbers.
       // defaultValue '*' = wildcard "All" → backend rewrites IN (${strategy_runs}) to 1=1.
-      // pageSize 5 paginates the dropdown 5 items at a time.
       console.log('[D1 step 2] Adding Strategy Runs multi-select parameter');
       await addFilterBarParam(page,
         "reportParameters {\n" +
         "  parameter('strategy_runs') {\n" +
-        "    type 'string'\n" +
+        "    type 'integer'\n" +
         "    label 'Strategy Runs'\n" +
         "    defaultValue '*'\n" +
         "    required false\n" +
@@ -981,9 +901,10 @@ electronBeforeAfterAllTest(
       await waitForWidgetData(page, widgetPnl);
       await switchToWidget(page, 'value');
       await setWidgetTitle(page, 'Total P&L');
-      await setValueFormat(page, 'currency', captureConfigPanel(page, '023_d1-total-pnl-display.png'));
-      const dispose3 = await arrangeAndHighlight(page, d1CanvasId, D1_LAYOUT.slice(0, 2), widgetPnl);
-      await dispose3();
+      // Which currency is said here once, for the whole dashboard.
+      await setValueFormat(page, { format: 'currency', currency: 'USD' });
+      await captureConfigPanel(page, '023_d1-total-pnl-display.png');
+      await placeWidget(page, D1_PLACES.pnl);
       await captureWidgetZoom(page, widgetPnl, '023_d1-total-pnl.png');
 
       // ── STEP 4: Total Trades (Visual — COUNT id, bound to ${strategy_runs}) ─
@@ -997,9 +918,9 @@ electronBeforeAfterAllTest(
       await waitForAnswer(page);
       await waitForWidgetData(page, widgetTrades);
       await switchToWidget(page, 'value');
-      await setWidgetTitle(page, 'Total Trades', captureConfigPanel(page, '024_d1-total-trades-display.png'));
-      const dispose4 = await arrangeAndHighlight(page, d1CanvasId, D1_LAYOUT.slice(0, 3), widgetTrades);
-      await dispose4();
+      await setWidgetTitle(page, 'Total Trades');
+      await captureConfigPanel(page, '024_d1-total-trades-display.png');
+      await placeWidget(page, D1_PLACES.trades);
       await captureWidgetZoom(page, widgetTrades, '024_d1-total-trades.png');
 
       // ── STEP 5: Max Drawdown (Visual — MIN drawdown_pct, percent) ─────────
@@ -1014,9 +935,9 @@ electronBeforeAfterAllTest(
       await waitForWidgetData(page, widgetMaxDD);
       await switchToWidget(page, 'value');
       await setWidgetTitle(page, 'Max Drawdown');
-      await setValueFormat(page, 'percent', captureConfigPanel(page, '025_d1-max-drawdown-display.png'));
-      const dispose5 = await arrangeAndHighlight(page, d1CanvasId, D1_LAYOUT.slice(0, 4), widgetMaxDD);
-      await dispose5();
+      await setValueFormat(page, 'percent');
+      await captureConfigPanel(page, '025_d1-max-drawdown-display.png');
+      await placeWidget(page, D1_PLACES.maxDD);
       await captureWidgetZoom(page, widgetMaxDD, '025_d1-max-drawdown.png');
 
       // ── STEP 6: Best Trade (Visual — MAX net_pnl, currency) ───────────────
@@ -1031,9 +952,9 @@ electronBeforeAfterAllTest(
       await waitForWidgetData(page, widgetBest);
       await switchToWidget(page, 'value');
       await setWidgetTitle(page, 'Best Trade');
-      await setValueFormat(page, 'currency', captureConfigPanel(page, '026_d1-best-trade-display.png'));
-      const dispose6 = await arrangeAndHighlight(page, d1CanvasId, D1_LAYOUT.slice(0, 5), widgetBest);
-      await dispose6();
+      await setValueFormat(page, 'currency');
+      await captureConfigPanel(page, '026_d1-best-trade-display.png');
+      await placeWidget(page, D1_PLACES.best);
       await captureWidgetZoom(page, widgetBest, '026_d1-best-trade.png');
 
       // ── STEP 7: Win Rate % (Finetune SQL, ${strategy_runs} in WHERE) ──────
@@ -1059,9 +980,9 @@ electronBeforeAfterAllTest(
       console.log('[capture] 011_hey-ai-help-sql.png');
       await switchToWidget(page, 'value');
       await setWidgetTitle(page, 'Win Rate %');
-      await setValueFormat(page, 'percent', captureConfigPanel(page, '027_d1-win-rate-display.png'));
-      const dispose7 = await arrangeAndHighlight(page, d1CanvasId, D1_LAYOUT.slice(0, 6), widgetWin);
-      await dispose7();
+      await setValueFormat(page, 'percent');
+      await captureConfigPanel(page, '027_d1-win-rate-display.png');
+      await placeWidget(page, D1_PLACES.win);
       await captureWidgetZoom(page, widgetWin, '027_d1-win-rate.png');
 
       // ── STEP 8: Sharpe Ratio (Finetune SQL with LAG window function) ──────
@@ -1073,9 +994,9 @@ electronBeforeAfterAllTest(
       await waitForWidgetData(page, widgetSharpe);
       await switchToWidget(page, 'value');
       await setWidgetTitle(page, 'Sharpe Ratio');
-      await setValueFormat(page, 'number', captureConfigPanel(page, '028_d1-sharpe-ratio-display.png'));
-      const dispose8 = await arrangeAndHighlight(page, d1CanvasId, D1_LAYOUT.slice(0, 7), widgetSharpe);
-      await dispose8();
+      await setValueFormat(page, 'number');
+      await captureConfigPanel(page, '028_d1-sharpe-ratio-display.png');
+      await placeWidget(page, D1_PLACES.sharpe);
       await captureWidgetZoom(page, widgetSharpe, '028_d1-sharpe-ratio.png');
 
       // ── STEP 9: Equity Curve (Visual — AVG equity by ts/run, line) ────────
@@ -1085,6 +1006,7 @@ electronBeforeAfterAllTest(
       const widgetEquity = await getLastWidgetId(page);
       await addAggregation(page, 0, 'AVG', 'equity');
       await addGroupBy(page, 'ts');
+      await setTimeBucket(page, 'ts', 'day');
       await addGroupBy(page, 'strategy_run_id');
       await addVisualSort(page, 0, 'ts', 'ASC');
       await addVisualFilter(page, 0, 'strategy_run_id', 'in');
@@ -1095,9 +1017,9 @@ electronBeforeAfterAllTest(
       await setChartType(page, 'line');
       // The line / area charts in D1 have no Text Block header above them (unlike
       // D2's table headers): their own title says what they are.
-      await setWidgetTitle(page, 'Equity Curve', captureConfigPanel(page, '029_d1-equity-curve-display.png'));
-      const dispose9 = await arrangeAndHighlight(page, d1CanvasId, D1_LAYOUT.slice(0, 8), widgetEquity);
-      await dispose9();
+      await setWidgetTitle(page, 'Equity Curve');
+      await captureConfigPanel(page, '029_d1-equity-curve-display.png');
+      await placeWidget(page, D1_PLACES.equity);
       await captureWidgetZoom(page, widgetEquity, '029_d1-equity-curve.png');
 
       // ── STEP 10: Drawdown Ribbon (Visual — AVG drawdown_pct by ts/run, area) ─
@@ -1107,6 +1029,7 @@ electronBeforeAfterAllTest(
       const widgetDrawdown = await getLastWidgetId(page);
       await addAggregation(page, 0, 'AVG', 'drawdown_pct');
       await addGroupBy(page, 'ts');
+      await setTimeBucket(page, 'ts', 'day');
       await addGroupBy(page, 'strategy_run_id');
       await addVisualSort(page, 0, 'ts', 'ASC');
       await addVisualFilter(page, 0, 'strategy_run_id', 'in');
@@ -1115,49 +1038,10 @@ electronBeforeAfterAllTest(
       await waitForWidgetData(page, widgetDrawdown);
       await switchToWidget(page, 'chart');
       await setChartType(page, 'area');
-      await setWidgetTitle(page, 'Drawdown Ribbon', captureConfigPanel(page, '02a_d1-drawdown-display.png'));
-      const dispose10 = await arrangeAndHighlight(page, d1CanvasId, D1_LAYOUT, widgetDrawdown);
-      await dispose10();
+      await setWidgetTitle(page, 'Drawdown Ribbon');
+      await captureConfigPanel(page, '02a_d1-drawdown-display.png');
+      await placeWidget(page, D1_PLACES.drawdown);
       await captureWidgetZoom(page, widgetDrawdown, '02a_d1-drawdown.png');
-
-      // ── PRE-PUBLISH POLISH — make the published-dashboard 02e screenshot
-      // read clean. Two adjustments before publishing:
-      //   (a) Filter to a SINGLE strategy run. The default `*` shows every
-      //       run (~200 lines per chart) → busy/noisy. One run reads as a
-      //       clean curve a reader can follow.
-      //   (b) Collapse the right-side config panel via #btnCollapseRightPanel.
-      //       That recovers ~300px of horizontal real estate so the dashboard
-      //       fills the screenshot instead of being squeezed.
-      // The published-dashboard capture inherits both because (a) is a saved
-      // filter value and (b) is a render-only state that doesn't affect
-      // publishing.
-
-      // (a) Open the multi-select, clear `All`, pick run #1, click OK.
-      //     `okMulti` (RbParameters.wc.svelte:399) commits the draft and fires
-      //     `valueChange`; the canvas-store listens and re-queries every widget
-      //     bound to ${strategy_runs} automatically. No separate Reload click is
-      //     needed — and would in fact hang, because `#btnReloadDashboard` is
-      //     gated on the `showReload` component prop which FilterBar.tsx does
-      //     NOT pass (it's only used by the published-dashboard view, not the
-      //     canvas builder).
-      //     All targets are getElementById-style — RbParameters.wc.svelte
-      //     exposes every needed control (cb_<id>, btnNone, btnOk).
-      await page.locator('#strategy_runs').click();
-      await page.locator('#strategy_runs_btnNone').click();
-      await page.locator('#strategy_runs_cb_1').check();
-      await page.locator('#strategy_runs_btnOk').click();
-      // Wait for the cascade of widget re-queries to settle: 7 KPI tiles +
-      // 2 charts × bound queries. networkidle with a generous 15s budget
-      // covers the slowest (Sharpe LAG window function over equity_curve).
-      await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
-      await page.waitForTimeout(2_500);
-
-      // (b) Collapse the right config panel. The button is rendered by
-      //     ConfigPanel.tsx; we wrap in a try because if the user clicked
-      //     somewhere outside the canvas the panel may already be collapsed
-      //     (and the button absent from the DOM). Best-effort.
-      await page.locator('#btnCollapseRightPanel').click({ timeout: 5_000 }).catch(() => {});
-      await page.waitForTimeout(500);
 
       // ── Publish, then navigate to the published dashboard ────────────────
       const { dashboardUrl } = await publishDashboard(page);
@@ -1244,8 +1128,6 @@ electronBeforeAfterAllTest(
       await SelfServicePortalsTestHelper.waitForServerReady(page, AGORA_BASE_URL);
 
       await createFreshCanvas(page, DATA_CANVAS_URL, 'Algo Trader — Live Positions & Exposure');
-      const d2CanvasId = page.url().split('/').pop()!;
-      console.log(`[SETUP] D2 canvasId: ${d2CanvasId}`);
 
       await page.locator('#selectConnection').selectOption(TIMESCALE_CONN_CODE);
       await page.locator('#schemaBrowserTablesList').waitFor({ state: 'visible', timeout: 15_000 });
@@ -1263,6 +1145,7 @@ electronBeforeAfterAllTest(
       await addUIElement(page, 'text', {
         textContent: '# Algo Trader — Live Positions & Exposure',
       });
+      await placeWidget(page, D2_PLACES.title);
       await page.waitForTimeout(1_500);
       // Highlight the freshly-added Text Block widget so the reader instantly
       // sees what changed since 030 (matching the D1 pattern at 021).
@@ -1292,16 +1175,18 @@ electronBeforeAfterAllTest(
       await waitForAnswer(page);
       await waitForWidgetData(page, d2GrossId);
       await switchToWidget(page, 'gauge');
+      await setWidgetTitle(page, 'Gross Exposure');
       await setGaugeConfig(page, {
-        title: 'Gross Exposure',
         min: 0,
         max: 10_000_000,
         format: 'currency',
+        // Said here once, for the whole dashboard.
+        currency: 'USD',
         bands: [5_000_000, 7_500_000],
         higherIsWorse: true,
-      }, captureConfigPanel(page, '032_d2-gross-exposure-display.png'));
-      const d2Dispose2 = await arrangeAndHighlight(page, d2CanvasId, D2_LAYOUT.slice(0, 2), d2GrossId);
-      await d2Dispose2();
+      });
+      await captureConfigPanel(page, '032_d2-gross-exposure-display.png');
+      await placeWidget(page, D2_PLACES.gross);
       await captureWidgetZoom(page, d2GrossId, '032_d2-gross-exposure.png');
 
       // ── STEP 3: Net Exposure number ───────────────────────────────────────
@@ -1316,9 +1201,9 @@ electronBeforeAfterAllTest(
       await waitForWidgetData(page, d2NetId);
       await switchToWidget(page, 'value');
       await setWidgetTitle(page, 'Net Exposure');
-      await setValueFormat(page, 'currency', captureConfigPanel(page, '033_d2-net-exposure-display.png'));
-      const d2Dispose3 = await arrangeAndHighlight(page, d2CanvasId, D2_LAYOUT.slice(0, 3), d2NetId);
-      await d2Dispose3();
+      await setValueFormat(page, 'currency');
+      await captureConfigPanel(page, '033_d2-net-exposure-display.png');
+      await placeWidget(page, D2_PLACES.net);
       await captureWidgetZoom(page, d2NetId, '033_d2-net-exposure.png');
 
       // ── STEP 4: Leverage gauge ────────────────────────────────────────────
@@ -1334,8 +1219,8 @@ electronBeforeAfterAllTest(
       await waitForAnswer(page);
       await waitForWidgetData(page, d2LevId);
       await switchToWidget(page, 'gauge');
+      await setWidgetTitle(page, 'Leverage (× equity)');
       await setGaugeConfig(page, {
-        title: 'Leverage (× equity)',
         min: 0,
         max: 2,
         format: 'number',
@@ -1343,9 +1228,9 @@ electronBeforeAfterAllTest(
         // 1.5..2× = red (at retail margin limit).
         bands: [1, 1.5],
         higherIsWorse: true,
-      }, captureConfigPanel(page, '034_d2-leverage-display.png'));
-      const d2Dispose4 = await arrangeAndHighlight(page, d2CanvasId, D2_LAYOUT.slice(0, 4), d2LevId);
-      await d2Dispose4();
+      });
+      await captureConfigPanel(page, '034_d2-leverage-display.png');
+      await placeWidget(page, D2_PLACES.lev);
       await captureWidgetZoom(page, d2LevId, '034_d2-leverage.png');
 
       // ── STEP 5: "Current Positions" header (Text Block) ───────────────────
@@ -1353,7 +1238,7 @@ electronBeforeAfterAllTest(
       // Positions. Resize to a thin header row."
       console.log('[D2 step 5] Adding "Current Positions" header');
       await addUIElement(page, 'text', { textContent: 'Current Positions' });
-      await page.waitForTimeout(1_000);
+      await placeWidget(page, D2_PLACES.positionsHeader);
 
       // ── STEP 6: Current Positions table ──────────────────────────────────
       // Drag v_positions_marked — DataPallas defaults a view to Table (tabulator).
@@ -1365,9 +1250,9 @@ electronBeforeAfterAllTest(
       await selectLastWidget(page);
       const d2PosId = await getLastWidgetId(page);
       await waitForWidgetData(page, d2PosId);
-      await hideColumns(page, D2_HIDE_COLS_POSITIONS, captureConfigPanel(page, '035_d2-positions-table-display.png'));
-      const d2Dispose5 = await arrangeAndHighlight(page, d2CanvasId, D2_LAYOUT.slice(0, 6), d2PosId);
-      await d2Dispose5();
+      await showColumns(page, D2_COLUMNS_POSITIONS);
+      await captureConfigPanel(page, '035_d2-positions-table-display.png');
+      await placeWidget(page, D2_PLACES.pos);
       await captureWidgetZoom(page, d2PosId, '035_d2-positions-table.png');
 
       // ── STEP 7: Sector Donut chart ────────────────────────────────────────
@@ -1377,8 +1262,6 @@ electronBeforeAfterAllTest(
       await addTableToCanvas(page, 'v_positions_marked');
       await selectLastWidget(page);
       const d2SectorId = await getLastWidgetId(page);
-      // Aggregation MUST be added before group-by — SummarizeStep only renders
-      // the #btnGroupBy-* pills when summarize.length > 0.
       await addAggregation(page, 0, 'SUM', 'gross_value');
       await addGroupBy(page, 'sector');
       await waitForAnswer(page);
@@ -1387,9 +1270,9 @@ electronBeforeAfterAllTest(
       await setChartType(page, 'doughnut');
       // The title, as over D1's Equity Curve / Drawdown Ribbon: a doughnut has no
       // axes to say what it is when the widget is viewed in isolation.
-      await setWidgetTitle(page, 'Sector Exposure', captureConfigPanel(page, '036_d2-sector-donut-display.png'));
-      const d2Dispose6 = await arrangeAndHighlight(page, d2CanvasId, D2_LAYOUT.slice(0, 7), d2SectorId);
-      await d2Dispose6();
+      await setWidgetTitle(page, 'Sector Exposure');
+      await captureConfigPanel(page, '036_d2-sector-donut-display.png');
+      await placeWidget(page, D2_PLACES.sector);
       await captureWidgetZoom(page, d2SectorId, '036_d2-sector-donut.png');
 
       // ── STEP 8: "Top 5 Winners" header (Text Block) ──────────────────────
@@ -1397,7 +1280,7 @@ electronBeforeAfterAllTest(
       // type Top 5 Winners."
       console.log('[D2 step 8] Adding "Top 5 Winners" header');
       await addUIElement(page, 'text', { textContent: 'Top 5 Winners' });
-      await page.waitForTimeout(1_000);
+      await placeWidget(page, D2_PLACES.winnersHeader);
 
       // ── STEP 9: Top 5 Winners ─────────────────────────────────────────────
       // v_positions_marked sorted by unrealized_pnl DESC, limit 5. Hide all
@@ -1410,16 +1293,16 @@ electronBeforeAfterAllTest(
       await setVisualLimit(page, 5);
       await waitForAnswer(page);
       await waitForWidgetData(page, d2WinnersId);
-      await hideColumns(page, D2_HIDE_COLS_TOP5, captureConfigPanel(page, '037_d2-top5-winners-display.png'));
-      const d2Dispose7 = await arrangeAndHighlight(page, d2CanvasId, D2_LAYOUT.slice(0, 9), d2WinnersId);
-      await d2Dispose7();
+      await showColumns(page, D2_COLUMNS_TOP5);
+      await captureConfigPanel(page, '037_d2-top5-winners-display.png');
+      await placeWidget(page, D2_PLACES.winners);
       await captureWidgetZoom(page, d2WinnersId, '037_d2-top5-winners.png');
 
       // ── STEP 10: "Top 5 Losers" header (Text Block) ──────────────────────
       // mdx Phase 6.2: "Header text block: Top 5 Losers."
       console.log('[D2 step 10] Adding "Top 5 Losers" header');
       await addUIElement(page, 'text', { textContent: 'Top 5 Losers' });
-      await page.waitForTimeout(1_000);
+      await placeWidget(page, D2_PLACES.losersHeader);
 
       // ── STEP 11: Top 5 Losers ─────────────────────────────────────────────
       // Identical to Winners — sort direction ASC instead of DESC.
@@ -1431,26 +1314,17 @@ electronBeforeAfterAllTest(
       await setVisualLimit(page, 5);
       await waitForAnswer(page);
       await waitForWidgetData(page, d2LosersId);
-      await hideColumns(page, D2_HIDE_COLS_TOP5, captureConfigPanel(page, '038_d2-top5-losers-display.png'));
-      const d2Dispose8 = await arrangeAndHighlight(page, d2CanvasId, D2_LAYOUT, d2LosersId);
-      await d2Dispose8();
+      await showColumns(page, D2_COLUMNS_TOP5);
+      await captureConfigPanel(page, '038_d2-top5-losers-display.png');
+      await placeWidget(page, D2_PLACES.losers);
       await captureWidgetZoom(page, d2LosersId, '038_d2-top5-losers.png');
 
-      // ── PRE-CAPTURE POLISH for the final canvas screenshot ────────────────
-      // (a) Collapse the right config panel — recovers ~300px of horizontal
-      //     real estate so the dashboard fills the screenshot. Best-effort
-      //     (button may be absent if the panel was already collapsed).
-      // (b) Use captureDocsScreenshotWholeContent so the tall canvas (11 rows
-      //     ≈ 880px content + chrome) fits in a single image without an
-      //     internal scroll cropping the lower widgets — same fix as D1.
-      await page.locator('#btnCollapseRightPanel').click({ timeout: 5_000 }).catch(() => {});
-      await page.waitForTimeout(500);
-
-      // ── Final canvas (no widget highlight; final layout from step 11) ──
+      // ── The finished canvas, from its top, with no widget outlined ────────
       // Fit-to-viewport (not whole-content) so charts render at the same
       // aspect ratio as the published dashboard would. Widgets below the
       // fold get clipped — acceptable: the blog uses this one canvas-final
       // shot and the per-widget zooms above.
+      await leaveWidgets(page);
       await captureDocsScreenshotFitToViewport(page, '039_d2-canvas-final.png');
       console.log('[capture] 039_d2-canvas-final.png');
 
@@ -1499,8 +1373,6 @@ electronBeforeAfterAllTest(
       await SelfServicePortalsTestHelper.waitForServerReady(page, AGORA_BASE_URL);
 
       await createFreshCanvas(page, DATA_CANVAS_URL, 'Algo Trader — Execution Quality');
-      const d3CanvasId = page.url().split('/').pop()!;
-      console.log(`[SETUP] D3 canvasId: ${d3CanvasId}`);
 
       await page.locator('#selectConnection').selectOption(TIMESCALE_CONN_CODE);
       await page.locator('#schemaBrowserTablesList').waitFor({ state: 'visible', timeout: 15_000 });
@@ -1518,6 +1390,7 @@ electronBeforeAfterAllTest(
       await addUIElement(page, 'text', {
         textContent: '# Algo Trader — Execution Quality',
       });
+      await placeWidget(page, D3_PLACES.title);
       await page.waitForTimeout(1_500);
       await selectLastWidget(page);
       const d3TitleWidgetId = await getLastWidgetId(page);
@@ -1536,9 +1409,9 @@ electronBeforeAfterAllTest(
       await runSqlQuery(page, SQL_D3_P50);
       await waitForWidgetData(page, d3P50Id);
       await switchToWidget(page, 'value');
-      await setWidgetTitle(page, 'Latency P50 (ms)', captureConfigPanel(page, '042_d3-p50-latency-display.png'));
-      const d3Dispose2 = await arrangeAndHighlight(page, d3CanvasId, D3_LAYOUT.slice(0, 2), d3P50Id);
-      await d3Dispose2();
+      await setWidgetTitle(page, 'Latency P50 (ms)');
+      await captureConfigPanel(page, '042_d3-p50-latency-display.png');
+      await placeWidget(page, D3_PLACES.p50);
       await captureWidgetZoom(page, d3P50Id, '042_d3-p50-latency.png');
 
       // ── STEP 3: P95 Latency ───────────────────────────────────────────────
@@ -1551,9 +1424,9 @@ electronBeforeAfterAllTest(
       await runSqlQuery(page, SQL_D3_P95);
       await waitForWidgetData(page, d3P95Id);
       await switchToWidget(page, 'value');
-      await setWidgetTitle(page, 'Latency P95 (ms)', captureConfigPanel(page, '043_d3-p95-latency-display.png'));
-      const d3Dispose3 = await arrangeAndHighlight(page, d3CanvasId, D3_LAYOUT.slice(0, 3), d3P95Id);
-      await d3Dispose3();
+      await setWidgetTitle(page, 'Latency P95 (ms)');
+      await captureConfigPanel(page, '043_d3-p95-latency-display.png');
+      await placeWidget(page, D3_PLACES.p95);
       await captureWidgetZoom(page, d3P95Id, '043_d3-p95-latency.png');
 
       // ── STEP 4: P99 Latency ───────────────────────────────────────────────
@@ -1566,14 +1439,14 @@ electronBeforeAfterAllTest(
       await runSqlQuery(page, SQL_D3_P99);
       await waitForWidgetData(page, d3P99Id);
       await switchToWidget(page, 'value');
-      await setWidgetTitle(page, 'Latency P99 (ms)', captureConfigPanel(page, '044_d3-p99-latency-display.png'));
-      const d3Dispose4 = await arrangeAndHighlight(page, d3CanvasId, D3_LAYOUT.slice(0, 4), d3P99Id);
-      await d3Dispose4();
+      await setWidgetTitle(page, 'Latency P99 (ms)');
+      await captureConfigPanel(page, '044_d3-p99-latency-display.png');
+      await placeWidget(page, D3_PLACES.p99);
       await captureWidgetZoom(page, d3P99Id, '044_d3-p99-latency.png');
 
       // ── STEP 5: Fill Rate ─────────────────────────────────────────────────
-      // % of orders with status='filled'. SQL pre-multiplies by 100; default
-      // Number format renders 95.24 cleanly. Expected ~95.2%.
+      // % of orders with status='filled'. The SQL counts it 0 to 100 and calls it `pct`, so the tile writes it as a
+      // percentage by itself. Expected ~95.2%.
       console.log('[D3 step 5] Adding Fill Rate number');
       await addTableToCanvas(page, 'v_executions');
       await selectLastWidget(page);
@@ -1581,9 +1454,9 @@ electronBeforeAfterAllTest(
       await runSqlQuery(page, SQL_D3_FILL_RATE);
       await waitForWidgetData(page, d3FillId);
       await switchToWidget(page, 'value');
-      await setWidgetTitle(page, 'Fill Rate %', captureConfigPanel(page, '045_d3-fill-rate-display.png'));
-      const d3Dispose5 = await arrangeAndHighlight(page, d3CanvasId, D3_LAYOUT.slice(0, 5), d3FillId);
-      await d3Dispose5();
+      await setWidgetTitle(page, 'Fill Rate %');
+      await captureConfigPanel(page, '045_d3-fill-rate-display.png');
+      await placeWidget(page, D3_PLACES.fill);
       await captureWidgetZoom(page, d3FillId, '045_d3-fill-rate.png');
 
       // ── STEP 6: Partial Fill Rate ─────────────────────────────────────────
@@ -1596,9 +1469,9 @@ electronBeforeAfterAllTest(
       await runSqlQuery(page, SQL_D3_PARTIAL_RATE);
       await waitForWidgetData(page, d3PartialId);
       await switchToWidget(page, 'value');
-      await setWidgetTitle(page, 'Partial Rate %', captureConfigPanel(page, '046_d3-partial-rate-display.png'));
-      const d3Dispose6 = await arrangeAndHighlight(page, d3CanvasId, D3_LAYOUT.slice(0, 6), d3PartialId);
-      await d3Dispose6();
+      await setWidgetTitle(page, 'Partial Rate %');
+      await captureConfigPanel(page, '046_d3-partial-rate-display.png');
+      await placeWidget(page, D3_PLACES.partial);
       await captureWidgetZoom(page, d3PartialId, '046_d3-partial-rate.png');
 
       // ── STEP 7: Rejected Order Rate ───────────────────────────────────────
@@ -1610,9 +1483,9 @@ electronBeforeAfterAllTest(
       await runSqlQuery(page, SQL_D3_REJECT_RATE);
       await waitForWidgetData(page, d3RejectId);
       await switchToWidget(page, 'value');
-      await setWidgetTitle(page, 'Rejected Rate %', captureConfigPanel(page, '047_d3-rejected-rate-display.png'));
-      const d3Dispose7 = await arrangeAndHighlight(page, d3CanvasId, D3_LAYOUT.slice(0, 7), d3RejectId);
-      await d3Dispose7();
+      await setWidgetTitle(page, 'Rejected Rate %');
+      await captureConfigPanel(page, '047_d3-rejected-rate-display.png');
+      await placeWidget(page, D3_PLACES.reject);
       await captureWidgetZoom(page, d3RejectId, '047_d3-rejected-rate.png');
 
       // ── STEP 8: "Slippage distribution" header (Text Block) ───────────────
@@ -1621,7 +1494,7 @@ electronBeforeAfterAllTest(
       // prefix, matches D2's plain-text header convention.
       console.log('[D3 step 8] Adding "Slippage distribution (bps)" header');
       await addUIElement(page, 'text', { textContent: 'Slippage distribution (bps)' });
-      await page.waitForTimeout(1_000);
+      await placeWidget(page, D3_PLACES.slippageHeader);
 
       // ── STEP 9: Slippage Histogram bar chart ──────────────────────────────
       // WIDTH_BUCKET 40 bins across ±12 bps, signed (positive = bad).
@@ -1637,13 +1510,13 @@ electronBeforeAfterAllTest(
       await switchToWidget(page, 'chart');
       await setChartType(page, 'bar');
       await setChartAxes(page, { x: 'bps_label', y: 'n' });
-      await setWidgetTitle(page, 'Slippage Distribution (bps)', captureConfigPanel(page, '048_d3-slippage-histogram-display.png'));
+      await setWidgetTitle(page, 'Slippage Distribution (bps)');
+      await captureConfigPanel(page, '048_d3-slippage-histogram-display.png');
       // Apply the minimal Groovy DSL after the UI settings — this is the step
       // the MDX tells the reader to perform (Phase 4 step 6).
       await setWidgetDsl(page, DSL_D3_SLIPPAGE);
       await page.waitForTimeout(500);
-      const d3Dispose8 = await arrangeAndHighlight(page, d3CanvasId, D3_LAYOUT.slice(0, 9), d3SlippageId);
-      await d3Dispose8();
+      await placeWidget(page, D3_PLACES.slippage);
       await page.waitForTimeout(800);
       await captureWidgetZoom(page, d3SlippageId, '048_d3-slippage-histogram.png');
 
@@ -1652,26 +1525,25 @@ electronBeforeAfterAllTest(
       // a Text Block above the table." Same pattern as D2's Top 5 Winners.
       console.log('[D3 step 10] Adding "Slowest 20 executions" header');
       await addUIElement(page, 'text', { textContent: 'Slowest 20 executions' });
-      await page.waitForTimeout(1_000);
+      await placeWidget(page, D3_PLACES.slowestHeader);
 
       // ── STEP 11: Slowest 20 Executions tabulator ──────────────────────────
       // SRE drill-down: "show me the slow ones." SQL has explicit columns and
-      // LIMIT 20 — no setVisualLimit/hideColumns needed.
+      // LIMIT 20 — nothing to set in the panel.
       console.log('[D3 step 11] Adding Slowest 20 tabulator');
       await addTableToCanvas(page, 'v_executions');
       await selectLastWidget(page);
       const d3Slow20Id = await getLastWidgetId(page);
       await runSqlQuery(page, SQL_D3_SLOWEST_20);
       await waitForWidgetData(page, d3Slow20Id);
-      const d3Dispose9 = await arrangeAndHighlight(page, d3CanvasId, D3_LAYOUT.slice(0, 11), d3Slow20Id);
-      await d3Dispose9();
+      await placeWidget(page, D3_PLACES.slow20);
       await captureWidgetZoom(page, d3Slow20Id, '049_d3-slowest20.png');
 
       // ── STEP 12: "Worst 20 slippage executions" header (Text Block) ───────
       // mdx Phase 5.2: same Text Block-above-table pattern as 5.1.
       console.log('[D3 step 12] Adding "Worst 20 slippage executions" header');
       await addUIElement(page, 'text', { textContent: 'Worst 20 slippage executions' });
-      await page.waitForTimeout(1_000);
+      await placeWidget(page, D3_PLACES.worstHeader);
 
       // ── STEP 13: Worst 20 Slippage tabulator ──────────────────────────────
       // Strategy-author drill-down. ABS(slippage_bps_signed) DESC surfaces the
@@ -1682,18 +1554,15 @@ electronBeforeAfterAllTest(
       const d3WorstId = await getLastWidgetId(page);
       await runSqlQuery(page, SQL_D3_WORST_SLIPPAGE);
       await waitForWidgetData(page, d3WorstId);
-      const d3Dispose10 = await arrangeAndHighlight(page, d3CanvasId, D3_LAYOUT, d3WorstId);
-      await d3Dispose10();
+      await placeWidget(page, D3_PLACES.worst);
       await captureWidgetZoom(page, d3WorstId, '04a_d3-worst-slippage.png');
 
-      // ── Final canvas: collapse right panel + fit-to-viewport capture ─────
+      // ── The finished canvas, from its top, with no widget outlined ────────
       // Fit-to-viewport (not whole-content) so charts render at the same
       // aspect ratio as the published dashboard. Widgets below the fold
       // get clipped — the published-dashboard capture below shows the
       // complete picture.
-      await page.locator('#btnCollapseRightPanel').click({ timeout: 5_000 }).catch(() => {});
-      await page.waitForTimeout(500);
-
+      await leaveWidgets(page);
       await captureDocsScreenshotFitToViewport(page, '04b_d3-canvas-final.png');
       console.log('[capture] 04b_d3-canvas-final.png');
 

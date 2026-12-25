@@ -65,7 +65,22 @@ import {
   captureDocsScreenshotWithHighlights,
   hideToastsForScreenshots,
 } from '../../../utils/docs-screenshot-helper';
-import { createFreshCanvas, addUIElement, openCubeFolders, arrangeWidgets, runSqlQuery, type WidgetType } from '../../../helpers/explore-data-test-helper';
+import {
+  addCubeToCanvas,
+  addUIElement,
+  askCube,
+  assertWidgetRenders,
+  createFreshCanvas,
+  getLastWidgetId,
+  openDisplayTab,
+  publishDashboard,
+  runSqlQuery,
+  switchToWidget,
+  type WidgetType,
+} from '../../../helpers/explore-data-test-helper';
+import { setValueFormat, setWidgetTitle } from '../../../helpers/widget-settings-helper';
+import { placeWidget, type GridPos } from '../../../helpers/widget-place-helper';
+import { captureStep, leaveWidgets } from '../../../helpers/canvas-pictures-helper';
 // Shared Agora / chat machinery (also used by chat2agents.screens.ts). The
 // divergent captureQAPair (justQAPair full-app branch), connectChat2db (pickerShot)
 // and askAthena stay LOCAL below.
@@ -120,15 +135,16 @@ ranked AS (
 SELECT ROUND(SUM(CASE WHEN quintile = 1 THEN rev ELSE 0 END) / NULLIF(SUM(rev), 0), 4) AS top_20pct_revenue_share
 FROM ranked`;
 
-const FINAL_LAYOUT = [
-  { x: 0, y: 0, w: 12, h: 1 }, // 0. Title
-  { x: 0, y: 1, w: 4, h: 1 },  // 1. Total Revenue (NetRevenue)
-  { x: 4, y: 1, w: 4, h: 1 },  // 2. Total Sales (TransactionCount)
-  { x: 8, y: 1, w: 4, h: 1 },  // 3. Pareto (top-20% customer share)
-  { x: 0, y: 2, w: 12, h: 3 }, // 4. Revenue trend by quarter
-  { x: 0, y: 5, w: 5, h: 4 },  // 5. Revenue by category (chart)
-  { x: 5, y: 5, w: 7, h: 4 },  // 6. Products (tabulator)
-];
+/** Where each widget stands. Every one is put in its place before the next is added, so all of them stay in the picture. */
+const PLACES = {
+  title: { x: 0, y: 0, w: 12, h: 2 },
+  revenue: { x: 0, y: 2, w: 4, h: 2 },
+  sales: { x: 4, y: 2, w: 4, h: 2 },
+  pareto: { x: 8, y: 2, w: 4, h: 2 },
+  trend: { x: 0, y: 4, w: 12, h: 2 },
+  categories: { x: 0, y: 6, w: 5, h: 3 },
+  products: { x: 5, y: 6, w: 7, h: 3 },
+} satisfies Record<string, GridPos>;
 
 // ── Turn shape for the Chat2DB conversation (driven turn-by-turn below) ─────────
 // `capture` = output basename (root images/docs); `reply` drives the per-turn wait.
@@ -500,7 +516,6 @@ electronBeforeAfterAllTest(
       const canvas: Page = await context.newPage();
       await canvas.setViewportSize(VIEWPORT);
       await createFreshCanvas(canvas, DATA_CANVAS_URL, 'Northwind Sales Warehouse');
-      const canvasId = canvas.url().split('/').pop()!;
       await canvas.locator('#selectConnection').waitFor({ state: 'visible', timeout: 10_000 });
       // Same dataset as Act 1's chat: the bundled DuckDB sample, whose one cube is the warehouse.
       await canvas.locator('#selectConnection').selectOption(SAMPLE_DUCKDB_CONNECTION_CODE);
@@ -515,31 +530,17 @@ electronBeforeAfterAllTest(
       };
       // The whole canvas (the widget in place on the board).
       const shotCanvas = (shot: string) => captureDocsScreenshot(canvas, dp(shot));
-      // A single canvas element, cropped tight (config panel / Finetune editor) — reuses the
-      // existing element-capture helper; these panels fit the viewport so no navbar striping.
-      const shotEl = (shot: string, selector: string) =>
-        captureDocsScreenshotOfElement(canvas, dp(shot), selector, { trimBottomEmpty: true })
-          .catch((e) => console.warn(`[shot] ${shot}: ${(e as Error)?.message}`));
-      // Open the right-hand Display panel, shoot it filled with Athena's settings, close it.
-      const shotConfigPanel = async (shot: string, panelSelector: string) => {
-        await canvas.locator('#btnDisplayTab').click({ timeout: 4_000 }).catch(() => {});
+      const CUBE = 'northwind-warehouse';
+      // The widget added last, the way every one of them ends: beside what makes it, its settings, and in its place on the board.
+      const showWidget = async (type: WidgetType, place: GridPos, evidence: string, shots: { step: string; config: string; board: string }) => {
+        await assertWidgetRenders(canvas, type);
+        await captureStep(canvas, await getLastWidgetId(canvas), evidence, () => shotCanvas(shots.step));
+        await openDisplayTab(canvas);
         await canvas.waitForTimeout(700);
-        await shotEl(shot, panelSelector);
-        await canvas.locator('#btnDataTab').click({ timeout: 4_000 }).catch(() => {});
-        await canvas.waitForTimeout(400);
-      };
-      // Add a cube from the left panel. Clicking a cube pops a Yes/No confirm beneath it — the
-      // step is identical for every widget, so we capture that confirm ONCE (confirmShot on the
-      // first cube) and skip it thereafter.
-      const addCube = async (cubeId: string, confirmShot?: string) => {
-        await canvas.locator(`#btnCube-${cubeId}`).click({ timeout: 8_000 });
-        const confirm = canvas.locator(`#btnConfirmAddCube-${cubeId}`);
-        await confirm.waitFor({ state: 'visible', timeout: 8_000 });
-        if (confirmShot) { await canvas.waitForTimeout(400); await shotCanvas(confirmShot); }
-        await confirm.click({ timeout: 8_000 });
-        await canvas.locator('#visualizeAsSection').waitFor({ state: 'attached', timeout: 15_000 }).catch(() => {});
-        await canvas.locator('#widgetActive').waitFor({ state: 'attached', timeout: 15_000 }).catch(() => {});
-        await canvas.waitForTimeout(1_500);
+        await captureDocsScreenshotOfElement(canvas, dp(shots.config), `#configPanel-${type}`, { trimBottomEmpty: true });
+        await placeWidget(canvas, place);
+        await canvas.waitForTimeout(1_000);
+        await shotCanvas(shots.board);
       };
 
       // Intro — how do I start? (full-app chat shot, then the empty canvas)
@@ -548,7 +549,7 @@ electronBeforeAfterAllTest(
 
       // Prime the whole of Act 2 with ONE authentic beginner question. It sets two frames Athena
       // then carries via Letta memory: (a) the cube answers most things by just picking fields
-      // (→ she leads with cube/no-SQL builds, matching the deterministic tickFields below), and
+      // (→ she leads with cube/no-SQL builds, matching the fields ticked below), and
       // (b) the exception is writing "our own query" (→ SQL, since Leo named SQL as the fallback,
       // so the one Finetune widget comes out as SQL, not Groovy). Leo never embeds a solution —
       // he's just genuinely curious how far the cube goes.
@@ -569,26 +570,25 @@ electronBeforeAfterAllTest(
         textContent: '## Northwind Sales Warehouse — Overview\n\n' +
           'Headline KPIs · revenue trend by quarter · category breakdown · top products.',
       });
+      await placeWidget(canvas, PLACES.title);
       await canvas.waitForTimeout(1_500);
       await shotCanvas('280_11_title-canvas');
 
       // 2 · KPI — Total Revenue (Number, Visual, warehouse cube NetRevenue). First cube add →
       // capture the Yes/No confirm ONCE.
       await askQA('280_20_kpi-revenue-ask', "Let's start with total net revenue as one big number — how do I build that?", 'text');
-      {
-        await addCube('northwind-warehouse', '280_15_add-cube-confirm');
-        await selectLastWidget(canvas);
-        const id = await getLastWidgetId(canvas);
-        await tickFields(canvas, [], ['NetRevenue']);
-        await waitForWidgetData(canvas, id);
-        await setVisualization(canvas, 'value');
-        await setWidgetTitle(canvas, 'Total Revenue');
-        await waitForVizRender(canvas, id, 'value');
-        await captureWidgetCube(canvas, id, [], ['NetRevenue'], '280_20_kpi-revenue-cube');
-        await shotConfigPanel('280_21_kpi-revenue-config', '#configPanel-value'); // right panel Athena described
-        await arrangeWidgets(canvas, canvasId, FINAL_LAYOUT.slice(0, 2));
-        await shotCanvas('280_22_kpi-revenue-canvas');
-      }
+      // Clicking a cube asks Yes or No beneath it: the same for every widget, so its picture is taken once.
+      await canvas.locator(`#btnCube-${CUBE}`).click();
+      await canvas.locator(`#btnConfirmAddCube-${CUBE}`).waitFor({ state: 'visible', timeout: 8_000 });
+      await canvas.waitForTimeout(400);
+      await shotCanvas('280_15_add-cube-confirm');
+      await canvas.locator(`#btnCancelAddCube-${CUBE}`).click();
+      await addCubeToCanvas(canvas, CUBE);
+      await askCube(canvas, { dimensions: [], measures: ['NetRevenue'] });
+      await switchToWidget(canvas, 'value');
+      await setWidgetTitle(canvas, 'Total Revenue');
+      await showWidget('value', PLACES.revenue, '#chk-meas-NetRevenue',
+        { step: '280_20_kpi-revenue-cube', config: '280_21_kpi-revenue-config', board: '280_22_kpi-revenue-canvas' });
 
       // After the 2nd tile, Leo asks how to arrange — and from here arranges each new widget.
       await askQA('280_25_arrange-ask', 'These tiles are starting to stack up — how do I lay them out nicely?', 'text');
@@ -596,20 +596,12 @@ electronBeforeAfterAllTest(
       // 3 · KPI — Total Sales (Number, Visual, warehouse TransactionCount). The warehouse fact is
       // one row per sale line, so the count is "sales / transactions", not "orders".
       await askQA('280_30_kpi-sales-ask', "Now let's do the same for the sales count — total transactions, as a single number.", 'text');
-      {
-        await addCube('northwind-warehouse');
-        await selectLastWidget(canvas);
-        const id = await getLastWidgetId(canvas);
-        await tickFields(canvas, [], ['TransactionCount']);
-        await waitForWidgetData(canvas, id);
-        await setVisualization(canvas, 'value');
-        await setWidgetTitle(canvas, 'Total Sales');
-        await waitForVizRender(canvas, id, 'value');
-        await captureWidgetCube(canvas, id, [], ['TransactionCount'], '280_30_kpi-sales-cube');
-        await shotConfigPanel('280_31_kpi-sales-config', '#configPanel-value'); // right-panel Number config
-        await arrangeWidgets(canvas, canvasId, FINAL_LAYOUT.slice(0, 3));
-        await shotCanvas('280_32_kpi-sales-canvas');
-      }
+      await addCubeToCanvas(canvas, CUBE);
+      await askCube(canvas, { dimensions: [], measures: ['TransactionCount'] });
+      await switchToWidget(canvas, 'value');
+      await setWidgetTitle(canvas, 'Total Sales');
+      await showWidget('value', PLACES.sales, '#chk-meas-TransactionCount',
+        { step: '280_30_kpi-sales-cube', config: '280_31_kpi-sales-config', board: '280_32_kpi-sales-canvas' });
 
       // 4 · KPI — Top-20% customer share (Number, the ONE Finetune widget). It's the exception
       // Athena flagged during priming — a ratio the cube can't express — so it comes out as SQL,
@@ -619,93 +611,58 @@ electronBeforeAfterAllTest(
       await askQA('280_40_pareto-ask', "That top-20% customer share we looked at — that's one the cube can't do on its own, right? Can you show me the query for it?", 'text');
       await captureLatestSql(chat, '280_41_pareto-sql-answer'); // clean crop of Athena's "Show SQL"
       const athenaParetoSql = await readLatestSql(chat);        // her actual query, reused below
-      {
-        await addCube('northwind-warehouse');
-        await selectLastWidget(canvas);
-        const id = await getLastWidgetId(canvas);
-        await setVisualization(canvas, 'value');
-        // Prefer Athena's OWN answered SQL (chat == editor); else the canonical query.
-        const reusable = /select/i.test(athenaParetoSql) && /vw_sales_detail|net_revenue/i.test(athenaParetoSql);
-        if (!reusable) console.log('[pareto] Athena SQL not reusable → canonical SQL_PARETO fallback');
-        await runSqlQuery(canvas, reusable ? athenaParetoSql : SQL_PARETO);
-        try {
-          await waitForWidgetData(canvas, id);
-        } catch {
-          console.log('[pareto] pasted SQL produced no data → re-running with SQL_PARETO');
-          await runSqlQuery(canvas, SQL_PARETO);
-          await waitForWidgetData(canvas, id);
-        }
-        await setWidgetTitle(canvas, '% of Revenue from Top 20% Customers');
-        await setValueFormat(canvas, 'percent');
-        await waitForVizRender(canvas, id, 'value');
-        await captureWidgetSql(canvas, id, '280_42_pareto-sql'); // ring-highlighted widget + its Finetune SQL, pre-arrange
-        await shotConfigPanel('280_43_pareto-config', '#configPanel-value'); // label + Percent format
-        await arrangeWidgets(canvas, canvasId, FINAL_LAYOUT.slice(0, 4));
-        await shotCanvas('280_44_pareto-canvas');
+      await addCubeToCanvas(canvas, CUBE);
+      // Her OWN answered SQL where it answers one number (chat == editor); else the canonical query.
+      const givesOneNumber = async (sql: string): Promise<boolean> => {
+        await runSqlQuery(canvas, sql);
+        const answered = await canvas.locator(`[id="widgetViz-${await getLastWidgetId(canvas)}"]`).isVisible();
+        return answered && (await canvas.locator('#btnVisualizeAs-value').getAttribute('aria-disabled')) !== 'true';
+      };
+      const isAbout = /select/i.test(athenaParetoSql) && /vw_sales_detail|net_revenue/i.test(athenaParetoSql);
+      if (!isAbout || !(await givesOneNumber(athenaParetoSql))) {
+        console.log('[pareto] Athena SQL not reusable → canonical SQL_PARETO');
+        expect(await givesOneNumber(SQL_PARETO), 'the canonical query answers one number').toBe(true);
       }
+      await switchToWidget(canvas, 'value');
+      await setWidgetTitle(canvas, '% of Revenue from Top 20% Customers');
+      // A share is written as a fraction or as 0 to 100, as whoever wrote the SQL likes it: what the tile shows tells which.
+      await setValueFormat(canvas, 'raw');
+      const share = Number((await canvas.locator(`[id="widgetViz-${await getLastWidgetId(canvas)}"]`).innerText()).match(/-?\d+(\.\d+)?\s*$/)?.[0]);
+      await setValueFormat(canvas, share > 1 ? 'percent100' : 'percent');
+      await showWidget('value', PLACES.pareto, '#sqlEditorInput',
+        { step: '280_42_pareto-sql', config: '280_43_pareto-config', board: '280_44_pareto-canvas' });
 
       // 5 · Trend — Revenue by Quarter (Trend, Visual straight from the cube's time hierarchy —
       // NO raw SQL). YearQuarter ("2023-Q1"…"2024-Q4") sorts chronologically as a string.
       await askQA('280_50_trend-ask', "Now let's add the revenue trend we looked at — quarter by quarter, straight from the cube.", 'chart');
-      {
-        await addCube('northwind-warehouse');
-        await selectLastWidget(canvas);
-        const id = await getLastWidgetId(canvas);
-        await tickFields(canvas, ['YearQuarter'], ['NetRevenue']);
-        await waitForWidgetData(canvas, id);
-        await setVisualization(canvas, 'trend');
-        await setWidgetTitle(canvas, "Latest quarter's revenue (vs. prior quarter)");
-        await waitForVizRender(canvas, id, 'trend');
-        await captureWidgetCube(canvas, id, ['YearQuarter'], ['NetRevenue'], '280_50_trend-cube');
-        await shotConfigPanel('280_52_trend-config', '#configPanel-trend');
-        await arrangeWidgets(canvas, canvasId, FINAL_LAYOUT.slice(0, 5));
-        await shotCanvas('280_53_trend-canvas');
-      }
+      await addCubeToCanvas(canvas, CUBE);
+      await askCube(canvas, { dimensions: ['YearQuarter'], measures: ['NetRevenue'] });
+      await switchToWidget(canvas, 'trend');
+      await setWidgetTitle(canvas, "Latest quarter's revenue (vs. prior quarter)");
+      await showWidget('trend', PLACES.trend, '#chk-dim-YearQuarter',
+        { step: '280_50_trend-cube', config: '280_52_trend-config', board: '280_53_trend-canvas' });
 
       // 6 · Chart — Revenue by Category (Chart, Visual, warehouse NetRevenue × CategoryName).
       await askQA('280_60_chart-ask', "Next, let's add the revenue-by-category breakdown as a chart.", 'chart');
-      {
-        await addCube('northwind-warehouse');
-        await selectLastWidget(canvas);
-        const id = await getLastWidgetId(canvas);
-        await tickFields(canvas, ['CategoryName'], ['NetRevenue']);
-        await waitForWidgetData(canvas, id);
-        await setVisualization(canvas, 'chart');
-        await waitForVizRender(canvas, id, 'chart');
-        await captureWidgetCube(canvas, id, ['CategoryName'], ['NetRevenue'], '280_60_chart-cube');
-        await shotConfigPanel('280_61_chart-config', '#configPanel-chart'); // right-panel chart config
-        await arrangeWidgets(canvas, canvasId, FINAL_LAYOUT.slice(0, 6));
-        await shotCanvas('280_62_chart-canvas');
-      }
+      await addCubeToCanvas(canvas, CUBE);
+      await askCube(canvas, { dimensions: ['CategoryName'], measures: ['NetRevenue'] });
+      await switchToWidget(canvas, 'chart');
+      await showWidget('chart', PLACES.categories, '#chk-meas-NetRevenue',
+        { step: '280_60_chart-cube', config: '280_61_chart-config', board: '280_62_chart-canvas' });
 
       // 7 · Table — All Products by Revenue (Tabulator, Visual).
       await askQA('280_70_table-ask', "And let's finish with the full product list, as a sortable table.", 'table');
-      {
-        await addCube('northwind-warehouse');
-        await selectLastWidget(canvas);
-        const id = await getLastWidgetId(canvas);
-        await tickFields(canvas, ['ProductName', 'CategoryName'], ['NetRevenue', 'TotalQuantity']);
-        await waitForWidgetData(canvas, id);
-        await setVisualization(canvas, 'tabulator');
-        await waitForVizRender(canvas, id, 'tabulator');
-        await captureWidgetCube(canvas, id, ['ProductName', 'CategoryName'], ['NetRevenue', 'TotalQuantity'], '280_70_table-cube');
-        await shotConfigPanel('280_71_table-config', '#configPanel-tabulator'); // right-panel table config
-        await arrangeWidgets(canvas, canvasId, FINAL_LAYOUT.slice(0, 7));
-        await shotCanvas('280_72_table-canvas');
-      }
+      await addCubeToCanvas(canvas, CUBE);
+      await askCube(canvas, { dimensions: ['ProductName', 'CategoryName'], measures: ['NetRevenue', 'TotalQuantity'] });
+      await switchToWidget(canvas, 'tabulator');
+      await showWidget('tabulator', PLACES.products, '#chk-meas-NetRevenue',
+        { step: '280_70_table-cube', config: '280_71_table-config', board: '280_72_table-canvas' });
 
       // 8 · Publish + share.
       await askQA('280_80_publish-ask', 'This is looking great. How do I make it permanent and shareable?', 'text');
 
-      // Grand finish: deselect, let every widget settle, scroll to top, capture the hero board.
-      await canvas.evaluate(() => document.body.click()).catch(() => {});
-      await canvas.waitForTimeout(800);
-      // Every widget was already awaited to render during the build; give the board a beat
-      // to settle after deselecting, then capture the hero.
-      await canvas.locator('#canvasGridArea').waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
-      await canvas.waitForTimeout(1_500);
-      await canvas.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }));
-      await canvas.waitForTimeout(500);
+      // Grand finish: the finished board from its top, with no widget outlined.
+      await leaveWidgets(canvas);
       await captureDocsScreenshot(canvas, dp('280_90_dashboard-final'));
 
       const { dashboardUrl } = await publishDashboard(canvas);
@@ -1265,8 +1222,7 @@ async function unredactApiKey(page: Page): Promise<void> {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Two-act helpers — Chat2DB ask + Canvas build (build helpers lifted verbatim from
-// the proven canvas-dashboard.screens.ts)
+// Asking Athena
 // ─────────────────────────────────────────────────────────────────────────────
 // Settle is imported from chat-capture-helper.
 
@@ -1284,188 +1240,4 @@ async function askAthena(page: Page, prompt: string, settle: Settle): Promise<st
   }
   await page.waitForTimeout(1200);
   return page.locator('#chat-assistant-last').innerText({ timeout: 5_000 }).catch(() => '');
-}
-
-async function selectLastWidget(page: Page): Promise<void> {
-  // Adding a widget auto-selects it (canvas-store sets selectedWidgetId), so the selected
-  // widget already carries the #widgetActive marker — wait for it to confirm selection.
-  await page.locator('#widgetActive').waitFor({ state: 'attached', timeout: 10_000 });
-  await page.waitForTimeout(4_000);
-}
-
-async function getLastWidgetId(page: Page): Promise<string> {
-  // #widgetActive is the (hidden) marker the shell renders on the currently-selected widget;
-  // it carries the widget's id in data-widget-id.
-  const id = await page.locator('#widgetActive').getAttribute('data-widget-id');
-  if (!id) throw new Error('No selected widget (#widgetActive) found in DOM');
-  return id;
-}
-
-async function waitForWidgetData(page: Page, widgetId: string, timeoutMs: number = 30_000): Promise<void> {
-  const start = Date.now();
-  // eslint-disable-next-line no-constant-condition
-  while (true) {
-    const state = await page.evaluate((id) => {
-      if (!document.getElementById(`widget-${id}`)) return { phase: 'no-widget' as const };
-      const errorEl = document.getElementById(`widgetError-${id}`);
-      if (errorEl) return { phase: 'error' as const, message: (errorEl.textContent || '').trim().slice(0, 300) };
-      if (document.getElementById(`widgetViz-${id}`)) return { phase: 'rendered' as const };
-      return { phase: 'loading' as const };
-    }, widgetId);
-    if (state.phase === 'rendered') return;
-    if (state.phase === 'error') throw new Error(`Widget ${widgetId} errored: ${state.message}`);
-    if (Date.now() - start > timeoutMs) {
-      throw new Error(`Widget ${widgetId} data never arrived after ${timeoutMs}ms (phase=${state.phase}).`);
-    }
-    await page.waitForTimeout(300);
-  }
-}
-
-async function setVisualization(page: Page, vizType: WidgetType): Promise<void> {
-  const btn = page.locator(`#btnVisualizeAs-${vizType}`);
-  await btn.waitFor({ state: 'visible', timeout: 10_000 });
-  await btn.click();
-  await page.waitForLoadState('networkidle').catch(() => {});
-  await page.waitForTimeout(2_500);
-}
-
-async function tickFields(page: Page, dims: string[], measures: string[]): Promise<void> {
-  await page.waitForTimeout(3_000);
-  // A freshly-added cube widget starts with no fields selected (the store seeds an empty
-  // visualQuery), so we only tick the ones we want — no pre-clear pass is needed.
-  // A joined table's dimension is inside a collapsed folder until the folder is clicked.
-  await openCubeFolders(page, dims.map((d) => `chk-dim-${d}`));
-  for (const d of dims) { await page.locator(`#chk-dim-${d}`).check(); await page.waitForTimeout(800); }
-  for (const m of measures) { await page.locator(`#chk-meas-${m}`).check(); await page.waitForTimeout(800); }
-  await page.waitForLoadState('networkidle').catch(() => {});
-  await page.waitForTimeout(5_000);
-}
-
-/**
- * Highlight a widget with a prominent blue ring — box-shadow injected on #widget-<id> via
- * getElementById, so it's part of the element's own paint and survives ancestor overflow.
- * Returns dispose() to restore the prior shadow. (Same technique as canvas-dashboard.screens.ts.)
- */
-async function highlightWidget(page: Page, widgetId: string): Promise<() => Promise<void>> {
-  await page.evaluate((id) => {
-    const el = document.getElementById(`widget-${id}`) as HTMLElement | null;
-    if (!el) return;
-    el.dataset.docscreenPrevShadow = el.style.boxShadow ?? '';
-    el.dataset.docscreenPrevTransition = el.style.transition ?? '';
-    el.style.transition = 'none';
-    el.style.boxShadow = '0 0 0 4px #2563eb, 0 0 24px rgba(37, 99, 235, 0.45)';
-  }, widgetId);
-  return async () => {
-    await page.evaluate((id) => {
-      const el = document.getElementById(`widget-${id}`) as HTMLElement | null;
-      if (!el) return;
-      el.style.boxShadow = el.dataset.docscreenPrevShadow ?? '';
-      el.style.transition = el.dataset.docscreenPrevTransition ?? '';
-      delete el.dataset.docscreenPrevShadow;
-      delete el.dataset.docscreenPrevTransition;
-    }, widgetId);
-  };
-}
-
-/**
- * Shot #1 for a cube widget: the just-built widget together with its cube panel on the right
- * showing the exact ticked fields Athena named, with a blue ring making clear which widget
- * this step built. Taken BEFORE arranging — while the widget is selected and the ticks are
- * still fresh (an arrangeWidgets reload would reset the cube checkboxes to empty). Re-ticks
- * idempotently in case a tab remount cleared the visual selection, then scrolls both the
- * widget (on the canvas) and the first ticked field (in the right panel) into view.
- */
-async function captureWidgetCube(
-  page: Page, widgetId: string, dims: string[], measures: string[], shot: string,
-): Promise<void> {
-  await page.locator('#btnDataTab').click({ timeout: 4_000 }).catch(() => {});
-  await page.waitForTimeout(600);
-  await openCubeFolders(page, dims.map((d) => `chk-dim-${d}`));
-  for (const d of dims) {
-    const cb = page.locator(`#chk-dim-${d}`);
-    if ((await cb.count()) > 0 && !(await cb.isChecked().catch(() => false))) { await cb.check().catch(() => {}); await page.waitForTimeout(300); }
-  }
-  for (const m of measures) {
-    const cb = page.locator(`#chk-meas-${m}`);
-    if ((await cb.count()) > 0 && !(await cb.isChecked().catch(() => false))) { await cb.check().catch(() => {}); await page.waitForTimeout(300); }
-  }
-  await page.waitForTimeout(500);
-  await page.locator(`#widget-${widgetId}`).scrollIntoViewIfNeeded().catch(() => {});
-  await page.waitForTimeout(300);
-  const target = measures[0] ? `#chk-meas-${measures[0]}` : (dims[0] ? `#chk-dim-${dims[0]}` : null);
-  if (target) { await page.locator(target).scrollIntoViewIfNeeded().catch(() => {}); await page.waitForTimeout(300); }
-  const dispose = await highlightWidget(page, widgetId);
-  await page.waitForTimeout(200);
-  await captureDocsScreenshot(page, dp(shot));
-  await dispose();
-}
-
-/**
- * Shot #1 for the Finetune (SQL) widget — the mirror of captureWidgetCube: the just-built
- * widget together with its Finetune SQL editor on the right showing the populated query, with
- * a blue ring on the widget so it's clear which one this is. Taken BEFORE arranging, with the
- * widget's data already loaded. Opens the fields (Data) tab → Finetune sub-tab so the editor
- * is visible, scrolls the widget (canvas) and the editor (right panel) into view, then rings
- * the widget.
- */
-async function captureWidgetSql(page: Page, widgetId: string, shot: string): Promise<void> {
-  await page.locator('#btnDataTab').click({ timeout: 4_000 }).catch(() => {});
-  await page.waitForTimeout(400);
-  await page.locator('#btnQueryTab-finetune').click({ timeout: 4_000 }).catch(() => {});
-  await page.waitForTimeout(700);
-  await page.locator(`#widget-${widgetId}`).scrollIntoViewIfNeeded().catch(() => {});
-  await page.waitForTimeout(300);
-  await page.locator('#sqlEditorContainer').scrollIntoViewIfNeeded().catch(() => {});
-  await page.waitForTimeout(300);
-  const dispose = await highlightWidget(page, widgetId);
-  await page.waitForTimeout(200);
-  await captureDocsScreenshot(page, dp(shot));
-  await dispose();
-}
-
-async function waitForVizRender(page: Page, widgetId: string, vizType: WidgetType): Promise<void> {
-  const el = page.locator(`#widgetViz-${widgetId}`);
-  await el.waitFor({ state: 'visible', timeout: 30_000 });
-  if (vizType === 'value') {
-    await el.evaluate((node) => new Promise<void>((resolve, reject) => {
-      const start = Date.now();
-      const tick = () => {
-        const text = (node.textContent || '').trim();
-        if (text && text !== '...' && text !== '…') return resolve();
-        if (Date.now() - start > 30_000) return reject(new Error(`number widget still loading (text="${text}")`));
-        setTimeout(tick, 100);
-      };
-      tick();
-    }));
-  }
-  await page.waitForTimeout(1000);
-}
-
-async function setWidgetTitle(page: Page, title: string): Promise<void> {
-  await page.locator('#btnDisplayTab').click(); await page.waitForTimeout(800);
-  await page.locator('#inputWidgetTitle').fill(title); await page.waitForTimeout(800);
-  await page.locator('#btnDataTab').click(); await page.waitForTimeout(800);
-}
-
-async function setValueFormat(page: Page, format: 'number' | 'currency' | 'percent' | 'raw'): Promise<void> {
-  await page.locator('#btnDisplayTab').click(); await page.waitForTimeout(800);
-  await page.locator('#selectValueFormat').selectOption(format); await page.waitForTimeout(800);
-  await page.locator('#btnDataTab').click(); await page.waitForTimeout(800);
-}
-
-async function publishDashboard(page: Page): Promise<{ reportId: string; dashboardUrl: string }> {
-  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
-  await page.locator('#btnPublishDashboard').click();
-  const confirmBtn = page.locator('#btnPublishConfirm');
-  await confirmBtn.waitFor({ state: 'visible', timeout: 5_000 });
-  const [response] = await Promise.all([
-    page.waitForResponse(
-      r => /\/canvases\/[^/]+\/export$/.test(r.url()) && r.request().method() === 'POST',
-      { timeout: 90_000 }),
-    confirmBtn.click(),
-  ]);
-  const body = await response.json();
-  await page.locator('#publishSuccess').waitFor({ state: 'visible', timeout: 30_000 });
-  await page.locator('#btnPublishClose').click();
-  return { reportId: body.reportId, dashboardUrl: body.dashboardUrl };
 }

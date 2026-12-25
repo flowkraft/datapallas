@@ -95,6 +95,8 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
   const unread = useRef<string | null>(null);
   const textStandsFor = useRef<string | null>(null);
   const parseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The reading that is under way: "Done" pressed meanwhile waits for its answer. */
+  const reading = useRef<{ text: string; isRight: Promise<boolean> } | null>(null);
 
   useEscape(open, onClose);
 
@@ -115,6 +117,10 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
     if (parseTimer.current) clearTimeout(parseTimer.current);
     const text = unread.current;
     if (text === null) return dslProblems.length === 0;
+    if (reading.current?.text !== text) reading.current = { text, isRight: read(text).finally(() => { reading.current = null; }) };
+    return reading.current.isRight;
+  };
+  const read = async (text: string): Promise<boolean> => {
     const { parameters = [], problems } = await parseDsl("reportparameters", text);
     if (unread.current !== text) return false; // more was typed meanwhile
     unread.current = null;

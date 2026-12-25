@@ -3,7 +3,7 @@
 // What a filter starts with, before its reader touches it. A day and a period are counted from today, so the dashboard is as fresh next month.
 import { useState } from "react";
 import type { ParamChoice, ParamMeta } from "@/lib/stores/canvas-store";
-import { choiceAs, kindOfFilter, type FilterEntry } from "@/lib/explore-data/filter-kinds";
+import { choiceAs, kindOfFilter, startsWith, type FilterEntry } from "@/lib/explore-data/filter-kinds";
 import { periodOf, readDay, USUAL_DAYS, USUAL_PERIODS, withDays, writeDay, type AtDay, type StartDay } from "@/lib/explore-data/filter-days";
 import type { DayUnit } from "@/lib/explore-data/relative-dates";
 import { BOX, Setting, SwitchSetting, useTypedBox } from "./parts";
@@ -28,7 +28,7 @@ export function FilterStart({ entry, drawn, today, onChange }: {
   if (kind === "day") return <StartDaySetting id={id} value={param.defaultValue} none={param.required ? undefined : "No day"} problem={isMissing} onChange={start} />;
   if (kind === "list") {
     return param.control === "multiselect"
-      ? <StartMany id={id} value={param.defaultValue} drawn={drawn} onChange={(values) => start(values.map((v) => choiceAs(param.type, v)))} />
+      ? <StartMany id={id} param={param} drawn={drawn} onChange={(values) => start(values.map((v) => choiceAs(param.type, v)))} />
       : <StartOne id={id} param={param} drawn={drawn} onChange={start} />;
   }
   if (kind === "yesno") return <SwitchSetting id={id} label="Starts switched on" value={param.defaultValue === true} onChange={start} />;
@@ -48,7 +48,7 @@ function StartText({ id, kind, param, onChange }: { id: string; kind: "number" |
 }
 
 function StartOne({ id, param, drawn, onChange }: { id: string; param: ParamMeta; drawn: ParamChoice[]; onChange: (value: unknown) => void }) {
-  const value = String(param.defaultValue ?? "");
+  const value = startsWith(param)[0] ?? "";
   const offers = drawn.map((c) => ({ value: String(c.value ?? ""), label: c.label }));
   const isAllOffered = offers.some((o) => o.value === "");
   const options = [...(param.required || isAllOffered ? [] : [{ value: "", label: "All" }]), ...offers];
@@ -65,8 +65,8 @@ function StartOne({ id, param, drawn, onChange }: { id: string; param: ParamMeta
 /** So many can be ticked one by one; of more, the values are typed. */
 const TICKED = 200;
 
-function StartMany({ id, value, drawn, onChange }: { id: string; value: unknown; drawn: ParamChoice[]; onChange: (value: unknown[]) => void }) {
-  const picked = (Array.isArray(value) ? value : value === undefined || value === "" ? [] : [value]).map(String);
+function StartMany({ id, param, drawn, onChange }: { id: string; param: ParamMeta; drawn: ParamChoice[]; onChange: (value: unknown[]) => void }) {
+  const picked = startsWith(param);
   const [isSome, setSome] = useState(picked.length > 0);
   const choices = [...picked.filter((v) => !drawn.some((c) => String(c.value) === v)).map((v) => ({ value: v as unknown, label: `${v} (not in the data)` })), ...drawn];
   return (

@@ -2787,9 +2787,13 @@ test('(canvas mechanics) M30 Sort direction', async () => {
     const highest = Math.max(...amounts);
 
     const id = await eNewVisualWidget(page, 'orders');
+    // + a table that nobody limited says that it stops; − five rows are as many as were asked for.
+    const note = page.locator(`[id="widgetTableNote-${id}"]`);
+    await expect(note).toContainText('First 500 rows.');
     await setVisualLimit(page, 5);
     await addVisualSort(page, 0, 'total_amount', 'ASC');
     await waitForAnswer(page);
+    await expect(note).toHaveCount(0);
 
     // + ascending starts at the lowest amount, descending at the highest.
     await expect
@@ -7324,8 +7328,13 @@ test('(canvas mechanics) M100 A date range chosen in the filter form, and its hi
       const bar = page.locator('#formReportParameters');
 
       // − a range written in the code, on a filter whose name says no first day: the dialog says how a range is made, and the bar draws
-      //   the one date it is.
-      await addFilterBarParam(page, "reportParameters {\n  parameter('period') {\n    label 'Period'\n    type 'date'\n    control 'dateRange'\n  }\n}");
+      //   the one date it is. "Done" is pressed while the server, slow today, still reads the code: the dialog waits for it and closes.
+      const reads = '**/dsl/reportparameters/parse';
+      await page.route(reads, async (route) => { await new Promise((then) => setTimeout(then, 1_500)); await route.continue(); });
+      await addFilterBarParam(page, "reportParameters {\n  parameter('period') {\n    label 'Period'\n    type 'date'\n    control 'dateRange'\n  }\n}",
+        () => page.waitForTimeout(700));
+      await expect(page.locator('#dlgFilterBarConfig'), 'one press of "Done" is enough').toBeHidden();
+      await page.unroute(reads);
       await expect(bar.locator('#period'), 'drawn as one date').toHaveAttribute('type', 'date');
       await expect(bar.locator('#period_range'), 'and not as a range').toHaveCount(0);
       await openFilters(page);
