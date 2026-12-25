@@ -66,15 +66,17 @@ describe('CUBE - what it says of a field is what the widget starts with', () => 
   const file = {
     currency: 'EUR',
     dimensions: [{ name: 'OrderedAt', label: 'Ordered', type: 'time' }, { name: 'Channel', label: 'Channel' }],
-    measures: [{ name: 'MarginPct', label: 'Margin %', format: 'percent' }, { name: 'Revenue', label: 'Revenue', format: 'currency' }, { name: 'Qty' }],
+    measures: [{ name: 'MarginPct', label: 'Profit margin', format: 'percent' }, { name: 'Revenue', label: 'Revenue', format: 'currency' }, { name: 'Qty' }],
   };
   const picked = selection({ dimensions: ['OrderedAt.month', 'Channel'], measures: ['MarginPct', 'Revenue', 'Qty'], granularities: { OrderedAt: 'month' } });
   it('a column is called what the tree calls it, and money is money', () => {
     const said = seedCubeColumnSettings(file, '', picked, undefined)!;
     expect(said).toEqual({
-      OrderedAt: { columnTitle: 'Ordered' }, MarginPct: { columnTitle: 'Margin %', format: 'percent' }, Revenue: { format: 'currency', currency: 'EUR' },
+      OrderedAt: { columnTitle: 'Ordered' }, MarginPct: { columnTitle: 'Profit margin', format: 'percent' }, Revenue: { format: 'currency', currency: 'EUR' },
     });
-    expect(titleOfColumn('MarginPct', said)).toBe('Margin %');
+    expect(titleOfColumn('MarginPct', said)).toBe('Profit margin');
+    // Its own name in words needs no other one.
+    expect(titleOfColumn('MarginPct', undefined)).toBe('Margin %');
   });
   it('what a person has settled stays, and with nothing to add nothing is written', () => {
     const own = { OrderedAt: { columnTitle: 'When' }, MarginPct: { decimals: 1 }, Revenue: { format: 'number' } };

@@ -245,7 +245,9 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
     const says = many === 0 ? "It filters no widget yet: a condition in a widget's Data tab can take its value from it." : `It filters ${many === withData.length ? (many === 1 ? "the widget" : `all ${many} widgets`) : `${many} of ${withData.length} widgets`}.`;
     return { says, more: column ? toFilter(entry, column).length : 0, onMore: () => { if (column) follow(entry, column); } };
   };
-  const tablesInUse = [...new Set(widgets.flatMap((w) => tablesOf(w.dataSource, schema, connectionType)))];
+  const reads = new Map<string, number>();
+  widgets.flatMap((w) => tablesOf(w.dataSource, schema, connectionType)).forEach((table) => reads.set(table, (reads.get(table) ?? 0) + 1));
+  const tablesInUse = [...reads.keys()].sort((a, b) => reads.get(b)! - reads.get(a)!);
 
   if (!open) return null;
 

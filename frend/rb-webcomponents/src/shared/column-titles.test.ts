@@ -21,6 +21,19 @@ describe('the header of a column named by a query', () => {
     assert.equal(readerTitle('sku'), 'SKU');
   });
 
+  test('a database that writes its names otherwise reads the same', () => {
+    assert.equal(readerTitle('ShipCountry'), 'Ship country');
+    assert.equal(readerTitle('orderDate'), 'Order date');
+    assert.equal(readerTitle('OrderID'), 'Order ID');
+    assert.equal(readerTitle('Unit_Price'), 'Unit price');
+    assert.equal(readerTitle('ORDER_TS'), 'Order date');
+    assert.equal(readerTitle('TotalUSD'), 'Total USD');
+    assert.equal(readerTitle('XMLFile'), 'XML file');
+    assert.equal(readerTitle('OrderIDs'), 'Order IDs');
+    assert.equal(readerTitle('OrderID_count'), 'Order count');
+    assert.equal(readerTitle('OrderDate_max'), 'Latest order date');
+  });
+
   test('a sum is called after what it adds up, the other summaries say what they are', () => {
     assert.equal(readerTitle('total_amount_sum'), 'Total amount');
     assert.equal(readerTitle('rating_avg'), 'Average rating');
@@ -31,7 +44,7 @@ describe('the header of a column named by a query', () => {
     assert.equal(readerTitle('order_ts_max'), 'Latest order date');
     assert.equal(readerTitle('signup_date_min'), 'First signup date');
     assert.equal(readerTitle('Freight_sum'), 'Freight');
-    assert.equal(readerTitle('UnitPrice_avg'), 'Average UnitPrice');
+    assert.equal(readerTitle('UnitPrice_avg'), 'Average unit price');
     assert.equal(readerTitle('sum'), 'Sum');
     assert.equal(readerTitle('count'), 'Count');
   });
@@ -57,6 +70,7 @@ describe('the header of a column named by a query', () => {
   test('a name written for the reader already is kept', () => {
     assert.equal(readerTitle('On hand'), null);
     assert.equal(readerTitle('Days overdue'), null);
-    assert.equal(readerTitle('OrderedAt'), null);
+    assert.equal(readerTitle('Freight'), null);
+    assert.equal(readerTitle('EMEA'), null);
   });
 });

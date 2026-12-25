@@ -21,7 +21,7 @@ function place(column: ColumnSchema, table: TableSchema): number {
 
 export function ColumnFinder({ schema, inUse, ask, onPick, children, below }: {
   schema: SchemaInfo | null | undefined;
-  /** The tables the canvas reads, by their key. */
+  /** The tables the canvas reads, by their key, the one most widgets read first. */
   inUse: string[];
   /** What is looked for, in words: it stands in the box to type in. */
   ask: string;
@@ -41,7 +41,7 @@ export function ColumnFinder({ schema, inUse, ask, onPick, children, below }: {
     // "count" is looked for in "country" before all of "crm_accounts".
     .map((one) => ({ ...one, columns: [...one.columns].sort((a, b) => Number(isNamed(b)) - Number(isNamed(a)) || place(a, one.table) - place(b, one.table)) }))
     .map((one) => ({ ...one, isUsed: inUse.includes(one.key), first: place(one.columns[0], one.table) }))
-    .sort((a, b) => Number(isNamed(b.columns[0])) - Number(isNamed(a.columns[0])) || Number(b.isUsed) - Number(a.isUsed) || (a.isUsed ? Number(a.first > 1) - Number(b.first > 1) : 0));
+    .sort((a, b) => Number(isNamed(b.columns[0])) - Number(isNamed(a.columns[0])) || Number(b.isUsed) - Number(a.isUsed) || (a.isUsed ? Number(a.first > 1) - Number(b.first > 1) || inUse.indexOf(a.key) - inUse.indexOf(b.key) : 0));
   const shown = all.reduce<typeof all>((list, one) => {
     const room = DRAWN - list.reduce((n, t) => n + t.columns.length, 0);
     return room > 0 ? [...list, { ...one, columns: one.columns.slice(0, room) }] : list;

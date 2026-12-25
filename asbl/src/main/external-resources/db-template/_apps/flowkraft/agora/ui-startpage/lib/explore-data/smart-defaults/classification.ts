@@ -105,7 +105,7 @@ export function normalizeType(typeName: string): string {
 export function isIdColumn(columnName: string, table?: TableSchema): boolean {
   // The percentage of the orders with a promotion code is no code.
   if (countsToHundred(columnName)) return false;
-  if (/(^|_)(id|code|key)$/i.test(columnName)) return true;
+  if (["id", "code", "key"].includes(wordsOf(columnName).pop() ?? "")) return true;
   if (table?.primaryKeyColumns?.includes(columnName)) return true;
   // FK hint from the JDBC `getImportedKeys` DTO — catches cases where the FK
   // name doesn't match the `/id|code|key$/i` pattern (e.g., `ShipVia` in Orders

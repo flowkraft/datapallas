@@ -38,10 +38,15 @@ describe("Columns that name things and columns of numbers", () => {
     const { dims, measures } = splitDimsAndMeasures(columns);
     return { names: dims.map((c) => c.columnName), numbers: measures.map((c) => c.columnName) };
   };
-  it("a text and a date name, a number counts", () => {
+  it("a text and a date name, a number counts, and the number of an order does neither", () => {
     const { names, numbers } = split(ordersSchema.columns);
     expect(names).toEqual(jasmine.arrayContaining(["CustomerID", "OrderDate", "ShipCountry"]));
-    expect(numbers).toEqual(jasmine.arrayContaining(["OrderID", "Freight"]));
+    expect(numbers).toEqual(jasmine.arrayContaining(["Freight"]));
+    expect([...names, ...numbers]).not.toContain("OrderID");
+  });
+  it("a key is one in every way a database writes it, and a word that ends like one is none", () => {
+    expect(["customer_id", "CustomerID", "customerId", "CUSTOMER_ID", "PostalCode", "id"].filter((name) => !isIdColumn(name))).toEqual([]);
+    expect(["Paid", "is_valid", "grid", "Barcode", "monkey"].filter((name) => isIdColumn(name))).toEqual([]);
   });
   it("a yes or no names", () => expect(split(productsSchema.columns).names).toContain("Discontinued"));
   it("a table may have one kind only", () => {

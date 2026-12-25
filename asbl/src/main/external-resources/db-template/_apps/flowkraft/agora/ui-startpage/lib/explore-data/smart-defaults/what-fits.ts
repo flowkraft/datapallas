@@ -76,9 +76,11 @@ function names(f: WidgetFacts): ColumnSchema[] {
 /** The two ends of a flow, or fewer when the data has not two. */
 export function endsOf(f: WidgetFacts): ColumnSchema[] {
   const dates = new Set(datesOf(f));
-  const ends = (isRaw(f) ? groupable(f) : f.dims).filter((c) => !dates.has(c.columnName) && (isPlace(c) || !isIdColumn(c.columnName)));
-  // The few-valued column first: it reads best on the left.
-  return flowEnds(ends) ?? [...ends].sort((a, b) => count(f, a.columnName) - count(f, b.columnName));
+  const all = (isRaw(f) ? groupable(f) : f.dims).filter((c) => !dates.has(c.columnName));
+  const isName = (c: ColumnSchema) => isPlace(c) || !isIdColumn(c.columnName), named = all.filter(isName);
+  // The few-valued column first: it reads best on the left. A text that is a key ("ALFKI") stands in where a query gives no other name.
+  const byCount = (columns: ColumnSchema[]) => [...columns].sort((a, b) => count(f, a.columnName) - count(f, b.columnName));
+  return flowEnds(named) ?? (named.length > 1 || isRaw(f) ? byCount(named) : [...named, ...byCount(all.filter((c) => !isName(c)))]);
 }
 
 /** The columns that can give a chart its colors: each value has its own. */

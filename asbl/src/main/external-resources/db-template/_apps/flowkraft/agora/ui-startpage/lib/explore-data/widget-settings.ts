@@ -447,7 +447,7 @@ export function columnsWithTotal(config: Settings, facts: WidgetFacts): string[]
 const settleDetail: Settle = (config, facts) => {
   settleTitle(config, facts, titleOfRows(config, facts));
   if (Array.isArray(personsOwn(config, "hiddenColumns"))) return;
-  const ids = facts.isColumnsNamed ? [] : namesOf(facts.columns).filter((n) => isIdColumn(n) && !/(^|_)code$/i.test(n));
+  const ids = facts.isColumnsNamed ? [] : namesOf(facts.columns).filter((n) => isIdColumn(n) && !/code$/i.test(n));
   write(config, "hiddenColumns", ids.length > 0 ? ids : undefined, true);
 };
 

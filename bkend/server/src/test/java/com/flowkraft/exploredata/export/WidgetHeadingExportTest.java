@@ -89,7 +89,9 @@ class WidgetHeadingExportTest {
 	@Test
 	void a_number_without_a_title_is_called_after_its_column() throws Exception {
 		assertTrue(templateOf(widget("value", Map.of("field", "total_amount_sum"))).contains(">Total amount</p>"));
-		assertTrue(templateOf(widget("value", Map.of("field", "UnitPrice_avg"))).contains(">Average UnitPrice</p>"));
+		assertTrue(templateOf(widget("value", Map.of("field", "UnitPrice_avg"))).contains(">Average unit price</p>"));
+		assertTrue(templateOf(widget("value", Map.of("field", "TotalUSD_sum"))).contains(">Total USD</p>"));
+		assertTrue(templateOf(widget("value", Map.of("field", "ORDER_ID_count"))).contains(">Order count</p>"));
 		assertTrue(templateOf(widget("value", Map.of("field", "order_ts_max"))).contains(">Latest order date</p>"));
 		assertTrue(templateOf(widget("value", Map.of("field", "orders_sum_pct"))).contains(">Orders %</p>"));
 		// A percentage of rows is called after its condition; the web components say the same (column-titles.ts).
