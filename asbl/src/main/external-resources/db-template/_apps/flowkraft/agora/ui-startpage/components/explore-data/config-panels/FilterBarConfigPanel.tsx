@@ -2,14 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useEscape } from "@/lib/hooks/use-escape";
-import { asDerivedWrite, useCanvasStore, type ParamChoice, type ParamMeta, type VisualQuery } from "@/lib/stores/canvas-store";
+import { asDerivedWrite, linksFor, useCanvasStore, type ParamChoice, type ParamMeta, type VisualQuery } from "@/lib/stores/canvas-store";
 import { fetchDslExample } from "@/lib/explore-data/ai-prompt-builder";
 import {
   asKind, entriesOf, filterOfKind, filterOnColumn, freeId, idOfLabel, kindOfFilter, rangeToIdOf, replaced, FILTER_KINDS, type FilterEntry, type FilterKind,
 } from "@/lib/explore-data/filter-kinds";
-import { columnIn, columnOf, renamedBetween, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition, filtersAfter, withoutFilter, type FilterColumn } from "@/lib/explore-data/filter-uses";
+import { columnIn, columnOf, isSameColumn, renamedBetween, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition, filtersAfter, withoutFilter, type FilterColumn } from "@/lib/explore-data/filter-uses";
 import { cubeBindableMembers } from "@/lib/explore-data/cube-selection";
-import { ask, askOfCube, NO_FIELDS } from "@/lib/explore-data/question-clicks";
+import { isProven } from "@/lib/explore-data/link-proof";
+import { ask, askOfCube, follow as followInQuestion, NO_FIELDS } from "@/lib/explore-data/question-clicks";
 import { tablesInUse } from "@/lib/explore-data/question-sides";
 import { dialectFor } from "@/lib/explore-data/sql-dialects";
 import { refForTable, tableKey } from "@/lib/explore-data/table-ref";
@@ -66,7 +67,10 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
   // What the fields of the cubes in use show: a filter about one of those columns narrows the cube too.
   const cubeFiles = useCubeFiles(open ? widgets.flatMap((w) => w.dataSource?.visualQuery?.cubeId ?? []) : []);
   const fieldsOf = ({ cubeId = "", cubeName }: VisualQuery) => cubeBindableMembers(cubeFiles[cubeId]?.config ?? null, cubeName || cubeFiles[cubeId]?.name || "");
-  const toFilter = (entry: FilterEntry, column: FilterColumn) => widgetsToFilter(entry, column, widgets, fieldsOf, schema?.defaultSchema);
+  const linksNow = () => linksFor(useCanvasStore.getState());
+  /** The widgets that could follow it, also by a link to the table that has the column. */
+  const toFilter = (entry: FilterEntry, column: FilterColumn) => widgetsToFilter(entry, column, useCanvasStore.getState().widgets, fieldsOf, schema?.defaultSchema, linksNow())
+    .filter((next) => !("reach" in next && next.reach) || isProven(connectionId, next.reach) !== false);
 
   const params = parametersConfig?.parameters ?? [];
   const entries = entriesOf(params);
@@ -195,9 +199,9 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
     if (isMany !== (entry.param.control === "multiselect")) inQuestions((now) => withCondition(now, name, isMany));
     // The values of another column are looked for in that one, by every question that has it: as if the filter were new.
     const on = columnOf(entry, parametersConfig?.columns, schema, dialect), next = columnOf({ param: by[0] }, filtersAfter(parametersConfig, parameters, {}, schema, dialect).columns, schema, dialect);
-    if (!on || !next || on.column === next.column) return;
+    if (!on || !next || isSameColumn(on, next)) return;
     const after = { param: by[0], to: by[1] };
-    inQuestions((now) => withColumn(now, after, on, next, fieldsOf(now), schema?.defaultSchema));
+    inQuestions((now) => withColumn(now, after, on, next, fieldsOf(now), schema?.defaultSchema, linksNow()));
     follow(after, next);
   };
 
@@ -249,9 +253,9 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
   /** The questions on this column ask for what the filter says. */
   const follow = (entry: FilterEntry, column: FilterColumn) => asDerivedWrite(() => {
     for (const next of toFilter(entry, column)) {
+      if ("condition" in next) { followInQuestion(next); continue; }
       const query = widgets.find((w) => w.id === next.widgetId)!.dataSource!.visualQuery!;
-      askAfter(next.widgetId, query, (now) => ("condition" in next ? { filters: [...now.filters, next.condition] }
-        : { cubeSelection: { ...(now.cubeSelection ?? NO_FIELDS), paramBindings: [...(now.cubeSelection?.paramBindings ?? []), next.binding] } }));
+      askAfter(next.widgetId, query, (now) => ({ cubeSelection: { ...(now.cubeSelection ?? NO_FIELDS), paramBindings: [...(now.cubeSelection?.paramBindings ?? []), next.binding] } }));
     }
   });
 

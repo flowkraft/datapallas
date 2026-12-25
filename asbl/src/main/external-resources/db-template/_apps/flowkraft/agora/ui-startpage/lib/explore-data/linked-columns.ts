@@ -50,6 +50,10 @@ export function linkedColumn(way: Link[], short: string, column: string, taken: 
   return { name, column, way };
 }
 
+/** The same, or the one the question has of this way already. `taken`: what else has a name in the question. */
+export const takenAs = (linked: readonly LinkedColumn[], way: Link[], short: string, column: string, taken: readonly string[]): LinkedColumn =>
+  linked.find((one) => one.column === column && isSameWay(one.way, way)) ?? linkedColumn(way, short, column, [...taken, ...linked.map((one) => one.name)]);
+
 /** A key of two columns is the same one in either order. */
 const wayKey = (way: readonly Link[]): string => JSON.stringify(way.map((l) => [l.tableSchema ?? null, l.table, l.key.map((key, i) => [key, l.from[i]]).sort()]));
 export const isSameWay = (a: readonly Link[], b: readonly Link[]): boolean => wayKey(a) === wayKey(b);

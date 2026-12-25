@@ -24,7 +24,7 @@ const widget = (type: WidgetType, dataSource: DataSource | null, displayConfig: 
   ({ id: `n${++made}`, type, gridPosition: { x: 0, y: 0, w: 6, h: 4 }, dataSource, displayConfig, columns: null, shape: null });
 const canvas = (widgets: Widget[], more: { exploreSelections?: []; filterValues?: Record<string, string> } = {}) => ({
   connectionId: "sample", schema: { connectionId: "sample", info: { defaultSchema: "main", tables: [ORDERS], notes: null } as unknown as SchemaInfo },
-  widgets, exploreSelections: [], filterValues: {}, parametersConfig: { parameters: [] }, ...more,
+  widgets, exploreSelections: [], filterValues: {}, parametersConfig: { parameters: [] }, dashboardSettings: {}, ...more,
 });
 
 describe("GONE — a column that was renamed or dropped after the question was asked", () => {

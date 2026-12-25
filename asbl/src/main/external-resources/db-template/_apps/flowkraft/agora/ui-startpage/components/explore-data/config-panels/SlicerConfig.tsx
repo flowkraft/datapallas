@@ -69,7 +69,7 @@ export function SlicerConfig({ config, facts, tables, onChange }: SlicerConfigPr
             onChange={(on) => set({ control: on ? undefined : "select", ...(!on && start.length > 1 ? { defaultValue: start.slice(0, 1) } : {}) })} />
           <StartValues picked={start} values={values} isSingle={isSingle} isCut={values.length >= (map.maxValues ?? SLICER_MAX_VALUES)} write={writerOfPicks(field, values)}
             onChange={(v) => set({ defaultValue: v.length > 0 ? v : undefined })} />
-          <p id="txtSlicerRole" className="text-[11px] text-base-content/60">Filters every widget built on {tables.join(" or ") || "the same table"}.</p>
+          <p id="txtSlicerRole" className="text-[11px] text-base-content/60">Filters every widget built on {tables.join(" or ") || "the same table"}, or on a table that is linked with it.</p>
           <MoreOptions changed={changed}>
             <ListSetting id="selectSlicerSort" label="Order" value={map.sort ?? "asc"} onChange={(v) => set({ sort: v === "asc" ? undefined : v })}
               options={[{ value: "asc", label: up }, { value: "desc", label: down }, { value: "count_desc", label: "Most rows first" }, { value: "none", label: "As the data comes" }]} />

@@ -11,7 +11,7 @@ const _ListFilter = ({ className }: { className?: string }) => <svg xmlns="http:
 import { asDerivedWrite, useCanvasStore } from "@/lib/stores/canvas-store";
 import type { WidgetType } from "@/lib/stores/canvas-store";
 import { fetchConnections, type CubeInfo } from "@/lib/rb-api";
-import { addSlicer } from "@/lib/explore-data/question-clicks";
+import { addSlicer, addTable } from "@/lib/explore-data/question-clicks";
 import { readTables, useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
 import { readCubes, useCubes } from "@/lib/explore-data/use-cubes";
 import type { ConnectionInfo, TableSchema } from "@/lib/explore-data/types";
@@ -68,7 +68,7 @@ export function SchemaBrowser({
   const isPicker = mode === "ai-prompt";
 
   // ── Store (used in left-panel mode for connectionId + widget actions) ──
-  const { connectionId, setConnectionId, addWidgetFromTable, addWidgetFromCube, addWidgetFromQuery, addWidget } = useCanvasStore();
+  const { connectionId, setConnectionId, addWidgetFromCube, addWidgetFromQuery, addWidget } = useCanvasStore();
 
   // ── Left-panel tabs ──
   const [activeTab, setActiveTab] = useState<"data" | "elements">("data");
@@ -386,7 +386,7 @@ export function SchemaBrowser({
                         table={table}
                         expanded={expandedTables.has(key)}
                         onToggleExpand={() => toggleExpand(key)}
-                        onPickTable={isPicker ? () => toggleTableCheck(key) : (clicks) => addOnce(clicks, () => addWidgetFromTable(table.tableName, ref.schema))}
+                        onPickTable={isPicker ? () => toggleTableCheck(key) : (clicks) => addOnce(clicks, () => addTable(table.tableName, ref.schema))}
                         mode={mode}
                         checked={isPicker ? selectedTables.has(key) : undefined}
                       />

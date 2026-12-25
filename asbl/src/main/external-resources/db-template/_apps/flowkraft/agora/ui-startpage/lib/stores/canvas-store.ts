@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { ColumnSchema, QueryResult, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
 import { findTable, refForQuery, tableKey } from "@/lib/explore-data/table-ref";
 import type { ComputedColumn } from "@/lib/explore-data/computed-columns";
-import { withLinkedColumns, type LinkedColumn } from "@/lib/explore-data/linked-columns";
+import { withLinkedColumns, type Link, type LinkedColumn } from "@/lib/explore-data/linked-columns";
 import type { ToldLink } from "@/lib/explore-data/linked-tables";
 import type { AggregateCondition, AggregateWhere } from "@/lib/explore-data/aggregations";
 import { dialectFor, type TableRef } from "@/lib/explore-data/sql-dialects";
@@ -17,7 +17,9 @@ import { queryTookMs } from "@/lib/explore-data/canvas-door";
 import { startPicksOf } from "@/lib/explore-data/slicer-filters";
 import { startTexts, valuesFor } from "@/lib/explore-data/filter-values";
 import type { CubeBindableMember } from "@/lib/explore-data/cube-selection";
-import { bindingsFor, conditionsFor } from "@/lib/explore-data/filter-uses";
+import { bindingsFor, conditionsFor, type Links } from "@/lib/explore-data/filter-uses";
+import { isProven } from "@/lib/explore-data/link-proof";
+import { linkRulesOf } from "@/lib/explore-data/told-links";
 import { askedInClicks, type Side } from "@/lib/explore-data/question-sides";
 import { rowLimitOf } from "@/lib/explore-data/sql-builder";
 import { howToRead } from "@/lib/explore-data/widget-request";
@@ -127,6 +129,9 @@ export interface VisualQuery {
   /** The columns of linked tables it uses, each with its name here and the way to it (`linked-columns.ts`). Their names stand wherever a
    *  column's does. */
   linked?: LinkedColumn[];
+  /** By which column what is picked on another table narrows it, by the field that is picked (a slicer's, or one of a widget whose clicks
+   *  filter): what its author said. null: by none. Without a word, the nearest (`slicer-filters.ts`). */
+  slicedBy?: Record<string, { column: string; way: Link[] } | null>;
   // A filter row may compare its column with another column (`valueColumn`, #10), and may be
   // joined to the row above it by OR (`join: "or"`, #10): such rows make one bracketed OR
   // group, and the groups are AND-ed. Both absent on every canvas saved before them.
@@ -639,11 +644,17 @@ export function withFilters({ parametersConfig, filterValues, filterVersion }: C
   return { parametersConfig: next, ...(values === filterValues ? {} : { filterValues: values, filterVersion: filterVersion + 1 }) };
 }
 
-type Asked = Pick<CanvasState, "connectionId" | "schema" | "parametersConfig">;
-const factsFor = ({ connectionId, schema }: Asked) => [schema?.connectionId === connectionId ? schema.info : null, dialectFor(getConnectionType(connectionId))] as const;
+type Asked = Pick<CanvasState, "connectionId" | "schema" | "parametersConfig" | "dashboardSettings">;
+const factsFor = ({ connectionId, schema }: Omit<Asked, "parametersConfig">) => [schema?.connectionId === connectionId ? schema.info : null, dialectFor(getConnectionType(connectionId))] as const;
 
 /** What a new question on this table is asked: what the dashboard's filters say of its columns. */
-export const followed = (canvas: Asked, table: TableRef): VisualQuery["filters"] => conditionsFor(tableKey(table), canvas.parametersConfig, ...factsFor(canvas));
+export const followed = (canvas: Asked, table: TableRef): Pick<VisualQuery, "filters" | "linked"> => conditionsFor(table, canvas.parametersConfig, ...factsFor(canvas), linksFor(canvas));
+
+/** How the tables of this canvas are linked, for its filters. */
+export function linksFor(canvas: Omit<Asked, "parametersConfig">): Links | undefined {
+  const { connectionId } = canvas, [schema] = factsFor(canvas);
+  return schema ? { schema, rules: linkRulesOf(canvas, getConnectionType(connectionId)), isSure: (reach) => isProven(connectionId, reach) === true } : undefined;
+}
 
 /** The same for a new question to a cube. */
 export const followedByCube = (canvas: Asked, fields: CubeBindableMember[]): CubeParamBinding[] => bindingsFor(fields, canvas.parametersConfig, ...factsFor(canvas));
@@ -707,7 +718,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
           // Spread so a default-schema table has no `tableSchema` key at all and
           // serializes byte-for-byte as it did before schemas were reported.
           ...(tableSchema ? { tableSchema } : {}),
-          filters: followed(get(), { name: tableName, schema: tableSchema }),
+          ...followed(get(), { name: tableName, schema: tableSchema }),
           summarize: [],
           groupBy: [],
           sort: [],

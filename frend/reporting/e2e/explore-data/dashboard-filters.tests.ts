@@ -5,8 +5,12 @@ import {
   asKind, choicesOf, columnChoicesSql, entriesOf, filterInWords, filterOfKind, filterOnColumn, FILTER_KINDS, idOfLabel, kindOfFilter, readList, startsWith, writeList,
 } from "@/lib/explore-data/filter-kinds";
 import { cubeBindableMembers } from "@/lib/explore-data/cube-selection";
-import { bindingsFor, columnIn, columnOf, conditionsFor, filtersAfter, renamedBetween, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition, withoutFilter } from "@/lib/explore-data/filter-uses";
-import { askTable } from "@/lib/explore-data/question-clicks";
+import {
+  bindingsFor, columnIn, columnOf, conditionsFor, filtersAfter, following, isSameColumn, renamedBetween, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition,
+  withoutFilter, type Links,
+} from "@/lib/explore-data/filter-uses";
+import { reachesOf } from "@/lib/explore-data/filter-reach";
+import { addTable, ask, askTable, follow, settlePicks } from "@/lib/explore-data/question-clicks";
 import { shownValue, startText, valuesFor } from "@/lib/explore-data/filter-values";
 import { dialectFor } from "@/lib/explore-data/sql-dialects";
 import type { SchemaInfo } from "@/lib/explore-data/types";
@@ -236,7 +240,7 @@ describe("FILTERS — the widgets that follow a filter", () => {
     expect(columnOf({ param: { ...channel, choices: [{ value: "web", label: "Web" }] } }, undefined, SCHEMA, DUCK)).toBeNull();
   });
   const ORDER_DATE = { table: "shop.orders", column: "order_ts" }, days = on("order_ts");
-  const asked = (table: string, config: ParametersConfig) => conditionsFor(table, config, SCHEMA, DUCK);
+  const asked = (table: string, config: ParametersConfig) => conditionsFor({ schema: "shop", name: table.slice("shop.".length) }, config, SCHEMA, DUCK).filters;
   it("a new question is asked by the filters about its table, whatever they ask for, and by no other", () => {
     const both = { parameters: [channel, ...days], columns: { [days[0].id]: ORDER_DATE } };
     expect(asked("shop.orders", both)).toEqual([
@@ -305,5 +309,158 @@ describe("FILTERS — the widgets that follow a filter", () => {
     const own = { member: "OrderId", param: "channel", operator: "equals" }, bound = { member: "Channel", param: "channel", operator: "equals" };
     const members = (paramBindings: typeof own[], to: typeof now) => withColumn(cube("cube", { paramBindings }).dataSource!.visualQuery!, entry, was, to, FIELDS).cubeSelection?.paramBindings?.map((b) => b.member);
     expect([members([bound, own], name), members([bound], now), members([own], name)]).toEqual([["OrderId", "Buyer"], [], undefined]);
+  });
+});
+
+describe("FILTERS — a filter on a linked table", () => {
+  const keyed = (name: string, columns: string[], links: Record<string, string> = {}) => ({
+    ...table(name, Object.fromEntries(columns.map((c) => [c, /_id$/.test(c) ? "INTEGER" : "VARCHAR"])), [columns[0]]),
+    foreignKeys: Object.entries(links).map(([from, to]) => ({ fkName: `fk_${name}_${from}`, fkColumnName: from, pkTableSchema: "shop", pkTableName: to, pkColumnName: `${to.slice(0, -1)}_id`, keySeq: 1 })),
+  });
+  // A parcel has two customers, equally near: who sent it and who gets it. A supplier has a country too, and it is another one.
+  const SHOP = {
+    notes: null, defaultSchema: "main", tables: [
+      keyed("customers", ["customer_id", "country", "segment"]), keyed("products", ["product_id", "category", "supplier_id"], { supplier_id: "suppliers" }),
+      keyed("orders", ["order_id", "customer_id", "status"], { customer_id: "customers" }), keyed("order_lines", ["line_id", "order_id", "product_id"], { order_id: "orders", product_id: "products" }),
+      keyed("parcels", ["parcel_id", "sender_id", "receiver_id"], { sender_id: "customers", receiver_id: "customers" }), keyed("suppliers", ["supplier_id", "country"]),
+    ],
+  } as unknown as SchemaInfo;
+  const links = (isSure: Links["isSure"] = () => true): Links => ({ schema: SHOP, rules: { keysAreUnique: true }, isSure });
+  const of = (name: string) => SHOP.tables.find((t) => t.tableName === name)!;
+  const asks = (name: string, filters: VisualQuery["filters"] = [], more: Partial<VisualQuery> = {}) => query(filters, { table: name, groupBy: [], ...more });
+  const every = SHOP.tables.map((t) => byClicks(t.tableName, asks(t.tableName)));
+  const [country] = filterOnColumn(columnOfTable(of("customers"), "country"), of("customers"), SHOP, DUCK, []), entry = { param: country };
+  const onCountry = columnIn("shop.customers", "country", SHOP);
+  const CUSTOMER = { from: ["customer_id"], table: "customers", tableSchema: "shop", key: ["customer_id"] }, ORDER = { from: ["order_id"], table: "orders", tableSchema: "shop", key: ["order_id"] };
+  const byCountry = { column: "customer_country", operator: "equals", value: "${country}" }, linked = [{ name: "customer_country", column: "country", way: [CUSTOMER] }];
+
+  it("on a customer narrows the orders and their lines by the shortest way; not the products, and not where two ways are as short", () => {
+    const found = widgetsToFilter(entry, onCountry, every, undefined, "main", links());
+    expect(found.map((f) => [f.widgetId, "reach" in f ? f.reach?.title : "its own"])).toEqual([["customers", "its own"], ["orders", "Customer"], ["order_lines", "Order › Customer"]]);
+    expect(widgetsToFilter(entry, onCountry, every).map((f) => f.widgetId)).withContext("while nobody knows the links").toEqual(["customers"]);
+    expect(widgetsToFilter(entry, columnIn("shop.customers", "gone", SHOP), every, undefined, "main", links()).map((f) => f.widgetId)).withContext("a column the customers do not have any more").toEqual(["customers"]);
+    // The customer of an order line is the one its order names: that column is nearer than the customer's own.
+    const [line] = widgetsToFilter({ param: { ...country, id: "customer" } }, columnIn("shop.customers", "customer_id", SHOP), [every[3]], undefined, "main", links());
+    expect("reach" in line && [line.reach!.way, line.reach!.column]).toEqual([[ORDER], "customer_id"]);
+  });
+  it("stands in the question as a condition on the linked column, once more beside what the question has of that table", () => {
+    const [, orders] = widgetsToFilter(entry, onCountry, every, undefined, "main", links());
+    if (!("condition" in orders)) throw new Error("the orders ask by clicks");
+    expect(following(asks("orders"), orders.condition, orders.reach, of("orders"))).toEqual({ filters: [byCountry], linked });
+    const own = asks("orders", [], { linked: [{ ...linked[0], name: "land" }], groupBy: ["land"] });
+    expect(following(own, orders.condition, orders.reach, of("orders"))).toEqual({ filters: [{ ...byCountry, column: "land" }], linked: own.linked });
+    // A column of the question that is called so already keeps its name.
+    const taken = asks("orders", [], { computed: [{ name: "customer_country", left: "order_id", operator: "+", right: "1" }] as VisualQuery["computed"] });
+    expect(following(taken, orders.condition, orders.reach, of("orders")).filters[0].column).toBe("customer_country_2");
+  });
+  it("a new question on the orders starts with it, where nobody has to be asked first whether the link is right", () => {
+    const config = { parameters: [country] }, start = (isSure?: Links["isSure"]) => conditionsFor({ schema: "shop", name: "orders" }, config, SHOP, DUCK, links(isSure));
+    expect(start()).toEqual({ filters: [byCountry], linked });
+    expect(start(() => false)).toEqual({ filters: [] });
+    expect(conditionsFor({ schema: "shop", name: "parcels" }, config, SHOP, DUCK, links())).toEqual({ filters: [] });
+  });
+  it("about another column of the customers, the orders ask for that one; about a column they do not lead to, they go on without", () => {
+    const orders = asks("orders", [byCountry, { column: "status", operator: "equals", value: "${country}" }], { linked });
+    const now = (table: string, column: string) => withColumn(orders, entry, onCountry, columnIn(table, column, SHOP), [], "main", links());
+    expect(now("shop.customers", "segment")).toEqual({ filters: [{ ...byCountry, column: "customer_segment" }, orders.filters[1]], linked: [...linked, { name: "customer_segment", column: "segment", way: [CUSTOMER] }] });
+    expect(now("shop.orders", "status").filters![0]).withContext("a column of their own").toEqual({ ...byCountry, column: "status" });
+    expect(now("shop.products", "category")).toEqual({ filters: [orders.filters[1]] });
+    expect(isSameColumn(onCountry, columnIn("shop.suppliers", "country", SHOP))).withContext("the suppliers have a country too").toBeFalse();
+    expect(isSameColumn(columnIn("shop.orders", "customer_id", SHOP), columnIn("shop.customers", "customer_id", SHOP))).toBeTrue();
+  });
+  it("what is picked by way of a link means that link: the receiver's country is not the sender's, and an order narrows its lines by its own", () => {
+    const RECEIVER = { ...CUSTOMER, from: ["receiver_id"] }, rules = links().rules;
+    const meant = (name: string, origin: Parameters<typeof reachesOf>[1]) => reachesOf(of(name), origin, SHOP, rules).meant.map((r) => [r.title, r.column]);
+    expect(meant("parcels", { table: "shop.parcels", way: [RECEIVER], column: "country" })).toEqual([["Receiver", "country"]]);
+    expect(meant("customers", { table: "shop.parcels", way: [RECEIVER], column: "country" })).withContext("the customers themselves").toEqual([["", "country"]]);
+    expect(meant("order_lines", { table: "shop.orders", way: [CUSTOMER], column: "country" })).toEqual([["Order › Customer", "country"]]);
+    expect(meant("orders", { table: "shop.order_lines", way: [ORDER, CUSTOMER], column: "country" })).toEqual([["Customer", "country"]]);
+    const alone = { ...SHOP, tables: [of("orders")] };
+    expect(reachesOf(of("orders"), { table: "shop.customers", way: [], column: "country" }, alone, rules).meant).withContext("the customers are gone since").toEqual([]);
+  });
+  it("on the canvas it is in the Filter list and in the SQL; taken off there, the link goes with it", () => {
+    const before = useCanvasStore.getState();
+    before.loadCanvas({ id: "c", name: "", description: "", connectionId: "", widgets: [], parametersConfig: { parameters: [country] }, dashboardSettings: {}, exportedReportCode: null });
+    useCanvasStore.setState({ schema: { connectionId: "", info: SHOP } });
+    const now = () => useCanvasStore.getState().widgets.map((w) => w.dataSource!), id = useCanvasStore.getState().addWidgetFromTable("order_lines", "shop");
+    expect(now()[0].visualQuery!.filters).toEqual([byCountry]);
+    ask(id, { filters: [] });
+    expect([now()[0].visualQuery!.linked, now()[0].generatedSql!.includes("JOIN")]).toEqual([undefined, false]);
+    // Put back by hand, as "Filter the others too" of the filter does, and only once.
+    const [again] = widgetsToFilter(entry, onCountry, useCanvasStore.getState().widgets, undefined, "main", links());
+    if ("condition" in again) { follow(again); follow(again); }
+    expect(now()[0].visualQuery!.filters).toEqual([byCountry]);
+    expect(now()[0].generatedSql!.replace(/\s+/g, " ")).toMatch(/LEFT JOIN .*LEFT JOIN .*WHERE .*country.* = \$\{country\}/);
+    askTable(id, of("products"), SHOP);
+    expect(now()[0].visualQuery!.filters).toEqual([]);
+    askTable(id, of("orders"), SHOP);
+    expect([now()[0].visualQuery!.filters, now()[0].visualQuery!.linked] as unknown[]).toEqual([[byCountry], linked]);
+    useCanvasStore.setState(before, true);
+  });
+
+  describe("where no key says that a customer is there once, the database is asked", () => {
+    const real = globalThis.fetch, before = useCanvasStore.getState();
+    const LOOSE = { ...SHOP, tables: SHOP.tables.map((t) => ({ ...t, primaryKeyColumns: [], foreignKeys: [] })) } as SchemaInfo;
+    /** The database says whether a customer is there twice, once the test lets it. */
+    let answer: () => Promise<void>;
+    /** A canvas on a database that was not asked yet, with a slicer on the customers' country. */
+    const open = (connectionId: string, isTwice: boolean, parameters: ParamMeta[] = []) => {
+      let say = () => {};
+      const said = new Promise<void>((resolve) => { say = resolve; });
+      globalThis.fetch = (async () => { await said; return { ok: true, json: async () => ({ data: isTwice ? [{ n: 2 }] : [], totalRows: 0 }) } as Response; }) as unknown as typeof fetch;
+      answer = async () => { say(); await new Promise((resolve) => setTimeout(resolve, 5)); };
+      const slicer = { ...byClicks("pick", asks("customers")), type: "slicer", displayConfig: { dslConfig: { field: "country" } } } as unknown as Widget;
+      useCanvasStore.getState().loadCanvas({ id: "c", name: "", description: "", connectionId, widgets: [slicer], parametersConfig: { parameters }, dashboardSettings: {}, exportedReportCode: null });
+      useCanvasStore.setState({ schema: { connectionId, info: LOOSE } });
+      return useCanvasStore.getState().addWidgetFromTable("orders", "shop");
+    };
+    const queryOf = (id: string) => useCanvasStore.getState().widgets.find((w) => w.id === id)!.dataSource!.visualQuery!;
+    const toOrders = () => { const [, orders] = widgetsToFilter(entry, onCountry, [every[0], ...useCanvasStore.getState().widgets.slice(1)], undefined, "main", { ...links(), schema: LOOSE }); if (!("condition" in orders)) throw new Error("the orders ask by clicks"); return orders; };
+    afterEach(() => { globalThis.fetch = real; useCanvasStore.setState(before, true); });
+
+    it("a filter stands in the question once it said yes, and never where it said no", async () => {
+      for (const isTwice of [false, true]) {
+        const id = open(`filter-${isTwice}`, isTwice, [country]);
+        follow(toOrders());
+        expect(queryOf(id).filters).withContext("not said yet").toEqual([]);
+        await answer();
+        expect(queryOf(id).filters).withContext(`there twice: ${isTwice}`).toEqual(isTwice ? [] : [byCountry]);
+      }
+    });
+    it("not when the filter is gone by then, nor when the widget asks for something else", async () => {
+      const id = open("filter-gone", false, [country]);
+      follow(toOrders());
+      useCanvasStore.setState({ parametersConfig: { parameters: [] } });
+      await answer();
+      expect(queryOf(id).filters).toEqual([]);
+      const other = open("filter-other", false, [country]);
+      follow(toOrders());
+      askTable(other, LOOSE.tables.find((t) => t.tableName === "products")!, LOOSE);
+      await answer();
+      expect(queryOf(other).filters).toEqual([]);
+    });
+    it("a new widget on the orders asks by itself, and follows the filter then", async () => {
+      open("filter-new", false, [country]);
+      const id = addTable("orders", "shop");
+      await answer();
+      expect(queryOf(id).filters).toEqual([byCountry]);
+    });
+    it("the slicer's way is kept in the question once it said yes, so the published dashboard asks the same; never where it said no", async () => {
+      for (const isTwice of [false, true]) {
+        const id = open(`slicer-${isTwice}`, isTwice), settled = settlePicks(id);
+        await answer(); await settled;
+        expect(queryOf(id).slicedBy).withContext(`there twice: ${isTwice}`).toEqual(isTwice ? undefined : { country: { column: "country", way: [CUSTOMER] } });
+      }
+    });
+    it("what the author said meanwhile stays, and a widget on another table is left alone", async () => {
+      const id = open("slicer-said", false), settled = settlePicks(id);
+      ask(id, { slicedBy: { country: null } });
+      await answer(); await settled;
+      expect(queryOf(id).slicedBy).toEqual({ country: null });
+      const other = open("slicer-other", false), late = settlePicks(other);
+      askTable(other, LOOSE.tables.find((t) => t.tableName === "products")!, LOOSE);
+      await answer(); await late;
+      expect(queryOf(other).slicedBy).toBeUndefined();
+    });
   });
 });

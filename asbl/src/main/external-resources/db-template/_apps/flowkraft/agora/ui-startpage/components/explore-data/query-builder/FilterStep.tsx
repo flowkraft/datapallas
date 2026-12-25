@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext } from "react";
+import { useContext, type ReactNode } from "react";
 import type { ColumnSchema, TableSchema } from "@/lib/explore-data/types";
 import type { TableRef } from "@/lib/explore-data/table-ref";
 import { kindOf, nextFilter, type Filter } from "@/lib/explore-data/question-steps";
@@ -22,9 +22,11 @@ interface FilterStepProps {
   /** The checkboxes among the filters of the dashboard: each can switch a condition on or off. */
   switches: Option[];
   onChange: (filters: Filter[]) => void;
+  /** What narrows the question besides, below its own conditions. */
+  children?: ReactNode;
 }
 
-export function FilterStep({ connectionId, table, source, columns, filters, bindings, switches, onChange }: FilterStepProps) {
+export function FilterStep({ connectionId, table, source, columns, filters, bindings, switches, onChange, children }: FilterStepProps) {
   const isOwn = (name: string) => table.columns.some((c) => c.columnName === name && kindOf(c) === "text");
   const linking = useContext(LinkingContext);
   const values = useColumnValues(connectionId, Object.fromEntries(filters.map((f) => f.column).filter(isOwn).map((name) => [name, linking?.placeOf(name) ?? { table: source, column: name }])));
@@ -59,6 +61,7 @@ export function FilterStep({ connectionId, table, source, columns, filters, bind
           />
         </div>
       ))}
+      {children}
     </Step>
   );
 }

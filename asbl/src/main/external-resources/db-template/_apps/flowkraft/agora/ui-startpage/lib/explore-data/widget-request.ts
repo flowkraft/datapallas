@@ -20,12 +20,13 @@ import { saidValueTwice } from "./smart-defaults/probes";
 import { buildDistinctValuesSql, buildSql, columnKindsOf, extractParamTypes, sqlForDataSource, type BuildSqlOptions } from "./sql-builder";
 import { dialectFor } from "./sql-dialects";
 import type { ReadContext } from "./sql-reader";
-import { refForQuery } from "./table-ref";
-import { questionOf } from "./widget-data";
+import { findTable, refForQuery } from "./table-ref";
+import { linkRulesOf } from "./told-links";
+import { questionOf, visualQueryOf } from "./widget-data";
 import type { QueryResult } from "./types";
 import type { LastExec } from "./widget-exec-cache";
 
-type Canvas = Pick<CanvasState, "connectionId" | "schema" | "widgets" | "filterValues" | "parametersConfig" | "exploreSelections">;
+type Canvas = Pick<CanvasState, "connectionId" | "schema" | "widgets" | "filterValues" | "parametersConfig" | "exploreSelections" | "dashboardSettings">;
 
 const NO_TABLES = { tables: [], notes: null };
 
@@ -54,9 +55,12 @@ export function howToRead(canvas: Canvas, widget: Widget): Omit<ReadContext, "be
 }
 
 /** What the slicers of this canvas do to this widget. */
-export function slicerPlanOf(canvas: Pick<Canvas, "connectionId" | "schema" | "widgets">, widget: Widget): SlicerFilterPlan {
+export function slicerPlanOf(canvas: Pick<Canvas, "connectionId" | "schema" | "widgets" | "dashboardSettings">, widget: Widget): SlicerFilterPlan {
   const names = (columns: { columnName: string }[] | null | undefined) => columns?.map((c) => c.columnName);
-  return slicerFilterPlanFor(widget, canvas.widgets, names(widget.columns), names(tableOf(canvas, widget.dataSource)?.columns));
+  const schema = canvas.schema?.connectionId === canvas.connectionId ? canvas.schema.info : null, query = visualQueryOf(widget.dataSource);
+  const table = schema && query?.table && !query.from ? findTable(schema, refForQuery(query)) : undefined;
+  return slicerFilterPlanFor(widget, canvas.widgets, names(widget.columns), names(tableOf(canvas, widget.dataSource)?.columns),
+    table && { table, schema: schema!, rules: linkRulesOf(canvas, getConnectionType(canvas.connectionId)) });
 }
 
 export interface WidgetRequest {
@@ -142,8 +146,13 @@ export function requestOf(canvas: Canvas, widget: Widget): WidgetRequest | null 
   const plan = slicerPlanOf(canvas, widget);
   const values = { ...(filterValues ?? {}), ...slicerParamValues(widgets, canvas.exploreSelections) };
   const how = howToWrite(canvas, widget);
-  // A question by clicks takes these conditions into its own WHERE, before it sums: the only place that is right for a single number.
-  const raw = mode === "visual" ? sqlForDataSource(dataSource, { ...how, slicerFilters: plan.filters }) : sqlOf(dataSource);
+  // A question by clicks takes these conditions into its own WHERE, before it sums: the only place that is right for a single number. A
+  // condition on a linked table brings its link along.
+  const query = mode === "visual" ? dataSource.visualQuery : undefined;
+  const isJoined = query !== undefined && plan.linked.length > (query.linked?.length ?? 0);
+  const narrowed = isJoined ? { ...dataSource, visualQuery: { ...query, linked: plan.linked } } : dataSource;
+  const howNarrowed = { ...(isJoined ? howToWrite(canvas, widget, narrowed) : how), slicerFilters: plan.filters };
+  const raw = mode === "visual" ? sqlForDataSource(narrowed, howNarrowed) : sqlOf(dataSource);
   if (!raw?.trim()) return null;
   // The lists of the Data tab offer no such sum, but a canvas is also made by an agent, a script or by hand. No number is better than a wrong one.
   const wrong = mode === "visual" && dataSource.visualQuery?.kind !== "cube" ? wrongSumIn(dataSource.visualQuery!, how.columnKinds) : null;
@@ -152,10 +161,9 @@ export function requestOf(canvas: Canvas, widget: Widget): WidgetRequest | null 
   const asked = plan.wrapFields.length > 0 ? wrapWithSlicerFilters(raw, plan.wrapFields, dialectFor(connectionType)) : raw;
 
   // The rows behind one bar or one table row: the question without its sums, for the group that is clicked (`drill-rows.ts`).
-  const query = mode === "visual" ? dataSource.visualQuery : undefined;
   const rowsFields = query && (widget.type === "chart" || widget.type === "tabulator") ? drillFieldsOf(query, how.columnKinds) : [];
   const rowsSql = rowsFields.length > 0
-    ? buildSql(rowsQueryOf(query!), { ...how, slicerFilters: [...plan.filters, ...drillFiltersOf(query!, rowsFields)] }) || undefined
+    ? buildSql(rowsQueryOf(narrowed.visualQuery!), { ...howNarrowed, slicerFilters: [...plan.filters, ...drillFiltersOf(query!, rowsFields)] }) || undefined
     : undefined;
 
   return {

@@ -19,6 +19,10 @@
  *   - different fields are AND-ed together — one line each;
  *   - a field with no selection is no condition at all: every row.
  *
+ * A widget on another table is reached by the link between the two (`filter-reach.ts`): what is picked in a slicer on the customers'
+ * country narrows the orders too. The author sees it in the widget's Filter list, and changes it or takes it off there
+ * (`VisualQuery.slicedBy`).
+ *
  * How a value reaches the database: never pasted into the SQL text. Each slicer field owns one
  * parameter, `__slicer_<field>`, and the condition is written once — for every slicer field of the
  * widget's table, whether or not anything is selected:
@@ -35,12 +39,16 @@
  * bound, which is what every multi-select dashboard parameter has always done.
  */
 
-import type { ExploreSelection, Widget, WidgetDisplayConfig } from "@/lib/stores/canvas-store";
+import type { ExploreSelection, VisualQuery, Widget, WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { SlicerDslOptions } from "./dsl-sync/slicer-mapping";
-import { columnShownAs, paramRefOf } from "./sql-builder";
+import { distinct, nearest, reachesOf, taking, type Origin, type Reach } from "./filter-reach";
+import { isSameWay, type LinkedColumn } from "./linked-columns";
+import type { LinkRules } from "./linked-tables";
+import { columnShownAs, columnShownBy, paramRefOf } from "./sql-builder";
 import { quoteIdent, type SqlDialect } from "./sql-dialects";
-import { tableKey } from "./table-ref";
-import { visualQueryOf } from "./widget-data";
+import { refForTable, tableKey } from "./table-ref";
+import type { SchemaInfo, TableSchema } from "./types";
+import { questionOf, visualQueryOf } from "./widget-data";
 
 /**
  * The event a widget fires when a click of its own makes a selection.
@@ -242,15 +250,19 @@ export function slicerParamValues(
   return values;
 }
 
-/** One `in` filter per selectable field, each bound to the field's own parameter. */
-export function slicerFiltersFor(
-  fields: readonly string[],
-): { column: string; operator: string; value: string }[] {
-  return fields.map((field) => ({
-    column: field,
-    operator: "in",
-    value: `\${${slicerParamName(field)}}`,
-  }));
+/** The widgets a value of this field can be picked in: its slicers, and those whose clicks filter by it. */
+export const pickedIn = (widgets: readonly Widget[], field: string): Widget[] => widgets.filter((w) => slicerFieldOf(w) === field || crossFilterFieldsOf(w).includes(field));
+
+/** The columns that what is picked in this field stands for. None for a part of a date or a calculated column, whose values no table has, and
+ *  for SQL that clicks cannot say. */
+function originsOf(widgets: readonly Widget[], field: string): Origin[] {
+  return pickedIn(widgets, field).flatMap((widget): Origin[] => {
+    const query = questionOf(widget);
+    if (!query?.table || query.kind === "cube" || query.from) return [];
+    const column = widget.type === "slicer" ? field : columnShownBy(query, field), one = query.linked?.find((l) => l.name === column);
+    if (query.groupByBuckets?.[column] || query.groupByNumericBuckets?.[column] || query.computed?.some((c) => c.name === column)) return [];
+    return [{ table: tableKey(query.table, query.tableSchema), way: one?.way ?? [], column: one?.column ?? column }];
+  });
 }
 
 /**
@@ -264,14 +276,43 @@ export function slicerFiltersFor(
  * fields its result really has a column for can be asked of it.
  *
  * `notFiltered` is what the widget has to say for itself: the slicer fields it is NOT filtered by.
+ *
+ * `linked` are the columns of linked tables the question has with these conditions, and `far` is what is picked on another table.
  */
 export interface SlicerFilterPlan {
   filters: { column: string; operator: string; value: string }[];
   wrapFields: string[];
   notFiltered: string[];
+  linked: LinkedColumn[];
+  far: FarPick[];
 }
 
-const NO_PLAN: SlicerFilterPlan = { filters: [], wrapFields: [], notFiltered: [] };
+/** What is picked in a field of another table, for one widget. */
+export interface FarPick {
+  field: string;
+  /** By which of its columns the widget is narrowed; null when it is not. */
+  by: Reach | null;
+  /** All it could be narrowed by, the near ones first. */
+  could: Reach[];
+  /** The one that is meant, while the database still has to say whether it leads to one row (`settlePicks`). */
+  toSettle?: Reach;
+}
+
+const NO_PLAN: SlicerFilterPlan = { filters: [], wrapFields: [], notFiltered: [], linked: [], far: [] };
+
+/** The table a question asks, as the connection describes it, and how the tables are linked. */
+export interface AskedTable { table: TableSchema; schema: SchemaInfo; rules: LinkRules }
+
+/** How what is picked there narrows this question: as its author said, else by the shortest way, where the database promises it. */
+function farPickOf(field: string, origins: readonly Origin[], said: NonNullable<VisualQuery["slicedBy"]>[string] | undefined, { table, schema, rules }: AskedTable): FarPick {
+  const reaches = origins.map((origin) => reachesOf(table, origin, schema, rules));
+  const could = distinct(reaches.flatMap(({ all }) => all)), [one, other] = nearest(reaches.flatMap(({ meant }) => meant));
+  // What was said of a slicer that lists another table by now says nothing any more.
+  const picked = said && could.find((reach) => reach.column === said.column && isSameWay(reach.way, said.way));
+  if (said === null || picked) return { field, by: picked ?? null, could };
+  if (!one || other) return { field, by: null, could };
+  return one.toAsk.length === 0 ? { field, by: one, could } : { field, by: null, could, toSettle: one };
+}
 
 /**
  * The plan for one widget.
@@ -280,20 +321,22 @@ const NO_PLAN: SlicerFilterPlan = { filters: [], wrapFields: [], notFiltered: []
  * @param columns  the columns of the table a question by clicks asks. A click on a widget may name one the table has not got: the
  *                 name another widget gave its group.
  *                 Neither known: no column of that name. A condition on a column that is not there would fail the whole query.
+ * @param asked    that table and its links, for what is picked on another one.
  */
 export function slicerFilterPlanFor(
   widget: Widget | undefined,
   widgets: Widget[],
   answered: readonly string[] | null | undefined,
   columns: readonly string[] | null | undefined,
+  asked?: AskedTable | null,
 ): SlicerFilterPlan {
   if (!widget || widget.type === "slicer") return NO_PLAN;
   const own = crossFilterFieldsOf(widget);
   const fields = selectableFieldsForTables(widgets, tablesReadBy(widget))
     .filter((f) => !own.includes(f));
+  const mode = widget.dataSource?.mode, query = visualQueryOf(widget.dataSource);
+  if (query && query.kind !== "cube") return planByClicks(query, widgets, fields, allSelectableFields(widgets).filter((f) => !own.includes(f)), columns ?? [], asked);
   if (fields.length === 0) return NO_PLAN;
-
-  const mode = widget.dataSource?.mode;
 
   // A cube answers its own questions. The renderer does take a filter from outside
   // (`initialFilters`), but a slicer names a column of a table and a cube names a member of its own
@@ -301,18 +344,38 @@ export function slicerFilterPlanFor(
   // the canvas is told about a cube (`CubeRuntimeService.shown`: name, label, type, format). A
   // guess there would filter the tile by the wrong field and show a wrong number, so the tile says
   // it is not filtered instead.
-  if (visualQueryOf(widget.dataSource)?.kind === "cube") return { filters: [], wrapFields: [], notFiltered: fields };
+  if (query) return { ...NO_PLAN, notFiltered: fields };
 
-  const reached = fields.filter((f) => ((mode === "visual" ? columns : answered) ?? []).includes(f));
-  const notFiltered = fields.filter((f) => !reached.includes(f));
-  if (mode === "visual") return { filters: slicerFiltersFor(reached), wrapFields: [], notFiltered };
+  const reached = fields.filter((f) => (answered ?? []).includes(f));
 
   // A Groovy script is not SQL to wrap, and its rows are whatever the script made of them: filtering
   // them afterwards would re-answer an aggregate it already computed. So a script widget says it is
   // not filtered.
-  if (mode === "script") return { filters: [], wrapFields: [], notFiltered: fields };
+  if (mode === "script") return { ...NO_PLAN, notFiltered: fields };
 
-  return { filters: [], wrapFields: reached, notFiltered };
+  return { ...NO_PLAN, wrapFields: reached, notFiltered: fields.filter((f) => !reached.includes(f)) };
+}
+
+/** The plan for a question by clicks. `near`: what is picked on a table it reads itself; `all`: on any table of the canvas. */
+function planByClicks(query: VisualQuery, widgets: Widget[], near: string[], all: string[], columns: readonly string[], asked: AskedTable | null | undefined): SlicerFilterPlan {
+  const plan: SlicerFilterPlan = { filters: [], wrapFields: [], notFiltered: [], linked: query.linked ?? [], far: [] };
+  const table = asked && tableKey(refForTable(asked.table, asked.schema));
+  for (const field of all) {
+    const origins = originsOf(widgets, field), isNear = near.includes(field);
+    const ask = (column: string) => plan.filters.push({ column, operator: "in", value: paramRefOf(slicerParamName(field)) });
+    // A column of its own table: also one that the other widget shows under a name it gave it.
+    const own = origins.find((o) => o.table === table && o.way.length === 0 && columns.includes(o.column))?.column
+      ?? (isNear && columns.includes(field) && !origins.some((o) => o.way.length > 0) ? field : undefined);
+    if (own !== undefined) { ask(own); continue; }
+    const far = asked ? farPickOf(field, origins, query.slicedBy?.[field], asked) : null;
+    if (far?.could.length) plan.far.push(far);
+    if (far?.by) {
+      const { column, linked } = taking({ ...query, linked: plan.linked }, asked!.table, far.by);
+      plan.linked = linked;
+      ask(column);
+    } else if (isNear || far?.could.length) plan.notFiltered.push(field);
+  }
+  return plan;
 }
 
 /**

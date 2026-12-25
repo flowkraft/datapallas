@@ -23,7 +23,7 @@ const widget = (type: WidgetType, dataSource: DataSource | null, more: Partial<W
 const byClicks = (more: Partial<VisualQuery> = {}): DataSource => ({ mode: "visual", visualQuery: { ...query, ...more } });
 const canvas = (widgets: Widget[], exploreSelections: ExploreSelection[] = [], filterValues: Record<string, string> = {}) => ({
   connectionId: "sample", schema: { connectionId: "sample", info: { defaultSchema: "main", tables: [ORDERS], notes: null } as unknown as SchemaInfo },
-  widgets, exploreSelections, filterValues, parametersConfig: { parameters: [] },
+  widgets, exploreSelections, filterValues, parametersConfig: { parameters: [] }, dashboardSettings: {},
 });
 const slicer = (field: string, dsl: object = {}) => widget("slicer", byClicks({ summarize: [], groupBy: [] }), { displayConfig: { dslConfig: { field, ...dsl } } });
 const flat = (sql: string | undefined | null) => (sql ?? "").replace(/\s+/g, " ");
@@ -128,11 +128,9 @@ describe("REQUEST — SQL that asks what clicks could ask is drawn as if clicks 
     useCanvasStore.getState().setWidgetQueryResult(own.id, { data, totalRows: data.length } as never);
     return useCanvasStore.getState().widgets[0];
   };
-  beforeAll(async () => {
-    globalThis.fetch = (async () => ({ ok: true, json: async () => [{ connectionCode: "sample", dbserver: { type: "duckdb" } }] })) as never;
-    await fetchConnections();
-  });
-  afterAll(() => { globalThis.fetch = fetch; useCanvasStore.setState(before, true); });
+  const connectionsAre = async (list: object[]) => { globalThis.fetch = (async () => ({ ok: true, json: async () => list })) as never; await fetchConnections(); };
+  beforeAll(() => connectionsAre([{ connectionCode: "sample", dbserver: { type: "duckdb" } }]));
+  afterAll(async () => { await connectionsAre([]); globalThis.fetch = fetch; useCanvasStore.setState(before, true); });
 
   it("quarters stay a time line, whatever their column is called: a trend goes on", () => {
     const asClicksDo = "strftime(order_ts, '%Y') || '-Q' || CAST(quarter(order_ts) AS VARCHAR)";
@@ -175,6 +173,28 @@ describe("REQUEST — slicers", () => {
     expect(flat(exec.sql)).toMatch(/WHERE .*"status"/);
     expect(written.slicerSql).toBe(exec.sql);
     expect(flat(written.generatedSql)).not.toContain("WHERE");
+  });
+  it("a pick on a linked table narrows the question and the rows behind a click by a join; the SQL a person reads has none", () => {
+    const CUSTOMERS: TableSchema = { tableName: "customers", tableType: "TABLE", primaryKeyColumns: ["customer_id"], columns: [column("customer_id", "BIGINT"), column("country", "VARCHAR"), column("since", "TIMESTAMP")] };
+    const orders = { ...ORDERS, columns: [...ORDERS.columns, column("customer_id", "BIGINT")] };
+    const on = (field: string, value: string, one = widget("chart", byClicks())) => {
+      const pick = widget("slicer", { mode: "visual", visualQuery: { ...query, table: "customers", summarize: [], groupBy: [] } }, { displayConfig: { dslConfig: { field } } });
+      const all = { ...canvas([pick, one], [picked(field, value)]), schema: { connectionId: "sample", info: { defaultSchema: "main", tables: [orders, CUSTOMERS], notes: null } as unknown as SchemaInfo } };
+      return requestOf(all, one)!;
+    };
+    const { exec, written } = on("country", "Germany");
+    expect(flat(exec.sql)).toMatch(/LEFT JOIN "?customers"? .* WHERE .*country.* IN \(\$\{__slicer_country\}\)/);
+    expect(written.slicerSql).toBe(exec.sql);
+    expect(flat(written.generatedSql)).not.toMatch(/JOIN|WHERE/);
+    expect(flat(written.rowsSql)).toMatch(/LEFT JOIN .* WHERE .*__slicer_country.*__drill_channel/);
+    expect(flat(on("since", "2026-01-31").exec.sql)).withContext("a moment is compared by its day").toMatch(/WHERE date\(.*"customer"\."since".*\) IN \(\$\{__slicer_since\}\)/);
+    expect(on("country", "France").exec.filterSnapshot).withContext("another pick asks again").not.toBe(exec.filterSnapshot);
+    // A list of rows is the table's own columns still, each one once.
+    const rows = flat(on("country", "Germany", widget("tabulator", byClicks({ summarize: [], groupBy: [] }))).exec.sql);
+    expect(rows.slice(0, rows.indexOf(" FROM "))).not.toContain("country");
+    // Taken off in the widget, nothing of it is left.
+    const free = on("country", "Germany", widget("chart", byClicks({ slicedBy: { country: null } })));
+    expect([free.exec.sql, free.written.slicerSql]).toEqual([written.generatedSql!, undefined]);
   });
   it("SQL of a person's own is filtered around, when its answer has the column", () => {
     const pick = slicer("channel"), sql = "SELECT channel, 1 AS n FROM orders";

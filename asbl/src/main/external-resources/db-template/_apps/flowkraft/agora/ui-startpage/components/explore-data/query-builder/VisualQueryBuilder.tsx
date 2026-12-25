@@ -19,6 +19,8 @@ import { useConnectionType } from "@/lib/explore-data/use-connection-type";
 import { useCubes } from "@/lib/explore-data/use-cubes";
 import { useDataToday } from "@/lib/explore-data/use-data-today";
 import { useLasting } from "@/lib/explore-data/use-lasting";
+import { useSlicerPlan } from "@/lib/explore-data/use-slicer-plan";
+import type { FarPick } from "@/lib/explore-data/slicer-filters";
 import { howToRead } from "@/lib/explore-data/widget-request";
 import { isPickedFromData } from "@/lib/explore-data/widget-settings";
 import { MoreOptions } from "../config-panels/parts";
@@ -26,6 +28,7 @@ import { ComputeStep } from "./ComputeStep";
 import { CubeQuestion } from "./CubeQuestion";
 import { ColumnNames, DataStep, type Source } from "./DataStep";
 import { FilterStep } from "./FilterStep";
+import { PickedElsewhere } from "./PickedElsewhere";
 import { GroupByStep } from "./GroupByStep";
 import { LimitStep } from "./LimitStep";
 import { LinkingContext, useLinking } from "./linking";
@@ -65,6 +68,7 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
   useEffect(() => { void runWhatWasTyped(widgetId); }, [widgetId]);
   const query = "query" in side ? side.query : null;
   const { linking, ask, guess } = useLinking(widgetId, { connectionId, connectionType, schema, query });
+  const far = useSlicerPlan(widgetId)?.far ?? [];
   if (!widget) return null;
 
   const { type, dataSource } = widget;
@@ -109,7 +113,7 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
       )}
       {query?.kind === "cube" && query.cubeId && <CubeQuestion key={query.cubeId} widgetId={widgetId} query={query} connectionId={connectionId} bindings={bindings} />}
       {query && table && (
-        <Steps key={source?.kind === "table" ? source.key : ""} type={type} isFromData={isPickedFromData(widget.displayConfig, "type")} isRowByRow={drawsRows(type, widget.displayConfig)} {...{ connectionId, table, query, bindings, ask, guess }}
+        <Steps key={source?.kind === "table" ? source.key : ""} type={type} isFromData={isPickedFromData(widget.displayConfig, "type")} isRowByRow={drawsRows(type, widget.displayConfig)} {...{ connectionId, table, query, far, bindings, ask, guess }}
           hasMedian={hasMedian(dialectFor(connectionType))} />
       )}
     </div>
@@ -119,7 +123,9 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
 
 const asTable = (columns: ColumnSchema[]): TableSchema => ({ tableName: "", tableType: "VIEW", columns, primaryKeyColumns: [] });
 
-function Steps({ type, isFromData, connectionId, table, query, isRowByRow, hasMedian: canMedian, bindings, ask, guess }: {
+function Steps({ type, isFromData, connectionId, table, query, far, isRowByRow, hasMedian: canMedian, bindings, ask, guess }: {
+  /** What is picked on other tables and can narrow it. */
+  far: readonly FarPick[];
   ask: (change: Change) => void; guess: (change: Change) => void; type: WidgetType; isFromData: boolean; connectionId: string | null; table: TableSchema; query: VisualQuery; isRowByRow: boolean; hasMedian: boolean; bindings: DashboardBindings;
 }) {
   const { first, more } = stepsOf(type, isFromData);
@@ -134,7 +140,11 @@ function Steps({ type, isFromData, connectionId, table, query, isRowByRow, hasMe
   const drawn = (step: Step) => {
     switch (step) {
       case "filter":
-        return <FilterStep key={step} {...{ connectionId, table, columns, bindings }} source={from} filters={query.filters} switches={bindings.switches} onChange={(filters) => ask({ filters })} />;
+        return (
+          <FilterStep key={step} {...{ connectionId, table, columns, bindings }} source={from} filters={query.filters} switches={bindings.switches} onChange={(filters) => ask({ filters })}>
+            <PickedElsewhere far={far} slicedBy={query.slicedBy} onChange={(slicedBy) => ask({ slicedBy })} />
+          </FilterStep>
+        );
       case "summarize":
         return <SummarizeStep key={step} {...{ connectionId, table, columns, query }} source={from} hasMedian={canMedian} onChange={(summarize) => ask({ summarize })} />;
       case "group":
@@ -147,7 +157,8 @@ function Steps({ type, isFromData, connectionId, table, query, isRowByRow, hasMe
         return <ComputeStep key={step} table={table} computed={query.computed ?? []} parts={parts} onChange={(computed) => ask({ computed })} />;
     }
   };
-  const [rest, used] = [more.filter(isOffered), stepsUsed(more, query)];
+  const isNarrowed = more.includes("filter") && query.filters.length === 0 && far.some(({ by }) => by);
+  const [rest, used] = [more.filter(isOffered), stepsUsed(more, query) + (isNarrowed ? 1 : 0)];
   return (
     <>
       {first.filter(isOffered).map(drawn)}

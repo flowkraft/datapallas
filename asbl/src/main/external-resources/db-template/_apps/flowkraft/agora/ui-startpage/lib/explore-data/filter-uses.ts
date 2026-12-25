@@ -11,11 +11,13 @@ import { NEXT_DAY_SUFFIX, paramNameOf } from "./date-parameters";
 import { choicesOf, entriesOf, type FilterEntry } from "./filter-kinds";
 import { sqlOf } from "./question-sides";
 import { kindsOfType } from "./question-steps";
+import { nearest, reachesTo, taking, type Reach } from "./filter-reach";
+import type { LinkRules } from "./linked-tables";
 import { paramRefOf } from "./sql-builder";
 import { isIdColumn } from "./smart-defaults/classification";
-import type { SqlDialect } from "./sql-dialects";
-import { refForQuery, refForTable, tableKey } from "./table-ref";
-import type { SchemaInfo } from "./types";
+import type { SqlDialect, TableRef } from "./sql-dialects";
+import { findTable, refForQuery, refForTable, tableKey } from "./table-ref";
+import type { SchemaInfo, TableSchema } from "./types";
 
 const reads = (name: string) => new RegExp(`\\$\\{${name}(${NEXT_DAY_SUFFIX})?\\}`, "g");
 
@@ -45,6 +47,29 @@ function conditionOn(column: string, { param, to }: FilterEntry): VisualQuery["f
 
 /** The column a filter is about, and every table that has it. */
 export interface FilterColumn { column: string; tables: string[] }
+export const isSameColumn = (a: FilterColumn, b: FilterColumn): boolean => a.column === b.column && b.tables.includes(a.tables[0]);
+
+/** How the tables are linked: a filter on the customers' country narrows the orders by it. */
+export interface Links {
+  schema: SchemaInfo;
+  rules: LinkRules;
+  /** Whether a way may be used without asking the database. */
+  isSure: (reach: Reach) => boolean;
+}
+
+/** The one shortest way from this table to the column of a filter; none where two are equally short. */
+function reachOf(table: TableSchema | undefined, { column, tables }: FilterColumn, links: Links): Reach | undefined {
+  const [one, other] = table ? nearest(reachesTo(table, column, tables, links.schema, links.rules)) : [];
+  return other ? undefined : one;
+}
+const tableIn = ({ schema }: Links, ref: TableRef) => findTable(schema, ref) ?? undefined;
+
+/** The question with one condition more; `reach`: on a column of a linked table. */
+export function following(query: VisualQuery, condition: VisualQuery["filters"][number], reach?: Reach, table?: TableSchema): Pick<VisualQuery, "filters" | "linked"> {
+  if (!reach || !table) return { filters: [...query.filters, condition] };
+  const { column, linked } = taking(query, table, reach);
+  return { filters: [...query.filters, { ...condition, column }], linked };
+}
 
 /** The fields of a cube that show a column. */
 function fieldsOn({ column, tables }: FilterColumn, fields: readonly CubeBindableMember[], defaultSchema: string | null | undefined): CubeBindableMember[] {
@@ -60,11 +85,12 @@ function bindingOn(on: FilterColumn, { param, to }: FilterEntry, fields: readonl
   return field && filtersFor(field, [filter]).length > 0 ? fittingBinding({ member: field.name, param: param.id, operator: to ? undefined : comparedBy(param) }, [...fields], [filter, ...(to ? [{ ...filter, value: to.id, to: undefined }] : [])]) : null;
 }
 
-/** What makes a question follow a filter: a condition, or for a cube a field bound to it. */
-export type Follows = { widgetId: string } & ({ condition: VisualQuery["filters"][number] } | { binding: CubeParamBinding });
+/** What makes a question follow a filter: a condition, or for a cube a field bound to it. `reach`: the way to the linked table that has the column. */
+export type Follows = { widgetId: string } & ({ condition: VisualQuery["filters"][number]; reach?: Reach } | { binding: CubeParamBinding });
 
-/** The questions by clicks about such a column that do not follow the filter: each with what makes it. `fieldsOf`: what is known of a cube. */
-export function widgetsToFilter(entry: FilterEntry, on: FilterColumn, widgets: readonly Widget[], fieldsOf?: (query: VisualQuery) => readonly CubeBindableMember[], defaultSchema?: string | null): Follows[] {
+/** The questions by clicks about such a column, or on a table that is linked with one that has it, that do not follow the filter: each with
+ *  what makes it. `fieldsOf`: what is known of a cube. */
+export function widgetsToFilter(entry: FilterEntry, on: FilterColumn, widgets: readonly Widget[], fieldsOf?: (query: VisualQuery) => readonly CubeBindableMember[], defaultSchema?: string | null, links?: Links): Follows[] {
   const names = [entry.param.id, ...(entry.to ? [entry.to.id] : [])];
   return widgets.flatMap(({ id, type, dataSource: ds }): Follows[] => {
     const query = ds?.mode === "visual" ? ds.visualQuery : undefined;
@@ -74,7 +100,11 @@ export function widgetsToFilter(entry: FilterEntry, on: FilterColumn, widgets: r
       const binding = query.cubeSelection ? bindingOn(on, entry, fieldsOf?.(query) ?? [], defaultSchema) : null;
       return binding ? [{ widgetId: id, binding }] : [];
     }
-    return !query.from && query.table && on.tables.includes(tableKey(refForQuery(query))) ? [{ widgetId: id, condition: conditionOn(on.column, entry) }] : [];
+    if (query.from || !query.table) return [];
+    const condition = conditionOn(on.column, entry), ref = refForQuery(query);
+    if (on.tables.includes(tableKey(ref))) return [{ widgetId: id, condition }];
+    const reach = links && reachOf(tableIn(links, ref), on, links);
+    return reach ? [{ widgetId: id, condition, reach }] : [];
   });
 }
 
@@ -90,7 +120,7 @@ export function withCondition(query: VisualQuery, name: string, isMany: boolean)
 
 /** The conditions on this filter once it is about another column: a question that has the new one compares that, and any other goes on
  *  without: the name of a warehouse is not compared with its number. */
-export function withColumn(query: VisualQuery, entry: FilterEntry, before: FilterColumn, now: FilterColumn, fields: readonly CubeBindableMember[] = [], defaultSchema?: string | null): Partial<VisualQuery> {
+export function withColumn(query: VisualQuery, entry: FilterEntry, before: FilterColumn, now: FilterColumn, fields: readonly CubeBindableMember[] = [], defaultSchema?: string | null, links?: Links): Partial<VisualQuery> {
   const name = entry.param.id;
   if (query.kind === "cube") {
     const was = new Set(fieldsOn(before, fields, defaultSchema).map((f) => f.name)), bound = cubeBindingsOf(query);
@@ -99,8 +129,15 @@ export function withColumn(query: VisualQuery, entry: FilterEntry, before: Filte
     const next = bindingOn(now, entry, fields, defaultSchema);
     return { cubeSelection: { ...query.cubeSelection!, paramBindings: [...kept, ...(next ? [next] : [])] } };
   }
-  const has = !query.from && query.table && now.tables.includes(tableKey(refForQuery(query)));
-  return { filters: query.filters.flatMap((f) => (f.column !== before.column || paramNameOf(f.value) !== name ? [f] : has ? [{ ...f, column: now.column }] : [])) };
+  const ref = refForQuery(query), table = links && !query.from && query.table ? tableIn(links, ref) : undefined, reach = table && reachOf(table, now, links!);
+  const next = !query.from && query.table && now.tables.includes(tableKey(ref)) ? { column: now.column, linked: query.linked }
+    : reach && links!.isSure(reach) ? taking(query, table!, reach) : null;
+  const wasOn = (column: string) => {
+    const one = query.linked?.find((l) => l.name === column), last = one?.way[one.way.length - 1];
+    return last ? one!.column === before.column && before.tables.includes(tableKey(last.table, last.tableSchema)) : column === before.column;
+  };
+  const filters = query.filters.flatMap((f) => (!wasOn(f.column) || paramNameOf(f.value) !== name ? [f] : next ? [{ ...f, column: next.column }] : []));
+  return { filters, ...(next?.linked ? { linked: next.linked } : {}) };
 }
 
 /** A column of this table, and the tables that say the same thing by the same name: an order's `customer_id` is a customer's. A plain `id`
@@ -124,12 +161,14 @@ export function columnOf({ param }: FilterEntry, columns: Columns | undefined, s
   return on ? columnIn(on.table, on.column, schema) : null;
 }
 
-/** What a new question on this table is asked: every filter about a column of it. */
-export const conditionsFor = (table: string, { parameters, columns }: ParametersConfig, schema: SchemaInfo | null | undefined, dialect: SqlDialect): VisualQuery["filters"] =>
-  entriesOf(parameters).flatMap((entry) => {
-    const on = columnOf(entry, columns, schema, dialect);
-    return on?.tables.includes(table) ? [conditionOn(on.column, entry)] : [];
-  });
+/** What a new question on this table is asked: every filter about a column of it, or of a table it surely leads to. */
+export function conditionsFor(ref: TableRef, { parameters, columns }: ParametersConfig, schema: SchemaInfo | null | undefined, dialect: SqlDialect, links?: Links): Pick<VisualQuery, "filters" | "linked"> {
+  const table = links && tableIn(links, ref);
+  return entriesOf(parameters).reduce<Pick<VisualQuery, "filters" | "linked">>((asked, entry) => {
+    const on = columnOf(entry, columns, schema, dialect), isOwn = on?.tables.includes(tableKey(ref)), reach = on && !isOwn && links ? reachOf(table, on, links) : undefined;
+    return on && (isOwn || (reach && links!.isSure(reach))) ? { ...asked, ...following(asked as VisualQuery, conditionOn(on.column, entry), reach, table) } : asked;
+  }, { filters: [] });
+}
 
 /** What a new question to this cube follows: every filter about a column one of its fields shows. */
 export const bindingsFor = (fields: readonly CubeBindableMember[], { parameters, columns }: ParametersConfig, schema: SchemaInfo | null | undefined, dialect: SqlDialect): CubeParamBinding[] =>

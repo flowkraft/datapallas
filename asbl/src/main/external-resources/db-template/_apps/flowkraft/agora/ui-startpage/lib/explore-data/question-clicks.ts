@@ -2,19 +2,25 @@
  * The clicks of the Data tab. Each one changes the question as the widget asks it at that moment, not as a screen drew it: an answer that
  * comes late (the SQL of a cube, what the dates of a column span) finds what the person did meanwhile, and keeps it.
  */
-import { asDerivedWrite, followed, tableOf, useCanvasStore, type CanvasState, type CubeSelection, type DataSource, type VisualQuery, type Widget } from "@/lib/stores/canvas-store";
+import { asDerivedWrite, followed, linksFor, tableOf, useCanvasStore, type CanvasState, type CubeSelection, type DataSource, type VisualQuery, type Widget } from "@/lib/stores/canvas-store";
 import { generateCubeSql, getConnectionType } from "@/lib/rb-api";
 import type { ColumnSettingsMap } from "./column-settings";
 import { seedCubeColumnSettings, selectionWithBindings } from "./cube-selection";
+import { paramNameOf } from "./date-parameters";
+import { entriesOf } from "./filter-kinds";
+import { isSameReach } from "./filter-reach";
+import { columnOf, following, widgetsToFilter, type Follows } from "./filter-uses";
+import { isProven, whyNot } from "./link-proof";
 import { changedByClicks, tablesInUse, visualSideOf } from "./question-sides";
 import { goneFrom, withChange, withLinkedInUse, withoutGone } from "./question-steps";
 import { slicerFieldOf } from "./slicer-filters";
 import { buildSql, extractParamTypes } from "./sql-builder";
-import { refForTable, tableKey } from "./table-ref";
+import { dialectFor } from "./sql-dialects";
+import { refForQuery, refForTable, tableKey } from "./table-ref";
 import type { SchemaInfo, TableSchema } from "./types";
 import { readCubeFile } from "./use-cubes";
 import { visualQueryOf } from "./widget-data";
-import { howToRead, howToWrite } from "./widget-request";
+import { howToRead, howToWrite, slicerPlanOf } from "./widget-request";
 
 export type Change = Partial<VisualQuery> | ((now: VisualQuery) => Partial<VisualQuery> | null);
 
@@ -66,8 +72,63 @@ export function askTable(widgetId: string, table: TableSchema, schema: SchemaInf
   const ref = refForTable(table, schema), { name, schema: tableSchema } = ref;
   const canvas = useCanvasStore.getState(), widget = widgetOf(widgetId);
   if (!widget) return;
-  const query: VisualQuery = { ...NOTHING, kind: "table", table: name, ...(tableSchema ? { tableSchema } : {}), filters: followed(canvas, ref) };
+  const query: VisualQuery = { ...NOTHING, kind: "table", table: name, ...(tableSchema ? { tableSchema } : {}), ...followed(canvas, ref) };
   write(widget, query, buildSql(query, howToWrite(canvas, widget, { mode: "visual", visualQuery: query })));
+  followLater(widgetId);
+}
+
+/** A new widget on this table. */
+export function addTable(name: string, tableSchema?: string): string {
+  const id = useCanvasStore.getState().addWidgetFromTable(name, tableSchema);
+  followLater(id);
+  return id;
+}
+
+/* ---- the filters of the dashboard, on this table or on one that is linked with it ---- */
+
+/** A question asks for what a filter says from now on, as part of what the person did. Where nobody promises that the link leads to one row, the
+ *  database is asked first, and a question that is about something else by then is left alone. */
+export function follow({ widgetId, condition, reach }: Extract<Follows, { condition: unknown }>): void {
+  const canvas = useCanvasStore.getState(), { connectionId } = canvas, about = widgetOf(widgetId)?.dataSource?.visualQuery;
+  if (!about) return;
+  const on = tableKey(refForQuery(about));
+  const add = () => guess(widgetId, (now) => {
+    if (!now.table || tableKey(refForQuery(now)) !== on || now.filters.some((f) => f.value === condition.value)) return null;
+    return following(now, condition, reach, tableOf(useCanvasStore.getState(), { mode: "visual", visualQuery: now }) ?? undefined);
+  });
+  const isSure = reach ? isProven(connectionId, reach) : true;
+  if (isSure) add();
+  else if (isSure === null && connectionId) {
+    void whyNot(connectionId, reach!, about.table).then((why) => {
+      // The filter may be gone by now, as after an undo.
+      if (!why && useCanvasStore.getState().parametersConfig.parameters.some((p) => p.id === paramNameOf(condition.value))) add();
+    });
+  }
+}
+
+/** What the filters say of a new question by a link that nobody promises: `followed` has the others. */
+function followLater(widgetId: string): void {
+  const canvas = useCanvasStore.getState(), widget = widgetOf(widgetId), links = linksFor(canvas), { parameters, columns } = canvas.parametersConfig;
+  if (!widget || !links) return;
+  for (const entry of entriesOf(parameters)) {
+    const on = columnOf(entry, columns, links.schema, dialectFor(getConnectionType(canvas.connectionId)));
+    for (const next of on ? widgetsToFilter(entry, on, [widget], undefined, links.schema.defaultSchema, links) : []) if ("condition" in next) follow(next);
+  }
+}
+
+/** By which link a slicer on another table narrows this widget is known where a key promises it. Where nobody does, the database is asked once, and
+ *  what it allows is kept in the question: the published dashboard asks by it too. */
+export async function settlePicks(widgetId: string): Promise<void> {
+  const canvas = useCanvasStore.getState(), { connectionId } = canvas, widget = widgetOf(widgetId);
+  if (!widget || !connectionId) return;
+  for (const { field, toSettle } of slicerPlanOf(canvas, widget).far) {
+    if (!toSettle || await whyNot(connectionId, toSettle, "")) continue;
+    // The widget, or the slicer, may be about something else by now.
+    const now = useCanvasStore.getState(), asking = widgetOf(widgetId), query = visualQueryOf(asking?.dataSource);
+    if (!asking || !query || now.connectionId !== connectionId || !slicerPlanOf(now, asking).far.some((pick) => pick.field === field && pick.toSettle && isSameReach(pick.toSettle, toSettle))) continue;
+    const slicedBy = { ...query.slicedBy, [field]: { column: toSettle.column, way: toSettle.way } };
+    asDerivedWrite(() => now.updateWidgetDataSource(widgetId, { ...asking.dataSource!, visualQuery: { ...query, slicedBy } }));
+  }
 }
 
 /** A new slicer. It filters the widgets that read its table, so it starts with the table most of them read. */

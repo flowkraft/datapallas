@@ -63,6 +63,19 @@ class EmptyParameterMeansNoFilterTest {
 			+ "FROM cube_demo.crm_deals\n"
 			+ "WHERE stage IN (${__slicer_stage})";
 
+	/** Every order, 240 of them without a customer, and those of the customers in Germany (shop_orders.psv, shop_customers.psv). */
+	private static final int ALL_ORDERS = 3000;
+	private static final int ORDERS_FROM_GERMANY = 749;
+
+	/**
+	 * What a slicer on the customers' country does to a widget on the orders, as the canvas writes it: the customers are joined
+	 * and the pick is bound to their column. The JOIN stays when the condition is switched off, so it must not lose an order.
+	 */
+	private static final String LINKED_SQL = "SELECT COUNT(*) AS \"count\"\n"
+			+ "FROM \"cube_demo\".\"shop_orders\"\n"
+			+ "LEFT JOIN \"cube_demo\".\"shop_customers\" \"customer\" ON \"shop_orders\".\"customer_id\" = \"customer\".\"customer_id\"\n"
+			+ "WHERE \"customer\".\"country\" IN (${__slicer_country})";
+
 	/** The slicer's own question: the values of its field, which is all a slicer ever asks. */
 	private static final String SLICER_VALUES_SQL = "SELECT DISTINCT stage\n"
 			+ "FROM cube_demo.crm_deals\n"
@@ -169,6 +182,26 @@ class EmptyParameterMeansNoFilterTest {
 						vendor + ", published: one value picked");
 				assertEquals(DEALS_CLOSED_WON_OR_NEGOTIATION, underSlicer(connection, "Closed Won,Negotiation"),
 						vendor + ", published: two values of one slicer OR together");
+			}
+		}
+	}
+
+	/** A slicer on a column of a linked table: nothing picked is every order, also those without a customer. */
+	@Test
+	void ansi_a_slicer_on_a_linked_table_filters_and_nothing_picked_is_every_row() throws Exception {
+		Map<String, Object> kpi = widget(LINKED_SQL);
+		String script = ScriptAssembler.assemble(List.of(kpi), List.of()).text();
+		for (String vendor : List.of("duckdb", "sqlite")) {
+			try (Connection connection = open(vendor)) {
+				for (Map.Entry<String, Integer> expected : Map.of("", ALL_ORDERS, "Germany", ORDERS_FROM_GERMANY).entrySet()) {
+					Map<String, Object> picked = Map.of("__slicer_country", expected.getKey());
+					String says = vendor + ", '" + expected.getKey() + "' picked";
+					assertEquals(expected.getValue().longValue(), onCanvas(connection, LINKED_SQL, picked, Map.of()),
+							says + ", canvas");
+					Map<String, Object> row = run(connection, script, picked, List.of()).get("tabulator_a").get(0);
+					assertEquals(expected.getValue().longValue(), ((Number) row.values().iterator().next()).longValue(),
+							says + ", published");
+				}
 			}
 		}
 	}
@@ -305,7 +338,11 @@ class EmptyParameterMeansNoFilterTest {
 
 	/** What the canvas asks: the production {@code prepare}, then JDBI, on this connection. */
 	private static long onCanvas(Connection connection, Map<String, Object> values) {
-		QueriesService.PreparedSql prepared = QueriesService.prepare(SQL, values, TYPES);
+		return onCanvas(connection, SQL, values, TYPES);
+	}
+
+	private static long onCanvas(Connection connection, String sql, Map<String, Object> values, Map<String, String> types) {
+		QueriesService.PreparedSql prepared = QueriesService.prepare(sql, values, types);
 		org.jdbi.v3.core.Jdbi jdbi = com.sourcekraft.documentburster.common.reportparameters.ParameterArguments
 				.install(org.jdbi.v3.core.Jdbi.create(() -> notClosing(connection)));
 		try (org.jdbi.v3.core.Handle handle = jdbi.open()) {

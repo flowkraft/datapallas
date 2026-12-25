@@ -48,6 +48,7 @@ export function useWidgetData(widgetId: string) {
   const filterValues = useCanvasStore((s) => s.filterValues);
   const parametersConfig = useCanvasStore((s) => s.parametersConfig);
   const exploreSelections = useCanvasStore((s) => s.exploreSelections);
+  const links = useCanvasStore((s) => s.dashboardSettings.links);
   // Store reader — this is what the widget renders from.  QueryBuilder and
   // ConfigPanel read the same entry so they all see one execution.
   const cached = useCanvasStore((s) => s.queryResults[widgetId]);
@@ -90,7 +91,7 @@ export function useWidgetData(widgetId: string) {
     const written = withWritten(now.dataSource, request.written);
     if (written !== now.dataSource) asDerivedWrite(() => canvas.updateWidgetDataSource(widgetId, written));
     if (shouldReExecute(LAST_EXEC.get(widgetId), request.exec)) run(widgetId, request);
-  }, [connectionId, dataSource, filterValues, parametersConfig, widgetId, isReady, today, schema, widget, widgets, exploreSelections]);
+  }, [connectionId, dataSource, filterValues, parametersConfig, widgetId, isReady, today, schema, widget, widgets, exploreSelections, links]);
 
   // After an undo the rows are still those of the question before: they are not shown as the answer to this one.
   const result = cached?.result ?? null;

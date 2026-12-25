@@ -16,7 +16,7 @@ const MORE = [ORDER, COUNT, MOST];
 const LEFT_OUT: LeftOut[] = [
   { what: "The box to search", why: "It is there from the eleventh value on, and gone below.", code: "showSearch" },
   { what: "The height of the list", why: "It takes as much room as its values need, and scrolls in its tile.", code: "height" },
-  { what: "Which widgets it filters", why: "All that are built on its table and have the column. The panel says so." },
+  { what: "Which widgets it filters", why: "All that are built on its table and have the column, and those on a linked table. The panel says so, and each of these widgets has it in its Filter list." },
 ];
 const NO_QUESTION = { what: "The clicks of a question", why: "A slicer lists one column. Group by, a sum or a limit mean nothing for it.", control: "btnGroupBy-*" };
 

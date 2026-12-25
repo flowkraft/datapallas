@@ -4,7 +4,7 @@
 import { createContext, useMemo, useRef } from "react";
 import { useCanvasStore, type VisualQuery } from "@/lib/stores/canvas-store";
 import { ask, guess, type Change } from "@/lib/explore-data/question-clicks";
-import { isSameWay, linkedColumn, linkedColumnSchemas, type Link, type LinkedColumn } from "@/lib/explore-data/linked-columns";
+import { linkedColumnSchemas, takenAs, type Link, type LinkedColumn } from "@/lib/explore-data/linked-columns";
 import { isProven } from "@/lib/explore-data/link-proof";
 import { saidOfTables } from "@/lib/explore-data/link-names";
 import { linksOf, waysFrom, type LinkRules, type ToldLink, type Way } from "@/lib/explore-data/linked-tables";
@@ -72,8 +72,7 @@ export function useLinking(widgetId: string, { connectionId, connectionType, sch
     // Only an id of a linked table leads farther than the tables one link away.
     nameFor: (id) => nameInstead(id, table, { linked, rules, ways: (id.linked ? ways() : near).filter((way) => isProven(connectionId, way) !== false) }),
     take: (way: Way, column: string) => {
-      const taken = [...table.columns.map((c) => c.columnName), ...(query.computed ?? []).map((c) => c.name), ...linked.map((one) => one.name)];
-      const one = linked.find((l) => l.column === column && isSameWay(l.way, way.links)) ?? linkedColumn(way.links, way.name, column, taken);
+      const one = takenAs(linked, way.links, way.name, column, [...table.columns.map((c) => c.columnName), ...(query.computed ?? []).map((c) => c.name)]);
       picked.current = [one];
       return linkedColumnSchemas([one], schema)[0];
     },

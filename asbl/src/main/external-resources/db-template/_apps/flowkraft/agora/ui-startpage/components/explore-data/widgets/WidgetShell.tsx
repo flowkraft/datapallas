@@ -15,12 +15,13 @@ const _TrendingUp = ({ className }: { className?: string }) => <svg xmlns="http:
 const _BarChartH = ({ className }: { className?: string }) => <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z" /></svg>;
 const _FileText = ({ className }: { className?: string }) => <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>;
 const _FrameIcon = ({ className }: { className?: string }) => <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M6 20.25h12m-7.5-3v3m3-3v3m-10.125-3h17.25c.621 0 1.125-.504 1.125-1.125V4.875c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125Z" /></svg>;
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { flushSync } from "react-dom";
 import type { WidgetType } from "@/lib/stores/canvas-store";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import { clicksFilterOf, notFilteredNote } from "@/lib/explore-data/slicer-filters";
-import { slicerPlanOf } from "@/lib/explore-data/widget-request";
+import { settlePicks } from "@/lib/explore-data/question-clicks";
+import { useSlicerPlan } from "@/lib/explore-data/use-slicer-plan";
 import { visualQueryOf } from "@/lib/explore-data/widget-data";
 import { ANSWER_TABLE } from "@/lib/explore-data/question-sides";
 import { ChartWidget } from "./ChartWidget";
@@ -72,13 +73,13 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
   const duplicateWidget = useCanvasStore((s) => s.duplicateWidget);
   const editMode = useCanvasStore((s) => s.editMode);
   const widget = useCanvasStore((s) => s.widgets.find((w) => w.id === widgetId));
-  const widgets = useCanvasStore((s) => s.widgets);
-  const connectionId = useCanvasStore((s) => s.connectionId);
-  const schema = useCanvasStore((s) => s.schema);
 
-  // A slicer filters every widget built on its table. One it cannot reach - a cube, a script, SQL whose answer has no column of that
-  // name - says so itself, or the reader wonders why its numbers did not move (`slicer-filters.ts`).
-  const notFilteredBy = useMemo(() => (widget ? slicerPlanOf({ connectionId, schema, widgets }, widget).notFiltered : []), [connectionId, schema, widgets, widget]);
+  // A slicer filters every widget built on its table or on one that is linked with it. One it cannot reach - a cube, a script, SQL whose
+  // answer has no column of that name, a table with two links that are equally short - says so itself, or the reader wonders why its numbers
+  // did not move (`slicer-filters.ts`).
+  const picks = useSlicerPlan(widgetId), notFilteredBy = picks?.notFiltered ?? [];
+  const asksOfLinks = picks?.far.filter(({ toSettle }) => toSettle).map(({ field }) => field).join() ?? "";
+  useEffect(() => { if (asksOfLinks) void settlePicks(widgetId); }, [asksOfLinks, widgetId]);
 
   const isSelected = selectedWidgetId === widgetId;
   // Instant visual feedback: local state flipped on mousedown via flushSync so
