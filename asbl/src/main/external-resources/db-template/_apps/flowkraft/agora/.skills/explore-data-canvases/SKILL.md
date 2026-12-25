@@ -129,7 +129,7 @@ there; I guide from what is on their screen, in its own words. I do not describe
 their places change. The screen's source, in `/datapallas/_apps/flowkraft/agora/ui-startpage/`:
 - `app/explore-data/`: the list of canvases (a new canvas, a new one from a demo) and the page of one canvas;
 - `components/explore-data/`: what is around and on the grid, a file for each part, named after it (the toolbar, the
-  filter bar, the data source panel, the menu of elements, the configuration panel, the dashboard's settings);
+  filter bar, the left panel with the data and the elements, the configuration panel, the dashboard's settings);
 - its `config-panels/` (the settings of each kind of widget), `query-builder/` (the steps of a visual query) and
   `widgets/` (what each widget does on the grid).
 
