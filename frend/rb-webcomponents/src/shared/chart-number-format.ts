@@ -11,10 +11,10 @@
  *
  * Pure, so `npm test` asks it directly - see chart-number-format.test.ts.
  */
-import { formatOfColumn, inDashboard, numberIn, writeNumber, writeTick, type DashboardNumbers, type NumberFormat } from './number-format.ts';
+import { formatOfColumn, inDashboard, numberIn, writeNumber, type DashboardNumbers, type NumberFormat } from './number-format.ts';
 import { numberFormatOf, numbersSaid, setNumberFormat } from './number-settings.ts';
 import { stackPercentOn } from './stack-percent.ts';
-import { readableLabelWriter } from './chart-axes.ts';
+import { LONG_NUMBER, readableLabelWriter, tickWriter } from './chart-axes.ts';
 import { amountsOf, areShares, isSlices, shareOf, writeShare } from './chart-parts.ts';
 import { isTrendLine } from './chart-points.ts';
 
@@ -49,10 +49,13 @@ function seriesNumbers(config: any, asked: NumberFormat, dashboard: DashboardNum
     own = own.map((how, i) => (isShare(how) ? { ...guess(datasets[i], sharesOn(axes[i])), ...said } : how));
   }
   own = own.map((how, i) => inDashboard(how, nameOf(datasets[i]), valuesOf(datasets[i], isRow), dashboard));
+  // Bars that stand on each other reach as far as all of them together.
+  const largest = datasets.map((ds) => valuesOf(ds, isRow).reduce<number>((most, v) => Math.max(most, Math.abs(numberIn(v) ?? 0)), 0));
+  const isLong = (axis: string) => largest.reduce((sum, most, i) => sum + (axes[i] === axis ? most : 0), 0) >= LONG_NUMBER;
   return own.map((how, i) => {
     const agree = own.every((other, j) => axes[j] !== axes[i] || isTrendLine(datasets[j]) || (other.format === how.format && other.currency === how.currency));
-    // A plain number needs nothing of ours on its axis, unless it was asked for.
-    const isPlain = how.format === 'number' && !said.format && !how.compact;
+    // A plain number needs nothing of ours on its axis, unless it was asked for or is a long one.
+    const isPlain = how.format === 'number' && !said.format && !how.compact && !isLong(axes[i]);
     return { own: how, axis: axes[i], onAxis: agree && !isPlain && !isTrendLine(datasets[i]) ? how : undefined };
   });
 }
@@ -82,7 +85,7 @@ export function applyNumberFormat(config: any, asked: NumberFormat = {}, dashboa
     const scales = (options.scales = { ...(options.scales || {}) });
     const scale = (scales[axis] = { ...(scales[axis] || {}) });
     scale.ticks = { ...(scale.ticks || {}) };
-    scale.ticks.callback ??= (v: unknown) => writeTick(v, onAxis);
+    scale.ticks.callback ??= tickWriter(onAxis);
     if (isShare(onAxis) && scale.min === undefined && scale.suggestedMin === undefined) scale.beginAtZero ??= true;
   }
 

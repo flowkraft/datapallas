@@ -4,8 +4,9 @@
  *
  * Pure, so `npm test` asks it directly - see chart-points.test.ts.
  */
+import { tickWriter } from './chart-axes.ts';
 import { nameForReader } from './column-titles.ts';
-import { formatOfColumn, inDashboard, numberIn, writeNumber, writeTick, type DashboardNumbers, type NumberFormat } from './number-format.ts';
+import { formatOfColumn, inDashboard, numberIn, writeNumber, type DashboardNumbers, type NumberFormat } from './number-format.ts';
 import { numberFormatOf, numbersSaid } from './number-settings.ts';
 
 type Row = Record<string, unknown>;
@@ -106,7 +107,7 @@ export function asPoints(type: string, { data, options }: Dict, columns: PointCo
       // Two axes of numbers: each says which one it has.
       scales: {
         ...others,
-        x: { ...x, title: { ...titleOf(nameForReader(columns.x)), ...x.title }, ticks: { maxRotation: 0, autoSkipPadding: 12, ...(isPlain ? {} : { callback: (v: unknown) => writeTick(v, across) }), ...x.ticks } },
+        x: { ...x, title: { ...titleOf(nameForReader(columns.x)), ...x.title }, ticks: { maxRotation: 0, autoSkipPadding: 12, ...(isPlain ? {} : { callback: tickWriter(across!) }), ...x.ticks } },
         y: { ...y, title: { ...titleOf(titles.join(', ')), ...y.title } },
       },
     },

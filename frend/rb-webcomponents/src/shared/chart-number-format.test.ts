@@ -18,6 +18,7 @@ const says = (config: any, series: number, value: number, more: any = {}): strin
     parsed: config.options.indexAxis === 'y' ? { x: value, y: 0 } : { x: 0, y: value }, ...more,
   });
 const tick = (config: any, axis: string, value: number): string => config.options.scales[axis].ticks.callback(value);
+const ticks = (config: any, axis: string, ...values: number[]): string[] => values.map((v, i) => config.options.scales[axis].ticks.callback(v, i, values.map((value) => ({ value }))));
 
 describe('a chart whose settings say how', () => {
   test('its axis, its tooltip and its labels are written alike', () => {
@@ -63,6 +64,21 @@ describe('a chart that says nothing', () => {
     applyNumberFormat(config);
     assert.equal(tick(config, 'y', 300000), '300,000');
     assert.equal(says(config, 0, 800997.01), 'Amount: 800,997.01');
+  });
+
+  test('an axis that reaches a million is written short, and its tooltip is not', () => {
+    const config = chart('bar', [{ label: 'Revenue', field: 'revenue', data: [6_612_345.6, 1_200_000] }]);
+    applyNumberFormat(config, { currency: 'EUR' });
+    assert.deepEqual(ticks(config, 'y', 0, 500_000, 1_000_000, 1_500_000), ['€0', '€500K', '€1M', '€1.5M']);
+    assert.deepEqual(ticks(config, 'y', 0, 200_000, 400_000), ['€0', '€200,000', '€400,000']);
+    assert.deepEqual(ticks(config, 'y', 6_611_000, 6_612_000), ['€6,611,000', '€6,612,000'], 'never two alike');
+    assert.equal(says(config, 0, 6_612_345.6), 'Revenue: €6,612,345.60');
+    const out = chart('bar', [{ field: 'revenue', data: [6_612_345] }]);
+    applyNumberFormat(out, { compact: false });
+    assert.deepEqual(ticks(out, 'y', 0, 5_000_000), ['0', '5,000,000'], 'as the chart says');
+    const plain = chart('bar', [{ field: 'units', data: [700_000] }, { field: 'units', data: [600_000] }]);
+    applyNumberFormat(plain);
+    assert.deepEqual(ticks(plain, 'y', 0, 1_400_000), ['0', '1.4M'], 'stacked');
   });
 
   test('a number nobody named is a number, on Chart.js\' own axis', () => {

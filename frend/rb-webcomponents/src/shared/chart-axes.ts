@@ -12,10 +12,14 @@
  * yet Chart.js rounds its value axis up to 120. A stacked chart whose every stack totals 100 (to the
  * rounding of its values) ends its axis at 100, as the 100% stacked mode does (stack-percent.ts).
  *
+ * Large numbers. An axis that reaches a million writes its numbers short, €500K and €4M: €4,000,000 takes a third of a small
+ * chart, and the exact number is in the tooltip. An axis of smaller ones writes them out.
+ *
  * Pure, so `npm test` asks it directly - see chart-axes.test.ts.
  */
 
 import { writeDate } from './cell-format.ts';
+import { numberIn, writeTick, type NumberFormat } from './number-format.ts';
 import { stepOf } from './time-line.ts';
 
 /** No axis of categories to write: a pie names its slices in its legend, a radar on its own scale. */
@@ -32,6 +36,19 @@ export function dateLabelWriter(labels: unknown[] | undefined): ((label: unknown
   if (!Array.isArray(labels) || labels.length === 0 || !labels.every((label) => DATE_RX.test(String(label ?? '')))) return null;
   const step = stepOf(labels);
   return (label: unknown) => (DATE_RX.test(String(label ?? '')) ? writeDate(label, step) : String(label ?? ''));
+}
+
+/** From here on an axis is written short, unless its chart says whether it wants that. */
+export const LONG_NUMBER = 1_000_000;
+
+/** What Chart.js asks for each tick of an axis of numbers. Two ticks beside each other never read the same: 1,234,000 and 1,235,000 are written out. */
+export function tickWriter(how: NumberFormat): (value: unknown, index?: number, ticks?: { value: number }[]) => string {
+  const short = { ...how, compact: true };
+  return (value, _index, ticks = []) => {
+    const all = ticks.map((tick) => numberIn(tick?.value)).filter((n): n is number => n !== null);
+    const isLong = how.compact === undefined && all.some((n) => Math.abs(n) >= LONG_NUMBER);
+    return writeTick(value, isLong && new Set(all.map((n) => writeTick(n, short))).size === new Set(all).size ? short : how);
+  };
 }
 
 /** A value as the database keeps it: lower-case words joined by `_` (`paid_social`, `sales_rep`). */

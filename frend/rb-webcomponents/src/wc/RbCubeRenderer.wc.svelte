@@ -23,7 +23,8 @@
   // One formatter for every host: the table, the single value, the chart and the time labels all
   // show a number the way the cube declares it (W4.2), so two hosts cannot disagree about it.
   import { formatCell, measureFormatOf, dimensionText, totalColumnWidth, type CubeColumnFormat } from '../shared/cube-format';
-  import { inDashboard, writeNumber, writeTick, type DashboardNumbers } from '../shared/number-format';
+  import { tickWriter } from '../shared/chart-axes';
+  import { inDashboard, writeNumber, type DashboardNumbers } from '../shared/number-format';
   import { followDashboard, type DashboardValues } from '../shared/dashboard-values';
   import { COLUMN_FLOOR_PX } from '../shared/column-widths';
   import { cubeShowMeSteps, fieldOf } from '../shared/cube-tour';
@@ -2464,7 +2465,7 @@
     scales: {
       y: {
         ticks: {
-          callback: (value: any) => writeTick(value, columnFormat(askedMeasures[0] ?? '', numbers)),
+          callback: tickWriter(columnFormat(askedMeasures[0] ?? '', numbers)),
         },
       },
     },
