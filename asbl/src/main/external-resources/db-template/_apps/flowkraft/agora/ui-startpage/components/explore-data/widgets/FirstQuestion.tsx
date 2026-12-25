@@ -35,7 +35,7 @@ export function FirstQuestion({ widget, facts }: { widget: Widget; facts: Widget
   const draws = DRAWS[widget.type];
   return (
     <WidgetSuggestion
-      title={`${query.table === ANSWER_TABLE ? "The answer of your SQL" : query.table} is not summarized yet`} button={draws ? "Summarize it for me" : "Count the rows"}
+      title={`${query.table === ANSWER_TABLE ? "The SQL query result" : query.table} is not summarized yet`} button={draws ? "Summarize it for me" : "Count the rows"}
       buttonId={`btnAutoSummarize-${widget.id}`} inTile={isTile(widget.type)} onAccept={askFirst}
     >
       {`${draws ?? COUNTS} Take a first one, or make your own in the Data tab.`}

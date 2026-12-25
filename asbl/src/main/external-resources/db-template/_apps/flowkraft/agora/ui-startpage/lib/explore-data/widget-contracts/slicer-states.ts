@@ -124,7 +124,7 @@ export const SLICER_STATES: WidgetState[] = [
     widgetSays: ["Region"],
     visible: [TITLE, SEVERAL, START],
     moreOptions: MORE,
-    leftOut: [{ what: "Column", why: "The SQL answers one column, and there is nothing to choose." }, ...LEFT_OUT],
+    leftOut: [{ what: "Column", why: "The SQL returns one column, and there is nothing to choose." }, ...LEFT_OUT],
     traps: [NO_QUESTION],
   },
 ];

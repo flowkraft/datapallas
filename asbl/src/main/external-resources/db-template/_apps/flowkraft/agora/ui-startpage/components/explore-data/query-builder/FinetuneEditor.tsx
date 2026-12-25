@@ -22,7 +22,7 @@ const EDITORS: Record<Language, { container: string; ai: string; run: string; ru
   },
   script: {
     container: "scriptEditorContainer", ai: "btnAiHelpScript", run: "btnRunScript", runLabel: "Run Script",
-    hint: "Groovy, for what one query cannot do: several of them put together, or your own calculation. The last line is the answer.",
+    hint: "Groovy, for what one query cannot do: several of them put together, or your own calculation. The last line is the result.",
     // Groovy reads like Java, and CodeMirror has no grammar of its own for it.
     load: () => import("@codemirror/lang-java").then((m) => () => m.java()),
   },

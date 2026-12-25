@@ -427,7 +427,7 @@ export function SchemaBrowser({
         {/* The last of the list, and always in sight: under a short one, and at the lower edge of the panel while a long one goes by behind it. */}
         {!isPicker && activeConnectionId && (
           <div className={`sticky bottom-0 z-10 -mx-3 bg-(--left-panel) px-3 pb-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-3 before:bg-linear-to-t before:from-(--left-panel) before:to-transparent ${loadingSchema ? "mt-auto" : ""}`}>
-            <button id="btnAddFromQuery" type="button" onClick={addWidgetFromQuery} title="A new widget that shows what your query answers"
+            <button id="btnAddFromQuery" type="button" onClick={addWidgetFromQuery} title="A new widget that shows the result of your query"
               className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-xs text-base-content/70 transition-colors hover:bg-base-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary/60">
               {/* Heroicon: code-bracket */}
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true" className="h-3.5 w-3.5 shrink-0"><path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5" /></svg>

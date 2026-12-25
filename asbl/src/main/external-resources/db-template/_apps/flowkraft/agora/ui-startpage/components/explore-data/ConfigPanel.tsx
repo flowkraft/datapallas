@@ -97,7 +97,7 @@ export function ConfigPanel() {
   const noColumns = isAsking ? "How it looks can be set once its data is there."
     : !isWritten ? (isCube ? "Pick fields of the cube in the Data tab first." : "Pick a table in the Data tab first.")
       : !hasText ? "Write the query in the Data tab first."
-        : hasNoRows ? "The query answered no rows, so its columns are not known."
+        : hasNoRows ? "The query returned no rows, so its columns are not known."
           : isWrong ? "The query does not work yet. The Data tab says why."
             : "The columns are known once the query has run.";
   const runTheQuery = () => {

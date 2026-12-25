@@ -68,7 +68,7 @@ const SLOW = 5000;
 const askFor = ({ dataSource, type }: Widget, hasFailed: boolean): string => {
   if (!dataSource || dataSource.mode === "visual") return type === "slicer" ? "Pick a table and a column in the panel on the right." : "Pick what to show in the panel on the right.";
   const what = dataSource.mode === "sql" ? "SQL" : "script";
-  if (!dataSource.draft?.text.trim()) return `Write your ${what} in the panel on the right. What it answers is shown here.`;
+  if (!dataSource.draft?.text.trim()) return `Write your ${what} in the panel on the right. The result is shown here.`;
   return hasFailed ? `Your ${what} does not work yet. The panel on the right says why.` : `Your ${what} has not run yet. Run it in the panel on the right.`;
 };
 

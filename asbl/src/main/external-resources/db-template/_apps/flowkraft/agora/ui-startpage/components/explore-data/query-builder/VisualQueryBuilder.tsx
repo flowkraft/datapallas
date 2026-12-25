@@ -31,7 +31,7 @@ import { SortStep } from "./SortStep";
 import { LINK } from "./step-parts";
 import { SummarizeStep } from "./SummarizeStep";
 
-const OWN: Record<"sql" | "script", string> = { sql: "The answer of your SQL", script: "Your script" };
+const OWN: Record<"sql" | "script", string> = { sql: "SQL query result", script: "Script result" };
 
 /** The question of a widget by clicks, also when it was asked by SQL: then these are the clicks that say the same. */
 export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; schema: SchemaInfo }) {
@@ -159,7 +159,7 @@ function Note({ widgetId, side, dataSource, trial, cubes }: { widgetId: string; 
   const back = name && <button id="btnBackToClicks" type="button" className={LINK} onClick={() => askAsBefore(widgetId)}>Back to {name}</button>;
   if (side.kind === "script") return <Line action={back}>Data comes from a custom script.</Line>;
   if (side.kind === "unread") return <Line action={back}>Your SQL does more than clicks can say: {side.why}.</Line>;
-  if (side.kind === "answer") return <Line action={back}>Your SQL does more than clicks can say: {side.why}. What it answers can be filtered, grouped and sorted here.</Line>;
+  if (side.kind === "answer") return <Line action={back}>Your SQL does more than clicks can say: {side.why}. The result can be filtered, grouped and sorted here.</Line>;
   if (side.kind === "question" && side.notes.length > 0) return <Line>This is what your SQL asks. A change here writes it anew: {side.notes.join("; ")}.</Line>;
   return null;
 }

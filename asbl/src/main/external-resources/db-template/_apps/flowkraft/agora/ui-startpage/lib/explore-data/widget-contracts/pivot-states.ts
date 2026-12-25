@@ -63,7 +63,7 @@ export const PIVOT_STATES: WidgetState[] = [
     moreOptions: [ROW_ORDER, COL_ORDER, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
     leftOut: LEFT_OUT,
     traps: [
-      { what: "Summarize by", why: "Each cell is one number of the answer: there is nothing left to summarize.", control: "selectPivotAggregation" },
+      { what: "Summarize by", why: "Each cell is one number of the result: there is nothing left to summarize.", control: "selectPivotAggregation" },
       { what: "The names of the database", why: "A reader of the dashboard should not meet a name with a \"_\" in it.", widgetNeverSays: "total_amount_sum" },
     ],
   },
@@ -126,7 +126,7 @@ export const PIVOT_STATES: WidgetState[] = [
     visible: [...FIELDS, TITLE, HEAT, ROW_TOTALS, COL_TOTALS],
     moreOptions: [SUBTOTALS, ROW_ORDER, COL_ORDER, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
     leftOut: [{ what: "Subtotals of the columns", why: "Two names across are wide enough without a sum after each group. They are better read down the rows." }, ...LEFT_OUT],
-    traps: [{ what: "Summarize by", why: "Each cell is one number of the answer.", control: "selectPivotAggregation" }],
+    traps: [{ what: "Summarize by", why: "Each cell is one number of the result.", control: "selectPivotAggregation" }],
   },
   {
     id: "pivot-heat-map",
