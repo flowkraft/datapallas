@@ -1,18 +1,18 @@
 chart('chart_dd19-chart-space-used-by-warehouse') {
   type 'bar'
-  options {
-    scales {
-      y {
-        suggestedMax 100
-      }
-    }
-  }
   data {
-    labelField 'warehouse'
     datasets {
       dataset {
         field 'capacity_pct'
         label '% of capacity'
+      }
+    }
+    labelField 'warehouse'
+  }
+  options {
+    scales {
+      y {
+        max 100
       }
     }
   }
@@ -21,14 +21,14 @@ chart('chart_dd19-chart-space-used-by-warehouse') {
 
 chart('chart_dd19-chart-slow-movers-by-value') {
   type 'row'
-  currency 'EUR'
   data {
-    labelField 'product'
     datasets {
       dataset {
         field 'stuck_value'
         label 'Value stuck'
       }
     }
+    labelField 'product'
   }
+  currency 'EUR'
 }

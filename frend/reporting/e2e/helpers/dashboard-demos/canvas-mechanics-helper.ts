@@ -84,8 +84,9 @@ export async function deleteCanvasViaUI(
 ): Promise<void> {
   await page.goto(CANVAS_LIST_URL);
   await page.waitForLoadState('networkidle');
-  // The delete button is opacity-0 until hover; force bypasses the visibility check
-  await page.locator(`[id="btnDeleteCanvas-${canvasId}"]`).click({ force: true });
+  // The buttons of a card come into sight with the mouse on it.
+  await page.locator(`[id="canvasCard-${canvasId}"]`).hover();
+  await page.locator(`[id="btnDeleteCanvas-${canvasId}"]`).click();
   await page.locator('#btnConfirmDeleteCanvas').waitFor({ state: 'visible', timeout: 5_000 });
   if (options.keepPublished) {
     await page.locator('#chkKeepPublished').waitFor({ state: 'visible', timeout: 5_000 });

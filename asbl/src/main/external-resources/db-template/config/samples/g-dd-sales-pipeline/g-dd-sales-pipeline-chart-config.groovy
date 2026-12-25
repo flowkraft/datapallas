@@ -1,13 +1,12 @@
 chart('chart_dd07-chart-deals-by-stage') {
   type 'funnel'
   data {
-    labelField 'stage'
     datasets {
       dataset {
-        field 'deals'
-        label 'Deals'
+        field 'count'
       }
     }
+    labelField 'stage'
   }
 }
 
@@ -15,12 +14,12 @@ chart('chart_dd07-chart-deals-by-stage') {
 chart('chart_dd07-chart-win-rate-by-lead-source') {
   type 'bar'
   data {
-    labelField 'lead_source'
     datasets {
       dataset {
-        field 'win_rate_pct'
+        field 'won_avg'
         label 'Win rate %'
       }
     }
+    labelField 'lead_source'
   }
 }

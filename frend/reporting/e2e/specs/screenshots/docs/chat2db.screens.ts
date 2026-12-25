@@ -65,14 +65,7 @@ import {
   captureDocsScreenshotWithHighlights,
   hideToastsForScreenshots,
 } from '../../../utils/docs-screenshot-helper';
-import {
-  createFreshCanvas,
-  addUIElement,
-  openCubeFolders,
-  arrangeWidgets,
-  runSqlQuery,
-  type WidgetType,
-} from '../../../helpers/explore-data-test-helper';
+import { createFreshCanvas, addUIElement, openCubeFolders, arrangeWidgets, runSqlQuery, type WidgetType } from '../../../helpers/explore-data-test-helper';
 // Shared Agora / chat machinery (also used by chat2agents.screens.ts). The
 // divergent captureQAPair (justQAPair full-app branch), connectChat2db (pickerShot)
 // and askAthena stay LOCAL below.

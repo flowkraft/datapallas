@@ -1,10 +1,10 @@
 {
-  "value_customer_id_count_customers" : {
-    "field" : "customer_id_count",
+  "value_count_customers" : {
+    "field" : "count",
     "format" : "number"
   },
-  "value_new_customers_days" : {
-    "field" : "new_customers",
+  "value_count_days" : {
+    "field" : "count",
     "format" : "number"
   },
   "value_repeat_buyer_pct_buyers" : {

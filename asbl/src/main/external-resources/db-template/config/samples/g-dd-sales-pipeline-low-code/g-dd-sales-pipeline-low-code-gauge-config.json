@@ -3,6 +3,7 @@
     "field" : "quota_attainment",
     "format" : "percent",
     "label" : "Quota attainment this quarter",
+    "min" : 0,
     "max" : 1.5,
     "bands" : [ {
       "to" : 1

@@ -1,10 +1,10 @@
-tabulator('tabulator_orders_orders') {
+tabulator('tabulator_dd20-table-late-orders') {
   options {
     layout 'fitColumns'
     autoColumns true
     pagination true
     paginationSize 10
-    theme 'modern'
+    paginationCounter 'rows'
     autoColumnsDefinitions([
       [
         field: 'order_id',
@@ -17,10 +17,6 @@ tabulator('tabulator_orders_orders') {
       [
         field: 'delivered_date',
         title: 'Delivered'
-      ],
-      [
-        field: 'days_late',
-        title: 'Days late'
       ]
     ])
   }

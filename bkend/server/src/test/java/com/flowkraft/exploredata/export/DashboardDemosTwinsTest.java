@@ -7,6 +7,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.sql.Connection;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,6 +23,8 @@ import com.flowkraft.exploredata.export.DashboardDemos.Twin;
 
 /**
  * A "(low-code)" twin is the same dashboard as its original, built with less code.
+ *
+ * <p>A tile that asks the same question as its original's is not run twice.
  *
  * <p>Each twin is listed in {@code config/samples/dashboard-demos-low-code.json} and ships its own
  * canvas, built by its recipe in {@code canvas-dashboard-demos-low-code.spec.ts}. Here the two
@@ -114,7 +118,7 @@ class DashboardDemosTwinsTest {
 				List<Map<String, Object>> widgets = original.widgets();
 				for (int i = 0; i < widgets.size(); i++) {
 					List<Map<String, Object>> want = theirs.get(DashboardDemos.componentIdOf(widgets.get(i)));
-					if (want == null)
+					if (want == null || widgets.get(i).get("dataSource").equals(twin.twin().widgets().get(i).get("dataSource")))
 						continue;
 					List<Map<String, Object>> got = ours.get(DashboardDemos.componentIdOf(twin.twin().widgets().get(i)));
 					tiles++;
@@ -170,6 +174,7 @@ class DashboardDemosTwinsTest {
 	/**
 	 * Two cells: a number the same at the precision a tile shows it (a cent, or a hundredth of a
 	 * percent for a fraction under 1, which a tile shows as a percent), anything else as its text.
+	 * A week grouped by clicks is named by its number ("2026-W27"), a cube names it by its Monday.
 	 */
 	static boolean same(Object a, Object b) {
 		if (a == null || b == null)
@@ -177,7 +182,11 @@ class DashboardDemosTwinsTest {
 		if (a instanceof Number x && b instanceof Number y)
 			return Math.abs(x.doubleValue() - y.doubleValue())
 					<= (Math.abs(x.doubleValue()) < 1 ? HUNDREDTH_OF_A_PERCENT : CENT);
-		return String.valueOf(a).equals(String.valueOf(b));
+		String x = String.valueOf(a);
+		String y = String.valueOf(b);
+		if (x.matches("\\d{4}-W\\d{2}") && y.matches("\\d{4}-\\d{2}-\\d{2}"))
+			return LocalDate.parse(y).format(DateTimeFormatter.ISO_WEEK_DATE).equals(x + "-1");
+		return x.equals(y);
 	}
 
 	private static List<String> namesOf(List<Map<String, Object>> rows) {
@@ -202,5 +211,9 @@ class DashboardDemosTwinsTest {
 		assertEquals(null, difference(share, List.of(Map.of("OnTimePct", 0.93334))));
 		assertEquals("row 1, column 1: the original has 0.9333, the twin 0.9334",
 				difference(share, List.of(Map.of("OnTimePct", 0.9334))));
+		List<Map<String, Object>> week = List.of(Map.of("delivered_ts", "2026-W27"));
+		assertEquals(null, difference(week, List.of(Map.of("DeliveredAt", LocalDate.of(2026, 6, 29)))));
+		assertEquals("row 1, column 1: the original has 2026-W27, the twin 2026-07-06",
+				difference(week, List.of(Map.of("DeliveredAt", LocalDate.of(2026, 7, 6)))));
 	}
 }

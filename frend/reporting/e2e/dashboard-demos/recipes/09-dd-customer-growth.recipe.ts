@@ -1,6 +1,4 @@
-// Dashboard Demo 09, Customer Base & Growth: what a person does in the Canvas to rebuild it (section 9.3).
-// Generated from the shipped canvas and DSL files of g-dd-customer-growth, then reviewed; the data is the recipe,
-// recipe-runner.ts is what knows the controls.
+// Dashboard Demo 09, Customer Base & Growth, as a person builds it in the Canvas (`recipe.ts`).
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 
 export const recipe: Recipe = {
@@ -10,47 +8,25 @@ export const recipe: Recipe = {
   steps: [
     {
       kind: 'filters',
-      via: 'dsl',
-      params: [],
-      dsl: `reportParameters {
-  parameter('segment') {
-    type 'string'
-    label 'Segment'
-    required false
-    control 'radio'
-    choices 'SELECT \\'\\' AS value, \\'-- All segments --\\' AS label UNION ALL SELECT DISTINCT segment AS value, segment AS label FROM dash_demo.customers ORDER BY label'
-  }
-  parameter('acquisitionChannel') {
-    type 'string'
-    label 'Acquisition channel'
-    required false
-    control 'multiselect'
-    choices 'SELECT DISTINCT acquisition_channel AS value, acquisition_channel AS label FROM dash_demo.customers ORDER BY label'
-  }
-}
-`,
-      shot: {
-        title: 'The dashboard\'s filters',
-        caption: 'Open **Filters**, switch to the code view and paste the filters (Segment, Acquisition channel).',
-      },
+      filters: [
+        { label: 'Segment', column: 'dash_demo.customers.segment', pick: 'buttons' },
+        { label: 'Acquisition channel', id: 'acquisitionChannel', column: 'dash_demo.customers.acquisition_channel', pick: 'several' },
+      ],
     },
+
+    // The words that go with it.
     {
       kind: 'addElement',
       element: 'text',
       key: 'w-dd09-text-title',
-      grid: { x: 0, y: 0, w: 12, h: 1 },
       text: `## Customer Base & Growth
 
 Referral signups more than doubled after the loyalty programme of March 2025, from about 13 a month to about 29.`,
-      shot: { title: 'Add a text', caption: 'From **Elements**, add a text and write its words.' },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd09-kpi-customers',
-      table: 'dash_demo.customers',
-      grid: { x: 0, y: 1, w: 3, h: 3 },
-      shot: { title: 'Pick the customers table', caption: 'In the schema browser, pick **customers**.' },
-    },
+    { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
+
+    // Customers
+    { kind: 'pickTable', key: 'w-dd09-kpi-customers', table: 'dash_demo.customers' },
     {
       kind: 'visualQuery',
       query: {
@@ -58,79 +34,31 @@ Referral signups more than doubled after the loyalty programme of March 2025, fr
           { column: 'segment', operator: 'equals', value: '${segment}' },
           { column: 'acquisition_channel', operator: 'in', value: '${acquisitionChannel}' },
         ],
-        summarize: [{ aggregation: 'COUNT', field: 'customer_id' }],
-      },
-      shot: {
-        title: 'Build the query for customers',
-        caption: 'Fill the Visual tab: **Summarize → Count of customer_id**, then run it.',
+        summarize: [{ aggregation: 'COUNT', field: '*' }],
       },
     },
+    { kind: 'look', at: 'finetune', sees: ['COUNT(*)', 'WHERE "segment"'] },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Customers' } },
+    { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 3 } },
+
+    // New in the last 30 days
+    { kind: 'pickTable', key: 'w-dd09-kpi-new-in-30-days', table: 'dash_demo.customers' },
     {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: { title: 'Show customers as value', caption: 'Under **Visualize as**, choose **value**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'customer_id_count', widgetTitle: 'Customers', format: 'number' },
-      shot: {
-        title: 'Set up customers',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
+      kind: 'visualQuery',
+      query: {
+        filters: [
+          { column: 'segment', operator: 'equals', value: '${segment}' },
+          { column: 'acquisition_channel', operator: 'in', value: '${acquisitionChannel}' },
+          { column: 'signup_date', operator: 'last_n_days', value: '30' },
+        ],
+        summarize: [{ aggregation: 'COUNT', field: '*' }],
       },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd09-kpi-new-in-30-days',
-      table: 'dash_demo.customers',
-      grid: { x: 3, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Start a widget on customers',
-        caption: 'In the schema browser, pick **customers**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      kind: 'sql',
-      sql: `SELECT count(*) AS new_customers
-FROM dash_demo.customers c
-WHERE true
-  AND c.segment = \${segment}
-  AND c.acquisition_channel IN (\${acquisitionChannel})
-  AND c.signup_date > (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY
-  AND c.signup_date <= (SELECT a.as_of FROM dash_demo.as_of a)`,
-      shot: {
-        title: 'The query for new in 30 days',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show new in 30 days as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: {
-        field: 'new_customers',
-        widgetTitle: 'New in the last 30 days',
-        format: 'number',
-      },
-      shot: {
-        title: 'Set up new in 30 days',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd09-trend-new-customers-per-month',
-      table: 'dash_demo.customers',
-      grid: { x: 6, y: 1, w: 3, h: 3 },
-      shot: { title: 'Pick the customers table', caption: 'In the schema browser, pick **customers**.' },
-    },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'New in the last 30 days' } },
+    { kind: 'place', grid: { x: 3, y: 1, w: 3, h: 3 } },
+
+    // New customers per month
+    { kind: 'pickTable', key: 'w-dd09-trend-new-customers-per-month', table: 'dash_demo.customers' },
     {
       kind: 'visualQuery',
       query: {
@@ -138,48 +66,16 @@ WHERE true
           { column: 'segment', operator: 'equals', value: '${segment}' },
           { column: 'acquisition_channel', operator: 'in', value: '${acquisitionChannel}' },
         ],
-        summarize: [{ aggregation: 'COUNT', field: 'customer_id' }],
-        groupBy: ['signup_date'],
-        buckets: { signup_date: 'month' },
-        sort: [{ column: 'signup_date', direction: 'ASC' }],
-      },
-      shot: {
-        title: 'Build the query for new customers per month',
-        caption: 'Fill the Visual tab: **Summarize → Count of customer_id**, then run it.',
+        summarize: [{ aggregation: 'COUNT', field: '*' }],
+        groupBy: [{ column: 'signup_date', by: 'month' }],
       },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'trend',
-      shot: {
-        title: 'Show new customers per month as trend',
-        caption: 'Under **Visualize as**, choose **trend**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'trend',
-      config: {
-        dateField: 'signup_date',
-        field: 'customer_id_count',
-        format: 'number',
-        widgetTitle: 'New customers per month',
-      },
-      shot: {
-        title: 'Set up new customers per month',
-        caption: 'On the **Display** tab, set the trend\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd09-kpi-repeat-buyers',
-      table: 'dash_demo.orders',
-      grid: { x: 9, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'visualizeAs', widget: 'trend' },
+    { kind: 'displayConfig', widget: 'trend', config: { title: 'New customers per month' } },
+    { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 3 } },
+
+    // Repeat buyers (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd09-kpi-repeat-buyers' },
     {
       kind: 'sql',
       sql: `SELECT round(1.0 * count(CASE WHEN b.orders > 1 THEN 1 END) / count(*), 4) AS repeat_buyer_pct
@@ -191,104 +87,36 @@ FROM (SELECT (SELECT count(*) FROM dash_demo.orders o
         AND c.segment = \${segment}
         AND c.acquisition_channel IN (\${acquisitionChannel})
      ) b`,
-      shot: {
-        title: 'The query for repeat buyers',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads from a query inside it'] },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Repeat buyers' } },
+    { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 3 } },
+
+    // New customers per month by channel
+    { kind: 'pickTable', key: 'w-dd09-chart-new-customers-per-month-by-channel', table: 'dash_demo.customers' },
     {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show repeat buyers as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'repeat_buyer_pct', widgetTitle: 'Repeat buyers', format: 'percent' },
-      shot: {
-        title: 'Set up repeat buyers',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd09-chart-new-customers-per-month-by-channel',
-      table: 'dash_demo.customers',
-      grid: { x: 0, y: 4, w: 8, h: 4 },
-      shot: {
-        title: 'Start a widget on customers',
-        caption: 'In the schema browser, pick **customers**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      kind: 'sql',
-      sql: `SELECT strftime(date_trunc('month', c.signup_date), '%Y-%m') AS month,
-       CASE WHEN c.acquisition_channel IN ('partner', 'email') THEN 'Other'
-            ELSE c.acquisition_channel END AS channel,
-       count(*) AS new_customers
-FROM dash_demo.customers c
-WHERE true
-  AND c.segment = \${segment}
-  AND c.acquisition_channel IN (\${acquisitionChannel})
-  AND c.signup_date >= DATE '2024-01-01'
-GROUP BY 1, 2
-ORDER BY 1, 2`,
-      shot: {
-        title: 'The query for new customers per month by channel',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show new customers per month by channel as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'chart',
-      config: {
-        widgetTitle: 'New customers per month by channel',
-        dslConfig: {
-          type: 'line',
-          data: {
-            labelField: 'month',
-            seriesField: 'channel',
-            datasets: [{ field: 'new_customers', label: 'New customers' }],
+      kind: 'visualQuery',
+      query: {
+        computed: [
+          {
+            name: 'channel',
+            formula: 'IF(acquisition_channel = \'partner\' OR acquisition_channel = \'email\', \'Other\', acquisition_channel)',
           },
-        },
-      },
-      dsl: `chart {
-  type 'line'
-  data {
-    labelField 'month'
-    seriesField 'channel'
-    datasets {
-      dataset {
-        field 'new_customers'
-        label 'New customers'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up new customers per month by channel',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
+        ],
+        filters: [
+          { column: 'segment', operator: 'equals', value: '${segment}' },
+          { column: 'acquisition_channel', operator: 'in', value: '${acquisitionChannel}' },
+          { column: 'signup_date', operator: 'greater_or_equal', value: '2024-01-01' },
+        ],
+        summarize: [{ aggregation: 'COUNT', field: '*' }],
+        groupBy: [{ column: 'signup_date', by: 'month' }, 'channel'],
       },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd09-chart-segment-mix',
-      table: 'dash_demo.customers',
-      grid: { x: 8, y: 4, w: 4, h: 4 },
-      shot: { title: 'Pick the customers table', caption: 'In the schema browser, pick **customers**.' },
-    },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'New customers per month by channel' } },
+    { kind: 'place', grid: { x: 0, y: 4, w: 8, h: 4 } },
+
+    // Segment mix
+    { kind: 'pickTable', key: 'w-dd09-chart-segment-mix', table: 'dash_demo.customers' },
     {
       kind: 'visualQuery',
       query: {
@@ -296,55 +124,16 @@ ORDER BY 1, 2`,
           { column: 'segment', operator: 'equals', value: '${segment}' },
           { column: 'acquisition_channel', operator: 'in', value: '${acquisitionChannel}' },
         ],
-        summarize: [{ aggregation: 'COUNT', field: 'customer_id' }],
+        summarize: [{ aggregation: 'COUNT', field: '*' }],
         groupBy: ['segment'],
-        sort: [{ column: 'customer_id_count', direction: 'DESC' }],
-      },
-      shot: {
-        title: 'Build the query for segment mix',
-        caption: 'Fill the Visual tab: **Summarize → Count of customer_id**, then run it.',
+        sort: [{ column: 'count', direction: 'DESC' }],
       },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: { title: 'Show segment mix as chart', caption: 'Under **Visualize as**, choose **chart**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'chart',
-      config: {
-        widgetTitle: 'Segment mix',
-        dslConfig: {
-          type: 'doughnut',
-          data: { labelField: 'segment', datasets: [{ field: 'customer_id_count', label: 'Customers' }] },
-        },
-      },
-      dsl: `chart {
-  type 'doughnut'
-  data {
-    labelField 'segment'
-    datasets {
-      dataset {
-        field 'customer_id_count'
-        label 'Customers'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up segment mix',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd09-map-customers-by-country',
-      table: 'dash_demo.customers',
-      grid: { x: 0, y: 8, w: 6, h: 5 },
-      shot: { title: 'Pick the customers table', caption: 'In the schema browser, pick **customers**.' },
-    },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Segment mix', type: 'doughnut' } },
+    { kind: 'place', grid: { x: 8, y: 4, w: 4, h: 4 } },
+
+    // Customers by country
+    { kind: 'pickTable', key: 'w-dd09-map-customers-by-country', table: 'dash_demo.customers' },
     {
       kind: 'visualQuery',
       query: {
@@ -352,49 +141,16 @@ ORDER BY 1, 2`,
           { column: 'segment', operator: 'equals', value: '${segment}' },
           { column: 'acquisition_channel', operator: 'in', value: '${acquisitionChannel}' },
         ],
-        summarize: [{ aggregation: 'COUNT', field: 'customer_id' }],
+        summarize: [{ aggregation: 'COUNT', field: '*' }],
         groupBy: ['country_code'],
-        sort: [{ column: 'customer_id_count', direction: 'DESC' }],
-      },
-      shot: {
-        title: 'Build the query for customers by country',
-        caption: 'Fill the Visual tab: **Summarize → Count of customer_id**, then run it.',
+        sort: [{ column: 'count', direction: 'DESC' }],
       },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'map',
-      shot: {
-        title: 'Show customers by country as map',
-        caption: 'Under **Visualize as**, choose **map**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'map',
-      config: {
-        widgetTitle: 'Customers by country',
-        mapType: 'region',
-        region: 'world_countries',
-        regionField: 'country_code',
-        field: 'customer_id_count',
-        format: 'number',
-      },
-      shot: {
-        title: 'Set up customers by country',
-        caption: 'On the **Display** tab, set the map\'s fields, label and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd09-chart-customers-by-lifetime-orders',
-      table: 'dash_demo.orders',
-      grid: { x: 6, y: 8, w: 6, h: 5 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'map', config: { title: 'Customers by country' } },
+    { kind: 'place', grid: { x: 0, y: 8, w: 6, h: 5 } },
+
+    // Customers by lifetime orders (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd09-chart-customers-by-lifetime-orders' },
     {
       kind: 'sql',
       sql: `SELECT b.bucket AS lifetime_orders,
@@ -422,57 +178,12 @@ FROM (SELECT CASE WHEN n.orders = 0 THEN 'none'
      ) b
 GROUP BY 1, b.sort_key
 ORDER BY b.sort_key`,
-      shot: {
-        title: 'The query for customers by lifetime orders',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show customers by lifetime orders as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'chart',
-      config: {
-        widgetTitle: 'Customers by lifetime orders',
-        dslConfig: {
-          type: 'bar',
-          data: { labelField: 'lifetime_orders', datasets: [{ field: 'customers', label: 'Customers' }] },
-        },
-      },
-      dsl: `chart {
-  type 'bar'
-  data {
-    labelField 'lifetime_orders'
-    datasets {
-      dataset {
-        field 'customers'
-        label 'Customers'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up customers by lifetime orders',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd09-table-newest-customers',
-      table: 'dash_demo.orders',
-      grid: { x: 0, y: 13, w: 12, h: 4 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Customers by lifetime orders', type: 'bar' } },
+    { kind: 'place', grid: { x: 6, y: 8, w: 6, h: 5 } },
+
+    // Newest customers (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd09-table-newest-customers' },
     {
       kind: 'sql',
       sql: `SELECT c.name AS customer,
@@ -492,62 +203,11 @@ WHERE true
   AND c.acquisition_channel IN (\${acquisitionChannel})
 ORDER BY c.signup_date DESC
 LIMIT 200`,
-      shot: {
-        title: 'The query for newest customers',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'tabulator',
-      shot: {
-        title: 'Show newest customers as tabulator',
-        caption: 'Under **Visualize as**, choose **tabulator**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'tabulator',
-      config: {
-        widgetTitle: 'Newest customers',
-        dslConfig: {
-          options: {
-            layout: 'fitColumns',
-            autoColumns: true,
-            pagination: true,
-            paginationSize: 10,
-            theme: 'modern',
-          },
-        },
-      },
-      shot: {
-        title: 'Set up newest customers',
-        caption: 'On the **Display** tab, set the table\'s layout, page size and columns.',
-      },
-    },
-    {
-      kind: 'layout',
-      grids: [
-        { x: 0, y: 0, w: 12, h: 1 },
-        { x: 0, y: 1, w: 3, h: 3 },
-        { x: 3, y: 1, w: 3, h: 3 },
-        { x: 6, y: 1, w: 3, h: 3 },
-        { x: 9, y: 1, w: 3, h: 3 },
-        { x: 0, y: 4, w: 8, h: 4 },
-        { x: 8, y: 4, w: 4, h: 4 },
-        { x: 0, y: 8, w: 6, h: 5 },
-        { x: 6, y: 8, w: 6, h: 5 },
-        { x: 0, y: 13, w: 12, h: 4 },
-      ],
-      shot: { title: 'Arrange the dashboard', caption: 'Drag and resize each tile to its place.' },
-    },
-    {
-      kind: 'publish',
-      shot: {
-        title: 'Publish',
-        caption: 'Press **Publish** and confirm. The dashboard has its own page.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'tabulator', config: { title: 'Newest customers', pageSize: 10 } },
+    { kind: 'place', grid: { x: 0, y: 13, w: 12, h: 4 } },
+
+    { kind: 'publish' },
   ],
 };
 

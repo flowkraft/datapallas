@@ -30,14 +30,13 @@ ORDER BY m.month
 ''')
 }
 
-// ─── Widget: value_active_subscribers_subscribers (type=value, dataSource=sql) ───
-component('value_active_subscribers_subscribers') {
+// ─── Widget: value_count_subscribers (type=value, dataSource=visual) ───
+component('value_count_subscribers') {
     ctx.reportData = query('''
-SELECT count(*) AS active_subscribers
-FROM dash_demo.subscriptions s
-WHERE true
-  AND s.plan IN (:plan)
-  AND s.cancel_date IS NULL
+SELECT COUNT(*) AS "count"
+FROM "dash_demo"."subscriptions"
+WHERE "plan" IN (:plan)
+  AND "cancel_date" IS NULL
 ''')
 }
 
@@ -81,13 +80,25 @@ ORDER BY CASE movement
 // ─── Widget: chart_dd15-chart-churn-reasons (type=chart, dataSource=visual) ───
 component('chart_dd15-chart-churn-reasons') {
     ctx.reportData = query('''
-SELECT "cancel_reason", COUNT("subscription_id") AS "subscription_id_count"
+SELECT "cancel_reason", COUNT(*) AS "count"
 FROM "dash_demo"."subscriptions"
 WHERE "status" = 'cancelled'
   AND "plan" IN (:plan)
 GROUP BY "cancel_reason"
-ORDER BY COUNT("subscription_id") DESC
+ORDER BY COUNT(*) DESC
 LIMIT 10000
+''')
+}
+
+// ─── Widget: chart_dd15-chart-churn-reasons__rows (type=chart, dataSource=sql) ───
+component('chart_dd15-chart-churn-reasons__rows') {
+    ctx.reportData = query('''
+SELECT *
+FROM "dash_demo"."subscriptions"
+WHERE "status" = 'cancelled'
+  AND "plan" IN (:plan)
+  AND "cancel_reason" = :__drill_cancel_reason
+LIMIT 500
 ''')
 }
 

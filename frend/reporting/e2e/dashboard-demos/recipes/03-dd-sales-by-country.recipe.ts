@@ -1,6 +1,4 @@
-// Dashboard Demo 03, Sales by Country: what a person does in the Canvas to rebuild it (section 9.3).
-// Generated from the shipped canvas and DSL files of g-dd-sales-by-country, then reviewed; the data is the recipe,
-// recipe-runner.ts is what knows the controls.
+// Dashboard Demo 03, Sales by Country, as a person builds it in the Canvas (`recipe.ts`).
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 
 export const recipe: Recipe = {
@@ -10,50 +8,25 @@ export const recipe: Recipe = {
   steps: [
     {
       kind: 'filters',
-      via: 'dsl',
-      params: [],
-      dsl: `reportParameters {
-  parameter('region') {
-    type 'string'
-    label 'Region'
-    required false
-    control 'radio'
-    choices 'SELECT \\'\\' AS value, \\'-- All regions --\\' AS label UNION ALL SELECT DISTINCT region AS value, region AS label FROM dash_demo.geo_cities ORDER BY label'
-  }
-  parameter('countries') {
-    type 'string'
-    label 'Countries'
-    required false
-    control 'multiselect'
-    choices 'SELECT DISTINCT country AS value, country AS label FROM dash_demo.geo_cities ORDER BY label'
-  }
-}
-`,
-      shot: {
-        title: 'The dashboard\'s filters',
-        caption: 'Open **Filters**, switch to the code view and paste the filters (Region, Countries).',
-      },
+      filters: [
+        { label: 'Region', column: 'dash_demo.geo_cities.region', pick: 'buttons' },
+        { label: 'Countries', column: 'dash_demo.geo_cities.country', pick: 'several' },
+      ],
     },
+
+    // The words that go with it.
     {
       kind: 'addElement',
       element: 'text',
       key: 'w-dd03-text-title',
-      grid: { x: 0, y: 0, w: 12, h: 1 },
       text: `## Sales by Country
 
 Germany is the largest market, Canada grows fastest (about +49%), and Japan has the largest orders.`,
-      shot: { title: 'Add a text', caption: 'From **Elements**, add a text and write its words.' },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd03-map-revenue-by-country',
-      table: 'dash_demo.orders',
-      grid: { x: 0, y: 1, w: 8, h: 5 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
+
+    // Revenue by country (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd03-map-revenue-by-country' },
     {
       kind: 'sql',
       sql: `SELECT g.country AS country,
@@ -65,38 +38,13 @@ WHERE o.status <> 'cancelled'
   AND g.country IN (\${countries})
 GROUP BY 1
 ORDER BY revenue DESC`,
-      shot: {
-        title: 'The query for revenue by country',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'map',
-      shot: {
-        title: 'Show revenue by country as map',
-        caption: 'Under **Visualize as**, choose **map**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'map',
-      config: { widgetTitle: 'Revenue by country', mapType: 'region', region: 'world_countries', regionField: 'country', field: 'revenue', format: 'currency', currency: 'EUR', decimals: 0 },
-      shot: {
-        title: 'Set up revenue by country',
-        caption: 'On the **Display** tab, set the map\'s fields, label and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd03-chart-average-order-value-by-country',
-      table: 'dash_demo.orders',
-      grid: { x: 8, y: 1, w: 4, h: 5 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'displayConfig', widget: 'map', config: { currency: 'EUR' } },
+    { kind: 'place', grid: { x: 0, y: 1, w: 8, h: 5 } },
+
+    // Average order value by country, top 10 (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd03-chart-average-order-value-by-country' },
     {
       kind: 'sql',
       sql: `SELECT g.country AS country,
@@ -109,62 +57,21 @@ WHERE o.status <> 'cancelled'
 GROUP BY 1
 ORDER BY average_order_value DESC
 LIMIT 10`,
-      shot: {
-        title: 'The query for average order value by country',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show average order value by country as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
+    { kind: 'visualizeAs', widget: 'chart' },
     {
       kind: 'displayConfig',
       widget: 'chart',
       config: {
-        widgetTitle: 'Average order value by country, top 10',
-        dslConfig: {
-          type: 'row',
-          currency: 'EUR',
-          data: {
-            labelField: 'country',
-            datasets: [{ field: 'average_order_value', label: 'Average order' }],
-          },
-        },
-      },
-      dsl: `chart {
-  type 'row'
-  currency 'EUR'
-  data {
-    labelField 'country'
-    datasets {
-      dataset {
-        field 'average_order_value'
-        label 'Average order'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up average order value by country',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
+        title: 'Average order value by country, top 10',
+        type: 'row',
+        numbers: [{ field: 'average_order_value', name: 'Average order' }],
       },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd03-map-orders-by-city',
-      table: 'dash_demo.orders',
-      grid: { x: 0, y: 6, w: 12, h: 5 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 5 } },
+
+    // Orders by city (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd03-map-orders-by-city' },
     {
       kind: 'sql',
       sql: `SELECT g.city AS city,
@@ -179,43 +86,11 @@ WHERE o.status <> 'cancelled'
   AND g.country IN (\${countries})
 GROUP BY 1, 2, 3, 4
 ORDER BY orders DESC`,
-      shot: {
-        title: 'The query for orders by city',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'map',
-      shot: { title: 'Show orders by city as map', caption: 'Under **Visualize as**, choose **map**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'map',
-      config: {
-        widgetTitle: 'Orders by city',
-        mapType: 'pin',
-        latitudeField: 'latitude',
-        longitudeField: 'longitude',
-        regionField: 'city',
-        field: 'orders',
-        format: 'number',
-      },
-      shot: {
-        title: 'Set up orders by city',
-        caption: 'On the **Display** tab, set the map\'s fields, label and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd03-table-country-growth',
-      table: 'dash_demo.as_of',
-      grid: { x: 0, y: 11, w: 12, h: 4 },
-      shot: {
-        title: 'Start a widget on as_of',
-        caption: 'In the schema browser, pick **as_of**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 6, w: 12, h: 5 } },
+
+    // Growth by country (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd03-table-country-growth' },
     {
       kind: 'sql',
       sql: `SELECT bucket AS country,
@@ -237,58 +112,12 @@ FROM (SELECT CASE WHEN c.orders_this_year >= 150 THEN c.country ELSE 'Other coun
             GROUP BY 1) c
       GROUP BY 1) f
 ORDER BY CASE WHEN bucket = 'Other countries' THEN 1 ELSE 0 END, growth_pct DESC`,
-      shot: {
-        title: 'The query for country growth',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'tabulator',
-      shot: {
-        title: 'Show country growth as tabulator',
-        caption: 'Under **Visualize as**, choose **tabulator**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'tabulator',
-      config: {
-        widgetTitle: 'Growth by country',
-        dslConfig: {
-          currency: 'EUR',
-          options: {
-            layout: 'fitColumns',
-            autoColumns: true,
-            pagination: true,
-            paginationSize: 10,
-            theme: 'modern',
-          },
-        },
-      },
-      shot: {
-        title: 'Set up country growth',
-        caption: 'On the **Display** tab, set the table\'s layout, page size and columns.',
-      },
-    },
-    {
-      kind: 'layout',
-      grids: [
-        { x: 0, y: 0, w: 12, h: 1 },
-        { x: 0, y: 1, w: 8, h: 5 },
-        { x: 8, y: 1, w: 4, h: 5 },
-        { x: 0, y: 6, w: 12, h: 5 },
-        { x: 0, y: 11, w: 12, h: 4 },
-      ],
-      shot: { title: 'Arrange the dashboard', caption: 'Drag and resize each tile to its place.' },
-    },
-    {
-      kind: 'publish',
-      shot: {
-        title: 'Publish',
-        caption: 'Press **Publish** and confirm. The dashboard has its own page.',
-      },
-    },
+    { kind: 'visualizeAs', widget: 'tabulator' },
+    { kind: 'displayConfig', widget: 'tabulator', config: { title: 'Growth by country', pageSize: 10 } },
+    { kind: 'place', grid: { x: 0, y: 11, w: 12, h: 4 } },
+
+    { kind: 'publish' },
   ],
 };
 

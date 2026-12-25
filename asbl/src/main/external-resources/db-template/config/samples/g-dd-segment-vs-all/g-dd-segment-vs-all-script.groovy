@@ -16,12 +16,12 @@ WHERE o.status <> 'cancelled'
 ''')
 }
 
-// ─── Widget: value_aov_everywhere_everywhere (type=value, dataSource=sql) ───
-component('value_aov_everywhere_everywhere') {
+// ─── Widget: value_total_amount_avg_everywhere (type=value, dataSource=visual) ───
+component('value_total_amount_avg_everywhere') {
     ctx.reportData = query('''
-SELECT round(avg(o.total_amount), 2) AS aov_everywhere
-FROM dash_demo.orders o
-WHERE o.status <> 'cancelled'
+SELECT CAST(AVG(CAST("total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "total_amount_avg"
+FROM "dash_demo"."orders"
+WHERE "status" <> 'cancelled'
 ''')
 }
 
@@ -37,12 +37,11 @@ WHERE true
 ''')
 }
 
-// ─── Widget: value_return_rate_everywhere_everywhere (type=value, dataSource=sql) ───
-component('value_return_rate_everywhere_everywhere') {
+// ─── Widget: value_returned_avg_everywhere (type=value, dataSource=visual) ───
+component('value_returned_avg_everywhere') {
     ctx.reportData = query('''
-SELECT round(count(CASE WHEN o.status = 'returned' THEN 1 END)
-             / count(*)::DOUBLE, 4) AS return_rate_everywhere
-FROM dash_demo.orders o
+SELECT CAST(AVG(CAST((CASE WHEN ("status" = 'returned') THEN 1 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "returned_avg"
+FROM "dash_demo"."orders"
 ''')
 }
 

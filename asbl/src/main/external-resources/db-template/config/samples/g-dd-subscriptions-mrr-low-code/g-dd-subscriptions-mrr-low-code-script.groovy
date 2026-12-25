@@ -80,12 +80,12 @@ ORDER BY CASE movement
 // ─── Widget: chart_dd15-chart-churn-reasons (type=chart, dataSource=visual) ───
 component('chart_dd15-chart-churn-reasons') {
     ctx.reportData = query('''
-SELECT "cancel_reason", COUNT("subscription_id") AS "subscription_id_count"
+SELECT "cancel_reason", COUNT(*) AS "count"
 FROM "dash_demo"."subscriptions"
 WHERE "status" = 'cancelled'
   AND "plan" IN (:plan)
 GROUP BY "cancel_reason"
-ORDER BY COUNT("subscription_id") DESC
+ORDER BY COUNT(*) DESC
 LIMIT 10000
 ''')
 }

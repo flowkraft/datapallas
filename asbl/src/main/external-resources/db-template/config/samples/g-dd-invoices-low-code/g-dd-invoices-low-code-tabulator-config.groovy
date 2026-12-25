@@ -1,11 +1,10 @@
 tabulator('tabulator_invoices_invoices') {
-  currency 'EUR'
   options {
     layout 'fitColumns'
     autoColumns true
     pagination true
     paginationSize 12
-    theme 'simple'
+    paginationCounter 'rows'
     initialSort([
       [
         column: 'issue_date',
@@ -31,4 +30,5 @@ tabulator('tabulator_invoices_invoices') {
       ]
     ])
   }
+  currency 'EUR'
 }

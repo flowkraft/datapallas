@@ -5,6 +5,16 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-sales-channels-low-code",
   "state": {
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "includeReturns",
+          "label": "Include returns",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd04-text-title",
@@ -55,11 +65,6 @@
               {
                 "aggregation": "SUM",
                 "field": "total_amount"
-              },
-              {
-                "aggregation": "SUM",
-                "field": "total_amount",
-                "share": true
               }
             ],
             "groupBy": [
@@ -70,47 +75,49 @@
                 "column": "total_amount_sum",
                 "direction": "DESC"
               }
-            ],
-            "groupByNumericBuckets": {},
-            "groupByBuckets": {}
+            ]
           },
-          "generatedSql": "SELECT \"channel\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\", (100.0 * CAST(CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS DECIMAL(20,4)) / NULLIF(SUM(CAST(SUM(\"total_amount\") AS DECIMAL(31,4))) OVER (), 0)) AS \"total_amount_sum_pct\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND (${includeReturns} = TRUE OR \"status\" <> 'returned')\nGROUP BY \"channel\"\nORDER BY CASE WHEN CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 10000",
+          "generatedSql": "SELECT \"channel\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND (${includeReturns} = TRUE OR \"status\" <> 'returned')\nGROUP BY \"channel\"\nORDER BY CASE WHEN CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 10000",
           "rowsSql": "SELECT *\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND (${includeReturns} = TRUE OR \"status\" <> 'returned')\n  AND \"channel\" = ${__drill_channel}\nLIMIT 500",
           "rowsFields": [
             "channel"
           ],
-          "sql": "SELECT \"channel\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\", (100.0 * CAST(CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS DECIMAL(20,4)) / NULLIF(SUM(CAST(SUM(\"total_amount\") AS DECIMAL(31,4))) OVER (), 0)) AS \"total_amount_sum_pct\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND (${includeReturns} = TRUE OR \"status\" <> 'returned')\nGROUP BY \"channel\"\nORDER BY CASE WHEN CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 500",
-          "executeVersion": 1
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Revenue mix by channel",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "pie",
-            "currency": "EUR",
             "data": {
-              "labelField": "channel",
               "datasets": [
                 {
-                  "field": "total_amount_sum",
-                  "label": "Revenue"
+                  "field": "total_amount_sum"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "channel"
+            },
+            "currency": "EUR"
+          },
+          "widgetTitle": "Revenue mix by channel"
         },
         "columns": [
           {
             "columnName": "channel",
+            "dataType": 12,
             "typeName": "VARCHAR",
-            "isNullable": true
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
           },
           {
             "columnName": "total_amount_sum",
-            "typeName": "DOUBLE",
-            "isNullable": true
-          },
-          {
-            "columnName": "total_amount_sum_pct",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -119,20 +126,12 @@
           "dims": [
             {
               "name": "channel",
-              "kind": "category-low",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "kind": "category-low"
             }
           ],
           "measures": [
             {
-              "name": "total_amount_sum",
-              "kind": "measure"
-            },
-            {
-              "name": "total_amount_sum_pct",
-              "kind": "measure"
+              "name": "total_amount_sum"
             }
           ]
         }
@@ -170,10 +169,6 @@
               {
                 "aggregation": "AVG",
                 "field": "total_amount"
-              },
-              {
-                "aggregation": "COUNT",
-                "field": "order_id"
               }
             ],
             "groupBy": [
@@ -184,23 +179,23 @@
                 "column": "total_amount_avg",
                 "direction": "DESC"
               }
-            ],
-            "groupByNumericBuckets": {},
-            "groupByBuckets": {}
+            ]
           },
-          "generatedSql": "SELECT \"channel\", CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"total_amount_avg\", COUNT(\"order_id\") AS \"order_id_count\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND (${includeReturns} = TRUE OR \"status\" <> 'returned')\nGROUP BY \"channel\"\nORDER BY CASE WHEN CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC\nLIMIT 10000",
+          "generatedSql": "SELECT \"channel\", CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"total_amount_avg\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND (${includeReturns} = TRUE OR \"status\" <> 'returned')\nGROUP BY \"channel\"\nORDER BY CASE WHEN CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC\nLIMIT 10000",
           "rowsSql": "SELECT *\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND (${includeReturns} = TRUE OR \"status\" <> 'returned')\n  AND \"channel\" = ${__drill_channel}\nLIMIT 500",
           "rowsFields": [
             "channel"
           ],
-          "sql": "SELECT \"channel\", CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"total_amount_avg\", COUNT(\"order_id\") AS \"order_id_count\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND (${includeReturns} = TRUE OR \"status\" <> 'returned')\nGROUP BY \"channel\"\nORDER BY CASE WHEN CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC\nLIMIT 500",
-          "executeVersion": 1
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Average order value per channel",
+          "_auto_chartType": true,
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "bar",
-            "currency": "EUR",
             "data": {
               "datasets": [
                 {
@@ -209,31 +204,41 @@
                 }
               ],
               "labelField": "channel"
-            }
-          }
+            },
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "Average order value per channel"
         },
         "columns": [
           {
-            "columnName": "total_amount_avg",
-            "typeName": "DOUBLE",
-            "isNullable": true
+            "columnName": "channel",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
           },
           {
-            "columnName": "order_id_count",
+            "columnName": "total_amount_avg",
             "typeName": "DOUBLE",
             "isNullable": true
           }
         ],
         "shape": {
-          "dims": [],
+          "dims": [
+            {
+              "name": "channel",
+              "kind": "category-low"
+            }
+          ],
           "measures": [
             {
-              "name": "total_amount_avg",
-              "kind": "measure"
-            },
-            {
-              "name": "order_id_count",
-              "kind": "measure"
+              "name": "total_amount_avg"
             }
           ]
         }
@@ -248,49 +253,93 @@
           "h": 4
         },
         "dataSource": {
-          "mode": "sql",
+          "mode": "visual",
           "visualQuery": {
             "kind": "table",
             "table": "orders",
             "tableSchema": "dash_demo",
-            "filters": [],
-            "summarize": [],
-            "groupBy": [],
+            "filters": [
+              {
+                "column": "status",
+                "operator": "not_equals",
+                "value": "cancelled"
+              },
+              {
+                "column": "status",
+                "operator": "not_equals",
+                "value": "returned",
+                "switchParam": "includeReturns",
+                "switchOn": "off"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "COUNT",
+                "field": "*"
+              }
+            ],
+            "groupBy": [
+              "order_ts",
+              "channel"
+            ],
             "sort": [],
-            "limit": 500
+            "groupByBuckets": {
+              "order_ts": "month"
+            }
           },
-          "sql": "SELECT date_trunc('month', o.order_ts) AS month,\n       o.channel AS channel,\n       round(100.0 * count(*)\n             / sum(count(*)) OVER (PARTITION BY date_trunc('month', o.order_ts)), 2) AS share_pct\nFROM dash_demo.orders o\nWHERE o.status <> 'cancelled'\n  AND (o.status <> 'returned' OR ${includeReturns})\nGROUP BY 1, 2\nORDER BY 1, 2",
-          "executeVersion": 1
+          "generatedSql": "SELECT strftime(\"order_ts\", '%Y-%m') AS \"order_ts\", \"channel\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND (${includeReturns} = TRUE OR \"status\" <> 'returned')\nGROUP BY strftime(\"order_ts\", '%Y-%m'), \"channel\"\nLIMIT 10000",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Channel share of orders per month",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
+          "_auto_chartSort": true,
           "dslConfig": {
             "type": "area",
             "data": {
-              "labelField": "month",
               "datasets": [
                 {
-                  "field": "share_pct",
-                  "label": "Share of orders %"
+                  "field": "count"
                 }
               ],
+              "labelField": "order_ts",
               "seriesField": "channel"
-            }
-          }
+            },
+            "sort": "name",
+            "stacked": "percent"
+          },
+          "widgetTitle": "Channel share of orders per month",
+          "_auto_chartSeries": true
         },
         "columns": [
           {
-            "columnName": "month",
-            "typeName": "VARCHAR",
-            "isNullable": true
+            "columnName": "order_ts",
+            "dataType": 93,
+            "typeName": "TIMESTAMP",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
           },
           {
             "columnName": "channel",
+            "dataType": 12,
             "typeName": "VARCHAR",
-            "isNullable": true
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
           },
           {
-            "columnName": "share_pct",
+            "columnName": "count",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -298,24 +347,18 @@
         "shape": {
           "dims": [
             {
-              "name": "month",
+              "name": "order_ts",
               "kind": "temporal",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "bucket": "month"
             },
             {
               "name": "channel",
-              "kind": "category-low",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "kind": "category-low"
             }
           ],
           "measures": [
             {
-              "name": "share_pct",
-              "kind": "measure"
+              "name": "count"
             }
           ]
         }
@@ -331,21 +374,14 @@
         },
         "dataSource": {
           "mode": "sql",
-          "visualQuery": {
-            "kind": "table",
-            "table": "orders",
-            "tableSchema": "dash_demo",
-            "filters": [],
-            "summarize": [],
-            "groupBy": [],
-            "sort": [],
-            "limit": 500
-          },
           "sql": "SELECT o.channel AS channel,\n       p.category AS category,\n       round(sum(l.line_amount), 2) AS revenue\nFROM dash_demo.orders o\nJOIN dash_demo.order_lines l ON l.order_id = o.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND (o.status <> 'returned' OR ${includeReturns})\nGROUP BY 1, 2\nORDER BY revenue DESC",
-          "executeVersion": 1
+          "tables": [
+            "dash_demo.orders",
+            "dash_demo.order_lines",
+            "dash_demo.products"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Revenue from channel to category",
           "sourceField": "channel",
           "_auto_sourceField": true,
           "targetField": "category",
@@ -353,9 +389,13 @@
           "field": "revenue",
           "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "currency": "EUR",
+          "_auto_currency": true,
           "decimals": 0,
-          "_auto_format": true
+          "_auto_decimals": true,
+          "widgetTitle": "Revenue from channel to category",
+          "_auto_widgetTitle": true
         },
         "columns": [
           {
@@ -378,39 +418,20 @@
           "dims": [
             {
               "name": "channel",
-              "kind": "category-low",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "kind": "category-low"
             },
             {
               "name": "category",
-              "kind": "category-low",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "kind": "category-low"
             }
           ],
           "measures": [
             {
-              "name": "revenue",
-              "kind": "measure"
+              "name": "revenue"
             }
           ]
         }
       }
-    ],
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "includeReturns",
-          "type": "boolean",
-          "label": "Include returns",
-          "description": "",
-          "defaultValue": false,
-          "control": "checkbox"
-        }
-      ]
-    }
+    ]
   }
 }

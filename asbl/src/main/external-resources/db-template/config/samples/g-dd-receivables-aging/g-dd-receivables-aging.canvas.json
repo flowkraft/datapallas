@@ -5,10 +5,24 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-receivables-aging",
   "state": {
-    "id": "g-dd-receivables-aging",
-    "name": "Receivables Aging & Collections",
-    "description": "The receivables book as a call list: what is past 90 days, how much is still current, how DSO has moved over two years, how old the debt is and in which segment, the ten customers who owe most and every overdue invoice with its days overdue.",
-    "connectionId": "rbt-sample-northwind-duckdb-4f2",
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "minAmount",
+          "label": "Minimum amount",
+          "type": "decimal",
+          "required": true,
+          "defaultValue": 0
+        },
+        {
+          "id": "accountManagerId",
+          "label": "Account manager",
+          "type": "integer",
+          "control": "select",
+          "choices": "SELECT e.employee_id, e.name\nFROM dash_demo.employees e\nWHERE EXISTS (SELECT 1 FROM dash_demo.customers c WHERE c.account_manager_id = e.employee_id)\nORDER BY e.name"
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd14-text-title",
@@ -37,17 +51,37 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(coalesce(sum(i.amount + i.tax_amount), 0), 2) AS overdue_90_plus\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY"
+          "sql": "SELECT round(coalesce(sum(i.amount + i.tax_amount), 0), 2) AS overdue_90_plus\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY",
+          "tables": [
+            "dash_demo.invoices",
+            "dash_demo.customers",
+            "dash_demo.as_of"
+          ]
         },
         "displayConfig": {
           "field": "overdue_90_plus",
-          "widgetTitle": "Overdue 90+ days",
+          "_auto_field": true,
           "format": "currency",
           "currency": "EUR",
-          "decimals": 0
+          "decimals": 0,
+          "_auto_decimals": true,
+          "widgetTitle": "Overdue 90+ days"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "overdue_90_plus",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "overdue_90_plus"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd14-gauge-current-not-overdue",
@@ -60,26 +94,45 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(sum(CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a)\n                      THEN i.amount + i.tax_amount ELSE 0 END)\n             / sum(i.amount + i.tax_amount), 4) AS current_not_overdue\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}"
+          "sql": "SELECT round(sum(CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a)\n                      THEN i.amount + i.tax_amount ELSE 0 END)\n             / sum(i.amount + i.tax_amount), 4) AS current_not_overdue\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}",
+          "tables": [
+            "dash_demo.as_of",
+            "dash_demo.invoices",
+            "dash_demo.customers"
+          ]
         },
         "displayConfig": {
           "field": "current_not_overdue",
-          "min": 0,
-          "max": 1,
-          "widgetTitle": "Current, not overdue",
+          "_auto_field": true,
           "format": "percent",
+          "min": 0,
+          "_auto_min": true,
+          "max": 1,
+          "_auto_max": true,
           "bands": [
             {
               "to": 0.8
             },
-            {
-              "to": 0.9
-            },
+            {},
             {}
-          ]
+          ],
+          "widgetTitle": "Current, not overdue"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "current_not_overdue",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "current_not_overdue"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd14-trend-dso",
@@ -92,17 +145,48 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a))\n              - to_months(CAST(s.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 23) AS s(i)\n),\nmonth_end AS (\n  SELECT month,\n         CAST(least(month + to_months(1) - to_days(1),\n                    (SELECT a.as_of FROM dash_demo.as_of a)) AS DATE) AS read_at\n  FROM months\n)\nSELECT m.month AS month,\n       round(365.0\n             * (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n                WHERE i.issue_date <= m.read_at\n                  AND (i.last_paid_date IS NULL OR i.last_paid_date > m.read_at))\n             / (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n                WHERE i.issue_date > m.read_at - to_days(365)\n                  AND i.issue_date <= m.read_at), 2) AS dso_days\nFROM month_end m\nORDER BY m.month"
+          "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a))\n              - to_months(CAST(s.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 23) AS s(i)\n),\nmonth_end AS (\n  SELECT month,\n         CAST(least(month + to_months(1) - to_days(1),\n                    (SELECT a.as_of FROM dash_demo.as_of a)) AS DATE) AS read_at\n  FROM months\n)\nSELECT m.month AS month,\n       round(365.0\n             * (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n                WHERE i.issue_date <= m.read_at\n                  AND (i.last_paid_date IS NULL OR i.last_paid_date > m.read_at))\n             / (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n                WHERE i.issue_date > m.read_at - to_days(365)\n                  AND i.issue_date <= m.read_at), 2) AS dso_days\nFROM month_end m\nORDER BY m.month",
+          "tables": [
+            "dash_demo.as_of",
+            "dash_demo.invoices"
+          ]
         },
         "displayConfig": {
           "dateField": "month",
+          "_auto_dateField": true,
           "field": "dso_days",
+          "_auto_field": true,
           "format": "number",
-          "widgetTitle": "DSO per month, days",
-          "higherIsWorse": true
+          "_auto_format": true,
+          "higherIsWorse": true,
+          "_auto_higherIsWorse": true,
+          "widgetTitle": "DSO per month, days"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "month",
+            "typeName": "TIMESTAMP",
+            "isNullable": true
+          },
+          {
+            "columnName": "dso_days",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "month",
+              "kind": "temporal"
+            }
+          ],
+          "measures": [
+            {
+              "name": "dso_days"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd14-kpi-customers-overdue",
@@ -115,15 +199,35 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT count(DISTINCT i.customer_id) AS customers_overdue\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a)"
+          "sql": "SELECT count(DISTINCT i.customer_id) AS customers_overdue\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a)",
+          "tables": [
+            "dash_demo.invoices",
+            "dash_demo.customers",
+            "dash_demo.as_of"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "customers_overdue",
-          "widgetTitle": "Customers overdue",
-          "format": "number"
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "customers_overdue",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "customers_overdue"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd14-chart-aging-buckets",
@@ -136,26 +240,63 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH aged AS (\n  SELECT CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) THEN 0\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY THEN 1\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 60 DAY THEN 2\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY THEN 3\n              ELSE 4 END AS ord,\n         c.segment AS segment,\n         i.amount + i.tax_amount AS owed\n  FROM dash_demo.invoices i\n  JOIN dash_demo.customers c ON c.customer_id = i.customer_id\n  WHERE i.status IN ('open', 'overdue', 'partially_paid')\n    AND i.amount + i.tax_amount >= ${minAmount}\n    AND c.account_manager_id = ${accountManagerId}\n)\nSELECT CASE ord WHEN 0 THEN 'Current' WHEN 1 THEN '1-30 days' WHEN 2 THEN '31-60 days'\n         WHEN 3 THEN '61-90 days' ELSE '90+ days' END AS bucket,\n       round(sum(owed), 2) AS owed,\n       count(*) AS invoices\nFROM aged\nGROUP BY ord\nORDER BY ord"
+          "sql": "WITH aged AS (\n  SELECT CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) THEN 0\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY THEN 1\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 60 DAY THEN 2\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY THEN 3\n              ELSE 4 END AS ord,\n         c.segment AS segment,\n         i.amount + i.tax_amount AS owed\n  FROM dash_demo.invoices i\n  JOIN dash_demo.customers c ON c.customer_id = i.customer_id\n  WHERE i.status IN ('open', 'overdue', 'partially_paid')\n    AND i.amount + i.tax_amount >= ${minAmount}\n    AND c.account_manager_id = ${accountManagerId}\n)\nSELECT CASE ord WHEN 0 THEN 'Current' WHEN 1 THEN '1-30 days' WHEN 2 THEN '31-60 days'\n         WHEN 3 THEN '61-90 days' ELSE '90+ days' END AS bucket,\n       round(sum(owed), 2) AS owed,\n       count(*) AS invoices\nFROM aged\nGROUP BY ord\nORDER BY ord",
+          "tables": [
+            "dash_demo.as_of",
+            "dash_demo.invoices",
+            "dash_demo.customers"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Aging buckets: current, 1-30, 31-60, 61-90, 90+",
+          "_auto_chartX": true,
           "dslConfig": {
             "type": "bar",
-            "currency": "EUR",
             "data": {
-              "labelField": "bucket",
               "datasets": [
                 {
-                  "field": "owed",
-                  "label": "Owed"
+                  "field": "owed"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "bucket"
+            },
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "Aging buckets: current, 1-30, 31-60, 61-90, 90+"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "bucket",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "owed",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "invoices",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "bucket",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "owed"
+            },
+            {
+              "name": "invoices"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd14-chart-aging-by-segment",
@@ -168,28 +309,71 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH aged AS (\n  SELECT CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) THEN 0\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY THEN 1\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 60 DAY THEN 2\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY THEN 3\n              ELSE 4 END AS ord,\n         c.segment AS segment,\n         i.amount + i.tax_amount AS owed\n  FROM dash_demo.invoices i\n  JOIN dash_demo.customers c ON c.customer_id = i.customer_id\n  WHERE i.status IN ('open', 'overdue', 'partially_paid')\n    AND i.amount + i.tax_amount >= ${minAmount}\n    AND c.account_manager_id = ${accountManagerId}\n)\nSELECT CASE ord WHEN 0 THEN 'Current' WHEN 1 THEN '1-30 days' WHEN 2 THEN '31-60 days'\n         WHEN 3 THEN '61-90 days' ELSE '90+ days' END AS bucket,\n       segment AS segment,\n       round(sum(owed), 2) AS owed\nFROM aged\nGROUP BY ord, segment\nORDER BY ord, segment"
+          "sql": "WITH aged AS (\n  SELECT CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) THEN 0\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY THEN 1\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 60 DAY THEN 2\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY THEN 3\n              ELSE 4 END AS ord,\n         c.segment AS segment,\n         i.amount + i.tax_amount AS owed\n  FROM dash_demo.invoices i\n  JOIN dash_demo.customers c ON c.customer_id = i.customer_id\n  WHERE i.status IN ('open', 'overdue', 'partially_paid')\n    AND i.amount + i.tax_amount >= ${minAmount}\n    AND c.account_manager_id = ${accountManagerId}\n)\nSELECT CASE ord WHEN 0 THEN 'Current' WHEN 1 THEN '1-30 days' WHEN 2 THEN '31-60 days'\n         WHEN 3 THEN '61-90 days' ELSE '90+ days' END AS bucket,\n       segment AS segment,\n       round(sum(owed), 2) AS owed\nFROM aged\nGROUP BY ord, segment\nORDER BY ord, segment",
+          "tables": [
+            "dash_demo.as_of",
+            "dash_demo.invoices",
+            "dash_demo.customers"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Aging by segment",
+          "_auto_type": true,
+          "_auto_chartType": true,
+          "_auto_chartX": true,
+          "_auto_chartSeries": true,
+          "_auto_chartY": true,
+          "_auto_chartStacked": true,
           "dslConfig": {
             "type": "bar",
-            "currency": "EUR",
-            "stacked": true,
             "data": {
-              "labelField": "bucket",
-              "seriesField": "segment",
               "datasets": [
                 {
-                  "field": "owed",
-                  "label": "Owed"
+                  "field": "owed"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "bucket",
+              "seriesField": "segment"
+            },
+            "stacked": true,
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "Aging by segment"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "bucket",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "segment",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "owed",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "bucket",
+              "kind": "category-low"
+            },
+            {
+              "name": "segment",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "owed"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd14-chart-top-10-overdue-customers",
@@ -202,26 +386,56 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT c.name AS customer,\n       round(sum(i.amount + i.tax_amount), 2) AS owed\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a)\nGROUP BY c.name\nORDER BY owed DESC\nLIMIT 10"
+          "sql": "SELECT c.name AS customer,\n       round(sum(i.amount + i.tax_amount), 2) AS owed\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a)\nGROUP BY c.name\nORDER BY owed DESC\nLIMIT 10",
+          "tables": [
+            "dash_demo.invoices",
+            "dash_demo.customers",
+            "dash_demo.as_of"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Top 10 overdue customers",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "row",
-            "currency": "EUR",
             "data": {
-              "labelField": "customer",
               "datasets": [
                 {
-                  "field": "owed",
-                  "label": "Owed"
+                  "field": "owed"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "customer"
+            },
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "Top 10 overdue customers"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "customer",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "owed",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "customer",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "owed"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd14-table-overdue-invoices",
@@ -234,65 +448,102 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT i.invoice_no AS invoice_no,\n       c.name AS customer,\n       i.issue_date AS issued,\n       i.due_date AS due,\n       CAST((SELECT a.as_of FROM dash_demo.as_of a) - i.due_date AS INTEGER) AS days_overdue,\n       round(i.amount + i.tax_amount, 2) AS owed,\n       i.status AS status\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a)\nORDER BY days_overdue DESC"
+          "sql": "SELECT i.invoice_no AS invoice_no,\n       c.name AS customer,\n       i.issue_date AS issued,\n       i.due_date AS due,\n       CAST((SELECT a.as_of FROM dash_demo.as_of a) - i.due_date AS INTEGER) AS days_overdue,\n       round(i.amount + i.tax_amount, 2) AS owed,\n       i.status AS status\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a)\nORDER BY days_overdue DESC",
+          "tables": [
+            "dash_demo.as_of",
+            "dash_demo.invoices",
+            "dash_demo.customers"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Overdue invoices",
+          "_auto_dslCurrency": true,
           "dslConfig": {
-            "currency": "EUR",
             "options": {
               "layout": "fitColumns",
               "autoColumns": true,
               "pagination": true,
               "paginationSize": 12,
-              "theme": "midnight"
-            }
+              "paginationCounter": "rows"
+            },
+            "currency": "EUR"
           },
           "columnSettings": {
             "invoice_no": {
               "columnTitle": "Invoice"
-            },
-            "days_overdue": {
-              "columnTitle": "Days overdue"
-            },
-            "owed": {
-              "columnTitle": "Owed"
             }
+          },
+          "widgetTitle": "Overdue invoices"
+        },
+        "columns": [
+          {
+            "columnName": "invoice_no",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "customer",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "issued",
+            "typeName": "TIMESTAMP",
+            "isNullable": true
+          },
+          {
+            "columnName": "due",
+            "typeName": "TIMESTAMP",
+            "isNullable": true
+          },
+          {
+            "columnName": "days_overdue",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "owed",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "status",
+            "typeName": "VARCHAR",
+            "isNullable": true
           }
-        },
-        "columns": null,
-        "shape": null
-      }
-    ],
-    "queryResults": {},
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "minAmount",
-          "type": "decimal",
-          "label": "Minimum amount",
-          "defaultValue": 0,
-          "required": true,
-          "control": "text"
-        },
-        {
-          "id": "accountManagerId",
-          "type": "integer",
-          "label": "Account manager",
-          "defaultValue": "",
-          "required": false,
-          "control": "select",
-          "choices": "SELECT '' AS value, '-- All managers --' AS label UNION ALL SELECT CAST(e.employee_id AS VARCHAR) AS value, e.name AS label FROM dash_demo.employees e WHERE EXISTS (SELECT 1 FROM dash_demo.customers c WHERE c.account_manager_id = e.employee_id) ORDER BY label"
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "invoice_no",
+              "kind": "category-low"
+            },
+            {
+              "name": "customer",
+              "kind": "category-low"
+            },
+            {
+              "name": "issued",
+              "kind": "temporal"
+            },
+            {
+              "name": "due",
+              "kind": "temporal"
+            },
+            {
+              "name": "status",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "days_overdue"
+            },
+            {
+              "name": "owed"
+            }
+          ]
         }
-      ]
-    },
-    "filterValues": {},
-    "filterVersion": 0,
-    "selectedWidgetId": null,
-    "editMode": false,
-    "exportedReportCode": "g-dd-receivables-aging",
-    "exploreSelections": [],
-    "exploreFieldStates": {},
-    "exploreVersion": 0
+      }
+    ]
   }
 }

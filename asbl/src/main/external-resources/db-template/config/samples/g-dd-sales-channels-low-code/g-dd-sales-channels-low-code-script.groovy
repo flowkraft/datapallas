@@ -8,7 +8,7 @@
 // ─── Widget: chart_dd04-chart-revenue-mix-by-channel (type=chart, dataSource=visual) ───
 component('chart_dd04-chart-revenue-mix-by-channel') {
     ctx.reportData = query('''
-SELECT "channel", CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum", (100.0 * CAST(CAST(SUM("total_amount") AS DECIMAL(31,4)) AS DECIMAL(20,4)) / NULLIF(SUM(CAST(SUM("total_amount") AS DECIMAL(31,4))) OVER (), 0)) AS "total_amount_sum_pct"
+SELECT "channel", CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
 FROM "dash_demo"."orders"
 WHERE "status" <> 'cancelled'
   AND (:includeReturns = TRUE OR "status" <> 'returned')
@@ -33,7 +33,7 @@ LIMIT 500
 // ─── Widget: chart_dd04-chart-average-order-value-per-channel (type=chart, dataSource=visual) ───
 component('chart_dd04-chart-average-order-value-per-channel') {
     ctx.reportData = query('''
-SELECT "channel", CAST(AVG(CAST("total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "total_amount_avg", COUNT("order_id") AS "order_id_count"
+SELECT "channel", CAST(AVG(CAST("total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "total_amount_avg"
 FROM "dash_demo"."orders"
 WHERE "status" <> 'cancelled'
   AND (:includeReturns = TRUE OR "status" <> 'returned')
@@ -55,18 +55,15 @@ LIMIT 500
 ''')
 }
 
-// ─── Widget: chart_dd04-chart-channel-share-per-month (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd04-chart-channel-share-per-month (type=chart, dataSource=visual) ───
 component('chart_dd04-chart-channel-share-per-month') {
     ctx.reportData = query('''
-SELECT date_trunc('month', o.order_ts) AS month,
-       o.channel AS channel,
-       round(100.0 * count(*)
-             / sum(count(*)) OVER (PARTITION BY date_trunc('month', o.order_ts)), 2) AS share_pct
-FROM dash_demo.orders o
-WHERE o.status <> 'cancelled'
-  AND (o.status <> 'returned' OR :includeReturns)
-GROUP BY 1, 2
-ORDER BY 1, 2
+SELECT strftime("order_ts", '%Y-%m') AS "order_ts", "channel", COUNT(*) AS "count"
+FROM "dash_demo"."orders"
+WHERE "status" <> 'cancelled'
+  AND (:includeReturns = TRUE OR "status" <> 'returned')
+GROUP BY strftime("order_ts", '%Y-%m'), "channel"
+LIMIT 10000
 ''')
 }
 

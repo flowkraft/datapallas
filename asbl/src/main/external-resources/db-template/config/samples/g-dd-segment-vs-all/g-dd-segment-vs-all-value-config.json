@@ -5,8 +5,8 @@
     "currency" : "EUR",
     "decimals" : 0
   },
-  "value_aov_everywhere_everywhere" : {
-    "field" : "aov_everywhere",
+  "value_total_amount_avg_everywhere" : {
+    "field" : "total_amount_avg",
     "format" : "currency",
     "currency" : "EUR",
     "decimals" : 0
@@ -15,8 +15,8 @@
     "field" : "return_rate_here",
     "format" : "percent"
   },
-  "value_return_rate_everywhere_everywhere" : {
-    "field" : "return_rate_everywhere",
+  "value_returned_avg_everywhere" : {
+    "field" : "returned_avg",
     "format" : "percent"
   }
 }

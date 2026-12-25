@@ -5,10 +5,17 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-seasonality",
   "state": {
-    "id": "g-dd-seasonality",
-    "name": "Seasonality & Peak Times",
-    "description": "Three planning horizons, one per row: the week for staff hours and ad hours, the year and the month for the campaign calendar including the payday window, and the one peak that needs its own plan, sized day by day from last year.",
-    "connectionId": "rbt-sample-northwind-duckdb-4f2",
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "channel",
+          "label": "Channel",
+          "type": "string",
+          "control": "select",
+          "choices": "SELECT DISTINCT \"channel\" FROM \"dash_demo\".\"orders\" WHERE \"channel\" IS NOT NULL ORDER BY \"channel\""
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd06-text-title",
@@ -36,30 +43,107 @@
           "h": 5
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT dayname(o.order_ts) AS weekday,\n       lpad(hour(o.order_ts)::VARCHAR, 2, '0') AS hour_of_day,\n       count(*) AS orders\nFROM dash_demo.orders o\nWHERE o.channel = ${channel}\nGROUP BY 1, 2"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "channel",
+                "operator": "equals",
+                "value": "${channel}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "COUNT",
+                "field": "*"
+              }
+            ],
+            "groupBy": [
+              "order_ts",
+              "order_hour"
+            ],
+            "sort": [],
+            "groupByBuckets": {
+              "order_ts": "day-of-week",
+              "order_hour": "hour-of-day"
+            },
+            "computed": [
+              {
+                "name": "order_hour",
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "order_ts"
+              }
+            ]
+          },
+          "generatedSql": "SELECT CAST(dayofweek(\"order_ts\") AS INTEGER) AS \"order_ts\", CAST(hour(\"order_ts\") AS INTEGER) AS \"order_hour\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"channel\" = ${channel}\nGROUP BY CAST(dayofweek(\"order_ts\") AS INTEGER), CAST(hour(\"order_ts\") AS INTEGER)\nLIMIT 10000",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Orders by weekday and hour",
+          "_auto_pivotRowOrder": true,
+          "_auto_pivotColOrder": true,
           "dslConfig": {
             "rows": [
-              "weekday"
+              "order_ts"
             ],
             "cols": [
-              "hour_of_day"
+              "order_hour"
             ],
             "values": [
-              "orders"
+              "count"
             ],
             "type": "heatmap",
-            "rowOrder": "value_z_to_a",
-            "colOrder": "key_a_to_z",
             "rowTotals": false,
-            "colTotals": false
-          }
+            "colTotals": false,
+            "rowOrder": "key_a_to_z",
+            "colOrder": "key_a_to_z"
+          },
+          "widgetTitle": "Orders by weekday and hour"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "order_ts",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "order_hour",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "count",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "order_ts",
+              "kind": "category-low",
+              "bucket": "day-of-week",
+              "isExtraction": true
+            },
+            {
+              "name": "order_hour",
+              "kind": "category-low",
+              "bucket": "hour-of-day",
+              "isExtraction": true
+            }
+          ],
+          "measures": [
+            {
+              "name": "count"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd06-chart-orders-by-month-of-year",
@@ -73,6 +157,7 @@
         "dataSource": {
           "mode": "visual",
           "visualQuery": {
+            "kind": "table",
             "table": "orders",
             "tableSchema": "dash_demo",
             "filters": [
@@ -85,42 +170,69 @@
             "summarize": [
               {
                 "aggregation": "COUNT",
-                "field": "order_id"
+                "field": "*"
               }
             ],
             "groupBy": [
               "order_ts"
             ],
-            "sort": [
-              {
-                "column": "order_ts",
-                "direction": "ASC"
-              }
-            ],
-            "limit": 12,
+            "sort": [],
             "groupByBuckets": {
               "order_ts": "month-of-year"
             }
           },
-          "generatedSql": "SELECT *\nFROM (\n  SELECT CAST(month(\"order_ts\") AS INTEGER) AS \"order_ts\", COUNT(\"order_id\") AS \"order_id_count\"\n  FROM \"dash_demo\".\"orders\"\n  WHERE \"channel\" = ${channel}\n  GROUP BY CAST(month(\"order_ts\") AS INTEGER)\n) grouped_rows\nORDER BY CASE WHEN \"order_ts\" IS NULL THEN 1 ELSE 0 END, \"order_ts\" ASC\nLIMIT 12"
+          "generatedSql": "SELECT CAST(month(\"order_ts\") AS INTEGER) AS \"order_ts\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"channel\" = ${channel}\nGROUP BY CAST(month(\"order_ts\") AS INTEGER)\nLIMIT 10000",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Orders by month of year",
+          "_auto_chartType": true,
+          "_auto_chartX": true,
+          "_auto_chartY": true,
+          "_auto_chartSort": true,
           "dslConfig": {
             "type": "bar",
             "data": {
-              "labelField": "order_ts",
               "datasets": [
                 {
-                  "field": "order_id_count",
+                  "field": "count",
                   "label": "Orders"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "order_ts"
+            },
+            "sort": "name"
+          },
+          "widgetTitle": "Orders by month of year"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "order_ts",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "count",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "order_ts",
+              "kind": "category-low",
+              "bucket": "month-of-year",
+              "isExtraction": true
+            }
+          ],
+          "measures": [
+            {
+              "name": "count"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd06-chart-average-by-day-of-month",
@@ -133,25 +245,60 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH per_day AS (\n  SELECT date_trunc('month', o.order_ts) AS month,\n         day(o.order_ts) AS day_of_month,\n         count(*) AS n\n  FROM dash_demo.orders o\n  WHERE o.channel = ${channel}\n  GROUP BY 1, 2\n), month_average AS (\n  SELECT month, avg(n) AS avg_n FROM per_day GROUP BY 1\n)\nSELECT p.day_of_month AS day_of_month,\n       round(avg(p.n), 2) AS avg_orders,\n       round(100.0 * avg(p.n / m.avg_n), 4) AS pct_of_daily_average\nFROM per_day p\nJOIN month_average m USING (month)\nGROUP BY 1\nORDER BY 1"
+          "sql": "WITH per_day AS (\n  SELECT date_trunc('month', o.order_ts) AS month,\n         day(o.order_ts) AS day_of_month,\n         count(*) AS n\n  FROM dash_demo.orders o\n  WHERE o.channel = ${channel}\n  GROUP BY 1, 2\n), month_average AS (\n  SELECT month, avg(n) AS avg_n FROM per_day GROUP BY 1\n)\nSELECT p.day_of_month AS day_of_month,\n       round(avg(p.n), 2) AS avg_orders,\n       round(100.0 * avg(p.n / m.avg_n), 4) AS pct_of_daily_average\nFROM per_day p\nJOIN month_average m USING (month)\nGROUP BY 1\nORDER BY 1",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Average orders per day, by day of month",
+          "_auto_chartX": true,
           "dslConfig": {
             "type": "bar",
             "data": {
-              "labelField": "day_of_month",
               "datasets": [
                 {
                   "field": "avg_orders",
                   "label": "Average orders"
                 }
-              ]
+              ],
+              "labelField": "day_of_month"
             }
-          }
+          },
+          "widgetTitle": "Average orders per day, by day of month"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "day_of_month",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "avg_orders",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "pct_of_daily_average",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "day_of_month",
+              "kind": "measure"
+            }
+          ],
+          "measures": [
+            {
+              "name": "avg_orders"
+            },
+            {
+              "name": "pct_of_daily_average"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd06-chart-daily-orders-black-friday",
@@ -163,49 +310,97 @@
           "h": 4
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT o.order_ts::DATE AS day,\n       count(*) AS orders\nFROM dash_demo.orders o\nWHERE o.order_ts >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 2 MONTH\n  AND o.order_ts < date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 16 DAY\n  AND o.channel = ${channel}\nGROUP BY 1\nORDER BY 1"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "order_ts",
+                "operator": "between",
+                "value": "2025-11-01",
+                "valueTo": "2025-12-15"
+              },
+              {
+                "column": "channel",
+                "operator": "equals",
+                "value": "${channel}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "COUNT",
+                "field": "*"
+              }
+            ],
+            "groupBy": [
+              "order_ts"
+            ],
+            "sort": [],
+            "groupByBuckets": {
+              "order_ts": "day"
+            }
+          },
+          "generatedSql": "SELECT strftime(\"order_ts\", '%Y-%m-%d') AS \"order_ts\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"order_ts\" >= DATE '2025-11-01' AND \"order_ts\" < DATE '2025-12-16'\n  AND \"channel\" = ${channel}\nGROUP BY strftime(\"order_ts\", '%Y-%m-%d')\nLIMIT 10000",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Daily orders around last year's Black Friday, 1 November - 15 December",
+          "_auto_chartType": true,
+          "_auto_chartX": true,
+          "_auto_chartY": true,
+          "_auto_chartSort": true,
           "dslConfig": {
             "type": "line",
             "data": {
-              "labelField": "day",
               "datasets": [
                 {
-                  "field": "orders",
+                  "field": "count",
                   "label": "Orders"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "order_ts"
+            },
+            "sort": "name"
+          },
+          "widgetTitle": "Daily orders around last year's Black Friday, 1 November - 15 December"
         },
-        "columns": null,
-        "shape": null
-      }
-    ],
-    "queryResults": {},
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "channel",
-          "type": "string",
-          "label": "Channel",
-          "defaultValue": "",
-          "required": false,
-          "control": "select",
-          "choices": "SELECT '' AS value, '-- All channels --' AS label UNION ALL SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY label"
+        "columns": [
+          {
+            "columnName": "order_ts",
+            "dataType": 93,
+            "typeName": "TIMESTAMP",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "count",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "order_ts",
+              "kind": "temporal",
+              "bucket": "day"
+            }
+          ],
+          "measures": [
+            {
+              "name": "count"
+            }
+          ]
         }
-      ]
-    },
-    "filterValues": {},
-    "filterVersion": 0,
-    "selectedWidgetId": null,
-    "editMode": false,
-    "exportedReportCode": "g-dd-seasonality",
-    "exploreSelections": [],
-    "exploreFieldStates": {},
-    "exploreVersion": 0
+      }
+    ]
   }
 }

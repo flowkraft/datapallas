@@ -1,12 +1,12 @@
 {
-  "value_billed_this_month_month" : {
-    "field" : "billed_this_month",
+  "value_billed_sum_month" : {
+    "field" : "billed_sum",
     "format" : "currency",
     "currency" : "EUR",
     "decimals" : 0
   },
-  "value_collected_this_month_month" : {
-    "field" : "collected_this_month",
+  "value_amount_sum_month" : {
+    "field" : "amount_sum",
     "format" : "currency",
     "currency" : "EUR",
     "decimals" : 0

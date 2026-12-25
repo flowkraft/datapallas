@@ -1,7 +1,4 @@
-// Dashboard Demo 18, Headcount & Attrition (low-code): the same dashboard as
-// 18-dd-headcount.recipe.ts, built with less code (plan-dashboard-demos-low-code.md, TODO 7 and 8).
-// Against the original: the filters through the form; the headcount from the dd-people cube, bound to
-// the two filters, not SQL; charts by the pickers where they say it all.
+// Dashboard Demo 18, Headcount & Attrition (low-code): the low-code twin of 18-dd-headcount.recipe.ts, as a person builds it in the Canvas (`recipe.ts`).
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 
 export const recipe: Recipe = {
@@ -11,88 +8,49 @@ export const recipe: Recipe = {
   steps: [
     {
       kind: 'filters',
-      via: 'form',
-      params: [
+      filters: [
+        { label: 'Department', column: 'dash_demo.departments.name' },
         {
-          id: 'department',
-          type: 'string',
-          label: 'Department',
-          required: false,
-          control: 'select',
-          choices: 'SELECT \'\' AS value, \'-- All departments --\' AS label UNION ALL SELECT d.name AS value, d.name AS label FROM dash_demo.departments d ORDER BY label',
-        },
-        {
-          id: 'country',
-          type: 'string',
           label: 'Country',
-          required: false,
-          control: 'select',
-          choices: 'SELECT \'\' AS value, \'-- All countries --\' AS label UNION ALL SELECT DISTINCT g.country AS value, g.country AS label FROM dash_demo.employees e JOIN dash_demo.geo_cities g ON g.city_id = e.city_id ORDER BY label',
+          asks: 'list',
+          choices: `SELECT DISTINCT g.country
+FROM dash_demo.employees e
+JOIN dash_demo.geo_cities g ON g.city_id = e.city_id
+ORDER BY g.country`,
         },
       ],
-      shot: {
-        title: 'The dashboard\'s filters',
-        caption: 'Open **Filters** and add each filter in the form (Department, Country): its label, id, type, control, default and choices.',
-      },
     },
+
+    // The words that go with it.
     {
       kind: 'addElement',
       element: 'text',
       key: 'w-dd18-text-title',
-      grid: { x: 0, y: 0, w: 12, h: 1 },
       text: `## Headcount & Attrition
 
 Customer Support is where people leave: 17.5% a year against 9.64% for the company over the 33 months, 12 leavers from a team that averaged 25 people, and the shortest median tenure of any department at 3.1 years - 8 of its 26 people have been there under a year. Pay is the likely reason: at L1, where 10 of those 26 sit, it pays 81.7% of what everyone else at that level is paid, a median of 27,891 against 32,270; pooled over L1 to L3 it is 92.02%.
 
 The size and the flow first: how many people there are, how many joined this year and how many left. Then the shape of it - headcount month by month, and the attrition rate each department runs over the 33 months, annualised, with the leavers it stands on in brackets. The bottom row is the two likely reasons side by side: what the same level is paid inside Customer Support and outside it, and how long people stay. Pick a **department** or a **country** to narrow the page; the salary boxes stay company-wide, because they are the comparison itself.`,
-      shot: { title: 'Add a text', caption: 'From **Elements**, add a text and write its words.' },
     },
-    {
-      kind: 'pickCube',
-      key: 'w-dd18-kpi-headcount',
-      cubeId: 'dd-people',
-      grid: { x: 0, y: 1, w: 4, h: 2 },
-      shot: {
-        title: 'Pick the dd-people cube',
-        caption: 'In the schema browser, pick the cube **dd-people**.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
+
+    // Headcount
+    { kind: 'pickCube', key: 'w-dd18-kpi-headcount', cubeId: 'dd-people' },
     {
       kind: 'cubeFields',
       cube: {
         dimensions: [],
         measures: ['Headcount'],
-        bindings: [
-          { param: 'department', member: 'Department', operator: 'equals' },
-          { param: 'country', member: 'Country', operator: 'equals' },
+        follows: [
+          { member: 'Department', operator: 'equals', filter: 'department' },
+          { member: 'Country', operator: 'equals', filter: 'country' },
         ],
       },
-      shot: { title: 'Tick the fields of headcount', caption: 'Tick **Headcount**.' },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: { title: 'Show headcount as value', caption: 'Under **Visualize as**, choose **value**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'Headcount', widgetTitle: 'Headcount', format: 'number' },
-      shot: {
-        title: 'Set up headcount',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd18-kpi-hires-ytd',
-      table: 'dash_demo.employees',
-      grid: { x: 4, y: 1, w: 4, h: 2 },
-      shot: {
-        title: 'Start a widget on employees',
-        caption: 'In the schema browser, pick **employees**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 2 } },
+
+    // Hires YTD (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd18-kpi-hires-ytd' },
     {
       kind: 'sql',
       sql: `SELECT count(*) AS hires_ytd
@@ -104,35 +62,13 @@ WHERE true
   AND g.country = \${country}
   AND e.hire_date >= CAST(date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) AS DATE)
   AND e.hire_date <= (SELECT a.as_of FROM dash_demo.as_of a)`,
-      shot: {
-        title: 'The query for hires ytd',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: { title: 'Show hires ytd as value', caption: 'Under **Visualize as**, choose **value**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'hires_ytd', widgetTitle: 'Hires YTD', format: 'number' },
-      shot: {
-        title: 'Set up hires ytd',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd18-kpi-leavers-ytd',
-      table: 'dash_demo.employees',
-      grid: { x: 8, y: 1, w: 4, h: 2 },
-      shot: {
-        title: 'Start a widget on employees',
-        caption: 'In the schema browser, pick **employees**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Hires YTD' } },
+    { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 2 } },
+
+    // Leavers YTD (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd18-kpi-leavers-ytd' },
     {
       kind: 'sql',
       sql: `SELECT count(*) AS leavers_ytd
@@ -144,35 +80,12 @@ WHERE true
   AND g.country = \${country}
   AND e.termination_date >= CAST(date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) AS DATE)
   AND e.termination_date <= (SELECT a.as_of FROM dash_demo.as_of a)`,
-      shot: {
-        title: 'The query for leavers ytd',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: { title: 'Show leavers ytd as value', caption: 'Under **Visualize as**, choose **value**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'leavers_ytd', widgetTitle: 'Leavers YTD', format: 'number' },
-      shot: {
-        title: 'Set up leavers ytd',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd18-chart-headcount-over-time',
-      table: 'dash_demo.as_of',
-      grid: { x: 0, y: 3, w: 8, h: 4 },
-      shot: {
-        title: 'Start a widget on as_of',
-        caption: 'In the schema browser, pick **as_of**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Leavers YTD' } },
+    { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 2 } },
+
+    // Headcount over time (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd18-chart-headcount-over-time' },
     {
       kind: 'sql',
       sql: `WITH months AS (
@@ -192,44 +105,12 @@ WHERE true
   AND g.country = \${country}
 GROUP BY m.month
 ORDER BY m.month`,
-      shot: {
-        title: 'The query for headcount over time',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show headcount over time as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'chart',
-      config: {
-        widgetTitle: 'Headcount over time',
-        dslConfig: {
-          type: 'line',
-          data: { labelField: 'month', datasets: [{ field: 'headcount', label: 'Headcount' }] },
-        },
-      },
-      shot: {
-        title: 'Set up headcount over time',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd18-chart-attrition-by-department',
-      table: 'dash_demo.employees',
-      grid: { x: 8, y: 3, w: 4, h: 4 },
-      shot: {
-        title: 'Start a widget on employees',
-        caption: 'In the schema browser, pick **employees**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Headcount over time' } },
+    { kind: 'place', grid: { x: 0, y: 3, w: 8, h: 4 } },
+
+    // Attrition a year, over the 33 months (leavers in brackets) (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd18-chart-attrition-by-department' },
     {
       kind: 'sql',
       sql: `WITH scope AS (
@@ -280,60 +161,20 @@ SELECT a.department || ' (' || coalesce(l.leavers, 0) || ')' AS department,
 FROM average_heads a
 LEFT JOIN leavers l ON l.department = a.department
 ORDER BY attrition_pct DESC`,
-      shot: {
-        title: 'The query for attrition by department',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show attrition by department as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
     },
     {
       kind: 'displayConfig',
       widget: 'chart',
       config: {
-        widgetTitle: 'Attrition a year, over the 33 months (leavers in brackets)',
-        dslConfig: {
-          type: 'row',
-          data: {
-            labelField: 'department',
-            datasets: [{ field: 'attrition_pct', label: 'Attrition % a year' }],
-          },
-        },
-      },
-      dsl: `chart {
-  type 'row'
-  data {
-    labelField 'department'
-    datasets {
-      dataset {
-        field 'attrition_pct'
-        label 'Attrition % a year'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up attrition by department',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
+        title: 'Attrition a year, over the 33 months (leavers in brackets)',
+        type: 'row',
+        numbers: [{ field: 'attrition_pct', name: 'Attrition % a year' }],
       },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd18-chart-boxplot-salary-by-level',
-      table: 'dash_demo.employees',
-      grid: { x: 0, y: 7, w: 6, h: 4 },
-      shot: {
-        title: 'Start a widget on employees',
-        caption: 'In the schema browser, pick **employees**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 8, y: 3, w: 4, h: 4 } },
+
+    // Salary by level: Customer Support against everyone else (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd18-chart-boxplot-salary-by-level' },
     {
       kind: 'sql',
       sql: `SELECT e.level || ' - ' || CASE WHEN d.name = 'Customer Support'
@@ -348,48 +189,21 @@ WHERE true
   AND (e.termination_date IS NULL OR e.termination_date > (SELECT a.as_of FROM dash_demo.as_of a))
   AND e.level IN ('L1', 'L2', 'L3')
 ORDER BY level_and_side, base_salary_annual`,
-      shot: {
-        title: 'The query for boxplot salary by level',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show boxplot salary by level as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
     },
     {
       kind: 'displayConfig',
       widget: 'chart',
       config: {
-        widgetTitle: 'Salary by level: Customer Support against everyone else',
-        dslConfig: {
-          type: 'boxplot',
-          currency: 'EUR',
-          data: {
-            labelField: 'level_and_side',
-            datasets: [{ field: 'base_salary_annual', label: 'Base salary' }],
-          },
-        },
-      },
-      shot: {
-        title: 'Set up boxplot salary by level',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
+        title: 'Salary by level: Customer Support against everyone else',
+        type: 'boxplot',
+        numbers: [{ field: 'base_salary_annual', name: 'Base salary' }],
+        currency: 'EUR',
       },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd18-chart-tenure-bins',
-      table: 'dash_demo.as_of',
-      grid: { x: 6, y: 7, w: 6, h: 4 },
-      shot: {
-        title: 'Start a widget on as_of',
-        caption: 'In the schema browser, pick **as_of**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 7, w: 6, h: 4 } },
+
+    // How long people have stayed (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd18-chart-tenure-bins' },
     {
       kind: 'sql',
       sql: `SELECT CASE WHEN (SELECT a.as_of FROM dash_demo.as_of a) - e.hire_date < 365 THEN '0-1 years'
@@ -409,52 +223,11 @@ WHERE true
   AND (e.termination_date IS NULL OR e.termination_date > (SELECT a.as_of FROM dash_demo.as_of a))
 GROUP BY tenure
 ORDER BY min((SELECT a.as_of FROM dash_demo.as_of a) - e.hire_date)`,
-      shot: {
-        title: 'The query for tenure bins',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: { title: 'Show tenure bins as chart', caption: 'Under **Visualize as**, choose **chart**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'chart',
-      config: {
-        widgetTitle: 'How long people have stayed',
-        dslConfig: {
-          type: 'bar',
-          data: { labelField: 'tenure', datasets: [{ field: 'people', label: 'People' }] },
-        },
-      },
-      shot: {
-        title: 'Set up tenure bins',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
-      },
-    },
-    {
-      kind: 'layout',
-      grids: [
-        { x: 0, y: 0, w: 12, h: 1 },
-        { x: 0, y: 1, w: 4, h: 2 },
-        { x: 4, y: 1, w: 4, h: 2 },
-        { x: 8, y: 1, w: 4, h: 2 },
-        { x: 0, y: 3, w: 8, h: 4 },
-        { x: 8, y: 3, w: 4, h: 4 },
-        { x: 0, y: 7, w: 6, h: 4 },
-        { x: 6, y: 7, w: 6, h: 4 },
-      ],
-      shot: { title: 'Arrange the dashboard', caption: 'Drag and resize each tile to its place.' },
-    },
-    {
-      kind: 'publish',
-      shot: {
-        title: 'Publish',
-        caption: 'Press **Publish** and confirm. The dashboard has its own page.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'How long people have stayed' } },
+    { kind: 'place', grid: { x: 6, y: 7, w: 6, h: 4 } },
+
+    { kind: 'publish' },
   ],
 };
 

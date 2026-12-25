@@ -18,6 +18,8 @@
 //   E2E_DD_SCREENSHOTS=1 E2E_SPEC='canvas-dashboard-demos' bash asbl/ci/dp-ci.sh e2e
 //       (also takes the "How it was built" pictures, build-shots.ts: into the docs site's
 //        public/images/docs/dashboard-demos/<nn>-<id>/, with a steps.json beside them)
+//   E2E_DD_WRITE_CANVASES=1 E2E_SPEC='canvas-dashboard-demos' bash asbl/ci/dp-ci.sh e2e
+//       (after a change in the Canvas that is meant to be: writes the canvases that ship, canvas-parity.ts)
 //
 // Needs the web components staged first: npm run custom:compile-and-stage-web-components.
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -30,7 +32,7 @@ import { Helpers } from '../../utils/helpers';
 import { FluentTester } from '../../helpers/fluent-tester';
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
 import { reseedDashDemoData, type AdminFetch } from '../../helpers/dashboard-demos-test-helper';
-import { DEMOS, loadCanvas, loadChecks, rebuiltWidgetsOf, type Demo } from '../../helpers/dashboard-demos/demo-catalog';
+import { DEMOS, loadCanvas, loadChecks, rebuiltWidgetsOf, shipCanvas, writesCanvases, type Demo } from '../../helpers/dashboard-demos/demo-catalog';
 import {
   assertDemoDashboard,
   openPublished,
@@ -129,6 +131,7 @@ test.describe('Dashboard Demos rebuilt in the Canvas', () => {
 
           // 2. Same as shipped: the canvas the server saved is the canvas that ships.
           const rebuilt = await readCanvas(page, canvasId);
+          if (writesCanvases) shipCanvas(demo.reportId, rebuilt, recipe);
           assertSameCanvas(rebuilt, loadCanvas(demo.id));
 
           // 3. Works like shipped: the same checks, the same data, the dashboard the recipe published.

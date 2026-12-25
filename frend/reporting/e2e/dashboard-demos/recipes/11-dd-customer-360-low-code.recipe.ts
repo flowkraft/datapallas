@@ -1,7 +1,4 @@
-// Dashboard Demo 11, Customer 360 (low-code): the same dashboard as 11-dd-customer-360.recipe.ts,
-// built with less code (plan-dashboard-demos-low-code.md, TODO 7 and 8). Against the original:
-// lifetime revenue, open invoices and tickets not closed on the Visual tab, not SQL; charts by the
-// pickers. The filter stays code (its customer list is searchable, which the form does not write).
+// Dashboard Demo 11, Customer 360 (low-code): the low-code twin of 11-dd-customer-360.recipe.ts, as a person builds it in the Canvas (`recipe.ts`).
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 
 export const recipe: Recipe = {
@@ -11,49 +8,25 @@ export const recipe: Recipe = {
   steps: [
     {
       kind: 'filters',
-      via: 'dsl',
-      params: [],
-      dsl: `reportParameters {
-  parameter('customerId') {
-    type 'integer'
-    label 'Customer'
-    defaultValue 1017
-    required true
-    control 'select'
-    choices 'SELECT c.customer_id AS value, c.name AS label FROM dash_demo.customers c ORDER BY c.name, c.customer_id'
-    searchable true
-  }
-}
-`,
-      shot: {
-        title: 'The dashboard\'s filters',
-        caption: 'Open **Filters**, switch to the code view and paste the filters (Customer).',
-      },
+      filters: [{ label: 'Customer', id: 'customerId', column: 'dash_demo.customers.customer_id', required: true, startsWith: 1017 }],
     },
+
+    // The words that go with it.
     {
       kind: 'addElement',
       element: 'text',
       key: 'w-dd11-text-title',
-      grid: { x: 0, y: 0, w: 12, h: 1 },
       text: `## Customer 360
 
 Helix Retail Group has bought 1.6M over 31 months and pays on time 136 times out of 140 - but four invoices are overdue, the oldest of them 985 days past due.
 
 One record, read across departments: the profile and what is open at the top, how the relationship is going in the middle, and at the bottom the two lists the call will touch.`,
-      shot: { title: 'Add a text', caption: 'From **Elements**, add a text and write its words.' },
     },
+    { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
+
+    // Customer profile (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd11-detail-customer-profile' },
     {
-      kind: 'pickTable',
-      key: 'w-dd11-detail-customer-profile',
-      table: 'dash_demo.orders',
-      grid: { x: 0, y: 1, w: 4, h: 4 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      // Who the account is, for the top of the call: the record itself, where it is, and who owns it.
       kind: 'sql',
       sql: `SELECT c.name AS customer,
        c.company_name AS company,
@@ -71,44 +44,24 @@ FROM dash_demo.customers c
 JOIN dash_demo.geo_cities g ON g.city_id = c.city_id
 LEFT JOIN dash_demo.employees e ON e.employee_id = c.account_manager_id
 WHERE c.customer_id = \${customerId}`,
-      shot: {
-        title: 'The query for customer profile',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'detail',
-      shot: {
-        title: 'Show customer profile as detail',
-        caption: 'Under **Visualize as**, choose **detail**.',
-      },
-    },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it asks another query inside it'] },
+    { kind: 'visualizeAs', widget: 'detail' },
     {
       kind: 'displayConfig',
       widget: 'detail',
       config: {
-        widgetTitle: 'Customer profile',
-        columnSettings: {
-          credit_limit: { columnTitle: 'Credit limit', format: 'currency', currency: 'EUR', decimals: 0 },
-          payment_terms_days: { columnTitle: 'Payment terms (days)' },
+        title: 'Customer profile',
+        columns: {
+          credit_limit: { title: 'Credit limit', format: 'currency', currency: 'EUR', decimals: 0 },
+          payment_terms_days: { title: 'Payment terms (days)' },
         },
       },
-      shot: {
-        title: 'Set up customer profile',
-        caption: 'On the **Display** tab, set the column titles.',
-      },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd11-kpi-lifetime-revenue',
-      table: 'dash_demo.orders',
-      grid: { x: 4, y: 1, w: 4, h: 2 },
-      shot: {
-        title: 'Pick the orders table',
-        caption: 'In the schema browser, pick **orders**.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 4 } },
+
+    // Lifetime revenue
+    { kind: 'pickTable', key: 'w-dd11-kpi-lifetime-revenue', table: 'dash_demo.orders' },
     {
       kind: 'visualQuery',
       query: {
@@ -118,44 +71,13 @@ WHERE c.customer_id = \${customerId}`,
         ],
         summarize: [{ aggregation: 'SUM', field: 'total_amount' }],
       },
-      shot: {
-        title: 'Build the query for lifetime revenue',
-        caption: 'Fill the Visual tab: not cancelled, the **Customer**; **Sum of total_amount**.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show lifetime revenue as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: {
-        field: 'total_amount_sum',
-        widgetTitle: 'Lifetime revenue',
-        format: 'currency',
-        currency: 'EUR',
-        decimals: 0,
-      },
-      shot: {
-        title: 'Set up lifetime revenue',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd11-kpi-open-invoices',
-      table: 'dash_demo.invoices',
-      grid: { x: 8, y: 1, w: 4, h: 2 },
-      shot: {
-        title: 'Pick the invoices table',
-        caption: 'In the schema browser, pick **invoices**.',
-      },
-    },
+    { kind: 'look', at: 'finetune', sees: ['SUM("total_amount")', 'WHERE "status"'] },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Lifetime revenue' } },
+    { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 2 } },
+
+    // Open invoices
+    { kind: 'pickTable', key: 'w-dd11-kpi-open-invoices', table: 'dash_demo.invoices' },
     {
       kind: 'visualQuery',
       query: {
@@ -165,38 +87,12 @@ WHERE c.customer_id = \${customerId}`,
         ],
         summarize: [{ aggregation: 'COUNT', field: '*' }],
       },
-      shot: {
-        title: 'Build the query for open invoices',
-        caption: 'Fill the Visual tab: status open, overdue or partially paid, the **Customer**; **Count**.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show open invoices as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'count', widgetTitle: 'Open invoices', format: 'number' },
-      shot: {
-        title: 'Set up open invoices',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd11-kpi-tickets-not-closed',
-      table: 'dash_demo.support_tickets',
-      grid: { x: 4, y: 3, w: 4, h: 2 },
-      shot: {
-        title: 'Pick the support_tickets table',
-        caption: 'In the schema browser, pick **support_tickets**.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Open invoices' } },
+    { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 2 } },
+
+    // Tickets not closed
+    { kind: 'pickTable', key: 'w-dd11-kpi-tickets-not-closed', table: 'dash_demo.support_tickets' },
     {
       kind: 'visualQuery',
       query: {
@@ -206,129 +102,48 @@ WHERE c.customer_id = \${customerId}`,
         ],
         summarize: [{ aggregation: 'COUNT', field: '*' }],
       },
-      shot: {
-        title: 'Build the query for tickets not closed',
-        caption: 'Fill the Visual tab: status is not closed, the **Customer**; **Count**.',
-      },
     },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Tickets not closed' } },
+    { kind: 'place', grid: { x: 4, y: 3, w: 4, h: 2 } },
+
+    // Care plan MRR (SQL: a zero for a customer without one)
+    { kind: 'startQuery', key: 'w-dd11-kpi-care-plan-mrr' },
     {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show tickets not closed as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'count', widgetTitle: 'Tickets not closed', format: 'number' },
-      shot: {
-        title: 'Set up tickets not closed',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd11-kpi-care-plan-mrr',
-      table: 'dash_demo.subscriptions',
-      grid: { x: 8, y: 3, w: 4, h: 2 },
-      shot: {
-        title: 'Start a widget on subscriptions',
-        caption: 'In the schema browser, pick **subscriptions**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      // What the account pays every month for its care plan, if it has one.
       kind: 'sql',
       sql: `SELECT round(coalesce(sum(mrr), 0), 2) AS care_plan_mrr
 FROM dash_demo.subscriptions
 WHERE cancel_date IS NULL
   AND customer_id = \${customerId}`,
-      shot: {
-        title: 'The query for care plan mrr',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Care plan MRR' } },
+    { kind: 'place', grid: { x: 8, y: 3, w: 4, h: 2 } },
+
+    // Orders per month
+    { kind: 'pickTable', key: 'w-dd11-chart-orders-per-month', table: 'dash_demo.orders' },
     {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show care plan mrr as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'care_plan_mrr', widgetTitle: 'Care plan MRR', format: 'currency', currency: 'EUR' },
-      shot: {
-        title: 'Set up care plan mrr',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd11-chart-orders-per-month',
-      table: 'dash_demo.orders',
-      grid: { x: 0, y: 5, w: 8, h: 4 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      kind: 'sql',
-      sql: `SELECT date_trunc('month', o.order_ts) AS month,
-       count(*) AS orders,
-       round(sum(o.total_amount), 2) AS revenue
-FROM dash_demo.orders o
-WHERE o.status <> 'cancelled'
-  AND o.customer_id = \${customerId}
-GROUP BY 1
-ORDER BY 1`,
-      shot: {
-        title: 'The query for orders per month',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show orders per month as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
+      kind: 'visualQuery',
+      query: {
+        filters: [
+          { column: 'status', operator: 'not_equals', value: 'cancelled' },
+          { column: 'customer_id', operator: 'equals', value: '${customerId}' },
+        ],
+        summarize: [{ aggregation: 'COUNT', field: '*' }, { aggregation: 'SUM', field: 'total_amount' }],
+        groupBy: [{ column: 'order_ts', by: 'month' }],
       },
     },
     {
       kind: 'displayConfig',
       widget: 'chart',
       config: {
-        widgetTitle: 'Orders per month',
-        dslConfig: {
-          type: 'combo',
-          currency: 'EUR',
-          data: {
-            labelField: 'month',
-            datasets: [{ field: 'orders', label: 'Orders' }, { field: 'revenue', label: 'Revenue', yAxisID: 'y1' }],
-          },
-        },
-      },
-      shot: {
-        title: 'Set up orders per month',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
+        title: 'Orders per month',
+        type: 'combo',
+        numbers: [{ field: 'count', name: 'Orders' }, { field: 'total_amount_sum', name: 'Revenue', onRight: true }],
       },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd11-chart-spend-by-category',
-      table: 'dash_demo.order_lines',
-      grid: { x: 8, y: 5, w: 4, h: 4 },
-      shot: {
-        title: 'Start a widget on order_lines',
-        caption: 'In the schema browser, pick **order_lines**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 5, w: 8, h: 4 } },
+
+    // Spend by category (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd11-chart-spend-by-category' },
     {
       kind: 'sql',
       sql: `SELECT p.category AS category,
@@ -340,152 +155,54 @@ WHERE o.status <> 'cancelled'
   AND o.customer_id = \${customerId}
 GROUP BY 1
 ORDER BY spend DESC`,
-      shot: {
-        title: 'The query for spend by category',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
+    { kind: 'displayConfig', widget: 'chart', config: { type: 'doughnut' } },
+    { kind: 'place', grid: { x: 8, y: 5, w: 4, h: 4 } },
+
+    // Last 20 orders
+    { kind: 'pickTable', key: 'w-dd11-table-last-20-orders', table: 'dash_demo.orders' },
     {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show spend by category as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
+      kind: 'visualQuery',
+      query: {
+        filters: [{ column: 'customer_id', operator: 'equals', value: '${customerId}' }],
+        sort: [{ column: 'order_ts', direction: 'DESC' }],
+        limit: 20,
+        columns: ['order_id', 'order_ts', 'channel', 'status', 'total_amount', 'carrier', 'promised_date', 'delivered_ts'],
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'chart',
+      widget: 'tabulator',
       config: {
-        widgetTitle: 'Spend by category',
-        dslConfig: {
-          type: 'doughnut',
-          currency: 'EUR',
-          data: { labelField: 'category', datasets: [{ field: 'spend', label: 'Spend' }] },
+        title: 'Last 20 orders',
+        columns: {
+          order_ts: { title: 'Ordered', format: 'day' },
+          total_amount: { title: 'Total' },
+          promised_date: { title: 'Promised' },
+          delivered_ts: { title: 'Delivered', format: 'day' },
         },
       },
-      shot: {
-        title: 'Set up spend by category',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
-      },
     },
+    { kind: 'place', grid: { x: 0, y: 9, w: 6, h: 4 } },
+
+    // Support tickets
+    { kind: 'pickTable', key: 'w-dd11-table-tickets', table: 'dash_demo.support_tickets' },
     {
-      kind: 'pickTable',
-      key: 'w-dd11-table-last-20-orders',
-      table: 'dash_demo.orders',
-      grid: { x: 0, y: 9, w: 6, h: 4 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      kind: 'sql',
-      sql: `SELECT o.order_id AS order_id,
-       CAST(o.order_ts AS DATE) AS ordered,
-       o.channel AS channel,
-       o.status AS status,
-       o.carrier AS carrier,
-       o.promised_date AS promised,
-       CAST(o.delivered_ts AS DATE) AS delivered,
-       round(o.total_amount, 2) AS total_amount
-FROM dash_demo.orders o
-WHERE o.customer_id = \${customerId}
-ORDER BY o.order_ts DESC
-LIMIT 20`,
-      shot: {
-        title: 'The query for last 20 orders',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'tabulator',
-      shot: {
-        title: 'Show last 20 orders as tabulator',
-        caption: 'Under **Visualize as**, choose **tabulator**.',
+      kind: 'visualQuery',
+      query: {
+        filters: [{ column: 'customer_id', operator: 'equals', value: '${customerId}' }],
+        sort: [{ column: 'opened_ts', direction: 'DESC' }],
+        columns: ['ticket_id', 'opened_ts', 'channel', 'category', 'priority', 'status', 'sla_breached', 'csat_score'],
       },
     },
     {
       kind: 'displayConfig',
       widget: 'tabulator',
-      config: { widgetTitle: 'Last 20 orders', columnSettings: { total_amount: { columnTitle: 'Total' } }, dslConfig: { currency: 'EUR', options: { layout: 'fitColumns', autoColumns: true } } },
-      shot: {
-        title: 'Set up last 20 orders',
-        caption: 'On the **Display** tab, set the table\'s layout, page size and columns.',
-      },
+      config: { title: 'Support tickets', columns: { opened_ts: { title: 'Opened', format: 'day' }, csat_score: { title: 'CSAT' } } },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd11-table-tickets',
-      table: 'dash_demo.support_tickets',
-      grid: { x: 6, y: 9, w: 6, h: 4 },
-      shot: {
-        title: 'Start a widget on support_tickets',
-        caption: 'In the schema browser, pick **support_tickets**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      kind: 'sql',
-      sql: `SELECT t.ticket_id AS ticket_id,
-       CAST(t.opened_ts AS DATE) AS opened,
-       t.category AS category,
-       t.priority AS priority,
-       t.status AS status,
-       t.channel AS channel,
-       t.sla_breached AS sla_breached,
-       t.csat_score AS csat
-FROM dash_demo.support_tickets t
-WHERE t.customer_id = \${customerId}
-ORDER BY t.opened_ts DESC`,
-      shot: {
-        title: 'The query for tickets',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'tabulator',
-      shot: {
-        title: 'Show tickets as tabulator',
-        caption: 'Under **Visualize as**, choose **tabulator**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'tabulator',
-      config: {
-        widgetTitle: 'Support tickets',
-        columnSettings: { sla_breached: { columnTitle: 'SLA breached' }, csat: { columnTitle: 'CSAT' } },
-      },
-      shot: {
-        title: 'Set up tickets',
-        caption: 'On the **Display** tab, set the table\'s layout, page size and columns.',
-      },
-    },
-    {
-      kind: 'layout',
-      grids: [
-        { x: 0, y: 0, w: 12, h: 1 },
-        { x: 0, y: 1, w: 4, h: 4 },
-        { x: 4, y: 1, w: 4, h: 2 },
-        { x: 8, y: 1, w: 4, h: 2 },
-        { x: 4, y: 3, w: 4, h: 2 },
-        { x: 8, y: 3, w: 4, h: 2 },
-        { x: 0, y: 5, w: 8, h: 4 },
-        { x: 8, y: 5, w: 4, h: 4 },
-        { x: 0, y: 9, w: 6, h: 4 },
-        { x: 6, y: 9, w: 6, h: 4 },
-      ],
-      shot: { title: 'Arrange the dashboard', caption: 'Drag and resize each tile to its place.' },
-    },
-    {
-      kind: 'publish',
-      shot: {
-        title: 'Publish',
-        caption: 'Press **Publish** and confirm. The dashboard has its own page.',
-      },
-    },
+    { kind: 'place', grid: { x: 6, y: 9, w: 6, h: 4 } },
+
+    { kind: 'publish' },
   ],
 };
 

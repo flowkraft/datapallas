@@ -5,21 +5,21 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: value_billed_this_month_month (type=value, dataSource=sql) ───
-component('value_billed_this_month_month') {
+// ─── Widget: value_billed_sum_month (type=value, dataSource=visual) ───
+component('value_billed_sum_month') {
     ctx.reportData = query('''
-SELECT round(sum(i.amount + i.tax_amount), 2) AS billed_this_month
-FROM dash_demo.invoices i
-WHERE date_trunc('month', i.issue_date) = date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a))
+SELECT CAST(SUM(("amount" + "tax_amount")) AS DECIMAL(31,4)) AS "billed_sum"
+FROM "dash_demo"."invoices"
+WHERE "issue_date" >= DATE '2026-09-01' AND "issue_date" < DATE '2026-10-01'
 ''')
 }
 
-// ─── Widget: value_collected_this_month_month (type=value, dataSource=sql) ───
-component('value_collected_this_month_month') {
+// ─── Widget: value_amount_sum_month (type=value, dataSource=visual) ───
+component('value_amount_sum_month') {
     ctx.reportData = query('''
-SELECT round(sum(p.amount), 2) AS collected_this_month
-FROM dash_demo.invoice_payments p
-WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a))
+SELECT CAST(SUM("amount") AS DECIMAL(31,4)) AS "amount_sum"
+FROM "dash_demo"."invoice_payments"
+WHERE "paid_date" >= DATE '2026-09-01' AND "paid_date" < DATE '2026-10-01'
 ''')
 }
 
@@ -32,12 +32,12 @@ FROM dash_demo.invoices
 ''')
 }
 
-// ─── Widget: value_overdue_amount_amount (type=value, dataSource=sql) ───
-component('value_overdue_amount_amount') {
+// ─── Widget: value_billed_sum_amount (type=value, dataSource=visual) ───
+component('value_billed_sum_amount') {
     ctx.reportData = query('''
-SELECT round(sum(i.amount + i.tax_amount), 2) AS overdue_amount
-FROM dash_demo.invoices i
-WHERE i.status = 'overdue'
+SELECT CAST(SUM(("amount" + "tax_amount")) AS DECIMAL(31,4)) AS "billed_sum"
+FROM "dash_demo"."invoices"
+WHERE "status" = 'overdue'
 ''')
 }
 
@@ -45,16 +45,16 @@ WHERE i.status = 'overdue'
 component('chart_dd13-chart-billed-per-month-by-status') {
     ctx.reportData = query('''
 SELECT
-  CAST(DATE_TRUNC('month', dash_demo.invoices.issue_date) AS DATE) AS "IssuedAt",
   dash_demo.invoices.status AS "Status",
+  CAST(DATE_TRUNC('month', dash_demo.invoices.issue_date) AS DATE) AS "IssuedAt",
   CAST(SUM(dash_demo.invoices.amount + dash_demo.invoices.tax_amount) AS DECIMAL(31,4)) AS "Billed"
 FROM dash_demo.invoices
 WHERE dash_demo.invoices.issue_date >= :issuedFrom
   AND dash_demo.invoices.issue_date < :issuedTo__next_day
   AND dash_demo.invoices.status IN (:status)
 GROUP BY
-  CAST(DATE_TRUNC('month', dash_demo.invoices.issue_date) AS DATE),
-  dash_demo.invoices.status
+  dash_demo.invoices.status,
+  CAST(DATE_TRUNC('month', dash_demo.invoices.issue_date) AS DATE)
 ORDER BY
   "IssuedAt" ASC,
   "Status" ASC
@@ -72,6 +72,19 @@ WHERE "issue_date" >= :issuedFrom AND "issue_date" < :issuedTo__next_day
 GROUP BY "source"
 ORDER BY CASE WHEN CAST(SUM(("amount" + "tax_amount")) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(("amount" + "tax_amount")) AS DECIMAL(31,4)) DESC
 LIMIT 10000
+''')
+}
+
+// ─── Widget: chart_dd13-chart-billed-by-source__rows (type=chart, dataSource=sql) ───
+component('chart_dd13-chart-billed-by-source__rows') {
+    ctx.reportData = query('''
+SELECT "invoices".*, ("amount" + "tax_amount") AS "billed"
+FROM "dash_demo"."invoices"
+WHERE "issue_date" >= :issuedFrom AND "issue_date" < :issuedTo__next_day
+  AND "status" IN (:status)
+  AND "customer_id" = :customerId
+  AND "source" = :__drill_source
+LIMIT 500
 ''')
 }
 

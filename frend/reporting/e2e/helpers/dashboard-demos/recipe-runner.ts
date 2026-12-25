@@ -1,74 +1,31 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 // recipe-runner.ts
-// Does a recipe in the Canvas, the way a person would (section 9.3).
+// Builds a dashboard from its recipe (`recipe.ts`), the way a person builds it: each step is done with the controls a person uses for it, on
+// the screen as it is, in the order the recipe tells it.
 //
-// `runRecipe` is the only place that knows which control does which step. Every line below calls a
-// helper of `explore-data-test-helper.ts` — it never repeats the chain of one, because the copy
-// would drop the helper's guards (waits, the "already open" checks). Where a step had no helper,
-// one was added there (TODO 10), next to the ones it is like.
+// It adds nothing of its own. A step that cannot be done, because a control is not there or does not offer what the recipe asks for, stops
+// the run and says which step and which control: then the recipe is wrong, or the Canvas has a hole.
 //
-// IDS ONLY. A control is reached by its id. The two places that need more are named where they are:
-// the widgets' own boxes (`rb-<tag>` picks a widget's type) and react-grid-layout's drag handles.
-//
-// WHAT IS NOT HERE
-//
-// Screenshots. A step's optional `shot` is Phase D's; `capture` is the hook it plugs into
-// (`build-shots.ts`), called after each step once its result is on screen.
+// `capture` is the seam for the "How it was built" pictures (`build-shots.ts`), called after each step once its result is on screen.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import type { Page } from '@playwright/test';
 
+import { addDashboardFilters } from '../dashboard-filters-helper';
 import {
-  addAggregation,
-  addComputedColumn,
-  addCubeToCanvas,
-  addFilterBarParam,
-  addFilterBarParamsByForm,
-  addGroupBy,
-  addTableToCanvas,
-  addUIElement,
-  addVisualFilter,
-  addVisualSort,
-  askCube,
-  bindCubeMember,
-  bindVisualFilterToParam,
-  getLastWidgetId,
-  hideTabulatorColumns,
-  layoutWidgetsByDrag,
-  leaveOutColumns,
-  matchAnyFilter,
-  openMoreOptions,
-  publishDashboard,
-  runGroovyScript,
-  runSqlQuery,
-  setChartAxes,
-  setChartType,
-  setColumnTitle,
-  setConditionValue,
-  setGaugeConfig,
-  setGaugeField,
-  setMapConfig,
-  setNumberFormat,
-  setValueField,
-  setValueFormat,
-  setProgressConfig,
-  setSankeyConfig,
-  setTabulatorOptions,
-  setTimeBucket,
-  setTrendConfig,
-  setVisualLimit,
-  setWidgetDsl,
-  setWidgetTitle,
-  showAggregationAs,
-  switchToWidget,
-  waitForAnswer,
-  type NumberFormat,
-  type WidgetType,
+  addAggregation, addComputedColumn, addCubeToCanvas, addFormula, addGroupBy, addTableToCanvas, addUIElement, addVisualFilter, addVisualSort, addWidgetFromQuery, askCube,
+  bindCubeMember, bindVisualFilterToParam, glanceAtFinetune, glanceAtVisual, matchAnyFilter, publishDashboard, runGroovyScript,
+  runSqlQuery, setAggregationCondition, setConditionValue, setTimeBucket, setVisualLimit, showAggregationAs, showColumns, switchToWidget, waitForAnswer,
 } from '../explore-data-test-helper';
+import { placeWidget } from '../widget-place-helper';
+import {
+  hideColumns, setChart, setColumn, setGaugeConfig, setMapConfig, setPivot, setProgressConfig, setSankeyConfig, setTabulatorOptions, setTrendConfig,
+  setValueField, setValueFormat, setWidgetDsl, setWidgetSubtitle, setWidgetTitle,
+} from '../widget-settings-helper';
 import { assertUniqueIds } from './published-dashboard-checks';
-import type { DisplayConfig, FilterParam, Recipe, Step, VisualFilter } from './recipe';
+import type { CubeAsk, Look, Recipe, Step, VisualFilter, VisualQuestion } from './recipe';
 
-/** `E2E_DD_SCREENSHOTS=1`: the run also takes the "How it was built" pictures (Phase D's `build-shots.ts` plugs into `capture`). */
+/** `E2E_DD_SCREENSHOTS=1`: the run also takes the "How it was built" pictures. */
 export function shotsEnabled(): boolean {
   return process.env.E2E_DD_SCREENSHOTS === '1';
 }
@@ -80,511 +37,145 @@ export interface RecipeResult {
 }
 
 export interface RunOptions {
-  /** Called after each step, once its result is on screen: Phase D's screenshots plug in here. */
+  /** Called after each step, once its result is on screen. */
   capture?: (step: Step, index: number) => Promise<void>;
-}
-
-
-/** The widget the last step put on the canvas, which every following step acts on. */
-interface Current {
-  widgetId: string;
 }
 
 /**
  * Do a recipe from a fresh canvas with its connection picked, to the published dashboard.
  *
- * The page must be on that canvas already (`createFreshCanvas` + `selectConnection`): the run starts
- * from the empty canvas the first picture of every "How it was built" page shows.
+ * The page must be on that canvas already (`createFreshCanvas` + `selectConnection`): the run starts from the empty canvas the first picture
+ * of every "How it was built" page shows.
  */
-export async function runRecipe(
-  page: Page,
-  recipe: Recipe,
-  options: RunOptions = {},
-): Promise<RecipeResult> {
-  const current: Current = { widgetId: '' };
-  let published: RecipeResult | undefined;
-
-  for (let index = 0; index < recipe.steps.length; index++) {
-    const step = recipe.steps[index];
-    if (step.kind === 'publish') {
-      published = await doStep(page, step, current, recipe);
-    } else {
-      await doStep(page, step, current, recipe);
-    }
-    // A step must never leave an id twice on the page (section 9.3).
-    await assertUniqueIds(page.locator('body'));
-    if (options.capture) await options.capture(step, index);
-  }
-
+export async function runRecipe(page: Page, recipe: Recipe, options: RunOptions = {}): Promise<RecipeResult> {
+  const published = await runSteps(page, recipe.steps, recipe.id, options);
   if (!published) throw new Error(`recipe ${recipe.id} never publishes`);
   return published;
 }
 
-async function doStep(
-  page: Page,
-  step: Step,
-  current: Current,
-  recipe: Recipe,
-): Promise<RecipeResult | undefined> {
-  switch (step.kind) {
-    case 'filters':
-      await doFilters(page, step.via, step.params, step.dsl);
-      return undefined;
-
-    case 'addElement':
-      await addUIElement(page, step.element, step.text === undefined ? undefined : { textContent: step.text });
-      if (step.element === 'text') current.widgetId = await getLastWidgetId(page);
-      return undefined;
-
-    case 'pickTable':
-      await addTableToCanvas(page, step.table);
-      current.widgetId = await getLastWidgetId(page);
-      return undefined;
-
-    case 'pickCube':
-      await addCubeToCanvas(page, step.cubeId);
-      current.widgetId = await getLastWidgetId(page);
-      return undefined;
-
-    case 'visualQuery':
-      await doVisualQuery(page, step.query);
-      return undefined;
-
-    case 'cubeFields':
-      await doCubeFields(page, step.cube);
-      return undefined;
-
-    case 'sql':
-      await runSqlQuery(page, step.sql);
-      return undefined;
-
-    case 'script':
-      await runGroovyScript(page, step.script);
-      return undefined;
-
-    case 'visualizeAs':
-      await switchToWidget(page, step.widget);
-      return undefined;
-
-    case 'displayConfig':
-      await doDisplayConfig(page, step.widget, step.config, step.dsl, current);
-      // The tile's title, at the top of the Display tab: typed last, so no pasted DSL writes over it.
-      if (typeof step.config.widgetTitle === 'string') {
-        await page.locator('#btnDisplayTab').click();
-        await page.locator('#inputWidgetTitle').fill(step.config.widgetTitle);
-        // Back where the next widget's query is written, as the Display steps above leave it.
-        await page.waitForTimeout(500);
-        await page.locator('#btnDataTab').click();
-        await page.waitForTimeout(500);
-      }
-      return undefined;
-
-    case 'layout':
-      await layoutWidgetsByDrag(page, step.grids);
-      return undefined;
-
-    case 'publish':
-      return publishDashboard(page);
-
-    default:
-      throw new Error(`recipe ${recipe.id}: unknown step ${JSON.stringify(step)}`);
-  }
-}
-
-// ── The dashboard's filter bar ────────────────────────────────────────────────
-
-async function doFilters(
-  page: Page,
-  via: 'form' | 'dsl',
-  params: FilterParam[],
-  dsl: string | undefined,
-): Promise<void> {
-  if (via === 'dsl') {
-    if (!dsl) throw new Error('a filters step through the DSL pane carries its DSL');
-    await addFilterBarParam(page, dsl);
-    return;
-  }
-  await addFilterBarParamsByForm(
-    page,
-    params.map((p) => {
-      const choices = p.choices;
-      return {
-        label: String(p.label ?? p.id),
-        id: p.id,
-        type: p.type,
-        widget: p.control,
-        defaultValue: p.defaultValue === undefined || p.defaultValue === ''
-          || (Array.isArray(p.defaultValue) && p.defaultValue.length === 0)
-          ? undefined
-          : Array.isArray(p.defaultValue) ? p.defaultValue.join(', ') : String(p.defaultValue),
-        // The form's box takes fixed choices as values, or as `value=Label` pairs when a label is not its value
-        options: Array.isArray(choices)
-          ? (choices.every((c) => String(c.value) === c.label)
-            ? choices.map((c) => c.label)
-            : choices.map((c) => `${String(c.value)}=${c.label}`)).join(', ')
-          : choices,
-        required: p.required === true ? true : undefined,
-      };
-    }),
-  );
-}
-
-// ── A Visual query ────────────────────────────────────────────────────────────
-
-const PARAM_REF = /^\$\{(\w+)\}$/;
-
-async function doVisualQuery(page: Page, query: import('./recipe').VisualQuerySpec): Promise<void> {
-  await page.locator('#btnQueryTab-visual').click();
-  await page.waitForTimeout(500);
-
-  // Computed columns first: Filter, Summarize and Sort offer them by name.
-  for (const [i, c] of (query.computed ?? []).entries()) {
-    if ('left' in c) {
-      await addComputedColumn(page, i, c.name, c.left, c.operator, c.right);
-    } else {
-      if (i === 0) await openMoreOptions(page);
-      await page.locator('#btnAddFormula').click();
-      await page.locator(`#inputComputedName-${i}`).fill(c.name);
-      await page.locator(`#inputComputedFormula-${i}`).fill(c.formula);
-      await page.waitForTimeout(300);
+/** Some steps, one after the other, on the canvas that is open. `name` is who asks for them, for the message when one cannot be done. */
+export async function runSteps(page: Page, steps: Step[], name: string, options: RunOptions = {}): Promise<RecipeResult | undefined> {
+  let published: RecipeResult | undefined;
+  for (const [index, step] of steps.entries()) {
+    try {
+      published = (await doStep(page, step)) ?? published;
+    } catch (e) {
+      throw new Error(`${name}, step ${index + 1} (${step.kind}): ${(e as Error).message}`);
     }
+    // No step leaves an id twice on the page.
+    await assertUniqueIds(page.locator('body'));
+    if (options.capture) await options.capture(step, index);
   }
+  return published;
+}
 
-  for (const [i, f] of (query.filters ?? []).entries()) await doFilterRow(page, i, f);
-  if (query.match === 'any') await matchAnyFilter(page);
+async function doStep(page: Page, step: Step): Promise<RecipeResult | undefined> {
+  switch (step.kind) {
+    case 'filters': await addDashboardFilters(page, step.filters); return undefined;
+    case 'addElement': await addUIElement(page, step.element, step.text === undefined ? undefined : { textContent: step.text }); return undefined;
+    case 'pickTable': await addTableToCanvas(page, step.table); return undefined;
+    case 'pickCube': await addCubeToCanvas(page, step.cubeId); return undefined;
+    case 'startQuery': await addWidgetFromQuery(page); return undefined;
+    case 'visualQuery': await askByClicks(page, step.query); return undefined;
+    case 'cubeFields': await askTheCube(page, step.cube); return undefined;
+    case 'sql': await runSqlQuery(page, step.sql); return undefined;
+    case 'script': await runGroovyScript(page, step.script); return undefined;
+    case 'look': await lookAtTheOtherSide(page, step.at, step.sees); return undefined;
+    case 'visualizeAs': await switchToWidget(page, step.widget); return undefined;
+    case 'displayConfig':
+      await giveItsLook(page, step);
+      if (step.code) await setWidgetDsl(page, step.code);
+      return undefined;
+    case 'place': await placeWidget(page, step.grid); return undefined;
+    case 'publish': return publishDashboard(page);
+  }
+}
 
-  for (const [i, a] of (query.summarize ?? []).entries()) {
-    await addAggregation(page, i, a.aggregation.replace(/_/g, ' '), a.field);
-    if (a.share) await showAggregationAs(page, i, 'share');
+// ── What is asked ─────────────────────────────────────────────────────────────
+
+/** The question on the Data tab, from top to bottom: a column that is worked out first, because everything below offers it by its name. */
+async function askByClicks(page: Page, query: VisualQuestion): Promise<void> {
+  for (const [i, column] of (query.computed ?? []).entries()) {
+    if ('formula' in column) await addFormula(page, i, column.name, column.formula);
+    else await addComputedColumn(page, i, column.name, column.left, column.by, column.right);
   }
-  for (const column of query.groupBy ?? []) {
-    await addGroupBy(page, column);
-    const bucket = query.buckets?.[column];
-    if (bucket) await setTimeBucket(page, column, bucket as Parameters<typeof setTimeBucket>[2]);
+  for (const [i, filter] of (query.filters ?? []).entries()) await addFilter(page, i, filter);
+  if (query.matchAny) await matchAnyFilter(page);
+  for (const [i, { aggregation, field }] of (query.summarize ?? []).entries()) await addAggregation(page, i, aggregation, field);
+  for (const group of query.groupBy ?? []) {
+    const { column, by } = typeof group === 'string' ? { column: group, by: undefined } : group;
+    const name = await addGroupBy(page, column);
+    if (by !== undefined) await setTimeBucket(page, name, by);
   }
-  for (const [i, s] of (query.sort ?? []).entries()) await addVisualSort(page, i, s.column, s.direction.toUpperCase() as 'ASC' | 'DESC');
+  // Only a number that is asked for per something has a share, a rank or a running total, and groups to keep.
+  for (const [i, { as, only }] of (query.summarize ?? []).entries()) {
+    if (as) await showAggregationAs(page, i, as);
+    if (only) await setAggregationCondition(page, i, only.is, only.than);
+  }
+  for (const [i, { column, direction }] of (query.sort ?? []).entries()) await addVisualSort(page, i, column, direction);
   if (query.limit !== undefined) await setVisualLimit(page, query.limit);
-  if (query.leaveOut) await leaveOutColumns(page, query.leaveOut);
-
+  if (query.columns) await showColumns(page, query.columns);
   await waitForAnswer(page);
 }
 
-/** One filter row: a value, or the filter of the dashboard it is taken from; then its switch. */
-async function doFilterRow(page: Page, index: number, f: VisualFilter): Promise<void> {
-  await doFilterValue(page, index, f);
-  if (f.switchParam) {
-    await page.locator(`#selectFilterSwitch-${index}`).selectOption(`${f.switchOn ?? 'on'}:${f.switchParam}`);
-    await page.waitForTimeout(300);
+/** `${name}`: the value a filter of the dashboard has. */
+const OF_THE_DASHBOARD = /^\$\{(\w+)\}$/;
+
+async function addFilter(page: Page, index: number, { column, operator, value, valueTo, than, onlyWhile }: VisualFilter): Promise<void> {
+  await addVisualFilter(page, index, column, operator);
+  if (than !== undefined) await page.locator(`#inputFilterValue-${index}-with`).selectOption(`column:${than}`);
+  for (const [box, wanted] of [['value', value], ['valueTo', valueTo]] as const) {
+    if (wanted === undefined) continue;
+    const filter = OF_THE_DASHBOARD.exec(wanted)?.[1];
+    if (filter) await bindVisualFilterToParam(page, index, filter, box);
+    else await setConditionValue(page, `inputFilterValue${box === 'value' ? '' : 'To'}-${index}`, wanted);
   }
+  if (onlyWhile) await page.locator(`#selectFilterSwitch-${index}`).selectOption(`${onlyWhile.is}:${onlyWhile.filter}`);
 }
 
-async function doFilterValue(page: Page, index: number, f: VisualFilter): Promise<void> {
-  const bound = (v: string | undefined) => (v === undefined ? undefined : PARAM_REF.exec(v)?.[1]);
-  const lower = bound(f.value);
-  const upper = bound(f.valueTo);
-
-  if (f.operator === 'between') {
-    await addVisualFilter(page, index, f.column, 'between');
-    if (lower) await bindVisualFilterToParam(page, index, lower, 'value');
-    else if (f.value !== undefined) await setConditionValue(page, `inputFilterValue-${index}`, f.value);
-    if (upper) await bindVisualFilterToParam(page, index, upper, 'valueTo');
-    else if (f.valueTo !== undefined) await setConditionValue(page, `inputFilterValueTo-${index}`, f.valueTo);
-    await page.waitForTimeout(300);
-    return;
-  }
-  if (lower) {
-    await addVisualFilter(page, index, f.column, f.operator);
-    await bindVisualFilterToParam(page, index, lower, 'value');
-    return;
-  }
-  await addVisualFilter(page, index, f.column, f.operator, f.value);
-}
-
-// ── A cube widget ─────────────────────────────────────────────────────────────
-
-async function doCubeFields(page: Page, cube: import('./recipe').CubeSpec): Promise<void> {
+async function askTheCube(page: Page, cube: CubeAsk): Promise<void> {
   await askCube(page, cube);
-  for (const [i, b] of (cube.bindings ?? []).entries()) {
-    await bindCubeMember(page, i, { member: b.member, operator: b.operator, param: b.param, paramTo: b.paramTo });
+  for (const [i, { member, operator, filter, filterTo }] of (cube.follows ?? []).entries()) {
+    await bindCubeMember(page, i, { member, operator, param: filter, paramTo: filterTo });
   }
 }
 
-// ── The Display tab, per widget type ──────────────────────────────────────────
+/** Looks at the SQL of the clicks, or at what the clicks make of the SQL. What the recipe says stands there has to stand there. */
+async function lookAtTheOtherSide(page: Page, at: 'finetune' | 'visual', sees: string[]): Promise<void> {
+  const text = (at === 'finetune' ? await glanceAtFinetune(page) : (await glanceAtVisual(page)) ?? '').replace(/\s+/g, ' ');
+  for (const words of sees) if (!text.includes(words)) throw new Error(`a look at the other side shows no '${words}', but: ${text}`);
+}
 
-async function doDisplayConfig(
-  page: Page,
-  widget: WidgetType,
-  config: DisplayConfig,
-  dsl: string | undefined,
-  current: Current,
-): Promise<void> {
-  switch (widget) {
+// ── What it looks like ────────────────────────────────────────────────────────
+
+async function giveItsLook(page: Page, look: Look): Promise<void> {
+  const { title, subtitle, ...settings } = look.config;
+  await setLook(page, { widget: look.widget, config: settings } as Look);
+  if (title !== undefined) await setWidgetTitle(page, title);
+  if (subtitle !== undefined) await setWidgetSubtitle(page, subtitle);
+}
+
+async function setLook(page: Page, look: Look): Promise<void> {
+  switch (look.widget) {
     case 'value':
-      if (config.field) await setValueField(page, String(config.field));
-      if (config.format) await setValueFormat(page, numberFormatOf(config));
-      return;
-
-    case 'trend':
-      await setTrendConfig(page, {
-        date: config.dateField as string | undefined,
-        value: config.field as string | undefined,
-        ...numberFormatOf(config),
-        higherIsWorse: config.higherIsWorse === true ? true : undefined,
-      });
-      return;
-
-    case 'progress':
-      await setProgressConfig(page, {
-        field: config.field as string | undefined,
-        goal: config.goal as number | undefined,
-        ...numberFormatOf(config),
-      });
-      return;
-
-    case 'gauge': {
-      if (config.field) await setGaugeField(page, String(config.field));
-      await setGaugeConfig(page, {
-        min: config.min as number | undefined,
-        max: config.max as number | undefined,
-        ...numberFormatOf(config),
-        bands: endsOfRanges(config.bands),
-        higherIsWorse: config.higherIsWorse === true ? true : undefined,
-      });
-      return;
+      if (look.config.field !== undefined) await setValueField(page, look.config.field);
+      return setValueFormat(page, look.config);
+    case 'trend': return setTrendConfig(page, look.config);
+    case 'gauge': return setGaugeConfig(page, look.config);
+    case 'progress': return setProgressConfig(page, look.config);
+    case 'chart': return setChart(page, look.config);
+    case 'pivot': return setPivot(page, look.config);
+    case 'map': return setMapConfig(page, look.config);
+    case 'sankey': return setSankeyConfig(page, look.config);
+    case 'tabulator': {
+      const { hide, columns, ...table } = look.config;
+      await setTabulatorOptions(page, table);
+      if (hide) await hideColumns(page, hide);
+      for (const [field, says] of Object.entries(columns ?? {})) await setColumn(page, field, says);
+      return undefined;
     }
-
-    case 'map':
-      await setMapConfig(page, {
-        type: config.mapType as 'region' | 'pin' | 'grid',
-        region: config.region as string | undefined,
-        regionField: config.regionField as string | undefined,
-        field: config.field as string | undefined,
-        latitudeField: config.latitudeField as string | undefined,
-        longitudeField: config.longitudeField as string | undefined,
-        ...numberFormatOf(config),
-      });
-      return;
-
-    case 'sankey':
-      await setSankeyConfig(page, {
-        source: config.sourceField as string | undefined,
-        target: config.targetField as string | undefined,
-        value: config.field as string | undefined,
-        ...numberFormatOf(config),
-      });
-      return;
-
-    case 'chart':
-      if (dsl) {
-        await doChart(page, config);
-        await setWidgetDsl(page, dsl);
-      } else {
-        await doChartByPickers(page, config);
-      }
-      return;
-
-    case 'tabulator':
-      await doTabulator(page, config, current);
-      if (dsl) await setWidgetDsl(page, dsl);
-      return;
-
-    case 'pivot':
-      // A pivot's fields are added to its lists (`btnAddPivotField-<list>`, then `btnPickPivotField-<field>`),
-      // or the shipped DSL is pasted where a recipe carries one.
-      if (dsl) await setWidgetDsl(page, dsl);
-      else await doPivotByPickers(page, config);
-      return;
-
     case 'detail':
-      await doColumnTitles(page, config, current);
-      return;
-
-    default:
-      // text and divider: their content is the step that added them.
-      return;
-  }
-}
-
-/** How the numbers of a widget, a chart or a column are written, out of its settings. */
-function numberFormatOf(settings: object): NumberFormat {
-  const { format, currency, decimals, compact } = settings as NumberFormat;
-  return { format, currency, decimals, compact };
-}
-
-/** Where the colored ranges of a gauge end, all but the last one, which goes to the end of the scale. */
-function endsOfRanges(bands: unknown): number[] | undefined {
-  return Array.isArray(bands) ? (bands as Array<{ to: number }>).slice(0, -1).map((b) => b.to) : undefined;
-}
-
-/**
- * A chart: its title, its type, its X axis and its first number, through the pickers. The step after this one (`dsl`)
- * says the whole chart in the DSL pane, all but the title, which stands over the chart and is not of its DSL.
- */
-async function doChart(page: Page, config: DisplayConfig): Promise<void> {
-  const dsl = (config.dslConfig ?? {}) as { type?: string; data?: { labelField?: string; datasets?: Array<{ field: string }> } };
-  if (dsl.type) await setChartType(page, dsl.type);
-  const x = dsl.data?.labelField;
-  const y = dsl.data?.datasets?.[0]?.field;
-  if (x !== undefined || y !== undefined) await setChartAxes(page, { x, y });
-  if (config.widgetTitle) await setWidgetTitle(page, String(config.widgetTitle));
-}
-
-/**
- * A chart said by the pickers alone, with no DSL pasted after them: what `doChart` sets, then the column of the colors,
- * every number with its axis and its name, the numbers on the chart, stacking, the ends of the axis, the top, the number
- * format, the colors and the clicks. A setting the chart does not have is left as the panel picks it from the data.
- */
-async function doChartByPickers(page: Page, config: DisplayConfig): Promise<void> {
-  type Dataset = { field: string; label?: string; yAxisID?: string };
-  const dsl = (config.dslConfig ?? {}) as {
-    type?: string;
-    palette?: string;
-    clicksFilter?: boolean;
-    valueLabels?: boolean;
-    stacked?: boolean | 'percent';
-    sort?: string;
-    topN?: number;
-    data?: { labelField?: string; seriesField?: string; datasets?: Dataset[] };
-    options?: { scales?: Record<string, { min?: number; max?: number }> };
-  } & NumberFormat;
-  await doChart(page, config);
-  await page.locator('#btnDisplayTab').click();
-
-  const datasets = dsl.data?.datasets ?? [];
-  for (const [i, d] of datasets.entries()) {
-    if (i === 0) continue;
-    await page.locator('#btnAddChartYAxis').click();
-    await page.locator(`#selectChartYAxis-${i}`).selectOption(d.field);
-    if (d.yAxisID === 'y1') await page.locator(`#chkChartSeriesRightAxis-${i}`).check();
-  }
-  // Rows named by two columns have the second one as their colors already; the list is there while there is a choice.
-  const colors = page.locator('#selectChartXAxis-1');
-  if (dsl.data?.seriesField && (await colors.isVisible())) await colors.selectOption(dsl.data.seriesField);
-  if (dsl.valueLabels === true) await page.locator('#chkChartLabels').check();
-  if (dsl.sort) await page.locator('#selectChartOrder').selectOption(dsl.sort);
-  if (dsl.topN !== undefined) {
-    await page.locator('#inputChartTopN').fill(String(dsl.topN));
-    await page.locator('#inputChartTopN').press('Enter');
-  }
-  await setNumberFormat(page, 'Chart', numberFormatOf(dsl));
-  if (dsl.palette) await page.locator(`#btnChartPalette-${dsl.palette}`).click();
-
-  await openMoreOptions(page);
-  // A number is called as its column is until a name is typed.
-  for (const [i, d] of datasets.entries()) if (d.label) await page.locator(`#inputChartSeriesLabel-${i}`).fill(d.label);
-  if (dsl.stacked !== undefined) await page.locator(`#btnChartStacked-${dsl.stacked === true ? 'on' : dsl.stacked === false ? 'off' : 'percent'}`).click();
-  const ends = dsl.options?.scales?.[dsl.type === 'row' ? 'x' : 'y'];
-  if (ends?.min !== undefined) await page.locator('#inputChartAxisMin').fill(String(ends.min));
-  if (ends?.max !== undefined) await page.locator('#inputChartAxisMax').fill(String(ends.max));
-  if (dsl.clicksFilter === true) await page.locator('#chkChartClicksFilter').check();
-  await page.waitForTimeout(500);
-  await page.locator('#btnDataTab').click();
-  await page.waitForTimeout(500);
-}
-
-/** Put a field that is not in the pivot into one of its lists (`rows`, `cols`, `vals` = Values), from its "+ Add a field". */
-export async function addPivotField(page: Page, field: string, zone: 'rows' | 'cols' | 'vals'): Promise<void> {
-  await page.locator(`#btnAddPivotField-${zone}`).click();
-  await page.locator(`[id="btnPickPivotField-${field}"]`).click();
-  await page.locator(`[id="pivotZone-${zone}"] [id="btnDragPivotField-${field}"]`).waitFor({ state: 'visible', timeout: 10_000 });
-}
-
-/**
- * Drag a field of the pivot into one of its lists with the mouse, as a person does. It becomes the last one of the list it is
- * let go in: what the drop does is the caller's to check.
- */
-export async function dragPivotChip(page: Page, field: string, zone: 'rows' | 'cols' | 'vals'): Promise<void> {
-  const chip = page.locator(`[id="btnDragPivotField-${field}"]`);
-  const target = page.locator(`[id="pivotZone-${zone}"]`);
-  await chip.waitFor({ state: 'visible', timeout: 10_000 });
-  await target.scrollIntoViewIfNeeded();
-  await chip.scrollIntoViewIfNeeded();
-  const from = await chip.boundingBox();
-  if (!from) throw new Error(`cannot drag ${field} to ${zone}: the field has no box`);
-  const height = page.viewportSize()?.height ?? Infinity;
-  if (from.y < 0 || from.y + from.height > height) throw new Error(`cannot drag ${field} to ${zone}: the field is off screen (y ${from.y}, window ${height})`);
-  // dnd-kit's pointer sensor needs a real press, a few moves and a release.
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(from.x + from.width / 2 + 8, from.y + from.height / 2 + 8, { steps: 4 });
-  // dnd-kit scrolls the panel while the pointer is near one of its edges, so the list may have moved under the pointer on the
-  // way: the release follows the list to where it stands still.
-  let at: { x: number; y: number; width: number; height: number } | null = null;
-  for (let i = 0; i < 6; i++) {
-    const now = await target.boundingBox();
-    if (!now || now.y < 0 || now.y + now.height > height) {
-      await page.mouse.up();
-      throw new Error(`cannot drag ${field} to ${zone}: the list is off screen (y ${now?.y}, window ${height})`);
-    }
-    if (at && Math.abs(now.x - at.x) < 1 && Math.abs(now.y - at.y) < 1 && Math.abs(now.height - at.height) < 1) break;
-    at = now;
-    await page.mouse.move(at.x + at.width / 2, at.y + at.height - 5, { steps: i === 0 ? 12 : 3 });
-    await page.waitForTimeout(100);
-  }
-  await page.mouse.up();
-}
-
-/**
- * A pivot said by its panel, with no DSL pasted: every field taken out, then added to its list in order, then the
- * summary, the heat map, the totals and both orders. A setting the pivot does not have is left as the panel picks it.
- */
-async function doPivotByPickers(page: Page, config: DisplayConfig): Promise<void> {
-  const dsl = (config.dslConfig ?? {}) as {
-    rows?: string[]; cols?: string[]; values?: string[]; aggregation?: string; type?: 'table' | 'heatmap' | 'rowHeatmap' | 'columnHeatmap';
-    rowOrder?: string; colOrder?: string; rowTotals?: boolean; colTotals?: boolean;
-  };
-  await page.locator('#btnDisplayTab').click();
-  await page.locator('#configPanel-pivot').waitFor({ state: 'visible', timeout: 10_000 });
-  // Switching to a pivot lays the fields out by itself.
-  const assigned = page.locator('[id^="btnRemovePivotField-"]');
-  for (let left = await assigned.count(); left > 0; left = await assigned.count()) {
-    await assigned.first().click();
-    await page.waitForTimeout(300);
-  }
-  // The list of the values is `pivotZone-vals`.
-  for (const [key, zone] of [['rows', 'rows'], ['cols', 'cols'], ['values', 'vals']] as const) {
-    for (const field of dsl[key] ?? []) await addPivotField(page, field, zone);
-  }
-  if (dsl.aggregation) await page.locator('#selectPivotAggregation').selectOption(dsl.aggregation);
-  if (dsl.type && dsl.type !== 'table') await page.locator('#chkPivotHeatmap').check();
-  for (const [key, id] of [['rowTotals', '#chkPivotRowTotals'], ['colTotals', '#chkPivotColTotals']] as const) {
-    if (dsl[key] !== undefined) await page.locator(id).setChecked(dsl[key]!);
-  }
-  await openMoreOptions(page);
-  if (dsl.rowOrder) await page.locator('#selectPivotRowOrder').selectOption(dsl.rowOrder);
-  if (dsl.colOrder) await page.locator('#selectPivotColOrder').selectOption(dsl.colOrder);
-  if (dsl.type === 'rowHeatmap' || dsl.type === 'columnHeatmap') await page.locator(`#btnPivotHeat-${dsl.type}`).click();
-  await page.waitForTimeout(500);
-  await page.locator('#btnDataTab').click();
-  await page.waitForTimeout(500);
-}
-
-/** A Tabulator: rows per page, theme, currency, hidden columns, column titles. */
-async function doTabulator(page: Page, config: DisplayConfig, current: Current): Promise<void> {
-  const dsl = (config.dslConfig ?? {}) as {
-    currency?: string;
-    options?: { pagination?: boolean; paginationSize?: number; theme?: string };
-    hiddenColumns?: string[];
-  };
-  const options = dsl.options ?? {};
-  await setTabulatorOptions(page, {
-    pageSize: options.pagination === false ? 'all' : options.paginationSize,
-    theme: options.theme,
-    currency: dsl.currency,
-  });
-  const hidden = dsl.hiddenColumns ?? [];
-  if (hidden.length > 0) await hideTabulatorColumns(page, hidden);
-  await doColumnTitles(page, config, current);
-}
-
-/** Every `columnTitle` of a Tabulator or Detail, and how its numbers are written, through the button on its name. */
-async function doColumnTitles(
-  page: Page,
-  config: DisplayConfig,
-  current: Current,
-): Promise<void> {
-  const settings = (config.columnSettings ?? {}) as Record<string, { columnTitle?: string } & NumberFormat>;
-  for (const [field, s] of Object.entries(settings)) {
-    if (s.columnTitle) await setColumnTitle(page, current.widgetId, field, s.columnTitle, numberFormatOf(s));
+      for (const [field, says] of Object.entries(look.config.columns ?? {})) await setColumn(page, field, says);
+      return undefined;
   }
 }

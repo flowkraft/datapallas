@@ -5,10 +5,32 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-cohort-retention",
   "state": {
-    "id": "g-dd-cohort-retention",
-    "name": "Cohort Retention",
-    "description": "Every signup cohort against how long it kept ordering, at its own grain: the heatmap cohort by cohort, the curve before and after March 2025, and the one number for the board pack.",
-    "connectionId": "rbt-sample-northwind-duckdb-4f2",
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "customerType",
+          "label": "Customer type",
+          "type": "string",
+          "control": "radio",
+          "choices": [
+            {
+              "value": "all",
+              "label": "All"
+            },
+            {
+              "value": "business",
+              "label": "business"
+            },
+            {
+              "value": "consumer",
+              "label": "consumer"
+            }
+          ],
+          "defaultValue": "all",
+          "required": true
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd10-text-title",
@@ -37,10 +59,16 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH base AS (\n  SELECT c.customer_id AS customer_id,\n         c.signup_date AS signup_date,\n         CASE WHEN ${customerType} = 'business'\n              THEN CAST(year(c.signup_date) AS VARCHAR) || ' Q' || CAST(quarter(c.signup_date) AS VARCHAR)\n              ELSE strftime(date_trunc('month', c.signup_date), '%Y-%m') END AS cohort,\n         CASE WHEN ${customerType} = 'business' THEN 3 ELSE 1 END AS step\n  FROM dash_demo.customers c\n  WHERE true\n  AND (${customerType} = 'all' OR c.customer_type = ${customerType})\n),\nperiods AS (SELECT unnest(range(1, 13)) AS n)\nSELECT b.cohort AS cohort,\n       lpad(CAST(p.n AS VARCHAR), 2, '0') AS periods_since_signup,\n       round(100.0 * count(DISTINCT CASE WHEN EXISTS (SELECT 1 FROM dash_demo.orders o\n                                  WHERE o.customer_id = b.customer_id\n                                    AND o.status <> 'cancelled'\n                                    AND o.order_ts >= b.signup_date + (p.n - 1) * b.step * INTERVAL 1 MONTH\n                                    AND o.order_ts < b.signup_date + (p.n + 1) * b.step * INTERVAL 1 MONTH)\n                                THEN b.customer_id END)\n                   / count(DISTINCT b.customer_id), 2) AS retention_pct\nFROM base b\nCROSS JOIN periods p\nGROUP BY 1, 2\nORDER BY 1, 2"
+          "sql": "WITH base AS (\n  SELECT c.customer_id AS customer_id,\n         c.signup_date AS signup_date,\n         CASE WHEN ${customerType} = 'business'\n              THEN CAST(year(c.signup_date) AS VARCHAR) || ' Q' || CAST(quarter(c.signup_date) AS VARCHAR)\n              ELSE strftime(date_trunc('month', c.signup_date), '%Y-%m') END AS cohort,\n         CASE WHEN ${customerType} = 'business' THEN 3 ELSE 1 END AS step\n  FROM dash_demo.customers c\n  WHERE true\n  AND (${customerType} = 'all' OR c.customer_type = ${customerType})\n),\nperiods AS (SELECT unnest(range(1, 13)) AS n)\nSELECT b.cohort AS cohort,\n       lpad(CAST(p.n AS VARCHAR), 2, '0') AS periods_since_signup,\n       round(100.0 * count(DISTINCT CASE WHEN EXISTS (SELECT 1 FROM dash_demo.orders o\n                                  WHERE o.customer_id = b.customer_id\n                                    AND o.status <> 'cancelled'\n                                    AND o.order_ts >= b.signup_date + (p.n - 1) * b.step * INTERVAL 1 MONTH\n                                    AND o.order_ts < b.signup_date + (p.n + 1) * b.step * INTERVAL 1 MONTH)\n                                THEN b.customer_id END)\n                   / count(DISTINCT b.customer_id), 2) AS retention_pct\nFROM base b\nCROSS JOIN periods p\nGROUP BY 1, 2\nORDER BY 1, 2",
+          "tables": [
+            "dash_demo.customers",
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Retention by cohort",
+          "_auto_pivotLayout": true,
+          "_auto_pivotRowOrder": true,
+          "_auto_pivotColOrder": true,
           "dslConfig": {
             "rows": [
               "cohort"
@@ -54,10 +82,44 @@
             "type": "heatmap",
             "rowOrder": "key_a_to_z",
             "colOrder": "key_a_to_z"
-          }
+          },
+          "widgetTitle": "Retention by cohort"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "cohort",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "periods_since_signup",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "retention_pct",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "cohort",
+              "kind": "temporal",
+              "bucket": "month"
+            },
+            {
+              "name": "periods_since_signup",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "retention_pct"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd10-chart-retention-curve",
@@ -70,26 +132,66 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH base AS (\n  SELECT c.customer_id AS customer_id,\n         c.signup_date AS signup_date,\n         1 AS step,\n         CASE WHEN c.signup_date < DATE '2025-03-01' THEN 'before March 2025'\n              ELSE 'from March 2025' END AS cohort_group\n  FROM dash_demo.customers c\n  WHERE ((c.signup_date >= DATE '2024-03-01' AND c.signup_date < DATE '2025-01-01')\n      OR (c.signup_date >= DATE '2025-03-01' AND c.signup_date < DATE '2026-01-01'))\n  AND (${customerType} = 'all' OR c.customer_type = ${customerType})\n),\nperiods AS (SELECT unnest(range(1, 13)) AS n)\nSELECT p.n AS month_since_signup,\n       b.cohort_group AS cohort_group,\n       round(100.0 * count(DISTINCT CASE WHEN EXISTS (SELECT 1 FROM dash_demo.orders o\n                                  WHERE o.customer_id = b.customer_id\n                                    AND o.status <> 'cancelled'\n                                    AND o.order_ts >= b.signup_date + (p.n - 1) * b.step * INTERVAL 1 MONTH\n                                    AND o.order_ts < b.signup_date + (p.n + 1) * b.step * INTERVAL 1 MONTH)\n                                THEN b.customer_id END)\n                   / count(DISTINCT b.customer_id), 2) AS retention_pct\nFROM base b\nCROSS JOIN periods p\nGROUP BY 1, 2\nORDER BY 1, 2"
+          "sql": "WITH base AS (\n  SELECT c.customer_id AS customer_id,\n         c.signup_date AS signup_date,\n         1 AS step,\n         CASE WHEN c.signup_date < DATE '2025-03-01' THEN 'before March 2025'\n              ELSE 'from March 2025' END AS cohort_group\n  FROM dash_demo.customers c\n  WHERE ((c.signup_date >= DATE '2024-03-01' AND c.signup_date < DATE '2025-01-01')\n      OR (c.signup_date >= DATE '2025-03-01' AND c.signup_date < DATE '2026-01-01'))\n  AND (${customerType} = 'all' OR c.customer_type = ${customerType})\n),\nperiods AS (SELECT unnest(range(1, 13)) AS n)\nSELECT p.n AS month_since_signup,\n       b.cohort_group AS cohort_group,\n       round(100.0 * count(DISTINCT CASE WHEN EXISTS (SELECT 1 FROM dash_demo.orders o\n                                  WHERE o.customer_id = b.customer_id\n                                    AND o.status <> 'cancelled'\n                                    AND o.order_ts >= b.signup_date + (p.n - 1) * b.step * INTERVAL 1 MONTH\n                                    AND o.order_ts < b.signup_date + (p.n + 1) * b.step * INTERVAL 1 MONTH)\n                                THEN b.customer_id END)\n                   / count(DISTINCT b.customer_id), 2) AS retention_pct\nFROM base b\nCROSS JOIN periods p\nGROUP BY 1, 2\nORDER BY 1, 2",
+          "tables": [
+            "dash_demo.customers",
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Retention curve: the ten months either side of March 2025",
+          "_auto_type": true,
+          "_auto_chartType": true,
+          "_auto_chartX": true,
+          "_auto_chartSeries": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "line",
             "data": {
-              "labelField": "month_since_signup",
-              "seriesField": "cohort_group",
               "datasets": [
                 {
-                  "field": "retention_pct",
-                  "label": "Still ordering %"
+                  "field": "retention_pct"
                 }
-              ]
+              ],
+              "labelField": "month_since_signup",
+              "seriesField": "cohort_group"
             }
-          }
+          },
+          "widgetTitle": "Retention curve: the ten months either side of March 2025"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "month_since_signup",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "cohort_group",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "retention_pct",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "month_since_signup",
+              "kind": "temporal"
+            },
+            {
+              "name": "cohort_group",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "retention_pct"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd10-value-average-6-month-retention",
@@ -102,38 +204,36 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(1.0 * count(CASE WHEN EXISTS (SELECT 1 FROM dash_demo.orders o\n                                           WHERE o.customer_id = c.customer_id\n                                             AND o.status <> 'cancelled'\n                                             AND o.order_ts >= c.signup_date + INTERVAL 5 MONTH\n                                             AND o.order_ts < c.signup_date + INTERVAL 7 MONTH)\n                          THEN 1 END) / count(*), 4) AS retention_pct\nFROM dash_demo.customers c\nWHERE c.signup_date >= DATE '2024-01-01'\n  AND c.signup_date < DATE '2026-04-01'\n  AND (${customerType} = 'all' OR c.customer_type = ${customerType})"
+          "sql": "SELECT round(1.0 * count(CASE WHEN EXISTS (SELECT 1 FROM dash_demo.orders o\n                                           WHERE o.customer_id = c.customer_id\n                                             AND o.status <> 'cancelled'\n                                             AND o.order_ts >= c.signup_date + INTERVAL 5 MONTH\n                                             AND o.order_ts < c.signup_date + INTERVAL 7 MONTH)\n                          THEN 1 END) / count(*), 4) AS retention_pct\nFROM dash_demo.customers c\nWHERE c.signup_date >= DATE '2024-01-01'\n  AND c.signup_date < DATE '2026-04-01'\n  AND (${customerType} = 'all' OR c.customer_type = ${customerType})",
+          "tables": [
+            "dash_demo.orders",
+            "dash_demo.customers"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "retention_pct",
-          "widgetTitle": "Average 6-month retention",
-          "format": "percent"
+          "_auto_field": true,
+          "format": "percent",
+          "_auto_format": true,
+          "widgetTitle": "Average 6-month retention"
         },
-        "columns": null,
-        "shape": null
-      }
-    ],
-    "queryResults": {},
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "customerType",
-          "type": "string",
-          "label": "Customer type",
-          "defaultValue": "all",
-          "required": true,
-          "control": "radio",
-          "choices": "SELECT 'all' AS value, 'All' AS label UNION ALL SELECT DISTINCT customer_type AS value, customer_type AS label FROM dash_demo.customers ORDER BY label"
+        "columns": [
+          {
+            "columnName": "retention_pct",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "retention_pct"
+            }
+          ]
         }
-      ]
-    },
-    "filterValues": {},
-    "filterVersion": 0,
-    "selectedWidgetId": null,
-    "editMode": false,
-    "exportedReportCode": "g-dd-cohort-retention",
-    "exploreSelections": [],
-    "exploreFieldStates": {},
-    "exploreVersion": 0
+      }
+    ]
   }
 }

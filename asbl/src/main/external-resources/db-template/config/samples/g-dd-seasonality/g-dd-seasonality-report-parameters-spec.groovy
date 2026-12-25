@@ -1,9 +1,8 @@
 reportParameters {
   parameter('channel') {
-    type 'string'
     label 'Channel'
-    required false
+    type 'string'
     control 'select'
-    choices 'SELECT \'\' AS value, \'-- All channels --\' AS label UNION ALL SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY label'
+    choices 'SELECT DISTINCT "channel" FROM "dash_demo"."orders" WHERE "channel" IS NOT NULL ORDER BY "channel"'
   }
 }

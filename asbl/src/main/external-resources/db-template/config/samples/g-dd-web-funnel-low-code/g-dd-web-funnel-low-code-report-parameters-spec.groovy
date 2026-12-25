@@ -1,22 +1,20 @@
 reportParameters {
   parameter('dateFrom') {
-    type 'date'
     label 'From'
-    defaultValue '{dataToday:minus 11 months, startOf month}'
+    type 'date'
     required true
-    control 'date'
+    defaultValue '{dataToday:minus 11 months, startOf month}'
   }
   parameter('dateTo') {
-    type 'date'
     label 'To'
-    defaultValue '{dataToday}'
+    type 'date'
     required true
-    control 'date'
+    defaultValue '{dataToday}'
   }
   parameter('device') {
-    type 'string'
     label 'Device'
+    type 'string'
     control 'multiselect'
-    choices 'SELECT DISTINCT device AS value, device AS label FROM dash_demo.web_sessions ORDER BY label'
+    choices 'SELECT DISTINCT "device" FROM "dash_demo"."web_sessions" WHERE "device" IS NOT NULL ORDER BY "device"'
   }
 }

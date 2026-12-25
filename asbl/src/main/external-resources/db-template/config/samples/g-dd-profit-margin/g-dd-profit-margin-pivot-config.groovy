@@ -3,7 +3,7 @@ pivotTable('pivot_dd16-pivot-margin-by-category-quarter') {
   cols 'OrderedAt'
   values 'MarginPct'
   type 'heatmap'
-  rowOrder 'key_a_to_z'
+  rowOrder 'value_z_to_a'
   colOrder 'key_a_to_z'
   fieldList false
   columnFormats {

@@ -15,8 +15,8 @@
 // WHICH PICTURES, IN WHICH ORDER
 //
 //   1. `start`:   the empty canvas with the connection picked, before the first step;
-//   2. `capture`: one picture per recipe step that has a `shot`: the step's result, ringed, with the
-//                 step's title and caption as its callout. One user intention, one picture;
+//   2. `capture`: one picture per recipe step that has words (`step-words.ts`): the step's result, ringed,
+//                 with the step's title and caption as its callout. One user intention, one picture;
 //   3. `finish`:  the published dashboard on its own page, then the demo's first story answered - the
 //                 dashboard opened with the story's values in its URL (TODO 5f), the same view Show Me gives
 //                 on the Gallery. A demo with no story ends on its first interaction's filters instead.
@@ -45,6 +45,7 @@ import { demoOf, loadChecks, loadStories, pad, type Demo, type Story } from './d
 import { asStanding, openPublished, readParams, waitForChartsIn, watchForErrors } from './published-dashboard-checks';
 import type { Recipe, Step } from './recipe';
 import { shotsEnabled, type RecipeResult } from './recipe-runner';
+import { wordsOf } from './step-words';
 
 /** The viewport every picture is taken at, as `canvas-dashboard.screens.ts`. */
 export const SHOT_VIEWPORT = { width: 1500, height: 900 };
@@ -147,19 +148,20 @@ export function createBuildShots(
     },
 
     async capture(step, index) {
-      if (step.kind === 'pickTable' || step.kind === 'pickCube' || (step.kind === 'addElement' && step.element === 'text')) {
+      if (['pickTable', 'pickCube', 'startQuery'].includes(step.kind) || (step.kind === 'addElement' && step.element === 'text')) {
         widgetId = await getLastWidgetId(page);
       }
-      if (!step.shot) return;
+      const words = wordsOf(recipe, index);
+      if (!words) return;
 
       try {
         if (needsData(step)) await widgetDrawn(page, widgetId);
         await waitForRbChartsRendered(page);
         await noWidgetInError(page);
       } catch (e) {
-        throw new Error(`${recipe.id}, step ${index + 1} (${step.kind}) '${step.shot.title}': ${(e as Error).message}`);
+        throw new Error(`${recipe.id}, step ${index + 1} (${step.kind}) '${words.title}': ${(e as Error).message}`);
       }
-      await shoot(step.shot.title, step.shot.caption, ringOf(page, step, widgetId), step.shot.code ?? codeOf(step));
+      await shoot(words.title, words.caption, ringOf(page, step, widgetId), words.code);
     },
 
     async finish(published) {
@@ -193,7 +195,7 @@ export function createBuildShots(
   };
 }
 
-// ── What a picture rings, waits for and carries ───────────────────────────────
+// ── What a picture rings and waits for ────────────────────────────────────────
 
 /** Steps that leave a result to draw in the current widget. A Text or a Divider has no such step. */
 function needsData(step: Step): boolean {
@@ -210,34 +212,15 @@ function needsData(step: Step): boolean {
   }
 }
 
-/** The control the step used, which the picture rings. A `highlight` in the recipe wins. */
+/** What the step has changed, which the picture rings. */
 function ringOf(page: Page, step: Step, widgetId: string): Locator | undefined {
-  if (step.shot?.highlight) return page.locator(`[id="${step.shot.highlight}"]`);
   switch (step.kind) {
     case 'filters':
       return page.locator('#parameterBarContainer');
-    case 'layout':
-      return page.locator('#canvasGrid');
     case 'publish':
       return page.locator('#btnPublishDashboard');
     default:
       return widgetId ? page.locator(`[id="widget-${widgetId}"]`) : undefined;
-  }
-}
-
-/** SQL, a script or a DSL the reader can copy, written as the step typed it. */
-function codeOf(step: Step): string | undefined {
-  switch (step.kind) {
-    case 'sql':
-      return step.sql;
-    case 'script':
-      return step.script;
-    case 'filters':
-      return step.via === 'dsl' ? step.dsl : undefined;
-    case 'displayConfig':
-      return step.dsl;
-    default:
-      return undefined;
   }
 }
 

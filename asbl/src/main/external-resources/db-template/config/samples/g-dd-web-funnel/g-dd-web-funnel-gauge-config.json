@@ -1,6 +1,6 @@
 {
-  "gauge_conversion_rate_rate" : {
-    "field" : "conversion_rate",
+  "gauge_conversion_avg_rate" : {
+    "field" : "conversion_avg",
     "format" : "percent",
     "label" : "Conversion rate",
     "min" : 0,

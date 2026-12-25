@@ -17,15 +17,13 @@ WHERE dash_demo.orders.delivered_ts >= :dateFrom
 ''')
 }
 
-// ─── Widget: value_average_days_to_deliver_deliver (type=value, dataSource=sql) ───
-component('value_average_days_to_deliver_deliver') {
+// ─── Widget: value_days_to_deliver_avg_deliver (type=value, dataSource=visual) ───
+component('value_days_to_deliver_avg_deliver') {
     ctx.reportData = query('''
-SELECT round(avg(date_diff('day', o.order_ts::DATE, o.delivered_ts::DATE)), 2) AS average_days_to_deliver
-FROM dash_demo.orders o
-WHERE o.delivered_ts IS NOT NULL
-  AND o.delivered_ts >= :dateFrom
-  AND o.delivered_ts < :dateTo__next_day
-  AND o.carrier IN (:carrier)
+SELECT CAST(AVG(CAST(date_diff('day', CAST("order_ts" AS DATE), CAST("delivered_ts" AS DATE)) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "days_to_deliver_avg"
+FROM "dash_demo"."orders"
+WHERE "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
+  AND "carrier" IN (:carrier)
 ''')
 }
 
@@ -58,32 +56,39 @@ ORDER BY
 ''')
 }
 
-// ─── Widget: chart_dd20-chart-late-by-carrier (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd20-chart-late-by-carrier (type=chart, dataSource=visual) ───
 component('chart_dd20-chart-late-by-carrier') {
     ctx.reportData = query('''
-SELECT o.carrier AS carrier,
-       round(100.0 * count(CASE WHEN o.delivered_ts::DATE > o.promised_date THEN 1 END) / count(*), 2) AS late_pct
-FROM dash_demo.orders o
-WHERE o.delivered_ts IS NOT NULL
-  AND o.delivered_ts >= :dateFrom
-  AND o.delivered_ts < :dateTo__next_day
-  AND o.carrier IN (:carrier)
-GROUP BY o.carrier
-ORDER BY late_pct DESC
+SELECT "carrier", CAST(AVG(CAST((CASE WHEN (date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) > 0) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "late_avg"
+FROM "dash_demo"."orders"
+WHERE "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
+  AND "carrier" IN (:carrier)
+GROUP BY "carrier"
+ORDER BY CASE WHEN CAST(AVG(CAST((CASE WHEN (date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) > 0) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST((CASE WHEN (date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) > 0) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC
+LIMIT 10000
 ''')
 }
 
-// ─── Widget: chart_dd20-chart-boxplot-delivery-days-by-carrier (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd20-chart-late-by-carrier__rows (type=chart, dataSource=sql) ───
+component('chart_dd20-chart-late-by-carrier__rows') {
+    ctx.reportData = query('''
+SELECT "orders".*, (CASE WHEN (date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) > 0) THEN 100 ELSE 0 END) AS "late"
+FROM "dash_demo"."orders"
+WHERE "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
+  AND "carrier" IN (:carrier)
+  AND "carrier" = :__drill_carrier
+LIMIT 500
+''')
+}
+
+// ─── Widget: chart_dd20-chart-boxplot-delivery-days-by-carrier (type=chart, dataSource=visual) ───
 component('chart_dd20-chart-boxplot-delivery-days-by-carrier') {
     ctx.reportData = query('''
-SELECT o.carrier AS carrier,
-       date_diff('day', o.order_ts::DATE, o.delivered_ts::DATE) AS delivery_days
-FROM dash_demo.orders o
-WHERE o.delivered_ts IS NOT NULL
-  AND o.delivered_ts >= :dateFrom
-  AND o.delivered_ts < :dateTo__next_day
-  AND o.carrier IN (:carrier)
-ORDER BY o.carrier, delivery_days
+SELECT "orders".*, date_diff('day', CAST("order_ts" AS DATE), CAST("delivered_ts" AS DATE)) AS "days_to_deliver"
+FROM "dash_demo"."orders"
+WHERE "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
+  AND "carrier" IN (:carrier)
+LIMIT 10000
 ''')
 }
 
@@ -105,8 +110,8 @@ ORDER BY g.country
 ''')
 }
 
-// ─── Widget: tabulator_orders_orders (type=tabulator, dataSource=sql) ───
-component('tabulator_orders_orders') {
+// ─── Widget: tabulator_dd20-table-late-orders (type=tabulator, dataSource=sql) ───
+component('tabulator_dd20-table-late-orders') {
     ctx.reportData = query('''
 SELECT o.order_id AS order_id,
        o.carrier AS carrier,

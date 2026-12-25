@@ -1,17 +1,18 @@
 chart('chart_dd13-chart-billed-per-month-by-status') {
   type 'bar'
-  currency 'EUR'
-  stacked true
   data {
-    labelField 'IssuedAt'
     datasets {
       dataset {
         field 'Billed'
-        label 'Billed'
       }
     }
+    labelField 'IssuedAt'
     seriesField 'Status'
   }
+  sort 'name'
+  format 'currency'
+  currency 'EUR'
+  stacked true
 }
 
 
@@ -21,7 +22,6 @@ chart('chart_dd13-chart-billed-by-source') {
     datasets {
       dataset {
         field 'billed_sum_pct'
-        label 'Share of billing %'
       }
     }
     labelField 'source'
@@ -31,14 +31,15 @@ chart('chart_dd13-chart-billed-by-source') {
 
 chart('chart_dd13-chart-top-10-customers-by-billed') {
   type 'row'
-  currency 'EUR'
   data {
-    labelField 'Customer'
     datasets {
       dataset {
         field 'Billed'
-        label 'Billed'
       }
     }
+    labelField 'Customer'
   }
+  sort 'largest'
+  format 'currency'
+  currency 'EUR'
 }

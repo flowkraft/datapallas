@@ -1,24 +1,23 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 // canvas-dashboard-demos-low-code.spec.ts
-// The "(low-code)" twins: a Dashboard Demo built AGAIN in the Canvas with less code (Visual tab,
-// cubes, the filter form and the chart pickers where the original pastes SQL or DSL), published,
-// and held to its original's checks (plan-dashboard-demos-low-code.md, TODO 8, P9).
+// The "(low-code)" twins: a Dashboard Demo built AGAIN in the Canvas with less code (a cube where the
+// original joins the tables in SQL), published, and held to its original's checks
+// (plan-dashboard-demos-low-code.md, TODO 8, P9).
 //
 // Per twin, the same four steps as file 34 (canvas-dashboard-demos.spec.ts): a fresh canvas; the
 // twin's recipe done through the UI by `runRecipe`; the canvas the server saved compared with the
 // twin's own shipped `g-<id>-low-code.canvas.json`; then the published dashboard held to the
 // ORIGINAL's `checks.json` (`assertDemoDashboard`, `runInteractions`). A widget the twin builds
 // otherwise names its own columns, so its claims read it by position under the original's names
-// (`DemoWidget.columns`, asked of the original's own published dashboard).
+// (`DemoWidget.columns`).
 //
 // Sameness (TODO 9 of the low-code plan), in its order: 1. the original's checks; 2. the original's
-// structure (`canvasDifferences` with the data source left out and a widget built otherwise read
-// under the original's column names); 3. the original's rows in every tile the twin builds
-// otherwise, at the defaults and under every interaction (the Java `DashboardDemosTwinsTest` holds
-// every tile to them on the frozen rows); 4. the twin's own shipped canvas.
+// structure (`assertTwin`: the same filters, and widget by widget the same place and look); 3. the
+// original's rows in every tile the twin builds otherwise, at the defaults and under every
+// interaction (the Java `DashboardDemosTwinsTest` holds every tile to them on the frozen rows);
+// 4. the twin's own shipped canvas.
 //
-// A twin whose canvas is not shipped yet is being built: its test prints the canvas it saved
-// (`TWIN_CANVAS <report id> <base64 JSON>`), skips the comparison and still runs every check.
+// E2E_DD_WRITE_CANVASES=1 writes the canvases that ship instead of comparing with them (canvas-parity.ts).
 //
 // How to run:
 //   E2E_SPEC='canvas-dashboard-demos-low-code' bash asbl/ci/dp-ci.sh e2e
@@ -41,19 +40,20 @@ import {
   loadTwinCanvas,
   pad,
   rebuiltWidgetsOf,
+  shipCanvas,
   widgetsOf,
+  writesCanvases,
   type Demo,
 } from '../../helpers/dashboard-demos/demo-catalog';
 import {
   askData,
   assertDemoDashboard,
-  columnsOf,
   openPublished,
   rowsDifference,
   runInteractions,
   watchForErrors,
 } from '../../helpers/dashboard-demos/published-dashboard-checks';
-import { assertSameCanvas, normalizeCanvas, stateOf } from '../../helpers/dashboard-demos/canvas-parity';
+import { assertSameCanvas, assertTwin, stateOf } from '../../helpers/dashboard-demos/canvas-parity';
 import { runRecipe } from '../../helpers/dashboard-demos/recipe-runner';
 import { createBuildShots } from '../../helpers/dashboard-demos/build-shots';
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
@@ -134,11 +134,10 @@ test.describe('Dashboard Demos (low-code) twins rebuilt in the Canvas', () => {
           reportId = published.reportId;
           expect(canvasIdOf(page), 'the recipe stayed on its canvas').toBe(canvasId);
 
-          // 2. Same as its own shipped canvas; a twin still being built prints the one it saved.
+          // 2. Same as its own shipped canvas.
           const rebuilt = await readCanvas(page, canvasId);
-          const shipped = loadTwinCanvas(twinReportId);
-          if (shipped) assertSameCanvas(rebuilt, shipped);
-          else console.log(`TWIN_CANVAS ${twinReportId} ${Buffer.from(JSON.stringify(rebuilt)).toString('base64')}`);
+          if (writesCanvases) shipCanvas(twinReportId, rebuilt, recipe);
+          assertSameCanvas(rebuilt, loadTwinCanvas(twinReportId));
 
           // 3. Works like its original: the original's checks, on the dashboard the recipe published.
           const widgets = rebuiltWidgetsOf(original.id, stateOf(rebuilt));
@@ -146,34 +145,22 @@ test.describe('Dashboard Demos (low-code) twins rebuilt in the Canvas', () => {
           const watch = watchForErrors(page);
           const body = await openPublished(page, published.reportId);
           const shippedWidgets = widgetsOf(original.id);
-          const theirs = normalizeCanvas(loadCanvas(original.id)).widgets;
-          const ours = normalizeCanvas(rebuilt).widgets;
           const asBuilt: Demo = { ...original, reportId: published.reportId, rebuilt: widgets };
-          const builtOtherwise: number[] = [];
-          const columnNames: Array<Record<string, string> | undefined> = [];
-          for (const [i, widget] of widgets.entries()) {
-            if (JSON.stringify(theirs[i]?.dataSource) === JSON.stringify(ours[i]?.dataSource)) continue;
-            if (!theirs[i]?.dataSource) continue;
-            builtOtherwise.push(i);
-            widget.columns = await columnsOf(body, original, shippedWidgets[i], checks.defaults);
-            const own = await columnsOf(body, asBuilt, widget, checks.defaults);
-            columnNames[i] = Object.fromEntries(own.map((name, k) => [name, widget.columns![k]]).filter(([a, b]) => a !== b));
-          }
           await assertDemoDashboard(body, asBuilt, checks);
           await runInteractions(body, asBuilt, checks);
           watch.assertNone(`${recipe.id} rebuilt, on its own page`);
 
-          // Its original's structure: the same filters, widgets, grid and display; only where the
-          // data comes from may differ, and a display names the twin's columns at the same places.
-          assertSameCanvas(rebuilt, loadCanvas(original.id), { withoutDataSource: true, columnNames });
+          // Its original's structure: the same filters, and widget by widget the same place and look.
+          assertTwin(rebuilt, loadCanvas(original.id));
 
           // Its original's rows in every tile built otherwise, at the defaults and under every
           // interaction. A tile that runs its original's own query answers its rows by itself.
           const unlike: string[] = [];
           for (const moment of [{ id: 'defaults', params: checks.defaults }, ...checks.interactions]) {
-            for (const i of builtOtherwise) {
+            for (const [i, widget] of widgets.entries()) {
+              if (!widget.columns) continue;
               const want = await askData(body, original, shippedWidgets[i], moment.params);
-              const got = await askData(body, asBuilt, widgets[i], moment.params);
+              const got = await askData(body, asBuilt, widget, moment.params);
               const difference = rowsDifference(want, got);
               if (difference) unlike.push(`${moment.id} / ${shippedWidgets[i].key}: ${difference}`);
             }

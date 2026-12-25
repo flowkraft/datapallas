@@ -51,7 +51,7 @@ import {
   openCubeFolders,
   addUIElement,
   arrangeWidgets,
-  clickDataTab,
+  openDataTab,
   runSqlQuery,
   runGroovyScript,
   WEB_COMPONENT,
@@ -712,7 +712,7 @@ electronBeforeAfterAllTest(
       // SQL editor (typing "DESC" / "ORDER" pops up keyword suggestions),
       // and force the right panel back to the Data tab so subsequent
       // setVisualization clicks land on the right palette.
-      await clickDataTab(page);
+      await openDataTab(page);
       await setVisualization(page, 'trend');
       // Setting the rb-trend headline label so the published dashboard reads
       // unambiguously: the headline "$X" is *last month's revenue*, and the

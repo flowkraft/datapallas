@@ -41,7 +41,7 @@
       "format": "text",
       "value": "Consumer",
       "sql": "SELECT c.segment FROM dash_demo.customers c WHERE true GROUP BY 1 ORDER BY count(*) DESC LIMIT 1",
-      "column": "customer_id_count",
+      "column": "count",
       "reading": "argmax",
       "labels": [
         "segment"
@@ -86,7 +86,7 @@
           "format": "text",
           "value": "Enterprise",
           "sql": "SELECT c.segment FROM dash_demo.customers c WHERE true AND c.segment = 'Enterprise' GROUP BY 1 ORDER BY count(*) DESC LIMIT 1",
-          "column": "customer_id_count",
+          "column": "count",
           "reading": "argmax",
           "labels": [
             "segment"
@@ -135,7 +135,7 @@
           "format": "text",
           "value": "Consumer",
           "sql": "SELECT c.segment FROM dash_demo.customers c WHERE true AND c.acquisition_channel IN ('referral') GROUP BY 1 ORDER BY count(*) DESC LIMIT 1",
-          "column": "customer_id_count",
+          "column": "count",
           "reading": "argmax",
           "labels": [
             "segment"

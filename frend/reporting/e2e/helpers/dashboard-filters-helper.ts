@@ -32,13 +32,15 @@ export interface DashboardFilter {
   values?: 'integer' | 'decimal' | 'date' | 'boolean';
 }
 
-/** Opens the dialog, adds these filters one after the other, and is done. */
-export async function addDashboardFilters(page: Page, filters: DashboardFilter[], captureBeforeDone?: () => Promise<void>): Promise<void> {
+/** Opens the dialog, adds these filters one after the other, and is done. Gives their names in SQL, in the same order. */
+export async function addDashboardFilters(page: Page, filters: DashboardFilter[], captureBeforeDone?: () => Promise<void>): Promise<string[]> {
   await openFilters(page);
-  for (const filter of filters) await addFilter(page, filter);
+  const ids: string[] = [];
+  for (const filter of filters) ids.push(await addFilter(page, filter));
   if (captureBeforeDone) await captureBeforeDone();
   await closeFilters(page);
   await expect(page.locator('#formReportParameters')).toBeVisible();
+  return ids;
 }
 
 export async function openFilters(page: Page): Promise<void> {

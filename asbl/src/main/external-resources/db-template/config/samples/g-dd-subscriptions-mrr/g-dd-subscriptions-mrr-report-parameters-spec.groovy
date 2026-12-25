@@ -1,9 +1,8 @@
 reportParameters {
   parameter('plan') {
-    type 'string'
     label 'Plan'
-    required false
+    type 'string'
     control 'multiselect'
-    choices 'SELECT DISTINCT s.plan AS value, s.plan AS label FROM dash_demo.subscriptions s ORDER BY label'
+    choices 'SELECT DISTINCT "plan" FROM "dash_demo"."subscriptions" WHERE "plan" IS NOT NULL ORDER BY "plan"'
   }
 }

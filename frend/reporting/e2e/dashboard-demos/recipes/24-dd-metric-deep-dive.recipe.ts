@@ -1,6 +1,4 @@
-// Dashboard Demo 24, One Metric, Every Angle: what a person does in the Canvas to rebuild it (section 9.3).
-// Generated from the shipped canvas and DSL files of g-dd-metric-deep-dive, then reviewed; the data is the recipe,
-// recipe-runner.ts is what knows the controls.
+// Dashboard Demo 24, One Metric, Every Angle, as a person builds it in the Canvas (`recipe.ts`).
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 
 export const recipe: Recipe = {
@@ -10,56 +8,34 @@ export const recipe: Recipe = {
   steps: [
     {
       kind: 'filters',
-      via: 'dsl',
-      params: [],
-      dsl: `reportParameters {
-  parameter('metric') {
-    type 'string'
-    label 'Metric'
-    defaultValue 'Revenue'
-    required true
-    control 'radio'
-    choices {
-      choice 'Revenue'
-      choice 'Orders'
-      choice 'New customers'
-      choice 'Tickets'
-      choice 'Payroll cost'
-    }
-  }
-}
-`,
-      shot: {
-        title: 'The dashboard\'s filters',
-        caption: 'Open **Filters**, switch to the code view and paste the filters (Metric).',
-      },
+      filters: [
+        {
+          label: 'Metric',
+          asks: 'list',
+          choices: 'Revenue, Orders, New customers, Tickets, Payroll cost',
+          pick: 'buttons',
+          required: true,
+          startsWith: 'Revenue',
+        },
+      ],
     },
+
+    // The words that go with it.
     {
       kind: 'addElement',
       element: 'text',
       key: 'w-dd24-text-title',
-      grid: { x: 0, y: 0, w: 12, h: 1 },
       text: `## One Metric, Every Angle
 
 Revenue is 17.5% up on the same span of last year and orders 27.55% up, while tickets grow 10.32% - support scales with the business rather than with the order book. Orders growing faster than revenue is the other half of that sentence: the average order is smaller than it was. November is the biggest month of the year for both, 8,273,224.34 and 3,165 orders against a May second place of 5,920,290.39, while payroll peaks in March and new customers in September. Germany leads all five metrics, revenue 3,651,821.21 of the 18,326,301.98 year to date.
 
 Pick a metric on the left and the page asks it the review's six questions: where is it, how did it get here, what is it made of, is this month normal for the season, and where. **Weekday and hour are left out on purpose** - they mean nothing for a monthly metric like payroll. The numbers are the year to date and the same span of last year, to the same day, and they are written as plain numbers because the same tile shows money for revenue and a count for tickets.`,
-      shot: { title: 'Add a text', caption: 'From **Elements**, add a text and write its words.' },
     },
+    { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
+
+    // Per month (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd24-trend-metric-per-month' },
     {
-      kind: 'pickTable',
-      key: 'w-dd24-trend-metric-per-month',
-      table: 'dash_demo.order_lines',
-      grid: { x: 0, y: 1, w: 4, h: 3 },
-      shot: {
-        title: 'Start a widget on order_lines',
-        caption: 'In the schema browser, pick **order_lines**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      // The metric is one radio of five words, and the chosen one reaches the query as a value in its
-      // WHERE line, never as SQL text: the radio offers only those five, and any other word matches no
-      // row of the feed.
       kind: 'sql',
       sql: `WITH line_totals AS (
   SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total
@@ -108,42 +84,15 @@ FROM feed f
 WHERE f.metric = \${metric}
 GROUP BY month
 ORDER BY month`,
-      shot: {
-        title: 'The query for metric per month',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it starts with WITH'] },
+    { kind: 'visualizeAs', widget: 'trend' },
+    { kind: 'displayConfig', widget: 'trend', config: { title: 'Per month' } },
+    { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 3 } },
+
+    // Year to date (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd24-kpi-metric-ytd' },
     {
-      kind: 'visualizeAs',
-      widget: 'trend',
-      shot: {
-        title: 'Show metric per month as trend',
-        caption: 'Under **Visualize as**, choose **trend**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'trend',
-      config: { dateField: 'month', field: 'value', format: 'number', decimals: 0, widgetTitle: 'Per month' },
-      shot: {
-        title: 'Set up metric per month',
-        caption: 'On the **Display** tab, set the trend\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd24-kpi-metric-ytd',
-      table: 'dash_demo.order_lines',
-      grid: { x: 4, y: 1, w: 4, h: 3 },
-      shot: {
-        title: 'Start a widget on order_lines',
-        caption: 'In the schema browser, pick **order_lines**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      // The metric is one radio of five words, and the chosen one reaches the query as a value in its
-      // WHERE line, never as SQL text: the radio offers only those five, and any other word matches no
-      // row of the feed.
       kind: 'sql',
       sql: `WITH line_totals AS (
   SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total
@@ -191,39 +140,13 @@ FROM feed f
 WHERE f.metric = \${metric}
   AND f.happened_at >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a))
   AND f.happened_at <= (SELECT a.as_of FROM dash_demo.as_of a)`,
-      shot: {
-        title: 'The query for metric ytd',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Year to date' } },
+    { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 3 } },
+
+    // vs last year (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd24-kpi-vs-last-year' },
     {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: { title: 'Show metric ytd as value', caption: 'Under **Visualize as**, choose **value**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'metric_ytd', widgetTitle: 'Year to date', format: 'number', decimals: 0 },
-      shot: {
-        title: 'Set up metric ytd',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd24-kpi-vs-last-year',
-      table: 'dash_demo.order_lines',
-      grid: { x: 8, y: 1, w: 4, h: 3 },
-      shot: {
-        title: 'Start a widget on order_lines',
-        caption: 'In the schema browser, pick **order_lines**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      // The metric is one radio of five words, and the chosen one reaches the query as a value in its
-      // WHERE line, never as SQL text: the radio offers only those five, and any other word matches no
-      // row of the feed.
       kind: 'sql',
       sql: `WITH line_totals AS (
   SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total
@@ -277,42 +200,13 @@ WHERE f.metric = \${metric}
   AND f.happened_at <= (SELECT a.as_of FROM dash_demo.as_of a))
     OR (f.happened_at >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 1 YEAR
       AND f.happened_at <= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 1 YEAR))`,
-      shot: {
-        title: 'The query for vs last year',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'vs last year', format: 'percent' } },
+    { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 3 } },
+
+    // The metric over time (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd24-chart-metric-over-time' },
     {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show vs last year as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'vs_last_year', widgetTitle: 'vs last year', format: 'percent' },
-      shot: {
-        title: 'Set up vs last year',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd24-chart-metric-over-time',
-      table: 'dash_demo.order_lines',
-      grid: { x: 0, y: 4, w: 12, h: 4 },
-      shot: {
-        title: 'Start a widget on order_lines',
-        caption: 'In the schema browser, pick **order_lines**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      // The metric is one radio of five words, and the chosen one reaches the query as a value in its
-      // WHERE line, never as SQL text: the radio offers only those five, and any other word matches no
-      // row of the feed.
       kind: 'sql',
       sql: `WITH line_totals AS (
   SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total
@@ -361,61 +255,13 @@ FROM feed f
 WHERE f.metric = \${metric}
 GROUP BY month
 ORDER BY month`,
-      shot: {
-        title: 'The query for metric over time',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'The metric over time', numbers: [{ field: 'value', name: 'Per month' }] } },
+    { kind: 'place', grid: { x: 0, y: 4, w: 12, h: 4 } },
+
+    // What it is made of (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd24-chart-what-it-is-made-of' },
     {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show metric over time as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'chart',
-      config: {
-        widgetTitle: 'The metric over time',
-        dslConfig: {
-          type: 'line',
-          data: { labelField: 'month', datasets: [{ field: 'value', label: 'Per month' }] },
-        },
-      },
-      dsl: `chart {
-  type 'line'
-  data {
-    labelField 'month'
-    datasets {
-      dataset {
-        field 'value'
-        label 'Per month'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up metric over time',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd24-chart-what-it-is-made-of',
-      table: 'dash_demo.order_lines',
-      grid: { x: 0, y: 8, w: 4, h: 4 },
-      shot: {
-        title: 'Start a widget on order_lines',
-        caption: 'In the schema browser, pick **order_lines**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      // The metric is one radio of five words, and the chosen one reaches the query as a value in its
-      // WHERE line, never as SQL text: the radio offers only those five, and any other word matches no
-      // row of the feed.
       kind: 'sql',
       sql: `WITH line_totals AS (
   SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total
@@ -466,61 +312,17 @@ WHERE f.metric = \${metric}
   AND f.happened_at <= (SELECT a.as_of FROM dash_demo.as_of a)
 GROUP BY f.made_of
 ORDER BY value DESC`,
-      shot: {
-        title: 'The query for what it is made of',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show what it is made of as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
     },
     {
       kind: 'displayConfig',
       widget: 'chart',
-      config: {
-        widgetTitle: 'What it is made of',
-        dslConfig: {
-          type: 'row',
-          data: { labelField: 'made_of', datasets: [{ field: 'value', label: 'Year to date' }] },
-        },
-      },
-      dsl: `chart {
-  type 'row'
-  data {
-    labelField 'made_of'
-    datasets {
-      dataset {
-        field 'value'
-        label 'Year to date'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up what it is made of',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
+      config: { title: 'What it is made of', type: 'row', numbers: [{ field: 'value', name: 'Year to date' }] },
     },
+    { kind: 'place', grid: { x: 0, y: 8, w: 4, h: 4 } },
+
+    // By month of year (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd24-chart-by-month-of-year' },
     {
-      kind: 'pickTable',
-      key: 'w-dd24-chart-by-month-of-year',
-      table: 'dash_demo.order_lines',
-      grid: { x: 4, y: 8, w: 4, h: 4 },
-      shot: {
-        title: 'Start a widget on order_lines',
-        caption: 'In the schema browser, pick **order_lines**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      // The metric is one radio of five words, and the chosen one reaches the query as a value in its
-      // WHERE line, never as SQL text: the radio offers only those five, and any other word matches no
-      // row of the feed.
       kind: 'sql',
       sql: `WITH line_totals AS (
   SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total
@@ -569,64 +371,17 @@ FROM feed f
 WHERE f.metric = \${metric}
 GROUP BY month_of_year
 ORDER BY month_of_year`,
-      shot: {
-        title: 'The query for by month of year',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show by month of year as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
     },
     {
       kind: 'displayConfig',
       widget: 'chart',
-      config: {
-        widgetTitle: 'By month of year',
-        dslConfig: {
-          type: 'bar',
-          data: {
-            labelField: 'month_of_year',
-            datasets: [{ field: 'value', label: 'All years together' }],
-          },
-        },
-      },
-      dsl: `chart {
-  type 'bar'
-  data {
-    labelField 'month_of_year'
-    datasets {
-      dataset {
-        field 'value'
-        label 'All years together'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up by month of year',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
+      config: { title: 'By month of year', numbers: [{ field: 'value', name: 'All years together' }] },
     },
+    { kind: 'place', grid: { x: 4, y: 8, w: 4, h: 4 } },
+
+    // By country, top 10 (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd24-chart-by-country-top-10' },
     {
-      kind: 'pickTable',
-      key: 'w-dd24-chart-by-country-top-10',
-      table: 'dash_demo.order_lines',
-      grid: { x: 8, y: 8, w: 4, h: 4 },
-      shot: {
-        title: 'Start a widget on order_lines',
-        caption: 'In the schema browser, pick **order_lines**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      // The metric is one radio of five words, and the chosen one reaches the query as a value in its
-      // WHERE line, never as SQL text: the radio offers only those five, and any other word matches no
-      // row of the feed.
       kind: 'sql',
       sql: `WITH line_totals AS (
   SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total
@@ -678,68 +433,16 @@ WHERE f.metric = \${metric}
 GROUP BY f.country
 ORDER BY value DESC
 LIMIT 10`,
-      shot: {
-        title: 'The query for by country top 10',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show by country top 10 as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
+    { kind: 'visualizeAs', widget: 'chart' },
     {
       kind: 'displayConfig',
       widget: 'chart',
-      config: {
-        widgetTitle: 'By country, top 10',
-        dslConfig: {
-          type: 'row',
-          data: { labelField: 'country', datasets: [{ field: 'value', label: 'Year to date' }] },
-        },
-      },
-      dsl: `chart {
-  type 'row'
-  data {
-    labelField 'country'
-    datasets {
-      dataset {
-        field 'value'
-        label 'Year to date'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up by country top 10',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
+      config: { title: 'By country, top 10', type: 'row', numbers: [{ field: 'value', name: 'Year to date' }] },
     },
-    {
-      kind: 'layout',
-      grids: [
-        { x: 0, y: 0, w: 12, h: 1 },
-        { x: 0, y: 1, w: 4, h: 3 },
-        { x: 4, y: 1, w: 4, h: 3 },
-        { x: 8, y: 1, w: 4, h: 3 },
-        { x: 0, y: 4, w: 12, h: 4 },
-        { x: 0, y: 8, w: 4, h: 4 },
-        { x: 4, y: 8, w: 4, h: 4 },
-        { x: 8, y: 8, w: 4, h: 4 },
-      ],
-      shot: { title: 'Arrange the dashboard', caption: 'Drag and resize each tile to its place.' },
-    },
-    {
-      kind: 'publish',
-      shot: {
-        title: 'Publish',
-        caption: 'Press **Publish** and confirm. The dashboard has its own page.',
-      },
-    },
+    { kind: 'place', grid: { x: 8, y: 8, w: 4, h: 4 } },
+
+    { kind: 'publish' },
   ],
 };
 

@@ -1,11 +1,10 @@
 tabulator('tabulator_products_products') {
-  currency 'EUR'
   options {
     layout 'fitColumns'
     autoColumns true
     pagination true
     paginationSize 25
-    theme 'modern'
+    paginationCounter 'rows'
     initialSort([
       [
         column: 'name',
@@ -13,4 +12,5 @@ tabulator('tabulator_products_products') {
       ]
     ])
   }
+  currency 'EUR'
 }

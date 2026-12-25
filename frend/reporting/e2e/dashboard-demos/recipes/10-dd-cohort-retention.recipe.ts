@@ -1,6 +1,4 @@
-// Dashboard Demo 10, Cohort Retention: what a person does in the Canvas to rebuild it (section 9.3).
-// Generated from the shipped canvas and DSL files of g-dd-cohort-retention, then reviewed; the data is the recipe,
-// recipe-runner.ts is what knows the controls.
+// Dashboard Demo 10, Cohort Retention, as a person builds it in the Canvas (`recipe.ts`).
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 
 export const recipe: Recipe = {
@@ -10,46 +8,34 @@ export const recipe: Recipe = {
   steps: [
     {
       kind: 'filters',
-      via: 'dsl',
-      params: [],
-      dsl: `reportParameters {
-  parameter('customerType') {
-    type 'string'
-    label 'Customer type'
-    defaultValue 'all'
-    required true
-    control 'radio'
-    choices 'SELECT \\'all\\' AS value, \\'All\\' AS label UNION ALL SELECT DISTINCT customer_type AS value, customer_type AS label FROM dash_demo.customers ORDER BY label'
-  }
-}
-`,
-      shot: {
-        title: 'The dashboard\'s filters',
-        caption: 'Open **Filters**, switch to the code view and paste the filters (Customer type).',
-      },
+      filters: [
+        {
+          label: 'Customer type',
+          id: 'customerType',
+          asks: 'list',
+          choices: 'all=All, business, consumer',
+          pick: 'buttons',
+          required: true,
+          startsWith: 'all',
+        },
+      ],
     },
+
+    // The words that go with it.
     {
       kind: 'addElement',
       element: 'text',
       key: 'w-dd10-text-title',
-      grid: { x: 0, y: 0, w: 12, h: 1 },
       text: `## Cohort Retention
 
 Cohorts from March 2025 still have 48% of their customers ordering around month 6, about 7 points more than the cohorts before it.
 
 A cohort counts as retained at a period when it ordered in the window around it: the month either side for the monthly cohorts, the quarter either side for the quarterly business ones. Business accounts are read by quarter because they are fewer and larger - a monthly business cohort is small enough for one account to move a cell by three points.`,
-      shot: { title: 'Add a text', caption: 'From **Elements**, add a text and write its words.' },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd10-pivot-cohorts',
-      table: 'dash_demo.customers',
-      grid: { x: 0, y: 1, w: 12, h: 6 },
-      shot: {
-        title: 'Start a widget on customers',
-        caption: 'In the schema browser, pick **customers**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
+
+    // Retention by cohort (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd10-pivot-cohorts' },
     {
       kind: 'sql',
       sql: `WITH base AS (
@@ -77,44 +63,24 @@ FROM base b
 CROSS JOIN periods p
 GROUP BY 1, 2
 ORDER BY 1, 2`,
-      shot: {
-        title: 'The query for cohorts',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'pivot',
-      shot: { title: 'Show cohorts as pivot', caption: 'Under **Visualize as**, choose **pivot**.' },
-    },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it starts with WITH'] },
+    { kind: 'visualizeAs', widget: 'pivot' },
     {
       kind: 'displayConfig',
       widget: 'pivot',
-      config: { widgetTitle: 'Retention by cohort' },
-      dsl: `pivotTable {
-  rows 'cohort'
-  cols 'periods_since_signup'
-  values 'retention_pct'
-  type 'heatmap'
-  rowOrder 'key_a_to_z'
-  colOrder 'key_a_to_z'
-}
-`,
-      shot: {
-        title: 'Set up cohorts',
-        caption: 'On the **Display** tab, set the pivot\'s rows, columns and values (the code view says it in one paste).',
+      config: {
+        title: 'Retention by cohort',
+        rows: ['cohort'],
+        cols: ['periods_since_signup'],
+        values: ['retention_pct'],
+        heat: 'heatmap',
       },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd10-chart-retention-curve',
-      table: 'dash_demo.customers',
-      grid: { x: 0, y: 7, w: 8, h: 4 },
-      shot: {
-        title: 'Start a widget on customers',
-        caption: 'In the schema browser, pick **customers**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 1, w: 12, h: 6 } },
+
+    // Retention curve: the ten months either side of March 2025 (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd10-chart-retention-curve' },
     {
       kind: 'sql',
       sql: `WITH base AS (
@@ -142,62 +108,12 @@ FROM base b
 CROSS JOIN periods p
 GROUP BY 1, 2
 ORDER BY 1, 2`,
-      shot: {
-        title: 'The query for retention curve',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show retention curve as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'chart',
-      config: {
-        widgetTitle: 'Retention curve: the ten months either side of March 2025',
-        dslConfig: {
-          type: 'line',
-          data: {
-            labelField: 'month_since_signup',
-            seriesField: 'cohort_group',
-            datasets: [{ field: 'retention_pct', label: 'Still ordering %' }],
-          },
-        },
-      },
-      dsl: `chart {
-  type 'line'
-  data {
-    labelField 'month_since_signup'
-    seriesField 'cohort_group'
-    datasets {
-      dataset {
-        field 'retention_pct'
-        label 'Still ordering %'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up retention curve',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd10-value-average-6-month-retention',
-      table: 'dash_demo.orders',
-      grid: { x: 8, y: 7, w: 4, h: 2 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Retention curve: the ten months either side of March 2025' } },
+    { kind: 'place', grid: { x: 0, y: 7, w: 8, h: 4 } },
+
+    // Average 6-month retention (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd10-value-average-6-month-retention' },
     {
       kind: 'sql',
       sql: `SELECT round(1.0 * count(CASE WHEN EXISTS (SELECT 1 FROM dash_demo.orders o
@@ -210,49 +126,11 @@ FROM dash_demo.customers c
 WHERE c.signup_date >= DATE '2024-01-01'
   AND c.signup_date < DATE '2026-04-01'
   AND (\${customerType} = 'all' OR c.customer_type = \${customerType})`,
-      shot: {
-        title: 'The query for average 6 month retention',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show average 6 month retention as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: {
-        field: 'retention_pct',
-        widgetTitle: 'Average 6-month retention',
-        format: 'percent',
-      },
-      shot: {
-        title: 'Set up average 6 month retention',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'layout',
-      grids: [
-        { x: 0, y: 0, w: 12, h: 1 },
-        { x: 0, y: 1, w: 12, h: 6 },
-        { x: 0, y: 7, w: 8, h: 4 },
-        { x: 8, y: 7, w: 4, h: 2 },
-      ],
-      shot: { title: 'Arrange the dashboard', caption: 'Drag and resize each tile to its place.' },
-    },
-    {
-      kind: 'publish',
-      shot: {
-        title: 'Publish',
-        caption: 'Press **Publish** and confirm. The dashboard has its own page.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Average 6-month retention' } },
+    { kind: 'place', grid: { x: 8, y: 7, w: 4, h: 2 } },
+
+    { kind: 'publish' },
   ],
 };
 

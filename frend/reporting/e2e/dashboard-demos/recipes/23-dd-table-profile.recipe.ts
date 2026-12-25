@@ -1,6 +1,4 @@
-// Dashboard Demo 23, Table Profile: what a person does in the Canvas to rebuild it (section 9.3).
-// Generated from the shipped canvas and DSL files of g-dd-table-profile, then reviewed; the data is the recipe,
-// recipe-runner.ts is what knows the controls.
+// Dashboard Demo 23, Table Profile, as a person builds it in the Canvas (`recipe.ts`).
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 
 export const recipe: Recipe = {
@@ -10,53 +8,37 @@ export const recipe: Recipe = {
   steps: [
     {
       kind: 'filters',
-      via: 'dsl',
-      params: [],
-      dsl: `reportParameters {
-  parameter('tableName') {
-    type 'string'
-    label 'Table'
-    defaultValue 'support_tickets'
-    required true
-    control 'select'
-    choices 'SELECT table_name AS value, table_name AS label FROM information_schema.tables WHERE table_schema = \\'dash_demo\\' ORDER BY label'
-  }
-  parameter('columnName') {
-    type 'string'
-    label 'Column'
-    defaultValue 'priority'
-    required true
-    control 'text'
-  }
-}
-`,
-      shot: {
-        title: 'The dashboard\'s filters',
-        caption: 'Open **Filters**, switch to the code view and paste the filters (Table, Column).',
-      },
+      filters: [
+        {
+          label: 'Table',
+          id: 'tableName',
+          asks: 'list',
+          required: true,
+          startsWith: 'support_tickets',
+          choices: `SELECT table_name
+FROM information_schema.tables
+WHERE table_schema = 'dash_demo'
+ORDER BY table_name`,
+        },
+        { label: 'Column', id: 'columnName', asks: 'text', required: true, startsWith: 'priority' },
+      ],
     },
+
+    // The words that go with it.
     {
       kind: 'addElement',
       element: 'text',
       key: 'w-dd23-text-title',
-      grid: { x: 0, y: 0, w: 12, h: 1 },
       text: `## Table Profile
 
 Pick any table and you know it in half a minute: support_tickets holds 14,000 rows over 15 columns, 476 of them opened in the last 30 days, and 4 columns have gaps - order_id is empty on 52.64% of tickets, because a ticket need not be about an order, and csat_score on 58.33%, because most people never answer the survey. Its priority column is 51.56% normal and 8.21% urgent. Point the same page at orders.total_amount and the chart turns into twenty ranges over 23,162 distinct amounts, 20,782 orders inside the first one.
 
 Size, freshness and gaps first, then what every column holds, then the one column you asked about. **Type a table and a column** - the page is the only one where the table itself is a filter, and every tile checks both names against \`information_schema\` before it builds a query, so a name that is not there shows nothing rather than running. **Rows added in the last 30 days** is empty for a table with no column that records a beginning, and the distribution chart draws twenty ranges for a numeric column and the twenty commonest values for any other.`,
-      shot: { title: 'Add a text', caption: 'From **Elements**, add a text and write its words.' },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd23-kpi-rows',
-      table: 'dash_demo.orders',
-      grid: { x: 0, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
+
+    // Rows (a script: which table it reads is a filter)
+    { kind: 'startQuery', key: 'w-dd23-kpi-rows' },
     {
       kind: 'script',
       script: `// Groovy, not SQL: the table comes from a filter, and a table name cannot be a SQL parameter.
@@ -65,72 +47,25 @@ Size, freshness and gaps first, then what every column holds, then the one colum
 if (!ctx.dbSql.firstRow("SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?", [params.tableName])) return []
 ctx.reportData = ctx.dbSql.rows("""SELECT count(*) AS row_count
 FROM dash_demo.\${params.tableName}""", [])`,
-      shot: {
-        title: 'The script for rows',
-        caption: 'Open Finetune → Script and paste the script. It needs more than the Visual tab offers, so this one is a script: copy it.',
-      },
     },
+    { kind: 'look', at: 'visual', sees: ['Data comes from a custom script'] },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Rows' } },
+    { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 3 } },
+
+    // Columns (SQL: the database is asked about itself)
+    { kind: 'startQuery', key: 'w-dd23-kpi-columns' },
     {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: { title: 'Show rows as value', caption: 'Under **Visualize as**, choose **value**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'row_count', widgetTitle: 'Rows', format: 'number' },
-      shot: {
-        title: 'Set up rows',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd23-kpi-columns',
-      table: 'dash_demo.orders',
-      grid: { x: 3, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      // The table's columns, counted from the catalogue: here the table name is only a value to match,
-      // which a SQL parameter carries, so this one needs no script.
       kind: 'sql',
       sql: `SELECT count(*) AS column_count
 FROM information_schema.columns
 WHERE table_schema = 'dash_demo'
   AND table_name = \${tableName}`,
-      shot: {
-        title: 'The query for columns',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: { title: 'Show columns as value', caption: 'Under **Visualize as**, choose **value**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'column_count', widgetTitle: 'Columns', format: 'number' },
-      shot: {
-        title: 'Set up columns',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd23-kpi-rows-added-last-30-days',
-      table: 'dash_demo.as_of',
-      grid: { x: 6, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Start a widget on as_of',
-        caption: 'In the schema browser, pick **as_of**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Columns' } },
+    { kind: 'place', grid: { x: 3, y: 1, w: 3, h: 3 } },
+
+    // Rows added in the last 30 days (a script: which table it reads is a filter)
+    { kind: 'startQuery', key: 'w-dd23-kpi-rows-added-last-30-days' },
     {
       kind: 'script',
       script: `// Groovy, not SQL: the table comes from a filter and its date column is found at runtime; neither name can be a SQL parameter.
@@ -145,42 +80,12 @@ ctx.reportData = ctx.dbSql.rows("""SELECT count(*) AS rows_added
 FROM dash_demo.\${params.tableName}
 WHERE \${created} >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY
   AND \${created} <= (SELECT a.as_of FROM dash_demo.as_of a)""", [])`,
-      shot: {
-        title: 'The script for rows added last 30 days',
-        caption: 'Open Finetune → Script and paste the script. It needs more than the Visual tab offers, so this one is a script: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show rows added last 30 days as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: {
-        field: 'rows_added',
-        widgetTitle: 'Rows added in the last 30 days',
-        format: 'number',
-      },
-      shot: {
-        title: 'Set up rows added last 30 days',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd23-kpi-columns-with-nulls',
-      table: 'dash_demo.orders',
-      grid: { x: 9, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Rows added in the last 30 days' } },
+    { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 3 } },
+
+    // Columns with NULLs (a script: which table it reads is a filter)
+    { kind: 'startQuery', key: 'w-dd23-kpi-columns-with-nulls' },
     {
       kind: 'script',
       script: `// Groovy, not SQL: SUMMARIZE takes the filter's table by name, and a table name cannot be a SQL parameter.
@@ -190,42 +95,12 @@ if (!ctx.dbSql.firstRow("SELECT 1 FROM information_schema.tables WHERE table_sch
 ctx.reportData = ctx.dbSql.rows("""SELECT count(*) AS columns_with_nulls
 FROM (SUMMARIZE dash_demo.\${params.tableName})
 WHERE null_percentage > 0""", [])`,
-      shot: {
-        title: 'The script for columns with nulls',
-        caption: 'Open Finetune → Script and paste the script. It needs more than the Visual tab offers, so this one is a script: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show columns with nulls as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: {
-        field: 'columns_with_nulls',
-        widgetTitle: 'Columns with NULLs',
-        format: 'number',
-      },
-      shot: {
-        title: 'Set up columns with nulls',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd23-table-column-profile',
-      table: 'dash_demo.orders',
-      grid: { x: 0, y: 4, w: 12, h: 5 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Columns with NULLs' } },
+    { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 3 } },
+
+    // Column profile (a script: which table it reads is a filter)
+    { kind: 'startQuery', key: 'w-dd23-table-column-profile' },
     {
       kind: 'script',
       script: `// Groovy, not SQL: SUMMARIZE takes the filter's table by name, and a table name cannot be a SQL parameter.
@@ -252,59 +127,28 @@ FROM (SUMMARIZE dash_demo.\${params.tableName}) s
 JOIN information_schema.columns c
   ON c.table_schema = 'dash_demo' AND c.table_name = ? AND c.column_name = s.column_name
 ORDER BY c.ordinal_position""", [params.tableName])`,
-      shot: {
-        title: 'The script for column profile',
-        caption: 'Open Finetune → Script and paste the script. It needs more than the Visual tab offers, so this one is a script: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'tabulator',
-      shot: {
-        title: 'Show column profile as tabulator',
-        caption: 'Under **Visualize as**, choose **tabulator**.',
-      },
     },
     {
       kind: 'displayConfig',
       widget: 'tabulator',
       config: {
-        widgetTitle: 'Column profile',
-        dslConfig: {
-          options: {
-            layout: 'fitColumns',
-            autoColumns: true,
-            pagination: true,
-            paginationSize: 10,
-            theme: 'modern',
-          },
-        },
-        columnSettings: {
-          column_name: { columnTitle: 'Column' },
-          column_type: { columnTitle: 'Type' },
-          role_guessed_from_the_name: { columnTitle: 'Role, guessed' },
-          null_percentage: { columnTitle: 'Nulls %' },
-          distinct_values_approx: { columnTitle: 'Distinct, approximate' },
-          smallest: { columnTitle: 'Min' },
-          average: { columnTitle: 'Average' },
-          largest: { columnTitle: 'Max' },
+        title: 'Column profile',
+        pageSize: 10,
+        columns: {
+          column_name: { title: 'Column' },
+          column_type: { title: 'Type' },
+          role_guessed_from_the_name: { title: 'Role, guessed' },
+          null_percentage: { title: 'Nulls %' },
+          distinct_values_approx: { title: 'Distinct, approximate' },
+          smallest: { title: 'Min' },
+          largest: { title: 'Max' },
         },
       },
-      shot: {
-        title: 'Set up column profile',
-        caption: 'On the **Display** tab, set the table\'s layout, page size and columns.',
-      },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd23-chart-distribution',
-      table: 'dash_demo.orders',
-      grid: { x: 0, y: 9, w: 12, h: 4 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 4, w: 12, h: 5 } },
+
+    // Distribution of the chosen column (a script: which table and column it reads are filters)
+    { kind: 'startQuery', key: 'w-dd23-chart-distribution' },
     {
       kind: 'script',
       script: `// Groovy, not SQL: the table and the column both come from filters, and neither name can be a SQL parameter.
@@ -341,64 +185,15 @@ FROM bucketed b
 GROUP BY bucket, b.bin
 ORDER BY b.bin NULLS LAST, rows_in_bucket DESC, bucket
 LIMIT 20""", [])`,
-      shot: {
-        title: 'The script for distribution',
-        caption: 'Open Finetune → Script and paste the script. It needs more than the Visual tab offers, so this one is a script: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: { title: 'Show distribution as chart', caption: 'Under **Visualize as**, choose **chart**.' },
     },
     {
       kind: 'displayConfig',
       widget: 'chart',
-      config: {
-        widgetTitle: 'Distribution of the chosen column',
-        dslConfig: {
-          type: 'bar',
-          data: { labelField: 'bucket', datasets: [{ field: 'rows_in_bucket', label: 'Rows' }] },
-        },
-      },
-      dsl: `chart {
-  type 'bar'
-  data {
-    labelField 'bucket'
-    datasets {
-      dataset {
-        field 'rows_in_bucket'
-        label 'Rows'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up distribution',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
+      config: { title: 'Distribution of the chosen column', numbers: [{ field: 'rows_in_bucket', name: 'Rows' }] },
     },
-    {
-      kind: 'layout',
-      grids: [
-        { x: 0, y: 0, w: 12, h: 1 },
-        { x: 0, y: 1, w: 3, h: 3 },
-        { x: 3, y: 1, w: 3, h: 3 },
-        { x: 6, y: 1, w: 3, h: 3 },
-        { x: 9, y: 1, w: 3, h: 3 },
-        { x: 0, y: 4, w: 12, h: 5 },
-        { x: 0, y: 9, w: 12, h: 4 },
-      ],
-      shot: { title: 'Arrange the dashboard', caption: 'Drag and resize each tile to its place.' },
-    },
-    {
-      kind: 'publish',
-      shot: {
-        title: 'Publish',
-        caption: 'Press **Publish** and confirm. The dashboard has its own page.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 4 } },
+
+    { kind: 'publish' },
   ],
 };
 

@@ -5,6 +5,19 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-segment-vs-all-low-code",
   "state": {
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "country",
+          "label": "Country",
+          "type": "string",
+          "control": "select",
+          "choices": "SELECT g.country\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nGROUP BY g.country\nHAVING count(*) >= 400\nORDER BY g.country",
+          "required": true,
+          "defaultValue": "Poland"
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd25-text-title",
@@ -33,32 +46,20 @@
         },
         "dataSource": {
           "mode": "sql",
-          "visualQuery": {
-            "kind": "table",
-            "table": "orders",
-            "tableSchema": "dash_demo",
-            "filters": [],
-            "summarize": [],
-            "groupBy": [],
-            "sort": [],
-            "limit": 500
-          },
           "sql": "SELECT round(avg(o.total_amount), 2) AS aov_here\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.status <> 'cancelled'\n  AND g.country = ${country}",
-          "executeVersion": 1
+          "tables": [
+            "dash_demo.orders",
+            "dash_demo.geo_cities"
+          ]
         },
         "displayConfig": {
-          "dslConfig": {
-            "options": {
-              "layout": "fitColumns",
-              "autoColumns": true
-            }
-          },
           "field": "aov_here",
           "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "currency": "EUR",
           "decimals": 0,
-          "_auto_format": true,
+          "_auto_decimals": true,
           "widgetTitle": "Average order here"
         },
         "columns": [
@@ -72,8 +73,7 @@
           "dims": [],
           "measures": [
             {
-              "name": "aov_here",
-              "kind": "measure"
+              "name": "aov_here"
             }
           ]
         }
@@ -107,27 +107,23 @@
               }
             ],
             "groupBy": [],
-            "sort": [],
-            "groupByNumericBuckets": {},
-            "groupByBuckets": {}
+            "sort": []
           },
           "generatedSql": "SELECT CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"total_amount_avg\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'",
-          "sql": "SELECT CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"total_amount_avg\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\nLIMIT 500",
-          "executeVersion": 1
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "dslConfig": {
-            "options": {
-              "layout": "fitColumns",
-              "autoColumns": true
-            }
-          },
+          "_auto_type": true,
           "field": "total_amount_avg",
           "_auto_field": true,
           "format": "currency",
-          "currency": "EUR",
-          "decimals": 0,
           "_auto_format": true,
+          "currency": "EUR",
+          "_auto_currency": true,
+          "decimals": 0,
+          "_auto_decimals": true,
           "widgetTitle": "Average order everywhere"
         },
         "columns": [
@@ -141,8 +137,7 @@
           "dims": [],
           "measures": [
             {
-              "name": "total_amount_avg",
-              "kind": "measure"
+              "name": "total_amount_avg"
             }
           ]
         }
@@ -166,7 +161,6 @@
             "summarize": [],
             "groupBy": [],
             "sort": [],
-            "limit": 500,
             "cubeSelection": {
               "dimensions": [],
               "measures": [
@@ -179,18 +173,24 @@
               "limit": null,
               "paramBindings": [
                 {
-                  "param": "country",
                   "member": "Country",
+                  "param": "country",
                   "operator": "equals"
                 }
               ]
             }
           },
-          "generatedSql": "SELECT\n  1.0 * (COUNT(CASE WHEN (dash_demo.orders.status = 'returned') THEN 1 END)) / NULLIF((COUNT(*)), 0) AS \"ReturnRatePct\"\nFROM dash_demo.orders\nLEFT JOIN dash_demo.geo_cities ON dash_demo.orders.city_id = dash_demo.geo_cities.city_id\nWHERE dash_demo.geo_cities.country = ${country}"
+          "generatedSql": "SELECT\n  1.0 * (COUNT(CASE WHEN (dash_demo.orders.status = 'returned') THEN 1 END)) / NULLIF((COUNT(*)), 0) AS \"ReturnRatePct\"\nFROM dash_demo.orders\nLEFT JOIN dash_demo.geo_cities ON dash_demo.orders.city_id = dash_demo.geo_cities.city_id\nWHERE dash_demo.geo_cities.country = ${country}",
+          "tables": [
+            "dash_demo.orders",
+            "dash_demo.geo_cities"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "columnSettings": {
             "ReturnRatePct": {
+              "columnTitle": "Return Rate",
               "format": "percent"
             }
           },
@@ -200,10 +200,20 @@
           "_auto_format": true,
           "widgetTitle": "Return rate here"
         },
-        "columns": [],
+        "columns": [
+          {
+            "columnName": "ReturnRatePct",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
         "shape": {
           "dims": [],
-          "measures": []
+          "measures": [
+            {
+              "name": "ReturnRatePct"
+            }
+          ]
         }
       },
       {
@@ -225,7 +235,6 @@
             "summarize": [],
             "groupBy": [],
             "sort": [],
-            "limit": 500,
             "cubeSelection": {
               "dimensions": [],
               "measures": [
@@ -238,11 +247,16 @@
               "limit": null
             }
           },
-          "generatedSql": "SELECT\n  1.0 * (COUNT(CASE WHEN (dash_demo.orders.status = 'returned') THEN 1 END)) / NULLIF((COUNT(*)), 0) AS \"ReturnRatePct\"\nFROM dash_demo.orders"
+          "generatedSql": "SELECT\n  1.0 * (COUNT(CASE WHEN (dash_demo.orders.status = 'returned') THEN 1 END)) / NULLIF((COUNT(*)), 0) AS \"ReturnRatePct\"\nFROM dash_demo.orders",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "columnSettings": {
             "ReturnRatePct": {
+              "columnTitle": "Return Rate",
               "format": "percent"
             }
           },
@@ -252,10 +266,20 @@
           "_auto_format": true,
           "widgetTitle": "Return rate everywhere"
         },
-        "columns": [],
+        "columns": [
+          {
+            "columnName": "ReturnRatePct",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
         "shape": {
           "dims": [],
-          "measures": []
+          "measures": [
+            {
+              "name": "ReturnRatePct"
+            }
+          ]
         }
       },
       {
@@ -269,25 +293,21 @@
         },
         "dataSource": {
           "mode": "sql",
-          "visualQuery": {
-            "kind": "table",
-            "table": "order_lines",
-            "tableSchema": "dash_demo",
-            "filters": [],
-            "summarize": [],
-            "groupBy": [],
-            "sort": [],
-            "limit": 500
-          },
           "sql": "WITH per_category AS (\n  SELECT pr.category AS category,\n         sum(CASE WHEN g.country = ${country} THEN l.line_amount ELSE 0 END) AS here,\n         sum(l.line_amount) AS everywhere\n  FROM dash_demo.order_lines l\n  JOIN dash_demo.orders o ON o.order_id = l.order_id\n  JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n  JOIN dash_demo.products pr ON pr.product_id = l.product_id\n  WHERE o.status <> 'cancelled'\n  GROUP BY pr.category\n)\nSELECT c.category AS category,\n       round(100.0 * c.here / sum(c.here) OVER (), 2) AS share_here_pct,\n       round(100.0 * c.everywhere / sum(c.everywhere) OVER (), 2) AS share_everywhere_pct\nFROM per_category c\nORDER BY share_here_pct DESC",
-          "executeVersion": 1
+          "tables": [
+            "dash_demo.order_lines",
+            "dash_demo.orders",
+            "dash_demo.geo_cities",
+            "dash_demo.products"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Category share: here vs everyone",
+          "_auto_chartType": true,
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "bar",
             "data": {
-              "labelField": "category",
               "datasets": [
                 {
                   "field": "share_here_pct",
@@ -297,9 +317,11 @@
                   "field": "share_everywhere_pct",
                   "label": "Everywhere, % of revenue"
                 }
-              ]
+              ],
+              "labelField": "category"
             }
-          }
+          },
+          "widgetTitle": "Category share: here vs everyone"
         },
         "columns": [
           {
@@ -322,20 +344,15 @@
           "dims": [
             {
               "name": "category",
-              "kind": "category-low",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "kind": "category-low"
             }
           ],
           "measures": [
             {
-              "name": "share_here_pct",
-              "kind": "measure"
+              "name": "share_here_pct"
             },
             {
-              "name": "share_everywhere_pct",
-              "kind": "measure"
+              "name": "share_everywhere_pct"
             }
           ]
         }
@@ -351,25 +368,19 @@
         },
         "dataSource": {
           "mode": "sql",
-          "visualQuery": {
-            "kind": "table",
-            "table": "orders",
-            "tableSchema": "dash_demo",
-            "filters": [],
-            "summarize": [],
-            "groupBy": [],
-            "sort": [],
-            "limit": 500
-          },
           "sql": "WITH per_quarter AS (\n  SELECT date_trunc('quarter', o.order_ts)::DATE AS quarter,\n         sum(CASE WHEN g.country = ${country} THEN o.total_amount ELSE 0 END) AS here,\n         sum(o.total_amount) AS everywhere\n  FROM dash_demo.orders o\n  JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n  WHERE o.status <> 'cancelled'\n  GROUP BY quarter\n)\nSELECT q.quarter AS quarter,\n       round(100.0 * q.here / first_value(q.here) OVER (ORDER BY q.quarter), 2) AS index_here,\n       round(100.0 * q.everywhere / first_value(q.everywhere) OVER (ORDER BY q.quarter), 2) AS index_everywhere\nFROM per_quarter q\nORDER BY q.quarter",
-          "executeVersion": 1
+          "tables": [
+            "dash_demo.orders",
+            "dash_demo.geo_cities"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Quarterly revenue index, here vs everyone, first quarter = 100",
+          "_auto_chartType": true,
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "line",
             "data": {
-              "labelField": "quarter",
               "datasets": [
                 {
                   "field": "index_here",
@@ -379,14 +390,16 @@
                   "field": "index_everywhere",
                   "label": "Everywhere"
                 }
-              ]
+              ],
+              "labelField": "quarter"
             }
-          }
+          },
+          "widgetTitle": "Quarterly revenue index, here vs everyone, first quarter = 100"
         },
         "columns": [
           {
             "columnName": "quarter",
-            "typeName": "VARCHAR",
+            "typeName": "TIMESTAMP",
             "isNullable": true
           },
           {
@@ -404,20 +417,15 @@
           "dims": [
             {
               "name": "quarter",
-              "kind": "temporal",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "kind": "temporal"
             }
           ],
           "measures": [
             {
-              "name": "index_here",
-              "kind": "measure"
+              "name": "index_here"
             },
             {
-              "name": "index_everywhere",
-              "kind": "measure"
+              "name": "index_everywhere"
             }
           ]
         }
@@ -433,33 +441,27 @@
         },
         "dataSource": {
           "mode": "sql",
-          "visualQuery": {
-            "kind": "table",
-            "table": "orders",
-            "tableSchema": "dash_demo",
-            "filters": [],
-            "summarize": [],
-            "groupBy": [],
-            "sort": [],
-            "limit": 500
-          },
           "sql": "SELECT o.channel AS channel,\n       round(100.0 * count(*) / sum(count(*)) OVER (), 2) AS share_pct\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE true\n  AND g.country = ${country}\nGROUP BY o.channel\nORDER BY share_pct DESC",
-          "executeVersion": 1
+          "tables": [
+            "dash_demo.orders",
+            "dash_demo.geo_cities"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Channel mix here",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "pie",
             "data": {
-              "labelField": "channel",
               "datasets": [
                 {
-                  "field": "share_pct",
-                  "label": "% of orders"
+                  "field": "share_pct"
                 }
-              ]
+              ],
+              "labelField": "channel"
             }
-          }
+          },
+          "widgetTitle": "Channel mix here"
         },
         "columns": [
           {
@@ -477,34 +479,16 @@
           "dims": [
             {
               "name": "channel",
-              "kind": "category-low",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "kind": "category-low"
             }
           ],
           "measures": [
             {
-              "name": "share_pct",
-              "kind": "measure"
+              "name": "share_pct"
             }
           ]
         }
       }
-    ],
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "country",
-          "type": "string",
-          "label": "Country",
-          "description": "",
-          "defaultValue": "Poland",
-          "required": true,
-          "control": "select",
-          "choices": "SELECT g.country AS value, g.country AS label FROM dash_demo.orders o JOIN dash_demo.geo_cities g ON g.city_id = o.city_id GROUP BY g.country HAVING count(*) >= 400 ORDER BY label"
-        }
-      ]
-    }
+    ]
   }
 }

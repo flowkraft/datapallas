@@ -5,10 +5,29 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-sales-pipeline",
   "state": {
-    "id": "g-dd-sales-pipeline",
-    "name": "Sales Pipeline",
-    "description": "The weekly forecast: the open and the weighted pipeline for the close window, this quarter against quota and next quarter's cover, then where deals stall, which lead sources are worth feeding, and the deals to chase this week.",
-    "connectionId": "rbt-sample-northwind-duckdb-4f2",
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "repEmployeeId",
+          "label": "Rep",
+          "type": "integer",
+          "control": "select",
+          "choices": "SELECT DISTINCT e.employee_id, e.name\nFROM dash_demo.rep_quotas q\nJOIN dash_demo.employees e ON e.employee_id = q.employee_id\nORDER BY e.name"
+        },
+        {
+          "id": "closeFrom",
+          "label": "Closing from",
+          "type": "date",
+          "defaultValue": "{dataToday:startOf quarter}"
+        },
+        {
+          "id": "closeTo",
+          "label": "Closing to",
+          "type": "date",
+          "defaultValue": "{dataToday:endOf quarter}"
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd07-text-title",
@@ -36,18 +55,68 @@
           "h": 3
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT round(sum(c.amount), 2) AS open_pipeline\nFROM dash_demo.crm_opportunities c\nWHERE c.stage NOT IN ('won', 'lost')\n  AND c.expected_close_date >= ${closeFrom}\n  AND c.expected_close_date <= ${closeTo}\n  AND c.owner_employee_id = ${repEmployeeId}"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "crm_opportunities",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "stage",
+                "operator": "not_in",
+                "value": "lost, won"
+              },
+              {
+                "column": "expected_close_date",
+                "operator": "between",
+                "value": "${closeFrom}",
+                "valueTo": "${closeTo}"
+              },
+              {
+                "column": "owner_employee_id",
+                "operator": "equals",
+                "value": "${repEmployeeId}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "SUM",
+                "field": "amount"
+              }
+            ],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT CAST(SUM(\"amount\") AS DECIMAL(31,4)) AS \"amount_sum\"\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" NOT IN ('lost', 'won')\n  AND \"expected_close_date\" >= ${closeFrom} AND \"expected_close_date\" < ${closeTo__next_day}\n  AND \"owner_employee_id\" = ${repEmployeeId}",
+          "tables": [
+            "dash_demo.crm_opportunities"
+          ]
         },
         "displayConfig": {
-          "field": "open_pipeline",
-          "widgetTitle": "Open pipeline",
+          "field": "amount_sum",
+          "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "currency": "EUR",
-          "decimals": 0
+          "decimals": 0,
+          "_auto_decimals": true,
+          "widgetTitle": "Open pipeline"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "amount_sum",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "amount_sum"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd07-kpi-weighted-pipeline",
@@ -59,18 +128,77 @@
           "h": 3
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT round(sum(c.amount * c.probability_pct / 100.0), 2) AS weighted_pipeline\nFROM dash_demo.crm_opportunities c\nWHERE c.stage NOT IN ('won', 'lost')\n  AND c.expected_close_date >= ${closeFrom}\n  AND c.expected_close_date <= ${closeTo}\n  AND c.owner_employee_id = ${repEmployeeId}"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "crm_opportunities",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "stage",
+                "operator": "not_in",
+                "value": "lost, won"
+              },
+              {
+                "column": "expected_close_date",
+                "operator": "between",
+                "value": "${closeFrom}",
+                "valueTo": "${closeTo}"
+              },
+              {
+                "column": "owner_employee_id",
+                "operator": "equals",
+                "value": "${repEmployeeId}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "SUM",
+                "field": "weighted"
+              }
+            ],
+            "groupBy": [],
+            "sort": [],
+            "computed": [
+              {
+                "name": "weighted",
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "amount * probability_pct / 100"
+              }
+            ]
+          },
+          "generatedSql": "SELECT CAST(SUM((CAST((\"amount\" * \"probability_pct\") AS DECIMAL(31,4)) / NULLIF(100, 0))) AS DECIMAL(31,4)) AS \"weighted_sum\"\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" NOT IN ('lost', 'won')\n  AND \"expected_close_date\" >= ${closeFrom} AND \"expected_close_date\" < ${closeTo__next_day}\n  AND \"owner_employee_id\" = ${repEmployeeId}",
+          "tables": [
+            "dash_demo.crm_opportunities"
+          ]
         },
         "displayConfig": {
-          "field": "weighted_pipeline",
-          "widgetTitle": "Weighted pipeline",
+          "field": "weighted_sum",
+          "_auto_field": true,
           "format": "currency",
           "currency": "EUR",
-          "decimals": 0
+          "_auto_currency": true,
+          "decimals": 0,
+          "_auto_decimals": true,
+          "widgetTitle": "Weighted pipeline"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "weighted_sum",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "weighted_sum"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd07-gauge-quota-attainment",
@@ -83,26 +211,43 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(\n         (SELECT sum(c.amount) FROM dash_demo.crm_opportunities c\n          WHERE c.stage = 'won'\n            AND c.closed_date >= date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a))\n            AND c.closed_date <= (SELECT a.as_of FROM dash_demo.as_of a)\n            AND c.owner_employee_id = ${repEmployeeId}\n         )\n       / (SELECT sum(q.quota) FROM dash_demo.rep_quotas q\n          WHERE q.quarter_start = date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a))\n            AND q.employee_id = ${repEmployeeId}\n         ), 4) AS quota_attainment"
+          "sql": "SELECT round(\n         (SELECT sum(c.amount) FROM dash_demo.crm_opportunities c\n          WHERE c.stage = 'won'\n            AND c.closed_date >= date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a))\n            AND c.closed_date <= (SELECT a.as_of FROM dash_demo.as_of a)\n            AND c.owner_employee_id = ${repEmployeeId}\n         )\n       / (SELECT sum(q.quota) FROM dash_demo.rep_quotas q\n          WHERE q.quarter_start = date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a))\n            AND q.employee_id = ${repEmployeeId}\n         ), 4) AS quota_attainment",
+          "tables": [
+            "dash_demo.crm_opportunities",
+            "dash_demo.as_of",
+            "dash_demo.rep_quotas"
+          ]
         },
         "displayConfig": {
           "field": "quota_attainment",
-          "min": 0,
-          "max": 1.5,
-          "widgetTitle": "Quota attainment this quarter",
+          "_auto_field": true,
           "format": "percent",
+          "min": 0,
+          "_auto_min": true,
+          "max": 1.5,
           "bands": [
             {
-              "to": 1,
-              "color": "#c62828"
+              "to": 1
             },
+            {}
+          ],
+          "widgetTitle": "Quota attainment this quarter"
+        },
+        "columns": [
+          {
+            "columnName": "quota_attainment",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
             {
-              "color": "#2e7d32"
+              "name": "quota_attainment"
             }
           ]
-        },
-        "columns": null,
-        "shape": null
+        }
       },
       {
         "id": "w-dd07-kpi-next-quarter-cover",
@@ -115,15 +260,36 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(\n         (SELECT sum(c.amount) FROM dash_demo.crm_opportunities c\n          WHERE c.stage NOT IN ('won', 'lost')\n            AND c.expected_close_date >= date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a)) + INTERVAL 3 MONTH\n            AND c.expected_close_date < date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a)) + INTERVAL 6 MONTH\n            AND c.owner_employee_id = ${repEmployeeId}\n         )\n       / (SELECT sum(q.quota) FROM dash_demo.rep_quotas q\n          WHERE q.quarter_start = date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a)) + INTERVAL 3 MONTH\n            AND q.employee_id = ${repEmployeeId}\n         ), 2) AS next_quarter_cover"
+          "sql": "SELECT round(\n         (SELECT sum(c.amount) FROM dash_demo.crm_opportunities c\n          WHERE c.stage NOT IN ('won', 'lost')\n            AND c.expected_close_date >= date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a)) + INTERVAL 3 MONTH\n            AND c.expected_close_date < date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a)) + INTERVAL 6 MONTH\n            AND c.owner_employee_id = ${repEmployeeId}\n         )\n       / (SELECT sum(q.quota) FROM dash_demo.rep_quotas q\n          WHERE q.quarter_start = date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a)) + INTERVAL 3 MONTH\n            AND q.employee_id = ${repEmployeeId}\n         ), 2) AS next_quarter_cover",
+          "tables": [
+            "dash_demo.crm_opportunities",
+            "dash_demo.as_of",
+            "dash_demo.rep_quotas"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "next_quarter_cover",
-          "widgetTitle": "Next quarter's pipeline / its quota",
-          "format": "number"
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
+          "widgetTitle": "Next quarter's pipeline / its quota"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "next_quarter_cover",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "next_quarter_cover"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd07-chart-deals-by-stage",
@@ -135,26 +301,96 @@
           "h": 5
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT c.stage AS stage,\n       count(*) AS deals,\n       round(sum(c.amount), 2) AS pipeline\nFROM dash_demo.crm_opportunities c\nWHERE c.stage NOT IN ('won', 'lost')\n  AND c.owner_employee_id = ${repEmployeeId}\nGROUP BY 1\nORDER BY deals DESC"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "crm_opportunities",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "stage",
+                "operator": "not_in",
+                "value": "lost, won"
+              },
+              {
+                "column": "owner_employee_id",
+                "operator": "equals",
+                "value": "${repEmployeeId}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "COUNT",
+                "field": "*"
+              }
+            ],
+            "groupBy": [
+              "stage"
+            ],
+            "sort": [
+              {
+                "column": "count",
+                "direction": "DESC"
+              }
+            ]
+          },
+          "generatedSql": "SELECT \"stage\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" NOT IN ('lost', 'won')\n  AND \"owner_employee_id\" = ${repEmployeeId}\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC\nLIMIT 10000",
+          "rowsSql": "SELECT *\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" NOT IN ('lost', 'won')\n  AND \"owner_employee_id\" = ${repEmployeeId}\n  AND \"stage\" = ${__drill_stage}\nLIMIT 500",
+          "rowsFields": [
+            "stage"
+          ],
+          "tables": [
+            "dash_demo.crm_opportunities"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Open deals by stage, any close date",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "funnel",
             "data": {
-              "labelField": "stage",
               "datasets": [
                 {
-                  "field": "deals",
-                  "label": "Deals"
+                  "field": "count"
                 }
-              ]
+              ],
+              "labelField": "stage"
             }
-          }
+          },
+          "widgetTitle": "Open deals by stage, any close date"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "stage",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "count",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "stage",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "count"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd07-chart-win-rate-by-lead-source",
@@ -166,26 +402,107 @@
           "h": 5
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT c.lead_source AS lead_source,\n       round(100.0 * count(CASE WHEN c.stage = 'won' THEN 1 END) / count(*), 2) AS win_rate_pct,\n       count(*) AS closed_deals\nFROM dash_demo.crm_opportunities c\nWHERE c.stage IN ('won', 'lost')\n  AND c.owner_employee_id = ${repEmployeeId}\nGROUP BY 1\nORDER BY win_rate_pct DESC"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "crm_opportunities",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "stage",
+                "operator": "in",
+                "value": "lost, won"
+              },
+              {
+                "column": "owner_employee_id",
+                "operator": "equals",
+                "value": "${repEmployeeId}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "AVG",
+                "field": "won"
+              }
+            ],
+            "groupBy": [
+              "lead_source"
+            ],
+            "sort": [
+              {
+                "column": "won_avg",
+                "direction": "DESC"
+              }
+            ],
+            "computed": [
+              {
+                "name": "won",
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "IF(stage = 'won', 100, 0)"
+              }
+            ]
+          },
+          "generatedSql": "SELECT \"lead_source\", CAST(AVG(CAST((CASE WHEN (\"stage\" = 'won') THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"won_avg\"\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" IN ('lost', 'won')\n  AND \"owner_employee_id\" = ${repEmployeeId}\nGROUP BY \"lead_source\"\nORDER BY CASE WHEN CAST(AVG(CAST((CASE WHEN (\"stage\" = 'won') THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST((CASE WHEN (\"stage\" = 'won') THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC\nLIMIT 10000",
+          "rowsSql": "SELECT \"crm_opportunities\".*, (CASE WHEN (\"stage\" = 'won') THEN 100 ELSE 0 END) AS \"won\"\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" IN ('lost', 'won')\n  AND \"owner_employee_id\" = ${repEmployeeId}\n  AND \"lead_source\" = ${__drill_lead_source}\nLIMIT 500",
+          "rowsFields": [
+            "lead_source"
+          ],
+          "tables": [
+            "dash_demo.crm_opportunities"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Win rate by lead source",
+          "_auto_chartType": true,
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "bar",
             "data": {
-              "labelField": "lead_source",
               "datasets": [
                 {
-                  "field": "win_rate_pct",
+                  "field": "won_avg",
                   "label": "Win rate %"
                 }
-              ]
+              ],
+              "labelField": "lead_source"
             }
-          }
+          },
+          "widgetTitle": "Win rate by lead source"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "lead_source",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "won_avg",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "lead_source",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "won_avg"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd07-table-open-deals",
@@ -199,13 +516,14 @@
         "dataSource": {
           "mode": "visual",
           "visualQuery": {
+            "kind": "table",
             "table": "crm_opportunities",
             "tableSchema": "dash_demo",
             "filters": [
               {
                 "column": "stage",
                 "operator": "not_in",
-                "value": "won, lost"
+                "value": "lost, won"
               },
               {
                 "column": "expected_close_date",
@@ -224,64 +542,182 @@
             "sort": [
               {
                 "column": "expected_close_date",
-                "direction": "asc"
+                "direction": "ASC"
               }
             ]
           },
-          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" NOT IN ('won', 'lost')\n  AND \"expected_close_date\" >= ${closeFrom} AND \"expected_close_date\" < ${closeTo__next_day}\n  AND \"owner_employee_id\" = ${repEmployeeId}\nORDER BY CASE WHEN \"expected_close_date\" IS NULL THEN 1 ELSE 0 END, \"expected_close_date\" asc\nLIMIT 500"
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" NOT IN ('lost', 'won')\n  AND \"expected_close_date\" >= ${closeFrom} AND \"expected_close_date\" < ${closeTo__next_day}\n  AND \"owner_employee_id\" = ${repEmployeeId}\nORDER BY CASE WHEN \"expected_close_date\" IS NULL THEN 1 ELSE 0 END, \"expected_close_date\" ASC\nLIMIT 500",
+          "tables": [
+            "dash_demo.crm_opportunities"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Open deals closing in the window",
+          "_auto_type": true,
+          "_auto_dslCurrency": true,
           "dslConfig": {
-            "currency": "EUR",
             "options": {
               "layout": "fitColumns",
-              "autoColumns": true,
-              "theme": "modern"
-            }
+              "autoColumns": true
+            },
+            "currency": "EUR"
+          },
+          "widgetTitle": "Open deals closing in the window"
+        },
+        "columns": [
+          {
+            "columnName": "opportunity_id",
+            "dataType": 4,
+            "typeName": "INTEGER",
+            "columnSize": 32,
+            "decimalDigits": 0,
+            "numPrecRadix": 10,
+            "isNullable": false,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "customer_id",
+            "dataType": 4,
+            "typeName": "INTEGER",
+            "columnSize": 32,
+            "decimalDigits": 0,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "owner_employee_id",
+            "dataType": 4,
+            "typeName": "INTEGER",
+            "columnSize": 32,
+            "decimalDigits": 0,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "stage",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "lead_source",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "amount",
+            "dataType": 3,
+            "typeName": "DECIMAL(12,2)",
+            "columnSize": 12,
+            "decimalDigits": 2,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "probability_pct",
+            "dataType": 4,
+            "typeName": "INTEGER",
+            "columnSize": 32,
+            "decimalDigits": 0,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "created_date",
+            "dataType": 91,
+            "typeName": "DATE",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "expected_close_date",
+            "dataType": 91,
+            "typeName": "DATE",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "closed_date",
+            "dataType": 91,
+            "typeName": "DATE",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
           }
-        },
-        "columns": null,
-        "shape": null
-      }
-    ],
-    "queryResults": {},
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "repEmployeeId",
-          "type": "string",
-          "label": "Rep",
-          "defaultValue": "",
-          "required": false,
-          "control": "select",
-          "choices": "SELECT '' AS value, '-- All reps --' AS label UNION ALL SELECT DISTINCT e.employee_id::VARCHAR AS value, e.name AS label FROM dash_demo.rep_quotas q JOIN dash_demo.employees e ON e.employee_id = q.employee_id ORDER BY label"
-        },
-        {
-          "id": "closeFrom",
-          "type": "date",
-          "label": "Closing from",
-          "defaultValue": "{dataToday:startOf quarter}",
-          "required": false,
-          "control": "date"
-        },
-        {
-          "id": "closeTo",
-          "type": "date",
-          "label": "Closing to",
-          "defaultValue": "{dataToday:endOf quarter}",
-          "required": false,
-          "control": "date"
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "stage",
+              "kind": "category-low"
+            },
+            {
+              "name": "lead_source",
+              "kind": "category-low"
+            },
+            {
+              "name": "created_date",
+              "kind": "temporal"
+            },
+            {
+              "name": "expected_close_date",
+              "kind": "temporal"
+            },
+            {
+              "name": "closed_date",
+              "kind": "temporal"
+            }
+          ],
+          "measures": [
+            {
+              "name": "amount"
+            },
+            {
+              "name": "probability_pct"
+            }
+          ]
         }
-      ]
-    },
-    "filterValues": {},
-    "filterVersion": 0,
-    "selectedWidgetId": null,
-    "editMode": false,
-    "exportedReportCode": "g-dd-sales-pipeline",
-    "exploreSelections": [],
-    "exploreFieldStates": {},
-    "exploreVersion": 0
+      }
+    ]
   }
 }

@@ -5,10 +5,19 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-customer-360",
   "state": {
-    "id": "g-dd-customer-360",
-    "name": "Customer 360",
-    "description": "One customer's whole record on one page: the profile, the money owed, the tickets still on the account, the care plan, how they order month by month, what they buy, and the two lists the call will touch.",
-    "connectionId": "rbt-sample-northwind-duckdb-4f2",
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "customerId",
+          "label": "Customer",
+          "type": "integer",
+          "control": "select",
+          "choices": "SELECT DISTINCT \"customer_id\", \"name\" FROM \"dash_demo\".\"customers\" WHERE \"customer_id\" IS NOT NULL ORDER BY \"name\"",
+          "required": true,
+          "defaultValue": 1017
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd11-text-title",
@@ -37,13 +46,17 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT c.name AS customer,\n       c.company_name AS company,\n       c.customer_type AS type,\n       c.segment AS segment,\n       c.acquisition_channel AS acquired_through,\n       c.signup_date AS customer_since,\n       (SELECT count(*) FROM dash_demo.orders o WHERE o.customer_id = c.customer_id) AS orders,\n       g.city AS city,\n       g.country AS country,\n       c.payment_terms_days AS payment_terms_days,\n       c.credit_limit AS credit_limit,\n       e.name AS account_manager\nFROM dash_demo.customers c\nJOIN dash_demo.geo_cities g ON g.city_id = c.city_id\nLEFT JOIN dash_demo.employees e ON e.employee_id = c.account_manager_id\nWHERE c.customer_id = ${customerId}"
+          "sql": "SELECT c.name AS customer,\n       c.company_name AS company,\n       c.customer_type AS type,\n       c.segment AS segment,\n       c.acquisition_channel AS acquired_through,\n       c.signup_date AS customer_since,\n       (SELECT count(*) FROM dash_demo.orders o WHERE o.customer_id = c.customer_id) AS orders,\n       g.city AS city,\n       g.country AS country,\n       c.payment_terms_days AS payment_terms_days,\n       c.credit_limit AS credit_limit,\n       e.name AS account_manager\nFROM dash_demo.customers c\nJOIN dash_demo.geo_cities g ON g.city_id = c.city_id\nLEFT JOIN dash_demo.employees e ON e.employee_id = c.account_manager_id\nWHERE c.customer_id = ${customerId}",
+          "tables": [
+            "dash_demo.orders",
+            "dash_demo.customers",
+            "dash_demo.geo_cities",
+            "dash_demo.employees"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Customer profile",
           "columnSettings": {
             "credit_limit": {
-              "columnTitle": "Credit limit",
               "format": "currency",
               "currency": "EUR",
               "decimals": 0
@@ -51,10 +64,123 @@
             "payment_terms_days": {
               "columnTitle": "Payment terms (days)"
             }
-          }
+          },
+          "widgetTitle": "Customer profile"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "customer",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "company",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "type",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "segment",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "acquired_through",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "customer_since",
+            "typeName": "TIMESTAMP",
+            "isNullable": true
+          },
+          {
+            "columnName": "orders",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "city",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "country",
+            "typeName": "VARCHAR",
+            "isNullable": true,
+            "semanticHint": "country"
+          },
+          {
+            "columnName": "payment_terms_days",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "credit_limit",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "account_manager",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "customer",
+              "kind": "category-low"
+            },
+            {
+              "name": "company",
+              "kind": "category-low"
+            },
+            {
+              "name": "type",
+              "kind": "category-low"
+            },
+            {
+              "name": "segment",
+              "kind": "category-low"
+            },
+            {
+              "name": "acquired_through",
+              "kind": "category-low"
+            },
+            {
+              "name": "customer_since",
+              "kind": "temporal"
+            },
+            {
+              "name": "city",
+              "kind": "category-low"
+            },
+            {
+              "name": "country",
+              "kind": "category-low"
+            },
+            {
+              "name": "account_manager",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "orders"
+            },
+            {
+              "name": "payment_terms_days"
+            },
+            {
+              "name": "credit_limit"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd11-kpi-lifetime-revenue",
@@ -66,18 +192,64 @@
           "h": 2
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT round(sum(o.total_amount), 2) AS lifetime_revenue\nFROM dash_demo.orders o\nWHERE o.status <> 'cancelled'\n  AND o.customer_id = ${customerId}"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "status",
+                "operator": "not_equals",
+                "value": "cancelled"
+              },
+              {
+                "column": "customer_id",
+                "operator": "equals",
+                "value": "${customerId}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "SUM",
+                "field": "total_amount"
+              }
+            ],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"customer_id\" = ${customerId}",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "field": "lifetime_revenue",
-          "widgetTitle": "Lifetime revenue",
+          "_auto_type": true,
+          "field": "total_amount_sum",
+          "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "currency": "EUR",
-          "decimals": 0
+          "_auto_currency": true,
+          "decimals": 0,
+          "_auto_decimals": true,
+          "widgetTitle": "Lifetime revenue"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "total_amount_sum",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "total_amount_sum"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd11-kpi-open-invoices",
@@ -89,16 +261,60 @@
           "h": 2
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT count(*) AS open_invoices\nFROM dash_demo.invoices\nWHERE status IN ('open', 'overdue', 'partially_paid')\n  AND customer_id = ${customerId}"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "invoices",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "status",
+                "operator": "in",
+                "value": "open, overdue, partially_paid"
+              },
+              {
+                "column": "customer_id",
+                "operator": "equals",
+                "value": "${customerId}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "COUNT",
+                "field": "*"
+              }
+            ],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"invoices\"\nWHERE \"status\" IN ('open', 'overdue', 'partially_paid')\n  AND \"customer_id\" = ${customerId}",
+          "tables": [
+            "dash_demo.invoices"
+          ]
         },
         "displayConfig": {
-          "field": "open_invoices",
-          "widgetTitle": "Open invoices",
-          "format": "number"
+          "_auto_type": true,
+          "field": "count",
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
+          "widgetTitle": "Open invoices"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "count",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "count"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd11-kpi-tickets-not-closed",
@@ -110,16 +326,60 @@
           "h": 2
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT count(*) AS tickets_not_closed\nFROM dash_demo.support_tickets\nWHERE status <> 'closed'\n  AND customer_id = ${customerId}"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "support_tickets",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "status",
+                "operator": "not_equals",
+                "value": "closed"
+              },
+              {
+                "column": "customer_id",
+                "operator": "equals",
+                "value": "${customerId}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "COUNT",
+                "field": "*"
+              }
+            ],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"support_tickets\"\nWHERE \"status\" <> 'closed'\n  AND \"customer_id\" = ${customerId}",
+          "tables": [
+            "dash_demo.support_tickets"
+          ]
         },
         "displayConfig": {
-          "field": "tickets_not_closed",
-          "widgetTitle": "Tickets not closed",
-          "format": "number"
+          "_auto_type": true,
+          "field": "count",
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
+          "widgetTitle": "Tickets not closed"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "count",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "count"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd11-kpi-care-plan-mrr",
@@ -132,16 +392,36 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(coalesce(sum(mrr), 0), 2) AS care_plan_mrr\nFROM dash_demo.subscriptions\nWHERE cancel_date IS NULL\n  AND customer_id = ${customerId}"
+          "sql": "SELECT round(coalesce(sum(mrr), 0), 2) AS care_plan_mrr\nFROM dash_demo.subscriptions\nWHERE cancel_date IS NULL\n  AND customer_id = ${customerId}",
+          "tables": [
+            "dash_demo.subscriptions"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "care_plan_mrr",
-          "widgetTitle": "Care plan MRR",
+          "_auto_field": true,
           "format": "currency",
-          "currency": "EUR"
+          "_auto_format": true,
+          "currency": "EUR",
+          "_auto_currency": true,
+          "widgetTitle": "Care plan MRR"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "care_plan_mrr",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "care_plan_mrr"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd11-chart-orders-per-month",
@@ -153,32 +433,114 @@
           "h": 4
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT date_trunc('month', o.order_ts) AS month,\n       count(*) AS orders,\n       round(sum(o.total_amount), 2) AS revenue\nFROM dash_demo.orders o\nWHERE o.status <> 'cancelled'\n  AND o.customer_id = ${customerId}\nGROUP BY 1\nORDER BY 1"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "status",
+                "operator": "not_equals",
+                "value": "cancelled"
+              },
+              {
+                "column": "customer_id",
+                "operator": "equals",
+                "value": "${customerId}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "COUNT",
+                "field": "*"
+              },
+              {
+                "aggregation": "SUM",
+                "field": "total_amount"
+              }
+            ],
+            "groupBy": [
+              "order_ts"
+            ],
+            "sort": [],
+            "groupByBuckets": {
+              "order_ts": "month"
+            }
+          },
+          "generatedSql": "SELECT strftime(\"order_ts\", '%Y-%m') AS \"order_ts\", COUNT(*) AS \"count\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"customer_id\" = ${customerId}\nGROUP BY strftime(\"order_ts\", '%Y-%m')\nLIMIT 10000",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Orders per month",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
+          "_auto_chartSort": true,
+          "_auto_chartRight": true,
           "dslConfig": {
             "type": "combo",
-            "currency": "EUR",
             "data": {
-              "labelField": "month",
               "datasets": [
                 {
-                  "field": "orders",
+                  "field": "count",
                   "label": "Orders"
                 },
                 {
-                  "field": "revenue",
-                  "label": "Revenue",
-                  "yAxisID": "y1"
+                  "field": "total_amount_sum",
+                  "yAxisID": "y1",
+                  "label": "Revenue"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "order_ts"
+            },
+            "sort": "name",
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "Orders per month"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "order_ts",
+            "dataType": 93,
+            "typeName": "TIMESTAMP",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "count",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "total_amount_sum",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "order_ts",
+              "kind": "temporal",
+              "bucket": "month"
+            }
+          ],
+          "measures": [
+            {
+              "name": "count"
+            },
+            {
+              "name": "total_amount_sum"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd11-chart-spend-by-category",
@@ -191,26 +553,57 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT p.category AS category,\n       round(sum(l.line_amount), 2) AS spend\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND o.customer_id = ${customerId}\nGROUP BY 1\nORDER BY spend DESC"
+          "sql": "SELECT p.category AS category,\n       round(sum(l.line_amount), 2) AS spend\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND o.customer_id = ${customerId}\nGROUP BY 1\nORDER BY spend DESC",
+          "tables": [
+            "dash_demo.order_lines",
+            "dash_demo.orders",
+            "dash_demo.products"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Spend by category",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "doughnut",
-            "currency": "EUR",
             "data": {
-              "labelField": "category",
               "datasets": [
                 {
-                  "field": "spend",
-                  "label": "Spend"
+                  "field": "spend"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "category"
+            },
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "Spend by category",
+          "_auto_widgetTitle": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "category",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "spend",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "category",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "spend"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd11-table-last-20-orders",
@@ -222,26 +615,204 @@
           "h": 4
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT o.order_id AS order_id,\n       CAST(o.order_ts AS DATE) AS ordered,\n       o.channel AS channel,\n       o.status AS status,\n       o.carrier AS carrier,\n       o.promised_date AS promised,\n       CAST(o.delivered_ts AS DATE) AS delivered,\n       round(o.total_amount, 2) AS total_amount\nFROM dash_demo.orders o\nWHERE o.customer_id = ${customerId}\nORDER BY o.order_ts DESC\nLIMIT 20"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "customer_id",
+                "operator": "equals",
+                "value": "${customerId}"
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": [
+              {
+                "column": "order_ts",
+                "direction": "DESC"
+              }
+            ],
+            "limit": 20,
+            "columns": [
+              "order_id",
+              "order_ts",
+              "channel",
+              "status",
+              "total_amount",
+              "carrier",
+              "promised_date",
+              "delivered_ts"
+            ]
+          },
+          "generatedSql": "SELECT \"order_id\", \"order_ts\", \"channel\", \"status\", \"total_amount\", \"carrier\", \"promised_date\", \"delivered_ts\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"customer_id\" = ${customerId}\nORDER BY CASE WHEN \"order_ts\" IS NULL THEN 1 ELSE 0 END, \"order_ts\" DESC\nLIMIT 20",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Last 20 orders",
-          "columnSettings": {
-            "total_amount": {
-              "columnTitle": "Total"
-            }
-          },
+          "_auto_type": true,
           "dslConfig": {
-            "currency": "EUR",
             "options": {
               "layout": "fitColumns",
               "autoColumns": true
+            },
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "columnSettings": {
+            "order_ts": {
+              "columnTitle": "Ordered",
+              "format": "date",
+              "dateUnit": "day"
+            },
+            "total_amount": {
+              "columnTitle": "Total"
+            },
+            "promised_date": {
+              "columnTitle": "Promised"
+            },
+            "delivered_ts": {
+              "columnTitle": "Delivered",
+              "format": "date",
+              "dateUnit": "day"
             }
-          }
+          },
+          "widgetTitle": "Last 20 orders"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "order_id",
+            "dataType": 4,
+            "typeName": "INTEGER",
+            "columnSize": 32,
+            "decimalDigits": 0,
+            "numPrecRadix": 10,
+            "isNullable": false,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "order_ts",
+            "dataType": 93,
+            "typeName": "TIMESTAMP",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "channel",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "status",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "total_amount",
+            "dataType": 3,
+            "typeName": "DECIMAL(12,2)",
+            "columnSize": 12,
+            "decimalDigits": 2,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "carrier",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "promised_date",
+            "dataType": 91,
+            "typeName": "DATE",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "delivered_ts",
+            "dataType": 93,
+            "typeName": "TIMESTAMP",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "order_ts",
+              "kind": "temporal"
+            },
+            {
+              "name": "channel",
+              "kind": "category-low"
+            },
+            {
+              "name": "status",
+              "kind": "category-low"
+            },
+            {
+              "name": "carrier",
+              "kind": "category-low"
+            },
+            {
+              "name": "promised_date",
+              "kind": "temporal"
+            },
+            {
+              "name": "delivered_ts",
+              "kind": "temporal"
+            }
+          ],
+          "measures": [
+            {
+              "name": "total_amount"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd11-table-tickets",
@@ -253,46 +824,194 @@
           "h": 4
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT t.ticket_id AS ticket_id,\n       CAST(t.opened_ts AS DATE) AS opened,\n       t.category AS category,\n       t.priority AS priority,\n       t.status AS status,\n       t.channel AS channel,\n       t.sla_breached AS sla_breached,\n       t.csat_score AS csat\nFROM dash_demo.support_tickets t\nWHERE t.customer_id = ${customerId}\nORDER BY t.opened_ts DESC"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "support_tickets",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "customer_id",
+                "operator": "equals",
+                "value": "${customerId}"
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": [
+              {
+                "column": "opened_ts",
+                "direction": "DESC"
+              }
+            ],
+            "columns": [
+              "ticket_id",
+              "opened_ts",
+              "status",
+              "priority",
+              "channel",
+              "category",
+              "sla_breached",
+              "csat_score"
+            ]
+          },
+          "generatedSql": "SELECT \"ticket_id\", \"opened_ts\", \"status\", \"priority\", \"channel\", \"category\", \"sla_breached\", \"csat_score\"\nFROM \"dash_demo\".\"support_tickets\"\nWHERE \"customer_id\" = ${customerId}\nORDER BY CASE WHEN \"opened_ts\" IS NULL THEN 1 ELSE 0 END, \"opened_ts\" DESC\nLIMIT 500",
+          "tables": [
+            "dash_demo.support_tickets"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Support tickets",
+          "_auto_type": true,
+          "dslConfig": {
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true
+            }
+          },
           "columnSettings": {
-            "sla_breached": {
-              "columnTitle": "SLA breached"
+            "opened_ts": {
+              "columnTitle": "Opened",
+              "format": "date",
+              "dateUnit": "day"
             },
-            "csat": {
+            "csat_score": {
               "columnTitle": "CSAT"
             }
-          }
+          },
+          "widgetTitle": "Support tickets"
         },
-        "columns": null,
-        "shape": null
-      }
-    ],
-    "queryResults": {},
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "customerId",
-          "type": "integer",
-          "label": "Customer",
-          "defaultValue": 1017,
-          "required": true,
-          "control": "select",
-          "choices": "SELECT c.customer_id AS value, c.name AS label FROM dash_demo.customers c ORDER BY c.name, c.customer_id",
-          "searchable": true
+        "columns": [
+          {
+            "columnName": "ticket_id",
+            "dataType": 4,
+            "typeName": "INTEGER",
+            "columnSize": 32,
+            "decimalDigits": 0,
+            "numPrecRadix": 10,
+            "isNullable": false,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "opened_ts",
+            "dataType": 93,
+            "typeName": "TIMESTAMP",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "status",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "priority",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "channel",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "category",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "sla_breached",
+            "dataType": 16,
+            "typeName": "BOOLEAN",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "csat_score",
+            "dataType": 4,
+            "typeName": "INTEGER",
+            "columnSize": 32,
+            "decimalDigits": 0,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "opened_ts",
+              "kind": "temporal"
+            },
+            {
+              "name": "status",
+              "kind": "category-low"
+            },
+            {
+              "name": "priority",
+              "kind": "category-low"
+            },
+            {
+              "name": "channel",
+              "kind": "category-low"
+            },
+            {
+              "name": "category",
+              "kind": "category-low"
+            },
+            {
+              "name": "sla_breached",
+              "kind": "boolean"
+            }
+          ],
+          "measures": [
+            {
+              "name": "csat_score"
+            }
+          ]
         }
-      ]
-    },
-    "filterValues": {},
-    "filterVersion": 0,
-    "selectedWidgetId": null,
-    "editMode": false,
-    "exportedReportCode": "g-dd-customer-360",
-    "exploreSelections": [],
-    "exploreFieldStates": {},
-    "exploreVersion": 0
+      }
+    ]
   }
 }

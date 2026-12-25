@@ -1,10 +1,10 @@
 reportParameters {
   parameter('country') {
-    type 'string'
     label 'Country'
-    defaultValue 'Poland'
-    required true
+    type 'string'
     control 'select'
-    choices 'SELECT g.country AS value, g.country AS label FROM dash_demo.orders o JOIN dash_demo.geo_cities g ON g.city_id = o.city_id GROUP BY g.country HAVING count(*) >= 400 ORDER BY label'
+    choices 'SELECT g.country\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nGROUP BY g.country\nHAVING count(*) >= 400\nORDER BY g.country'
+    required true
+    defaultValue 'Poland'
   }
 }

@@ -398,6 +398,8 @@ final class DashboardDemos {
 			return String.join(" ", labels);
 		}
 
+		// The part a row has of the whole: a pie is asked for the amounts, and draws the shares.
+		double whole = "share".equals(how) ? sumOf(answered, column) : 0;
 		Object rowIs = kpi.get("row");
 		if (rowIs instanceof Map<?, ?> wanted) {
 			List<Map<String, Object>> kept = new ArrayList<>();
@@ -409,12 +411,10 @@ final class DashboardDemos {
 			answered = kept;
 		}
 
-		if ("mean".equals(how)) {
-			double sum = 0;
-			for (Map<String, Object> row : answered)
-				sum += ((Number) valueOf(row, column)).doubleValue();
-			return sum / answered.size();
-		}
+		if ("share".equals(how))
+			return 100 * ((Number) valueOf(answered.get(0), column)).doubleValue() / whole;
+		if ("mean".equals(how))
+			return sumOf(answered, column) / answered.size();
 		if (column != null)
 			return valueOf(answered.get(0), column);
 
@@ -445,6 +445,13 @@ final class DashboardDemos {
 		if ("percent".equals(format) && value instanceof Number number)
 			return number.doubleValue() * 100;
 		return value;
+	}
+
+	private static double sumOf(List<Map<String, Object>> rows, String column) {
+		double sum = 0;
+		for (Map<String, Object> row : rows)
+			sum += ((Number) valueOf(row, column)).doubleValue();
+		return sum;
 	}
 
 	/** Whether a claim's value is the one the tile shows. */

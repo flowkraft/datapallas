@@ -5,10 +5,19 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-executive-overview",
   "state": {
-    "id": "g-dd-executive-overview",
-    "name": "Executive Overview",
-    "description": "The CEO's Monday page: one headline number per area, the year's revenue against its plan month by month, and the list of areas off target. Written as SQL, because every number is its own definition; the off-target table asks the ten questions itself.",
-    "connectionId": "rbt-sample-northwind-duckdb-4f2",
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "year",
+          "label": "Year",
+          "type": "date",
+          "control": "select",
+          "choices": "SELECT DISTINCT CAST(date_trunc('year', order_ts) AS VARCHAR) AS value, CAST(year(order_ts) AS VARCHAR) AS label\nFROM dash_demo.orders\nORDER BY value DESC",
+          "required": true,
+          "defaultValue": "{dataToday:startOf year}"
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd01-text-title",
@@ -37,18 +46,49 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT date_trunc('year', o.order_ts) AS year_start,\n       round(sum(o.total_amount), 2) AS revenue\nFROM dash_demo.orders o\nWHERE o.status <> 'cancelled'\n  AND year(o.order_ts) >= year(least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))) - 1\n  AND CAST(o.order_ts AS DATE) <= CASE WHEN year(o.order_ts) = year(least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))) THEN least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)) ELSE least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 1 YEAR END\nGROUP BY 1\nORDER BY 1"
+          "sql": "SELECT date_trunc('year', o.order_ts) AS year_start,\n       round(sum(o.total_amount), 2) AS revenue\nFROM dash_demo.orders o\nWHERE o.status <> 'cancelled'\n  AND year(o.order_ts) >= year(least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))) - 1\n  AND CAST(o.order_ts AS DATE) <= CASE WHEN year(o.order_ts) = year(least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))) THEN least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)) ELSE least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 1 YEAR END\nGROUP BY 1\nORDER BY 1",
+          "tables": [
+            "dash_demo.orders",
+            "dash_demo.as_of"
+          ]
         },
         "displayConfig": {
           "dateField": "year_start",
+          "_auto_dateField": true,
           "field": "revenue",
+          "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "currency": "EUR",
           "decimals": 0,
+          "_auto_decimals": true,
           "widgetTitle": "Revenue YTD vs last year"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "year_start",
+            "typeName": "TIMESTAMP",
+            "isNullable": true
+          },
+          {
+            "columnName": "revenue",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "year_start",
+              "kind": "temporal"
+            }
+          ],
+          "measures": [
+            {
+              "name": "revenue"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd01-kpi-revenue-vs-target",
@@ -61,16 +101,36 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round((SELECT sum(o.total_amount) FROM dash_demo.orders o\n                WHERE o.status <> 'cancelled'\n                  AND year(o.order_ts) = year(CAST(${year} AS DATE)))\n       / (SELECT sum(t.revenue_target) FROM dash_demo.sales_targets t\n          WHERE year(t.month) = year(CAST(${year} AS DATE))), 4) AS pct_of_target"
+          "sql": "SELECT round((SELECT sum(o.total_amount) FROM dash_demo.orders o\n                WHERE o.status <> 'cancelled'\n                  AND year(o.order_ts) = year(CAST(${year} AS DATE)))\n       / (SELECT sum(t.revenue_target) FROM dash_demo.sales_targets t\n          WHERE year(t.month) = year(CAST(${year} AS DATE))), 4) AS pct_of_target",
+          "tables": [
+            "dash_demo.orders",
+            "dash_demo.sales_targets"
+          ]
         },
         "displayConfig": {
           "field": "pct_of_target",
+          "_auto_field": true,
+          "format": "percent",
+          "_auto_format": true,
           "goal": 1,
-          "widgetTitle": "Revenue vs annual target",
-          "format": "percent"
+          "_auto_goal": true,
+          "widgetTitle": "Revenue vs annual target"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "pct_of_target",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "pct_of_target"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd01-kpi-mrr",
@@ -83,17 +143,39 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(sum(s.mrr), 2) AS mrr\nFROM dash_demo.subscriptions s\nWHERE s.start_date <= least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))\n  AND (s.cancel_date IS NULL OR s.cancel_date > least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)))"
+          "sql": "SELECT round(sum(s.mrr), 2) AS mrr\nFROM dash_demo.subscriptions s\nWHERE s.start_date <= least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))\n  AND (s.cancel_date IS NULL OR s.cancel_date > least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)))",
+          "tables": [
+            "dash_demo.subscriptions",
+            "dash_demo.as_of"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "mrr",
-          "widgetTitle": "MRR",
+          "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "currency": "EUR",
-          "decimals": 0
+          "_auto_currency": true,
+          "decimals": 0,
+          "_auto_decimals": true,
+          "widgetTitle": "MRR"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "mrr",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "mrr"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd01-kpi-dso",
@@ -106,15 +188,35 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(365.0\n       * (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n          WHERE i.issue_date <= least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))\n            AND (i.last_paid_date IS NULL OR i.last_paid_date > least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))))\n       / (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n          WHERE i.issue_date > least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 365 DAY\n            AND i.issue_date <= least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))), 2) AS dso_days"
+          "sql": "SELECT round(365.0\n       * (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n          WHERE i.issue_date <= least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))\n            AND (i.last_paid_date IS NULL OR i.last_paid_date > least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))))\n       / (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n          WHERE i.issue_date > least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 365 DAY\n            AND i.issue_date <= least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))), 2) AS dso_days",
+          "tables": [
+            "dash_demo.invoices",
+            "dash_demo.as_of"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "dso_days",
-          "widgetTitle": "DSO, days",
-          "format": "number"
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
+          "widgetTitle": "DSO, days"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "dso_days",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "dso_days"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd01-kpi-on-time",
@@ -127,26 +229,43 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(1.0 * count(CASE WHEN CAST(o.delivered_ts AS DATE) <= o.promised_date THEN 1 END) / count(*), 4) AS on_time_pct\nFROM dash_demo.orders o\nWHERE o.delivered_ts IS NOT NULL\n  AND year(o.delivered_ts) = year(CAST(${year} AS DATE))"
+          "sql": "SELECT round(1.0 * count(CASE WHEN CAST(o.delivered_ts AS DATE) <= o.promised_date THEN 1 END) / count(*), 4) AS on_time_pct\nFROM dash_demo.orders o\nWHERE o.delivered_ts IS NOT NULL\n  AND year(o.delivered_ts) = year(CAST(${year} AS DATE))",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
           "field": "on_time_pct",
-          "min": 0,
-          "max": 1,
-          "widgetTitle": "On-time delivery %",
+          "_auto_field": true,
           "format": "percent",
+          "_auto_format": true,
+          "min": 0,
+          "_auto_min": true,
+          "max": 1,
+          "_auto_max": true,
           "bands": [
             {
-              "to": 0.925,
-              "color": "#c62828"
+              "to": 0.925
             },
+            {}
+          ],
+          "widgetTitle": "On-time delivery %"
+        },
+        "columns": [
+          {
+            "columnName": "on_time_pct",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
             {
-              "color": "#2e7d32"
+              "name": "on_time_pct"
             }
           ]
-        },
-        "columns": null,
-        "shape": null
+        }
       },
       {
         "id": "w-dd01-kpi-headcount",
@@ -159,15 +278,34 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT count(*) AS headcount\nFROM dash_demo.employees e\nWHERE e.hire_date <= least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))\n  AND (e.termination_date IS NULL OR e.termination_date > least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)))"
+          "sql": "SELECT count(*) AS headcount\nFROM dash_demo.employees e\nWHERE e.hire_date <= least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))\n  AND (e.termination_date IS NULL OR e.termination_date > least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)))",
+          "tables": [
+            "dash_demo.employees",
+            "dash_demo.as_of"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "headcount",
-          "widgetTitle": "Headcount",
-          "format": "number"
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "headcount",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "headcount"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd01-kpi-gross-margin",
@@ -180,15 +318,34 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(sum(l.line_amount - l.line_cost) / sum(l.line_amount), 4) AS gross_margin_pct\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o USING (order_id)\nWHERE o.status <> 'cancelled'\n  AND year(o.order_ts) = year(CAST(${year} AS DATE))"
+          "sql": "SELECT round(sum(l.line_amount - l.line_cost) / sum(l.line_amount), 4) AS gross_margin_pct\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o USING (order_id)\nWHERE o.status <> 'cancelled'\n  AND year(o.order_ts) = year(CAST(${year} AS DATE))",
+          "tables": [
+            "dash_demo.order_lines",
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "gross_margin_pct",
-          "widgetTitle": "Gross margin %",
-          "format": "percent"
+          "_auto_field": true,
+          "format": "percent",
+          "_auto_format": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "gross_margin_pct",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "gross_margin_pct"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd01-kpi-sla-met",
@@ -201,26 +358,42 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(1.0 * count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*), 4) AS sla_met_pct\nFROM dash_demo.support_tickets t\nWHERE year(t.opened_ts) = year(CAST(${year} AS DATE))"
+          "sql": "SELECT round(1.0 * count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*), 4) AS sla_met_pct\nFROM dash_demo.support_tickets t\nWHERE year(t.opened_ts) = year(CAST(${year} AS DATE))",
+          "tables": [
+            "dash_demo.support_tickets"
+          ]
         },
         "displayConfig": {
           "field": "sla_met_pct",
-          "min": 0,
-          "max": 1,
-          "widgetTitle": "SLA met %",
+          "_auto_field": true,
           "format": "percent",
+          "_auto_format": true,
+          "min": 0,
+          "_auto_min": true,
+          "max": 1,
+          "_auto_max": true,
           "bands": [
             {
-              "to": 0.9,
-              "color": "#c62828"
+              "to": 0.9
             },
-            {
-              "color": "#2e7d32"
-            }
+            {}
           ]
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "sla_met_pct",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "sla_met_pct"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd01-chart-revenue-vs-target",
@@ -233,30 +406,67 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT strftime(a.month, '%Y-%m') AS month,\n       round(a.revenue, 2) AS revenue,\n       round(t.revenue_target, 2) AS revenue_target\nFROM (SELECT date_trunc('month', o.order_ts) AS month, sum(o.total_amount) AS revenue\n      FROM dash_demo.orders o\n      WHERE o.status <> 'cancelled'\n        AND year(o.order_ts) = year(CAST(${year} AS DATE))\n      GROUP BY 1) a\nLEFT JOIN (SELECT s.month AS month, sum(s.revenue_target) AS revenue_target\n           FROM dash_demo.sales_targets s\n           WHERE year(s.month) = year(CAST(${year} AS DATE))\n           GROUP BY 1) t ON t.month = a.month\nORDER BY a.month"
+          "sql": "SELECT strftime(a.month, '%Y-%m') AS month,\n       round(a.revenue, 2) AS revenue,\n       round(t.revenue_target, 2) AS revenue_target\nFROM (SELECT date_trunc('month', o.order_ts) AS month, sum(o.total_amount) AS revenue\n      FROM dash_demo.orders o\n      WHERE o.status <> 'cancelled'\n        AND year(o.order_ts) = year(CAST(${year} AS DATE))\n      GROUP BY 1) a\nLEFT JOIN (SELECT s.month AS month, sum(s.revenue_target) AS revenue_target\n           FROM dash_demo.sales_targets s\n           WHERE year(s.month) = year(CAST(${year} AS DATE))\n           GROUP BY 1) t ON t.month = a.month\nORDER BY a.month",
+          "tables": [
+            "dash_demo.orders",
+            "dash_demo.sales_targets"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Revenue actual vs target per month",
+          "_auto_chartX": true,
           "dslConfig": {
             "type": "combo",
-            "currency": "EUR",
             "data": {
-              "labelField": "month",
               "datasets": [
                 {
-                  "field": "revenue",
-                  "label": "Revenue"
+                  "field": "revenue"
                 },
                 {
                   "field": "revenue_target",
                   "label": "Target"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "month"
+            },
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "Revenue actual vs target per month"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "month",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "revenue",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "revenue_target",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "month",
+              "kind": "temporal",
+              "bucket": "month"
+            }
+          ],
+          "measures": [
+            {
+              "name": "revenue"
+            },
+            {
+              "name": "revenue_target"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd01-divider",
@@ -283,43 +493,91 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH picked AS (\n  SELECT CASE WHEN count(*) = 1 THEN min(r.y)\n              ELSE (SELECT year(a.as_of) FROM dash_demo.as_of a) END AS y\n  FROM range(1, 10000) AS r(y)\n  WHERE r.y = year(CAST(${year} AS DATE))\n),\np AS (\n  SELECT k.y AS y, least(make_date(k.y, 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)) AS cutoff\n  FROM picked k\n),\nmeasured AS (\n  SELECT t.region AS area, 'revenue_vs_plan' AS kpi,\n         round(100.0 * sum(o.actual) / sum(t.revenue_target), 2) AS actual\n  FROM dash_demo.sales_targets t\n  LEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m, g.region AS region, sum(o.total_amount) AS actual\n             FROM dash_demo.orders o\n             JOIN dash_demo.geo_cities g USING (city_id)\n             WHERE o.status <> 'cancelled'\n             GROUP BY 1, 2) o ON o.m = t.month AND o.region = t.region\n  JOIN p ON year(t.month) = p.y\n  GROUP BY t.region\n  UNION ALL\n  SELECT 'Company', 'gross_margin',\n         round(100.0 * sum(l.line_amount - l.line_cost) / sum(l.line_amount), 2)\n  FROM dash_demo.order_lines l\n  JOIN dash_demo.orders o USING (order_id)\n  JOIN p ON year(o.order_ts) = p.y\n  WHERE o.status <> 'cancelled'\n  UNION ALL\n  SELECT 'Finance', 'days_sales_outstanding',\n         round(365.0\n           * (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n              WHERE i.issue_date <= p.cutoff AND (i.last_paid_date IS NULL OR i.last_paid_date > p.cutoff))\n           / (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n              WHERE i.issue_date > p.cutoff - INTERVAL 365 DAY AND i.issue_date <= p.cutoff), 2)\n  FROM p\n  UNION ALL\n  SELECT 'Operations', 'on_time_delivery',\n         round(100.0 * count(CASE WHEN CAST(o.delivered_ts AS DATE) <= o.promised_date THEN 1 END) / count(*), 2)\n  FROM dash_demo.orders o\n  JOIN p ON year(o.delivered_ts) = p.y\n  WHERE o.delivered_ts IS NOT NULL\n  UNION ALL\n  SELECT 'Support', 'sla_met',\n         round(100.0 * count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*), 2)\n  FROM dash_demo.support_tickets t\n  JOIN p ON year(t.opened_ts) = p.y\n  UNION ALL\n  SELECT 'Company', 'monthly_churn', round(avg(c.pct), 2)\n  FROM (SELECT 100.0 * count(*) /\n               (SELECT count(*) FROM dash_demo.subscriptions s2\n                WHERE s2.start_date < months.m AND (s2.cancel_date IS NULL OR s2.cancel_date >= months.m)) AS pct\n        FROM (SELECT DISTINCT date_trunc('month', s1.cancel_date) AS m\n              FROM dash_demo.subscriptions s1\n              JOIN p ON year(s1.cancel_date) = p.y) months\n        JOIN dash_demo.subscriptions s ON date_trunc('month', s.cancel_date) = months.m\n        GROUP BY months.m) c\n  UNION ALL\n  SELECT 'People', 'yearly_attrition',\n         round(100.0 * (SELECT count(*) FROM dash_demo.employees e\n                        WHERE e.termination_date >= p.cutoff - INTERVAL 365 DAY AND e.termination_date <= p.cutoff)\n               / (SELECT count(*) FROM dash_demo.employees e\n                  WHERE e.hire_date <= p.cutoff AND (e.termination_date IS NULL OR e.termination_date > p.cutoff)), 2)\n  FROM p\n),\njudged AS (\n  SELECT k.area AS area, k.kpi AS kpi, m.actual AS actual, k.target AS target, k.unit AS unit,\n         CASE WHEN m.actual IS NULL THEN 'no reading'\n              WHEN k.direction = 'higher_is_better'\n                   THEN CASE WHEN m.actual >= k.target THEN 'on track' ELSE 'off target' END\n              ELSE CASE WHEN m.actual <= k.target THEN 'on track' ELSE 'off target' END\n         END AS status\n  FROM dash_demo.kpi_targets k\n  LEFT JOIN measured m ON m.area = k.area AND m.kpi = k.kpi\n)\nSELECT j.area AS \"Area\",\n       replace(j.kpi, '_', ' ') AS \"KPI\",\n       j.actual AS \"Actual\",\n       j.target AS \"Target\",\n       j.unit AS \"Unit\",\n       j.status AS \"Status\"\nFROM judged j\nORDER BY CASE WHEN j.status = 'off target' THEN 0 ELSE 1 END, j.area, j.kpi"
+          "sql": "WITH picked AS (\n  SELECT CASE WHEN count(*) = 1 THEN min(r.y)\n              ELSE (SELECT year(a.as_of) FROM dash_demo.as_of a) END AS y\n  FROM range(1, 10000) AS r(y)\n  WHERE r.y = year(CAST(${year} AS DATE))\n),\np AS (\n  SELECT k.y AS y, least(make_date(k.y, 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)) AS cutoff\n  FROM picked k\n),\nmeasured AS (\n  SELECT t.region AS area, 'revenue_vs_plan' AS kpi,\n         round(100.0 * sum(o.actual) / sum(t.revenue_target), 2) AS actual\n  FROM dash_demo.sales_targets t\n  LEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m, g.region AS region, sum(o.total_amount) AS actual\n             FROM dash_demo.orders o\n             JOIN dash_demo.geo_cities g USING (city_id)\n             WHERE o.status <> 'cancelled'\n             GROUP BY 1, 2) o ON o.m = t.month AND o.region = t.region\n  JOIN p ON year(t.month) = p.y\n  GROUP BY t.region\n  UNION ALL\n  SELECT 'Company', 'gross_margin',\n         round(100.0 * sum(l.line_amount - l.line_cost) / sum(l.line_amount), 2)\n  FROM dash_demo.order_lines l\n  JOIN dash_demo.orders o USING (order_id)\n  JOIN p ON year(o.order_ts) = p.y\n  WHERE o.status <> 'cancelled'\n  UNION ALL\n  SELECT 'Finance', 'days_sales_outstanding',\n         round(365.0\n           * (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n              WHERE i.issue_date <= p.cutoff AND (i.last_paid_date IS NULL OR i.last_paid_date > p.cutoff))\n           / (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n              WHERE i.issue_date > p.cutoff - INTERVAL 365 DAY AND i.issue_date <= p.cutoff), 2)\n  FROM p\n  UNION ALL\n  SELECT 'Operations', 'on_time_delivery',\n         round(100.0 * count(CASE WHEN CAST(o.delivered_ts AS DATE) <= o.promised_date THEN 1 END) / count(*), 2)\n  FROM dash_demo.orders o\n  JOIN p ON year(o.delivered_ts) = p.y\n  WHERE o.delivered_ts IS NOT NULL\n  UNION ALL\n  SELECT 'Support', 'sla_met',\n         round(100.0 * count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*), 2)\n  FROM dash_demo.support_tickets t\n  JOIN p ON year(t.opened_ts) = p.y\n  UNION ALL\n  SELECT 'Company', 'monthly_churn', round(avg(c.pct), 2)\n  FROM (SELECT 100.0 * count(*) /\n               (SELECT count(*) FROM dash_demo.subscriptions s2\n                WHERE s2.start_date < months.m AND (s2.cancel_date IS NULL OR s2.cancel_date >= months.m)) AS pct\n        FROM (SELECT DISTINCT date_trunc('month', s1.cancel_date) AS m\n              FROM dash_demo.subscriptions s1\n              JOIN p ON year(s1.cancel_date) = p.y) months\n        JOIN dash_demo.subscriptions s ON date_trunc('month', s.cancel_date) = months.m\n        GROUP BY months.m) c\n  UNION ALL\n  SELECT 'People', 'yearly_attrition',\n         round(100.0 * (SELECT count(*) FROM dash_demo.employees e\n                        WHERE e.termination_date >= p.cutoff - INTERVAL 365 DAY AND e.termination_date <= p.cutoff)\n               / (SELECT count(*) FROM dash_demo.employees e\n                  WHERE e.hire_date <= p.cutoff AND (e.termination_date IS NULL OR e.termination_date > p.cutoff)), 2)\n  FROM p\n),\njudged AS (\n  SELECT k.area AS area, k.kpi AS kpi, m.actual AS actual, k.target AS target, k.unit AS unit,\n         CASE WHEN m.actual IS NULL THEN 'no reading'\n              WHEN k.direction = 'higher_is_better'\n                   THEN CASE WHEN m.actual >= k.target THEN 'on track' ELSE 'off target' END\n              ELSE CASE WHEN m.actual <= k.target THEN 'on track' ELSE 'off target' END\n         END AS status\n  FROM dash_demo.kpi_targets k\n  LEFT JOIN measured m ON m.area = k.area AND m.kpi = k.kpi\n)\nSELECT j.area AS \"Area\",\n       replace(j.kpi, '_', ' ') AS \"KPI\",\n       j.actual AS \"Actual\",\n       j.target AS \"Target\",\n       j.unit AS \"Unit\",\n       j.status AS \"Status\"\nFROM judged j\nORDER BY CASE WHEN j.status = 'off target' THEN 0 ELSE 1 END, j.area, j.kpi",
+          "tables": [
+            "dash_demo.as_of",
+            "dash_demo.sales_targets",
+            "dash_demo.orders",
+            "dash_demo.geo_cities",
+            "dash_demo.order_lines",
+            "dash_demo.invoices",
+            "dash_demo.support_tickets",
+            "dash_demo.subscriptions",
+            "dash_demo.employees",
+            "dash_demo.kpi_targets"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "KPIs against their targets",
+          "_auto_type": true,
           "dslConfig": {
             "options": {
               "layout": "fitColumns",
-              "autoColumns": true,
-              "theme": "modern"
+              "autoColumns": true
             }
-          }
+          },
+          "widgetTitle": "KPIs against their targets"
         },
-        "columns": null,
-        "shape": null
-      }
-    ],
-    "queryResults": {},
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "year",
-          "type": "date",
-          "label": "Year",
-          "defaultValue": "{dataToday:startOf year}",
-          "required": true,
-          "control": "select",
-          "choices": "SELECT DISTINCT CAST(date_trunc('year', order_ts) AS VARCHAR) AS value, CAST(year(order_ts) AS VARCHAR) AS label FROM dash_demo.orders ORDER BY value DESC"
+        "columns": [
+          {
+            "columnName": "Area",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "KPI",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "Actual",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "Target",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "Unit",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "Status",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "Area",
+              "kind": "category-low"
+            },
+            {
+              "name": "KPI",
+              "kind": "category-low"
+            },
+            {
+              "name": "Unit",
+              "kind": "category-low"
+            },
+            {
+              "name": "Status",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "Actual"
+            },
+            {
+              "name": "Target"
+            }
+          ]
         }
-      ]
-    },
-    "filterValues": {},
-    "filterVersion": 0,
-    "selectedWidgetId": null,
-    "editMode": false,
-    "exportedReportCode": "g-dd-executive-overview",
-    "exploreSelections": [],
-    "exploreFieldStates": {},
-    "exploreVersion": 0
+      }
+    ]
   }
 }

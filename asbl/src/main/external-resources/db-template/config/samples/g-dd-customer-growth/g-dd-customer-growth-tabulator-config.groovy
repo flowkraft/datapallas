@@ -4,6 +4,6 @@ tabulator('tabulator_dd09-table-newest-customers') {
     autoColumns true
     pagination true
     paginationSize 10
-    theme 'modern'
+    paginationCounter 'rows'
   }
 }

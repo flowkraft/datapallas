@@ -1,30 +1,24 @@
 reportParameters {
   parameter('dateFrom') {
-    type 'date'
     label 'From'
+    type 'date'
     defaultValue '{dataToday:minus 1 year, startOf year}'
-    required false
-    control 'date'
   }
   parameter('dateTo') {
-    type 'date'
     label 'To'
+    type 'date'
     defaultValue '{dataToday}'
-    required false
-    control 'date'
   }
   parameter('country') {
-    type 'string'
     label 'Country'
-    required false
+    type 'string'
     control 'select'
-    choices 'SELECT \'\' AS value, \'-- All countries --\' AS label UNION ALL SELECT DISTINCT country_code AS value, country AS label FROM dash_demo.geo_cities ORDER BY label'
+    choices 'SELECT DISTINCT "country_code", "country" FROM "dash_demo"."geo_cities" WHERE "country_code" IS NOT NULL ORDER BY "country"'
   }
   parameter('channel') {
-    type 'string'
     label 'Channel'
-    required false
+    type 'string'
     control 'multiselect'
-    choices 'SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY label'
+    choices 'SELECT DISTINCT "channel" FROM "dash_demo"."orders" WHERE "channel" IS NOT NULL ORDER BY "channel"'
   }
 }

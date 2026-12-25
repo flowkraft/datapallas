@@ -1,16 +1,14 @@
 reportParameters {
   parameter('region') {
-    type 'string'
     label 'Region'
-    required false
+    type 'string'
     control 'radio'
-    choices 'SELECT \'\' AS value, \'-- All regions --\' AS label UNION ALL SELECT DISTINCT region AS value, region AS label FROM dash_demo.geo_cities ORDER BY label'
+    choices 'SELECT DISTINCT "region" FROM "dash_demo"."geo_cities" WHERE "region" IS NOT NULL ORDER BY "region"'
   }
   parameter('countries') {
-    type 'string'
     label 'Countries'
-    required false
+    type 'string'
     control 'multiselect'
-    choices 'SELECT DISTINCT country AS value, country AS label FROM dash_demo.geo_cities ORDER BY label'
+    choices 'SELECT DISTINCT "country" FROM "dash_demo"."geo_cities" WHERE "country" IS NOT NULL ORDER BY "country"'
   }
 }

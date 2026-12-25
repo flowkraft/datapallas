@@ -1,16 +1,16 @@
 {
-  "value_lifetime_revenue_revenue" : {
-    "field" : "lifetime_revenue",
+  "value_total_amount_sum_revenue" : {
+    "field" : "total_amount_sum",
     "format" : "currency",
     "currency" : "EUR",
     "decimals" : 0
   },
-  "value_open_invoices_invoices" : {
-    "field" : "open_invoices",
+  "value_count_invoices" : {
+    "field" : "count",
     "format" : "number"
   },
-  "value_tickets_not_closed_closed" : {
-    "field" : "tickets_not_closed",
+  "value_count_closed" : {
+    "field" : "count",
     "format" : "number"
   },
   "value_care_plan_mrr_mrr" : {

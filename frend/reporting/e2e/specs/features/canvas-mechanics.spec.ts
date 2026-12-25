@@ -49,51 +49,79 @@ import {
   addComputedColumn,
   addCubeToCanvas,
   addFilterBarParam,
+  addFormula,
   addGroupBy,
   addSlicer,
   addTableToCanvas,
   addUIElement,
   addVisualFilter,
   addVisualSort,
+  addWidgetFromQuery,
+  aggregateOnlyWhere,
   askCube,
   bindCubeMember,
   bindVisualFilterToParam,
-  clickDataTab,
-  clickDisplayTab,
   createFreshCanvas,
+  editorLines,
   getLastWidgetId,
+  glanceAtFinetune,
+  glanceAtVisual,
   goToVisualTab,
-  layoutWidgetsByDrag,
-  openDslEditor,
+  matchAnyFilter,
+  openDataTab,
+  openDisplayTab,
   openMoreOptions,
   pickVisualCube,
   pickVisualTable,
   publishDashboard,
+  reach,
   runGroovyScript,
   runSqlQuery,
-  waitForAnswer,
+  selectConnection,
   selectLastWidget,
-  setChartAxes,
+  selectWidget,
+  setConditionValue,
+  setTimeBucket,
+  setVisualLimit,
+  showAggregationAs,
+  switchToWidget,
+  visualizeAs,
+  waitForAnswer,
+  waitForWidgetData,
+  writeSqlQuery,
+} from '../../helpers/explore-data-test-helper';
+import {
+  addPivotField,
+  closeColumnSettings,
+  dragPivotChip,
+  openColumnSettings,
+  openDslEditor,
+  setChart,
   setChartType,
   setClicksFilter,
-  openColumnSettings,
-  closeColumnSettings,
-  setColumnTitle,
+  setColumn,
   setGaugeConfig,
   setGaugeField,
   setMapConfig,
-  setValueField,
+  setPivot,
   setProgressConfig,
   setSankeyConfig,
   setTabulatorOptions,
-  setTimeBucket,
   setTrendConfig,
-  setVisualLimit,
+  setValueField,
+  setValueFormat,
   setWidgetDsl,
-  switchToWidget,
-  visualizeAs,
-  waitForWidgetData,
-} from '../../helpers/explore-data-test-helper';
+  setWidgetSubtitle,
+  setWidgetTitle,
+} from '../../helpers/widget-settings-helper';
+import {
+  addDashboardFilters,
+  addFilter,
+  closeFilters,
+  type DashboardFilter,
+  openFilters,
+} from '../../helpers/dashboard-filters-helper';
+import { placeWidget } from '../../helpers/widget-place-helper';
 import {
   AGORA_APP_ID,
   AGORA_BASE_URL,
@@ -123,7 +151,6 @@ import {
 import {
   stateOf,
 } from '../../helpers/dashboard-demos/canvas-parity';
-import { addPivotField, dragPivotChip } from '../../helpers/dashboard-demos/recipe-runner';
 import { electronBeforeAfterAllTest } from '../../utils/common-setup';
 import { FluentTester } from '../../helpers/fluent-tester';
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
@@ -255,9 +282,9 @@ function bOnlyNumber(rows: Array<Record<string, unknown>>): number {
   return Number(Object.values(rows[0])[0]);
 }
 
-/** A value widget on `dash_demo.orders` from a SQL statement. */
+/** A value widget from a SQL statement. */
 async function bAddSqlNumber(page: Page, sql: string, field: string): Promise<void> {
-  await addTableToCanvas(page, 'dash_demo.orders');
+  await addWidgetFromQuery(page);
   await runSqlQuery(page, sql);
   await switchToWidget(page, 'value');
   await setValueField(page, field);
@@ -280,56 +307,16 @@ async function bDeleteCanvasIfPresent(page: Page, canvasId: string | undefined):
   }
 }
 
-interface BParamSpec {
-  label: string;
-  type?: string;
-  widget?: string;
-  options?: string;
-  defaultValue?: string;
-  required?: boolean;
-}
-
-/**
- * Add the n-th filter (1-based) through the filters dialog's form. A new row starts as `param<n>`
- * and takes the label's slug as its id once a label is typed, so the other fields are reached by it.
- */
-async function bAddParam(page: Page, n: number, spec: BParamSpec): Promise<string> {
-  await page.locator('#btnConfigureFilters').click();
-  await page.locator('#btnAddParameter').waitFor({ state: 'visible', timeout: 5_000 });
-  await page.locator('#btnAddParameter').click();
-  await page.locator(`#inputParamLabel-param${n}`).fill(spec.label);
-  const id = spec.label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
-  if (spec.type !== undefined) await page.locator(`#selectParamType-${id}`).selectOption(spec.type);
-  if (spec.widget !== undefined) await page.locator(`#selectParamWidget-${id}`).selectOption(spec.widget);
-  if (spec.options !== undefined) await page.locator(`#inputParamOptions-${id}`).fill(spec.options);
-  if (spec.defaultValue !== undefined) await page.locator(`#inputParamDefault-${id}`).fill(spec.defaultValue);
-  if (spec.required !== undefined) await page.locator(`#inputParamRequired-${id}`).setChecked(spec.required);
-  await page.waitForTimeout(200);
-  await page.locator('#btnDoneFilters').click();
-  await page.waitForTimeout(1_500);
-  await page.locator('#formReportParameters').waitFor({ state: 'visible', timeout: 10_000 });
-  return id;
-}
-
 /** The ids of the parameters the server has saved for a canvas. */
 async function bSavedParamIds(page: Page, canvasId: string): Promise<string[]> {
   const state = stateOf(await readCanvas(page, canvasId));
   return ((state.parametersConfig?.parameters ?? []) as Array<{ id: string }>).map((p) => p.id);
 }
 
-/** One order channel, and the filter DSL of a dashboard with one select over the channels. */
+/** One order channel, and the filter of a dashboard whose reader picks one: the channels of the orders, or all of them. */
 const B_CHANNEL = 'mobile_app';
-const B_CHANNEL_FILTER_DSL = `reportParameters {
-  parameter('channel') {
-    type 'string'
-    label 'Channel'
-    required false
-    control 'select'
-    choices 'SELECT \\'\\' AS value, \\'-- All channels --\\' AS label UNION ALL SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY label'
-  }
-}
-`;
-// One condition per line: a filter with no value is left out with the line that uses it, so "All channels" counts every order.
+const B_CHANNEL_FILTER: DashboardFilter = { label: 'Channel', column: 'dash_demo.orders.channel' };
+// One condition per line: a filter with no value is left out with the line that uses it, so "All" counts every order.
 const B_CHANNEL_COUNT_SQL = 'SELECT count(*) AS orders FROM dash_demo.orders\nWHERE channel = ${channel}';
 
 // ── Group C ─────────────────────────────────────────────────────────────────
@@ -349,7 +336,7 @@ const C_TRUTHS = {
   PRODUCT_CATEGORIES: Object.keys(cCount(cProducts, 'category')).length,
   CHANNELS: Object.keys(cCount(cOrders, 'channel')).sort(),
   ORDERS_BY_STATUS: cCount(cOrders, 'status'),
-  TOP_N: 20, // TOP_N_DEFAULT of lib/explore-data/smart-defaults/rendering.ts
+  TOP_N: 20, // TOP_N of lib/explore-data/widget-settings.ts
 };
 
 /** The visualisation element a widget draws (`rb-chart`, `rb-tabulator`, `rb-pivot-table`). */
@@ -480,10 +467,8 @@ async function cFirstRowCell(page: Page, componentId: string, field: string): Pr
   return Number.isNaN(n) ? null : n;
 }
 
-/** Replace the DSL in the Display tab's slicer and stay there (no return to the Data tab). */
+/** Types a widget's code over what is there, whatever it is worth: `setWidgetDsl` fails when the code is not taken. */
 async function cTypeDslAndStay(page: Page, dsl: string): Promise<void> {
-  await page.locator('#btnDisplayTab').click();
-  await page.waitForTimeout(500);
   await openDslEditor(page);
   const editor = page.locator('#dslEditorInput');
   await editor.click();
@@ -503,6 +488,7 @@ async function dStoredWidgets(page: Page, canvasId: string): Promise<Array<Recor
 }
 
 /** The "N rows returned" line under the query editor (the number of rows, read off the page). */
+/** The line under typed SQL or a script that says how many rows it gave. A question by clicks has none: its rows are the widget's. */
 function dRowCount(page: Page) {
   return page.locator('#queryRowCount');
 }
@@ -557,7 +543,8 @@ async function eWidgetRows(page: Page, widgetId: string): Promise<Array<Record<s
       async () => {
         rows = await page.evaluate((id) => {
           const viz = document.getElementById(`widgetViz-${id}`) as (HTMLElement & { data?: unknown }) | null;
-          const data = viz?.data;
+          // A chart is handed its rows together with what it draws from them.
+          const data = (viz?.data as { reportData?: unknown } | undefined)?.reportData ?? viz?.data;
           return Array.isArray(data) ? (JSON.parse(JSON.stringify(data)) as Array<Record<string, unknown>>) : [];
         }, widgetId);
         return rows.length;
@@ -594,7 +581,7 @@ async function eCountWhere(page: Page, table: string, field: string, filters: EF
   const id = await eNewVisualWidget(page, table);
   for (const [i, f] of filters.entries()) {
     await addVisualFilter(page, i, f.column, f.operator, f.value);
-    if (f.valueTo !== undefined) await page.locator(`#inputFilterValueTo-${i}`).fill(f.valueTo);
+    if (f.valueTo !== undefined) await setConditionValue(page, `inputFilterValueTo-${i}`, f.valueTo);
   }
   await addAggregation(page, 0, 'COUNT', field);
   await waitForAnswer(page);
@@ -636,9 +623,8 @@ async function eStoredWidgets(
 /** The colour the first dataset of the chart `#widgetViz-<id>` is drawn with. */
 async function eFirstDatasetColour(page: Page, widgetId: string): Promise<string> {
   const colour = await page.evaluate((id) => {
-    const chart = document.getElementById(`widgetViz-${id}`) as
-      (HTMLElement & { data?: { datasets?: Array<{ backgroundColor?: unknown }> } }) | null;
-    const bg = chart?.data?.datasets?.[0]?.backgroundColor;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const bg = (document.getElementById(`widgetViz-${id}`) as any)?.getChartInstance?.()?.data?.datasets?.[0]?.backgroundColor;
     return Array.isArray(bg) ? String(bg[0]) : String(bg ?? '');
   }, widgetId);
   return colour.toLowerCase();
@@ -654,10 +640,10 @@ async function eMapShapes(page: Page, widgetId: string): Promise<number> {
 
 /** Pick Finetune → SQL or Script in the current widget. */
 async function eOpenFinetune(page: Page, mode: 'sql' | 'script'): Promise<void> {
+  await openDataTab(page);
   await page.locator('#btnQueryTab-finetune').click();
-  await page.waitForTimeout(500);
-  await page.locator('#selectQueryMode').selectOption(mode);
-  await page.waitForTimeout(300);
+  await page.locator(`#btnQueryLanguage-${mode}`).click();
+  await page.locator(mode === 'sql' ? '#sqlEditorInput' : '#scriptEditorInput').waitFor({ state: 'visible', timeout: 10_000 });
 }
 
 /** Build the prompt of the AI dialog open on the page and return it; the dialog is left open. */
@@ -697,8 +683,8 @@ async function fSelectWidget(page: Page, widgetId: string): Promise<void> {
 }
 
 /** A SQL widget shown as a table; returns its id. */
-async function fAddTabulator(page: Page, table: string, sql: string): Promise<string> {
-  await addTableToCanvas(page, table);
+async function fAddTabulator(page: Page, sql: string): Promise<string> {
+  await addWidgetFromQuery(page);
   await runSqlQuery(page, sql);
   await switchToWidget(page, 'tabulator');
   return getLastWidgetId(page);
@@ -732,40 +718,19 @@ async function fSavedState(page: Page, canvasId: string): Promise<{ widgets: Arr
 
 // ── Group G1 ─────────────────────────────────────────────────────────────────
 
-/** A filter bar with a multiselect over 120 order ids (three pages of 50, 50, 20) and a radio over channels. */
-const G1_FILTER_DSL = `reportParameters {
-  parameter('pick') {
-    type 'string'
-    label 'Pick'
-    required false
-    control 'multiselect'
-    choices 'SELECT DISTINCT CAST(order_id AS VARCHAR) AS value, CAST(order_id AS VARCHAR) AS label FROM dash_demo.orders ORDER BY 1 LIMIT 120'
-  }
-  parameter('mode') {
-    type 'string'
-    label 'Mode'
-    required false
-    control 'radio'
-    choices 'SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY 1'
-  }
-}
-`;
+/** Two filters: several of 120 order ids (three pages of 50, 50, 20), and one of the channels as buttons. */
+const G1_FILTERS: DashboardFilter[] = [
+  {
+    label: 'Pick',
+    choices: 'SELECT DISTINCT CAST(order_id AS VARCHAR) AS value, CAST(order_id AS VARCHAR) AS label FROM dash_demo.orders ORDER BY 1 LIMIT 120',
+    pick: 'several',
+  },
+  { label: 'Mode', column: 'dash_demo.orders.channel', pick: 'buttons' },
+];
 
-/** One select filter, so a published page has a filter bar and a reload button. */
-const G1_SMALL_DSL = `reportParameters {
-  parameter('channel') {
-    type 'string'
-    label 'Channel'
-    required false
-    control 'select'
-    choices 'SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY 1'
-  }
-}
-`;
-
-/** A value widget on dash_demo.orders: a canvas that can be published. */
+/** One number of the orders: a canvas that can be published. */
 async function g1AddNumber(page: Page): Promise<void> {
-  await addTableToCanvas(page, 'dash_demo.orders');
+  await addWidgetFromQuery(page);
   await runSqlQuery(page, 'SELECT count(*) AS orders FROM dash_demo.orders');
   await switchToWidget(page, 'value');
   await setValueField(page, 'orders');
@@ -812,7 +777,7 @@ async function g2TableLacks(page: Page, widgetId: string, pattern: RegExp, messa
 
 /** Open a column's settings from the panel's own list of columns, and go back (nothing is changed on the way). */
 async function g2OpenFromListAndClose(page: Page, field: string): Promise<void> {
-  await page.locator('#btnDisplayTab').click();
+  await openDisplayTab(page);
   await page.locator(`[id="btnEditColumn-${field}"]`).click();
   await page.locator('#panelColumnSettings').waitFor({ state: 'visible', timeout: 5_000 });
   await closeColumnSettings(page);
@@ -871,9 +836,6 @@ async function g4ScalarIs(page: Page, widgetId: string, expected: number, messag
     .poll(async () => eScalar(await eWidgetRows(page, widgetId)), { message, timeout: 30_000, intervals: [500] })
     .toBe(expected);
 }
-
-/** The query builder's "N rows returned" line. */
-const g4RowCount = (page: Page) => page.locator('#queryRowCount');
 
 /** `sum(field)` of the frozen rows per value of `by`, sorted ascending. */
 function g4SumBy(rows: Array<Record<string, string>>, by: string, field: string): number[] {
@@ -968,7 +930,7 @@ async function g5PublishPivot(
   page: Page,
   canvasId: string,
 ): Promise<{ reportId: string; pivot: Locator }> {
-  await addTableToCanvas(page, 'dash_demo.orders');
+  await addWidgetFromQuery(page);
   await runSqlQuery(page, 'SELECT status, channel, total_amount FROM dash_demo.orders');
   await switchToWidget(page, 'pivot');
   await setWidgetDsl(page, [
@@ -1195,22 +1157,19 @@ test.describe('Canvas mechanics', () => {
       await page.goto(CANVAS_LIST_URL);
       await expect(page.locator(`#canvasCard-${canvasId}`)).toContainText(renamed, { timeout: 30_000 });
 
-      // − Escape does NOT cancel a rename (CanvasToolbar.tsx: the box writes the store on every key, and only
-      //   Enter and blur are handled): the box stays open with what was typed, and Enter keeps it.
+      // − Escape takes back what was typed: the box closes and the name is the one it had, here and on the server.
       await page.goto(`${AGORA_BASE_URL}/explore-data/${canvasId}`);
       await page.locator('#btnCanvasName').click();
       await page.locator('#txtDashboardName').fill('Typed then Escape');
       await page.keyboard.press('Escape');
-      await expect(page.locator('#txtDashboardName')).toBeVisible();
-      await expect(page.locator('#txtDashboardName')).toHaveValue('Typed then Escape');
-      await page.keyboard.press('Enter');
-      await expect(page.locator('#btnCanvasName')).toHaveText('Typed then Escape');
-      await aWaitStoredName(page, canvasId, 'Typed then Escape');
+      await expect(page.locator('#txtDashboardName')).toHaveCount(0);
+      await expect(page.locator('#btnCanvasName')).toHaveText(renamed);
 
-      // − An empty name is taken as it is: the button is empty (the name cannot be seen or clicked back
-      //   by its text). Only the toolbar is asserted; what the server does with '' is recorded as a finding.
+      // − A name of nothing is none: Enter on an empty box keeps the name before.
       await aRenameCanvas(page, '');
-      await expect(page.locator('#btnCanvasName')).toHaveText('');
+      await expect(page.locator('#btnCanvasName')).toHaveText(renamed);
+      await page.waitForTimeout(2_000); // longer than the autosave debounce
+      expect((await aStored(page, canvasId)).name).toBe(renamed);
     });
   });
 
@@ -1229,9 +1188,7 @@ test.describe('Canvas mechanics', () => {
 
       // − Delete and Backspace typed inside the SQL editor edit its text and delete no widget (the typing guard).
       await aSelectWidget(page, tableId);
-      await page.locator('#btnQueryTab-finetune').click();
-      await page.locator('#selectQueryMode').selectOption('sql');
-      await page.locator('#sqlEditorInput').waitFor({ state: 'visible', timeout: 10_000 });
+      await eOpenFinetune(page, 'sql');
       await page.locator('#sqlEditorInput').click();
       await page.keyboard.press('Control+a');
       await page.keyboard.type('SELECT 1 AS one');
@@ -1282,17 +1239,19 @@ test.describe('Canvas mechanics', () => {
       await expect(page.locator('#btnCanvasUndo')).toBeDisabled();
       await expect(page.locator('#btnCanvasRedo')).toBeDisabled();
 
-      // + Add a widget, make it a bar chart, then a line chart.
+      // + The orders per channel, as bars and then as a ring.
       await selectConnectionByCode(page, DASH_DEMO_CONNECTION);
       await addTableToCanvas(page, 'dash_demo.orders');
+      await addGroupBy(page, 'channel');
       await switchToWidget(page, 'chart');
       await setChartType(page, 'bar');
-      await setChartType(page, 'line');
-      await expect.poll(() => aStoredChartType(page, canvasId), { timeout: 20_000, intervals: [500] }).toBe('line');
+      await expect.poll(() => aStoredChartType(page, canvasId), { timeout: 20_000, intervals: [500] }).toBe('bar');
+      await setChartType(page, 'doughnut');
+      await expect.poll(() => aStoredChartType(page, canvasId), { timeout: 20_000, intervals: [500] }).toBe('doughnut');
 
       // + Undo steps back: first the chart type (to bar), then, further back, the widget itself.
-      // One user action can be several history steps (the widget's first query writes its columns too), so the
-      // test undoes until the wanted state shows and asserts it is reached by going back, never forward.
+      // The widget was made in several steps, so the test undoes until the wanted state shows, and asserts that it is
+      // reached by going back.
       const toBar = await aUndoUntil(page, async () => (await aStoredChartType(page, canvasId)) === 'bar');
       expect(toBar, 'the chart type came back by undoing').toBeGreaterThanOrEqual(1);
       expect(await aWidgetCount(page), 'the widget is still there at bar').toBe(1);
@@ -1302,20 +1261,20 @@ test.describe('Canvas mechanics', () => {
       expect(toEmpty).toBeGreaterThanOrEqual(1);
       await expect.poll(() => aWidgetCount(page), { timeout: 10_000 }).toBe(0);
 
-      // + Redo steps forward: once brings the widget back, and it is not yet the line chart.
+      // + Redo steps forward: once brings the widget back, and it is not yet the ring.
       await expect(page.locator('#btnCanvasRedo')).toBeEnabled();
       await page.locator('#btnCanvasRedo').click();
       await expect.poll(() => aWidgetCount(page), { timeout: 10_000 }).toBe(1);
       await page.waitForTimeout(1_800);
-      expect(await aStoredChartType(page, canvasId)).not.toBe('line');
+      expect(await aStoredChartType(page, canvasId)).not.toBe('doughnut');
 
-      // + Redo until the end brings the line chart back.
-      for (let i = 0; i < 10 && (await aStoredChartType(page, canvasId)) !== 'line'; i++) {
+      // + Redo until the end brings the ring back.
+      for (let i = 0; i < 10 && (await aStoredChartType(page, canvasId)) !== 'doughnut'; i++) {
         if (!(await page.locator('#btnCanvasRedo').isEnabled())) break;
         await page.locator('#btnCanvasRedo').click();
         await page.waitForTimeout(1_800);
       }
-      expect(await aStoredChartType(page, canvasId)).toBe('line');
+      expect(await aStoredChartType(page, canvasId)).toBe('doughnut');
     });
   });
 
@@ -1455,8 +1414,8 @@ test.describe('Canvas mechanics', () => {
 
     try {
       await withFreshCanvas(page, 'E2E mech M06 Share dialog', async (canvasId) => {
-        // A dashboard with one select filter and one number that answers to it.
-        await addFilterBarParam(page, B_CHANNEL_FILTER_DSL);
+        // A dashboard with one filter to pick from and one number that answers to it.
+        await addDashboardFilters(page, [B_CHANNEL_FILTER]);
         await bAddSqlNumber(page, B_CHANNEL_COUNT_SQL, 'orders');
         const published = await publishDashboard(page);
         reportId = published.reportId;
@@ -1538,29 +1497,23 @@ test.describe('Canvas mechanics', () => {
 
     try {
       await withFreshCanvas(page, 'E2E mech M19 Parameters', async (canvasId) => {
-        // One required parameter (with a default, so the page opens valid).
-        const region = await bAddParam(page, 1, { label: 'Region', required: true, defaultValue: 'DE' });
+        // A filter that has to have a value, and starts with one, so that the page opens valid.
+        const [region] = await addDashboardFilters(page, [{ label: 'Region', asks: 'text', startsWith: 'DE', required: true }]);
         expect(region).toBe('region');
 
-        // − with ONE parameter a visual filter offers it first in the bind dropdown, the server's own values after it in a group of their own.
+        // − a condition of a question offers it first, and what the server knows of whoever looks in a group of its own.
         await addTableToCanvas(page, 'dash_demo.orders');
         await addVisualFilter(page, 0, 'channel', 'equals');
-        await expect(page.locator('#selectBindParam-0'), 'the signed-in author is offered the server values too: a dropdown').toBeVisible();
-        await expect(page.locator('#btnBindParam-0')).toHaveCount(0);
-        const declaredOffers = await page.locator('#selectBindParam-0 > option')
-          .evaluateAll((els) => els.map((e) => (e as HTMLOptionElement).value).filter((v) => v));
-        expect(declaredOffers, 'the dashboard parameter, alone outside the server group').toEqual([region]);
+        const offered = (heading: string) => page.locator(`#inputFilterValue-0-with optgroup[label^="${heading}"] option`)
+          .evaluateAll((els) => els.map((e) => (e as HTMLOptionElement).value));
+        expect(await offered('A filter of this dashboard')).toEqual([`filter:${region}`]);
+        expect(await offered('Set by the server')).toContain('filter:dp_user_email');
 
-        // + with more parameters it is the dropdown. A date parameter with "control: auto" is a date input.
-        const channel = await bAddParam(page, 2, {
-          label: 'Channel',
-          widget: 'select',
-          options: "SELECT '' AS value, '-- All channels --' AS label UNION ALL SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY label",
-        });
-        const since = await bAddParam(page, 3, { label: 'Since', type: 'date' });
-        await expect(page.locator(`#${since}`), 'a date with control auto is a date input').toHaveAttribute('type', 'date');
-        await expect(page.locator('#selectBindParam-0'), 'several parameters: the bind dropdown').toBeVisible();
-        await expect(page.locator('#btnBindParam-0')).toHaveCount(0);
+        // + a filter made from a column offers what is in it, one that asks for a day is a calendar; both join the offer.
+        const [channel, since] = await addDashboardFilters(page, [B_CHANNEL_FILTER, { label: 'Since', asks: 'day' }]);
+        await expect(page.locator(`#${since}`), 'a day is asked with a calendar').toHaveAttribute('type', 'date');
+        await expect(page.locator(`#${channel} option`), 'every channel, and all of them').toHaveCount(D_ORDER_CHANNELS + 1);
+        expect(await offered('A filter of this dashboard')).toEqual(expect.arrayContaining([`filter:${region}`, `filter:${channel}`]));
 
         // Bind the filter to Channel and count the orders: the number that must narrow to the truth.
         await bindVisualFilterToParam(page, 0, channel);
@@ -1577,10 +1530,9 @@ test.describe('Canvas mechanics', () => {
         );
 
         // Remove Since: it leaves the bar and the stored state.
-        await page.locator('#btnConfigureFilters').click();
+        await openFilters(page);
         await page.locator(`#btnRemoveParam-${since}`).click();
-        await page.locator('#btnDoneFilters').click();
-        await page.waitForTimeout(1_500);
+        await closeFilters(page);
         await expect(page.locator(`#${since}`), 'the removed filter is off the bar').toHaveCount(0);
         await expect
           .poll(() => bSavedParamIds(page, canvasId), { timeout: 20_000, intervals: [1_000] })
@@ -1651,7 +1603,7 @@ test.describe('Canvas mechanics', () => {
 
       // − a script widget that does not compile: the publish says so and writes no report.
       await withFreshCanvas(page, brokenName, async (canvasId) => {
-        await addTableToCanvas(page, 'dash_demo.orders');
+        await addWidgetFromQuery(page);
         await runGroovyScript(page, 'def broken = ((');
         await page.locator('#btnPublishDashboard').click();
         await page.locator('#btnPublishConfirm').click();
@@ -1687,7 +1639,7 @@ test.describe('Canvas mechanics', () => {
       const dialog = page.locator('#dlgDeleteCanvas');
       const openDelete = async () => {
         await card.hover();
-        await page.locator(`#btnDeleteCanvas-${canvasId}`).click({ force: true });
+        await page.locator(`#btnDeleteCanvas-${canvasId}`).click();
         await dialog.waitFor({ state: 'visible', timeout: 5_000 });
         await expect(dialog).toContainText(name);
       };
@@ -1735,56 +1687,53 @@ test.describe('Canvas mechanics', () => {
   test('(canvas mechanics) M07 Chart axes by hand', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
     await withFreshCanvas(page, 'E2E mech M07 Chart axes', async () => {
-      // Orders by channel and status, two sums: two dimensions and two metrics to put on the axes.
-      // Both sums first: the canvas turns the widget into a chart the moment the first grouped result comes
-      // back and keeps the metrics it found then (a user's picks stay), so a sum added after the groups
-      // would never reach the axes - and with one metric and two groups the product splits the series by itself.
+      // The money of the orders and their shipping fees, per channel: one name, two numbers.
       await addTableToCanvas(page, 'dash_demo.orders');
       await addAggregation(page, 0, 'SUM', 'total_amount');
       await addAggregation(page, 1, 'SUM', 'shipping_fee');
       await addGroupBy(page, 'channel');
-      await addGroupBy(page, 'status');
       await waitForAnswer(page);
       await switchToWidget(page, 'chart');
       const id = await getLastWidgetId(page);
       await setChartType(page, 'bar');
 
-      // + X axis by hand: slot 0 is the channel, and the bars are the four channels.
-      await setChartAxes(page, { x: 'channel' });
-      await page.locator('#btnDisplayTab').click();
-      await expect(page.locator('#selectChartXAxis-0')).toHaveValue('channel');
+      // + the channels stand along X, and each number is a series of its own, called as a reader would.
+      await openDisplayTab(page);
       await expect(page.locator('#selectChartYAxis-0')).toHaveValue('total_amount_sum');
       await expect(page.locator('#selectChartYAxis-1')).toHaveValue('shipping_fee_sum');
-      let chart = await cWaitChart(page, id,
-        (s) => cSame([...new Set(s.labels)], C_TRUTHS.CHANNELS) && s.datasets.length === 2,
-        'the X values are the channels and each metric is a dataset');
-      expect(chart.datasets.map((d) => d.label).sort(), 'the two metrics are the two datasets')
-        .toEqual(['shipping_fee_sum', 'total_amount_sum']);
-      // − no breakout yet, so no warning.
-      await expect(page.locator('#chartSeriesSplitWarning')).toHaveCount(0);
+      const isTwoNumbers = (s: CChartState) =>
+        cSame([...new Set(s.labels)], C_TRUTHS.CHANNELS) && cSame(s.datasets.map((d) => d.label), ['Total amount', 'Shipping fee']);
+      await cWaitChart(page, id, isTwoNumbers, 'a bar per channel for each of the two numbers');
+      // − one name alone gives nothing to choose: no list for X, none for the colors.
+      await expect(page.locator('#selectChartXAxis-0')).toHaveCount(0);
+      await expect(page.locator('#selectChartXAxis-1')).toHaveCount(0);
 
-      // + a series breakout (slot 1 of X): the datasets become the statuses, the labels the 4 channels.
-      await page.locator('#btnAddChartXAxis').click();
+      // + grouped by the status too, the second name gives the colors: a series per status.
+      const statuses = Object.keys(C_TRUTHS.ORDERS_BY_STATUS);
+      await addGroupBy(page, 'status');
+      await waitForAnswer(page);
+      await openDisplayTab(page);
+      await expect(page.locator('#selectChartXAxis-0')).toHaveValue('channel');
       await expect(page.locator('#selectChartXAxis-1')).toHaveValue('status');
-      chart = await cWaitChart(page, id,
-        (s) => cSame(s.datasets.map((d) => d.label), Object.keys(C_TRUTHS.ORDERS_BY_STATUS)),
-        'the breakout makes one dataset per status');
-      expect(cSame(chart.labels, C_TRUTHS.CHANNELS), 'and the labels are the four channels').toBe(true);
-
-      // − a breakout together with two metrics: the panel says only the first metric renders.
-      await expect(page.locator('#chartSeriesSplitWarning')).toBeVisible();
-      await expect(page.locator('#chartSeriesSplitWarning')).toContainText('only the first metric renders');
-      // and while it is active no further metric can be added.
+      await cWaitChart(page, id,
+        (s) => cSame(s.labels, C_TRUTHS.CHANNELS) && cSame(s.datasets.map((d) => d.label), statuses),
+        'the channels along X, a color for each status');
+      // − a chart in colors shows one number, and does not offer another.
+      await expect(page.locator('#selectChartYAxis-1')).toHaveCount(0);
       await expect(page.locator('#btnAddChartYAxis')).toHaveCount(0);
 
-      // + removing the breakout brings the two metrics back and the warning goes.
-      await page.locator('#btnRemoveChartXAxis-1').click();
-      chart = await cWaitChart(page, id,
-        (s) => cSame(s.datasets.map((d) => d.label), ['total_amount_sum', 'shipping_fee_sum']),
-        'without the breakout the datasets are the two metrics again');
-      expect(cSame([...new Set(chart.labels)], C_TRUTHS.CHANNELS)).toBe(true);
-      await expect(page.locator('#chartSeriesSplitWarning')).toHaveCount(0);
-      await expect(page.locator('#btnAddChartXAxis')).toBeVisible();
+      // + the status along X instead: the two names change places.
+      await setChart(page, { x: 'status' });
+      await expect(page.locator('#selectChartXAxis-1')).toHaveValue('channel');
+      await cWaitChart(page, id,
+        (s) => cSame(s.labels, statuses) && cSame(s.datasets.map((d) => d.label), C_TRUTHS.CHANNELS),
+        'the statuses along X, a color for each channel');
+
+      // − without the status the channels are along X again, and the two numbers are back.
+      await openDataTab(page);
+      await page.locator('[id="btnRemoveGroupBy-status"]').click();
+      await waitForAnswer(page);
+      await cWaitChart(page, id, isTwoNumbers, 'the two numbers per channel again');
     });
   });
 
@@ -1792,12 +1741,12 @@ test.describe('Canvas mechanics', () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
     await withFreshCanvas(page, 'E2E mech M12 Pivot', async () => {
       // Every order row (SQL has no row cap), so the cells can be held to the truths.
-      await addTableToCanvas(page, 'dash_demo.orders');
+      await addWidgetFromQuery(page);
       await runSqlQuery(page, 'SELECT status, channel, total_amount FROM dash_demo.orders');
       await switchToWidget(page, 'pivot');
       const id = await getLastWidgetId(page);
       const pivot = cViz(page, id);
-      await page.locator('#btnDisplayTab').click();
+      await openDisplayTab(page);
       await page.locator('#configPanel-pivot').waitFor({ state: 'visible', timeout: 10_000 });
 
       // Switching to a pivot lays the fields out by itself; take every one of them out first.
@@ -1931,7 +1880,7 @@ test.describe('Canvas mechanics', () => {
   test('(canvas mechanics) M14 Chart helpers', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
     await withFreshCanvas(page, 'E2E mech M14 Chart helpers', async (canvasId) => {
-      // + a bar chart over 200 products shows the top 20; "Show all" shows 200; "Show top 20" again.
+      // + a bar chart over 200 products shows the top 20; a longer top shows them all; the emptied box is the top 20 again.
       await addTableToCanvas(page, 'dash_demo.products');
       await addGroupBy(page, 'sku');
       await addAggregation(page, 0, 'SUM', 'list_price');
@@ -1941,12 +1890,11 @@ test.describe('Canvas mechanics', () => {
       await setChartType(page, 'bar');
       let chart = await cWaitChart(page, barId, (s) => s.labels.length === C_TRUTHS.TOP_N, 'the top 20 bars');
       expect(chart.type).toBe('bar');
-      await page.locator(`[id="btnChartShowAll-${barId}"]`).click();
-      await cWaitChart(page, barId, (s) => s.labels.length === C_TRUTHS.PRODUCTS, 'Show all draws every product');
-      await expect(page.locator(`[id="btnChartShowTopN-${barId}"]`)).toBeVisible();
-      await page.locator(`[id="btnChartShowTopN-${barId}"]`).click();
-      await cWaitChart(page, barId, (s) => s.labels.length === C_TRUTHS.TOP_N, 'Show top 20 clips again');
-      await expect(page.locator(`[id="btnChartShowAll-${barId}"]`)).toBeVisible();
+      await setChart(page, { top: C_TRUTHS.PRODUCTS });
+      await cWaitChart(page, barId, (s) => s.labels.length === C_TRUTHS.PRODUCTS, 'the top 200 is every product');
+      await page.locator('#inputChartTopN').fill('');
+      await page.locator('#inputChartTopN').press('Enter');
+      await cWaitChart(page, barId, (s) => s.labels.length === C_TRUTHS.TOP_N, 'nothing typed is the top 20 again');
 
       // + a table with nothing summarized asks a first question for the person, and it counts the rows.
       await addTableToCanvas(page, 'dash_demo.orders');
@@ -1962,23 +1910,27 @@ test.describe('Canvas mechanics', () => {
         }, { message: 'the stored query now counts', timeout: 30_000, intervals: [1_000] })
         .toBe(true);
 
-      // + a chart of one number is no chart: the widget says what it needs, and one click shows it as a value.
+      // + a chart that is left with one number is no chart: the widget says what it needs, and one click shows it as a value.
       await addTableToCanvas(page, 'dash_demo.customers');
-      await switchToWidget(page, 'chart');
       const numId = await getLastWidgetId(page);
-      await runSqlQuery(page, 'SELECT COUNT(*) AS customers FROM dash_demo.customers');
+      await addGroupBy(page, 'segment');
+      await addAggregation(page, 0, 'COUNT', '*');
+      await waitForAnswer(page);
+      await switchToWidget(page, 'chart');
+      await page.locator('[id="btnRemoveGroupBy-segment"]').click();
       await expect(page.locator(`[id="widgetNeeds-${numId}"]`)).toBeVisible({ timeout: 15_000 });
       await page.locator(`[id="btnShowAs-${numId}"]`).click();
       await expect
         .poll(async () => (await cStoredWidget(page, canvasId, numId))?.type, { message: 'the widget is a value', timeout: 30_000, intervals: [1_000] })
         .toBe('value');
 
-      // − a pie over more than 5 slices is not drawn as a pie unless the type was picked; picked, it stays.
+      // − more than 5 slices are not drawn as a pie unless the person picked it; picked, it stays.
       await addTableToCanvas(page, 'dash_demo.products');
-      await runSqlQuery(page, 'SELECT category, SUM(list_price) AS list_price_sum FROM dash_demo.products GROUP BY category');
-      await switchToWidget(page, 'chart');
+      await addGroupBy(page, 'category');
+      await addAggregation(page, 0, 'COUNT', '*');
+      await waitForAnswer(page);
       const pieId = await getLastWidgetId(page);
-      chart = await cWaitChart(page, pieId, (s) => s.labels.length === C_TRUTHS.PRODUCT_CATEGORIES, 'one slice per category');
+      chart = await cWaitChart(page, pieId, (s) => s.labels.length === C_TRUTHS.PRODUCT_CATEGORIES, 'one bar per category');
       expect(['pie', 'doughnut'], 'more than 5 slices are not a pie by default').not.toContain(chart.type);
       await setChartType(page, 'pie');
       chart = await cWaitChart(page, pieId, (s) => s.type === 'pie', 'an explicit pie stays a pie');
@@ -1997,12 +1949,10 @@ test.describe('Canvas mechanics', () => {
         const tabId = await getLastWidgetId(page);
 
         // + "Show Example" opens the tabulator DSL example.
-        await page.locator('#btnDisplayTab').click();
         await openDslEditor(page);
         await page.locator('#btnShowDslExample').click();
         await expect(page.locator('#dslExampleInput')).toContainText('tabulator', { timeout: 15_000 });
         await page.locator('#btnCloseDslExample').click();
-        await page.locator('#btnDataTab').click();
 
         const tabulatorDsl = [
           'tabulator {',
@@ -2030,7 +1980,7 @@ test.describe('Canvas mechanics', () => {
           .toBeCloseTo(dearest, 2);
 
         // ── A pivot written in DSL, with its type.
-        await addTableToCanvas(page, 'dash_demo.orders');
+        await addWidgetFromQuery(page);
         await runSqlQuery(page, 'SELECT status, channel, total_amount FROM dash_demo.orders');
         await switchToWidget(page, 'pivot');
         const pivotId = await getLastWidgetId(page);
@@ -2091,53 +2041,64 @@ test.describe('Canvas mechanics', () => {
 test('(canvas mechanics) M08 Error states', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M08 Error states', async () => {
-    await addTableToCanvas(page, 'dash_demo.orders');
+    await addWidgetFromQuery(page);
     const id = await getLastWidgetId(page);
 
-    // + a SQL error: the widget and the query line both carry the database's message.
+    // + a SQL error in a query that never answered: the line under the editor has the database's message.
     await runSqlQuery(page, 'SELECT nope FROM dash_demo.orders');
-    await expect(page.locator(`#widgetError-${id}`), 'the widget shows the query error').toContainText(/nope/i, { timeout: 30_000 });
-    await expect(page.locator('#queryErrorLine'), 'the query line shows the database message').toContainText(/nope/i);
+    await expect(page.locator('#queryErrorLine'), 'the query line shows the database message').toContainText(/nope/i, { timeout: 30_000 });
     await expect(dRowCount(page), 'a failed query reports no rows').toHaveCount(0);
 
-    // + fixing the SQL clears both and shows the data.
+    // + fixing the SQL clears the message and shows the data.
     await runSqlQuery(page, 'SELECT order_id, channel FROM dash_demo.orders LIMIT 5');
     await expect(dRowCount(page)).toContainText('5 rows returned', { timeout: 30_000 });
     await expect(page.locator('#queryErrorLine'), 'the fixed query leaves no error line').toHaveCount(0);
 
-    // − a valid query shows neither error, whatever the widget became after its first result.
-    await expect(page.locator(`#widgetError-${id}`), 'the fixed query leaves no widget error').toHaveCount(0);
+    // + a widget that had an answer keeps it while its new query is wrong: the message stands under the code, not on the dashboard.
+    //   (A query that worked and fails later, with a reader's value, is said on the widget: M63.)
+    await runSqlQuery(page, 'SELECT nope FROM dash_demo.orders');
+    await expect(page.locator('#queryErrorLine')).toContainText(/nope/i, { timeout: 30_000 });
+    await expect(page.locator(`#widgetError-${id}`), 'no error on the dashboard').toHaveCount(0);
+    expect((await eWidgetRows(page, id)).length, 'the last answer that worked is still drawn').toBe(5);
+
+    // − the next query that works takes its place, and the message is gone.
+    await runSqlQuery(page, 'SELECT order_id, channel FROM dash_demo.orders LIMIT 6');
+    await g4RowsWhere(page, id, (r) => r.length === 6, 'the new answer');
+    await expect(page.locator('#queryErrorLine')).toHaveCount(0);
   });
 });
 
 test('(canvas mechanics) M09 Finetune → Visual', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M09 Finetune and Visual', async () => {
-    // A visual query: orders per channel.
+    // Orders per channel, by clicks.
     await addTableToCanvas(page, 'dash_demo.orders');
     await addGroupBy(page, 'channel');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await waitForAnswer(page);
-    await expect(dRowCount(page), 'the visual query has a row per channel').toContainText(`${D_ORDER_CHANNELS} rows returned`, { timeout: 30_000 });
+    const id = await getLastWidgetId(page);
+    await g4RowsWhere(page, id, (r) => r.length === D_ORDER_CHANNELS, 'a row per channel');
 
-    // Finetune → SQL with an edited statement.
+    // + another question, written in Finetune, is there as clicks in Visual, and nothing was asked on the way.
     await runSqlQuery(page, 'SELECT order_id FROM dash_demo.orders LIMIT 3');
-    await expect(dRowCount(page), 'the edited SQL answers').toContainText('3 rows returned', { timeout: 30_000 });
-
-    // + back on Visual - which asks first, because the SQL was written by hand (D3) - the widget
-    //   shows the visual query's result again.
-    await page.locator('#btnQueryTab-visual').click();
-    await page.locator('#btnSwitchToVisual').click();
-    await expect(dRowCount(page), 'the visual query answers again').toContainText(`${D_ORDER_CHANNELS} rows returned`, { timeout: 30_000 });
-
-    // − while on Visual, the edited SQL does not run, and has no Run button on screen.
-    await expect(dRowCount(page)).not.toContainText('3 rows returned');
+    await expect(dRowCount(page), 'the SQL answers').toContainText('3 rows returned', { timeout: 30_000 });
+    await goToVisualTab(page);
+    await expect(page.locator('[id="btnColumn-order_id"]'), 'its column is picked').toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[id="btnColumn-channel"]')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('#inputLimit'), 'and so are its first 3 rows').toHaveValue('3');
+    await expect(page.locator('#visualNote'), 'the clicks say all of it').toHaveCount(0);
+    // − the Run button belongs to typed SQL: clicks answer by themselves.
     await expect(page.locator('#btnRunSqlQuery')).toHaveCount(0);
 
-    // + returning to Finetune shows the query the Visual tab writes: the hand-written one went with
-    //   the Switch, which is what the question was about. M60 is the test of the question itself.
-    await page.locator('#btnQueryTab-finetune').click();
-    await expect(page.locator('#sqlEditorInput')).toContainText('channel', { timeout: 15_000 });
+    // + a click there changes the SQL.
+    await setVisualLimit(page, 4);
+    await g4RowsWhere(page, id, (r) => r.length === 4, 'a row more');
+    expect(await glanceAtFinetune(page), 'Finetune shows the SQL of the clicks').toMatch(/LIMIT 4\s*$/);
+
+    // − SQL that clicks cannot say stays as it is: Visual says why, and the widget keeps its answer (M60 goes on from there).
+    await runSqlQuery(page, 'SELECT channel, ROW_NUMBER() OVER (ORDER BY COUNT(*) DESC) AS place FROM dash_demo.orders GROUP BY channel');
+    expect(await glanceAtVisual(page), 'Visual says that clicks cannot').toContain('more than clicks can say');
+    await g4RowsWhere(page, id, (r) => r.length === D_ORDER_CHANNELS && r.every((x) => 'place' in x), 'its answer stays');
   });
 });
 
@@ -2145,7 +2106,7 @@ test('(canvas mechanics) M10 Detail column settings', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M10 Detail column settings', async (canvasId) => {
     // A one-row Detail whose numbers are in the query itself, so the expected text needs no seed.
-    await addTableToCanvas(page, 'dash_demo.orders');
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, "SELECT 'Acme' AS company, 12345.678 AS score");
     await switchToWidget(page, 'detail');
     const detailId = await getLastWidgetId(page);
@@ -2186,9 +2147,10 @@ test('(canvas mechanics) M15 Visualize as', async () => {
       .poll(async () => (await dStoredWidgets(page, canvasId)).length, { message: 'one widget on the canvas', timeout: 20_000 })
       .toBe(1);
 
-    // − without a manual pick, the first result moves a drop-default tabulator to the type that fits.
-    await runSqlQuery(page, 'SELECT channel, COUNT(*) AS orders FROM dash_demo.orders GROUP BY channel');
-    await expect(dRowCount(page)).toContainText(`${D_ORDER_CHANNELS} rows returned`, { timeout: 30_000 });
+    // − while nobody picked a type, a table that is summarized moves to the type that fits.
+    await addGroupBy(page, 'channel');
+    await addAggregation(page, 0, 'COUNT', '*');
+    await waitForAnswer(page);
     await expect
       .poll(async () => (await dStoredWidgets(page, canvasId))[0]?.type, { timeout: 20_000 })
       .not.toBe('tabulator');
@@ -2202,32 +2164,33 @@ test('(canvas mechanics) M15 Visualize as', async () => {
     // + exactly one is marked as the best: the type the widget moved to.
     expect(offered.best).toEqual([(await dStoredWidgets(page, canvasId))[0]?.type]);
 
-    // + after a manual pick the type is pinned: running the query again does not switch it.
+    // + after a manual pick the type is pinned: another number in the question does not switch it.
     await switchToWidget(page, 'tabulator');
     await expect
       .poll(async () => (await dStoredWidgets(page, canvasId))[0]?.displayConfig?._auto_type, { timeout: 20_000 })
       .toBeUndefined();
-    await runSqlQuery(page, 'SELECT channel, COUNT(*) AS orders FROM dash_demo.orders GROUP BY channel');
-    await expect(dRowCount(page)).toContainText(`${D_ORDER_CHANNELS} rows returned`, { timeout: 30_000 });
+    await addAggregation(page, 1, 'SUM', 'total_amount');
+    await g4RowsWhere(page, await getLastWidgetId(page),
+      (r) => r.length === D_ORDER_CHANNELS && r.every((x) => 'total_amount_sum' in x), 'the second number is there');
     await page.waitForTimeout(3_000);
-    expect((await dStoredWidgets(page, canvasId))[0]?.type, 'the picked type survives a re-run').toBe('tabulator');
+    expect((await dStoredWidgets(page, canvasId))[0]?.type, 'the picked type survives another question').toBe('tabulator');
   });
 });
 
 test('(canvas mechanics) M16 Detect columns; add a cube from the schema browser', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M16 Columns and cubes', async (canvasId) => {
-    // + after a SQL run the Display tab lists the query's columns without any click on Detect.
-    await addTableToCanvas(page, 'dash_demo.orders');
+    // + after a SQL run the Display tab lists the query's columns by itself.
+    await addWidgetFromQuery(page);
     await runSqlQuery(page, 'SELECT order_id, channel, total_amount FROM dash_demo.orders LIMIT 5');
     await switchToWidget(page, 'tabulator');
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     for (const column of ['order_id', 'channel', 'total_amount']) {
       await expect(page.locator(`#btnEditColumn-${column}`), `the Display tab lists ${column}`).toBeVisible({ timeout: 15_000 });
     }
     // − and "Run the query", which is for SQL that was typed and never run, is not offered.
     await expect(page.locator('#btnDetectColumns')).toHaveCount(0);
-    await clickDataTab(page);
+    await openDataTab(page);
 
     // − "No" on the add prompt adds nothing.
     const before = await dWidgetCount(page);
@@ -2236,12 +2199,11 @@ test('(canvas mechanics) M16 Detect columns; add a cube from the schema browser'
     await expect(page.locator('[id="btnConfirmAddCube-dd-sales"]')).toHaveCount(0);
     expect(await dWidgetCount(page), 'declining adds no widget').toBe(before);
 
-    // + "Yes" adds a pivot on the cube, and picking its fields gives it data.
+    // + "Yes" adds a widget on the cube, and picking its fields gives it data.
     await addCubeToCanvas(page, 'dd-sales');
     expect(await dWidgetCount(page), 'the cube adds one widget').toBe(before + 1);
-    await clickDataTab(page);
     await askCube(page, { dimensions: ['Channel'], measures: ['Revenue'] });
-    await expect(dRowCount(page), 'the cube answers a row per channel').toContainText(`${D_ORDER_CHANNELS} rows returned`, { timeout: 30_000 });
+    await g4RowsWhere(page, await getLastWidgetId(page), (r) => r.length === D_ORDER_CHANNELS, 'the cube answers a row per channel');
     await expect
       .poll(async () => (await dStoredWidgets(page, canvasId))[1]?.dataSource?.visualQuery?.cubeId, { timeout: 20_000 })
       .toBe('dd-sales');
@@ -2371,7 +2333,7 @@ test('(canvas mechanics) M11 Map settings', async () => {
       .toBe(cities.length);
 
     // + grid: cities counted per latitude/longitude cell are drawn as cells, not as an error.
-    await addTableToCanvas(page, 'dash_demo.geo_cities');
+    await addWidgetFromQuery(page);
     const gridId = await getLastWidgetId(page);
     await runSqlQuery(page,
       'SELECT latitude, longitude, COUNT(*) AS cities FROM dash_demo.geo_cities GROUP BY latitude, longitude');
@@ -2399,7 +2361,7 @@ test('(canvas mechanics) M11 Map settings', async () => {
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await waitForAnswer(page);
     await switchToWidget(page, 'map');
-    await page.locator('#btnDisplayTab').click();
+    await openDisplayTab(page);
     await page.locator('#configPanel-map').waitFor({ state: 'visible', timeout: 10_000 });
     await expect(page.locator('#btnMapType-pin'), 'no points without a position').toHaveCount(0);
     await expect
@@ -2417,30 +2379,31 @@ test('(canvas mechanics) M22 Gauge, Trend and Progress settings', async () => {
       const completed = orders.filter((r) => r.status === 'completed').length;
 
       // Gauge: the share of completed orders, 0..1, in percent, with three colored ranges of its own.
-      await addTableToCanvas(page, 'dash_demo.orders');
+      await addWidgetFromQuery(page);
       const gaugeId = await getLastWidgetId(page);
       await runSqlQuery(page,
         "SELECT AVG(CASE WHEN status = 'completed' THEN 1.0 ELSE 0.0 END) AS completed_rate FROM dash_demo.orders");
       await switchToWidget(page, 'gauge');
       await setGaugeField(page, 'completed_rate');
-      await setGaugeConfig(page, { title: 'Completed orders', min: 0, max: 1, format: 'percent', bands: [0.5, 0.8] });
+      await setGaugeConfig(page, { min: 0, max: 1, format: 'percent', bands: [0.5, 0.8] });
+      await setWidgetTitle(page, 'Completed orders');
 
-      // Trend: orders per month, labelled and formatted.
-      await addTableToCanvas(page, 'dash_demo.orders');
+      // Trend: orders per month, titled and formatted.
+      await addWidgetFromQuery(page);
       const trendId = await getLastWidgetId(page);
       await runSqlQuery(page,
         "SELECT strftime(order_ts, '%Y-%m') AS order_month, COUNT(*) AS orders FROM dash_demo.orders GROUP BY 1 ORDER BY 1");
       await switchToWidget(page, 'trend');
-      await setTrendConfig(page, { date: 'order_month', value: 'orders', format: 'number', title: 'Orders per month' });
+      await setTrendConfig(page, { date: 'order_month', value: 'orders', format: 'number' });
+      await setWidgetTitle(page, 'Orders per month');
 
       // Progress: completed orders against all orders as the goal.
-      await addTableToCanvas(page, 'dash_demo.orders');
+      await addWidgetFromQuery(page);
       const progressId = await getLastWidgetId(page);
       await runSqlQuery(page, "SELECT COUNT(*) AS completed_orders FROM dash_demo.orders WHERE status = 'completed'");
       await switchToWidget(page, 'progress');
-      await setProgressConfig(page, {
-        field: 'completed_orders', goal: orders.length, format: 'number', title: 'Completed against all orders',
-      });
+      await setProgressConfig(page, { field: 'completed_orders', goal: orders.length, format: 'number' });
+      await setWidgetTitle(page, 'Completed against all orders');
 
       // + on the Canvas: what each widget was handed.
       const options = await page.evaluate((ids) => {
@@ -2449,10 +2412,10 @@ test('(canvas mechanics) M22 Gauge, Trend and Progress settings', async () => {
             ((document.getElementById(`widgetViz-${id}`) as unknown as { options?: unknown })?.options) ?? {}));
         return { gauge: read(ids.g), trend: read(ids.t), progress: read(ids.p) };
       }, { g: gaugeId, t: trendId, p: progressId });
-      expect(options.gauge).toMatchObject({ min: 0, max: 1, label: 'Completed orders', format: 'percent' });
+      expect(options.gauge).toMatchObject({ min: 0, max: 1, widgetTitle: 'Completed orders', format: 'percent' });
       expect(options.gauge.bands, 'the last range goes to the end of the scale').toEqual([{ to: 0.5 }, { to: 0.8 }, {}]);
-      expect(options.trend).toMatchObject({ label: 'Orders per month', format: 'number' });
-      expect(options.progress).toMatchObject({ goal: orders.length, label: 'Completed against all orders', format: 'number' });
+      expect(options.trend).toMatchObject({ widgetTitle: 'Orders per month', format: 'number' });
+      expect(options.progress).toMatchObject({ goal: orders.length, widgetTitle: 'Completed against all orders', format: 'number' });
       const trendRows = await eWidgetRows(page, trendId);
       expect(trendRows.reduce((sum, r) => sum + Number(r.orders), 0), 'the trend counts every order').toBe(orders.length);
 
@@ -2476,8 +2439,8 @@ test('(canvas mechanics) M22 Gauge, Trend and Progress settings', async () => {
       // − An emptied box shares the scale evenly again, and "None" takes the ranges away.
       await page.goto(`${AGORA_BASE_URL}/explore-data/${canvasId}`);
       await page.locator(`[id="widgetHeader-${gaugeId}"]`).waitFor({ state: 'visible', timeout: 30_000 });
-      await page.locator(`[id="widgetHeader-${gaugeId}"]`).click();
-      await page.locator('#btnDisplayTab').click();
+      await selectWidget(page, gaugeId);
+      await openDisplayTab(page);
       await expect(page.locator('#inputGaugeBand-0')).toHaveValue('50', { timeout: 15_000 });
       await page.locator('#inputGaugeBand-0').fill('');
       await expect(page.locator('#inputGaugeBand-0'), 'half way to the next one').toHaveAttribute('placeholder', '40');
@@ -2536,30 +2499,20 @@ test('(canvas mechanics) M23 Visual filter operators', async () => {
       [{ column: 'discontinued', operator: 'equals', value: 'true' }]))
       .toBe(products.filter((r) => r.discontinued === 'true').length);
 
-    // − a bound-parameter chip's x unbinds it, and the box is a typed value again.
-    await addFilterBarParam(page, `reportParameters {
-  parameter('channel') {
-    type 'string'
-    label 'Channel'
-    defaultValue 'web'
-    required false
-    control 'text'
-  }
-}
-`);
+    // − "Type a value instead" takes the condition away from the dashboard's filter, and a value can be picked again.
+    await addDashboardFilters(page, [{ ...B_CHANNEL_FILTER, startsWith: 'web' }]);
     const id = await eNewVisualWidget(page, 'orders');
     await addVisualFilter(page, 0, 'channel', 'equals');
     await bindVisualFilterToParam(page, 0, 'channel');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await waitForAnswer(page);
-    await expect(page.locator('#btnUnbindFilterValue-0'), 'the filter is bound to ${channel}').toBeVisible();
+    await expect(page.locator('#inputFilterValue-0-against'), 'the condition follows the filter Channel').toHaveText('Channel');
     await expect
       .poll(async () => eScalar(await eWidgetRows(page, id)), { timeout: 20_000 })
       .toBe(orders.filter((r) => r.channel === 'web').length);
-    await page.locator('#btnUnbindFilterValue-0').click();
-    await expect(page.locator('#btnUnbindFilterValue-0'), 'the chip is gone').toHaveCount(0);
-    await expect(page.locator('#inputFilterValue-0'), 'a typed value is asked for again').toHaveValue('');
-    await page.locator('#inputFilterValue-0').fill('marketplace');
+    await page.locator('#inputFilterValue-0-free').click();
+    await expect(page.locator('#inputFilterValue-0-against'), 'it follows nothing any more').toHaveCount(0);
+    await setConditionValue(page, 'inputFilterValue-0', 'marketplace');
     await waitForAnswer(page);
     await expect
       .poll(async () => eScalar(await eWidgetRows(page, id)), { timeout: 20_000 })
@@ -2604,15 +2557,13 @@ test('(canvas mechanics) M24 AI help prompt builders', async () => {
     await page.locator('#btnDismissAiHelp').click();
     await expect(page.locator('#txtAiRequirement')).toHaveCount(0);
 
-    // DSL: a chart's DSL editor. The widget's SQL was written by hand above, so the Visual tab
-    // asks before it takes the query back (D3) - the helper answers Switch.
+    // DSL: a chart's DSL editor.
     await goToVisualTab(page);
     await addGroupBy(page, 'channel');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await waitForAnswer(page);
     await switchToWidget(page, 'chart');
     await setChartType(page, 'bar');
-    await page.locator('#btnDisplayTab').click();
     await openDslEditor(page);
     await page.locator('#btnAiHelpDsl').click();
     const dslPrompt = await eBuildDslPrompt(page, 'Show the bars in descending order');
@@ -2623,7 +2574,7 @@ test('(canvas mechanics) M24 AI help prompt builders', async () => {
     await expect(page.locator('#txtDslRequirement')).toHaveCount(0);
 
     // Filters.
-    await page.locator('#btnConfigureFilters').click();
+    await openFilters(page);
     await page.locator('#btnFilterDslToggle').click();
     await page.locator('#btnAiHelpFilters').click();
     const filtersPrompt = await eBuildDslPrompt(page, 'A date range and a channel list');
@@ -2634,26 +2585,24 @@ test('(canvas mechanics) M24 AI help prompt builders', async () => {
   });
 });
 
-test('(canvas mechanics) M26 View SQL', async () => {
+test('(canvas mechanics) M26 The SQL of the clicks', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-  await withFreshCanvas(page, 'E2E mech M26 View SQL', async () => {
+  await withFreshCanvas(page, 'E2E mech M26 SQL of the clicks', async () => {
     await eNewVisualWidget(page, 'orders');
     await addGroupBy(page, 'channel');
     await addAggregation(page, 0, 'SUM', 'total_amount');
+    await waitForAnswer(page);
 
-    // + View SQL shows the generated statement with the table and the aggregation.
-    await expect(page.locator('#btnToggleVisualSql')).toHaveText(/View SQL/);
-    await page.locator('#btnToggleVisualSql').click();
-    await expect(page.locator('#btnToggleVisualSql')).toHaveText(/Hide SQL/);
-    const sql = page.locator('#preVisualSql');
-    await expect(sql).toContainText('"dash_demo"."orders"');
-    await expect(sql).toContainText(/SUM\("total_amount"\)/);
-    await expect(sql).toContainText(/GROUP BY "channel"/);
+    // + Finetune shows the SQL the clicks write, with the table and the sum.
+    const sql = await glanceAtFinetune(page);
+    expect(sql).toContain('"dash_demo"."orders"');
+    expect(sql).toMatch(/SUM\("total_amount"\)/);
+    expect(sql).toMatch(/GROUP BY\s+"channel"/);
 
-    // − Hide SQL hides it.
-    await page.locator('#btnToggleVisualSql').click();
-    await expect(page.locator('#preVisualSql')).toHaveCount(0);
-    await expect(page.locator('#btnToggleVisualSql')).toHaveText(/View SQL/);
+    // − a look at it changes nothing: the clicks are as they were, and so is the SQL.
+    await expect(page.locator('[id="btnRemoveGroupBy-channel"]')).toBeVisible();
+    await expect(page.locator('#selectAggField-0')).toHaveValue('total_amount');
+    expect(await glanceAtFinetune(page)).toBe(sql);
   });
 });
 
@@ -2668,13 +2617,8 @@ test('(canvas mechanics) M27 Pastel and Mono palettes', async () => {
     await setChartType(page, 'bar');
     const defaultColour = await eFirstDatasetColour(page, id);
 
-    const pick = async (palette: string) => {
-      await page.locator('#btnDisplayTab').click();
-      await page.locator(`#btnChartPalette-${palette}`).click();
-      await page.waitForTimeout(600);
-      await page.locator('#btnDataTab').click();
-      await page.waitForTimeout(300);
-    };
+    await openDisplayTab(page);
+    const pick = (palette: string) => page.locator(`#btnChartPalette-${palette}`).click();
 
     // + pastel and mono change the drawn colour and are stored in the chart's DSL.
     await pick('pastel');
@@ -2750,10 +2694,9 @@ test('(canvas mechanics) M29 Escape closes what is open, and only then unselects
     // − Escape typed inside the filter dialog closes only the dialog; the widget stays selected.
     await selectLastWidget(page);
     await expect(page.locator('#configPanel')).toBeVisible();
-    await page.locator('#btnConfigureFilters').click();
-    await page.locator('#dlgFilterBarConfig').waitFor({ state: 'visible', timeout: 5_000 });
-    await page.locator('#btnAddParameter').click();
-    await page.locator('#inputParamLabel-param1').click();
+    await openFilters(page);
+    const region = await addFilter(page, { label: 'Region', asks: 'text' });
+    await page.locator(`#inputParamLabel-${region}`).click();
     await page.keyboard.press('Escape');
     await expect(page.locator('#dlgFilterBarConfig'), 'the dialog closed').toHaveCount(0);
     await expect(page.locator('#configPanel'), 'the selection stayed').toBeVisible();
@@ -2801,11 +2744,10 @@ test('(canvas mechanics) M30 Sort direction', async () => {
       .toBeCloseTo(highest, 2);
 
     // − removing the sort removes ORDER BY from the statement, and the first rows are neither extreme.
-    await page.locator('#btnToggleVisualSql').click();
-    await expect(page.locator('#preVisualSql')).toContainText(/ORDER BY .*DESC/);
+    expect(await glanceAtFinetune(page)).toMatch(/ORDER BY .*DESC/);
     await page.locator('#btnRemoveSort-0').click();
     await waitForAnswer(page);
-    await expect(page.locator('#preVisualSql')).not.toContainText('ORDER BY');
+    expect(await glanceAtFinetune(page)).not.toContain('ORDER BY');
     await expect
       .poll(async () => Number((await eWidgetRows(page, id))[0].total_amount), { timeout: 20_000 })
       .not.toBeCloseTo(highest, 2);
@@ -2851,10 +2793,8 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       // Three widgets, in this order: a Text (T), a table of orders (B), a table of customers (C).
       await addUIElement(page, 'text', { textContent: 'Orders and customers' });
       const tId = (await fWidgetIds(page))[0];
-      const bId = await fAddTabulator(page, 'dash_demo.orders',
-        'SELECT order_id, total_amount, status FROM dash_demo.orders LIMIT 20');
-      const cId = await fAddTabulator(page, 'dash_demo.customers',
-        'SELECT customer_id, segment FROM dash_demo.customers LIMIT 20');
+      const bId = await fAddTabulator(page, 'SELECT order_id, total_amount, status FROM dash_demo.orders LIMIT 20');
+      const cId = await fAddTabulator(page, 'SELECT customer_id, segment FROM dash_demo.customers LIMIT 20');
       expect(await fWidgetIds(page), 'the canvas holds T, B and C').toEqual([tId, bId, cId]);
 
       // 1. TODO 5e item 1: the redo shortcut (Ctrl/Cmd+Shift+Z) fires.
@@ -2889,7 +2829,7 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       await page.locator(`[id="canvasCard-${canvasId}"]`).hover();
       await expect(page.locator(`[id="btnShareCanvas-${canvasId}"]`), 'the published canvas offers Share')
         .toBeVisible({ timeout: 15_000 });
-      await page.locator(`[id="btnShareCanvas-${canvasId}"]`).click({ force: true });
+      await page.locator(`[id="btnShareCanvas-${canvasId}"]`).click();
       await expect(page.locator('#shareDialog'), 'Share opens the share dialog').toBeVisible({ timeout: 10_000 });
       await page.locator('#overlayShareDialog').click({ position: { x: 5, y: 5 } });
       await expect(page.locator('#shareDialog')).toBeHidden({ timeout: 5_000 });
@@ -2911,8 +2851,7 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       //    − a Tabulator with no column settings stores no columnSettings field and renders its columns as before.
       await fReopenCanvas(page, canvasId, bId);
       await fSelectWidget(page, bId);
-      await setColumnTitle(page, bId, 'total_amount', 'Order total');
-      await fSetColumnFormat(page, bId, 'total_amount', 'currency');
+      await setColumn(page, 'total_amount', { title: 'Order total', format: 'currency' });
       await page.waitForTimeout(2_500); // autosave
       await fReopenCanvas(page, canvasId, bId);
       const saved = await fSavedState(page, canvasId);
@@ -2941,10 +2880,9 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       //    − no element carries #btnDslToggle inside the filter dialog.
       await fReopenCanvas(page, canvasId, bId);
       await fSelectWidget(page, bId);
-      await page.locator('#btnDisplayTab').click();
+      await openDisplayTab(page);
       await expect(page.locator('#btnDslToggle'), 'the widget DSL toggle is found once').toHaveCount(1);
-      await page.locator('#btnConfigureFilters').click();
-      await page.locator('#dlgFilterBarConfig').waitFor({ state: 'visible', timeout: 5_000 });
+      await openFilters(page);
       await expect(page.locator('#btnDslToggle'), 'still once with the filter dialog open').toHaveCount(1);
       await expect(page.locator('#btnFilterDslToggle'), 'the filter DSL toggle is found once').toHaveCount(1);
       await expect(page.locator('#dlgFilterBarConfig #btnDslToggle'), 'the filter dialog holds no #btnDslToggle').toHaveCount(0);
@@ -2988,7 +2926,7 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
     await withFreshCanvas(page, 'E2E mech M32 Multi-select and radio', async () => {
-      await addFilterBarParam(page, G1_FILTER_DSL);
+      await addDashboardFilters(page, G1_FILTERS);
       const open = async () => {
         await page.locator('#pick').click();
         await expect(page.locator('#pick_modal')).toBeVisible();
@@ -3047,7 +2985,7 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
 
       // Radio: one option is on, the others off; picking another swaps them.
       const radios = page.locator('#mode [id^="mode_rb_"]');
-      expect(await radios.count(), 'a radio per channel').toBeGreaterThan(1);
+      expect(await radios.count(), 'All, and a radio per channel').toBe(1 + g5Channels.length);
       const firstRb = (await radios.nth(0).getAttribute('id'))!;
       const secondRb = (await radios.nth(1).getAttribute('id'))!;
       await page.locator(`[id="${firstRb}"]`).check();
@@ -3113,7 +3051,7 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
 
     try {
       await withFreshCanvas(page, 'E2E mech M34 Apply at once', async () => {
-        await addFilterBarParam(page, G1_SMALL_DSL);
+        await addDashboardFilters(page, [B_CHANNEL_FILTER]);
         await g1AddNumber(page);
         reportId = (await publishDashboard(page)).reportId;
 
@@ -3149,9 +3087,11 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       await expect(page.locator('#dlgFilterBarConfig')).not.toBeVisible();
       await expect(page.locator('#formReportParameters')).toHaveCount(0);
 
-      // + a parameter shows its id in a box of its own, which the author may type over (M65 types one).
-      await addFilterBarParam(page, G1_SMALL_DSL);
-      await page.locator('#btnConfigureFilters').click();
+      // + under a filter's More options stands the name SQL knows it by, which the author may type over (M65 types one). The only filter
+      //   of a dashboard is open already.
+      await addDashboardFilters(page, [B_CHANNEL_FILTER]);
+      await openFilters(page);
+      await page.locator('#btnMoreFilterOptions').click();
       const idInput = page.locator('[id="inputParamId-channel"]');
       await expect(idInput).toBeVisible();
       await expect(idInput).toHaveValue('channel');
@@ -3208,7 +3148,7 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
   test('(canvas mechanics) M37 Column settings number options', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
     await withFreshCanvas(page, 'E2E mech M37 Column number settings', async (canvasId) => {
-      const widgetId = await fAddTabulator(page, 'dash_demo.orders', 'SELECT 12345.678 AS score');
+      const widgetId = await fAddTabulator(page, 'SELECT 12345.678 AS score');
 
       // − nothing touched: the number is drawn plain and nothing is stored.
       await g2TableShows(page, widgetId, /12,345\.68/, 'the plain number');
@@ -3296,11 +3236,7 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
   test('(canvas mechanics) M38 Column settings date granularity', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
     await withFreshCanvas(page, 'E2E mech M38 Column date settings', async (canvasId) => {
-      const widgetId = await fAddTabulator(
-        page,
-        'dash_demo.orders',
-        "SELECT TIMESTAMP '2026-05-15 12:00:00' AS shipped_on",
-      );
+      const widgetId = await fAddTabulator(page, "SELECT TIMESTAMP '2026-05-15 12:00:00' AS shipped_on");
 
       // − nothing touched: the day is drawn.
       await g2TableShows(page, widgetId, /May 15, 2026/, 'the full date');
@@ -3349,13 +3285,13 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
   test('(canvas mechanics) M39 Detail visible columns', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
     await withFreshCanvas(page, 'E2E mech M39 Detail visible columns', async (canvasId) => {
-      await addTableToCanvas(page, 'dash_demo.orders');
+      await addWidgetFromQuery(page);
       await runSqlQuery(page, "SELECT 'Acme' AS company, 12345.678 AS score, 'Berlin' AS city");
       await switchToWidget(page, 'detail');
       const detailId = await getLastWidgetId(page);
       const detail = page.locator(`[id="widgetViz-${detailId}"]`);
       await expect(detail).toContainText('Berlin', { timeout: 30_000 });
-      await page.locator('#btnDisplayTab').click();
+      await openDisplayTab(page);
       await page.locator('#configPanel-detail').waitFor({ state: 'visible', timeout: 10_000 });
 
       const hidden = async () => (await dStoredWidgets(page, canvasId))[0]?.displayConfig?.hiddenColumns;
@@ -3416,7 +3352,6 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: AGORA_BASE_URL });
       await addTableToCanvas(page, 'dash_demo.products');
       await switchToWidget(page, 'tabulator');
-      await page.locator('#btnDisplayTab').click();
       await openDslEditor(page);
 
       // + the DSL help dialog links to the AI assistant that was set up; Dismiss closes it.
@@ -3704,100 +3639,89 @@ test('(canvas mechanics) M46 Remove aggregation, filter and computed rows', asyn
   });
 });
 
-test('(canvas mechanics) M47 Unbind a between filter', async () => {
+test('(canvas mechanics) M47 Two dates of the dashboard around a condition, and days picked instead', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-  await withFreshCanvas(page, 'E2E mech M47 Unbind between', async () => {
+  await withFreshCanvas(page, 'E2E mech M47 Between two filters', async () => {
     const orders = frozenRows('orders');
 
-    // Both ends of the range are dashboard dates, far in the future, so a bound range holds no order.
-    await addFilterBarParam(page, `reportParameters {
-  parameter('since') {
-    type 'date'
-    label 'Since'
-    defaultValue '2099-01-01'
-    required false
-    control 'date'
-  }
-  parameter('until') {
-    type 'date'
-    label 'Until'
-    defaultValue '2099-12-31'
-    required false
-    control 'date'
-  }
-}
-`);
+    // Both ends of the range are days of the dashboard, far in the future, so the range holds no order.
+    await addDashboardFilters(page, [
+      { label: 'Since', asks: 'day', startsWith: '2099-01-01' },
+      { label: 'Until', asks: 'day', startsWith: '2099-12-31' },
+    ]);
     const id = await eNewVisualWidget(page, 'orders');
     await addVisualFilter(page, 0, 'order_ts', 'between');
     await bindVisualFilterToParam(page, 0, 'since');
     await bindVisualFilterToParam(page, 0, 'until', 'valueTo');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await waitForAnswer(page);
-    await expect(page.locator('#btnUnbindFilterBetween-0'), 'the lower end is bound to ${since}').toBeVisible();
-    await expect(page.locator('#btnUnbindFilterBetweenTo-0'), 'the upper end is bound to ${until}').toBeVisible();
+    const [from, to] = [page.locator('#inputFilterValue-0-against'), page.locator('#inputFilterValueTo-0-against')];
+    await expect(from, 'the first day follows Since').toHaveText('Since');
+    await expect(to, 'the last day follows Until').toHaveText('Until');
     await g4ScalarIs(page, id, 0, 'a range that starts in 2099 holds no order');
 
-    // + the lower end unbound: its chip is gone, the box is empty and asks for a typed date; the upper end stays bound.
-    await page.locator('#btnUnbindFilterBetween-0').click();
-    await expect(page.locator('#btnUnbindFilterBetween-0'), 'the lower chip is gone').toHaveCount(0);
-    await expect(page.locator('#btnUnbindFilterBetweenTo-0'), 'the upper end is still bound').toBeVisible();
-    await expect(page.locator('#inputFilterValue-0'), 'a typed date is asked for').toHaveValue('');
-    await page.locator('#inputFilterValue-0').fill('2000-01-01');
+    // + a day picked instead of Since: the last day still follows Until.
+    await page.locator('#inputFilterValue-0-free').click();
+    await expect(from, 'it follows nothing any more').toHaveCount(0);
+    await expect(to, 'the last day still follows Until').toHaveText('Until');
+    await setConditionValue(page, 'inputFilterValue-0', '2000-01-01');
     await waitForAnswer(page);
-    await g4ScalarIs(page, id, orders.length, 'from the typed date to the bound end holds every order');
+    await g4ScalarIs(page, id, orders.length, 'from the picked day to Until holds every order');
 
-    // + the upper end unbound too: the typed date, not the bound one, now decides.
-    await page.locator('#btnUnbindFilterBetweenTo-0').click();
-    await expect(page.locator('#btnUnbindFilterBetweenTo-0'), 'the upper chip is gone').toHaveCount(0);
-    await expect(page.locator('#inputFilterValueTo-0'), 'a typed date is asked for').toHaveValue('');
-    await page.locator('#inputFilterValueTo-0').fill('2000-01-02');
+    // + the last day picked too: now it decides.
+    await page.locator('#inputFilterValueTo-0-free').click();
+    await expect(to).toHaveCount(0);
+    await setConditionValue(page, 'inputFilterValueTo-0', '2000-01-02');
     await waitForAnswer(page);
     await g4ScalarIs(page, id, 0, 'a range of two days in 2000 holds no order');
 
-    // − typing a wide range again counts every order, and no chip comes back.
-    await page.locator('#inputFilterValueTo-0').fill('2099-12-31');
+    // − a wide range counts every order again, and neither end follows a filter.
+    await setConditionValue(page, 'inputFilterValueTo-0', '2099-12-31');
     await waitForAnswer(page);
-    await g4ScalarIs(page, id, orders.length, 'a typed wide range holds every order');
-    await expect(page.locator('#btnUnbindFilterBetween-0')).toHaveCount(0);
-    await expect(page.locator('#btnUnbindFilterBetweenTo-0')).toHaveCount(0);
+    await g4ScalarIs(page, id, orders.length, 'a wide range holds every order');
+    await expect(from).toHaveCount(0);
+    await expect(to).toHaveCount(0);
   });
 });
 
-test('(canvas mechanics) M48 Numeric group-by bins', async () => {
+test('(canvas mechanics) M48 A number grouped in steps, and the width of the steps', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-  await withFreshCanvas(page, 'E2E mech M48 Numeric bins', async () => {
-    const orders = frozenRows('orders');
-    // The Visual query returns at most this many rows unless the limit is changed (inputLimit default).
-    const queryLimit = 500;
-    const distinctAmounts = new Set(orders.map((r) => r.total_amount)).size;
+  await withFreshCanvas(page, 'E2E mech M48 Numeric steps', async () => {
+    const amounts = frozenRows('orders').map((r) => Number(r.total_amount));
+    /** What the steps of this width hold, as the frozen rows say it. */
+    const stepsOf = (width: number): string => {
+      const counts = new Map<number, number>();
+      for (const amount of amounts) counts.set(Math.floor(amount / width) * width, (counts.get(Math.floor(amount / width) * width) ?? 0) + 1);
+      return JSON.stringify([...counts].sort(([a], [b]) => a - b));
+    };
+    const drawn = (rows: Array<Record<string, unknown>>): string =>
+      JSON.stringify(rows.map((r) => [Number(r.total_amount), Number(r.order_id_count)]).sort(([a], [b]) => a - b));
 
+    // + grouped by an amount, orders fall into a handful of steps by themselves: nobody wants a group per cent.
     const id = await eNewVisualWidget(page, 'orders');
     await addGroupBy(page, 'total_amount');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await waitForAnswer(page);
+    const width = page.locator('#inputGroupStep-total_amount');
+    await expect(width, 'the width suits the range of the amounts').toHaveValue('10000');
+    await g4RowsWhere(page, id, (r) => drawn(r) === stepsOf(10_000), 'every order is in the step its amount falls into');
 
-    // − not binned, every distinct amount is its own group (up to the limit).
-    expect(distinctAmounts, 'the amounts are more distinct than the limit lets through').toBeGreaterThan(queryLimit);
-    await expect(g4RowCount(page)).toContainText(`${queryLimit} rows returned`);
-    await expect(page.locator('#selectNumericBin-total_amount'), 'a numeric group-by column offers bins').toHaveValue('none');
-
-    // + 10 bins: a handful of groups that still add up to every order.
-    await page.locator('#selectNumericBin-total_amount').selectOption('10');
+    // + finer steps, by typing how wide.
+    await width.fill('1000');
+    await width.press('Enter');
     await waitForAnswer(page);
-    // ten groups of a number and a count are drawn as a chart, and a chart keeps no rows to read: look at the table
-    await switchToWidget(page, 'tabulator');
-    const binned = await g4RowsWhere(page, id, (r) => r.length > 1 && r.length <= 11, 'ten bins answer in at most eleven groups');
-    const countKey = Object.keys(binned[0]).find((k) => k.toLowerCase().includes('count'))!;
-    expect(binned.reduce((sum, r) => sum + Number(r[countKey]), 0), 'the bins lose no order').toBe(orders.length);
+    await g4RowsWhere(page, id, (r) => drawn(r) === stepsOf(1_000), 'steps of a thousand');
 
-    // − Don't bin goes back to a group per amount.
-    await page.locator('#selectNumericBin-total_amount').selectOption('none');
+    // − emptied, every amount is its own group, as many as a question that groups gives.
+    await width.fill('');
+    await width.press('Enter');
     await waitForAnswer(page);
-    await expect(g4RowCount(page)).toContainText(`${queryLimit} rows returned`);
+    expect(new Set(amounts).size, 'there are more amounts than that').toBeGreaterThan(10_000);
+    await g4RowsWhere(page, id, (r) => r.length === 10_000, 'a group per amount');
 
-    // − a column that is not numeric offers no bins.
+    // − a column that is no number has no steps.
     await addGroupBy(page, 'channel');
-    await expect(page.locator('#selectNumericBin-channel')).toHaveCount(0);
+    await expect(page.locator('#inputGroupStep-channel')).toHaveCount(0);
   });
 });
 
@@ -3808,20 +3732,11 @@ test('(canvas mechanics) M49 Pick a table or a cube, and bind a cube to a dashbo
     const products = frozenRows('products');
     const channels = new Set(orders.map((r) => r.channel)).size;
 
-    await addFilterBarParam(page, `reportParameters {
-  parameter('channel') {
-    type 'string'
-    label 'Channel'
-    defaultValue 'web'
-    required false
-    control 'text'
-  }
-}
-`);
+    await addDashboardFilters(page, [{ ...B_CHANNEL_FILTER, startsWith: 'web' }]);
     const id = await eNewVisualWidget(page, 'orders');
 
     // + the picker moves the widget to another table; its own rows are counted.
-    await pickVisualTable(page, 'products');
+    await pickVisualTable(page, 'dash_demo.products');
     await expect(page.locator('#btnPickTableOrCube'), 'the picker names the table').toContainText('products');
     await addAggregation(page, 0, 'COUNT', 'product_id');
     await waitForAnswer(page);
@@ -3829,23 +3744,23 @@ test('(canvas mechanics) M49 Pick a table or a cube, and bind a cube to a dashbo
 
     // + the picker moves the widget to a cube.
     await pickVisualCube(page, 'dd-sales');
-    await expect(page.locator('#btnPickTableOrCube'), 'the picker names the cube').toContainText('(cube)');
+    await expect(page.locator('#btnPickTableOrCube'), 'the picker names the cube').toContainText('Demo Sales');
     await askCube(page, { dimensions: ['Channel'], measures: ['Revenue'] });
-    await expect(g4RowCount(page), 'the cube answers a row per channel').toContainText(`${channels} rows returned`, { timeout: 30_000 });
+    await g4RowsWhere(page, id, (r) => r.length === channels, 'the cube answers a row per channel');
 
     // + a bound member narrows the cube to the dashboard filter's value.
     await bindCubeMember(page, 0, { member: 'Channel', operator: 'equals', param: 'channel' });
-    await expect(g4RowCount(page), 'only the web channel is left').toContainText('1 row returned', { timeout: 30_000 });
+    await g4RowsWhere(page, id, (r) => r.length === 1, 'only the web channel is left');
 
     // − removing the binding lets every channel back in.
     await page.locator('#btnRemoveCubeBind-0').click();
     await expect(page.locator('#selectCubeBindMember-0'), 'the binding row is gone').toHaveCount(0);
-    await expect(g4RowCount(page)).toContainText(`${channels} rows returned`, { timeout: 30_000 });
+    await g4RowsWhere(page, id, (r) => r.length === channels, 'every channel again');
 
     // − a table is not a cube: picking one again names the table.
-    await pickVisualTable(page, 'orders');
-    await expect(page.locator('#btnPickTableOrCube')).not.toContainText('(cube)');
+    await pickVisualTable(page, 'dash_demo.orders');
     await expect(page.locator('#btnPickTableOrCube')).toContainText('orders');
+    await expect(page.locator('#btnPickTableOrCube')).not.toContainText('Demo Sales');
   });
 });
 
@@ -3885,8 +3800,7 @@ test('(canvas mechanics) M51 Chart stacked bars and bubble size', async () => {
     await waitForAnswer(page);
     await switchToWidget(page, 'chart');
     await setChartType(page, 'bar');
-    await page.locator('#btnDisplayTab').click();
-    await page.locator('#btnChartStacked-on').click();
+    await setChart(page, { stacked: 'on' });
     await expect.poll(async () => (await g4ChartStack(page, bars)).stacked, { timeout: 15_000 }).toBe(true);
     expect((await g4ChartStack(page, bars)).series, 'one series per status').toBeGreaterThan(1);
     let stored = await eStoredWidgets(page, canvasId,
@@ -3900,16 +3814,14 @@ test('(canvas mechanics) M51 Chart stacked bars and bubble size', async () => {
     expect(stored[0].displayConfig.dslConfig.options?.scales).toBeUndefined();
 
     // − with no second dimension there is nothing to stack, and no choice is offered.
-    await page.locator('#btnDataTab').click();
+    await openDataTab(page);
     await page.locator('#btnRemoveGroupBy-status').click();
     await waitForAnswer(page);
-    await page.locator('#btnDisplayTab').click();
+    await openDisplayTab(page);
     await expect(page.locator('#btnChartStacked-on')).toHaveCount(0);
     await expect(page.locator('#btnChartStacked-off')).toHaveCount(0);
 
     // + a bubble chart takes its radius from the measure chosen as Size.
-    //   The panel keeps the Display tab it was left on, so the Data tab is opened for the new widget.
-    await page.locator('#btnDataTab').click();
     const bubbles = await eNewVisualWidget(page, 'orders');
     await addGroupBy(page, 'channel');
     await addAggregation(page, 0, 'SUM', 'total_amount');
@@ -3917,7 +3829,7 @@ test('(canvas mechanics) M51 Chart stacked bars and bubble size', async () => {
     await waitForAnswer(page);
     await switchToWidget(page, 'chart');
     await setChartType(page, 'bubble');
-    await page.locator('#btnDisplayTab').click();
+    await openDisplayTab(page);
     const sizes = await page.locator('#selectChartBubbleSize option').evaluateAll(
       (opts) => opts.map((o) => (o as HTMLOptionElement).value).filter((v) => v !== ''),
     );
@@ -3956,13 +3868,8 @@ test('(canvas mechanics) M52 Sankey colour palette', async () => {
     await setSankeyConfig(page, { source: 'channel', target: 'status' });
     await expect.poll(() => g4SankeyColour(page, id), { timeout: 20_000 }).toBe('#509ee3');
 
-    const pick = async (palette: string) => {
-      await page.locator('#btnDisplayTab').click();
-      await page.locator(`#btnSankeyPalette-${palette}`).click();
-      await page.waitForTimeout(600);
-      await page.locator('#btnDataTab').click();
-      await page.waitForTimeout(300);
-    };
+    await openDisplayTab(page);
+    const pick = (palette: string) => page.locator(`#btnSankeyPalette-${palette}`).click();
 
     // + warm, cool and mono change the colours the flows are drawn in, and are stored.
     for (const [palette, colour] of [['warm', '#d62728'], ['cool', '#1f77b4'], ['mono', '#64748b']] as const) {
@@ -3996,7 +3903,7 @@ test('(canvas mechanics) M53 Auto pivot layout', async () => {
     await expect(page.locator(`[id="btnFix-${id}"]`), 'a laid out pivot has nothing to put right').toHaveCount(0);
 
     // Empty every list, field by field.
-    await page.locator('#btnDisplayTab').click();
+    await openDisplayTab(page);
     for (let i = 0; i < 12; i++) {
       const out = page.locator('[id^="btnRemovePivotField-"]').first();
       if ((await out.count()) === 0) break;
@@ -4195,19 +4102,18 @@ test('(canvas mechanics) M56 A slicer filters every widget built on its table', 
     expect(await pChartCounts(page, chart), 'the bars are the seeded orders per channel')
       .toEqual(pPerChannel());
 
-    const sqlWithColumns = await fAddTabulator(page, 'dash_demo.orders',
+    const sqlWithColumns = await fAddTabulator(page,
       'SELECT channel, device, COUNT(*) AS n FROM dash_demo.orders GROUP BY channel, device');
     await pWaitRows(page, sqlWithColumns, (rows) => rows.length === pPairs.length,
       'the pasted query answers a row per channel and device');
 
-    const sqlBlind = await fAddTabulator(page, 'dash_demo.orders',
-      'SELECT COUNT(*) AS n FROM dash_demo.orders');
+    const sqlBlind = await fAddTabulator(page, 'SELECT COUNT(*) AS n FROM dash_demo.orders');
     await g4ScalarIs(page, sqlBlind, pOrders.length, 'the pasted count counts every order');
 
     // Two slicers on two fields of the same table. A slicer is added like any other element and reads
     // a table like any other widget.
-    const channelSlicer = await addSlicer(page, 'orders', 'channel');
-    const deviceSlicer = await addSlicer(page, 'orders', 'device');
+    const channelSlicer = await addSlicer(page, 'dash_demo.orders', 'channel');
+    const deviceSlicer = await addSlicer(page, 'dash_demo.orders', 'device');
     await expect(pValue(page, channelSlicer, 'web'), 'the slicer lists the values of its field').toBeVisible();
 
     // − a slicer with nothing picked is not a filter: every widget still answers for the whole table.
@@ -4290,7 +4196,7 @@ test('(canvas mechanics) M57 The same slicers on the published dashboard, and a 
       // share link has something to lock, and a pasted query that uses it. The query's result
       // carries both slicer fields, so both slicers reach it - and the filter bar's own condition sits
       // on its own line, so "All channels" (the default) counts every order.
-      await addFilterBarParam(page, B_CHANNEL_FILTER_DSL);
+      await addDashboardFilters(page, [B_CHANNEL_FILTER]);
 
       const kpi = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
@@ -4298,13 +4204,13 @@ test('(canvas mechanics) M57 The same slicers on the published dashboard, and a 
       await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
 
-      const table = await fAddTabulator(page, 'dash_demo.orders',
+      const table = await fAddTabulator(page,
         'SELECT channel, device, COUNT(*) AS n FROM dash_demo.orders\nWHERE channel = ${channel}\nGROUP BY channel, device');
       await pWaitRows(page, table, (rows) => rows.length === pPairs.length,
         'the pasted query answers a row per channel and device');
 
-      const channelSlicer = await addSlicer(page, 'orders', 'channel');
-      const deviceSlicer = await addSlicer(page, 'orders', 'device');
+      const channelSlicer = await addSlicer(page, 'dash_demo.orders', 'channel');
+      const deviceSlicer = await addSlicer(page, 'dash_demo.orders', 'device');
       await expect(pValue(page, channelSlicer, 'web'), 'the slicer lists the values of its field').toBeVisible();
       await expect(pValue(page, deviceSlicer, 'mobile'), 'and so does the second one').toBeVisible();
 
@@ -4452,7 +4358,7 @@ test('(canvas mechanics) M58 Clicks that filter the dashboard, in the Canvas and
       await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
 
-      const table = await fAddTabulator(page, 'dash_demo.orders',
+      const table = await fAddTabulator(page,
         'SELECT channel, device, COUNT(*) AS n FROM dash_demo.orders GROUP BY channel, device');
       await pWaitRows(page, table, (rows) => rows.length === pPairs.length,
         'the pasted query answers a row per channel and device');
@@ -4604,7 +4510,8 @@ test('(canvas mechanics) M59 Deleting a canvas says what goes with it, and Unpub
     // and the checkbox is what the sentence changes with.
     await page.goto(CANVAS_LIST_URL);
     await page.waitForLoadState('networkidle');
-    await page.locator(`[id="btnDeleteCanvas-${keepCanvas}"]`).click({ force: true });
+    await page.locator(`[id="canvasCard-${keepCanvas}"]`).hover();
+    await page.locator(`[id="btnDeleteCanvas-${keepCanvas}"]`).click();
     const said = page.locator('#txtDeleteCanvasPublished');
     await expect(said, 'the dialog names the dashboard and the link').toContainText(
       `/dashboard/${keptReportId}`);
@@ -4659,63 +4566,45 @@ test('(canvas mechanics) M59 Deleting a canvas says what goes with it, and Unpub
   }
 });
 
-test('(canvas mechanics) M60 Going back to Visual asks before it drops a hand-written query', async () => {
+test('(canvas mechanics) M60 A query written by hand is never lost', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M60 SQL edits', async () => {
-    // A visual query: orders per channel.
+    // Orders per channel, by clicks.
     await addTableToCanvas(page, 'dash_demo.orders');
+    const id = await getLastWidgetId(page);
     await addGroupBy(page, 'channel');
-    await addAggregation(page, 0, 'COUNT', 'order_id');
-    await waitForAnswer(page);
-    await expect(dRowCount(page), 'the visual query has a row per channel')
-      .toContainText(`${D_ORDER_CHANNELS} rows returned`, { timeout: 30_000 });
-    const sqlEditor = page.locator('#sqlEditorInput');
+    await addAggregation(page, 0, 'COUNT', '*');
+    await g4RowsWhere(page, id, (r) => r.length === D_ORDER_CHANNELS, 'a row per channel');
 
-    // − Nothing edited: the SQL tab shows the query the Visual tab wrote, and going back asks
-    //   nothing - there is nothing to lose.
-    await eOpenFinetune(page, 'sql');
-    await expect(sqlEditor, "the Visual tab's own query is what the SQL tab opens on")
-      .toContainText('channel', { timeout: 15_000 });
-    await page.locator('#btnQueryTab-visual').click();
-    await page.waitForTimeout(500);
-    await expect(page.locator('#dlgSqlEditsLost'), 'nothing was edited, so nothing is asked')
-      .toHaveCount(0);
-    await expect(page.locator('#btnAddAggregation'), 'and the Visual tab is what we are on')
-      .toBeVisible();
+    // − only looked at: the SQL of the clicks is there, and Visual is as it was.
+    expect(await glanceAtFinetune(page)).toContain('channel');
+    await expect(page.locator('#visualNote'), 'nothing was written, so there is nothing to say').toHaveCount(0);
 
-    // + Written by hand: the question comes, and Keep SQL leaves the query, and the tab, alone.
-    await runSqlQuery(page, 'SELECT order_id FROM dash_demo.orders LIMIT 3');
-    await expect(dRowCount(page), 'the hand-written query answers')
-      .toContainText('3 rows returned', { timeout: 30_000 });
-    await page.locator('#btnQueryTab-visual').click();
-    await expect(page.locator('#dlgSqlEditsLost'), 'this time the Canvas asks').toBeVisible();
-    await expect(page.locator('#txtSqlEditsLost'), 'and says what going back would cost')
-      .toContainText('wrote by hand');
-    await page.locator('#btnKeepSql').click();
-    await expect(page.locator('#dlgSqlEditsLost'), 'the question is answered').toHaveCount(0);
-    await expect(sqlEditor, 'the hand-written query is still here').toContainText('LIMIT 3');
-    await expect(page.locator('#btnRunSqlQuery'), 'on the tab it was written on').toBeVisible();
-    await expect(dRowCount(page), 'answering the widget as it did')
-      .toContainText('3 rows returned');
+    // + half a query, not run: Visual goes on showing the clicks, says that there is one, and opens it again as it was left.
+    const half = 'SELECT channel, SUM(total_am';
+    await writeSqlQuery(page, half);
+    await goToVisualTab(page);
+    await expect(page.locator('#visualNote')).toContainText('has not run yet');
+    await expect(page.locator('[id="btnRemoveGroupBy-channel"]'), 'below it are the clicks that worked').toBeVisible();
+    await g4RowsWhere(page, id, (r) => r.length === D_ORDER_CHANNELS && r.every((x) => 'count' in x), 'and the widget shows their answer');
+    await page.locator('#btnOpenDraft').click();
+    expect(await editorLines(page, 'sqlEditorInput'), 'the half is as it was left').toEqual([half]);
 
-    // + Switch: the Visual tab takes the query back, and its own query answers again.
-    await page.locator('#btnQueryTab-visual').click();
-    await page.locator('#btnSwitchToVisual').click();
-    await expect(page.locator('#btnAddAggregation'), 'the Visual tab is on screen').toBeVisible();
-    await expect(dRowCount(page), 'the visual query answers again')
-      .toContainText(`${D_ORDER_CHANNELS} rows returned`, { timeout: 30_000 });
+    // + a query that clicks cannot say, run: Visual says so, and the widget answers it.
+    const ranked = 'SELECT channel, ROW_NUMBER() OVER (ORDER BY COUNT(*) DESC) AS place FROM dash_demo.orders GROUP BY channel';
+    await runSqlQuery(page, ranked);
+    await goToVisualTab(page);
+    await expect(page.locator('#visualNote')).toContainText('more than clicks can say');
+    await g4RowsWhere(page, id, (r) => r.length === D_ORDER_CHANNELS && r.every((x) => 'place' in x), 'the places of the channels');
 
-    // − What the question warned about: the hand-written query is gone, and the SQL tab shows the
-    //   Visual tab's query again - so going back a second time asks nothing.
+    // + back to clicks: the clicks answer again, and Finetune keeps the query and brings it back in one click.
+    await page.locator('#btnBackToClicks').click();
+    await g4RowsWhere(page, id, (r) => !('place' in r[0]), 'the clicks answer');
+    await expect(page.locator('#visualNote')).toHaveCount(0);
     await page.locator('#btnQueryTab-finetune').click();
-    await expect(sqlEditor, "the Visual tab's query is back in the editor")
-      .toContainText('channel', { timeout: 15_000 });
-    const left = await sqlEditor.innerText();
-    expect(left, 'and the hand-written one went with the Switch').not.toMatch(/SELECT\s+order_id\s+FROM/i);
-    await page.locator('#btnQueryTab-visual').click();
-    await page.waitForTimeout(500);
-    await expect(page.locator('#dlgSqlEditsLost'), 'nothing is edited any more, so nothing is asked')
-      .toHaveCount(0);
+    await page.locator('#btnBringBack').click();
+    await expect.poll(async () => (await editorLines(page, 'sqlEditorInput')).join(' '), { message: 'the query is back', timeout: 15_000 })
+      .toBe(ranked);
   });
 });
 
@@ -4731,25 +4620,22 @@ test('(canvas mechanics) M61 What the author puts before and after a number, in 
     await waitForAnswer(page);
     await switchToWidget(page, 'value');
     await g4ScalarIs(page, money, pOrders.length, 'the KPI counts every order');
-    await clickDisplayTab(page);
-    await page.locator('#selectValueFormat').selectOption('number');
+    await setValueFormat(page, 'number');
     await openMoreOptions(page);
     await page.locator('#inputValuePrefix').fill('€ ');
     await expect(page.locator(`#widgetViz-${money}`), 'the Canvas puts the sign before the number')
       .toHaveText(`€ ${orders}`, { timeout: 15_000 });
     // + Compact (#27): the sign stays where it is, the number reads short.
     const short = pOrders.length.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 });
-    await page.locator('#chkValueCompact').check();
+    await setValueFormat(page, { compact: true });
     await expect(page.locator(`#widgetViz-${money}`), 'the Canvas writes it short')
       .toHaveText(`€ ${short}`, { timeout: 15_000 });
 
-    await clickDataTab(page);
     const unit = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await waitForAnswer(page);
     await switchToWidget(page, 'value');
-    await clickDisplayTab(page);
-    await page.locator('#selectValueFormat').selectOption('number');
+    await setValueFormat(page, 'number');
     await openMoreOptions(page);
     await page.locator('#inputValueSuffix').fill(' %');
     await expect(page.locator(`#widgetViz-${unit}`), 'and the unit after it')
@@ -4813,22 +4699,18 @@ test('(canvas mechanics) M62 The colours an author picks for a chart, in the Can
     const houseColours = await pChartColors(page, bars);
     expect(houseColours[0], 'the bars start in the house colours').not.toBe(warm[0]);
 
-    await clickDisplayTab(page);
-    await page.locator('#btnChartPalette-warm').click();
+    await setChart(page, { palette: 'warm' });
     await expect
       .poll(async () => (await pChartColors(page, bars))[0],
             { message: 'the bars take the colour the author picked', timeout: 20_000, intervals: [500] })
       .toBe(warm[0]);
 
-    await clickDataTab(page);
     const pie = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await addGroupBy(page, 'channel');
     await waitForAnswer(page);
     await switchToWidget(page, 'chart');
-    await setChartType(page, 'pie');
-    await clickDisplayTab(page);
-    await page.locator('#btnChartPalette-warm').click();
+    await setChart(page, { type: 'pie', palette: 'warm' });
     const wantSlices = Array.from({ length: D_ORDER_CHANNELS }, (_, i) => warm[i % warm.length]);
     await expect
       .poll(async () => await pChartColors(page, pie),
@@ -4855,33 +4737,45 @@ test('(canvas mechanics) M62 The colours an author picks for a chart, in the Can
 test('(canvas mechanics) M63 A widget whose query fails says so, and a wait for its data stops on the error', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M63 Widget errors', async (canvasId) => {
-    await addTableToCanvas(page, 'dash_demo.orders');
-    const id = await getLastWidgetId(page);
-    const works = "SELECT 'web' AS channel, 'Web' AS label, 3 AS orders, 5 AS target "
-      + "UNION ALL SELECT 'store', 'Store', 4, 6";
-    const fails = 'SELECT no_such_column FROM dash_demo.orders';
+    // A query that works while the reader gives it the number of a month, and fails on a word.
+    const [month] = await addDashboardFilters(page, [{ label: 'Month', asks: 'text', startsWith: '3' }]);
+    const reader = page.locator(`#formReportParameters #${month}`);
+    const inMonth = (select: string, groupBy = '') =>
+      `SELECT ${select}\nFROM dash_demo.orders\nWHERE month(order_ts) = CAST(\${${month}} AS INTEGER)${groupBy && `\nGROUP BY ${groupBy}`}`;
+    const count = inMonth('COUNT(*) AS orders'), perChannel = inMonth('channel, COUNT(*) AS orders', 'channel');
+    const questions = {
+      value: count, gauge: count, progress: count, chart: perChannel, tabulator: perChannel, detail: perChannel,
+      pivot: inMonth('channel, status, COUNT(*) AS orders', 'channel, status'), sankey: inMonth('channel, status, COUNT(*) AS orders', 'channel, status'),
+      trend: inMonth('CAST(order_ts AS DATE) AS day, COUNT(*) AS orders', 'CAST(order_ts AS DATE)'),
+      map: inMonth('country_code, COUNT(*) AS orders', 'country_code'),
+    } as const;
 
-    // Every kind of widget: drawn first from a query that works, then given one that does not.
-    for (const type of ['chart', 'value', 'tabulator', 'pivot', 'trend', 'map', 'sankey', 'gauge', 'progress', 'detail'] as const) {
-      await runSqlQuery(page, works);
+    await addWidgetFromQuery(page);
+    const id = await getLastWidgetId(page);
+    const error = page.locator(`[id="widgetError-${id}"]`);
+    // Every kind of widget: drawn first from its query, then the reader types a word where the query wants a number.
+    for (const [type, sql] of Object.entries(questions) as Array<[keyof typeof questions, string]>) {
+      await runSqlQuery(page, sql);
       await switchToWidget(page, type);
       await expect
         .poll(async () => (await dStoredWidgets(page, canvasId))[0]?.type, { message: `the widget is a ${type}`, timeout: 20_000 })
         .toBe(type);
-      await runSqlQuery(page, fails);
+      await waitForWidgetData(page, id);
+      await reader.fill('three');
+      await reader.press('Enter');
 
       // The widget shows the database's own words, under its own id.
-      await expect(page.locator(`[id="widgetError-${id}"]`), `the ${type} says its query failed`)
-        .toContainText('no_such_column', { timeout: 30_000 });
+      await expect(error, `the ${type} says its query failed`).toContainText("'three'", { timeout: 30_000 });
 
       // + And a test waiting for its data stops at once, with that message, instead of timing out.
       const waited = await waitForWidgetData(page, id, 30_000).then(() => 'drawn', (e: Error) => e.message);
-      expect(waited, `waiting on the ${type} stops on its error`).toContain('no_such_column');
-    }
+      expect(waited, `waiting on the ${type} stops on its error`).toContain("'three'");
 
-    // − A query that works again takes the error away.
-    await runSqlQuery(page, works);
-    await expect(page.locator(`[id="widgetError-${id}"]`), 'the error goes with the query').toHaveCount(0, { timeout: 30_000 });
+      // − A value that works again takes the error away.
+      await reader.fill('3');
+      await reader.press('Enter');
+      await expect(error, 'the error goes with the word').toHaveCount(0, { timeout: 30_000 });
+    }
   });
 });
 
@@ -4915,49 +4809,38 @@ test('(canvas mechanics) M64 A combo chart names its series, draws each as bars 
     await addAggregation(page, 1, 'COUNT', 'order_id');
     await waitForAnswer(page);
     await switchToWidget(page, 'chart');
-    await setChartType(page, 'combo');
-    await clickDisplayTab(page);
-    // The chart starts on the first measure; the orders count is added as the second.
-    await expect(page.locator('#selectChartYAxis-0')).toHaveValue(/total_amount/);
-    await page.locator('#btnAddChartYAxis').click();
-    await expect(page.locator('#selectChartYAxis-1')).toHaveValue(/order_id/);
     const inCanvas = page.locator(`[id="widgetViz-${combo}"]`);
 
-    // Nothing set yet: the first measure as bars, the second as a line, both on the left axis.
-    await expect(page.locator('#selectChartSeriesType-0')).toHaveValue('bar');
-    await expect(page.locator('#selectChartSeriesType-1')).toHaveValue('line');
-    await expect(page.locator('#chkChartSeriesRightAxis-1')).not.toBeChecked();
+    // Nothing set yet, and it can be read: the money as bars, and the orders, a thousandth of it, as a line on an axis of their own.
+    await openDisplayTab(page);
+    await expect(page.locator('#btnChartType-combo')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#selectChartYAxis-0')).toHaveValue('total_amount_sum');
+    await expect(page.locator('#selectChartYAxis-1')).toHaveValue('order_id_count');
+    await expect(page.locator('#chkChartSeriesRightAxis-1')).toBeChecked();
     await expect
       .poll(async () => m64Series(inCanvas), { timeout: 20_000, intervals: [500] })
-      .toMatchObject({ types: ['bar', 'line'], axes: ['y', 'y'], right: null });
+      .toEqual({ first: 'Total amount', types: ['bar', 'line'], axes: ['y', 'y1'], right: 'right' });
 
-    // + The author names the first series, draws it as a line and the second as bars, and puts the
-    //   second on the right axis: the chart draws exactly that, and the canvas keeps it.
-    await page.locator('#inputChartSeriesLabel-0').fill('Sales');
-    await page.locator('#selectChartSeriesType-0').selectOption('line');
-    await page.locator('#selectChartSeriesType-1').selectOption('bar');
-    await page.locator('#chkChartSeriesRightAxis-1').check();
+    // + The author names the first series and draws it as a line, and the second as bars: the chart draws exactly that, and the canvas
+    //   keeps it.
+    await setChart(page, { numbers: [{ field: 'total_amount_sum', name: 'Sales', drawnAs: 'line' }, { field: 'order_id_count', drawnAs: 'bar' }] });
     const set = { first: 'Sales', types: ['line', 'bar'], axes: ['y', 'y1'], right: 'right' };
     await expect
       .poll(async () => m64Series(inCanvas), { message: 'the Canvas draws the series as set', timeout: 20_000, intervals: [500] })
       .toEqual(set);
-    let stored = await eStoredWidgets(page, canvasId,
-      (w) => w[0]?.displayConfig?.dslConfig?.options?.scales?.y1?.position === 'right');
-    let datasets = stored[0].displayConfig.dslConfig.data.datasets;
-    expect(datasets[0]).toMatchObject({ label: 'Sales', type: 'line' });
-    expect(datasets[0].yAxisID).toBeUndefined();
-    expect(datasets[1]).toMatchObject({ type: 'bar', yAxisID: 'y1' });
+    const datasetsOf = (w: any[]): any[] => w[0]?.displayConfig?.dslConfig?.data?.datasets ?? [];
+    let stored = await eStoredWidgets(page, canvasId, (w) => datasetsOf(w)[0]?.type === 'line' && datasetsOf(w)[1]?.type === 'bar');
+    expect(datasetsOf(stored)).toEqual([{ field: 'total_amount_sum', label: 'Sales', type: 'line' }, { field: 'order_id_count', type: 'bar', yAxisID: 'y1' }]);
 
-    // − Back on the left axis, the right axis goes with its last series, from the chart and the canvas.
-    await page.locator('#chkChartSeriesRightAxis-1').uncheck();
+    // − On the left axis, the right one goes with its last series, from the chart and the canvas.
+    const onRight = await reach(page, '#chkChartSeriesRightAxis-1');
+    await onRight.uncheck();
     await expect
       .poll(async () => m64Series(inCanvas), { timeout: 20_000, intervals: [500] })
       .toMatchObject({ axes: ['y', 'y'], right: null });
-    stored = await eStoredWidgets(page, canvasId,
-      (w) => w[0]?.displayConfig?.dslConfig?.options?.scales?.y1 === undefined);
-    datasets = stored[0].displayConfig.dslConfig.data.datasets;
-    expect(datasets[1].yAxisID).toBeUndefined();
-    await page.locator('#chkChartSeriesRightAxis-1').check();
+    stored = await eStoredWidgets(page, canvasId, (w) => datasetsOf(w)[1]?.yAxisID === undefined);
+    expect(datasetsOf(stored)[1].yAxisID).toBeUndefined();
+    await onRight.check();
     await expect
       .poll(async () => m64Series(inCanvas), { timeout: 20_000, intervals: [500] })
       .toEqual(set);
@@ -4982,18 +4865,18 @@ async function m65Params(page: Page, canvasId: string): Promise<Record<string, a
 /** What the four filters of M65 hold once the author is done, as a shipped file would say them. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function m65Expect(params: Record<string, any>): void {
-  expect(Object.keys(params).sort()).toEqual(['active_only', 'channels', 'shipCountry', 'top_n']);
-  expect(params.shipCountry).toMatchObject({
+  expect(Object.keys(params).sort()).toEqual(['active_only', 'channel', 'shipCountry', 'top_n']);
+  expect(params.shipCountry, 'the keys sit flat on the parameter, and nothing is said that nobody chose').toEqual({
+    id: 'shipCountry',
     label: 'Shipping Country',
-    defaultValue: 'DE',
-    required: false,
+    type: 'string',
     control: 'select',
     choices: [{ value: 'DE', label: 'Germany' }, { value: 'FR', label: 'France' }],
+    defaultValue: 'DE',
   });
-  expect(params.shipCountry.uiHints, 'the keys sit flat on the parameter: no uiHints').toBeUndefined();
-  expect(params.shipCountry.constraints, 'the keys sit flat on the parameter: no constraints').toBeUndefined();
-  expect(params.channels.control).toBe('multiselect');
-  expect(params.channels.defaultValue, 'a multiselect with nothing picked starts with []').toEqual([]);
+  expect(params.channel).toMatchObject({ label: 'Channels', control: 'multiselect' });
+  expect(params.channel.choices, 'the values of the column, asked for each time').toContain('SELECT DISTINCT "channel" FROM "dash_demo"."orders"');
+  expect(params.channel.defaultValue, 'a multiselect with nothing picked starts with []').toEqual([]);
   expect(params.top_n).toMatchObject({
     type: 'integer',
     control: 'select',
@@ -5010,64 +4893,45 @@ test('(canvas mechanics) M65 The filter form names a filter, and writes its valu
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await waitForAnswer(page);
 
-    await page.locator('#btnConfigureFilters').click();
-    await page.locator('#btnAddParameter').waitFor({ state: 'visible', timeout: 5_000 });
-
-    // A select over two countries. The id follows the label until the author types one; from then on
-    // a new label leaves it be. A select's options can show a name for each value (`DE=Germany`).
-    await page.locator('#btnAddParameter').click();
-    await page.locator('#inputParamLabel-param1').fill('Ship Country');
-    await expect(page.locator('#inputParamId-ship_country'), 'the id follows the label').toHaveValue('ship_country');
-    await page.locator('#inputParamId-ship_country').fill('ship-Country!');
-    await expect(page.locator('#inputParamId-shipCountry'), 'only letters, digits and _ are kept').toHaveValue('shipCountry');
+    // A list of two countries of one's own, each with the words its reader sees (`DE=Germany`). The name in SQL comes from the label
+    // until the author types one; from then on a new label leaves it be.
+    await openFilters(page);
+    const country = await addFilter(page, { label: 'Ship Country', asks: 'list', choices: 'DE=Germany, FR=France', startsWith: 'DE' });
+    expect(country, 'the name follows the label').toBe('ship_country');
+    await page.locator('#btnMoreFilterOptions').click();
+    const name = page.locator('#inputParamId-ship_country');
+    await name.fill('ship-Country!');
+    await name.press('Enter');
+    await expect(page.locator('#inputParamId-ship_country-problem'), 'a name SQL cannot read is not taken').toContainText('Letters, digits and _');
+    await name.fill('shipCountry');
+    await name.press('Enter');
     await page.locator('#inputParamLabel-shipCountry').fill('Shipping Country');
-    await expect(page.locator('#inputParamId-shipCountry'), 'a typed id stays when the label changes').toHaveValue('shipCountry');
-    await page.locator('#selectParamWidget-shipCountry').selectOption('select');
-    await page.locator('#inputParamOptions-shipCountry').fill('DE=Germany, FR=France');
-    await page.locator('#inputParamDefault-shipCountry').fill('DE');
-    await page.locator('#inputParamRequired-shipCountry').check();
-    await page.locator('#inputParamRequired-shipCountry').uncheck();
+    await expect(page.locator('#inputParamId-shipCountry'), 'a typed name stays when the label changes').toHaveValue('shipCountry');
 
-    // A multiselect: its default is a list. One typed value becomes a list of one, the control kept
-    // across, and an emptied box is `[]`.
-    await page.locator('#btnAddParameter').click();
-    await page.locator('#inputParamLabel-param2').fill('Channels');
-    await page.locator('#inputParamDefault-channels').fill('web');
-    await page.locator('#selectParamWidget-channels').selectOption('multiselect');
-    await expect.poll(async () => (await m65Params(page, canvasId)).channels?.defaultValue,
-      { message: 'a value becomes a list of one', timeout: 20_000, intervals: [500] }).toEqual(['web']);
-    await page.locator('#inputParamDefault-channels').fill('');
+    // Several of the channels there are: it starts with a list, and with none ticked that is `[]`.
+    expect(await addFilter(page, { label: 'Channels', column: 'dash_demo.orders.channel', pick: 'several', startsWith: ['web'] })).toBe('channel');
+    await expect.poll(async () => (await m65Params(page, canvasId)).channel?.defaultValue,
+      { message: 'one of them is a list of one', timeout: 20_000, intervals: [500] }).toEqual(['web']);
+    await page.locator('[id="inputParamDefault-channel-web"]').uncheck();
 
-    // An integer picked from a list: its default and its choices' values are numbers, not text. Choices
-    // belong to a select (the published form offers them only there), so the author picks one first.
-    await page.locator('#btnAddParameter').click();
-    await page.locator('#inputParamLabel-param3').fill('Top N');
-    await page.locator('#selectParamType-top_n').selectOption('integer');
-    await page.locator('#selectParamWidget-top_n').selectOption('select');
-    await page.locator('#inputParamDefault-top_n').fill('10');
-    await page.locator('#inputParamOptions-top_n').fill('5, 10, 20');
+    // A list of numbers: what it starts with and its choices are numbers, not text.
+    await addFilter(page, { label: 'Top N', asks: 'list', choices: '5, 10, 20', startsWith: '10' });
 
-    // A boolean: `false` is a default to pick, not an empty box.
-    await page.locator('#btnAddParameter').click();
-    await page.locator('#inputParamLabel-param4').fill('Active only');
-    await page.locator('#selectParamType-active_only').selectOption('boolean');
-    await page.locator('#selectParamDefault-active_only').selectOption('false');
-
-    await page.locator('#btnDoneFilters').click();
-    await page.locator('#formReportParameters').waitFor({ state: 'visible', timeout: 10_000 });
+    // A yes or no: "no" is something to start with, not nothing.
+    await addFilter(page, { label: 'Active only', asks: 'yesno', startsWith: false });
+    await closeFilters(page);
     await expect.poll(async () => (await m65Params(page, canvasId)).active_only?.defaultValue,
       { timeout: 20_000, intervals: [500] }).toBe(false);
     m65Expect(await m65Params(page, canvasId));
 
     // The DSL view says the same, in the shipped files' words; saved back from it, nothing changes.
-    await page.locator('#btnConfigureFilters').click();
+    await openFilters(page);
     await page.locator('#btnFilterDslToggle').click();
-    const dsl = page.locator('#filterDslEditorInput');
-    await expect(dsl).toContainText('shipCountry', { timeout: 15_000 });
-    await expect(dsl).toContainText('select');
-    await expect(dsl).not.toContainText('widget');
-    await page.locator('#btnDoneFilters').click();
-    await page.locator('#formReportParameters').waitFor({ state: 'visible', timeout: 10_000 });
+    const dsl = async () => (await editorLines(page, 'filterDslEditorInput')).join('\n');
+    await expect.poll(dsl, { timeout: 15_000 }).toContain("parameter('shipCountry')");
+    expect(await dsl()).toContain("choice 'DE', 'Germany'");
+    expect(await dsl()).toContain("control 'multiselect'");
+    await closeFilters(page);
     await page.waitForTimeout(2_000);
     m65Expect(await m65Params(page, canvasId));
 
@@ -5075,10 +4939,10 @@ test('(canvas mechanics) M65 The filter form names a filter, and writes its valu
     //   and Active only unticked.
     const published = await publishDashboard(page);
     const dashboard = await openPublished(page, published.reportId);
-    const country = dashboard.locator('[id="shipCountry"]');
-    await expect(country).toBeVisible({ timeout: 60_000 });
-    await expect(country.locator('option')).toHaveText(['Germany', 'France']);
-    await expect(country).toHaveValue('DE');
+    const countries = dashboard.locator('[id="shipCountry"]');
+    await expect(countries).toBeVisible({ timeout: 60_000 });
+    await expect(countries.locator('option'), 'a filter nobody has to use offers all of them too').toHaveText(['All', 'Germany', 'France']);
+    await expect(countries).toHaveValue('DE');
     await expect(dashboard.locator('[id="top_n"]')).toHaveValue('10');
     await expect(dashboard.locator('[id="active_only"]')).not.toBeChecked();
     await page.goBack();
@@ -5097,11 +4961,11 @@ test('(canvas mechanics) M65 The filter form names a filter, and writes its valu
   }
 }
 `);
-    await page.locator('#btnConfigureFilters').click();
-    await expect(page.locator('#selectParamWidget-regions'), 'a shipped multiselect is the multiselect choice')
-      .toHaveValue('multiselect', { timeout: 10_000 });
+    await openFilters(page);
+    await expect(page.locator('#selectParamKind-regions'), 'it is a list of choices').toHaveValue('list', { timeout: 10_000 });
+    await expect(page.locator('#btnParamPick-regions-multiselect'), 'of which a reader picks several').toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#inputParamOptions-regions')).toHaveValue('North, South');
-    await page.locator('#btnDoneFilters').click();
+    await closeFilters(page);
     await expect.poll(async () => {
       const regions = (await m65Params(page, canvasId)).regions;
       return { control: regions?.control, choices: regions?.choices };
@@ -5131,6 +4995,7 @@ test('(canvas mechanics) M66 A relative date filter counts from the data\'s toda
     await g4ScalarIs(page, kpi, lastWeek, 'the last 7 days end on the data\'s today');
 
     // + a period: this month is the data's month.
+    await openDataTab(page);
     await page.locator('#selectFilterOp-0').selectOption('this_month');
     await waitForAnswer(page);
     await g4ScalarIs(page, kpi, september, 'this month is the data\'s month');
@@ -5147,7 +5012,7 @@ test('(canvas mechanics) M66 A relative date filter counts from the data\'s toda
   });
 });
 
-test('(canvas mechanics) M67 Need another table? A cube carries the joins and the business measures', async () => {
+test('(canvas mechanics) M67 Columns of several tables? A cube carries the joins and the business measures', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M67 Cube as the join layer', async () => {
     // The truths, from the frozen rows: a delivered order is late when it arrived after its promised
@@ -5159,10 +5024,10 @@ test('(canvas mechanics) M67 Need another table? A cube carries the joins and th
 
     // + a widget on one table says where another table comes from, and the line opens the picker.
     const id = await eNewVisualWidget(page, 'orders');
-    await expect(page.locator('#hintUseCube'), 'the Visual tab names the cube as the join layer').toContainText('Need another table?');
+    await expect(page.locator('#hintUseCube'), 'the Visual tab names the cube as the join layer').toContainText('Columns of several tables?');
     await page.locator('#btnHintUseCube').click();
     await page.locator('[id="itemPickCube-dd-delivery"]').click();
-    await expect(page.locator('#btnPickTableOrCube'), 'the widget now reads the cube').toContainText('(cube)');
+    await expect(page.locator('#btnPickTableOrCube'), 'the widget now reads the cube').toContainText('Demo Delivery');
     // − on a cube the line is gone: the cube is already the answer.
     await expect(page.locator('#hintUseCube')).toHaveCount(0);
 
@@ -5208,14 +5073,9 @@ test('(canvas mechanics) M68 Count where and Sum where sit beside the plain aggr
     const id = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', '*');
     await addAggregation(page, 1, 'COUNT', '*');
-    await page.locator('#btnAggWhere-1').click();
-    await page.locator('#selectAggWhereCol-1').selectOption('status');
-    await page.locator('#selectAggWhereOp-1').selectOption('equals');
-    await page.locator('#inputAggWhereValue-1').fill('returned');
+    await aggregateOnlyWhere(page, 1, 'status', 'equals', 'returned');
     await addAggregation(page, 2, 'SUM', 'total_amount');
-    await page.locator('#btnAggWhere-2').click();
-    await page.locator('#selectAggWhereCol-2').selectOption('status');
-    await page.locator('#inputAggWhereValue-2').fill('completed');
+    await aggregateOnlyWhere(page, 2, 'status', 'equals', 'completed');
     await addGroupBy(page, 'channel');
     await waitForAnswer(page);
     await switchToWidget(page, 'tabulator');
@@ -5236,6 +5096,7 @@ test('(canvas mechanics) M68 Count where and Sum where sit beside the plain aggr
     }
 
     // − the condition is the aggregate's own: without it the sum takes every order again.
+    await openDataTab(page);
     await page.locator('#btnRemoveAggWhere-2').click();
     await waitForAnswer(page);
     await g4RowsWhere(page, id,
@@ -5254,9 +5115,7 @@ test('(canvas mechanics) M69 A formula column: a condition, days between two dat
 
     // − a formula that does not read says why, in words, and is not in the query.
     const id = await eNewVisualWidget(page, 'orders');
-    await page.locator('#btnAddFormula').click();
-    await page.locator('#inputComputedName-0').fill('returned_money');
-    await page.locator('#inputComputedFormula-0').fill('IF(status = 1, total_amount, 0)');
+    await addFormula(page, 0, 'returned_money', 'IF(status = 1, total_amount, 0)');
     await expect(page.locator('#computedFormulaError-0'), 'a text compared with a number is refused')
       .toContainText('a text cannot be compared with a number');
 
@@ -5264,9 +5123,7 @@ test('(canvas mechanics) M69 A formula column: a condition, days between two dat
     //   order arrived after its promised date (DAYS between a date and a timestamp).
     await page.locator('#inputComputedFormula-0').fill("IF(status = 'returned', total_amount, 0)");
     await expect(page.locator('#computedFormulaError-0'), 'the corrected formula reads').toHaveCount(0);
-    await page.locator('#btnAddFormula').click();
-    await page.locator('#inputComputedName-1').fill('days_late');
-    await page.locator('#inputComputedFormula-1').fill('DAYS(promised_date, delivered_ts)');
+    await addFormula(page, 1, 'days_late', 'DAYS(promised_date, delivered_ts)');
     await expect(page.locator('#computedFormulaError-1')).toHaveCount(0);
     await addAggregation(page, 0, 'SUM', 'returned_money');
     await addAggregation(page, 1, 'MAX', 'days_late');
@@ -5289,9 +5146,7 @@ test('(canvas mechanics) M69 A formula column: a condition, days between two dat
 
     // + a text formula is a column to group by: one row per channel and device, joined.
     const route = await eNewVisualWidget(page, 'orders');
-    await page.locator('#btnAddFormula').click();
-    await page.locator('#inputComputedName-0').fill('route');
-    await page.locator('#inputComputedFormula-0').fill("CONCAT(channel, ' / ', device)");
+    await addFormula(page, 0, 'route', "CONCAT(channel, ' / ', device)");
     await addAggregation(page, 0, 'COUNT', '*');
     await addGroupBy(page, 'route');
     await waitForAnswer(page);
@@ -5391,20 +5246,12 @@ test('(canvas mechanics) M71 A pivot drawn as a heatmap, its totals switched off
     await withFreshCanvas(page, 'E2E mech M71 Pivot heatmap and totals', async (canvasId) => {
       const rowsN = g5Statuses.length;
       const colsN = g5Channels.length;
-      await addTableToCanvas(page, 'dash_demo.orders');
+      await addWidgetFromQuery(page);
       await runSqlQuery(page, 'SELECT status, channel, total_amount FROM dash_demo.orders');
       await switchToWidget(page, 'pivot');
       const id = await getLastWidgetId(page);
       const pivot = cViz(page, id);
-      await page.locator('#btnDisplayTab').click();
-      await page.locator('#configPanel-pivot').waitFor({ state: 'visible', timeout: 10_000 });
-      const assigned = page.locator('[id^="btnRemovePivotField-"]');
-      for (let left = await assigned.count(); left > 0; left = await assigned.count()) {
-        await assigned.first().click();
-        await expect(assigned).toHaveCount(left - 1);
-      }
-      await addPivotField(page, 'status', 'rows');
-      await addPivotField(page, 'channel', 'cols');
+      await setPivot(page, { rows: ['status'], cols: ['channel'], values: [] });
       // − without a number in Values the orders are counted, and there is nothing to choose about that.
       await expect(page.locator('#selectPivotAggregation')).toHaveCount(0);
       await cWaitPivot(pivot, (x) => cSame(x.rowKeys, g5Statuses) && cSame(x.colKeys, g5Channels), 'orders per status and channel');
@@ -5457,15 +5304,15 @@ test('(canvas mechanics) M72 A filter compares two columns, and two filter rows 
     // + delivered_ts after promised_date: the value of the filter is another column, compared as whole days.
     const id = await eNewVisualWidget(page, 'orders');
     await addVisualFilter(page, 0, 'delivered_ts', 'greater_than');
-    await page.locator('#btnFilterValueColumn-0').click();
-    await page.locator('#selectFilterValueColumn-0').selectOption('promised_date');
+    await page.locator('#inputFilterValue-0-with').selectOption('column:promised_date');
+    await expect(page.locator('#inputFilterValue-0-against')).toHaveText('promised_date');
     await addAggregation(page, 0, 'COUNT', '*');
     await waitForAnswer(page);
     await g4ScalarIs(page, id, late, 'the orders delivered after their promised day');
 
-    // − back to a value: the column picker goes and the value box is back.
-    await page.locator('#btnFilterValueColumn-0').click();
-    await expect(page.locator('#selectFilterValueColumn-0')).toHaveCount(0);
+    // − back to a value: the column goes and the value box is back.
+    await page.locator('#inputFilterValue-0-free').click();
+    await expect(page.locator('#inputFilterValue-0-against')).toHaveCount(0);
     await expect(page.locator('#inputFilterValue-0')).toBeVisible();
     await page.locator('#btnRemoveFilter-0').click();
 
@@ -5485,9 +5332,9 @@ test('(canvas mechanics) M72 A filter compares two columns, and two filter rows 
       orders.filter((o) => (o.status === s1 || o.status === s2) && o.channel === 'web').length,
       `the ${s1} or ${s2} orders of the web channel`);
 
-    // − matching any filter joins every row with OR already: no join to choose.
-    await page.locator('#selectFilterMatch').selectOption('any');
-    await expect(page.locator('#btnFilterJoin-1')).toHaveCount(0);
+    // + every "and" clicked to "or": any one of the three is enough.
+    await matchAnyFilter(page);
+    await expect(page.locator('#btnFilterJoin-2')).toHaveText('or');
     await waitForAnswer(page);
     await g4ScalarIs(page, id,
       orders.filter((o) => o.status === s1 || o.status === s2 || o.channel === 'web').length,
@@ -5508,7 +5355,7 @@ test('(canvas mechanics) M73 Quick calcs: the change from the month before, and 
     await addAggregation(page, 0, 'SUM', 'total_amount');
     await addGroupBy(page, 'order_ts');
     await setTimeBucket(page, 'order_ts', 'month');
-    await page.locator('#selectQuickCalc-0').selectOption('change');
+    await showAggregationAs(page, 0, 'change');
     await waitForAnswer(page);
     await switchToWidget(page, 'tabulator');
     const rows = await g4RowsWhere(page, id,
@@ -5526,8 +5373,8 @@ test('(canvas mechanics) M73 Quick calcs: the change from the month before, and 
     const rid = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', '*');
     await addGroupBy(page, 'channel');
-    await expect(page.locator('#selectQuickCalc-0 option[value="change"]'), 'a change needs a time bucket').toHaveCount(0);
-    await page.locator('#selectQuickCalc-0').selectOption('rank');
+    await showAggregationAs(page, 0, 'rank');
+    await expect(page.locator('#selectShowAs-0 option[value="change"]'), 'a change needs dates to go along').toHaveCount(0);
     await waitForAnswer(page);
     await switchToWidget(page, 'tabulator');
     const ranked = await g4RowsWhere(page, rid,
@@ -5551,37 +5398,20 @@ test('(canvas mechanics) M74 A limit bound to a dashboard filter, a filter row s
     };
     const shownCounts = (rows: Record<string, unknown>[]) => rows.map((r) => Number(r.count)).sort((a, b) => b - a);
 
-    await addFilterBarParam(page, `reportParameters {
-  parameter('includeReturns') {
-    type 'boolean'
-    label 'Include returns'
-    defaultValue false
-    required false
-    control 'checkbox'
-  }
-  parameter('topN') {
-    type 'integer'
-    label 'How many'
-    defaultValue 2
-    required true
-    control 'select'
-    choices {
-      choice 2
-      choice 3
-    }
-  }
-}
-`);
+    const [includeReturns, howMany] = await addDashboardFilters(page, [
+      { label: 'Include returns', asks: 'yesno' },
+      { label: 'How many', asks: 'list', choices: '2, 3', startsWith: '2', required: true },
+    ]);
 
     // + returned orders left out unless the checkbox is ticked; as many channels as the filter asks for.
     const id = await eNewVisualWidget(page, 'orders');
     await addVisualFilter(page, 0, 'status', 'not_equals', 'returned');
-    await page.locator('#selectFilterSwitch-0').selectOption('includeReturns:off');
+    await page.locator('#selectFilterSwitch-0').selectOption(`off:${includeReturns}`);
     await addAggregation(page, 0, 'COUNT', '*');
     await addGroupBy(page, 'channel');
     await addVisualSort(page, 0, 'count', 'DESC');
-    await page.locator('#selectBindLimit').selectOption('topN');
-    await expect(page.locator('#chipLimitParam'), 'the limit is bound to ${topN}').toBeVisible();
+    await setVisualLimit(page, `\${${howMany}}`);
+    await expect(page.locator('#inputLimit-against'), 'as many as the filter says').toHaveText('How many');
     await expect(page.locator('#inputLimit'), 'no typed limit while bound').toHaveCount(0);
     await waitForAnswer(page);
     await switchToWidget(page, 'tabulator');
@@ -5590,19 +5420,20 @@ test('(canvas mechanics) M74 A limit bound to a dashboard filter, a filter row s
     expect(shownCounts(rows), 'the two busiest channels, returns left out').toEqual(topCounts(kept, 2));
 
     // + three channels once the filter says 3.
-    await page.locator('#formReportParameters #topN').selectOption('3');
+    await page.locator(`#formReportParameters #${howMany}`).selectOption('3');
     rows = await g4RowsWhere(page, id, (r) => r.length === 3, 'three channels');
     expect(shownCounts(rows), 'the three busiest channels, returns left out').toEqual(topCounts(kept, 3));
 
     // + ticking the checkbox switches the filter row off: returns are counted.
-    await page.locator('#formReportParameters #includeReturns').check();
+    await page.locator(`#formReportParameters #${includeReturns}`).check();
     rows = await g4RowsWhere(page, id,
       (r) => r.length === 3 && shownCounts(r).join() === topCounts(orders, 3).join(), 'returns counted');
     expect(shownCounts(rows), 'the three busiest channels, returns counted').toEqual(topCounts(orders, 3));
 
-    // − the chip's x unbinds the limit: a typed limit is asked for again.
-    await page.locator('#btnUnbindLimit').click();
-    await expect(page.locator('#chipLimitParam'), 'the chip is gone').toHaveCount(0);
+    // − taken back: a number of one's own is asked for again.
+    await openDataTab(page);
+    await page.locator('#inputLimit-free').click();
+    await expect(page.locator('#inputLimit-against'), 'the filter is out of it').toHaveCount(0);
     await expect(page.locator('#inputLimit'), 'a typed limit again').toBeVisible();
   });
 });
@@ -5637,11 +5468,7 @@ test('(canvas mechanics) M75 Chart axis min and max', async () => {
       await addGroupBy(page, 'channel');
       await waitForAnswer(page);
       await switchToWidget(page, 'chart');
-      await setChartType(page, 'bar');
-      await page.locator('#btnDisplayTab').click();
-      await openMoreOptions(page);
-      await page.locator('#inputChartAxisMin').fill(String(min));
-      await page.locator('#inputChartAxisMax').fill(String(max));
+      await setChart(page, { type: 'bar', axisMin: min, axisMax: max });
       await expect.poll(async () => m75Bounds(cViz(page, id), 'y'), { timeout: 15_000 }).toEqual({ min, max });
       let stored = await eStoredWidgets(page, canvasId,
         (w) => w[0]?.displayConfig?.dslConfig?.options?.scales?.y?.max === max);
@@ -5655,7 +5482,6 @@ test('(canvas mechanics) M75 Chart axis min and max', async () => {
       expect(stored[0].displayConfig.dslConfig.options.scales.y, 'nothing left on y').toBeUndefined();
 
       // − a min above the max is pointed out; emptied boxes give the axis back to the chart.
-      await page.locator('#btnDisplayTab').click();
       await openMoreOptions(page);
       await page.locator('#inputChartAxisMin').fill(String(max + 1));
       await expect(page.locator('#inputChartAxisMin-problem')).toContainText('Must be less than');
@@ -5668,15 +5494,11 @@ test('(canvas mechanics) M75 Chart axis min and max', async () => {
 
       // − a pie has no value axis to bound.
       await setChartType(page, 'pie');
-      await page.locator('#btnDisplayTab').click();
+      await openMoreOptions(page);
       await expect(page.locator('#inputChartAxisMin')).toHaveCount(0);
 
       // + a bar chart again, bounded, draws the same once published.
-      await setChartType(page, 'bar');
-      await page.locator('#btnDisplayTab').click();
-      await openMoreOptions(page);
-      await page.locator('#inputChartAxisMin').fill(String(min));
-      await page.locator('#inputChartAxisMax').fill(String(max));
+      await setChart(page, { type: 'bar', axisMin: min, axisMax: max });
       await expect.poll(async () => m75Bounds(cViz(page, id), 'y'), { timeout: 15_000 }).toEqual({ min, max });
       await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.options?.scales?.y?.max === max);
       let ids: Record<string, string[]> = {};
@@ -5707,56 +5529,43 @@ test('(canvas mechanics) M76 A date range: one control, two dates, presets from 
       // The demo data's today is 2026-09-30 (`dash_demo.as_of`): the presets count from it, as M66's
       // relative dates do. Both days of a range are included.
       const day = (r: Record<string, string>): string => r.order_ts.slice(0, 10);
-      const between = (from: string, to: string) => pCount((r) => day(r) >= from && day(r) <= to);
+      const between = (first: string, last: string) => pCount((r) => day(r) >= first && day(r) <= last);
       expect(between('2026-09-24', '2026-09-30'), 'the seeded data has orders in its own last week').toBeGreaterThan(0);
 
-      // + `dateFrom` asks for a range: it and `dateTo` are drawn as one control with presets.
-      await addFilterBarParam(page, `reportParameters {
-  parameter('dateFrom') {
-    type 'date'
-    label 'Period'
-    defaultValue '2026-01-02'
-    required false
-    control 'dateRange'
-  }
-  parameter('dateTo') {
-    type 'date'
-    label 'To'
-    defaultValue '2026-09-30'
-    required false
-  }
-}
-`);
+      // + a period asked for: its two days are drawn as one control with presets.
+      const [from] = await addDashboardFilters(page, [{ label: 'Period', column: 'dash_demo.orders.order_ts', startsWith: ['2026-01-02', '2026-09-30'] }]);
+      const to = from.replace('_from', '_to');
       const bar = page.locator('#formReportParameters');
-      await expect(bar.locator('#dateFrom_range'), 'one range control').toBeVisible();
-      await expect(bar.locator('#dateFrom_range #dateTo'), 'the last day is inside the range').toBeVisible();
-      await expect(bar.locator('label[for="dateTo"]'), 'and not drawn again on its own').toHaveCount(0);
-      await expect(bar.locator('#dateFrom_preset'), 'the defaults are days of the author\'s own').toHaveValue('');
+      await expect(bar.locator(`#${from}_range`), 'one range control').toBeVisible();
+      await expect(bar.locator(`#${from}_range #${to}`), 'the last day is inside the range').toBeVisible();
+      await expect(bar.locator(`label[for="${to}"]`), 'and not drawn again on its own').toHaveCount(0);
+      await expect(bar.locator(`#${from}_preset`), 'the defaults are days of the author\'s own').toHaveValue('');
 
-      // + a count of orders between the two dates, both ends bound.
+      // + a count of orders in the period: one pick fills both ends.
       const kpi = await eNewVisualWidget(page, 'orders');
       await addVisualFilter(page, 0, 'order_ts', 'between');
-      await bindVisualFilterToParam(page, 0, 'dateFrom');
-      await bindVisualFilterToParam(page, 0, 'dateTo', 'valueTo');
+      await bindVisualFilterToParam(page, 0, from);
+      await expect(page.locator('#inputFilterValue-0-against')).toHaveText('Period');
+      await expect(page.locator('#inputFilterValueTo-0-against'), 'its last day came along').toHaveText('Period (to)');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await waitForAnswer(page);
       await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, between('2026-01-02', '2026-09-30'), 'the defaults: 2 January to the data\'s today');
 
       // + a preset fills both days at once, from the data's today.
-      await bar.locator('#dateFrom_preset').selectOption('last_7_days');
-      await expect(bar.locator('#dateFrom')).toHaveValue('2026-09-24');
-      await expect(bar.locator('#dateTo')).toHaveValue('2026-09-30');
+      await bar.locator(`#${from}_preset`).selectOption('last_7_days');
+      await expect(bar.locator(`#${from}`)).toHaveValue('2026-09-24');
+      await expect(bar.locator(`#${to}`)).toHaveValue('2026-09-30');
       await g4ScalarIs(page, kpi, between('2026-09-24', '2026-09-30'), 'the last 7 days end on the data\'s today');
-      await bar.locator('#dateFrom_preset').selectOption('last_year');
-      await expect(bar.locator('#dateFrom')).toHaveValue('2025-01-01');
-      await expect(bar.locator('#dateTo')).toHaveValue('2025-12-31');
+      await bar.locator(`#${from}_preset`).selectOption('last_year');
+      await expect(bar.locator(`#${from}`)).toHaveValue('2025-01-01');
+      await expect(bar.locator(`#${to}`)).toHaveValue('2025-12-31');
       await g4ScalarIs(page, kpi, between('2025-01-01', '2025-12-31'), 'last year is the year before the data\'s');
 
       // − a day typed by hand is the reader's own: the preset says Custom, the count follows the days.
-      await bar.locator('#dateFrom_preset').selectOption('year_to_date');
-      await bar.locator('#dateFrom').fill('2026-09-02');
-      await expect(bar.locator('#dateFrom_preset')).toHaveValue('');
+      await bar.locator(`#${from}_preset`).selectOption('year_to_date');
+      await bar.locator(`#${from}`).fill('2026-09-02');
+      await expect(bar.locator(`#${from}_preset`)).toHaveValue('');
       await g4ScalarIs(page, kpi, between('2026-09-02', '2026-09-30'), 'a typed first day');
 
       // + published: the page's own range, counted from the same today.
@@ -5769,11 +5578,11 @@ test('(canvas mechanics) M76 A date range: one control, two dates, presets from 
       reportId = published.reportId;
       await openPublished(page, reportId);
       const pubBar = page.locator('#parameterBarContainer');
-      await expect(pubBar.locator('#dateFrom_range'), 'published, the same range control').toBeVisible({ timeout: 30_000 });
+      await expect(pubBar.locator(`#${from}_range`), 'published, the same range control').toBeVisible({ timeout: 30_000 });
       await pPublishedNumberIs(page, ids.value[0], between('2026-01-02', '2026-09-30'), 'published, the defaults');
-      await pubBar.locator('#dateFrom_preset').selectOption('quarter_to_date');
-      await expect(pubBar.locator('#dateFrom')).toHaveValue('2026-07-01');
-      await expect(pubBar.locator('#dateTo')).toHaveValue('2026-09-30');
+      await pubBar.locator(`#${from}_preset`).selectOption('quarter_to_date');
+      await expect(pubBar.locator(`#${from}`)).toHaveValue('2026-07-01');
+      await expect(pubBar.locator(`#${to}`)).toHaveValue('2026-09-30');
       await reloadDashboard(pubBar);
       await pPublishedNumberIs(page, ids.value[0], between('2026-07-01', '2026-09-30'),
         'published, the quarter to the data\'s today');
@@ -5801,33 +5610,19 @@ test('(canvas mechanics) M77 Cascading filters: a city list that follows the cou
       expect(citiesOf('FR').length, 'and French ones').toBeGreaterThan(1);
 
       // + the city list's SELECT names ${country}: it offers the default country's cities.
-      await addFilterBarParam(page, `reportParameters {
-  parameter('country') {
-    type 'string'
-    label 'Country'
-    defaultValue 'DE'
-    required false
-    control 'select'
-    choices 'SELECT DISTINCT country_code AS value, country AS label FROM dash_demo.geo_cities ORDER BY label'
-  }
-  parameter('city') {
-    type 'string'
-    label 'City'
-    defaultValue 'Berlin'
-    required false
-    control 'select'
-    choices 'SELECT city FROM dash_demo.geo_cities WHERE country_code = \${country} ORDER BY city'
-  }
-}
-`);
+      await addDashboardFilters(page, [
+        { label: 'Country', column: 'dash_demo.geo_cities.country_code', startsWith: 'DE' },
+        { label: 'City', asks: 'list', choices: 'SELECT city FROM dash_demo.geo_cities WHERE country_code = ${country} ORDER BY city', startsWith: 'Berlin' },
+      ]);
       const bar = page.locator('#formReportParameters');
       await expect.poll(async () => m77Offered(bar, 'city'), { timeout: 20_000 }).toEqual(citiesOf('DE'));
       await expect(bar.locator('#city_dependsOn'), 'the form says what the list follows').toContainText('Country');
 
       // + the filter dialog names the filter the SELECT reads.
-      await page.locator('#btnConfigureFilters').click();
-      await expect(page.locator('[id="paramOptionsUses-city"]')).toContainText('country');
-      await page.locator('#btnCloseFilterConfig').click();
+      await openFilters(page);
+      await page.locator('#btnOpenFilter-city').click();
+      await expect(page.locator('#paramOptionsUses-city')).toContainText('Asked again when Country changes');
+      await closeFilters(page);
 
       // + a count of the cities the city filter keeps: one, Berlin.
       const kpi = await eNewVisualWidget(page, 'geo_cities');
@@ -5877,17 +5672,7 @@ test('(canvas mechanics) M78 A long select can be searched; Apply and Reset on t
       expect(cities.length, 'a list long enough to search').toBeGreaterThan(10);
       const matching = (text: string) => cities.filter((c) => c.toLowerCase().includes(text)).sort();
 
-      await addFilterBarParam(page, `reportParameters {
-  parameter('city') {
-    type 'string'
-    label 'City'
-    defaultValue ''
-    required false
-    control 'select'
-    choices 'SELECT city FROM dash_demo.geo_cities ORDER BY city'
-  }
-}
-`);
+      await addDashboardFilters(page, [{ label: 'City', column: 'dash_demo.geo_cities.city' }]);
       // + a long single select gets a search box; what is typed narrows the list.
       const bar = page.locator('#formReportParameters');
       await expect(bar.locator('#city_search')).toBeVisible();
@@ -6041,17 +5826,18 @@ test('(canvas mechanics) M80 On a phone the published dashboard is one column', 
       const channels = new Set(frozenRows('orders').map((o) => o.channel));
 
       // A chart and a table of orders per channel, side by side.
-      await eNewVisualWidget(page, 'orders');
+      const chart = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
       await waitForAnswer(page);
       await switchToWidget(page, 'chart');
-      await eNewVisualWidget(page, 'orders');
+      await placeWidget(page, { x: 0, y: 0, w: 6, h: 4 }, chart);
+      const orders = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
       await waitForAnswer(page);
       await switchToWidget(page, 'tabulator');
-      await layoutWidgetsByDrag(page, [{ x: 0, y: 0, w: 6, h: 4 }, { x: 6, y: 0, w: 6, h: 4 }]);
+      await placeWidget(page, { x: 6, y: 0, w: 6, h: 4 }, orders);
       const published = await publishDashboard(page);
       reportId = published.reportId;
       let tables: string[] = [];
@@ -6133,7 +5919,7 @@ test('(canvas mechanics) M81 A click on a bar or a table row opens the rows behi
       // + Canvas: the bar DE opens the German rows, under the widget's own filter.
       await pClickBar(page.locator(`[id="widgetViz-${chartW}"]`), 'DE');
       await expect(page.locator('#widgetDrillModal'), 'the rows open').toBeVisible({ timeout: 30_000 });
-      await expect(page.locator('#widgetDrillTitle'), 'and say which group').toContainText('country_code DE');
+      await expect(page.locator('#widgetDrillTitle'), 'and say which group').toHaveText('Rows: Country code DE');
       await rowsAre('DE', 'canvas, a bar');
       await page.locator('#btnWidgetDrillClose').click();
       await expect(page.locator('#widgetDrillModal')).toHaveCount(0);
@@ -6175,17 +5961,11 @@ test('(canvas mechanics) M82 Dashboard settings: refresh every N minutes; a page
     await withFreshCanvas(page, 'E2E mech M82 Auto refresh and print', async (canvasId) => {
       const channels = new Set(frozenRows('orders').map((o) => o.channel));
 
-      // A filter bar, and a table of orders per channel.
-      await addFilterBarParam(page, `reportParameters {
-  parameter('minTotal') {
-    type 'integer'
-    label 'Minimum total'
-    defaultValue 0
-    required false
-  }
-}
-`);
+      // A filter, and a table of the orders per channel it narrows.
+      const [least] = await addDashboardFilters(page, [{ label: 'Minimum total', asks: 'number', startsWith: 0 }]);
       await eNewVisualWidget(page, 'orders');
+      await addVisualFilter(page, 0, 'total_amount', 'greater_or_equal');
+      await bindVisualFilterToParam(page, 0, least);
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
       await waitForAnswer(page);
@@ -6232,7 +6012,7 @@ test('(canvas mechanics) M82 Dashboard settings: refresh every N minutes; a page
       await page.emulateMedia({ media: 'print' });
       try {
         await expect(page.locator('#btnReloadDashboard')).toBeHidden();
-        await expect(page.locator('#minTotal')).toBeVisible();
+        await expect(page.locator(`#${least}`)).toBeVisible();
         await expect(page.locator(`[id="widgetMenu-${table}"]`)).toBeHidden();
         const looks = await page.evaluate(() => {
           const root = document.querySelector('.rb-dashboard-root') as HTMLElement;
@@ -6258,17 +6038,11 @@ test('(canvas mechanics) M83 A click still filters after Apply and after a tile\
     await withFreshCanvas(page, 'E2E mech M83 Clicks after Apply', async (canvasId) => {
       const web = (r: Record<string, string>) => r.channel === 'web';
 
-      // A filter bar, a KPI of the orders, and a bar chart whose clicks filter the dashboard.
-      await addFilterBarParam(page, `reportParameters {
-  parameter('minTotal') {
-    type 'integer'
-    label 'Minimum total'
-    defaultValue 0
-    required false
-  }
-}
-`);
+      // A filter, a KPI of the orders it narrows, and a bar chart whose clicks filter the dashboard.
+      const [least] = await addDashboardFilters(page, [{ label: 'Minimum total', asks: 'number', startsWith: 0 }]);
       await eNewVisualWidget(page, 'orders');
+      await addVisualFilter(page, 0, 'total_amount', 'greater_or_equal');
+      await bindVisualFilterToParam(page, 0, least);
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await waitForAnswer(page);
       await switchToWidget(page, 'value');
@@ -6336,10 +6110,9 @@ test('(canvas mechanics) M84 A title and a subtitle over a widget, in the Canvas
       await switchToWidget(page, 'chart');
       await setChartType(page, 'bar');
 
-      // + the two boxes at the top of the Display tab; what is typed is over the widget at once.
-      await page.locator('#btnDisplayTab').click();
-      await page.locator('#inputWidgetTitle').fill('Orders by channel');
-      await page.locator('#inputWidgetSubtitle').fill('Every order, <b>as placed</b>');
+      // + the title stands at the top of the Display tab, the subtitle under More options; what is typed is over the widget at once.
+      await setWidgetTitle(page, 'Orders by channel');
+      await setWidgetSubtitle(page, 'Every order, <b>as placed</b>');
       await expect(page.locator(`[id="widgetTitle-${chart}"]`)).toHaveText('Orders by channel');
       await expect(page.locator(`[id="widgetSubtitle-${chart}"]`), 'shown as typed, never as markup')
         .toHaveText('Every order, <b>as placed</b>');
@@ -6401,8 +6174,7 @@ test('(canvas mechanics) M85 Data labels on the bars, in the Canvas and publishe
         .toEqual([]);
 
       // + on: one label per bar, its count.
-      await page.locator('#btnDisplayTab').click();
-      await page.locator('#btnChartLabels-on').click();
+      await setChart(page, { written: 'number' });
       await expect.poll(async () => (await cValueLabels(cViz(page, chart)))?.slice().sort(),
         { message: 'the Canvas writes each count on its bar', timeout: 30_000, intervals: [1_000] }).toEqual(expected);
 
@@ -6410,10 +6182,7 @@ test('(canvas mechanics) M85 Data labels on the bars, in the Canvas and publishe
       let charts: string[] = [];
       await expect.poll(async () => (charts = (await getCanvasComponentIds(page, canvasId)).chart ?? []).length,
         { message: 'the saved canvas names the chart', timeout: 30_000, intervals: [1_000] }).toBe(1);
-      await expect.poll(async () => {
-        const response = await page.request.get(`http://localhost:9090/api/canvases/${canvasId}`);
-        return ((await response.json()) as { state: string }).state.includes('rbValueLabels');
-      }, { message: 'the canvas keeps the setting', timeout: 30_000, intervals: [1_000] }).toBe(true);
+      await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.valueLabels === true);
       const published = await publishDashboard(page);
       reportId = published.reportId;
       await openPublished(page, reportId);
@@ -6446,33 +6215,32 @@ test('(canvas mechanics) M86 Stacked areas, and bars stacked to 100%, in the Can
   let reportId: string | undefined;
   try {
     await withFreshCanvas(page, 'E2E mech M86 Stacking', async (canvasId) => {
-      // The orders per channel, split by status.
+      // The orders per quarter, split by channel.
+      const quarters = new Set(frozenRows('orders').map((o) => `${o.order_ts.slice(0, 4)}-${Math.ceil(Number(o.order_ts.slice(5, 7)) / 3)}`)).size;
       const chart = await eNewVisualWidget(page, 'orders');
-      await addGroupBy(page, 'channel');
-      await addGroupBy(page, 'status');
       await addAggregation(page, 0, 'COUNT', 'order_id');
+      await addGroupBy(page, 'order_ts');
+      await setTimeBucket(page, 'order_ts', 'quarter');
+      await addGroupBy(page, 'channel');
       await waitForAnswer(page);
       await switchToWidget(page, 'chart');
 
-      // + an area chart stacks, as it always did, and can now be told not to.
+      // + an area chart stacks by itself, and can be told not to.
       await setChartType(page, 'area');
-      await page.locator('#btnDisplayTab').click();
       await expect.poll(async () => (await cStacks(cViz(page, chart)))?.stacked,
         { message: 'an area chart stacks by itself', timeout: 30_000, intervals: [1_000] }).toBe(true);
-      await page.locator('#btnChartStacked-off').click();
+      await setChart(page, { stacked: 'off' });
       await expect.poll(async () => (await cStacks(cViz(page, chart)))?.stacked,
         { message: 'off: the areas overlap', timeout: 30_000, intervals: [1_000] }).toBe(false);
-      await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.options?.scales?.y?.stacked === false);
+      await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.stacked === false);
 
-      // + the bars stacked to 100%: every channel's stack makes 100.
-      await setChartType(page, 'bar');
-      await page.locator('#btnDisplayTab').click();
-      await page.locator('#btnChartStacked-percent').click();
+      // + the bars stacked to 100%: every quarter's stack makes 100.
+      await setChart(page, { type: 'bar', stacked: 'percent' });
       const every100 = (s: { stacked: unknown; max: unknown; totals: number[] } | null) =>
-        !!s && s.stacked === true && s.max === 100 && s.totals.length === pChannels.length && s.totals.every((t) => t === 100);
+        !!s && s.stacked === true && s.max === 100 && s.totals.length === quarters && s.totals.every((t) => t === 100);
       await expect.poll(async () => every100(await cStacks(cViz(page, chart))),
-        { message: 'each channel is 100%', timeout: 30_000, intervals: [1_000] }).toBe(true);
-      await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.options?.rbStack100 === true);
+        { message: 'each quarter is 100%', timeout: 30_000, intervals: [1_000] }).toBe(true);
+      await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.stacked === 'percent');
 
       // + the published chart draws the same shares.
       let charts: string[] = [];
@@ -6482,7 +6250,7 @@ test('(canvas mechanics) M86 Stacked areas, and bars stacked to 100%, in the Can
       reportId = published.reportId;
       await openPublished(page, reportId);
       await expect.poll(async () => every100(await cStacks(page.locator(`[id="widgetChart-${charts[0]}"]`))),
-        { message: 'published, each channel is 100% too', timeout: 60_000, intervals: [1_000] }).toBe(true);
+        { message: 'published, each quarter is 100% too', timeout: 60_000, intervals: [1_000] }).toBe(true);
     });
   } finally {
     if (reportId) await deleteReportAsAdmin(reportId);
@@ -6524,9 +6292,7 @@ test('(canvas mechanics) M87 A chart written in a number format, in the Canvas a
         { message: 'full numbers on the axis', timeout: 30_000 }).toBe(false);
 
       // + Short numbers: the axis and the labels read 13.2K, the way a table column and a KPI write it.
-      await page.locator('#btnDisplayTab').click();
-      await page.locator('#btnChartLabels-on').click();
-      await page.locator('#chkChartCompact').check();
+      await setChart(page, { written: 'number', compact: true });
       await expect.poll(async () => shortTicks(await cValueTicks(cViz(page, chart))),
         { message: 'the axis is written short', timeout: 30_000, intervals: [1_000] }).toBe(true);
       await expect.poll(async () => (await cValueLabels(cViz(page, chart)))?.slice().sort(),
@@ -6577,16 +6343,14 @@ test('(canvas mechanics) M88 Tables: a line of totals, search, dragged columns, 
       await switchToWidget(page, 'tabulator');
       await pWaitRows(page, table, (rows) => rows.length === pChannels.length, 'a row per channel');
       const canvasTable = page.locator(`[id="widgetViz-${table}"]`);
-      await page.locator('#btnDisplayTab').click();
 
       // + the totals row sums the counts: every order.
-      await page.locator('#chkTableTotals').check();
+      await setTabulatorOptions(page, { totals: true });
       await expect.poll(async () => tTotal(page.locator(`[id="widgetViz-${table}"]`), 'order_id_count'),
         { message: 'the Canvas totals row', timeout: 30_000, intervals: [1_000] }).toBe(String(pOrders.length));
 
       // + a search box over each column narrows the rows.
-      await openMoreOptions(page);
-      await page.locator('#chkTableSearch').check();
+      await setTabulatorOptions(page, { search: true });
       const channelFilter = canvasTable.locator('.tabulator-col[tabulator-field="channel"] .tabulator-header-filter input');
       await expect(channelFilter, 'a search box over the channels').toBeVisible({ timeout: 30_000 });
       // Tabulator searches as keys are let go: the box is typed into, not just filled.
@@ -6676,29 +6440,28 @@ test('(canvas mechanics) M89 The top N bars and one "Other", in the Canvas and p
   let reportId: string | undefined;
   try {
     await withFreshCanvas(page, 'E2E mech M89 Top N and Other', async (canvasId) => {
-      // The two biggest channels stay, in the order the query gives them; the rest are one "Other".
-      const counts = pChannels.map((c) => ({ c, n: pCount((r) => r.channel === c) }));
-      const top = new Set([...counts].sort((a, b) => b.n - a.n).slice(0, 2).map((x) => x.c));
-      const other = counts.filter((x) => !top.has(x.c)).reduce((sum, x) => sum + x.n, 0);
-      const folded = (s: { labels: string[]; values: number[] } | null) =>
-        !!s && s.labels.length === 3 && s.labels[2] === 'Other' && s.values[2] === other
-        && s.labels.slice(0, 2).every((l) => top.has(l));
+      // The two countries with the most orders stay, the largest first; the rest are one "Other".
+      const counts = new Map<string, number>();
+      for (const o of pOrders) counts.set(o.country_code, (counts.get(o.country_code) ?? 0) + 1);
+      const [first, second, ...others] = [...counts].sort(([, a], [, b]) => b - a);
+      const want = { labels: [first[0], second[0], 'Other'], values: [first[1], second[1], others.reduce((sum, [, n]) => sum + n, 0)] };
 
       const chart = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
-      await addGroupBy(page, 'channel');
+      await addGroupBy(page, 'country_code');
       await waitForAnswer(page);
       await switchToWidget(page, 'chart');
       await setChartType(page, 'bar');
-      await cWaitChart(page, chart, (s) => cSame([...new Set(s.labels)], pChannels), 'a bar per channel');
+      await cWaitChart(page, chart, (s) => cSame([...new Set(s.labels)], [...counts.keys()]), 'a bar per country');
 
-      await page.locator('#btnDisplayTab').click();
-      await page.locator('#inputChartTopN').fill('2');
-      await page.locator('#inputChartTopN').press('Enter');
-      await expect.poll(async () => folded(await cBars(cViz(page, chart))),
-        { message: 'two channels and Other', timeout: 30_000, intervals: [1_000] }).toBe(true);
+      // + two bars, and with the others together a third.
+      await setChart(page, { top: 2 });
+      await expect.poll(async () => cBars(cViz(page, chart)), { message: 'the two largest countries', timeout: 30_000, intervals: [1_000] })
+        .toEqual({ labels: want.labels.slice(0, 2), values: want.values.slice(0, 2) });
+      await setChart(page, { others: true });
+      await expect.poll(async () => cBars(cViz(page, chart)), { message: 'two countries and Other', timeout: 30_000, intervals: [1_000] }).toEqual(want);
 
-      // - "Other" is many channels at once: with clicks filtering the dashboard, a click on it selects nothing.
+      // - "Other" is many countries at once: with clicks filtering the dashboard, a click on it selects nothing.
       await setClicksFilter(page, 'chart', true);
       await pClickBar(cViz(page, chart), 'Other');
       await expect(page.locator('#selectionBar'), 'a click on Other selects nothing').toHaveCount(0);
@@ -6707,12 +6470,12 @@ test('(canvas mechanics) M89 The top N bars and one "Other", in the Canvas and p
       let charts: string[] = [];
       await expect.poll(async () => (charts = (await getCanvasComponentIds(page, canvasId)).chart ?? []).length,
         { message: 'the saved canvas names the chart', timeout: 30_000, intervals: [1_000] }).toBe(1);
-      await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.options?.rbTopN === 2);
+      await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.topN === 2);
       const published = await publishDashboard(page);
       reportId = published.reportId;
       await openPublished(page, reportId);
-      await expect.poll(async () => folded(await cBars(page.locator(`[id="widgetChart-${charts[0]}"]`))),
-        { message: 'published: two channels and Other', timeout: 60_000, intervals: [1_000] }).toBe(true);
+      await expect.poll(async () => cBars(page.locator(`[id="widgetChart-${charts[0]}"]`)),
+        { message: 'published: two countries and Other', timeout: 60_000, intervals: [1_000] }).toEqual(want);
     });
   } finally {
     if (reportId) await deleteReportAsAdmin(reportId);
@@ -6731,15 +6494,12 @@ test('(canvas mechanics) M90 The words a widget says when its query answers no r
       await waitForAnswer(page);
       await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
-      await page.locator('#btnDisplayTab').click();
-      await openMoreOptions(page);
-      await page.locator('#inputNoDataMessage').fill(words);
-      await page.locator('#btnDataTab').click();
+      await openDisplayTab(page);
+      await (await reach(page, '#inputNoDataMessage')).fill(words);
 
-      const empty = await fAddTabulator(page, 'dash_demo.orders',
-        "SELECT channel, COUNT(*) AS n FROM dash_demo.orders WHERE channel = 'nowhere' GROUP BY channel");
-      await page.locator('#btnDisplayTab').click();
-      await page.locator('#inputNoDataMessage').fill(words);
+      const empty = await fAddTabulator(page, "SELECT channel, COUNT(*) AS n FROM dash_demo.orders WHERE channel = 'nowhere' GROUP BY channel");
+      await openDisplayTab(page);
+      await (await reach(page, '#inputNoDataMessage')).fill(words);
 
       // + the table with no rows says the words; the KPI, which has rows, shows its number.
       await expect(page.locator(`[id="widgetNoData-${empty}"]`)).toHaveText(words, { timeout: 30_000 });
@@ -6787,7 +6547,7 @@ test('(canvas mechanics) M91 One colour set for every chart of a dashboard, in t
     await waitForAnswer(page);
     await switchToWidget(page, 'chart');
     await setChartType(page, 'bar');
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await page.locator('#btnChartPalette-pastel').click();
     await expect.poll(async () => (await pChartColors(page, own))[0],
       { message: 'the other chart takes its own colours', timeout: 20_000, intervals: [500] }).toBe(pastel);
@@ -6826,7 +6586,7 @@ test('(canvas mechanics) M91 One colour set for every chart of a dashboard, in t
   });
 });
 
-test('(canvas mechanics) M92 A filter value picked from the column\'s own values, and a day from a calendar', async () => {
+test('(canvas mechanics) M92 A filter value picked or ticked from the column\'s own values, and a day from a calendar', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M92 Filter value pickers', async () => {
     const orders = frozenRows('orders');
@@ -6834,52 +6594,48 @@ test('(canvas mechanics) M92 A filter value picked from the column\'s own values
     expect(channels.length, 'enough channels to pick from').toBeGreaterThan(2);
     const ofChannels = (...picked: string[]) => orders.filter((o) => picked.includes(o.channel)).length;
 
-    // A text column: its own values beside the box, every one of them, in order.
+    // A text column: its values are the list the filter is picked from, every one of them, in order.
     const id = await eNewVisualWidget(page, 'orders');
     await addVisualFilter(page, 0, 'channel', 'equals');
-    const pick = page.locator('#selectFilterValuePick-0');
     const box = page.locator('#inputFilterValue-0');
-    await expect.poll(async () => (await pick.locator('option').allTextContents()).slice(1),
+    await expect.poll(async () => (await box.locator('option').evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value))).slice(1),
       { message: 'the channels are offered', timeout: 30_000, intervals: [500] }).toEqual(channels);
-    await pick.selectOption(channels[0]);
-    await expect(box, 'the picked value is in the box').toHaveValue(channels[0]);
+    await setConditionValue(page, 'inputFilterValue-0', channels[0]);
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await waitForAnswer(page);
     await g4ScalarIs(page, id, ofChannels(channels[0]), 'the picked value filters');
 
-    // + "in": each pick adds to the list.
+    // + "is any of": the values are ticked, and the one that was picked is ticked already.
     await page.locator('#selectFilterOp-0').selectOption('in');
-    await pick.selectOption(channels[1]);
-    await pick.selectOption(channels[1]);
-    await expect(box, 'a value is in the list once').toHaveValue(`${channels[0]}, ${channels[1]}`);
+    await expect(page.locator(`#inputFilterValue-0-${channels[0]}`), 'the value stays').toBeChecked();
+    await setConditionValue(page, 'inputFilterValue-0', channels[1]);
     await waitForAnswer(page);
-    await g4ScalarIs(page, id, ofChannels(channels[0], channels[1]), 'two picks, two channels');
+    await g4ScalarIs(page, id, ofChannels(channels[0], channels[1]), 'two ticks, two channels');
 
-    // + typing still works.
-    await box.fill(channels[2]);
+    // + "contains" asks for some letters: they are typed.
+    await page.locator('#selectFilterOp-0').selectOption('contains');
+    await setConditionValue(page, 'inputFilterValue-0', channels[2].slice(0, 5));
     await waitForAnswer(page);
-    await g4ScalarIs(page, id, ofChannels(channels[2]), 'a typed value still filters');
+    await g4ScalarIs(page, id, ofChannels(...channels.filter((c) => c.includes(channels[2].slice(0, 5)))), 'the typed letters filter');
 
-    // A date column: no list of values, a calendar instead, whose day goes into the box. The days
-    // are far outside the data, which is moved to today when it is seeded.
+    // A date column: a calendar and no list of values. The days are far outside the data, which is moved to today when it is seeded.
     const promised = orders.filter((o) => /^\d{4}-\d{2}-\d{2}/.test(o.promised_date ?? '')).length;
     const day = await eNewVisualWidget(page, 'orders');
     await addVisualFilter(page, 0, 'promised_date', 'greater_or_equal');
-    await expect(page.locator('#selectFilterValuePick-0'), 'a date column has no list of values').toHaveCount(0);
-    await page.locator('#inputFilterDatePick-0').fill('2000-01-01');
-    await expect(page.locator('#inputFilterValue-0'), 'the picked day is in the box').toHaveValue('2000-01-01');
+    await expect(box, 'a day is picked from a calendar').toHaveAttribute('type', 'date');
+    await setConditionValue(page, 'inputFilterValue-0', '2000-01-01');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await waitForAnswer(page);
     await g4ScalarIs(page, day, promised, 'every order is promised on or after 2000');
-    await page.locator('#inputFilterDatePick-0').fill('2100-01-01');
+    await setConditionValue(page, 'inputFilterValue-0', '2100-01-01');
     await waitForAnswer(page);
     await g4ScalarIs(page, day, 0, 'none is promised on or after 2100');
 
-    // + between: a calendar beside each box.
+    // + between: a calendar for each end.
     await page.locator('#selectFilterOp-0').selectOption('between');
-    await page.locator('#inputFilterDatePick-0').fill('2000-01-01');
-    await page.locator('#inputFilterDatePickTo-0').fill('2100-01-01');
-    await expect(page.locator('#inputFilterValueTo-0'), 'the second day is in the second box').toHaveValue('2100-01-01');
+    await setConditionValue(page, 'inputFilterValue-0', '2000-01-01');
+    await expect(page.locator('#inputFilterValueTo-0'), 'the other end is a day too').toHaveAttribute('type', 'date');
+    await setConditionValue(page, 'inputFilterValueTo-0', '2100-01-01');
     await waitForAnswer(page);
     await g4ScalarIs(page, day, promised, 'every order is promised between 2000 and 2100');
   });
@@ -6919,7 +6675,7 @@ test('(canvas mechanics) M93 The median, and a moving average next to the runnin
     await addAggregation(page, 1, 'SUM', 'total_amount');
     await addGroupBy(page, 'order_ts');
     await setTimeBucket(page, 'order_ts', 'month');
-    await page.locator('#checkMovingAverage-1').check();
+    await showAggregationAs(page, 1, 'moving');
     await waitForAnswer(page);
     await switchToWidget(page, 'tabulator');
     const months = (await g4RowsWhere(page, mov, (r) => r.length > 3 && 'total_amount_sum_moving' in r[0],
@@ -6931,15 +6687,18 @@ test('(canvas mechanics) M93 The median, and a moving average next to the runnin
         .toBeCloseTo(window.reduce((a, b) => a + b, 0) / window.length, 2);
     });
 
-    // + one reading at a time: the running total clears it.
-    await page.locator('#checkRunningTotal-1').check();
-    await expect(page.locator('#checkMovingAverage-1')).not.toBeChecked();
+    // + one reading at a time: the running total takes its place, and ends with the sum of every month.
+    await showAggregationAs(page, 1, 'runningTotal');
+    await waitForAnswer(page);
+    const running = await g4RowsWhere(page, mov, (r) => r.length === months.length && 'total_amount_sum_running' in r[0], 'a running total per month');
+    expect(running.some((r) => 'total_amount_sum_moving' in r), 'and no moving average any more').toBe(false);
+    expect(Math.max(...running.map((r) => Number(r.total_amount_sum_running))), 'the last month holds them all')
+      .toBeCloseTo(months.reduce((sum, m) => sum + Number(m.total_amount_sum), 0), 2);
   });
 
   // On a database with no median, the step does not offer one.
   await withFreshCanvas(page, 'E2E mech M93 No median on SQLite', async () => {
     await addTableToCanvas(page, 'Orders');
-    await page.locator('#btnQueryTab-visual').click();
     await addAggregation(page, 0, 'COUNT', '*');
     const offered = await page.locator('#selectAggFunc-0 option').evaluateAll((options) =>
       options.map((o) => (o as HTMLOptionElement).value));
@@ -6997,8 +6756,7 @@ test('(canvas mechanics) M95 Duplicate a widget; duplicate, rename and search ca
       await addVisualSort(page, 0, 'channel');
       await waitForAnswer(page);
       await switchToWidget(page, 'tabulator');
-      await clickDisplayTab(page);
-      await page.locator('#inputWidgetTitle').fill('Orders by channel');
+      await setWidgetTitle(page, 'Orders by channel');
       await expect(page.locator(`#widgetTitle-${id}`)).toHaveText('Orders by channel');
       const rows = await eWidgetRows(page, id);
 
@@ -7034,7 +6792,9 @@ test('(canvas mechanics) M95 Duplicate a widget; duplicate, rename and search ca
       await expect(page.locator('[id^="canvasCard-"]'), 'whatever the case').toHaveCount(1);
 
       // + Duplicate: "<name> (copy)", the same widgets, published nowhere.
-      await page.locator(`#btnDuplicateCanvas-${canvasId}`).click({ force: true });
+      // The buttons of a card come into sight with the mouse on it.
+      await page.locator(`#canvasCard-${canvasId}`).hover();
+      await page.locator(`#btnDuplicateCanvas-${canvasId}`).click();
       await expect(page.locator('[id^="canvasCard-"]'), 'the copy is listed beside it').toHaveCount(2);
       const all = (await (await page.request.get(api)).json()) as Saved[];
       const dup = all.find((c) => c.name === `${name} (copy)`);
@@ -7045,7 +6805,8 @@ test('(canvas mechanics) M95 Duplicate a widget; duplicate, rename and search ca
       expect(dup!.exportedReportCode, 'the copy is published nowhere').toBeFalsy();
 
       // + Rename the copy: Enter keeps the typed name.
-      await page.locator(`#btnRenameCanvas-${dup!.id}`).click({ force: true });
+      await page.locator(`#canvasCard-${dup!.id}`).hover();
+      await page.locator(`#btnRenameCanvas-${dup!.id}`).click();
       await page.locator(`#inputRenameCanvas-${dup!.id}`).fill(`${name} renamed`);
       await page.locator(`#inputRenameCanvas-${dup!.id}`).press('Enter');
       await expect(page.locator(`#canvasName-${dup!.id}`)).toHaveText(`${name} renamed`);
@@ -7097,31 +6858,43 @@ test('(canvas mechanics) M95 Duplicate a widget; duplicate, rename and search ca
 test('(canvas mechanics) M96 A runaway widget says so instead of hanging', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M96 Row cap and timeout', async () => {
-    await addTableToCanvas(page, 'dash_demo.orders');
+    // The reader of the dashboard says how many rows they want to see.
+    const [rowsWanted] = await addDashboardFilters(page, [{ label: 'Rows', asks: 'number', startsWith: 5 }]);
+    const reader = page.locator(`#formReportParameters #${rowsWanted}`);
+    await addWidgetFromQuery(page);
     const id = await getLastWidgetId(page);
-    const error = page.locator(`#widgetError-${id}`);
+    await runSqlQuery(page, `SELECT * FROM range(CAST(\${${rowsWanted}} AS INTEGER))`);
+    await switchToWidget(page, 'tabulator');
+    await g4RowsWhere(page, id, (r) => r.length === 5, 'as many rows as the reader asked for');
 
-    // + one row past the cap: the widget says how many rows a widget shows.
-    await runSqlQuery(page, 'SELECT range AS n FROM range(100001)');
+    // + one row past the cap: the widget says how many rows a widget shows, instead of a browser that drowns in them.
+    const error = page.locator(`#widgetError-${id}`);
+    await reader.fill('100001');
+    await reader.press('Enter');
     await expect(error, 'an answer over the cap is refused on the widget').toContainText('more than 100,000 rows', { timeout: 60_000 });
 
     // − an answer under the cap is drawn as before, and the error is gone.
-    await runSqlQuery(page, 'SELECT order_id, channel FROM dash_demo.orders LIMIT 5');
-    await expect(dRowCount(page)).toContainText('5 rows returned', { timeout: 30_000 });
-    await expect(error, 'a query under the cap leaves no widget error').toHaveCount(0);
+    await reader.fill('6');
+    await reader.press('Enter');
+    await expect(error, 'a query under the cap leaves no widget error').toHaveCount(0, { timeout: 30_000 });
+    await g4RowsWhere(page, id, (r) => r.length === 6, 'the rows are back');
 
-    // + a script whose answer is over the cap is refused the same way.
+    // The author hears the same while they write, under the code; the widget keeps the last answer that worked.
+    const refused = page.locator('#queryErrorLine');
+    await runSqlQuery(page, 'SELECT range AS n FROM range(100001)');
+    await expect(refused, 'SQL over the cap').toContainText('more than 100,000 rows', { timeout: 60_000 });
     await runGroovyScript(page, 'return (1..100001).collect { [n: it] }');
-    await expect(error, 'a script answer over the cap is refused on the widget').toContainText('more than 100,000 rows', { timeout: 60_000 });
+    await expect(refused, 'a script over the cap is refused the same way').toContainText('more than 100,000 rows', { timeout: 60_000 });
 
-    // + a statement still running at the timeout is stopped, and the widget says so.
+    // + a statement still running at the timeout is stopped, and it is said.
     await runSqlQuery(page, 'SELECT count(*) AS n FROM range(1000000) a, range(1000000) b, range(1000000) c');
-    await expect(error, 'a statement past the timeout is stopped and named').toContainText('ran longer than 60 seconds', { timeout: 150_000 });
+    await expect(refused, 'a statement past the timeout is stopped and named').toContainText('ran longer than 60 seconds', { timeout: 150_000 });
+    expect((await eWidgetRows(page, id)).length, 'the widget still shows its last answer').toBe(6);
 
-    // − and the widget answers again at once.
+    // − and the next query answers at once.
     await runSqlQuery(page, 'SELECT order_id, channel FROM dash_demo.orders LIMIT 5');
     await expect(dRowCount(page)).toContainText('5 rows returned', { timeout: 30_000 });
-    await expect(error).toHaveCount(0);
+    await expect(refused).toHaveCount(0);
   });
 });
 
@@ -7136,7 +6909,7 @@ test('(canvas mechanics) M97 The Share dialog gives the embed code, with an embe
   try {
     await withFreshCanvas(page, 'E2E mech M97 Embed code', async (canvasId) => {
       // A dashboard with one select filter and one number that answers to it.
-      await addFilterBarParam(page, B_CHANNEL_FILTER_DSL);
+      await addDashboardFilters(page, [B_CHANNEL_FILTER]);
       await bAddSqlNumber(page, B_CHANNEL_COUNT_SQL, 'orders');
       const published = await publishDashboard(page);
       reportId = published.reportId;
@@ -7229,7 +7002,7 @@ test('(canvas mechanics) M98 Text filters contains and ends with; the relative d
     await g4ScalarIs(page, kpi, pCount((r) => r.channel.toLowerCase().includes('app')), 'contains, whatever the case');
 
     // + an underscore typed is an underscore, not LIKE's "any one character" (that would be all 24000).
-    await page.locator('#inputFilterValue-0').fill('_');
+    await setConditionValue(page, 'inputFilterValue-0', '_');
     await waitForAnswer(page);
     // ... WHERE lower(channel) LIKE '%!_%' ESCAPE '!'  -> 7108 (mobile_app + sales_rep)
     const withUnderscore = pCount((r) => r.channel.includes('_'));
@@ -7237,20 +7010,20 @@ test('(canvas mechanics) M98 Text filters contains and ends with; the relative d
     await g4ScalarIs(page, kpi, withUnderscore, 'contains _ keeps only the channels that hold one');
 
     // − a percent sign typed is a percent sign: no channel holds one.
-    await page.locator('#inputFilterValue-0').fill('%');
+    await setConditionValue(page, 'inputFilterValue-0', '%');
     await waitForAnswer(page);
     // ... WHERE lower(channel) LIKE '%!%%' ESCAPE '!'  -> 0
     await g4ScalarIs(page, kpi, 0, 'contains % matches nothing');
 
     // + ends with, whatever the case.
     await page.locator('#selectFilterOp-0').selectOption('ends_with');
-    await page.locator('#inputFilterValue-0').fill('EB');
+    await setConditionValue(page, 'inputFilterValue-0', 'EB');
     await waitForAnswer(page);
     // ... WHERE lower(channel) LIKE '%eb' ESCAPE '!'  -> 13169 (web)
     await g4ScalarIs(page, kpi, pCount((r) => r.channel.toLowerCase().endsWith('eb')), 'ends with, whatever the case');
 
     // − the start of a value is not its end: "mobile" begins mobile_app and ends nothing.
-    await page.locator('#inputFilterValue-0').fill('mobile');
+    await setConditionValue(page, 'inputFilterValue-0', 'mobile');
     await waitForAnswer(page);
     // ... WHERE lower(channel) LIKE '%mobile' ESCAPE '!'  -> 0
     expect(pCount((r) => r.channel.startsWith('mobile')), 'mobile begins some channel').toBeGreaterThan(0);
@@ -7274,13 +7047,13 @@ test('(canvas mechanics) M98 Text filters contains and ends with; the relative d
     await g4ScalarIs(page, kpi, between('2026-09-17', '2026-09-30'), 'the last 2 weeks end on the data\'s today');
 
     // − a count that is not a whole number asks nothing: the filter is left out, every order is counted.
-    await page.locator('#inputFilterValue-0').fill('1.5');
+    await setConditionValue(page, 'inputFilterValue-0', '1.5');
     await waitForAnswer(page);
     await g4ScalarIs(page, kpi, pCount(() => true), '1.5 weeks is not a period');
 
     // + the last 2 months: from the day after 2026-07-30 to the data's today.
     await page.locator('#selectFilterOp-0').selectOption('last_n_months');
-    await page.locator('#inputFilterValue-0').fill('2');
+    await setConditionValue(page, 'inputFilterValue-0', '2');
     await waitForAnswer(page);
     // ... WHERE order_ts >= DATE '2026-07-31' AND order_ts < DATE '2026-10-01'  -> 1516
     await g4ScalarIs(page, kpi, between('2026-07-31', '2026-09-30'), 'the last 2 months end on the data\'s today');
@@ -7341,24 +7114,21 @@ test('(canvas mechanics) M99 Time buckets: day, quarter, year, day of week, hour
     const id = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await addGroupBy(page, 'order_ts');
-    // + Auto: the bucket is picked from the column's range, 2024-01-01 to 2026-09-30 (between two and
-    //   ten years: a quarter, `guessTimeBucket`). Waiting for it also lets the range probe land before
-    //   a bucket is picked by hand.
-    await expect(page.locator('#selectTimeBucket-order_ts'), 'Auto picks a quarter for this range')
+    // + the part of the date is picked from the column's range, 2024-01-01 to 2026-09-30 (between two and
+    //   ten years: a quarter, `guessTimeBucket`).
+    await expect(page.locator('#selectTimeBucket-order_ts'), 'a quarter is picked for this range')
       .toHaveValue('quarter', { timeout: 20_000 });
 
-    // − Raw timestamp: a group per instant, so the query stops at its limit (inputLimit's default 500).
-    const queryLimit = 500;
+    // − "as it is": a group per instant, so the question stops at the most groups it reads when nobody wrote a limit.
+    const queryLimit = 10_000;
     await setTimeBucket(page, 'order_ts', '');
     await waitForAnswer(page);
     expect(new Set(pOrders.map((r) => r.order_ts)).size, 'the instants are more than the limit lets through')
       .toBeGreaterThan(queryLimit);
     await expect(page.locator('#selectTimeBucket-order_ts')).toHaveValue('');
-    await expect(g4RowCount(page)).toContainText(`${queryLimit} rows returned`);
+    await g4RowsWhere(page, id, (r) => r.length === queryLimit, `the first ${queryLimit} instants`);
 
-    // + every bucket: one row per group, each with its orders, adding up to every order. The days
-    //   are more than 500, so the limit is raised first.
-    await setVisualLimit(page, 2000);
+    // + every bucket: one row per group, each with its orders, adding up to every order.
     for (const [bucket, want] of buckets) {
       await setTimeBucket(page, 'order_ts', bucket);
       await waitForAnswer(page);
@@ -7388,50 +7158,29 @@ test('(canvas mechanics) M100 A date range chosen in the filter form, and its hi
       const between = (from: string, to: string) => pCount((r) => day(r) >= from && day(r) <= to);
       const bar = page.locator('#formReportParameters');
 
-      // − a range asked of a filter whose id names no first day: the form says how a range is made,
-      //   adds no last day, and the bar draws the one date it is.
-      await page.locator('#btnConfigureFilters').click();
-      await page.locator('#btnAddParameter').waitFor({ state: 'visible', timeout: 5_000 });
-      await page.locator('#btnAddParameter').click();
-      await page.locator('#inputParamLabel-param1').fill('Period');
-      await page.locator('#selectParamType-period').selectOption('date');
-      await expect(page.locator('#paramRangeHint-period'), 'no hint before a range is asked for').toHaveCount(0);
-      await page.locator('#selectParamWidget-period').selectOption('dateRange');
-      await expect(page.locator('#paramRangeHint-period'), 'the form says what a range needs')
-        .toContainText('ends in From (or _from)');
-      await page.locator('#btnDoneFilters').click();
-      await bar.waitFor({ state: 'visible', timeout: 10_000 });
-      await expect.poll(async () => (await m65Params(page, canvasId)).period?.control,
-        { message: 'the filter is saved as a range', timeout: 20_000, intervals: [500] }).toBe('dateRange');
-      expect(Object.keys(await m65Params(page, canvasId)), 'no last day was added').toEqual(['period']);
+      // − a range written in the code, on a filter whose name says no first day: the dialog says how a range is made, and the bar draws
+      //   the one date it is.
+      await addFilterBarParam(page, "reportParameters {\n  parameter('period') {\n    label 'Period'\n    type 'date'\n    control 'dateRange'\n  }\n}");
       await expect(bar.locator('#period'), 'drawn as one date').toHaveAttribute('type', 'date');
       await expect(bar.locator('#period_range'), 'and not as a range').toHaveCount(0);
-
-      await page.locator('#btnConfigureFilters').click();
+      await openFilters(page);
+      const code = page.locator('#filterDslEditorInput');
+      if (await code.isVisible()) await page.locator('#btnFilterDslToggle').click();
+      await expect(page.locator('#paramRangeHint-period'), 'the form says what a range needs').toContainText('ends in From (or _from)');
       await page.locator('#btnRemoveParam-period').click();
       await expect(page.locator('#paramRangeHint-period'), 'the hint goes with its filter').toHaveCount(0);
 
-      // + a label that ends in "from" is slugged into a first day's id; asked for a range, the form adds
-      //   its last day right after it, a date of its own, and gives no hint.
-      await page.locator('#btnAddParameter').click();
-      await page.locator('#inputParamLabel-param1').fill('Order date from');
-      await expect(page.locator('#inputParamId-order_date_from')).toHaveValue('order_date_from');
-      await page.locator('#selectParamType-order_date_from').selectOption('date');
-      await page.locator('#selectParamWidget-order_date_from').selectOption('dateRange');
-      await expect(page.locator('#inputParamId-order_date_to'), 'the last day is added').toHaveValue('order_date_to');
-      await expect(page.locator('#inputParamLabel-order_date_to')).toHaveValue('To');
-      await expect(page.locator('#selectParamType-order_date_to')).toHaveValue('date');
-      await expect(page.locator('#paramRangeHint-order_date_from'), 'nothing to hint').toHaveCount(0);
-      await page.locator('#inputParamDefault-order_date_from').fill('2026-01-02');
-      await page.locator('#inputParamDefault-order_date_to').fill('2026-09-30');
-      await page.locator('#btnDoneFilters').click();
-      await bar.waitFor({ state: 'visible', timeout: 10_000 });
+      // + a period asked for by clicks is two days from the start, under the name its label gives them, and there is nothing to hint.
+      const from = await addFilter(page, { label: 'Order date', asks: 'period', startsWith: ['2026-01-02', '2026-09-30'] });
+      expect(from).toBe('order_date_from');
+      await expect(page.locator('[id^="paramRangeHint-"]'), 'nothing to hint').toHaveCount(0);
+      await closeFilters(page);
       await expect.poll(async () => (await m65Params(page, canvasId)).order_date_to?.defaultValue,
         { message: 'the last day\'s default is saved', timeout: 20_000, intervals: [500] }).toBe('2026-09-30');
       const params = await m65Params(page, canvasId);
       expect(Object.keys(params).sort(), 'the two days, and the removed filter gone').toEqual(['order_date_from', 'order_date_to']);
       expect(params.order_date_from).toMatchObject({ type: 'date', defaultValue: '2026-01-02', control: 'dateRange' });
-      expect(params.order_date_to).toMatchObject({ type: 'date', label: 'To' });
+      expect(params.order_date_to).toMatchObject({ type: 'date' });
 
       // + the bar draws one range control: both days inside it, presets, the defaults as Custom days.
       await expect(bar.locator('#order_date_from_range'), 'one range control').toBeVisible();
@@ -7444,8 +7193,7 @@ test('(canvas mechanics) M100 A date range chosen in the filter form, and its hi
       // + a count of orders between the two days, both ends bound.
       const kpi = await eNewVisualWidget(page, 'orders');
       await addVisualFilter(page, 0, 'order_ts', 'between');
-      await bindVisualFilterToParam(page, 0, 'order_date_from');
-      await bindVisualFilterToParam(page, 0, 'order_date_to', 'valueTo');
+      await bindVisualFilterToParam(page, 0, from);
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await waitForAnswer(page);
       await switchToWidget(page, 'value');
@@ -7560,7 +7308,7 @@ test('(canvas mechanics) M101 A cube answer by clicks: dimensions and measures t
     //   dimension and a measure draws itself as a chart; the rows are read off a table, picked once
     //   the answer is in (so the pick is not undone by the chart the answer chooses).
     await cube.locator('#chk-dim-Channel').check();
-    await expect(g4RowCount(page), 'one row per channel').toContainText(`${byChannel.size} rows returned`, { timeout: 30_000 });
+    await g4RowsWhere(page, id, (r) => r.length === byChannel.size, 'one row per channel');
     await switchToWidget(page, 'tabulator');
     // + a second measure is a second column of the same rows.
     await cube.locator('#chk-meas-Returned').check();
@@ -7657,12 +7405,10 @@ test('(canvas mechanics) M102 A scatter chart, in the Canvas and published', asy
       await addGroupBy(page, 'channel');
       await waitForAnswer(page);
       await switchToWidget(page, 'chart');
-      await setChartType(page, 'scatter');
 
       // + X the order total, Y the shipping fees, picked in the chart's own pickers: one point per channel,
       //   at its two sums.
-      await setChartAxes(page, { x: 'total_amount_sum', y: 'shipping_fee_sum' });
-      await page.locator('#btnDisplayTab').click();
+      await setChart(page, { type: 'scatter', x: 'total_amount_sum', numbers: [{ field: 'shipping_fee_sum' }] });
       await expect(page.locator('#btnChartType-scatter'), 'the chart is a scatter').toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator('#selectChartXAxis-0')).toHaveValue('total_amount_sum');
       await expect(page.locator('#selectChartYAxis-0')).toHaveValue('shipping_fee_sum');
@@ -7672,7 +7418,7 @@ test('(canvas mechanics) M102 A scatter chart, in the Canvas and published', asy
 
       // - The pickers, not the order of the query, decide the axes: swapped, every point moves to
       //   (shipping, total) and none is left where it was.
-      await setChartAxes(page, { x: 'shipping_fee_sum', y: 'total_amount_sum' });
+      await setChart(page, { x: 'shipping_fee_sum', numbers: [{ field: 'total_amount_sum' }] });
       await expect.poll(async () => drawn(shippingAcross)(await cScatterPoints(cViz(page, chart))),
         { message: 'swapped, each channel is drawn at (shipping, total)', timeout: 30_000, intervals: [1_000] }).toBe(true);
       const swapped = await cScatterPoints(cViz(page, chart));
@@ -7757,7 +7503,6 @@ test('(canvas mechanics) M103 Table highlights: a colour scale, below a value in
       await switchToWidget(page, 'tabulator');
       await pWaitRows(page, table, (rows) => rows.length === pChannels.length, 'a row per channel');
       const canvasTable = page.locator(`[id="widgetViz-${table}"]`);
-      await page.locator('#btnDisplayTab').click();
       // - nothing is coloured before a highlight is picked.
       await expect.poll(async () => unmarked(await tHighlightCells(canvasTable, 'order_id_count')),
         { message: 'no highlight yet', timeout: 30_000, intervals: [1_000] }).toBe(true);
@@ -7862,25 +7607,24 @@ test('(canvas mechanics) M104 A number tile shows the value field the author pic
       await addAggregation(page, 1, 'SUM', 'qty');
       await waitForAnswer(page);
       await switchToWidget(page, 'value');
-      await clickDisplayTab(page);
       // A plain number, so what the tile writes is the value itself.
-      await page.locator('#selectValueFormat').selectOption('number');
+      await setValueFormat(page, 'number');
       // As it comes: the first measure of the answer.
       await expect(page.locator(`#widgetViz-${tile}`), 'before a pick the tile shows the first measure')
         .toHaveText(shown(lineCount), { timeout: 30_000 });
 
       // + the second measure picked as the value field: the tile shows the units, not the line count.
-      await page.locator('#selectValueField').selectOption('qty_sum');
+      await setValueField(page, 'qty_sum');
       await expect(page.locator(`#widgetViz-${tile}`), 'the Canvas shows the units')
         .toHaveText(shown(units), { timeout: 30_000 });
 
       // - picked back, the first measure shows again.
-      await page.locator('#selectValueField').selectOption('order_id_count');
+      await setValueField(page, 'order_id_count');
       await expect(page.locator(`#widgetViz-${tile}`), 'picked back, the line count again')
         .toHaveText(shown(lineCount), { timeout: 30_000 });
 
       // + the units once more, stored, and published.
-      await page.locator('#selectValueField').selectOption('qty_sum');
+      await setValueField(page, 'qty_sum');
       await expect(page.locator(`#widgetViz-${tile}`)).toHaveText(shown(units), { timeout: 30_000 });
       const stored = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.field === 'qty_sum');
       expect(stored[0].displayConfig.field, 'the canvas keeps the pick').toBe('qty_sum');
@@ -7950,7 +7694,8 @@ test('(canvas mechanics) M105 A map of US states', async () => {
         (o ? JSON.stringify(Object.keys(o).sort().map((name) => [name, o[name]])) : 'no map yet');
       const coloured = async (map: Locator) => canonical(await mColouredRegions(map));
 
-      await addTableToCanvas(page, 'dash_demo.orders');
+      // The states stand in another table than the orders: the author writes the join.
+      await addWidgetFromQuery(page);
       const mapId = await getLastWidgetId(page);
       await runSqlQuery(page, SQL);
       await expect(dRowCount(page), 'one row per state').toContainText(`${Object.keys(STATES).length} rows returned`, { timeout: 30_000 });
@@ -7967,14 +7712,12 @@ test('(canvas mechanics) M105 A map of US states', async () => {
 
       // - Region "World countries": the same answer draws the world, and no US state is among what it colours
       //   (CA, GA and IL read there as Canada, Gabon and Israel: what the wrong region gives, so not asserted).
-      await page.locator('#btnDisplayTab').click();
-      await openMoreOptions(page);
-      await page.locator('#selectMapRegion').selectOption('world_countries');
+      await setMapConfig(page, { region: 'world_countries' });
       await expect.poll(() => eMapShapes(page, mapId), { message: 'the world map', timeout: 60_000, intervals: [1_000] })
         .toBeGreaterThan(US_SHAPES);
       const asCountries = await mColouredRegions(page.locator(`[id="widgetViz-${mapId}"]`));
       expect(Object.keys(asCountries ?? {}).filter((name) => name in STATES), 'no US state on a world map').toEqual([]);
-      await page.locator('#selectMapRegion').selectOption('us_states');
+      await setMapConfig(page, { region: 'us_states' });
       await expect.poll(() => eMapShapes(page, mapId), { timeout: 60_000, intervals: [1_000] }).toBe(US_SHAPES);
 
       // The region, the location and the metric, as the canvas stores them.
@@ -8011,9 +7754,9 @@ test('(canvas mechanics) M106 A slicer picking one value at a time, with its lab
   //     -> web 13169, mobile_app 4932, marketplace 3723, sales_rep 2176   (24000 in all)
   const perChannel: Record<string, number> = Object.fromEntries(
     pChannels.map((c) => [c, pCount((r) => r.channel === c)]));
-  // "Alphabetical ↑" is the channels as text: marketplace, mobile_app, sales_rep, web.
+  // "A to Z" is the channels as text: marketplace, mobile_app, sales_rep, web.
   const alphabetical = [...pChannels].sort((a, b) => a.localeCompare(b));
-  // "Count (most first)": web, mobile_app, marketplace, sales_rep.
+  // "Most rows first": web, mobile_app, marketplace, sales_rep.
   const byCount = [...pChannels].sort((a, b) => perChannel[b] - perChannel[a]);
   // The values a slicer draws, in the order it draws them, read off their own ids (`slicerValue-<slicer>-<value>`).
   const drawn = async (slicer: string): Promise<string[]> =>
@@ -8030,21 +7773,21 @@ test('(canvas mechanics) M106 A slicer picking one value at a time, with its lab
       await waitForAnswer(page);
       await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
-      const slicer = await addSlicer(page, 'orders', 'channel');
+      const slicer = await addSlicer(page, 'dash_demo.orders', 'channel');
       const box = page.locator(`[id="slicer-${slicer}"]`);
       const footer = page.locator(`[id="slicerCount-${slicer}"]`);
       await expect(pValue(page, slicer, 'web'), 'the slicer lists the channels').toBeVisible({ timeout: 30_000 });
 
       // ── The label ─────────────────────────────────────────────────────────
       // − with no label typed the slicer is headed by its field.
-      await expect(box, 'no label yet: no custom heading').not.toContainText('Sales channel');
+      await expect(box, 'the name of its field').toContainText('Channel');
       // + the label typed is the slicer's heading.
       await page.locator('#inputSlicerLabel').fill('Sales channel');
       await expect(box, 'the slicer is headed by the label typed').toContainText('Sales channel', { timeout: 15_000 });
 
       // ── The cap on its values, and the footer that counts them ────────────
       await expect(footer, 'the footer counts every channel').toHaveText(`${pChannels.length} values`);
-      await page.locator('#selectSlicerSort').selectOption('asc');
+      await (await reach(page, '#selectSlicerSort')).selectOption('asc');
       await page.locator('#inputSlicerMaxValues').fill('2');
       // + a cap of 2 keeps the first two in the slicer's own order, and the footer says 2.
       await expect(footer, 'the footer counts what the cap leaves').toHaveText('2 values', { timeout: 15_000 });
@@ -8075,7 +7818,7 @@ test('(canvas mechanics) M106 A slicer picking one value at a time, with its lab
       await page.locator('#inputSlicerMaxValues').fill('1000');
       await expect(footer, 'the cap lifted: every channel').toHaveText(`${pChannels.length} values`, { timeout: 15_000 });
       // − counts are off by default: a value is its name alone.
-      expect(await countOf(slicer, 'web'), 'no count while the box is unticked').toBe('');
+      expect(await countOf(slicer, 'web'), 'no count until it is asked for').toBe('');
       await page.locator('#selectSlicerSort').selectOption('count_desc');
       await page.locator('#chkSlicerShowCount').check();
       // + the most orders first: web, mobile_app, marketplace, sales_rep.
@@ -8143,7 +7886,7 @@ test('(canvas mechanics) M106 A slicer picking one value at a time, with its lab
   }
 });
 
-test('(canvas mechanics) M107 A slicer\'s search box, height and code view', async () => {
+test('(canvas mechanics) M107 A slicer\'s search box and height, by itself and in its code view', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
   // The truths, counted in the frozen rows the seed loads (`pOrders`), never typed in:
@@ -8178,21 +7921,15 @@ test('(canvas mechanics) M107 A slicer\'s search box, height and code view', asy
     await switchToWidget(page, 'value');
     await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
 
-    const slicer = await addSlicer(page, 'orders', 'country_code');
+    const slicer = await addSlicer(page, 'dash_demo.orders', 'country_code');
     const search = page.locator(`[id="slicerSearch-${slicer}"]`);
     await expect(pValue(page, slicer, 'DE'), 'the slicer lists the countries').toBeVisible({ timeout: 30_000 });
     await expect(page.locator(`[id="slicerCount-${slicer}"]`), 'every country, counted')
       .toHaveText(`${countries.length} values`);
 
-    // ── The search box ────────────────────────────────────────────────────
-    // + "Auto" (the default) gives a long list its search box by itself.
-    await expect(search, 'auto: more than 10 values come with a search box').toBeVisible();
-    // − "Always off" takes it away, however long the list.
-    await page.locator('#selectSlicerSearch').selectOption('off');
-    await expect(search, 'off: no search box').toHaveCount(0, { timeout: 15_000 });
-    // + "Always on" brings it back, and what is typed narrows the list to the values that hold it.
-    await page.locator('#selectSlicerSearch').selectOption('on');
-    await expect(search, 'on: the search box').toBeVisible({ timeout: 15_000 });
+    // ── The search box and the height ─────────────────────────────────────
+    // + a long list has its search box by itself, and what is typed narrows it to the values that hold it.
+    await expect(search, 'more than 10 values come with a search box').toBeVisible();
     await search.fill('e');
     await expect.poll(async () => drawn(slicer), { message: 'only the countries with an e', timeout: 15_000 })
       .toEqual(withE);
@@ -8203,33 +7940,25 @@ test('(canvas mechanics) M107 A slicer\'s search box, height and code view', asy
     await search.fill('');
     await expect.poll(async () => drawn(slicer), { message: 'every country again', timeout: 15_000 })
       .toEqual(countries);
-
-    // ── The height ────────────────────────────────────────────────────────
-    // + "Auto" grows with the values up to 300 px: 18 countries are taller, so the list stops at 300.
-    await expect.poll(async () => (await listHeight(slicer)).height, { message: 'auto: the list stops at 300 px', timeout: 15_000 })
+    // + the list grows with its values up to 300 px: 18 countries are taller, so it stops there.
+    await expect.poll(async () => (await listHeight(slicer)).height, { message: 'the list stops at 300 px', timeout: 15_000 })
       .toBe(300);
     expect((await listHeight(slicer)).content, 'the values are taller than the list').toBeGreaterThan(300);
-    // + "Fixed" gives the list the height in the box next to it, 240 px until it is changed.
-    await page.locator('#btnSlicerHeightFixed').click();
-    await expect.poll(async () => (await listHeight(slicer)).height, { message: 'fixed: 240 px', timeout: 15_000 })
-      .toBe(240);
-    await expect.poll(async () => (await cStoredWidget(page, canvasId, slicer))?.displayConfig?.dslConfig?.height,
-      { message: 'the canvas keeps the fixed height', timeout: 30_000, intervals: [1_000] }).toBe('240px');
-    // − back to "Auto": the fixed height goes with it.
-    await page.locator('#btnSlicerHeightAuto').click();
-    await expect.poll(async () => (await listHeight(slicer)).height, { message: 'auto again: 300 px', timeout: 15_000 })
-      .toBe(300);
 
     // ── The code view ─────────────────────────────────────────────────────
     // + the slicer's settings, written as code: its field among them.
     await openDslEditor(page);
     await expect(page.locator('#dslEditorInput'), 'the code names the field')
       .toContainText("field 'country_code'", { timeout: 15_000 });
+    // + what is rare is said there: no search box, and a height of one's own.
+    await setWidgetDsl(page, "slicer {\n  field 'country_code'\n  showSearch false\n  height '240px'\n}\n");
+    await expect(search, 'no search box, however long the list').toHaveCount(0, { timeout: 15_000 });
+    await expect.poll(async () => (await listHeight(slicer)).height, { message: 'the height written: 240 px', timeout: 15_000 })
+      .toBe(240);
+    await expect.poll(async () => (await cStoredWidget(page, canvasId, slicer))?.displayConfig?.dslConfig?.height,
+      { message: 'the canvas keeps the height', timeout: 30_000, intervals: [1_000] }).toBe('240px');
     // + the code is the setting: written by hand, it gives the slicer another field and a label.
-    await page.locator('#dslEditorInput').click();
-    await page.keyboard.press('Control+a');
-    await page.keyboard.insertText("slicer {\n  field 'device'\n  label 'Device'\n}\n");
-    await page.waitForTimeout(3_000);
+    await setWidgetDsl(page, "slicer {\n  field 'device'\n  label 'Device'\n}\n");
     await expect(page.locator('#selectSlicerField'), 'the field picker follows the code').toHaveValue('device', { timeout: 15_000 });
     await expect(page.locator('#inputSlicerLabel'), 'and so does the label box').toHaveValue('Device');
     await expect(page.locator(`[id="slicer-${slicer}"]`), 'the slicer is headed by the new label')
@@ -8347,9 +8076,9 @@ test('(canvas mechanics) M108 A table row and a map region filter the dashboard,
       await expect.poll(() => eMapShapes(page, map), { message: 'the map draws its countries', timeout: 60_000, intervals: [1_000] })
         .toBeGreaterThan(0);
 
-      // − a map whose box is unticked selects nothing when a country is clicked.
+      // − a map whose clicks do not filter selects nothing when a country is clicked.
       await m108ClickRegion(page, map, COUNTRY);
-      await expect(page.locator('#selectionBar'), 'an unticked map selects nothing').toHaveCount(0);
+      await expect(page.locator('#selectionBar'), 'this map selects nothing').toHaveCount(0);
       await g4ScalarIs(page, kpi, pOrders.length, 'and the KPI still counts every order');
       await setClicksFilter(page, 'map', true);
 

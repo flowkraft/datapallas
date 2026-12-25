@@ -1,22 +1,20 @@
 reportParameters {
   parameter('dateFrom') {
-    type 'date'
     label 'From'
-    defaultValue '{dataToday:minus 90 days}'
+    type 'date'
     required true
-    control 'date'
+    defaultValue '{dataToday:minus 90 days}'
   }
   parameter('dateTo') {
-    type 'date'
     label 'To'
-    defaultValue '{dataToday}'
+    type 'date'
     required true
-    control 'date'
+    defaultValue '{dataToday}'
   }
   parameter('carrier') {
-    type 'string'
     label 'Carrier'
+    type 'string'
     control 'multiselect'
-    choices 'SELECT DISTINCT o.carrier AS value, o.carrier AS label FROM dash_demo.orders o WHERE o.carrier IS NOT NULL ORDER BY label'
+    choices 'SELECT DISTINCT "carrier" FROM "dash_demo"."orders" WHERE "carrier" IS NOT NULL ORDER BY "carrier"'
   }
 }

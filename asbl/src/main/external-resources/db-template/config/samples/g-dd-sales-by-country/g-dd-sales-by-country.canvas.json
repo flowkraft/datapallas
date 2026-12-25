@@ -5,10 +5,25 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-sales-by-country",
   "state": {
-    "id": "g-dd-sales-by-country",
-    "name": "Sales by Country",
-    "description": "The country managers' page: revenue by country on the map, the markets with the largest orders, where inside each market the orders come from, and who grows. Every tile joins geo_cities, so every tile is hand-written SQL.",
-    "connectionId": "rbt-sample-northwind-duckdb-4f2",
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "region",
+          "label": "Region",
+          "type": "string",
+          "control": "radio",
+          "choices": "SELECT DISTINCT \"region\" FROM \"dash_demo\".\"geo_cities\" WHERE \"region\" IS NOT NULL ORDER BY \"region\""
+        },
+        {
+          "id": "countries",
+          "label": "Countries",
+          "type": "string",
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT \"country\" FROM \"dash_demo\".\"geo_cities\" WHERE \"country\" IS NOT NULL ORDER BY \"country\"",
+          "defaultValue": []
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd03-text-title",
@@ -37,20 +52,55 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT g.country AS country,\n       round(sum(o.total_amount), 2) AS revenue\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.status <> 'cancelled'\n  AND g.region = ${region}\n  AND g.country IN (${countries})\nGROUP BY 1\nORDER BY revenue DESC"
+          "sql": "SELECT g.country AS country,\n       round(sum(o.total_amount), 2) AS revenue\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.status <> 'cancelled'\n  AND g.region = ${region}\n  AND g.country IN (${countries})\nGROUP BY 1\nORDER BY revenue DESC",
+          "tables": [
+            "dash_demo.orders",
+            "dash_demo.geo_cities"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Revenue by country",
           "mapType": "region",
-          "region": "world_countries",
+          "_auto_mapType": true,
           "regionField": "country",
+          "_auto_regionField": true,
+          "region": "world_countries",
+          "_auto_region": true,
           "field": "revenue",
+          "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "currency": "EUR",
-          "decimals": 0
+          "decimals": 0,
+          "_auto_decimals": true,
+          "widgetTitle": "Revenue by country",
+          "_auto_widgetTitle": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "country",
+            "typeName": "VARCHAR",
+            "isNullable": true,
+            "semanticHint": "country"
+          },
+          {
+            "columnName": "revenue",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "country",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "revenue"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd03-chart-average-order-value-by-country",
@@ -63,26 +113,57 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT g.country AS country,\n       round(avg(o.total_amount), 2) AS average_order_value\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.status <> 'cancelled'\n  AND g.region = ${region}\n  AND g.country IN (${countries})\nGROUP BY 1\nORDER BY average_order_value DESC\nLIMIT 10"
+          "sql": "SELECT g.country AS country,\n       round(avg(o.total_amount), 2) AS average_order_value\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.status <> 'cancelled'\n  AND g.region = ${region}\n  AND g.country IN (${countries})\nGROUP BY 1\nORDER BY average_order_value DESC\nLIMIT 10",
+          "tables": [
+            "dash_demo.orders",
+            "dash_demo.geo_cities"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Average order value by country, top 10",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "row",
-            "currency": "EUR",
             "data": {
-              "labelField": "country",
               "datasets": [
                 {
                   "field": "average_order_value",
                   "label": "Average order"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "country"
+            },
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "Average order value by country, top 10"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "country",
+            "typeName": "VARCHAR",
+            "isNullable": true,
+            "semanticHint": "country"
+          },
+          {
+            "columnName": "average_order_value",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "country",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "average_order_value"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd03-map-orders-by-city",
@@ -95,19 +176,74 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT g.city AS city,\n       g.country AS country,\n       g.latitude AS latitude,\n       g.longitude AS longitude,\n       count(*) AS orders\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.status <> 'cancelled'\n  AND g.region = ${region}\n  AND g.country IN (${countries})\nGROUP BY 1, 2, 3, 4\nORDER BY orders DESC"
+          "sql": "SELECT g.city AS city,\n       g.country AS country,\n       g.latitude AS latitude,\n       g.longitude AS longitude,\n       count(*) AS orders\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.status <> 'cancelled'\n  AND g.region = ${region}\n  AND g.country IN (${countries})\nGROUP BY 1, 2, 3, 4\nORDER BY orders DESC",
+          "tables": [
+            "dash_demo.orders",
+            "dash_demo.geo_cities"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Orders by city",
+          "_auto_type": true,
           "mapType": "pin",
-          "latitudeField": "latitude",
-          "longitudeField": "longitude",
+          "_auto_mapType": true,
           "regionField": "city",
+          "_auto_regionField": true,
+          "latitudeField": "latitude",
+          "_auto_latitudeField": true,
+          "longitudeField": "longitude",
+          "_auto_longitudeField": true,
           "field": "orders",
-          "format": "number"
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
+          "widgetTitle": "Orders by city",
+          "_auto_widgetTitle": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "city",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "country",
+            "typeName": "VARCHAR",
+            "isNullable": true,
+            "semanticHint": "country"
+          },
+          {
+            "columnName": "latitude",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "longitude",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "orders",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "city",
+              "kind": "category-low"
+            },
+            {
+              "name": "country",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "orders"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd03-table-country-growth",
@@ -120,55 +256,70 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT bucket AS country,\n       round(revenue_this_year, 2) AS revenue_this_year,\n       round(revenue_same_period_last_year, 2) AS revenue_same_period_last_year,\n       round(100.0 * (revenue_this_year / nullif(revenue_same_period_last_year, 0) - 1), 2) AS growth_pct\nFROM (SELECT CASE WHEN c.orders_this_year >= 150 THEN c.country ELSE 'Other countries' END AS bucket,\n             sum(c.revenue_this_year) AS revenue_this_year,\n             sum(c.revenue_same_period_last_year) AS revenue_same_period_last_year\n      FROM (SELECT g.country AS country,\n                   count(CASE WHEN o.order_ts >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) THEN 1 END) AS orders_this_year,\n                   sum(CASE WHEN o.order_ts >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) THEN o.total_amount ELSE 0 END) AS revenue_this_year,\n                   sum(CASE WHEN o.order_ts >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 1 YEAR AND o.order_ts < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 1 YEAR + INTERVAL 1 DAY THEN o.total_amount ELSE 0 END) AS revenue_same_period_last_year\n            FROM dash_demo.orders o\n            JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n            WHERE o.status <> 'cancelled'\n              AND g.region = ${region}\n              AND g.country IN (${countries})\n            GROUP BY 1) c\n      GROUP BY 1) f\nORDER BY CASE WHEN bucket = 'Other countries' THEN 1 ELSE 0 END, growth_pct DESC"
+          "sql": "SELECT bucket AS country,\n       round(revenue_this_year, 2) AS revenue_this_year,\n       round(revenue_same_period_last_year, 2) AS revenue_same_period_last_year,\n       round(100.0 * (revenue_this_year / nullif(revenue_same_period_last_year, 0) - 1), 2) AS growth_pct\nFROM (SELECT CASE WHEN c.orders_this_year >= 150 THEN c.country ELSE 'Other countries' END AS bucket,\n             sum(c.revenue_this_year) AS revenue_this_year,\n             sum(c.revenue_same_period_last_year) AS revenue_same_period_last_year\n      FROM (SELECT g.country AS country,\n                   count(CASE WHEN o.order_ts >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) THEN 1 END) AS orders_this_year,\n                   sum(CASE WHEN o.order_ts >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) THEN o.total_amount ELSE 0 END) AS revenue_this_year,\n                   sum(CASE WHEN o.order_ts >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 1 YEAR AND o.order_ts < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 1 YEAR + INTERVAL 1 DAY THEN o.total_amount ELSE 0 END) AS revenue_same_period_last_year\n            FROM dash_demo.orders o\n            JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n            WHERE o.status <> 'cancelled'\n              AND g.region = ${region}\n              AND g.country IN (${countries})\n            GROUP BY 1) c\n      GROUP BY 1) f\nORDER BY CASE WHEN bucket = 'Other countries' THEN 1 ELSE 0 END, growth_pct DESC",
+          "tables": [
+            "dash_demo.as_of",
+            "dash_demo.orders",
+            "dash_demo.geo_cities"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Growth by country",
+          "_auto_dslCurrency": true,
           "dslConfig": {
-            "currency": "EUR",
             "options": {
               "layout": "fitColumns",
               "autoColumns": true,
               "pagination": true,
               "paginationSize": 10,
-              "theme": "modern"
-            }
+              "paginationCounter": "rows"
+            },
+            "currency": "EUR"
+          },
+          "widgetTitle": "Growth by country"
+        },
+        "columns": [
+          {
+            "columnName": "country",
+            "typeName": "VARCHAR",
+            "isNullable": true,
+            "semanticHint": "country"
+          },
+          {
+            "columnName": "revenue_this_year",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "revenue_same_period_last_year",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "growth_pct",
+            "typeName": "DOUBLE",
+            "isNullable": true
           }
-        },
-        "columns": null,
-        "shape": null
-      }
-    ],
-    "queryResults": {},
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "region",
-          "type": "string",
-          "label": "Region",
-          "defaultValue": "",
-          "required": false,
-          "control": "radio",
-          "choices": "SELECT '' AS value, '-- All regions --' AS label UNION ALL SELECT DISTINCT region AS value, region AS label FROM dash_demo.geo_cities ORDER BY label"
-        },
-        {
-          "id": "countries",
-          "type": "string",
-          "label": "Countries",
-          "defaultValue": [],
-          "required": false,
-          "control": "multiselect",
-          "choices": "SELECT DISTINCT country AS value, country AS label FROM dash_demo.geo_cities ORDER BY label"
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "country",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "revenue_this_year"
+            },
+            {
+              "name": "revenue_same_period_last_year"
+            },
+            {
+              "name": "growth_pct"
+            }
+          ]
         }
-      ]
-    },
-    "filterValues": {},
-    "filterVersion": 0,
-    "selectedWidgetId": null,
-    "editMode": false,
-    "exportedReportCode": "g-dd-sales-by-country",
-    "exploreSelections": [],
-    "exploreFieldStates": {},
-    "exploreVersion": 0
+      }
+    ]
   }
 }

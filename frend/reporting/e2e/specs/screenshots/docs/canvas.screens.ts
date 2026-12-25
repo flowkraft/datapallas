@@ -23,13 +23,7 @@ import { electronBeforeAfterAllTest } from '../../../utils/common-setup';
 import { Constants } from '../../../utils/constants';
 import { FluentTester } from '../../../helpers/fluent-tester';
 import { SelfServicePortalsTestHelper } from '../../../helpers/areas/self-service-portals-test-helper';
-import {
-  createFreshCanvas,
-  addCubeToCanvas,
-  selectCubeFields,
-  openCubeFolders,
-  layoutWidgetsByDrag,
-} from '../../../helpers/explore-data-test-helper';
+import { createFreshCanvas, addCubeToCanvas, selectCubeFields, openCubeFolders, layoutWidgetsByDrag } from '../../../helpers/explore-data-test-helper';
 import { captureDocsScreenshot } from '../../../utils/docs-screenshot-helper';
 
 // ── CONSTANTS ─────────────────────────────────────────────────────────────────

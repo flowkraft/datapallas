@@ -5,46 +5,65 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: chart_dd04-chart-revenue-mix-by-channel (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd04-chart-revenue-mix-by-channel (type=chart, dataSource=visual) ───
 component('chart_dd04-chart-revenue-mix-by-channel') {
     ctx.reportData = query('''
-SELECT o.channel AS channel,
-       round(sum(o.total_amount), 2) AS revenue,
-       round(100.0 * sum(o.total_amount) / sum(sum(o.total_amount)) OVER (), 2) AS share_pct
-FROM dash_demo.orders o
-WHERE o.status <> 'cancelled'
-  AND (o.status <> 'returned' OR :includeReturns)
-GROUP BY 1
-ORDER BY revenue DESC
+SELECT "channel", CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
+FROM "dash_demo"."orders"
+WHERE "status" <> 'cancelled'
+  AND (:includeReturns = TRUE OR "status" <> 'returned')
+GROUP BY "channel"
+ORDER BY CASE WHEN CAST(SUM("total_amount") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM("total_amount") AS DECIMAL(31,4)) DESC
+LIMIT 10000
 ''')
 }
 
-// ─── Widget: chart_dd04-chart-average-order-value-per-channel (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd04-chart-revenue-mix-by-channel__rows (type=chart, dataSource=sql) ───
+component('chart_dd04-chart-revenue-mix-by-channel__rows') {
+    ctx.reportData = query('''
+SELECT *
+FROM "dash_demo"."orders"
+WHERE "status" <> 'cancelled'
+  AND (:includeReturns = TRUE OR "status" <> 'returned')
+  AND "channel" = :__drill_channel
+LIMIT 500
+''')
+}
+
+// ─── Widget: chart_dd04-chart-average-order-value-per-channel (type=chart, dataSource=visual) ───
 component('chart_dd04-chart-average-order-value-per-channel') {
     ctx.reportData = query('''
-SELECT o.channel AS channel,
-       round(avg(o.total_amount), 2) AS avg_order_value,
-       count(*) AS orders
-FROM dash_demo.orders o
-WHERE o.status <> 'cancelled'
-  AND (o.status <> 'returned' OR :includeReturns)
-GROUP BY 1
-ORDER BY avg_order_value DESC
+SELECT "channel", CAST(AVG(CAST("total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "total_amount_avg"
+FROM "dash_demo"."orders"
+WHERE "status" <> 'cancelled'
+  AND (:includeReturns = TRUE OR "status" <> 'returned')
+GROUP BY "channel"
+ORDER BY CASE WHEN CAST(AVG(CAST("total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST("total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC
+LIMIT 10000
 ''')
 }
 
-// ─── Widget: chart_dd04-chart-channel-share-per-month (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd04-chart-average-order-value-per-channel__rows (type=chart, dataSource=sql) ───
+component('chart_dd04-chart-average-order-value-per-channel__rows') {
+    ctx.reportData = query('''
+SELECT *
+FROM "dash_demo"."orders"
+WHERE "status" <> 'cancelled'
+  AND (:includeReturns = TRUE OR "status" <> 'returned')
+  AND "channel" = :__drill_channel
+LIMIT 500
+''')
+}
+
+// ─── Widget: chart_dd04-chart-channel-share-per-month (type=chart, dataSource=visual) ───
 component('chart_dd04-chart-channel-share-per-month') {
     ctx.reportData = query('''
-SELECT date_trunc('month', o.order_ts) AS month,
-       o.channel AS channel,
-       round(100.0 * count(*)
-             / sum(count(*)) OVER (PARTITION BY date_trunc('month', o.order_ts)), 2) AS share_pct
-FROM dash_demo.orders o
-WHERE o.status <> 'cancelled'
-  AND (o.status <> 'returned' OR :includeReturns)
-GROUP BY 1, 2
-ORDER BY 1, 2
+SELECT strftime("order_ts", '%Y-%m') AS "order_ts", "channel", COUNT(*) AS "count"
+FROM "dash_demo"."orders"
+WHERE "status" <> 'cancelled'
+  AND (:includeReturns = TRUE OR "status" <> 'returned')
+GROUP BY strftime("order_ts", '%Y-%m'), "channel"
+LIMIT 10000
 ''')
 }
 

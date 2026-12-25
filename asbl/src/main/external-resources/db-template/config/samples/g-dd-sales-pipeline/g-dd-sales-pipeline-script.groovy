@@ -5,27 +5,25 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: value_open_pipeline_pipeline (type=value, dataSource=sql) ───
-component('value_open_pipeline_pipeline') {
+// ─── Widget: value_amount_sum_pipeline (type=value, dataSource=visual) ───
+component('value_amount_sum_pipeline') {
     ctx.reportData = query('''
-SELECT round(sum(c.amount), 2) AS open_pipeline
-FROM dash_demo.crm_opportunities c
-WHERE c.stage NOT IN ('won', 'lost')
-  AND c.expected_close_date >= :closeFrom
-  AND c.expected_close_date <= :closeTo
-  AND c.owner_employee_id = :repEmployeeId
+SELECT CAST(SUM("amount") AS DECIMAL(31,4)) AS "amount_sum"
+FROM "dash_demo"."crm_opportunities"
+WHERE "stage" NOT IN ('lost', 'won')
+  AND "expected_close_date" >= :closeFrom AND "expected_close_date" < :closeTo__next_day
+  AND "owner_employee_id" = :repEmployeeId
 ''')
 }
 
-// ─── Widget: value_weighted_pipeline_pipeline (type=value, dataSource=sql) ───
-component('value_weighted_pipeline_pipeline') {
+// ─── Widget: value_weighted_sum_pipeline (type=value, dataSource=visual) ───
+component('value_weighted_sum_pipeline') {
     ctx.reportData = query('''
-SELECT round(sum(c.amount * c.probability_pct / 100.0), 2) AS weighted_pipeline
-FROM dash_demo.crm_opportunities c
-WHERE c.stage NOT IN ('won', 'lost')
-  AND c.expected_close_date >= :closeFrom
-  AND c.expected_close_date <= :closeTo
-  AND c.owner_employee_id = :repEmployeeId
+SELECT CAST(SUM((CAST(("amount" * "probability_pct") AS DECIMAL(31,4)) / NULLIF(100, 0))) AS DECIMAL(31,4)) AS "weighted_sum"
+FROM "dash_demo"."crm_opportunities"
+WHERE "stage" NOT IN ('lost', 'won')
+  AND "expected_close_date" >= :closeFrom AND "expected_close_date" < :closeTo__next_day
+  AND "owner_employee_id" = :repEmployeeId
 ''')
 }
 
@@ -63,31 +61,53 @@ SELECT round(
 ''')
 }
 
-// ─── Widget: chart_dd07-chart-deals-by-stage (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd07-chart-deals-by-stage (type=chart, dataSource=visual) ───
 component('chart_dd07-chart-deals-by-stage') {
     ctx.reportData = query('''
-SELECT c.stage AS stage,
-       count(*) AS deals,
-       round(sum(c.amount), 2) AS pipeline
-FROM dash_demo.crm_opportunities c
-WHERE c.stage NOT IN ('won', 'lost')
-  AND c.owner_employee_id = :repEmployeeId
-GROUP BY 1
-ORDER BY deals DESC
+SELECT "stage", COUNT(*) AS "count"
+FROM "dash_demo"."crm_opportunities"
+WHERE "stage" NOT IN ('lost', 'won')
+  AND "owner_employee_id" = :repEmployeeId
+GROUP BY "stage"
+ORDER BY COUNT(*) DESC
+LIMIT 10000
 ''')
 }
 
-// ─── Widget: chart_dd07-chart-win-rate-by-lead-source (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd07-chart-deals-by-stage__rows (type=chart, dataSource=sql) ───
+component('chart_dd07-chart-deals-by-stage__rows') {
+    ctx.reportData = query('''
+SELECT *
+FROM "dash_demo"."crm_opportunities"
+WHERE "stage" NOT IN ('lost', 'won')
+  AND "owner_employee_id" = :repEmployeeId
+  AND "stage" = :__drill_stage
+LIMIT 500
+''')
+}
+
+// ─── Widget: chart_dd07-chart-win-rate-by-lead-source (type=chart, dataSource=visual) ───
 component('chart_dd07-chart-win-rate-by-lead-source') {
     ctx.reportData = query('''
-SELECT c.lead_source AS lead_source,
-       round(100.0 * count(CASE WHEN c.stage = 'won' THEN 1 END) / count(*), 2) AS win_rate_pct,
-       count(*) AS closed_deals
-FROM dash_demo.crm_opportunities c
-WHERE c.stage IN ('won', 'lost')
-  AND c.owner_employee_id = :repEmployeeId
-GROUP BY 1
-ORDER BY win_rate_pct DESC
+SELECT "lead_source", CAST(AVG(CAST((CASE WHEN ("stage" = 'won') THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "won_avg"
+FROM "dash_demo"."crm_opportunities"
+WHERE "stage" IN ('lost', 'won')
+  AND "owner_employee_id" = :repEmployeeId
+GROUP BY "lead_source"
+ORDER BY CASE WHEN CAST(AVG(CAST((CASE WHEN ("stage" = 'won') THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST((CASE WHEN ("stage" = 'won') THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC
+LIMIT 10000
+''')
+}
+
+// ─── Widget: chart_dd07-chart-win-rate-by-lead-source__rows (type=chart, dataSource=sql) ───
+component('chart_dd07-chart-win-rate-by-lead-source__rows') {
+    ctx.reportData = query('''
+SELECT "crm_opportunities".*, (CASE WHEN ("stage" = 'won') THEN 100 ELSE 0 END) AS "won"
+FROM "dash_demo"."crm_opportunities"
+WHERE "stage" IN ('lost', 'won')
+  AND "owner_employee_id" = :repEmployeeId
+  AND "lead_source" = :__drill_lead_source
+LIMIT 500
 ''')
 }
 
@@ -96,10 +116,10 @@ component('tabulator_crm_opportunities_deals') {
     ctx.reportData = query('''
 SELECT *
 FROM "dash_demo"."crm_opportunities"
-WHERE "stage" NOT IN ('won', 'lost')
+WHERE "stage" NOT IN ('lost', 'won')
   AND "expected_close_date" >= :closeFrom AND "expected_close_date" < :closeTo__next_day
   AND "owner_employee_id" = :repEmployeeId
-ORDER BY CASE WHEN "expected_close_date" IS NULL THEN 1 ELSE 0 END, "expected_close_date" asc
+ORDER BY CASE WHEN "expected_close_date" IS NULL THEN 1 ELSE 0 END, "expected_close_date" ASC
 LIMIT 500
 ''')
 }

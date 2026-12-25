@@ -1,28 +1,27 @@
 chart('chart_dd09-chart-new-customers-per-month-by-channel') {
   type 'line'
   data {
-    labelField 'month'
-    seriesField 'channel'
     datasets {
       dataset {
-        field 'new_customers'
-        label 'New customers'
+        field 'count'
       }
     }
+    labelField 'signup_date'
+    seriesField 'channel'
   }
+  sort 'name'
 }
 
 
 chart('chart_dd09-chart-segment-mix') {
   type 'doughnut'
   data {
-    labelField 'segment'
     datasets {
       dataset {
-        field 'customer_id_count'
-        label 'Customers'
+        field 'count'
       }
     }
+    labelField 'segment'
   }
 }
 
@@ -30,12 +29,11 @@ chart('chart_dd09-chart-segment-mix') {
 chart('chart_dd09-chart-customers-by-lifetime-orders') {
   type 'bar'
   data {
-    labelField 'lifetime_orders'
     datasets {
       dataset {
         field 'customers'
-        label 'Customers'
       }
     }
+    labelField 'lifetime_orders'
   }
 }

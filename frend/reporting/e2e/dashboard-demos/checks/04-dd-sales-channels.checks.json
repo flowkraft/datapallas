@@ -19,10 +19,11 @@
       "format": "percent",
       "value": 15.25,
       "sql": "SELECT round(100.0 * sum(CASE WHEN o.channel = 'marketplace' THEN o.total_amount ELSE 0 END) / sum(o.total_amount), 2) FROM dash_demo.orders o WHERE o.status <> 'cancelled' AND o.status <> 'returned'",
-      "column": "share_pct",
+      "column": "total_amount_sum",
       "row": {
         "channel": "marketplace"
-      }
+      },
+      "reading": "share"
     },
     {
       "widget": "chart-revenue-mix-by-channel",
@@ -30,10 +31,11 @@
       "format": "percent",
       "value": 10.67,
       "sql": "SELECT round(100.0 * sum(CASE WHEN o.channel = 'mobile_app' THEN o.total_amount ELSE 0 END) / sum(o.total_amount), 2) FROM dash_demo.orders o WHERE o.status <> 'cancelled' AND o.status <> 'returned'",
-      "column": "share_pct",
+      "column": "total_amount_sum",
       "row": {
         "channel": "mobile_app"
-      }
+      },
+      "reading": "share"
     },
     {
       "widget": "chart-average-order-value-per-channel",
@@ -41,7 +43,7 @@
       "format": "currency",
       "value": 2861.32,
       "sql": "SELECT round(avg(o.total_amount), 2) FROM dash_demo.orders o WHERE o.status <> 'cancelled' AND o.status <> 'returned' AND o.channel = 'marketplace'",
-      "column": "avg_order_value",
+      "column": "total_amount_avg",
       "row": {
         "channel": "marketplace"
       }
@@ -63,10 +65,11 @@
           "format": "percent",
           "value": 16.02,
           "sql": "SELECT round(100.0 * sum(CASE WHEN o.channel = 'marketplace' THEN o.total_amount ELSE 0 END) / sum(o.total_amount), 2) FROM dash_demo.orders o WHERE o.status <> 'cancelled'",
-          "column": "share_pct",
+          "column": "total_amount_sum",
           "row": {
             "channel": "marketplace"
-          }
+          },
+          "reading": "share"
         },
         {
           "widget": "chart-revenue-mix-by-channel",
@@ -74,10 +77,11 @@
           "format": "percent",
           "value": 10.61,
           "sql": "SELECT round(100.0 * sum(CASE WHEN o.channel = 'mobile_app' THEN o.total_amount ELSE 0 END) / sum(o.total_amount), 2) FROM dash_demo.orders o WHERE o.status <> 'cancelled'",
-          "column": "share_pct",
+          "column": "total_amount_sum",
           "row": {
             "channel": "mobile_app"
-          }
+          },
+          "reading": "share"
         },
         {
           "widget": "chart-average-order-value-per-channel",
@@ -85,7 +89,7 @@
           "format": "currency",
           "value": 2854.62,
           "sql": "SELECT round(avg(o.total_amount), 2) FROM dash_demo.orders o WHERE o.status <> 'cancelled' AND o.channel = 'marketplace'",
-          "column": "avg_order_value",
+          "column": "total_amount_avg",
           "row": {
             "channel": "marketplace"
           }

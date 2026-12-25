@@ -1,8 +1,8 @@
 {
-  "trend_week_week" : {
-    "field" : "on_time_rate",
+  "trend_delivered_ts_week" : {
+    "field" : "on_time_avg",
     "format" : "percent",
     "label" : "On-time % per week",
-    "dateField" : "week"
+    "dateField" : "delivered_ts"
   }
 }

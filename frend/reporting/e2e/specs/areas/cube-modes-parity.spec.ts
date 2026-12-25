@@ -31,13 +31,7 @@ import { Constants } from '../../utils/constants';
 import { FluentTester } from '../../helpers/fluent-tester';
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
 import { getCanvasComponentIds } from '../../helpers/dashboard-test-helper';
-import {
-  createFreshCanvas,
-  addCubeToCanvas,
-  openCubeFolders,
-  switchToWidget,
-  clickWidgetHeader,
-} from '../../helpers/explore-data-test-helper';
+import { createFreshCanvas, addCubeToCanvas, openCubeFolders, switchToWidget, clickWidgetHeader } from '../../helpers/explore-data-test-helper';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const test = electronBeforeAfterAllTest as any;

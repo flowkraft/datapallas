@@ -67,17 +67,15 @@ WHERE cancel_date IS NULL
 ''')
 }
 
-// ─── Widget: chart_dd11-chart-orders-per-month (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd11-chart-orders-per-month (type=chart, dataSource=visual) ───
 component('chart_dd11-chart-orders-per-month') {
     ctx.reportData = query('''
-SELECT date_trunc('month', o.order_ts) AS month,
-       count(*) AS orders,
-       round(sum(o.total_amount), 2) AS revenue
-FROM dash_demo.orders o
-WHERE o.status <> 'cancelled'
-  AND o.customer_id = :customerId
-GROUP BY 1
-ORDER BY 1
+SELECT strftime("order_ts", '%Y-%m') AS "order_ts", COUNT(*) AS "count", CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
+FROM "dash_demo"."orders"
+WHERE "status" <> 'cancelled'
+  AND "customer_id" = :customerId
+GROUP BY strftime("order_ts", '%Y-%m')
+LIMIT 10000
 ''')
 }
 
@@ -96,38 +94,25 @@ ORDER BY spend DESC
 ''')
 }
 
-// ─── Widget: tabulator_orders_orders (type=tabulator, dataSource=sql) ───
+// ─── Widget: tabulator_orders_orders (type=tabulator, dataSource=visual) ───
 component('tabulator_orders_orders') {
     ctx.reportData = query('''
-SELECT o.order_id AS order_id,
-       CAST(o.order_ts AS DATE) AS ordered,
-       o.channel AS channel,
-       o.status AS status,
-       o.carrier AS carrier,
-       o.promised_date AS promised,
-       CAST(o.delivered_ts AS DATE) AS delivered,
-       round(o.total_amount, 2) AS total_amount
-FROM dash_demo.orders o
-WHERE o.customer_id = :customerId
-ORDER BY o.order_ts DESC
+SELECT "order_id", "order_ts", "channel", "status", "total_amount", "carrier", "promised_date", "delivered_ts"
+FROM "dash_demo"."orders"
+WHERE "customer_id" = :customerId
+ORDER BY CASE WHEN "order_ts" IS NULL THEN 1 ELSE 0 END, "order_ts" DESC
 LIMIT 20
 ''')
 }
 
-// ─── Widget: tabulator_support_tickets_tickets (type=tabulator, dataSource=sql) ───
+// ─── Widget: tabulator_support_tickets_tickets (type=tabulator, dataSource=visual) ───
 component('tabulator_support_tickets_tickets') {
     ctx.reportData = query('''
-SELECT t.ticket_id AS ticket_id,
-       CAST(t.opened_ts AS DATE) AS opened,
-       t.category AS category,
-       t.priority AS priority,
-       t.status AS status,
-       t.channel AS channel,
-       t.sla_breached AS sla_breached,
-       t.csat_score AS csat
-FROM dash_demo.support_tickets t
-WHERE t.customer_id = :customerId
-ORDER BY t.opened_ts DESC
+SELECT "ticket_id", "opened_ts", "status", "priority", "channel", "category", "sla_breached", "csat_score"
+FROM "dash_demo"."support_tickets"
+WHERE "customer_id" = :customerId
+ORDER BY CASE WHEN "opened_ts" IS NULL THEN 1 ELSE 0 END, "opened_ts" DESC
+LIMIT 500
 ''')
 }
 

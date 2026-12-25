@@ -5,6 +5,25 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-customer-growth-low-code",
   "state": {
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "segment",
+          "label": "Segment",
+          "type": "string",
+          "control": "radio",
+          "choices": "SELECT DISTINCT \"segment\" FROM \"dash_demo\".\"customers\" WHERE \"segment\" IS NOT NULL ORDER BY \"segment\""
+        },
+        {
+          "id": "acquisitionChannel",
+          "label": "Acquisition channel",
+          "type": "string",
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT \"acquisition_channel\" FROM \"dash_demo\".\"customers\" WHERE \"acquisition_channel\" IS NOT NULL ORDER BY \"acquisition_channel\"",
+          "defaultValue": []
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd09-text-title",
@@ -52,26 +71,20 @@
             "summarize": [
               {
                 "aggregation": "COUNT",
-                "field": "customer_id"
+                "field": "*"
               }
             ],
             "groupBy": [],
-            "sort": [],
-            "groupByNumericBuckets": {},
-            "groupByBuckets": {}
+            "sort": []
           },
-          "generatedSql": "SELECT COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})",
-          "sql": "SELECT COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nLIMIT 500",
-          "executeVersion": 1
+          "generatedSql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})",
+          "tables": [
+            "dash_demo.customers"
+          ]
         },
         "displayConfig": {
-          "dslConfig": {
-            "options": {
-              "layout": "fitColumns",
-              "autoColumns": true
-            }
-          },
-          "field": "customer_id_count",
+          "_auto_type": true,
+          "field": "count",
           "_auto_field": true,
           "format": "number",
           "_auto_format": true,
@@ -79,7 +92,7 @@
         },
         "columns": [
           {
-            "columnName": "customer_id_count",
+            "columnName": "count",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -88,8 +101,7 @@
           "dims": [],
           "measures": [
             {
-              "name": "customer_id_count",
-              "kind": "measure"
+              "name": "count"
             }
           ]
         }
@@ -104,28 +116,45 @@
           "h": 3
         },
         "dataSource": {
-          "mode": "sql",
+          "mode": "visual",
           "visualQuery": {
             "kind": "table",
             "table": "customers",
             "tableSchema": "dash_demo",
-            "filters": [],
-            "summarize": [],
+            "filters": [
+              {
+                "column": "segment",
+                "operator": "equals",
+                "value": "${segment}"
+              },
+              {
+                "column": "acquisition_channel",
+                "operator": "in",
+                "value": "${acquisitionChannel}"
+              },
+              {
+                "column": "signup_date",
+                "operator": "last_n_days",
+                "value": "30"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "COUNT",
+                "field": "*"
+              }
+            ],
             "groupBy": [],
-            "sort": [],
-            "limit": 500
+            "sort": []
           },
-          "sql": "SELECT count(*) AS new_customers\nFROM dash_demo.customers c\nWHERE true\n  AND c.segment = ${segment}\n  AND c.acquisition_channel IN (${acquisitionChannel})\n  AND c.signup_date > (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY\n  AND c.signup_date <= (SELECT a.as_of FROM dash_demo.as_of a)",
-          "executeVersion": 1
+          "generatedSql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\n  AND \"signup_date\" >= DATE '2026-09-01' AND \"signup_date\" < DATE '2026-10-01'",
+          "tables": [
+            "dash_demo.customers"
+          ]
         },
         "displayConfig": {
-          "dslConfig": {
-            "options": {
-              "layout": "fitColumns",
-              "autoColumns": true
-            }
-          },
-          "field": "new_customers",
+          "_auto_type": true,
+          "field": "count",
           "_auto_field": true,
           "format": "number",
           "_auto_format": true,
@@ -133,7 +162,7 @@
         },
         "columns": [
           {
-            "columnName": "new_customers",
+            "columnName": "count",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -142,8 +171,7 @@
           "dims": [],
           "measures": [
             {
-              "name": "new_customers",
-              "kind": "measure"
+              "name": "count"
             }
           ]
         }
@@ -178,45 +206,29 @@
             "summarize": [
               {
                 "aggregation": "COUNT",
-                "field": "customer_id"
+                "field": "*"
               }
             ],
             "groupBy": [
               "signup_date"
             ],
-            "sort": [
-              {
-                "column": "signup_date",
-                "direction": "ASC"
-              }
-            ],
-            "groupByNumericBuckets": {},
+            "sort": [],
             "groupByBuckets": {
               "signup_date": "month"
             }
           },
-          "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"signup_date\", '%Y-%m') AS \"signup_date\", COUNT(\"customer_id\") AS \"customer_id_count\"\n  FROM \"dash_demo\".\"customers\"\n  WHERE \"segment\" = ${segment}\n    AND \"acquisition_channel\" IN (${acquisitionChannel})\n  GROUP BY strftime(\"signup_date\", '%Y-%m')\n) grouped_rows\nORDER BY CASE WHEN \"signup_date\" IS NULL THEN 1 ELSE 0 END, \"signup_date\" ASC\nLIMIT 10000",
-          "sql": "SELECT *\nFROM (\n  SELECT strftime(\"signup_date\", '%Y-%m') AS \"signup_date\", COUNT(\"customer_id\") AS \"customer_id_count\"\n  FROM \"dash_demo\".\"customers\"\n  WHERE \"segment\" = ${segment}\n    AND \"acquisition_channel\" IN (${acquisitionChannel})\n  GROUP BY strftime(\"signup_date\", '%Y-%m')\n) grouped_rows\nORDER BY CASE WHEN \"signup_date\" IS NULL THEN 1 ELSE 0 END, \"signup_date\" ASC\nLIMIT 500",
-          "executeVersion": 1
+          "generatedSql": "SELECT strftime(\"signup_date\", '%Y-%m') AS \"signup_date\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nGROUP BY strftime(\"signup_date\", '%Y-%m')\nLIMIT 10000",
+          "tables": [
+            "dash_demo.customers"
+          ]
         },
         "displayConfig": {
-          "dslConfig": {
-            "type": "line",
-            "data": {
-              "labelField": "signup_date",
-              "datasets": [
-                {
-                  "field": "customer_id_count",
-                  "label": "customer_id_count"
-                }
-              ]
-            }
-          },
           "dateField": "signup_date",
           "_auto_dateField": true,
-          "field": "customer_id_count",
+          "field": "count",
           "_auto_field": true,
           "format": "number",
+          "_auto_format": true,
           "widgetTitle": "New customers per month"
         },
         "columns": [
@@ -233,7 +245,7 @@
             "defaultValue": null
           },
           {
-            "columnName": "customer_id_count",
+            "columnName": "count",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -243,15 +255,12 @@
             {
               "name": "signup_date",
               "kind": "temporal",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "bucket": "month"
             }
           ],
           "measures": [
             {
-              "name": "customer_id_count",
-              "kind": "measure"
+              "name": "count"
             }
           ]
         }
@@ -267,26 +276,14 @@
         },
         "dataSource": {
           "mode": "sql",
-          "visualQuery": {
-            "kind": "table",
-            "table": "orders",
-            "tableSchema": "dash_demo",
-            "filters": [],
-            "summarize": [],
-            "groupBy": [],
-            "sort": [],
-            "limit": 500
-          },
           "sql": "SELECT round(1.0 * count(CASE WHEN b.orders > 1 THEN 1 END) / count(*), 4) AS repeat_buyer_pct\nFROM (SELECT (SELECT count(*) FROM dash_demo.orders o\n              WHERE o.customer_id = c.customer_id\n                AND o.status <> 'cancelled') AS orders\n      FROM dash_demo.customers c\n      WHERE true\n        AND c.segment = ${segment}\n        AND c.acquisition_channel IN (${acquisitionChannel})\n     ) b",
-          "executeVersion": 1
+          "tables": [
+            "dash_demo.orders",
+            "dash_demo.customers"
+          ]
         },
         "displayConfig": {
-          "dslConfig": {
-            "options": {
-              "layout": "fitColumns",
-              "autoColumns": true
-            }
-          },
+          "_auto_type": true,
           "field": "repeat_buyer_pct",
           "_auto_field": true,
           "format": "percent",
@@ -304,8 +301,7 @@
           "dims": [],
           "measures": [
             {
-              "name": "repeat_buyer_pct",
-              "kind": "measure"
+              "name": "repeat_buyer_pct"
             }
           ]
         }
@@ -345,23 +341,14 @@
             "summarize": [
               {
                 "aggregation": "COUNT",
-                "field": "customer_id"
+                "field": "*"
               }
             ],
             "groupBy": [
               "signup_date",
               "channel"
             ],
-            "sort": [
-              {
-                "column": "signup_date",
-                "direction": "ASC"
-              },
-              {
-                "column": "channel",
-                "direction": "ASC"
-              }
-            ],
+            "sort": [],
             "computed": [
               {
                 "name": "channel",
@@ -371,30 +358,36 @@
                 "formula": "IF(acquisition_channel = 'partner' OR acquisition_channel = 'email', 'Other', acquisition_channel)"
               }
             ],
-            "groupByNumericBuckets": {},
             "groupByBuckets": {
               "signup_date": "month"
             }
           },
-          "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"signup_date\", '%Y-%m') AS \"signup_date\", (CASE WHEN ((\"acquisition_channel\" = 'partner') OR (\"acquisition_channel\" = 'email')) THEN 'Other' ELSE \"acquisition_channel\" END) AS \"channel\", COUNT(\"customer_id\") AS \"customer_id_count\"\n  FROM \"dash_demo\".\"customers\"\n  WHERE \"segment\" = ${segment}\n    AND \"acquisition_channel\" IN (${acquisitionChannel})\n    AND \"signup_date\" >= DATE '2024-01-01'\n  GROUP BY strftime(\"signup_date\", '%Y-%m'), (CASE WHEN ((\"acquisition_channel\" = 'partner') OR (\"acquisition_channel\" = 'email')) THEN 'Other' ELSE \"acquisition_channel\" END)\n) grouped_rows\nORDER BY CASE WHEN \"signup_date\" IS NULL THEN 1 ELSE 0 END, \"signup_date\" ASC, CASE WHEN \"channel\" IS NULL THEN 1 ELSE 0 END, \"channel\" ASC\nLIMIT 10000",
-          "sql": "SELECT *\nFROM (\n  SELECT strftime(\"signup_date\", '%Y-%m') AS \"signup_date\", (CASE WHEN ((\"acquisition_channel\" = 'partner') OR (\"acquisition_channel\" = 'email')) THEN 'Other' ELSE \"acquisition_channel\" END) AS \"channel\", COUNT(\"customer_id\") AS \"customer_id_count\"\n  FROM \"dash_demo\".\"customers\"\n  WHERE \"segment\" = ${segment}\n    AND \"acquisition_channel\" IN (${acquisitionChannel})\n    AND \"signup_date\" >= DATE '2024-01-01'\n  GROUP BY strftime(\"signup_date\", '%Y-%m'), (CASE WHEN ((\"acquisition_channel\" = 'partner') OR (\"acquisition_channel\" = 'email')) THEN 'Other' ELSE \"acquisition_channel\" END)\n) grouped_rows\nORDER BY CASE WHEN \"signup_date\" IS NULL THEN 1 ELSE 0 END, \"signup_date\" ASC, CASE WHEN \"channel\" IS NULL THEN 1 ELSE 0 END, \"channel\" ASC\nLIMIT 500",
-          "executeVersion": 1
+          "generatedSql": "SELECT strftime(\"signup_date\", '%Y-%m') AS \"signup_date\", (CASE WHEN ((\"acquisition_channel\" = 'partner') OR (\"acquisition_channel\" = 'email')) THEN 'Other' ELSE \"acquisition_channel\" END) AS \"channel\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\n  AND \"signup_date\" >= DATE '2024-01-01'\nGROUP BY strftime(\"signup_date\", '%Y-%m'), (CASE WHEN ((\"acquisition_channel\" = 'partner') OR (\"acquisition_channel\" = 'email')) THEN 'Other' ELSE \"acquisition_channel\" END)\nLIMIT 10000",
+          "tables": [
+            "dash_demo.customers"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "New customers per month by channel",
+          "_auto_type": true,
+          "_auto_chartType": true,
+          "_auto_chartX": true,
+          "_auto_chartY": true,
+          "_auto_chartSort": true,
           "dslConfig": {
             "type": "line",
             "data": {
-              "labelField": "signup_date",
               "datasets": [
                 {
-                  "field": "customer_id_count",
-                  "label": "New customers"
+                  "field": "count"
                 }
               ],
+              "labelField": "signup_date",
               "seriesField": "channel"
-            }
-          }
+            },
+            "sort": "name"
+          },
+          "widgetTitle": "New customers per month by channel",
+          "_auto_chartSeries": true
         },
         "columns": [
           {
@@ -410,7 +403,12 @@
             "defaultValue": null
           },
           {
-            "columnName": "customer_id_count",
+            "columnName": "channel",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "count",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -420,15 +418,16 @@
             {
               "name": "signup_date",
               "kind": "temporal",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "bucket": "month"
+            },
+            {
+              "name": "channel",
+              "kind": "category-low"
             }
           ],
           "measures": [
             {
-              "name": "customer_id_count",
-              "kind": "measure"
+              "name": "count"
             }
           ]
         }
@@ -463,7 +462,7 @@
             "summarize": [
               {
                 "aggregation": "COUNT",
-                "field": "customer_id"
+                "field": "*"
               }
             ],
             "groupBy": [
@@ -471,49 +470,65 @@
             ],
             "sort": [
               {
-                "column": "customer_id_count",
+                "column": "count",
                 "direction": "DESC"
               }
-            ],
-            "groupByNumericBuckets": {},
-            "groupByBuckets": {}
+            ]
           },
-          "generatedSql": "SELECT \"segment\", COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nGROUP BY \"segment\"\nORDER BY COUNT(\"customer_id\") DESC\nLIMIT 10000",
+          "generatedSql": "SELECT \"segment\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nGROUP BY \"segment\"\nORDER BY COUNT(*) DESC\nLIMIT 10000",
           "rowsSql": "SELECT *\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\n  AND \"segment\" = ${__drill_segment}\nLIMIT 500",
           "rowsFields": [
             "segment"
           ],
-          "sql": "SELECT \"segment\", COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nGROUP BY \"segment\"\nORDER BY COUNT(\"customer_id\") DESC\nLIMIT 500",
-          "executeVersion": 1
+          "tables": [
+            "dash_demo.customers"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Segment mix",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "doughnut",
             "data": {
               "datasets": [
                 {
-                  "field": "customer_id_count",
-                  "label": "Customers"
+                  "field": "count"
                 }
               ],
               "labelField": "segment"
             }
-          }
+          },
+          "widgetTitle": "Segment mix"
         },
         "columns": [
           {
-            "columnName": "customer_id_count",
+            "columnName": "segment",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "count",
             "typeName": "DOUBLE",
             "isNullable": true
           }
         ],
         "shape": {
-          "dims": [],
+          "dims": [
+            {
+              "name": "segment",
+              "kind": "category-low"
+            }
+          ],
           "measures": [
             {
-              "name": "customer_id_count",
-              "kind": "measure"
+              "name": "count"
             }
           ]
         }
@@ -548,7 +563,7 @@
             "summarize": [
               {
                 "aggregation": "COUNT",
-                "field": "customer_id"
+                "field": "*"
               }
             ],
             "groupBy": [
@@ -556,43 +571,60 @@
             ],
             "sort": [
               {
-                "column": "customer_id_count",
+                "column": "count",
                 "direction": "DESC"
               }
-            ],
-            "groupByNumericBuckets": {},
-            "groupByBuckets": {}
+            ]
           },
-          "generatedSql": "SELECT \"country_code\", COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nGROUP BY \"country_code\"\nORDER BY COUNT(\"customer_id\") DESC\nLIMIT 10000",
-          "sql": "SELECT \"country_code\", COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nGROUP BY \"country_code\"\nORDER BY COUNT(\"customer_id\") DESC\nLIMIT 500",
-          "executeVersion": 1
+          "generatedSql": "SELECT \"country_code\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nGROUP BY \"country_code\"\nORDER BY COUNT(*) DESC\nLIMIT 10000",
+          "tables": [
+            "dash_demo.customers"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Customers by country",
+          "_auto_type": true,
           "mapType": "region",
           "_auto_mapType": true,
-          "region": "world_countries",
-          "_auto_region": true,
           "regionField": "country_code",
           "_auto_regionField": true,
-          "field": "customer_id_count",
+          "region": "world_countries",
+          "_auto_region": true,
+          "field": "count",
           "_auto_field": true,
           "format": "number",
-          "_auto_format": true
+          "_auto_format": true,
+          "widgetTitle": "Customers by country"
         },
         "columns": [
           {
-            "columnName": "customer_id_count",
+            "columnName": "country_code",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "semanticHint": "country"
+          },
+          {
+            "columnName": "count",
             "typeName": "DOUBLE",
             "isNullable": true
           }
         ],
         "shape": {
-          "dims": [],
+          "dims": [
+            {
+              "name": "country_code",
+              "kind": "id"
+            }
+          ],
           "measures": [
             {
-              "name": "customer_id_count",
-              "kind": "measure"
+              "name": "count"
             }
           ]
         }
@@ -608,33 +640,27 @@
         },
         "dataSource": {
           "mode": "sql",
-          "visualQuery": {
-            "kind": "table",
-            "table": "orders",
-            "tableSchema": "dash_demo",
-            "filters": [],
-            "summarize": [],
-            "groupBy": [],
-            "sort": [],
-            "limit": 500
-          },
           "sql": "SELECT b.bucket AS lifetime_orders,\n       count(*) AS customers\nFROM (SELECT CASE WHEN n.orders = 0 THEN 'none'\n                  WHEN n.orders = 1 THEN '1'\n                  WHEN n.orders <= 3 THEN '2-3'\n                  WHEN n.orders <= 5 THEN '4-5'\n                  WHEN n.orders <= 9 THEN '6-9'\n                  ELSE '10 or more' END AS bucket,\n             CASE WHEN n.orders = 0 THEN 0\n                  WHEN n.orders = 1 THEN 1\n                  WHEN n.orders <= 3 THEN 2\n                  WHEN n.orders <= 5 THEN 3\n                  WHEN n.orders <= 9 THEN 4\n                  ELSE 5 END AS sort_key\n      FROM (SELECT (SELECT count(*) FROM dash_demo.orders o\n                    WHERE o.customer_id = c.customer_id\n                      AND o.status <> 'cancelled') AS orders\n            FROM dash_demo.customers c\n            WHERE true\n              AND c.segment = ${segment}\n              AND c.acquisition_channel IN (${acquisitionChannel})\n           ) n\n     ) b\nGROUP BY 1, b.sort_key\nORDER BY b.sort_key",
-          "executeVersion": 1
+          "tables": [
+            "dash_demo.orders",
+            "dash_demo.customers"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Customers by lifetime orders",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "bar",
             "data": {
-              "labelField": "lifetime_orders",
               "datasets": [
                 {
-                  "field": "customers",
-                  "label": "Customers"
+                  "field": "customers"
                 }
-              ]
+              ],
+              "labelField": "lifetime_orders"
             }
-          }
+          },
+          "widgetTitle": "Customers by lifetime orders"
         },
         "columns": [
           {
@@ -652,16 +678,12 @@
           "dims": [
             {
               "name": "lifetime_orders",
-              "kind": "temporal",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "kind": "temporal"
             }
           ],
           "measures": [
             {
-              "name": "customers",
-              "kind": "measure"
+              "name": "customers"
             }
           ]
         }
@@ -677,30 +699,24 @@
         },
         "dataSource": {
           "mode": "sql",
-          "visualQuery": {
-            "kind": "table",
-            "table": "orders",
-            "tableSchema": "dash_demo",
-            "filters": [],
-            "summarize": [],
-            "groupBy": [],
-            "sort": [],
-            "limit": 500
-          },
           "sql": "SELECT c.name AS customer,\n       c.segment AS segment,\n       c.acquisition_channel AS acquisition_channel,\n       g.country AS country,\n       c.signup_date AS signup_date,\n       (SELECT round(o.total_amount, 2) FROM dash_demo.orders o\n        WHERE o.customer_id = c.customer_id\n          AND o.status <> 'cancelled'\n        ORDER BY o.order_ts\n        LIMIT 1) AS first_order_value\nFROM dash_demo.customers c\nJOIN dash_demo.geo_cities g ON g.city_id = c.city_id\nWHERE true\n  AND c.segment = ${segment}\n  AND c.acquisition_channel IN (${acquisitionChannel})\nORDER BY c.signup_date DESC\nLIMIT 200",
-          "executeVersion": 1
+          "tables": [
+            "dash_demo.orders",
+            "dash_demo.customers",
+            "dash_demo.geo_cities"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Newest customers",
           "dslConfig": {
             "options": {
               "layout": "fitColumns",
               "autoColumns": true,
               "pagination": true,
               "paginationSize": 10,
-              "theme": "modern"
+              "paginationCounter": "rows"
             }
-          }
+          },
+          "widgetTitle": "Newest customers"
         },
         "columns": [
           {
@@ -721,16 +737,17 @@
           {
             "columnName": "country",
             "typeName": "VARCHAR",
-            "isNullable": true
+            "isNullable": true,
+            "semanticHint": "country"
           },
           {
             "columnName": "signup_date",
-            "typeName": "VARCHAR",
+            "typeName": "TIMESTAMP",
             "isNullable": true
           },
           {
             "columnName": "first_order_value",
-            "typeName": "VARCHAR",
+            "typeName": "DOUBLE",
             "isNullable": true
           }
         ],
@@ -738,71 +755,32 @@
           "dims": [
             {
               "name": "customer",
-              "kind": "category-low",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "kind": "category-low"
             },
             {
               "name": "segment",
-              "kind": "category-low",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "kind": "category-low"
             },
             {
               "name": "acquisition_channel",
-              "kind": "category-low",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "kind": "category-low"
             },
             {
               "name": "country",
-              "kind": "category-low",
-              "isState": false,
-              "isCountry": true,
-              "isCoordinate": false
+              "kind": "category-low"
             },
             {
               "name": "signup_date",
-              "kind": "temporal",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
-            },
-            {
-              "name": "first_order_value",
-              "kind": "category-low",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "kind": "temporal"
             }
           ],
-          "measures": []
+          "measures": [
+            {
+              "name": "first_order_value"
+            }
+          ]
         }
       }
-    ],
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "segment",
-          "type": "string",
-          "label": "Segment",
-          "description": "",
-          "control": "radio",
-          "choices": "SELECT '' AS value, '-- All segments --' AS label UNION ALL SELECT DISTINCT segment AS value, segment AS label FROM dash_demo.customers ORDER BY label"
-        },
-        {
-          "id": "acquisitionChannel",
-          "type": "string",
-          "label": "Acquisition channel",
-          "description": "",
-          "defaultValue": [],
-          "control": "multiselect",
-          "choices": "SELECT DISTINCT acquisition_channel AS value, acquisition_channel AS label FROM dash_demo.customers ORDER BY label"
-        }
-      ]
-    }
+    ]
   }
 }

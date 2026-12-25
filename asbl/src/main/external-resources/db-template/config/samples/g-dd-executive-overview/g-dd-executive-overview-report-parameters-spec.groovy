@@ -1,10 +1,10 @@
 reportParameters {
   parameter('year') {
-    type 'date'
     label 'Year'
-    defaultValue '{dataToday:startOf year}'
-    required true
+    type 'date'
     control 'select'
-    choices 'SELECT DISTINCT CAST(date_trunc(\'year\', order_ts) AS VARCHAR) AS value, CAST(year(order_ts) AS VARCHAR) AS label FROM dash_demo.orders ORDER BY value DESC'
+    choices 'SELECT DISTINCT CAST(date_trunc(\'year\', order_ts) AS VARCHAR) AS value, CAST(year(order_ts) AS VARCHAR) AS label\nFROM dash_demo.orders\nORDER BY value DESC'
+    required true
+    defaultValue '{dataToday:startOf year}'
   }
 }

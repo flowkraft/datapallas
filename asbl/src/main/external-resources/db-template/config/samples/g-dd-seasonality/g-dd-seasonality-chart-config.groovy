@@ -1,14 +1,15 @@
 chart('chart_dd06-chart-orders-by-month-of-year') {
   type 'bar'
   data {
-    labelField 'order_ts'
     datasets {
       dataset {
-        field 'order_id_count'
+        field 'count'
         label 'Orders'
       }
     }
+    labelField 'order_ts'
   }
+  sort 'name'
   columnFormats {
     order_ts {
       dateUnit 'month-of-year'
@@ -20,13 +21,13 @@ chart('chart_dd06-chart-orders-by-month-of-year') {
 chart('chart_dd06-chart-average-by-day-of-month') {
   type 'bar'
   data {
-    labelField 'day_of_month'
     datasets {
       dataset {
         field 'avg_orders'
         label 'Average orders'
       }
     }
+    labelField 'day_of_month'
   }
 }
 
@@ -34,12 +35,13 @@ chart('chart_dd06-chart-average-by-day-of-month') {
 chart('chart_dd06-chart-daily-orders-black-friday') {
   type 'line'
   data {
-    labelField 'day'
     datasets {
       dataset {
-        field 'orders'
+        field 'count'
         label 'Orders'
       }
     }
+    labelField 'order_ts'
   }
+  sort 'name'
 }

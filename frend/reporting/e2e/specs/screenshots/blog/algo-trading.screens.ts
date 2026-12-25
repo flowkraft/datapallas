@@ -102,21 +102,15 @@ import {
   addVisualFilter,
   bindVisualFilterToParam,
   setVisualLimit,
-  hideTabulatorColumns,
-  setChartType,
-  setChartAxes,
-  setChartDsl,
-  setWidgetTitle,
-  setValueFormat,
-  setGaugeConfig,
   selectLastWidget,
   getLastWidgetId,
   waitForWidgetData,
   addFilterBarParam,
   publishDashboard,
   waitForAnswer,
-  type GridPos,
 } from '../../../helpers/explore-data-test-helper';
+import { hideColumns, setChartAxes, setChartType, setGaugeConfig, setValueFormat, setWidgetDsl, setWidgetTitle } from '../../../helpers/widget-settings-helper';
+import { type GridPos } from '../../../helpers/widget-place-helper';
 import {
   captureDocsScreenshot as _captureDocsScreenshot,
   captureDocsScreenshotFitToViewport as _captureDocsScreenshotFitToViewport,
@@ -1371,7 +1365,7 @@ electronBeforeAfterAllTest(
       await selectLastWidget(page);
       const d2PosId = await getLastWidgetId(page);
       await waitForWidgetData(page, d2PosId);
-      await hideTabulatorColumns(page, D2_HIDE_COLS_POSITIONS, captureConfigPanel(page, '035_d2-positions-table-display.png'));
+      await hideColumns(page, D2_HIDE_COLS_POSITIONS, captureConfigPanel(page, '035_d2-positions-table-display.png'));
       const d2Dispose5 = await arrangeAndHighlight(page, d2CanvasId, D2_LAYOUT.slice(0, 6), d2PosId);
       await d2Dispose5();
       await captureWidgetZoom(page, d2PosId, '035_d2-positions-table.png');
@@ -1416,7 +1410,7 @@ electronBeforeAfterAllTest(
       await setVisualLimit(page, 5);
       await waitForAnswer(page);
       await waitForWidgetData(page, d2WinnersId);
-      await hideTabulatorColumns(page, D2_HIDE_COLS_TOP5, captureConfigPanel(page, '037_d2-top5-winners-display.png'));
+      await hideColumns(page, D2_HIDE_COLS_TOP5, captureConfigPanel(page, '037_d2-top5-winners-display.png'));
       const d2Dispose7 = await arrangeAndHighlight(page, d2CanvasId, D2_LAYOUT.slice(0, 9), d2WinnersId);
       await d2Dispose7();
       await captureWidgetZoom(page, d2WinnersId, '037_d2-top5-winners.png');
@@ -1437,7 +1431,7 @@ electronBeforeAfterAllTest(
       await setVisualLimit(page, 5);
       await waitForAnswer(page);
       await waitForWidgetData(page, d2LosersId);
-      await hideTabulatorColumns(page, D2_HIDE_COLS_TOP5, captureConfigPanel(page, '038_d2-top5-losers-display.png'));
+      await hideColumns(page, D2_HIDE_COLS_TOP5, captureConfigPanel(page, '038_d2-top5-losers-display.png'));
       const d2Dispose8 = await arrangeAndHighlight(page, d2CanvasId, D2_LAYOUT, d2LosersId);
       await d2Dispose8();
       await captureWidgetZoom(page, d2LosersId, '038_d2-top5-losers.png');
@@ -1633,7 +1627,7 @@ electronBeforeAfterAllTest(
       // WIDTH_BUCKET 40 bins across ±12 bps, signed (positive = bad).
       // setChartAxes pins X=bps_label / Y=n. The SQL sorts by bin (`ORDER BY b`),
       // and a chart keeps the order of a sorted query, so the distribution
-      // renders as a bell; setChartDsl says the same chart in code.
+      // renders as a bell; setWidgetDsl says the same chart in code.
       console.log('[D3 step 9] Adding Slippage histogram bar chart');
       await addTableToCanvas(page, 'v_executions');
       await selectLastWidget(page);
@@ -1646,7 +1640,7 @@ electronBeforeAfterAllTest(
       await setWidgetTitle(page, 'Slippage Distribution (bps)', captureConfigPanel(page, '048_d3-slippage-histogram-display.png'));
       // Apply the minimal Groovy DSL after the UI settings — this is the step
       // the MDX tells the reader to perform (Phase 4 step 6).
-      await setChartDsl(page, DSL_D3_SLIPPAGE);
+      await setWidgetDsl(page, DSL_D3_SLIPPAGE);
       await page.waitForTimeout(500);
       const d3Dispose8 = await arrangeAndHighlight(page, d3CanvasId, D3_LAYOUT.slice(0, 9), d3SlippageId);
       await d3Dispose8();
@@ -1662,7 +1656,7 @@ electronBeforeAfterAllTest(
 
       // ── STEP 11: Slowest 20 Executions tabulator ──────────────────────────
       // SRE drill-down: "show me the slow ones." SQL has explicit columns and
-      // LIMIT 20 — no setVisualLimit/hideTabulatorColumns needed.
+      // LIMIT 20 — no setVisualLimit/hideColumns needed.
       console.log('[D3 step 11] Adding Slowest 20 tabulator');
       await addTableToCanvas(page, 'v_executions');
       await selectLastWidget(page);

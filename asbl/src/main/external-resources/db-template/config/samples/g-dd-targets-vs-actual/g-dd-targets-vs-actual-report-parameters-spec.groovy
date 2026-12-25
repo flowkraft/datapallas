@@ -1,17 +1,16 @@
 reportParameters {
   parameter('year') {
-    type 'date'
     label 'Year'
-    defaultValue '{dataToday:startOf year}'
-    required true
+    type 'date'
     control 'select'
-    choices 'SELECT DISTINCT CAST(date_trunc(\'year\', month) AS VARCHAR) AS value, CAST(year(month) AS VARCHAR) AS label FROM dash_demo.sales_targets ORDER BY value DESC'
+    choices 'SELECT DISTINCT CAST(date_trunc(\'year\', month) AS VARCHAR) AS value, CAST(year(month) AS VARCHAR) AS label\nFROM dash_demo.sales_targets\nORDER BY value DESC'
+    required true
+    defaultValue '{dataToday:startOf year}'
   }
   parameter('region') {
-    type 'string'
     label 'Region'
-    required false
+    type 'string'
     control 'radio'
-    choices 'SELECT \'\' AS value, \'-- All regions --\' AS label UNION ALL SELECT DISTINCT region AS value, region AS label FROM dash_demo.sales_targets ORDER BY label'
+    choices 'SELECT DISTINCT "region" FROM "dash_demo"."sales_targets" WHERE "region" IS NOT NULL ORDER BY "region"'
   }
 }

@@ -13,10 +13,24 @@ import {
   type ContractControl, type WidgetSettings, type WidgetState,
 } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/widget-contracts';
 import {
-  addAggregation, addCubeToCanvas, addGroupBy, addSlicer, addTableToCanvas, addUIElement, addWidgetFromQuery, clickDisplayTab, getLastWidgetId,
-  openMoreOptions, runSqlQuery, selectCubeFields, setChartAxes, setChartType, setGaugeConfig, setProgressGoal, setTimeBucket, switchToWidget, waitForAnswer,
+  addAggregation,
+  addCubeToCanvas,
+  addGroupBy,
+  addSlicer,
+  addTableToCanvas,
+  addUIElement,
+  addWidgetFromQuery,
+  openDisplayTab,
+  getLastWidgetId,
+  openMoreOptions,
+  runSqlQuery,
+  selectCubeFields,
+  setTimeBucket,
+  switchToWidget,
+  waitForAnswer,
   type WidgetType,
 } from './explore-data-test-helper';
+import { setChartAxes, setChartType, setGaugeConfig, setProgressGoal } from './widget-settings-helper';
 
 // ── The way to a state ──────────────────────────────────────────────────────
 
@@ -145,7 +159,7 @@ const THEN: Record<string, (page: Page, widgetId: string) => Promise<void>> = {
     await page.locator('#selectColumnHighlight').selectOption('above');
   },
   'pivot-two-names-down': async (page) => {
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await openMoreOptions(page);
     await page.locator('#chkPivotSubtotals').check();
   },
@@ -170,12 +184,12 @@ const THEN: Record<string, (page: Page, widgetId: string) => Promise<void>> = {
 };
 
 async function clickInDisplay(page: Page, ...controls: string[]): Promise<void> {
-  await clickDisplayTab(page);
+  await openDisplayTab(page);
   for (const control of controls) await page.locator(control).click();
 }
 
 async function switchOn(page: Page, control: string): Promise<void> {
-  await clickDisplayTab(page);
+  await openDisplayTab(page);
   await page.locator(control).check();
 }
 

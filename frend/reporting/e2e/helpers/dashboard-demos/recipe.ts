@@ -1,146 +1,129 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 // recipe.ts
-// What a Canvas user does to rebuild a Dashboard Demo: the types (section 9.3).
+// What a person does in the Canvas to build one of the Dashboard Demos: the words of it.
 //
 // A RECIPE IS DATA
 //
-// `{id, steps}` and nothing else: no Playwright call, no selector. Each step is one thing a person
-// means to do ("pick the orders table", "sum total_amount", "show it as a line chart"), and
-// `recipe-runner.ts` is the only place that knows which controls do it. So the same recipe is run
-// by `canvas-dashboard-demos.spec.ts`, photographed step by step for the "How it was built" pages
-// (section 9.6: `shot`), and compared with the canvas that ships by `canvas-parity.ts`.
+// `{id, steps}` and nothing else: no Playwright call, no selector. Each step is one thing a person means to do ("the orders table",
+// "the sum of the totals per month", "a line, in euros"), and `recipe-runner.ts` is the only place that knows which controls do it. So the
+// same recipe is run by `canvas-dashboard-demos.spec.ts`, photographed step by step for the "How it was built" pages (`step-words.ts`,
+// `build-shots.ts`), and compared with the canvas that ships (`canvas-parity.ts`).
 //
-// A WIDGET IS A RUN OF STEPS
+// A WIDGET IS A RUN OF STEPS, IN THE ORDER A PERSON TAKES THEM
 //
-// It starts with a step that puts something on the canvas (`pickTable`, `pickCube`, `addElement`)
-// and goes on with the steps that shape it. Every step after the first acts on the widget the
-// last one put there, the way the right-hand panel does.
+// 1. Something is put on the canvas: a table, a cube, a query of one's own, a text (`pickTable`, `pickCube`, `startQuery`, `addElement`).
+// 2. It is asked: by clicks, or in SQL or a script where the question is more than clicks can say.
+// 3. It gets its look, on the Display tab. What the Canvas has picked well from the data by itself is not said again.
+// 4. It gets its place, before the next one is added.
+//
+// Every step after the first is about the widget the last one put there, as the panel on the right is.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-import type { WidgetType } from '../explore-data-test-helper';
+import type { DashboardFilter } from '../dashboard-filters-helper';
+import type { CubeQuestion, DatePart, Reading } from '../explore-data-test-helper';
+import type { GridPos } from '../widget-place-helper';
+import type {
+  ChartSettings, GaugeSettings, MapSettings, NumberFormat, PivotSettings, ProgressSettings, SankeySettings, TableSettings, TrendSettings, ValueSettings,
+} from '../widget-settings-helper';
 
-/** A rectangle on the canvas' 12-column grid, in grid units. */
-export interface Grid { x: number; y: number; w: number; h: number }
-
-/**
- * The picture a step leaves for its "How it was built" page (section 9.6). Phase D takes it; a
- * recipe without `shot`s is complete and runs the same.
- */
-export interface Shot {
-  title: string;
-  caption: string;
-  /** The id of the control the step used, ringed in the picture. */
-  highlight?: string;
-  /** SQL or script the reader can copy. */
-  code?: string;
-}
-
-/** One filter row of the Visual query, in the words the Filter step uses. */
+/** One filter of a question, in the words of the Filter step. */
 export interface VisualFilter {
   column: string;
   operator: string;
-  /** A literal, or `${name}` to bind the row to a dashboard filter. */
+  /** A value, or `${name}` for the one a filter of the dashboard has. */
   value?: string;
-  /** The upper box of a `between`. */
+  /** The upper end of a `between`. */
   valueTo?: string;
-  /** The row applies only while this Boolean dashboard filter is on (or off, `switchOn: 'off'`). */
-  switchParam?: string;
-  switchOn?: 'on' | 'off';
+  /** Another column of the same row, instead of a value: the stock below the level it is ordered again at. */
+  than?: string;
+  /** It counts only while this switch of the dashboard is on, or while it is off. */
+  onlyWhile?: { filter: string; is: 'on' | 'off' };
 }
 
-/** One Summarize row. */
+/** One number that is asked for. */
 export interface VisualAggregate {
-  aggregation: string;
+  aggregation: 'COUNT' | 'COUNT DISTINCT' | 'SUM' | 'AVG' | 'MIN' | 'MAX';
+  /** `*` counts the rows. */
   field: string;
-  /** Read as a % of the whole result. */
-  share?: boolean;
+  /** Shown as its share of the whole, a running total, … instead of itself. */
+  as?: Exclude<Reading, 'plain'>;
+  /** Which groups stay: those where this number is over 150, say. */
+  only?: { is: '>' | '>=' | '<' | '<=' | '='; than: string };
 }
 
-/** One sort row. */
-/** `asc` / `desc` are how two shipped canvases write it; the Sort step stores upper case. */
-export interface VisualSort { column: string; direction: 'ASC' | 'DESC' | 'asc' | 'desc' }
+export interface VisualSort { column: string; direction: 'ASC' | 'DESC' }
 
-/**
- * One computed column of the Visual query: one arithmetic step over two operands, or a one-line
- * formula (`IF(purchased, 1, 0)`) typed in the formula box.
- */
-export type VisualComputed =
-  | { name: string; left: string; operator: '+' | '-' | '*' | '/'; right: string }
-  | { name: string; formula: string };
+/** A column that is worked out from the others: with a formula, `IF(purchased, 1, 0)`, or as one step picked from lists, a price times a quantity. */
+export type VisualComputed = { name: string } & ({ formula: string } | { left: string; by: '+' | '-' | '*' | '/'; right: string });
 
-/** What the Visual query builder is told. */
-export interface VisualQuerySpec {
+/** A question made by clicks on a table. */
+export interface VisualQuestion {
   computed?: VisualComputed[];
   filters?: VisualFilter[];
-  /** Whether a row must pass all the filters or any one. */
-  match?: 'all' | 'any';
+  /** A row has to pass any one of the filters, not every one. */
+  matchAny?: boolean;
   summarize?: VisualAggregate[];
-  groupBy?: string[];
-  /** The time bucket of each grouped date column. */
-  buckets?: Record<string, string>;
+  /** Columns, and dates by one of their parts; the same date may stand there twice, by two of them. */
+  groupBy?: Array<string | { column: string; by: DatePart }>;
   sort?: VisualSort[];
-  limit?: number;
-  /** The columns a list of rows does not show. */
-  leaveOut?: string[];
+  /** So many rows, or as many as a filter of the dashboard says: `${topN}`. */
+  limit?: number | string;
+  /** The only columns a list of rows shows, in their order. */
+  columns?: string[];
 }
 
-/** One tick-box row of a cube: a dimension, measure or segment. */
-export interface CubeSpec {
-  dimensions: string[];
-  measures: string[];
-  segments?: string[];
-  /** The time grain picked for a time dimension. */
-  granularities?: Record<string, string>;
-  /** The field the rows are sorted by; without one a cube goes by its dates, or by its largest number. */
-  order?: { member: string; dir: 'asc' | 'desc' };
-  limit?: number;
-  /** The dashboard filters the cube's members are bound to. */
-  bindings?: Array<{ param: string; paramTo?: string; member: string; operator: string }>;
+/** A question asked of a cube, and the filters of the dashboard its fields follow. */
+export interface CubeAsk extends CubeQuestion {
+  follows?: Array<{ member: string; operator: string; filter: string; filterTo?: string }>;
 }
 
-/** One filter of the dashboard's filter bar, as the dialog stores it. */
-export interface FilterParam {
-  id: string;
-  type?: string;
-  label?: string;
-  defaultValue?: unknown;
-  required?: boolean;
-  control?: string;
-  /** One SQL text, or the fixed choices as `{value, label}`. */
-  choices?: string | Array<{ value: unknown; label: string }>;
-  searchable?: boolean;
-}
+/** The words over a widget. */
+interface Heading { title?: string; subtitle?: string }
 
-/** The display settings a widget type has, written as the widget stores them. */
-export type DisplayConfig = Record<string, unknown>;
+/** What a table or a record says about one of its columns. */
+export type ColumnLook = { title?: string } & NumberFormat;
+
+/** How a widget looks, in the words of its Display tab. */
+export type Look =
+  | { widget: 'value'; config: Heading & ValueSettings }
+  | { widget: 'trend'; config: Heading & TrendSettings }
+  | { widget: 'gauge'; config: Heading & GaugeSettings }
+  | { widget: 'progress'; config: Heading & ProgressSettings }
+  | { widget: 'chart'; config: Heading & ChartSettings }
+  | { widget: 'pivot'; config: Heading & PivotSettings }
+  | { widget: 'map'; config: Heading & MapSettings }
+  | { widget: 'sankey'; config: Heading & SankeySettings }
+  | { widget: 'tabulator'; config: Heading & TableSettings & { hide?: string[]; columns?: Record<string, ColumnLook> } }
+  | { widget: 'detail'; config: Heading & { columns?: Record<string, ColumnLook> } };
 
 export type Step =
-  /** The dashboard's filter bar, through the filters dialog: its form, or the dialog's own DSL pane. */
-  | ({ kind: 'filters'; via: 'form' | 'dsl'; params: FilterParam[]; dsl?: string } & StepBase)
-  /** A Text block or a Divider from the Elements tab. */
-  | ({ kind: 'addElement'; element: 'text' | 'divider'; key: string; text?: string; grid: Grid } & StepBase)
-  /** A table from the schema browser: a new widget bound to it. `table` is the browser's key (`dash_demo.orders`). */
-  | ({ kind: 'pickTable'; key: string; table: string; grid: Grid } & StepBase)
-  /** A cube from the schema browser: a new widget bound to it. */
-  | ({ kind: 'pickCube'; key: string; cubeId: string; grid: Grid } & StepBase)
-  /** The Visual tab of the current widget. */
-  | ({ kind: 'visualQuery'; query: VisualQuerySpec } & StepBase)
-  /** The cube's tick-boxes, granularity, order, limit and bindings of the current widget. */
-  | ({ kind: 'cubeFields'; cube: CubeSpec } & StepBase)
-  /** Finetune → SQL. */
-  | ({ kind: 'sql'; sql: string } & StepBase)
-  /** Finetune → Script. */
-  | ({ kind: 'script'; script: string } & StepBase)
-  /** The "Visualize as" choice of the current widget. */
-  | ({ kind: 'visualizeAs'; widget: WidgetType } & StepBase)
-  /** The Display tab of the current widget; `dsl` is the widget's DSL, for what the pickers cannot say. */
-  | ({ kind: 'displayConfig'; widget: WidgetType; config: DisplayConfig; dsl?: string } & StepBase)
-  /** Every widget dragged and resized to its place. */
-  | ({ kind: 'layout'; grids: Grid[] } & StepBase)
+  /** The filters of the dashboard, each made from a column. */
+  | { kind: 'filters'; filters: DashboardFilter[] }
+  /** A text or a line that separates, from the UI Elements. */
+  | { kind: 'addElement'; element: 'text' | 'divider'; key: string; text?: string }
+  /** A table from the list on the left: a new widget with its rows. */
+  | { kind: 'pickTable'; key: string; table: string }
+  /** A cube from the same list. */
+  | { kind: 'pickCube'; key: string; cubeId: string }
+  /** "Write SQL or a script": a new widget without a table, for a question no table alone can answer. */
+  | { kind: 'startQuery'; key: string }
+  /** The question by clicks, on the Data tab. */
+  | { kind: 'visualQuery'; query: VisualQuestion }
+  | { kind: 'cubeFields'; cube: CubeAsk }
+  /** The question in one's own words, in Finetune. */
+  | { kind: 'sql'; sql: string }
+  | { kind: 'script'; script: string }
+  /**
+   * A short look at the other side, where nothing is changed: at the SQL the clicks have become, or at what the clicks make of the SQL.
+   * `sees` is what stands there.
+   */
+  | { kind: 'look'; at: 'finetune' | 'visual'; sees: string[] }
+  /** Another way to show it than the one the Canvas picked. */
+  | { kind: 'visualizeAs'; widget: Look['widget'] }
+  | ({ kind: 'displayConfig'; code?: string } & Look)
+  | { kind: 'place'; grid: GridPos }
   /** Publish, and read the report id back. */
-  | ({ kind: 'publish' } & StepBase);
-
-interface StepBase { shot?: Shot }
+  | { kind: 'publish' };
 
 export interface Recipe {
   /** The demo's id, `dd-sales-overview`. */

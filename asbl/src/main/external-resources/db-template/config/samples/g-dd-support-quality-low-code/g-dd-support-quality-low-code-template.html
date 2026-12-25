@@ -154,7 +154,7 @@
   </style>
 
     <div id="parameterBarContainer" class="params-bar">
-      <rb-parameters report-id="g-dd-support-quality-low-code" api-base-url="http://localhost:9090/api" show-reload="true"></rb-parameters>
+      <rb-parameters report-id="g-dd-support-quality-low-code" api-base-url="http://localhost:9090/api" show-reload="true" layout="bar"></rb-parameters>
     </div>
   <div class="dashboard-grid">
     <div class="grid-item" style="grid-column: 1 / span 12; grid-row: 1 / span 1;">
@@ -174,7 +174,7 @@
       <p class="value-figure"><rb-value report-id="g-dd-support-quality-low-code" api-base-url="http://localhost:9090/api" component-id="value_reopened_rate_reopened"></rb-value></p>
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 1 / span 6; grid-row: 5 / span 4; min-height: 320px;">
-      <div class="rb-tile-title" id="tileTitle-chart_dd22-chart-boxplot-resolution-hours-by-channel" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Resolution hours by channel</div>
+      <div class="rb-tile-title" id="tileTitle-chart_dd22-chart-boxplot-resolution-hours-by-channel" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Hours to resolve by channel</div>
       <rb-chart fill-height report-id="g-dd-support-quality-low-code" api-base-url="http://localhost:9090/api" component-id="chart_dd22-chart-boxplot-resolution-hours-by-channel"></rb-chart>
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 7 / span 6; grid-row: 5 / span 4; min-height: 320px;">
@@ -182,8 +182,8 @@
       <rb-chart fill-height report-id="g-dd-support-quality-low-code" api-base-url="http://localhost:9090/api" component-id="chart_dd22-chart-csat-by-channel"></rb-chart>
     </div>
     <div class="grid-item rb-table-tile" style="grid-column: 1 / span 12; grid-row: 9 / span 5; min-height: 400px;">
-      <div class="rb-tile-title" id="tileTitle-tabulator_support_tickets_leaderboard" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Agent leaderboard</div>
-      <rb-tabulator fill-height report-id="g-dd-support-quality-low-code" api-base-url="http://localhost:9090/api" component-id="tabulator_support_tickets_leaderboard"></rb-tabulator>
+      <div class="rb-tile-title" id="tileTitle-tabulator_dd22-table-agent-leaderboard" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Agent leaderboard</div>
+      <rb-tabulator fill-height report-id="g-dd-support-quality-low-code" api-base-url="http://localhost:9090/api" component-id="tabulator_dd22-table-agent-leaderboard"></rb-tabulator>
     </div>
   </div>
 </div>

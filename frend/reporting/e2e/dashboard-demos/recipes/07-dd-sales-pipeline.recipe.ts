@@ -1,6 +1,4 @@
-// Dashboard Demo 07, Sales Pipeline: what a person does in the Canvas to rebuild it (section 9.3).
-// Generated from the shipped canvas and DSL files of g-dd-sales-pipeline, then reviewed; the data is the recipe,
-// recipe-runner.ts is what knows the controls.
+// Dashboard Demo 07, Sales Pipeline, as a person builds it in the Canvas (`recipe.ts`).
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 
 export const recipe: Recipe = {
@@ -10,143 +8,69 @@ export const recipe: Recipe = {
   steps: [
     {
       kind: 'filters',
-      via: 'dsl',
-      params: [],
-      dsl: `reportParameters {
-  parameter('repEmployeeId') {
-    type 'string'
-    label 'Rep'
-    required false
-    control 'select'
-    choices 'SELECT \\'\\' AS value, \\'-- All reps --\\' AS label UNION ALL SELECT DISTINCT e.employee_id::VARCHAR AS value, e.name AS label FROM dash_demo.rep_quotas q JOIN dash_demo.employees e ON e.employee_id = q.employee_id ORDER BY label'
-  }
-  parameter('closeFrom') {
-    type 'date'
-    label 'Closing from'
-    defaultValue '{dataToday:startOf quarter}'
-    required false
-    control 'date'
-  }
-  parameter('closeTo') {
-    type 'date'
-    label 'Closing to'
-    defaultValue '{dataToday:endOf quarter}'
-    required false
-    control 'date'
-  }
-}
-`,
-      shot: {
-        title: 'The dashboard\'s filters',
-        caption: 'Open **Filters**, switch to the code view and paste the filters (Rep, Closing from, Closing to).',
-      },
+      filters: [
+        {
+          label: 'Rep',
+          id: 'repEmployeeId',
+          asks: 'list',
+          values: 'integer',
+          choices: `SELECT DISTINCT e.employee_id, e.name
+FROM dash_demo.rep_quotas q
+JOIN dash_demo.employees e ON e.employee_id = q.employee_id
+ORDER BY e.name`,
+        },
+        { label: 'Closing from', id: 'closeFrom', asks: 'day', startsWith: '{dataToday:startOf quarter}' },
+        { label: 'Closing to', id: 'closeTo', asks: 'day', startsWith: '{dataToday:endOf quarter}' },
+      ],
     },
+
+    // The words that go with it.
     {
       kind: 'addElement',
       element: 'text',
       key: 'w-dd07-text-title',
-      grid: { x: 0, y: 0, w: 12, h: 1 },
       text: `## Sales Pipeline
 
 Referral deals win about twice as often as paid-search deals (51% against 25%), and next quarter's pipeline covers 2.1 times its quota.`,
-      shot: { title: 'Add a text', caption: 'From **Elements**, add a text and write its words.' },
     },
+    { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
+
+    // Open pipeline
+    { kind: 'pickTable', key: 'w-dd07-kpi-open-pipeline', table: 'dash_demo.crm_opportunities' },
     {
-      kind: 'pickTable',
-      key: 'w-dd07-kpi-open-pipeline',
-      table: 'dash_demo.crm_opportunities',
-      grid: { x: 0, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Start a widget on crm_opportunities',
-        caption: 'In the schema browser, pick **crm_opportunities**: any table will do, the query below replaces it.',
+      kind: 'visualQuery',
+      query: {
+        filters: [
+          { column: 'stage', operator: 'not_in', value: 'won, lost' },
+          { column: 'expected_close_date', operator: 'between', value: '${closeFrom}', valueTo: '${closeTo}' },
+          { column: 'owner_employee_id', operator: 'equals', value: '${repEmployeeId}' },
+        ],
+        summarize: [{ aggregation: 'SUM', field: 'amount' }],
       },
     },
+    { kind: 'look', at: 'finetune', sees: ['SUM("amount")', 'WHERE "stage"'] },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Open pipeline', currency: 'EUR' } },
+    { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 3 } },
+
+    // Weighted pipeline
+    { kind: 'pickTable', key: 'w-dd07-kpi-weighted-pipeline', table: 'dash_demo.crm_opportunities' },
     {
-      kind: 'sql',
-      sql: `SELECT round(sum(c.amount), 2) AS open_pipeline
-FROM dash_demo.crm_opportunities c
-WHERE c.stage NOT IN ('won', 'lost')
-  AND c.expected_close_date >= \${closeFrom}
-  AND c.expected_close_date <= \${closeTo}
-  AND c.owner_employee_id = \${repEmployeeId}`,
-      shot: {
-        title: 'The query for open pipeline',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
+      kind: 'visualQuery',
+      query: {
+        computed: [{ name: 'weighted', formula: 'amount * probability_pct / 100' }],
+        filters: [
+          { column: 'stage', operator: 'not_in', value: 'won, lost' },
+          { column: 'expected_close_date', operator: 'between', value: '${closeFrom}', valueTo: '${closeTo}' },
+          { column: 'owner_employee_id', operator: 'equals', value: '${repEmployeeId}' },
+        ],
+        summarize: [{ aggregation: 'SUM', field: 'weighted' }],
       },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show open pipeline as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'open_pipeline', widgetTitle: 'Open pipeline', format: 'currency', currency: 'EUR', decimals: 0 },
-      shot: {
-        title: 'Set up open pipeline',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd07-kpi-weighted-pipeline',
-      table: 'dash_demo.crm_opportunities',
-      grid: { x: 3, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Start a widget on crm_opportunities',
-        caption: 'In the schema browser, pick **crm_opportunities**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      kind: 'sql',
-      sql: `SELECT round(sum(c.amount * c.probability_pct / 100.0), 2) AS weighted_pipeline
-FROM dash_demo.crm_opportunities c
-WHERE c.stage NOT IN ('won', 'lost')
-  AND c.expected_close_date >= \${closeFrom}
-  AND c.expected_close_date <= \${closeTo}
-  AND c.owner_employee_id = \${repEmployeeId}`,
-      shot: {
-        title: 'The query for weighted pipeline',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show weighted pipeline as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: {
-        field: 'weighted_pipeline',
-        widgetTitle: 'Weighted pipeline',
-        format: 'currency',
-        currency: 'EUR',
-        decimals: 0,
-      },
-      shot: {
-        title: 'Set up weighted pipeline',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd07-gauge-quota-attainment',
-      table: 'dash_demo.crm_opportunities',
-      grid: { x: 6, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Start a widget on crm_opportunities',
-        caption: 'In the schema browser, pick **crm_opportunities**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Weighted pipeline', format: 'currency', currency: 'EUR', decimals: 0 } },
+    { kind: 'place', grid: { x: 3, y: 1, w: 3, h: 3 } },
+
+    // Quota attainment this quarter (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd07-gauge-quota-attainment' },
     {
       kind: 'sql',
       sql: `SELECT round(
@@ -160,45 +84,14 @@ WHERE c.stage NOT IN ('won', 'lost')
           WHERE q.quarter_start = date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a))
             AND q.employee_id = \${repEmployeeId}
          ), 4) AS quota_attainment`,
-      shot: {
-        title: 'The query for quota attainment',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'gauge',
-      shot: {
-        title: 'Show quota attainment as gauge',
-        caption: 'Under **Visualize as**, choose **gauge**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'gauge',
-      config: {
-        field: 'quota_attainment',
-        min: 0,
-        max: 1.5,
-        widgetTitle: 'Quota attainment this quarter',
-        format: 'percent',
-        bands: [{ to: 1, color: '#c62828' }, { color: '#2e7d32' }],
-      },
-      shot: {
-        title: 'Set up quota attainment',
-        caption: 'On the **Display** tab, set the gauge\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd07-kpi-next-quarter-cover',
-      table: 'dash_demo.crm_opportunities',
-      grid: { x: 9, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Start a widget on crm_opportunities',
-        caption: 'In the schema browser, pick **crm_opportunities**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it asks another query inside it'] },
+    { kind: 'visualizeAs', widget: 'gauge' },
+    { kind: 'displayConfig', widget: 'gauge', config: { title: 'Quota attainment this quarter', format: 'percent', max: 1.5, bands: [1] } },
+    { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 3 } },
+
+    // Next quarter's pipeline / its quota (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd07-kpi-next-quarter-cover' },
     {
       kind: 'sql',
       sql: `SELECT round(
@@ -212,222 +105,66 @@ WHERE c.stage NOT IN ('won', 'lost')
           WHERE q.quarter_start = date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a)) + INTERVAL 3 MONTH
             AND q.employee_id = \${repEmployeeId}
          ), 2) AS next_quarter_cover`,
-      shot: {
-        title: 'The query for next quarter cover',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show next quarter cover as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: {
-        field: 'next_quarter_cover',
-        widgetTitle: 'Next quarter\'s pipeline / its quota',
-        format: 'number',
-      },
-      shot: {
-        title: 'Set up next quarter cover',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd07-chart-deals-by-stage',
-      table: 'dash_demo.crm_opportunities',
-      grid: { x: 0, y: 4, w: 6, h: 5 },
-      shot: {
-        title: 'Start a widget on crm_opportunities',
-        caption: 'In the schema browser, pick **crm_opportunities**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      kind: 'sql',
-      sql: `SELECT c.stage AS stage,
-       count(*) AS deals,
-       round(sum(c.amount), 2) AS pipeline
-FROM dash_demo.crm_opportunities c
-WHERE c.stage NOT IN ('won', 'lost')
-  AND c.owner_employee_id = \${repEmployeeId}
-GROUP BY 1
-ORDER BY deals DESC`,
-      shot: {
-        title: 'The query for deals by stage',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show deals by stage as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'chart',
-      config: {
-        widgetTitle: 'Open deals by stage, any close date',
-        dslConfig: {
-          type: 'funnel',
-          data: { labelField: 'stage', datasets: [{ field: 'deals', label: 'Deals' }] },
-        },
-      },
-      dsl: `chart {
-  type 'funnel'
-  data {
-    labelField 'stage'
-    datasets {
-      dataset {
-        field 'deals'
-        label 'Deals'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up deals by stage',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd07-chart-win-rate-by-lead-source',
-      table: 'dash_demo.crm_opportunities',
-      grid: { x: 6, y: 4, w: 6, h: 5 },
-      shot: {
-        title: 'Start a widget on crm_opportunities',
-        caption: 'In the schema browser, pick **crm_opportunities**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      kind: 'sql',
-      sql: `SELECT c.lead_source AS lead_source,
-       round(100.0 * count(CASE WHEN c.stage = 'won' THEN 1 END) / count(*), 2) AS win_rate_pct,
-       count(*) AS closed_deals
-FROM dash_demo.crm_opportunities c
-WHERE c.stage IN ('won', 'lost')
-  AND c.owner_employee_id = \${repEmployeeId}
-GROUP BY 1
-ORDER BY win_rate_pct DESC`,
-      shot: {
-        title: 'The query for win rate by lead source',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show win rate by lead source as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'chart',
-      config: {
-        widgetTitle: 'Win rate by lead source',
-        dslConfig: {
-          type: 'bar',
-          data: { labelField: 'lead_source', datasets: [{ field: 'win_rate_pct', label: 'Win rate %' }] },
-        },
-      },
-      dsl: `chart {
-  type 'bar'
-  data {
-    labelField 'lead_source'
-    datasets {
-      dataset {
-        field 'win_rate_pct'
-        label 'Win rate %'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up win rate by lead source',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd07-table-open-deals',
-      table: 'dash_demo.crm_opportunities',
-      grid: { x: 0, y: 9, w: 12, h: 4 },
-      shot: {
-        title: 'Pick the crm_opportunities table',
-        caption: 'In the schema browser, pick **crm_opportunities**.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Next quarter\'s pipeline / its quota' } },
+    { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 3 } },
+
+    // Open deals by stage, any close date
+    { kind: 'pickTable', key: 'w-dd07-chart-deals-by-stage', table: 'dash_demo.crm_opportunities' },
     {
       kind: 'visualQuery',
       query: {
         filters: [
           { column: 'stage', operator: 'not_in', value: 'won, lost' },
-          {
-            column: 'expected_close_date',
-            operator: 'between',
-            value: '${closeFrom}',
-            valueTo: '${closeTo}',
-          },
           { column: 'owner_employee_id', operator: 'equals', value: '${repEmployeeId}' },
         ],
-        sort: [{ column: 'expected_close_date', direction: 'asc' }],
-      },
-      shot: {
-        title: 'Build the query for open deals',
-        caption: 'Fill the Visual tab: the filters, grouping and sort, then run it.',
+        summarize: [{ aggregation: 'COUNT', field: '*' }],
+        groupBy: ['stage'],
+        sort: [{ column: 'count', direction: 'DESC' }],
       },
     },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Open deals by stage, any close date', type: 'funnel' } },
+    { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
+
+    // Win rate by lead source
+    { kind: 'pickTable', key: 'w-dd07-chart-win-rate-by-lead-source', table: 'dash_demo.crm_opportunities' },
     {
-      kind: 'visualizeAs',
-      widget: 'tabulator',
-      shot: {
-        title: 'Show open deals as tabulator',
-        caption: 'Under **Visualize as**, choose **tabulator**.',
+      kind: 'visualQuery',
+      query: {
+        computed: [{ name: 'won', formula: 'IF(stage = \'won\', 100, 0)' }],
+        filters: [
+          { column: 'stage', operator: 'in', value: 'won, lost' },
+          { column: 'owner_employee_id', operator: 'equals', value: '${repEmployeeId}' },
+        ],
+        summarize: [{ aggregation: 'AVG', field: 'won' }],
+        groupBy: ['lead_source'],
+        sort: [{ column: 'won_avg', direction: 'DESC' }],
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'tabulator',
-      config: { widgetTitle: 'Open deals closing in the window', dslConfig: { currency: 'EUR', options: { layout: 'fitColumns', autoColumns: true, theme: 'modern' } } },
-      shot: {
-        title: 'Set up open deals',
-        caption: 'On the **Display** tab, set the table\'s layout, page size and columns.',
+      widget: 'chart',
+      config: { title: 'Win rate by lead source', numbers: [{ field: 'won_avg', name: 'Win rate %' }] },
+    },
+    { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 5 } },
+
+    // Open deals closing in the window
+    { kind: 'pickTable', key: 'w-dd07-table-open-deals', table: 'dash_demo.crm_opportunities' },
+    {
+      kind: 'visualQuery',
+      query: {
+        filters: [
+          { column: 'stage', operator: 'not_in', value: 'won, lost' },
+          { column: 'expected_close_date', operator: 'between', value: '${closeFrom}', valueTo: '${closeTo}' },
+          { column: 'owner_employee_id', operator: 'equals', value: '${repEmployeeId}' },
+        ],
+        sort: [{ column: 'expected_close_date', direction: 'ASC' }],
       },
     },
-    {
-      kind: 'layout',
-      grids: [
-        { x: 0, y: 0, w: 12, h: 1 },
-        { x: 0, y: 1, w: 3, h: 3 },
-        { x: 3, y: 1, w: 3, h: 3 },
-        { x: 6, y: 1, w: 3, h: 3 },
-        { x: 9, y: 1, w: 3, h: 3 },
-        { x: 0, y: 4, w: 6, h: 5 },
-        { x: 6, y: 4, w: 6, h: 5 },
-        { x: 0, y: 9, w: 12, h: 4 },
-      ],
-      shot: { title: 'Arrange the dashboard', caption: 'Drag and resize each tile to its place.' },
-    },
-    {
-      kind: 'publish',
-      shot: {
-        title: 'Publish',
-        caption: 'Press **Publish** and confirm. The dashboard has its own page.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'tabulator', config: { title: 'Open deals closing in the window' } },
+    { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 4 } },
+
+    { kind: 'publish' },
   ],
 };
 

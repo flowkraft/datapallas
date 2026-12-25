@@ -1,13 +1,12 @@
 chart('chart_dd12-chart-funnel') {
   type 'funnel'
   data {
-    labelField 'step'
     datasets {
       dataset {
         field 'sessions'
-        label 'Sessions (sampled 1 in 8)'
       }
     }
+    labelField 'step'
   }
 }
 
@@ -17,39 +16,40 @@ chart('chart_dd12-chart-sessions-per-week-by-device') {
   data {
     datasets {
       dataset {
-        field 'session_id_count'
-        label 'Sessions'
+        field 'count'
       }
     }
     labelField 'started_ts'
     seriesField 'device'
   }
+  sort 'name'
 }
 
 
 chart('chart_dd12-chart-mobile-checkout-per-month') {
   type 'line'
   data {
-    labelField 'month'
     datasets {
       dataset {
-        field 'checkout_to_purchase_pct'
+        field 'to_purchase_avg'
         label 'Checkout to purchase %'
       }
     }
+    labelField 'started_ts'
   }
+  sort 'name'
 }
 
 
 chart('chart_dd12-chart-conversion-by-traffic-source') {
   type 'bar'
   data {
-    labelField 'traffic_source'
     datasets {
       dataset {
-        field 'conversion_pct'
+        field 'conversion_avg'
         label 'Conversion %'
       }
     }
+    labelField 'traffic_source'
   }
 }

@@ -1,11 +1,10 @@
 reportParameters {
   parameter('customerId') {
-    type 'integer'
     label 'Customer'
-    defaultValue '1017'
-    required true
+    type 'integer'
     control 'select'
-    choices 'SELECT c.customer_id AS value, c.name AS label FROM dash_demo.customers c ORDER BY c.name, c.customer_id'
-    searchable true
+    choices 'SELECT DISTINCT "customer_id", "name" FROM "dash_demo"."customers" WHERE "customer_id" IS NOT NULL ORDER BY "name"'
+    required true
+    defaultValue 1017
   }
 }

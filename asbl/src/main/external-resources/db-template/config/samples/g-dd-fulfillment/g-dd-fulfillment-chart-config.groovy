@@ -1,13 +1,13 @@
 chart('chart_dd20-chart-late-by-carrier') {
   type 'bar'
   data {
-    labelField 'carrier'
     datasets {
       dataset {
-        field 'late_pct'
+        field 'late_avg'
         label 'Late %'
       }
     }
+    labelField 'carrier'
   }
 }
 
@@ -15,12 +15,12 @@ chart('chart_dd20-chart-late-by-carrier') {
 chart('chart_dd20-chart-boxplot-delivery-days-by-carrier') {
   type 'boxplot'
   data {
-    labelField 'carrier'
     datasets {
       dataset {
-        field 'delivery_days'
-        label 'Days to deliver'
+        field 'days_to_deliver'
       }
     }
+    labelField 'carrier'
   }
+  sort 'largest'
 }

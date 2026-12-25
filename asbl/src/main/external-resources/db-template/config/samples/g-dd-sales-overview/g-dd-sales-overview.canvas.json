@@ -5,10 +5,37 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-sales-overview",
   "state": {
-    "id": "g-dd-sales-overview",
-    "name": "Sales Overview",
-    "description": "The head of sales' Monday page: revenue, orders, average order value and buyers over the chosen period, then the split by month, category, channel, country and product. Built visually, except the two tiles that split by category or product.",
-    "connectionId": "rbt-sample-northwind-duckdb-4f2",
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "dateFrom",
+          "label": "From",
+          "type": "date",
+          "defaultValue": "{dataToday:minus 1 year, startOf year}"
+        },
+        {
+          "id": "dateTo",
+          "label": "To",
+          "type": "date",
+          "defaultValue": "{dataToday}"
+        },
+        {
+          "id": "country",
+          "label": "Country",
+          "type": "string",
+          "control": "select",
+          "choices": "SELECT DISTINCT \"country_code\", \"country\" FROM \"dash_demo\".\"geo_cities\" WHERE \"country_code\" IS NOT NULL ORDER BY \"country\""
+        },
+        {
+          "id": "channel",
+          "label": "Channel",
+          "type": "string",
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT \"channel\" FROM \"dash_demo\".\"orders\" WHERE \"channel\" IS NOT NULL ORDER BY \"channel\"",
+          "defaultValue": []
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd02-text-title",
@@ -38,6 +65,7 @@
         "dataSource": {
           "mode": "visual",
           "visualQuery": {
+            "kind": "table",
             "table": "orders",
             "tableSchema": "dash_demo",
             "filters": [
@@ -70,20 +98,38 @@
               }
             ],
             "groupBy": [],
-            "sort": [],
-            "limit": 1
+            "sort": []
           },
-          "generatedSql": "SELECT CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nLIMIT 1"
+          "generatedSql": "SELECT CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
           "field": "total_amount_sum",
+          "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "currency": "EUR",
           "decimals": 0,
+          "_auto_decimals": true,
           "widgetTitle": "Revenue"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "total_amount_sum",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "total_amount_sum"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd02-kpi-orders",
@@ -97,6 +143,7 @@
         "dataSource": {
           "mode": "visual",
           "visualQuery": {
+            "kind": "table",
             "table": "orders",
             "tableSchema": "dash_demo",
             "filters": [
@@ -125,22 +172,40 @@
             "summarize": [
               {
                 "aggregation": "COUNT",
-                "field": "order_id"
+                "field": "*"
               }
             ],
             "groupBy": [],
-            "sort": [],
-            "limit": 1
+            "sort": []
           },
-          "generatedSql": "SELECT COUNT(\"order_id\") AS \"order_id_count\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nLIMIT 1"
+          "generatedSql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "field": "order_id_count",
+          "_auto_type": true,
+          "field": "count",
+          "_auto_field": true,
           "format": "number",
+          "_auto_format": true,
           "widgetTitle": "Orders"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "count",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "count"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd02-kpi-average-order-value",
@@ -154,6 +219,7 @@
         "dataSource": {
           "mode": "visual",
           "visualQuery": {
+            "kind": "table",
             "table": "orders",
             "tableSchema": "dash_demo",
             "filters": [
@@ -186,20 +252,40 @@
               }
             ],
             "groupBy": [],
-            "sort": [],
-            "limit": 1
+            "sort": []
           },
-          "generatedSql": "SELECT CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"total_amount_avg\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nLIMIT 1"
+          "generatedSql": "SELECT CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"total_amount_avg\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "total_amount_avg",
+          "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "currency": "EUR",
+          "_auto_currency": true,
           "decimals": 0,
+          "_auto_decimals": true,
           "widgetTitle": "Average order value"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "total_amount_avg",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "total_amount_avg"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd02-kpi-customers-who-ordered",
@@ -213,6 +299,7 @@
         "dataSource": {
           "mode": "visual",
           "visualQuery": {
+            "kind": "table",
             "table": "orders",
             "tableSchema": "dash_demo",
             "filters": [
@@ -245,18 +332,36 @@
               }
             ],
             "groupBy": [],
-            "sort": [],
-            "limit": 1
+            "sort": []
           },
-          "generatedSql": "SELECT COUNT(DISTINCT \"customer_id\") AS \"customer_id_count distinct\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nLIMIT 1"
+          "generatedSql": "SELECT COUNT(DISTINCT \"customer_id\") AS \"customer_id_count distinct\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "customer_id_count distinct",
+          "_auto_field": true,
           "format": "number",
+          "_auto_format": true,
           "widgetTitle": "Customers who ordered"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "customer_id_count distinct",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "customer_id_count distinct"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd02-chart-revenue-per-month",
@@ -270,6 +375,7 @@
         "dataSource": {
           "mode": "visual",
           "visualQuery": {
+            "kind": "table",
             "table": "orders",
             "tableSchema": "dash_demo",
             "filters": [
@@ -304,36 +410,72 @@
             "groupBy": [
               "order_ts"
             ],
-            "sort": [
-              {
-                "column": "order_ts",
-                "direction": "ASC"
-              }
-            ],
+            "sort": [],
             "groupByBuckets": {
               "order_ts": "month"
             }
           },
-          "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"order_ts\", '%Y-%m') AS \"order_ts\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\n  FROM \"dash_demo\".\"orders\"\n  WHERE \"status\" <> 'cancelled'\n    AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n    AND \"country_code\" = ${country}\n    AND \"channel\" IN (${channel})\n  GROUP BY strftime(\"order_ts\", '%Y-%m')\n) grouped_rows\nORDER BY CASE WHEN \"order_ts\" IS NULL THEN 1 ELSE 0 END, \"order_ts\" ASC\nLIMIT 10000"
+          "generatedSql": "SELECT strftime(\"order_ts\", '%Y-%m') AS \"order_ts\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nGROUP BY strftime(\"order_ts\", '%Y-%m')\nLIMIT 10000",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Revenue per month",
+          "_auto_chartType": true,
+          "_auto_chartX": true,
+          "_auto_chartY": true,
+          "_auto_chartSort": true,
           "dslConfig": {
             "type": "line",
-            "currency": "EUR",
             "data": {
-              "labelField": "order_ts",
               "datasets": [
                 {
                   "field": "total_amount_sum",
                   "label": "Revenue"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "order_ts"
+            },
+            "sort": "name",
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "Revenue per month",
+          "_auto_widgetTitle": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "order_ts",
+            "dataType": 93,
+            "typeName": "TIMESTAMP",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "total_amount_sum",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "order_ts",
+              "kind": "temporal",
+              "bucket": "month"
+            }
+          ],
+          "measures": [
+            {
+              "name": "total_amount_sum"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd02-chart-revenue-by-category",
@@ -346,26 +488,57 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT p.category AS category,\n       ROUND(SUM(l.line_amount), 2) AS revenue\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND o.order_ts >= ${dateFrom}\n  AND o.order_ts < ${dateTo__next_day}\n  AND o.country_code = ${country}\n  AND o.channel IN (${channel})\nGROUP BY p.category\nORDER BY revenue DESC"
+          "sql": "SELECT p.category AS category,\n       ROUND(SUM(l.line_amount), 2) AS revenue\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND o.order_ts >= ${dateFrom}\n  AND o.order_ts < ${dateTo__next_day}\n  AND o.country_code = ${country}\n  AND o.channel IN (${channel})\nGROUP BY p.category\nORDER BY revenue DESC",
+          "tables": [
+            "dash_demo.order_lines",
+            "dash_demo.orders",
+            "dash_demo.products"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Revenue by category",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "row",
-            "currency": "EUR",
             "data": {
-              "labelField": "category",
               "datasets": [
                 {
-                  "field": "revenue",
-                  "label": "Revenue"
+                  "field": "revenue"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "category"
+            },
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "Revenue by category",
+          "_auto_widgetTitle": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "category",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "revenue",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "category",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "revenue"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd02-chart-revenue-by-channel",
@@ -379,6 +552,7 @@
         "dataSource": {
           "mode": "visual",
           "visualQuery": {
+            "kind": "table",
             "table": "orders",
             "tableSchema": "dash_demo",
             "filters": [
@@ -418,29 +592,69 @@
                 "column": "total_amount_sum",
                 "direction": "DESC"
               }
-            ],
-            "limit": 50
+            ]
           },
-          "generatedSql": "SELECT \"channel\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nGROUP BY \"channel\"\nORDER BY CASE WHEN CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 50"
+          "generatedSql": "SELECT \"channel\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nGROUP BY \"channel\"\nORDER BY CASE WHEN CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 10000",
+          "rowsSql": "SELECT *\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\n  AND \"channel\" = ${__drill_channel}\nLIMIT 500",
+          "rowsFields": [
+            "channel"
+          ],
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Revenue by channel",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "row",
-            "currency": "EUR",
             "data": {
-              "labelField": "channel",
               "datasets": [
                 {
                   "field": "total_amount_sum",
                   "label": "Revenue"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "channel"
+            },
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "Revenue by channel",
+          "_auto_widgetTitle": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "channel",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "total_amount_sum",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "channel",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "total_amount_sum"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd02-map-revenue-by-country",
@@ -454,6 +668,7 @@
         "dataSource": {
           "mode": "visual",
           "visualQuery": {
+            "kind": "table",
             "table": "orders",
             "tableSchema": "dash_demo",
             "filters": [
@@ -495,20 +710,62 @@
               }
             ]
           },
-          "generatedSql": "SELECT \"country_code\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nGROUP BY \"country_code\"\nORDER BY CASE WHEN CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 10000"
+          "generatedSql": "SELECT \"country_code\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nGROUP BY \"country_code\"\nORDER BY CASE WHEN CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 10000",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Revenue by country",
+          "_auto_type": true,
           "mapType": "region",
-          "region": "world_countries",
+          "_auto_mapType": true,
           "regionField": "country_code",
+          "_auto_regionField": true,
+          "region": "world_countries",
+          "_auto_region": true,
           "field": "total_amount_sum",
+          "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "currency": "EUR",
-          "decimals": 0
+          "_auto_currency": true,
+          "decimals": 0,
+          "_auto_decimals": true,
+          "widgetTitle": "Revenue by country"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "country_code",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "semanticHint": "country"
+          },
+          {
+            "columnName": "total_amount_sum",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "country_code",
+              "kind": "id"
+            }
+          ],
+          "measures": [
+            {
+              "name": "total_amount_sum"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd02-table-top-products",
@@ -521,71 +778,70 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT p.name AS product,\n       p.category AS category,\n       SUM(l.qty) AS quantity,\n       ROUND(SUM(l.line_amount), 2) AS revenue\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND o.order_ts >= ${dateFrom}\n  AND o.order_ts < ${dateTo__next_day}\n  AND o.country_code = ${country}\n  AND o.channel IN (${channel})\nGROUP BY p.name, p.category\nORDER BY revenue DESC\nLIMIT 20"
+          "sql": "SELECT p.name AS product,\n       p.category AS category,\n       SUM(l.qty) AS quantity,\n       ROUND(SUM(l.line_amount), 2) AS revenue\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND o.order_ts >= ${dateFrom}\n  AND o.order_ts < ${dateTo__next_day}\n  AND o.country_code = ${country}\n  AND o.channel IN (${channel})\nGROUP BY p.name, p.category\nORDER BY revenue DESC\nLIMIT 20",
+          "tables": [
+            "dash_demo.order_lines",
+            "dash_demo.orders",
+            "dash_demo.products"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Top products",
+          "_auto_dslCurrency": true,
           "dslConfig": {
-            "currency": "EUR",
             "options": {
               "layout": "fitColumns",
               "autoColumns": true,
               "pagination": true,
               "paginationSize": 10,
-              "theme": "modern"
-            }
+              "paginationCounter": "rows"
+            },
+            "currency": "EUR"
+          },
+          "widgetTitle": "Top products"
+        },
+        "columns": [
+          {
+            "columnName": "product",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "category",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "quantity",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "revenue",
+            "typeName": "DOUBLE",
+            "isNullable": true
           }
-        },
-        "columns": null,
-        "shape": null
-      }
-    ],
-    "queryResults": {},
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "dateFrom",
-          "type": "date",
-          "label": "From",
-          "defaultValue": "{dataToday:minus 1 year, startOf year}",
-          "required": false,
-          "control": "date"
-        },
-        {
-          "id": "dateTo",
-          "type": "date",
-          "label": "To",
-          "defaultValue": "{dataToday}",
-          "required": false,
-          "control": "date"
-        },
-        {
-          "id": "country",
-          "type": "string",
-          "label": "Country",
-          "defaultValue": "",
-          "required": false,
-          "control": "select",
-          "choices": "SELECT '' AS value, '-- All countries --' AS label UNION ALL SELECT DISTINCT country_code AS value, country AS label FROM dash_demo.geo_cities ORDER BY label"
-        },
-        {
-          "id": "channel",
-          "type": "string",
-          "label": "Channel",
-          "defaultValue": [],
-          "required": false,
-          "control": "multiselect",
-          "choices": "SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY label"
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "product",
+              "kind": "category-low"
+            },
+            {
+              "name": "category",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "quantity"
+            },
+            {
+              "name": "revenue"
+            }
+          ]
         }
-      ]
-    },
-    "filterValues": {},
-    "filterVersion": 0,
-    "selectedWidgetId": null,
-    "editMode": false,
-    "exportedReportCode": "g-dd-sales-overview",
-    "exploreSelections": [],
-    "exploreFieldStates": {},
-    "exploreVersion": 0
+      }
+    ]
   }
 }

@@ -5,10 +5,32 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-web-funnel",
   "state": {
-    "id": "g-dd-web-funnel",
-    "name": "Website Traffic & Conversion",
-    "description": "The site's traffic and its funnel over a chosen window: estimated sessions, the conversion rate, where visitors drop, the checkout line that caught a June bug, when visitors come, and which traffic sources pay back.",
-    "connectionId": "rbt-sample-northwind-duckdb-4f2",
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "dateFrom",
+          "label": "From",
+          "type": "date",
+          "required": true,
+          "defaultValue": "{dataToday:minus 11 months, startOf month}"
+        },
+        {
+          "id": "dateTo",
+          "label": "To",
+          "type": "date",
+          "required": true,
+          "defaultValue": "{dataToday}"
+        },
+        {
+          "id": "device",
+          "label": "Device",
+          "type": "string",
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT \"device\" FROM \"dash_demo\".\"web_sessions\" WHERE \"device\" IS NOT NULL ORDER BY \"device\"",
+          "defaultValue": []
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd12-text-title",
@@ -37,15 +59,35 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT count(*) * (SELECT a.web_session_sample_rate FROM dash_demo.as_of a) AS estimated_sessions\nFROM dash_demo.web_sessions s\nWHERE true\n  AND s.started_ts >= ${dateFrom}\n  AND s.started_ts < ${dateTo__next_day}\n  AND s.device IN (${device})"
+          "sql": "SELECT count(*) * (SELECT a.web_session_sample_rate FROM dash_demo.as_of a) AS estimated_sessions\nFROM dash_demo.web_sessions s\nWHERE true\n  AND s.started_ts >= ${dateFrom}\n  AND s.started_ts < ${dateTo__next_day}\n  AND s.device IN (${device})",
+          "tables": [
+            "dash_demo.as_of",
+            "dash_demo.web_sessions"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "estimated_sessions",
-          "widgetTitle": "Estimated sessions (sampled 1 in 8)",
-          "format": "number"
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
+          "widgetTitle": "Estimated sessions (sampled 1 in 8)"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "estimated_sessions",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "estimated_sessions"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd12-gauge-conversion-rate",
@@ -57,15 +99,54 @@
           "h": 3
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT round(count(CASE WHEN s.purchased THEN 1 END) * 1.0 / count(*), 4) AS conversion_rate\nFROM dash_demo.web_sessions s\nWHERE true\n  AND s.started_ts >= ${dateFrom}\n  AND s.started_ts < ${dateTo__next_day}\n  AND s.device IN (${device})"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "web_sessions",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "started_ts",
+                "operator": "between",
+                "value": "${dateFrom}",
+                "valueTo": "${dateTo}"
+              },
+              {
+                "column": "device",
+                "operator": "in",
+                "value": "${device}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "AVG",
+                "field": "conversion"
+              }
+            ],
+            "groupBy": [],
+            "sort": [],
+            "computed": [
+              {
+                "name": "conversion",
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "IF(purchased, 1, 0)"
+              }
+            ]
+          },
+          "generatedSql": "SELECT CAST(AVG(CAST((CASE WHEN (\"purchased\" = TRUE) THEN 1 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"conversion_avg\"\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})",
+          "tables": [
+            "dash_demo.web_sessions"
+          ]
         },
         "displayConfig": {
-          "field": "conversion_rate",
-          "min": 0,
-          "max": 0.08,
-          "widgetTitle": "Conversion rate",
+          "field": "conversion_avg",
+          "_auto_field": true,
           "format": "percent",
+          "min": 0,
+          "_auto_min": true,
+          "max": 0.08,
           "bands": [
             {
               "to": 0.03
@@ -74,10 +155,24 @@
               "to": 0.05
             },
             {}
-          ]
+          ],
+          "widgetTitle": "Conversion rate"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "conversion_avg",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "conversion_avg"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd12-trend-sessions-per-week",
@@ -91,6 +186,7 @@
         "dataSource": {
           "mode": "visual",
           "visualQuery": {
+            "kind": "table",
             "table": "web_sessions",
             "tableSchema": "dash_demo",
             "filters": [
@@ -109,32 +205,64 @@
             "summarize": [
               {
                 "aggregation": "COUNT",
-                "field": "session_id"
+                "field": "*"
               }
             ],
             "groupBy": [
               "started_ts"
             ],
-            "sort": [
-              {
-                "column": "started_ts",
-                "direction": "ASC"
-              }
-            ],
+            "sort": [],
             "groupByBuckets": {
               "started_ts": "week"
             }
           },
-          "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"started_ts\", '%G-W%V') AS \"started_ts\", COUNT(\"session_id\") AS \"session_id_count\"\n  FROM \"dash_demo\".\"web_sessions\"\n  WHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n    AND \"device\" IN (${device})\n  GROUP BY strftime(\"started_ts\", '%G-W%V')\n) grouped_rows\nORDER BY CASE WHEN \"started_ts\" IS NULL THEN 1 ELSE 0 END, \"started_ts\" ASC\nLIMIT 10000"
+          "generatedSql": "SELECT strftime(\"started_ts\", '%G-W%V') AS \"started_ts\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})\nGROUP BY strftime(\"started_ts\", '%G-W%V')\nLIMIT 10000",
+          "tables": [
+            "dash_demo.web_sessions"
+          ]
         },
         "displayConfig": {
           "dateField": "started_ts",
-          "field": "session_id_count",
+          "_auto_dateField": true,
+          "field": "count",
+          "_auto_field": true,
           "format": "number",
+          "_auto_format": true,
           "widgetTitle": "Sessions per week (sampled 1 in 8)"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "started_ts",
+            "dataType": 93,
+            "typeName": "TIMESTAMP",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "count",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "started_ts",
+              "kind": "temporal",
+              "bucket": "week"
+            }
+          ],
+          "measures": [
+            {
+              "name": "count"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd12-chart-funnel",
@@ -147,25 +275,60 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH scope AS (\n  SELECT s.reached_product AS reached_product,\n         s.reached_cart AS reached_cart,\n         s.reached_checkout AS reached_checkout,\n         s.purchased AS purchased\n  FROM dash_demo.web_sessions s\n  WHERE true\n    AND s.started_ts >= ${dateFrom}\n    AND s.started_ts < ${dateTo__next_day}\n    AND s.device IN (${device})\n),\nsteps AS (\n  SELECT 1 AS ord, 'Session' AS step, count(*) AS sessions FROM scope\n  UNION ALL SELECT 2, 'Reached product', count(CASE WHEN reached_product THEN 1 END) FROM scope\n  UNION ALL SELECT 3, 'Reached cart', count(CASE WHEN reached_cart THEN 1 END) FROM scope\n  UNION ALL SELECT 4, 'Reached checkout', count(CASE WHEN reached_checkout THEN 1 END) FROM scope\n  UNION ALL SELECT 5, 'Purchased', count(CASE WHEN purchased THEN 1 END) FROM scope\n)\nSELECT step AS step,\n       sessions AS sessions,\n       round(100.0 * sessions / (SELECT max(sessions) FROM steps), 2) AS pct_of_sessions\nFROM steps\nORDER BY ord"
+          "sql": "WITH scope AS (\n  SELECT s.reached_product AS reached_product,\n         s.reached_cart AS reached_cart,\n         s.reached_checkout AS reached_checkout,\n         s.purchased AS purchased\n  FROM dash_demo.web_sessions s\n  WHERE true\n    AND s.started_ts >= ${dateFrom}\n    AND s.started_ts < ${dateTo__next_day}\n    AND s.device IN (${device})\n),\nsteps AS (\n  SELECT 1 AS ord, 'Session' AS step, count(*) AS sessions FROM scope\n  UNION ALL SELECT 2, 'Reached product', count(CASE WHEN reached_product THEN 1 END) FROM scope\n  UNION ALL SELECT 3, 'Reached cart', count(CASE WHEN reached_cart THEN 1 END) FROM scope\n  UNION ALL SELECT 4, 'Reached checkout', count(CASE WHEN reached_checkout THEN 1 END) FROM scope\n  UNION ALL SELECT 5, 'Purchased', count(CASE WHEN purchased THEN 1 END) FROM scope\n)\nSELECT step AS step,\n       sessions AS sessions,\n       round(100.0 * sessions / (SELECT max(sessions) FROM steps), 2) AS pct_of_sessions\nFROM steps\nORDER BY ord",
+          "tables": [
+            "dash_demo.web_sessions"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Session to product to cart to checkout to purchase",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "funnel",
             "data": {
-              "labelField": "step",
               "datasets": [
                 {
-                  "field": "sessions",
-                  "label": "Sessions (sampled 1 in 8)"
+                  "field": "sessions"
                 }
-              ]
+              ],
+              "labelField": "step"
             }
-          }
+          },
+          "widgetTitle": "Session to product to cart to checkout to purchase"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "step",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "sessions",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "pct_of_sessions",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "step",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "sessions"
+            },
+            {
+              "name": "pct_of_sessions"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd12-chart-sessions-per-week-by-device",
@@ -179,6 +342,7 @@
         "dataSource": {
           "mode": "visual",
           "visualQuery": {
+            "kind": "table",
             "table": "web_sessions",
             "tableSchema": "dash_demo",
             "filters": [
@@ -197,43 +361,94 @@
             "summarize": [
               {
                 "aggregation": "COUNT",
-                "field": "session_id"
+                "field": "*"
               }
             ],
             "groupBy": [
               "started_ts",
               "device"
             ],
-            "sort": [
-              {
-                "column": "started_ts",
-                "direction": "ASC"
-              }
-            ],
+            "sort": [],
             "groupByBuckets": {
               "started_ts": "week"
             }
           },
-          "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"started_ts\", '%G-W%V') AS \"started_ts\", \"device\", COUNT(\"session_id\") AS \"session_id_count\"\n  FROM \"dash_demo\".\"web_sessions\"\n  WHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n    AND \"device\" IN (${device})\n  GROUP BY strftime(\"started_ts\", '%G-W%V'), \"device\"\n) grouped_rows\nORDER BY CASE WHEN \"started_ts\" IS NULL THEN 1 ELSE 0 END, \"started_ts\" ASC\nLIMIT 10000"
+          "generatedSql": "SELECT strftime(\"started_ts\", '%G-W%V') AS \"started_ts\", \"device\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})\nGROUP BY strftime(\"started_ts\", '%G-W%V'), \"device\"\nLIMIT 10000",
+          "tables": [
+            "dash_demo.web_sessions"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Sessions per week by device (sampled 1 in 8)",
+          "_auto_type": true,
+          "_auto_chartType": true,
+          "_auto_chartX": true,
+          "_auto_chartY": true,
+          "_auto_chartSort": true,
           "dslConfig": {
             "type": "line",
             "data": {
-              "labelField": "started_ts",
-              "seriesField": "device",
               "datasets": [
                 {
-                  "field": "session_id_count",
-                  "label": "Sessions"
+                  "field": "count"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "started_ts",
+              "seriesField": "device"
+            },
+            "sort": "name"
+          },
+          "widgetTitle": "Sessions per week by device (sampled 1 in 8)",
+          "_auto_chartSeries": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "started_ts",
+            "dataType": 93,
+            "typeName": "TIMESTAMP",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "device",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "count",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "started_ts",
+              "kind": "temporal",
+              "bucket": "week"
+            },
+            {
+              "name": "device",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "count"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd12-chart-mobile-checkout-per-month",
@@ -245,26 +460,110 @@
           "h": 4
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT strftime(date_trunc('month', s.started_ts), '%Y-%m') AS month,\n       round(100.0 * count(CASE WHEN s.purchased THEN 1 END)\n             / nullif(count(CASE WHEN s.reached_checkout THEN 1 END), 0), 2) AS checkout_to_purchase_pct,\n       count(CASE WHEN s.reached_checkout THEN 1 END) AS reached_checkout\nFROM dash_demo.web_sessions s\nWHERE true\n  AND s.started_ts >= ${dateFrom}\n  AND s.started_ts < ${dateTo__next_day}\n  AND s.device IN (${device})\nGROUP BY 1\nORDER BY 1"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "web_sessions",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "started_ts",
+                "operator": "between",
+                "value": "${dateFrom}",
+                "valueTo": "${dateTo}"
+              },
+              {
+                "column": "device",
+                "operator": "in",
+                "value": "${device}"
+              },
+              {
+                "column": "reached_checkout",
+                "operator": "equals",
+                "value": "true"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "AVG",
+                "field": "to_purchase"
+              }
+            ],
+            "groupBy": [
+              "started_ts"
+            ],
+            "sort": [],
+            "computed": [
+              {
+                "name": "to_purchase",
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "IF(purchased, 100, 0)"
+              }
+            ],
+            "groupByBuckets": {
+              "started_ts": "month"
+            }
+          },
+          "generatedSql": "SELECT strftime(\"started_ts\", '%Y-%m') AS \"started_ts\", CAST(AVG(CAST((CASE WHEN (\"purchased\" = TRUE) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"to_purchase_avg\"\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})\n  AND \"reached_checkout\" = TRUE\nGROUP BY strftime(\"started_ts\", '%Y-%m')\nLIMIT 10000",
+          "tables": [
+            "dash_demo.web_sessions"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Checkout to purchase % per month - filter to mobile for the June story",
+          "_auto_chartType": true,
+          "_auto_chartX": true,
+          "_auto_chartY": true,
+          "_auto_chartSort": true,
           "dslConfig": {
             "type": "line",
             "data": {
-              "labelField": "month",
               "datasets": [
                 {
-                  "field": "checkout_to_purchase_pct",
+                  "field": "to_purchase_avg",
                   "label": "Checkout to purchase %"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "started_ts"
+            },
+            "sort": "name"
+          },
+          "widgetTitle": "Checkout to purchase % per month - filter to mobile for the June story"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "started_ts",
+            "dataType": 93,
+            "typeName": "TIMESTAMP",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "to_purchase_avg",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "started_ts",
+              "kind": "temporal",
+              "bucket": "month"
+            }
+          ],
+          "measures": [
+            {
+              "name": "to_purchase_avg"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd12-pivot-sessions-weekday-hour",
@@ -276,29 +575,112 @@
           "h": 4
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT CAST(isodow(s.started_ts) AS VARCHAR) || ' ' || strftime(s.started_ts, '%a') AS weekday,\n       lpad(CAST(hour(s.started_ts) AS VARCHAR), 2, '0') AS hour_of_day,\n       count(*) AS sessions\nFROM dash_demo.web_sessions s\nWHERE true\n  AND s.started_ts >= ${dateFrom}\n  AND s.started_ts < ${dateTo__next_day}\n  AND s.device IN (${device})\nGROUP BY 1, 2\nORDER BY 1, 2"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "web_sessions",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "started_ts",
+                "operator": "between",
+                "value": "${dateFrom}",
+                "valueTo": "${dateTo}"
+              },
+              {
+                "column": "device",
+                "operator": "in",
+                "value": "${device}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "COUNT",
+                "field": "*"
+              }
+            ],
+            "groupBy": [
+              "started_ts",
+              "started_hour"
+            ],
+            "sort": [],
+            "groupByBuckets": {
+              "started_ts": "day-of-week",
+              "started_hour": "hour-of-day"
+            },
+            "computed": [
+              {
+                "name": "started_hour",
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "started_ts"
+              }
+            ]
+          },
+          "generatedSql": "SELECT CAST(dayofweek(\"started_ts\") AS INTEGER) AS \"started_ts\", CAST(hour(\"started_ts\") AS INTEGER) AS \"started_hour\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})\nGROUP BY CAST(dayofweek(\"started_ts\") AS INTEGER), CAST(hour(\"started_ts\") AS INTEGER)\nLIMIT 10000",
+          "tables": [
+            "dash_demo.web_sessions"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Sessions by weekday and hour",
+          "_auto_pivotRowOrder": true,
+          "_auto_pivotColOrder": true,
           "dslConfig": {
             "rows": [
-              "weekday"
+              "started_ts"
             ],
             "cols": [
-              "hour_of_day"
+              "started_hour"
             ],
             "values": [
-              "sessions"
+              "count"
             ],
             "type": "heatmap",
+            "colTotals": false,
             "rowOrder": "key_a_to_z",
-            "colOrder": "key_a_to_z",
-            "colTotals": false
-          }
+            "colOrder": "key_a_to_z"
+          },
+          "widgetTitle": "Sessions by weekday and hour"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "started_ts",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "started_hour",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "count",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "started_ts",
+              "kind": "category-low",
+              "bucket": "day-of-week",
+              "isExtraction": true
+            },
+            {
+              "name": "started_hour",
+              "kind": "category-low",
+              "bucket": "hour-of-day",
+              "isExtraction": true
+            }
+          ],
+          "measures": [
+            {
+              "name": "count"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd12-chart-conversion-by-traffic-source",
@@ -310,65 +692,109 @@
           "h": 4
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT s.traffic_source AS traffic_source,\n       round(100.0 * count(CASE WHEN s.purchased THEN 1 END) / count(*), 2) AS conversion_pct,\n       count(CASE WHEN s.purchased THEN 1 END) AS purchasing_sessions\nFROM dash_demo.web_sessions s\nWHERE true\n  AND s.started_ts >= ${dateFrom}\n  AND s.started_ts < ${dateTo__next_day}\n  AND s.device IN (${device})\nGROUP BY 1\nORDER BY conversion_pct DESC"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "web_sessions",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "started_ts",
+                "operator": "between",
+                "value": "${dateFrom}",
+                "valueTo": "${dateTo}"
+              },
+              {
+                "column": "device",
+                "operator": "in",
+                "value": "${device}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "AVG",
+                "field": "conversion"
+              }
+            ],
+            "groupBy": [
+              "traffic_source"
+            ],
+            "sort": [
+              {
+                "column": "conversion_avg",
+                "direction": "DESC"
+              }
+            ],
+            "computed": [
+              {
+                "name": "conversion",
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "IF(purchased, 100, 0)"
+              }
+            ]
+          },
+          "generatedSql": "SELECT \"traffic_source\", CAST(AVG(CAST((CASE WHEN (\"purchased\" = TRUE) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"conversion_avg\"\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})\nGROUP BY \"traffic_source\"\nORDER BY CASE WHEN CAST(AVG(CAST((CASE WHEN (\"purchased\" = TRUE) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST((CASE WHEN (\"purchased\" = TRUE) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC\nLIMIT 10000",
+          "rowsSql": "SELECT \"web_sessions\".*, (CASE WHEN (\"purchased\" = TRUE) THEN 100 ELSE 0 END) AS \"conversion\"\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})\n  AND \"traffic_source\" = ${__drill_traffic_source}\nLIMIT 500",
+          "rowsFields": [
+            "traffic_source"
+          ],
+          "tables": [
+            "dash_demo.web_sessions"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Conversion rate by traffic source",
+          "_auto_chartType": true,
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "bar",
             "data": {
-              "labelField": "traffic_source",
               "datasets": [
                 {
-                  "field": "conversion_pct",
+                  "field": "conversion_avg",
                   "label": "Conversion %"
                 }
-              ]
+              ],
+              "labelField": "traffic_source"
             }
+          },
+          "widgetTitle": "Conversion rate by traffic source"
+        },
+        "columns": [
+          {
+            "columnName": "traffic_source",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "conversion_avg",
+            "typeName": "DOUBLE",
+            "isNullable": true
           }
-        },
-        "columns": null,
-        "shape": null
-      }
-    ],
-    "queryResults": {},
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "dateFrom",
-          "type": "date",
-          "label": "From",
-          "defaultValue": "{dataToday:minus 11 months, startOf month}",
-          "required": true,
-          "control": "date"
-        },
-        {
-          "id": "dateTo",
-          "type": "date",
-          "label": "To",
-          "defaultValue": "{dataToday}",
-          "required": true,
-          "control": "date"
-        },
-        {
-          "id": "device",
-          "type": "string",
-          "label": "Device",
-          "defaultValue": [],
-          "required": false,
-          "control": "multiselect",
-          "choices": "SELECT DISTINCT device AS value, device AS label FROM dash_demo.web_sessions ORDER BY label"
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "traffic_source",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "conversion_avg"
+            }
+          ]
         }
-      ]
-    },
-    "filterValues": {},
-    "filterVersion": 0,
-    "selectedWidgetId": null,
-    "editMode": false,
-    "exportedReportCode": "g-dd-web-funnel",
-    "exploreSelections": [],
-    "exploreFieldStates": {},
-    "exploreVersion": 0
+      }
+    ]
   }
 }

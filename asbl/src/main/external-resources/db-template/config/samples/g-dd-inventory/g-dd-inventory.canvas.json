@@ -5,10 +5,31 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-inventory",
   "state": {
-    "id": "g-dd-inventory",
-    "name": "Inventory & Stock Health",
-    "description": "The money in stock, the SKUs below their reorder level and the value stuck in stock that has not sold in 90 days; how full each warehouse is; the slow movers worth most; and the reorder list itself, with a suggested order quantity per SKU.",
-    "connectionId": "rbt-sample-northwind-duckdb-4f2",
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "warehouse",
+          "label": "Warehouse",
+          "type": "string",
+          "control": "select",
+          "choices": "SELECT DISTINCT \"name\" FROM \"dash_demo\".\"warehouses\" WHERE \"name\" IS NOT NULL ORDER BY \"name\""
+        },
+        {
+          "id": "belowReorderOnly",
+          "label": "Below reorder level only",
+          "type": "boolean",
+          "defaultValue": true
+        },
+        {
+          "id": "category",
+          "label": "Category",
+          "type": "string",
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\"",
+          "defaultValue": []
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd19-text-title",
@@ -37,17 +58,37 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS stock_value\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})"
+          "sql": "SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS stock_value\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})",
+          "tables": [
+            "dash_demo.stock_levels",
+            "dash_demo.products",
+            "dash_demo.warehouses"
+          ]
         },
         "displayConfig": {
           "field": "stock_value",
-          "widgetTitle": "Stock value",
+          "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "currency": "EUR",
-          "decimals": 0
+          "decimals": 0,
+          "_auto_decimals": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "stock_value",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "stock_value"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd19-kpi-skus-below-reorder",
@@ -60,15 +101,36 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT count(*) AS skus_below_reorder\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND sl.qty_on_hand < sl.reorder_level"
+          "sql": "SELECT count(*) AS skus_below_reorder\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND sl.qty_on_hand < sl.reorder_level",
+          "tables": [
+            "dash_demo.stock_levels",
+            "dash_demo.products",
+            "dash_demo.warehouses"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "skus_below_reorder",
-          "widgetTitle": "SKUs below reorder level",
-          "format": "number"
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
+          "widgetTitle": "SKUs below reorder level"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "skus_below_reorder",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "skus_below_reorder"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd19-kpi-slow-mover-value",
@@ -81,17 +143,41 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS slow_mover_value\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND (sl.last_sold_date IS NULL OR sl.last_sold_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY)"
+          "sql": "SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS slow_mover_value\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND (sl.last_sold_date IS NULL OR sl.last_sold_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY)",
+          "tables": [
+            "dash_demo.stock_levels",
+            "dash_demo.products",
+            "dash_demo.warehouses",
+            "dash_demo.as_of"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "slow_mover_value",
-          "widgetTitle": "Slow-mover value, no sale in 90 days",
+          "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "currency": "EUR",
-          "decimals": 0
+          "_auto_currency": true,
+          "decimals": 0,
+          "_auto_decimals": true,
+          "widgetTitle": "Slow-mover value, no sale in 90 days"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "slow_mover_value",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "slow_mover_value"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd19-chart-space-used-by-warehouse",
@@ -104,32 +190,62 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT w.name AS warehouse,\n       round(100.0 * sum(sl.qty_on_hand) / max(w.capacity_units), 2) AS capacity_pct\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\nGROUP BY w.name\nORDER BY capacity_pct DESC"
+          "sql": "SELECT w.name AS warehouse,\n       round(100.0 * sum(sl.qty_on_hand) / max(w.capacity_units), 2) AS capacity_pct\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\nGROUP BY w.name\nORDER BY capacity_pct DESC",
+          "tables": [
+            "dash_demo.stock_levels",
+            "dash_demo.warehouses"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Space used by warehouse, % of capacity",
+          "_auto_chartType": true,
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "bar",
             "data": {
-              "labelField": "warehouse",
               "datasets": [
                 {
                   "field": "capacity_pct",
                   "label": "% of capacity"
                 }
-              ]
+              ],
+              "labelField": "warehouse"
             },
             "options": {
               "scales": {
                 "y": {
-                  "suggestedMax": 100
+                  "max": 100
                 }
               }
             }
-          }
+          },
+          "widgetTitle": "Space used by warehouse, % of capacity"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "warehouse",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "capacity_pct",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "warehouse",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "capacity_pct"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd19-chart-slow-movers-by-value",
@@ -142,26 +258,58 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT pr.sku || ' ' || pr.name AS product,\n       round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS stuck_value\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND (sl.last_sold_date IS NULL OR sl.last_sold_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY)\nGROUP BY pr.sku, pr.name\nORDER BY stuck_value DESC\nLIMIT 10"
+          "sql": "SELECT pr.sku || ' ' || pr.name AS product,\n       round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS stuck_value\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND (sl.last_sold_date IS NULL OR sl.last_sold_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY)\nGROUP BY pr.sku, pr.name\nORDER BY stuck_value DESC\nLIMIT 10",
+          "tables": [
+            "dash_demo.stock_levels",
+            "dash_demo.products",
+            "dash_demo.warehouses",
+            "dash_demo.as_of"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Slow movers by value, no sale in 90 days",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "row",
-            "currency": "EUR",
             "data": {
-              "labelField": "product",
               "datasets": [
                 {
                   "field": "stuck_value",
                   "label": "Value stuck"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "product"
+            },
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "Slow movers by value, no sale in 90 days"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "product",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "stuck_value",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "product",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "stuck_value"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd19-table-stock-by-sku",
@@ -174,79 +322,99 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT pr.sku AS sku,\n       pr.name AS product,\n       pr.category AS category,\n       w.name AS warehouse,\n       sl.qty_on_hand AS qty_on_hand,\n       sl.reorder_level AS reorder_level,\n       greatest(sl.reorder_level - sl.qty_on_hand, sl.reorder_qty) AS suggested_order\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND (sl.qty_on_hand < sl.reorder_level OR NOT ${belowReorderOnly})\nORDER BY suggested_order DESC, pr.sku"
+          "sql": "SELECT pr.sku AS sku,\n       pr.name AS product,\n       pr.category AS category,\n       w.name AS warehouse,\n       sl.qty_on_hand AS qty_on_hand,\n       sl.reorder_level AS reorder_level,\n       greatest(sl.reorder_level - sl.qty_on_hand, sl.reorder_qty) AS suggested_order\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND (sl.qty_on_hand < sl.reorder_level OR NOT ${belowReorderOnly})\nORDER BY suggested_order DESC, pr.sku",
+          "tables": [
+            "dash_demo.stock_levels",
+            "dash_demo.products",
+            "dash_demo.warehouses"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Stock by SKU",
           "dslConfig": {
             "options": {
               "layout": "fitColumns",
               "autoColumns": true,
               "pagination": true,
               "paginationSize": 10,
-              "theme": "bootstrap5"
+              "paginationCounter": "rows"
             }
           },
           "columnSettings": {
-            "sku": {
-              "columnTitle": "SKU"
-            },
-            "product": {
-              "columnTitle": "Product"
-            },
             "qty_on_hand": {
               "columnTitle": "On hand"
-            },
-            "reorder_level": {
-              "columnTitle": "Reorder level"
-            },
-            "suggested_order": {
-              "columnTitle": "Suggested order"
             }
+          },
+          "widgetTitle": "Stock by SKU"
+        },
+        "columns": [
+          {
+            "columnName": "sku",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "product",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "category",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "warehouse",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "qty_on_hand",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "reorder_level",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "suggested_order",
+            "typeName": "DOUBLE",
+            "isNullable": true
           }
-        },
-        "columns": null,
-        "shape": null
-      }
-    ],
-    "queryResults": {},
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "warehouse",
-          "type": "string",
-          "label": "Warehouse",
-          "defaultValue": "",
-          "required": false,
-          "control": "select",
-          "choices": "SELECT '' AS value, '-- All warehouses --' AS label UNION ALL SELECT w.name AS value, w.name AS label FROM dash_demo.warehouses w ORDER BY label"
-        },
-        {
-          "id": "belowReorderOnly",
-          "type": "boolean",
-          "label": "Below reorder level only",
-          "defaultValue": true,
-          "required": false,
-          "control": "checkbox"
-        },
-        {
-          "id": "category",
-          "type": "string",
-          "label": "Category",
-          "defaultValue": [],
-          "required": false,
-          "control": "multiselect",
-          "choices": "SELECT DISTINCT pr.category AS value, pr.category AS label FROM dash_demo.products pr ORDER BY label"
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "sku",
+              "kind": "category-low"
+            },
+            {
+              "name": "product",
+              "kind": "category-low"
+            },
+            {
+              "name": "category",
+              "kind": "category-low"
+            },
+            {
+              "name": "warehouse",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "qty_on_hand"
+            },
+            {
+              "name": "reorder_level"
+            },
+            {
+              "name": "suggested_order"
+            }
+          ]
         }
-      ]
-    },
-    "filterValues": {},
-    "filterVersion": 0,
-    "selectedWidgetId": null,
-    "editMode": false,
-    "exportedReportCode": "g-dd-inventory",
-    "exploreSelections": [],
-    "exploreFieldStates": {},
-    "exploreVersion": 0
+      }
+    ]
   }
 }

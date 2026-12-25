@@ -1,21 +1,20 @@
 reportParameters {
   parameter('category') {
-    type 'string'
     label 'Category'
-    required false
+    type 'string'
     control 'select'
-    choices 'SELECT \'\' AS value, \'-- All categories --\' AS label UNION ALL SELECT DISTINCT category AS value, category AS label FROM dash_demo.products ORDER BY label'
+    choices 'SELECT DISTINCT "category" FROM "dash_demo"."products" WHERE "category" IS NOT NULL ORDER BY "category"'
   }
   parameter('topN') {
-    type 'integer'
     label 'How many'
-    defaultValue 10
-    required true
+    type 'integer'
     control 'select'
     choices {
       choice 5
       choice 10
       choice 25
     }
+    defaultValue 10
+    required true
   }
 }

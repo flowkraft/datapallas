@@ -115,17 +115,9 @@ export async function assertDashboardRendersCorrectly(
     // D21 reconstruction: four separate single-field KPI widgets
     const fetchKpi = (cid: string) => widgetData(page, reportCode, cid, countryParam);
 
-    const [revData, ordData, avgData, cusData] = await Promise.all([
-      fetchKpi(ids.revenue!),
-      fetchKpi(ids.orders!),
-      fetchKpi(ids.avgOrderValue!),
-      fetchKpi(ids.customers!),
-    ]);
-
-    const rev = Number(revData.data[0].revenue);
-    const ord = Number(ordData.data[0].orders);
-    const avg = Number(avgData.data[0].avgOrderValue);
-    const cus = Number(cusData.data[0].customers);
+    // Each answers one number, under the name its question gives it.
+    const [rev, ord, avg, cus] = (await Promise.all([ids.revenue!, ids.orders!, ids.avgOrderValue!, ids.customers!].map(fetchKpi)))
+      .map((answer) => Number(Object.values(answer.data[0])[0]));
 
     if (!country) {
       expect(Math.round(rev)).toBe(58153);
@@ -232,6 +224,7 @@ export type WidgetState = {
   type: string;
   displayConfig?: Record<string, unknown>;
   dataSource?: { visualQuery?: { table?: string } };
+  columns?: Array<{ columnName: string }> | null;
 };
 
 function slugify(s: string): string {

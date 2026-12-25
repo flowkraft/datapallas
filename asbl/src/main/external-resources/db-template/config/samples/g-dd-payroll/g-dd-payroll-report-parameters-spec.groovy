@@ -1,17 +1,16 @@
 reportParameters {
   parameter('period') {
-    type 'string'
     label 'Period'
-    defaultValue '2026-09'
-    required true
+    type 'string'
     control 'select'
-    choices 'SELECT DISTINCT strftime(pl.period_month, \'%Y-%m\') AS value, strftime(pl.period_month, \'%Y-%m\') AS label FROM dash_demo.payroll_lines pl ORDER BY value DESC'
+    choices 'SELECT DISTINCT strftime(period_month, \'%Y-%m\') AS month\nFROM dash_demo.payroll_lines\nORDER BY month DESC'
+    required true
+    defaultValue '2026-09'
   }
   parameter('department') {
-    type 'string'
     label 'Department'
-    required false
+    type 'string'
     control 'multiselect'
-    choices 'SELECT d.name AS value, d.name AS label FROM dash_demo.departments d ORDER BY d.name'
+    choices 'SELECT DISTINCT "name" FROM "dash_demo"."departments" WHERE "name" IS NOT NULL ORDER BY "name"'
   }
 }

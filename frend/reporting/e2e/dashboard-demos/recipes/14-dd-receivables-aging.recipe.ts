@@ -1,6 +1,4 @@
-// Dashboard Demo 14, Receivables Aging & Collections: what a person does in the Canvas to rebuild it (section 9.3).
-// Generated from the shipped canvas and DSL files of g-dd-receivables-aging, then reviewed; the data is the recipe,
-// recipe-runner.ts is what knows the controls.
+// Dashboard Demo 14, Receivables Aging & Collections, as a person builds it in the Canvas (`recipe.ts`).
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 
 export const recipe: Recipe = {
@@ -10,52 +8,36 @@ export const recipe: Recipe = {
   steps: [
     {
       kind: 'filters',
-      via: 'dsl',
-      params: [],
-      dsl: `reportParameters {
-  parameter('minAmount') {
-    type 'decimal'
-    label 'Minimum amount'
-    defaultValue 0
-    required true
-    control 'text'
-  }
-  parameter('accountManagerId') {
-    type 'integer'
-    label 'Account manager'
-    required false
-    control 'select'
-    choices 'SELECT \\'\\' AS value, \\'-- All managers --\\' AS label UNION ALL SELECT CAST(e.employee_id AS VARCHAR) AS value, e.name AS label FROM dash_demo.employees e WHERE EXISTS (SELECT 1 FROM dash_demo.customers c WHERE c.account_manager_id = e.employee_id) ORDER BY label'
-  }
-}
-`,
-      shot: {
-        title: 'The dashboard\'s filters',
-        caption: 'Open **Filters**, switch to the code view and paste the filters (Minimum amount, Account manager).',
-      },
+      filters: [
+        { label: 'Minimum amount', id: 'minAmount', asks: 'number', required: true, startsWith: 0 },
+        {
+          label: 'Account manager',
+          id: 'accountManagerId',
+          asks: 'list',
+          values: 'integer',
+          choices: `SELECT e.employee_id, e.name
+FROM dash_demo.employees e
+WHERE EXISTS (SELECT 1 FROM dash_demo.customers c WHERE c.account_manager_id = e.employee_id)
+ORDER BY e.name`,
+        },
+      ],
     },
+
+    // The words that go with it.
     {
       kind: 'addElement',
       element: 'text',
       key: 'w-dd14-text-title',
-      grid: { x: 0, y: 0, w: 12, h: 1 },
       text: `## Receivables Aging & Collections
 
 Helix Retail Group owes 170,829.65 past 90 days - four invoices, and the whole of the 90+ bucket; DSO averages 50.3 days over 2026 against 43.4 in 2025.
 
 The call list is read from the top: how bad it is and which way it is going, then how old the debt is and in which segment, then the customers to call and their invoices. Raise **Minimum amount** to leave only the arrears worth a call, and pick an account manager to work one book at a time. DSO is a company number and does not follow either filter.`,
-      shot: { title: 'Add a text', caption: 'From **Elements**, add a text and write its words.' },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd14-kpi-overdue-90-plus',
-      table: 'dash_demo.invoices',
-      grid: { x: 0, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Start a widget on invoices',
-        caption: 'In the schema browser, pick **invoices**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
+
+    // Overdue 90+ days (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd14-kpi-overdue-90-plus' },
     {
       kind: 'sql',
       sql: `SELECT round(coalesce(sum(i.amount + i.tax_amount), 0), 2) AS overdue_90_plus
@@ -65,38 +47,13 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
   AND i.amount + i.tax_amount >= \${minAmount}
   AND c.account_manager_id = \${accountManagerId}
   AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY`,
-      shot: {
-        title: 'The query for overdue 90 plus',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show overdue 90 plus as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'overdue_90_plus', widgetTitle: 'Overdue 90+ days', format: 'currency', currency: 'EUR', decimals: 0 },
-      shot: {
-        title: 'Set up overdue 90 plus',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd14-gauge-current-not-overdue',
-      table: 'dash_demo.as_of',
-      grid: { x: 3, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Start a widget on as_of',
-        caption: 'In the schema browser, pick **as_of**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Overdue 90+ days', format: 'currency', currency: 'EUR' } },
+    { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 3 } },
+
+    // Current, not overdue (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd14-gauge-current-not-overdue' },
     {
       kind: 'sql',
       sql: `SELECT round(sum(CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a)
@@ -107,51 +64,14 @@ JOIN dash_demo.customers c ON c.customer_id = i.customer_id
 WHERE i.status IN ('open', 'overdue', 'partially_paid')
   AND i.amount + i.tax_amount >= \${minAmount}
   AND c.account_manager_id = \${accountManagerId}`,
-      shot: {
-        title: 'The query for current not overdue',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
+    { kind: 'visualizeAs', widget: 'gauge' },
+    { kind: 'displayConfig', widget: 'gauge', config: { title: 'Current, not overdue', format: 'percent', max: 1, bands: [0.8, 0.9] } },
+    { kind: 'place', grid: { x: 3, y: 1, w: 3, h: 3 } },
+
+    // DSO per month, days (SQL: what was open at the end of each month)
+    { kind: 'startQuery', key: 'w-dd14-trend-dso' },
     {
-      kind: 'visualizeAs',
-      widget: 'gauge',
-      shot: {
-        title: 'Show current not overdue as gauge',
-        caption: 'Under **Visualize as**, choose **gauge**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'gauge',
-      config: {
-        field: 'current_not_overdue',
-        min: 0,
-        max: 1,
-        widgetTitle: 'Current, not overdue',
-        format: 'percent',
-        bands: [{ to: 0.8 }, { to: 0.9 }, {}],
-      },
-      shot: {
-        title: 'Set up current not overdue',
-        caption: 'On the **Display** tab, set the gauge\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd14-trend-dso',
-      table: 'dash_demo.as_of',
-      grid: { x: 6, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Start a widget on as_of',
-        caption: 'In the schema browser, pick **as_of**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      // DSO per month: receivables still outstanding at the end of the month, over the credit sales
-      // of the year to that day, times 365 days. One query answers it - the two sums of each of the
-      // 24 months are subqueries of its own rows - so it is SQL, as a reporting person would expect.
-      // It is a company number: the page's two filters pick whom to call today and do not change how
-      // long the company waits to be paid, so neither is bound here.
       kind: 'sql',
       sql: `WITH months AS (
   SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a))
@@ -174,35 +94,13 @@ SELECT m.month AS month,
                   AND i.issue_date <= m.read_at), 2) AS dso_days
 FROM month_end m
 ORDER BY m.month`,
-      shot: {
-        title: 'The query for dso',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'trend',
-      shot: { title: 'Show dso as trend', caption: 'Under **Visualize as**, choose **trend**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'trend',
-      config: { dateField: 'month', field: 'dso_days', format: 'number', widgetTitle: 'DSO per month, days', higherIsWorse: true },
-      shot: {
-        title: 'Set up dso',
-        caption: 'On the **Display** tab, set the trend\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd14-kpi-customers-overdue',
-      table: 'dash_demo.invoices',
-      grid: { x: 9, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Start a widget on invoices',
-        caption: 'In the schema browser, pick **invoices**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'visualizeAs', widget: 'trend' },
+    { kind: 'displayConfig', widget: 'trend', config: { title: 'DSO per month, days' } },
+    { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 3 } },
+
+    // Customers overdue (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd14-kpi-customers-overdue' },
     {
       kind: 'sql',
       sql: `SELECT count(DISTINCT i.customer_id) AS customers_overdue
@@ -212,38 +110,11 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
   AND i.amount + i.tax_amount >= \${minAmount}
   AND c.account_manager_id = \${accountManagerId}
   AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a)`,
-      shot: {
-        title: 'The query for customers overdue',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show customers overdue as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'customers_overdue', widgetTitle: 'Customers overdue', format: 'number' },
-      shot: {
-        title: 'Set up customers overdue',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd14-chart-aging-buckets',
-      table: 'dash_demo.as_of',
-      grid: { x: 0, y: 4, w: 6, h: 4 },
-      shot: {
-        title: 'Start a widget on as_of',
-        caption: 'In the schema browser, pick **as_of**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 3 } },
+
+    // Aging buckets: current, 1-30, 31-60, 61-90, 90+ (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd14-chart-aging-buckets' },
     {
       kind: 'sql',
       sql: `WITH aged AS (
@@ -267,56 +138,16 @@ SELECT CASE ord WHEN 0 THEN 'Current' WHEN 1 THEN '1-30 days' WHEN 2 THEN '31-60
 FROM aged
 GROUP BY ord
 ORDER BY ord`,
-      shot: {
-        title: 'The query for aging buckets',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: { title: 'Show aging buckets as chart', caption: 'Under **Visualize as**, choose **chart**.' },
     },
     {
       kind: 'displayConfig',
       widget: 'chart',
-      config: {
-        widgetTitle: 'Aging buckets: current, 1-30, 31-60, 61-90, 90+',
-        dslConfig: {
-          type: 'bar',
-          currency: 'EUR',
-          data: { labelField: 'bucket', datasets: [{ field: 'owed', label: 'Owed' }] },
-        },
-      },
-      dsl: `chart {
-  type 'bar'
-  currency 'EUR'
-  data {
-    labelField 'bucket'
-    datasets {
-      dataset {
-        field 'owed'
-        label 'Owed'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up aging buckets',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
+      config: { title: 'Aging buckets: current, 1-30, 31-60, 61-90, 90+', type: 'bar', numbers: [{ field: 'owed' }] },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd14-chart-aging-by-segment',
-      table: 'dash_demo.as_of',
-      grid: { x: 6, y: 4, w: 6, h: 4 },
-      shot: {
-        title: 'Start a widget on as_of',
-        caption: 'In the schema browser, pick **as_of**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 4 } },
+
+    // Aging by segment (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd14-chart-aging-by-segment' },
     {
       kind: 'sql',
       sql: `WITH aged AS (
@@ -340,66 +171,12 @@ SELECT CASE ord WHEN 0 THEN 'Current' WHEN 1 THEN '1-30 days' WHEN 2 THEN '31-60
 FROM aged
 GROUP BY ord, segment
 ORDER BY ord, segment`,
-      shot: {
-        title: 'The query for aging by segment',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show aging by segment as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'chart',
-      config: {
-        widgetTitle: 'Aging by segment',
-        dslConfig: {
-          type: 'bar',
-          currency: 'EUR',
-          stacked: true,
-          data: {
-            labelField: 'bucket',
-            seriesField: 'segment',
-            datasets: [{ field: 'owed', label: 'Owed' }],
-          },
-        },
-      },
-      dsl: `chart {
-  type 'bar'
-  currency 'EUR'
-  stacked true
-  data {
-    labelField 'bucket'
-    seriesField 'segment'
-    datasets {
-      dataset {
-        field 'owed'
-        label 'Owed'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up aging by segment',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd14-chart-top-10-overdue-customers',
-      table: 'dash_demo.invoices',
-      grid: { x: 0, y: 8, w: 5, h: 4 },
-      shot: {
-        title: 'Start a widget on invoices',
-        caption: 'In the schema browser, pick **invoices**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Aging by segment' } },
+    { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 4 } },
+
+    // Top 10 overdue customers (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd14-chart-top-10-overdue-customers' },
     {
       kind: 'sql',
       sql: `SELECT c.name AS customer,
@@ -413,59 +190,12 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
 GROUP BY c.name
 ORDER BY owed DESC
 LIMIT 10`,
-      shot: {
-        title: 'The query for top 10 overdue customers',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show top 10 overdue customers as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'chart',
-      config: {
-        widgetTitle: 'Top 10 overdue customers',
-        dslConfig: {
-          type: 'row',
-          currency: 'EUR',
-          data: { labelField: 'customer', datasets: [{ field: 'owed', label: 'Owed' }] },
-        },
-      },
-      dsl: `chart {
-  type 'row'
-  currency 'EUR'
-  data {
-    labelField 'customer'
-    datasets {
-      dataset {
-        field 'owed'
-        label 'Owed'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up top 10 overdue customers',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd14-table-overdue-invoices',
-      table: 'dash_demo.as_of',
-      grid: { x: 5, y: 8, w: 7, h: 4 },
-      shot: {
-        title: 'Start a widget on as_of',
-        caption: 'In the schema browser, pick **as_of**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Top 10 overdue customers', type: 'row' } },
+    { kind: 'place', grid: { x: 0, y: 8, w: 5, h: 4 } },
+
+    // Overdue invoices (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd14-table-overdue-invoices' },
     {
       kind: 'sql',
       sql: `SELECT i.invoice_no AS invoice_no,
@@ -482,67 +212,15 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
   AND c.account_manager_id = \${accountManagerId}
   AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a)
 ORDER BY days_overdue DESC`,
-      shot: {
-        title: 'The query for overdue invoices',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'tabulator',
-      shot: {
-        title: 'Show overdue invoices as tabulator',
-        caption: 'Under **Visualize as**, choose **tabulator**.',
-      },
     },
     {
       kind: 'displayConfig',
       widget: 'tabulator',
-      config: {
-        widgetTitle: 'Overdue invoices',
-        dslConfig: {
-          currency: 'EUR',
-          options: {
-            layout: 'fitColumns',
-            autoColumns: true,
-            pagination: true,
-            paginationSize: 12,
-            theme: 'midnight',
-          },
-        },
-        columnSettings: {
-          invoice_no: { columnTitle: 'Invoice' },
-          days_overdue: { columnTitle: 'Days overdue' },
-          owed: { columnTitle: 'Owed' },
-        },
-      },
-      shot: {
-        title: 'Set up overdue invoices',
-        caption: 'On the **Display** tab, set the table\'s layout, page size and columns.',
-      },
+      config: { title: 'Overdue invoices', pageSize: 12, columns: { invoice_no: { title: 'Invoice' } } },
     },
-    {
-      kind: 'layout',
-      grids: [
-        { x: 0, y: 0, w: 12, h: 1 },
-        { x: 0, y: 1, w: 3, h: 3 },
-        { x: 3, y: 1, w: 3, h: 3 },
-        { x: 6, y: 1, w: 3, h: 3 },
-        { x: 9, y: 1, w: 3, h: 3 },
-        { x: 0, y: 4, w: 6, h: 4 },
-        { x: 6, y: 4, w: 6, h: 4 },
-        { x: 0, y: 8, w: 5, h: 4 },
-        { x: 5, y: 8, w: 7, h: 4 },
-      ],
-      shot: { title: 'Arrange the dashboard', caption: 'Drag and resize each tile to its place.' },
-    },
-    {
-      kind: 'publish',
-      shot: {
-        title: 'Publish',
-        caption: 'Press **Publish** and confirm. The dashboard has its own page.',
-      },
-    },
+    { kind: 'place', grid: { x: 5, y: 8, w: 7, h: 4 } },
+
+    { kind: 'publish' },
   ],
 };
 

@@ -5,9 +5,9 @@
 // decides - when it takes a picture, what it names it, what `steps.json` says - for all 25 recipes.
 //
 //   NEGATIVE: with the switch off nothing is asked of the page and no file or folder is written.
-//   POSITIVE: with it on, every recipe step with a `shot` leaves exactly one picture, numbered in order
-//             after the empty canvas, its code carried for SQL, scripts and DSL, and a rerun removes the
-//             pictures of a step that is gone.
+//   POSITIVE: with it on, every recipe step that has words (`step-words.ts`) leaves exactly one picture,
+//             numbered in order after the empty canvas, its code carried for SQL and scripts, and a rerun
+//             removes the pictures of a step that is gone. Only a place and a look at the other side have none.
 //
 // Run it with the e2e helpers' own toolchain:
 //
@@ -21,6 +21,7 @@ import * as path from 'path';
 import { DEMOS, declaredParams } from '../helpers/dashboard-demos/demo-catalog';
 import { answerOf, createBuildShots, plain, slug, type Shooter } from '../helpers/dashboard-demos/build-shots';
 import type { Recipe } from '../helpers/dashboard-demos/recipe';
+import { wordsOf } from '../helpers/dashboard-demos/step-words';
 
 const problems: string[] = [];
 const expect = (ok: boolean, what: string) => { if (!ok) problems.push(what); };
@@ -85,9 +86,9 @@ async function main(): Promise<void> {
     expect(taken[0]?.file === '01-the-empty-canvas.png' && taken[0].ringed, `${demo.id}: the first picture is the empty canvas, with the connection ringed`);
 
     for (const [i, step] of recipe.steps.entries()) await shots.capture(step, i);
-    const withShot = recipe.steps.filter((s) => s.shot).length;
-    expect(withShot === recipe.steps.length, `${demo.id}: ${recipe.steps.length - withShot} steps have no shot`);
-    expect(taken.length === 1 + withShot, `${demo.id}: ${taken.length} pictures for ${withShot} shots and the empty canvas`);
+    const shown = recipe.steps.filter((_, i) => wordsOf(recipe, i));
+    for (const step of recipe.steps) expect(shown.includes(step) !== ['place', 'look'].includes(step.kind), `${demo.id}: a step ${step.kind} has ${shown.includes(step) ? 'words' : 'none'}`);
+    expect(taken.length === 1 + shown.length, `${demo.id}: ${taken.length} pictures for ${shown.length} steps and the empty canvas`);
     expect(shots.entries.length === taken.length, `${demo.id}: steps.json holds ${shots.entries.length} of ${taken.length} pictures`);
 
     shots.entries.forEach((entry, i) => {
@@ -99,11 +100,10 @@ async function main(): Promise<void> {
     });
     expect(new Set(taken.map((t) => t.file)).size === taken.length, `${demo.id}: two pictures share a file name`);
 
-    // SQL, scripts and DSL travel with their picture, so the page can offer a copy button.
-    recipe.steps.forEach((step, i) => {
+    // SQL, scripts and code travel with their picture, so the page can offer a copy button.
+    shown.forEach((step, i) => {
       const entry = shots.entries[i + 1];
-      const written = step.kind === 'sql' ? step.sql : step.kind === 'script' ? step.script
-        : step.kind === 'filters' && step.via === 'dsl' ? step.dsl : step.kind === 'displayConfig' ? step.dsl : undefined;
+      const written = step.kind === 'sql' ? step.sql : step.kind === 'script' ? step.script : step.kind === 'displayConfig' ? step.code : undefined;
       expect(entry.code === written, `${demo.id}: step ${i + 1} (${step.kind}) carries ${entry.code === undefined ? 'no code' : 'other code'} than it typed`);
     });
 
@@ -129,7 +129,7 @@ async function main(): Promise<void> {
     console.error(`build-shots.check: ${problems.length} problem(s)\n  ` + problems.join('\n  '));
     process.exit(1);
   }
-  console.log(`build-shots.check: OK - ${DEMOS.length} recipes, ${steps} steps, ${pictures} pictures (one per shot, plus each empty canvas); `
+  console.log(`build-shots.check: OK - ${DEMOS.length} recipes, ${steps} steps, ${pictures} pictures (one per step that has words, plus each empty canvas); `
     + 'the switch off asked the page nothing and wrote nothing.');
 }
 

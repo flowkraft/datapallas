@@ -1,6 +1,4 @@
-// Dashboard Demo 21, Support Operations: what a person does in the Canvas to rebuild it (section 9.3).
-// Generated from the shipped canvas and DSL files of g-dd-support-operations, then reviewed; the data is the recipe,
-// recipe-runner.ts is what knows the controls.
+// Dashboard Demo 21, Support Operations, as a person builds it in the Canvas (`recipe.ts`).
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 
 export const recipe: Recipe = {
@@ -10,102 +8,40 @@ export const recipe: Recipe = {
   steps: [
     {
       kind: 'filters',
-      via: 'dsl',
-      params: [],
-      dsl: `reportParameters {
-  parameter('priority') {
-    type 'string'
-    label 'Priority'
-    required false
-    control 'multiselect'
-    choices {
-      choice 'urgent', 'Urgent'
-      choice 'high', 'High'
-      choice 'normal', 'Normal'
-      choice 'low', 'Low'
-    }
-  }
-  parameter('team') {
-    type 'string'
-    label 'Team'
-    required false
-    control 'select'
-    choices {
-      choice '', '-- All teams --'
-      choice 'Tier 1'
-      choice 'Technical'
-      choice 'Billing'
-      choice 'Returns'
-    }
-  }
-}
-`,
-      shot: {
-        title: 'The dashboard\'s filters',
-        caption: 'Open **Filters**, switch to the code view and paste the filters (Priority, Team).',
-      },
+      filters: [
+        { label: 'Priority', asks: 'list', choices: 'urgent=Urgent, high=High, normal=Normal, low=Low', pick: 'several' },
+        { label: 'Team', asks: 'list', choices: 'Tier 1, Technical, Billing, Returns' },
+      ],
     },
+
+    // The words that go with it.
     {
       kind: 'addElement',
       element: 'text',
       key: 'w-dd21-text-title',
-      grid: { x: 0, y: 0, w: 12, h: 1 },
       text: `## Support Operations
 
 Mondays 09:00-11:00 are the peak - 1,059 tickets in those three cells against 83.33 for an average hour of the week - and urgent SLA breaches spiked in June 2026 with the checkout bug: 26.32% of that month's urgent tickets breached against 8.64% in every other month, 3.05 times the rate. The queue itself is small and slightly growing: 127 open, of which 40 are urgent or high and the oldest has been waiting 45 days, and over the 142 full weeks 13,868 tickets came in against 13,770 resolved.
 
 How much is open, what came in this week and how fast we answer, then when the load comes - which sets the rota - then whether the backlog grows and where it sits, then the tickets to assign this morning. **Open means the queue as it stands**: a ticket nobody has resolved or closed yet. The weekly line shows whole weeks only, so the last three days of a part week do not read as a collapse.`,
-      shot: { title: 'Add a text', caption: 'From **Elements**, add a text and write its words.' },
     },
-    {
-      kind: 'pickCube',
-      key: 'w-dd21-kpi-open-tickets',
-      cubeId: 'dd-support',
-      grid: { x: 0, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Pick the dd-support cube',
-        caption: 'In the schema browser, pick the cube **dd-support**.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
+
+    // Open tickets
+    { kind: 'pickCube', key: 'w-dd21-kpi-open-tickets', cubeId: 'dd-support' },
     {
       kind: 'cubeFields',
       cube: {
         dimensions: [],
         measures: ['OpenTickets'],
-        bindings: [
-          { param: 'priority', member: 'Priority', operator: 'in' },
-          { param: 'team', member: 'Team', operator: 'equals' },
-        ],
-      },
-      shot: { title: 'Tick the fields of open tickets', caption: 'Tick **OpenTickets**.' },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show open tickets as value',
-        caption: 'Under **Visualize as**, choose **value**.',
+        follows: [{ member: 'Priority', operator: 'in', filter: 'priority' }, { member: 'Team', operator: 'equals', filter: 'team' }],
       },
     },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'OpenTickets', widgetTitle: 'Open tickets', format: 'number' },
-      shot: {
-        title: 'Set up open tickets',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd21-kpi-opened-last-7-days',
-      table: 'dash_demo.support_tickets',
-      grid: { x: 3, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Start a widget on support_tickets',
-        caption: 'In the schema browser, pick **support_tickets**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Open tickets' } },
+    { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 3 } },
+
+    // Opened in the last 7 days (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd21-kpi-opened-last-7-days' },
     {
       kind: 'sql',
       sql: `SELECT count(*) AS opened_last_7_days
@@ -115,88 +51,26 @@ WHERE true
   AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = \${team})
   AND t.opened_ts > (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 7 DAY
   AND t.opened_ts < (SELECT a.as_of FROM dash_demo.as_of a) + INTERVAL 1 DAY`,
-      shot: {
-        title: 'The query for opened last 7 days',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show opened last 7 days as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: {
-        field: 'opened_last_7_days',
-        widgetTitle: 'Opened in the last 7 days',
-        format: 'number',
-      },
-      shot: {
-        title: 'Set up opened last 7 days',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickCube',
-      key: 'w-dd21-kpi-average-first-response',
-      cubeId: 'dd-support',
-      grid: { x: 6, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Pick the dd-support cube',
-        caption: 'In the schema browser, pick the cube **dd-support**.',
-      },
-    },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it asks another query inside it'] },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Opened in the last 7 days' } },
+    { kind: 'place', grid: { x: 3, y: 1, w: 3, h: 3 } },
+
+    // Average first response, minutes
+    { kind: 'pickCube', key: 'w-dd21-kpi-average-first-response', cubeId: 'dd-support' },
     {
       kind: 'cubeFields',
       cube: {
         dimensions: [],
         measures: ['AvgFirstResponseMinutes'],
-        bindings: [
-          { param: 'priority', member: 'Priority', operator: 'in' },
-          { param: 'team', member: 'Team', operator: 'equals' },
-        ],
-      },
-      shot: {
-        title: 'Tick the fields of average first response',
-        caption: 'Tick **AvgFirstResponseMinutes**.',
+        follows: [{ member: 'Priority', operator: 'in', filter: 'priority' }, { member: 'Team', operator: 'equals', filter: 'team' }],
       },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show average first response as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: {
-        field: 'AvgFirstResponseMinutes',
-        widgetTitle: 'Average first response, minutes',
-        format: 'number',
-      },
-      shot: {
-        title: 'Set up average first response',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd21-gauge-sla-met',
-      table: 'dash_demo.support_tickets',
-      grid: { x: 9, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Start a widget on support_tickets',
-        caption: 'In the schema browser, pick **support_tickets**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Average first response, minutes' } },
+    { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 3 } },
+
+    // SLA met (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd21-gauge-sla-met' },
     {
       kind: 'sql',
       sql: `SELECT round(count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*)::DOUBLE, 4) AS sla_met_rate
@@ -204,42 +78,13 @@ FROM dash_demo.support_tickets t
 WHERE true
   AND t.priority IN (\${priority})
   AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = \${team})`,
-      shot: {
-        title: 'The query for sla met',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'gauge',
-      shot: { title: 'Show sla met as gauge', caption: 'Under **Visualize as**, choose **gauge**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'gauge',
-      config: {
-        field: 'sla_met_rate',
-        min: 0.75,
-        max: 1,
-        widgetTitle: 'SLA met',
-        format: 'percent',
-        bands: [{ to: 0.85 }, { to: 0.9 }, {}],
-      },
-      shot: {
-        title: 'Set up sla met',
-        caption: 'On the **Display** tab, set the gauge\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd21-pivot-tickets-weekday-hour',
-      table: 'dash_demo.support_tickets',
-      grid: { x: 0, y: 4, w: 12, h: 5 },
-      shot: {
-        title: 'Start a widget on support_tickets',
-        caption: 'In the schema browser, pick **support_tickets**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'visualizeAs', widget: 'gauge' },
+    { kind: 'displayConfig', widget: 'gauge', config: { title: 'SLA met', min: 0.75, bands: [0.85, 0.9] } },
+    { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 3 } },
+
+    // Tickets by weekday and hour (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd21-pivot-tickets-weekday-hour' },
     {
       kind: 'sql',
       sql: `SELECT CAST(isodow(t.opened_ts) AS VARCHAR) || ' ' || strftime(t.opened_ts, '%a') AS weekday,
@@ -251,48 +96,24 @@ WHERE true
   AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = \${team})
 GROUP BY 1, 2
 ORDER BY 1, 2`,
-      shot: {
-        title: 'The query for tickets weekday hour',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'pivot',
-      shot: {
-        title: 'Show tickets weekday hour as pivot',
-        caption: 'Under **Visualize as**, choose **pivot**.',
-      },
-    },
+    { kind: 'visualizeAs', widget: 'pivot' },
     {
       kind: 'displayConfig',
       widget: 'pivot',
-      config: { widgetTitle: 'Tickets by weekday and hour' },
-      dsl: `pivotTable {
-  rows 'weekday'
-  cols 'hour_of_day'
-  values 'tickets'
-  type 'heatmap'
-  rowOrder 'key_a_to_z'
-  colOrder 'key_a_to_z'
-  colTotals false
-}
-`,
-      shot: {
-        title: 'Set up tickets weekday hour',
-        caption: 'On the **Display** tab, set the pivot\'s rows, columns and values (the code view says it in one paste).',
+      config: {
+        title: 'Tickets by weekday and hour',
+        rows: ['weekday'],
+        cols: ['hour_of_day'],
+        values: ['tickets'],
+        heat: 'heatmap',
+        colTotals: false,
       },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd21-chart-created-vs-resolved-per-week',
-      table: 'dash_demo.support_tickets',
-      grid: { x: 0, y: 9, w: 8, h: 4 },
-      shot: {
-        title: 'Start a widget on support_tickets',
-        caption: 'In the schema browser, pick **support_tickets**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 4, w: 12, h: 5 } },
+
+    // Created vs resolved per week (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd21-chart-created-vs-resolved-per-week' },
     {
       kind: 'sql',
       sql: `SELECT week,
@@ -318,64 +139,12 @@ WHERE true
 )
 GROUP BY week
 ORDER BY week`,
-      shot: {
-        title: 'The query for created vs resolved per week',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show created vs resolved per week as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'chart',
-      config: {
-        widgetTitle: 'Created vs resolved per week',
-        dslConfig: {
-          type: 'line',
-          data: {
-            labelField: 'week',
-            datasets: [{ field: 'created', label: 'Created' }, { field: 'resolved', label: 'Resolved' }],
-          },
-        },
-      },
-      dsl: `chart {
-  type 'line'
-  data {
-    labelField 'week'
-    datasets {
-      dataset {
-        field 'created'
-        label 'Created'
-      }
-      dataset {
-        field 'resolved'
-        label 'Resolved'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up created vs resolved per week',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd21-chart-open-backlog-by-priority',
-      table: 'dash_demo.as_of',
-      grid: { x: 8, y: 9, w: 4, h: 4 },
-      shot: {
-        title: 'Start a widget on as_of',
-        caption: 'In the schema browser, pick **as_of**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Created vs resolved per week' } },
+    { kind: 'place', grid: { x: 0, y: 9, w: 8, h: 4 } },
+
+    // Open backlog by priority (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd21-chart-open-backlog-by-priority' },
     {
       kind: 'sql',
       sql: `SELECT CASE WHEN date_diff('day', t.opened_ts, (SELECT a.as_of FROM dash_demo.as_of a)) <= 2 THEN '1 up to 2 days'
@@ -391,64 +160,12 @@ WHERE true
   AND t.status IN ('open', 'pending')
 GROUP BY 1, 2
 ORDER BY 1, 2`,
-      shot: {
-        title: 'The query for open backlog by priority',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show open backlog by priority as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'chart',
-      config: {
-        widgetTitle: 'Open backlog by priority',
-        dslConfig: {
-          type: 'bar',
-          stacked: true,
-          data: {
-            labelField: 'age_band',
-            seriesField: 'priority',
-            datasets: [{ field: 'open_tickets', label: 'Open tickets' }],
-          },
-        },
-      },
-      dsl: `chart {
-  type 'bar'
-  stacked true
-  data {
-    labelField 'age_band'
-    seriesField 'priority'
-    datasets {
-      dataset {
-        field 'open_tickets'
-        label 'Open tickets'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up open backlog by priority',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd21-table-open-urgent-and-high',
-      table: 'dash_demo.as_of',
-      grid: { x: 0, y: 13, w: 12, h: 5 },
-      shot: {
-        title: 'Start a widget on as_of',
-        caption: 'In the schema browser, pick **as_of**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Open backlog by priority' } },
+    { kind: 'place', grid: { x: 8, y: 9, w: 4, h: 4 } },
+
+    // Open urgent and high tickets (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd21-table-open-urgent-and-high' },
     {
       kind: 'sql',
       sql: `SELECT t.ticket_id AS ticket_id,
@@ -467,66 +184,19 @@ WHERE true
   AND t.status IN ('open', 'pending')
   AND t.priority IN ('urgent', 'high')
 ORDER BY days_waiting DESC, t.ticket_id`,
-      shot: {
-        title: 'The query for open urgent and high',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'tabulator',
-      shot: {
-        title: 'Show open urgent and high as tabulator',
-        caption: 'Under **Visualize as**, choose **tabulator**.',
-      },
     },
     {
       kind: 'displayConfig',
       widget: 'tabulator',
       config: {
-        widgetTitle: 'Open urgent and high tickets',
-        dslConfig: {
-          options: {
-            layout: 'fitColumns',
-            autoColumns: true,
-            pagination: true,
-            paginationSize: 10,
-            theme: 'bootstrap5',
-          },
-        },
-        columnSettings: {
-          ticket_id: { columnTitle: 'Ticket' },
-          opened_date: { columnTitle: 'Opened' },
-          days_waiting: { columnTitle: 'Days waiting' },
-        },
-      },
-      shot: {
-        title: 'Set up open urgent and high',
-        caption: 'On the **Display** tab, set the table\'s layout, page size and columns.',
+        title: 'Open urgent and high tickets',
+        pageSize: 10,
+        columns: { ticket_id: { title: 'Ticket' }, opened_date: { title: 'Opened' } },
       },
     },
-    {
-      kind: 'layout',
-      grids: [
-        { x: 0, y: 0, w: 12, h: 1 },
-        { x: 0, y: 1, w: 3, h: 3 },
-        { x: 3, y: 1, w: 3, h: 3 },
-        { x: 6, y: 1, w: 3, h: 3 },
-        { x: 9, y: 1, w: 3, h: 3 },
-        { x: 0, y: 4, w: 12, h: 5 },
-        { x: 0, y: 9, w: 8, h: 4 },
-        { x: 8, y: 9, w: 4, h: 4 },
-        { x: 0, y: 13, w: 12, h: 5 },
-      ],
-      shot: { title: 'Arrange the dashboard', caption: 'Drag and resize each tile to its place.' },
-    },
-    {
-      kind: 'publish',
-      shot: {
-        title: 'Publish',
-        caption: 'Press **Publish** and confirm. The dashboard has its own page.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 13, w: 12, h: 5 } },
+
+    { kind: 'publish' },
   ],
 };
 

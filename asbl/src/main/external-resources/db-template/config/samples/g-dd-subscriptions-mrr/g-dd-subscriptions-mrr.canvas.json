@@ -5,10 +5,18 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-subscriptions-mrr",
   "state": {
-    "id": "g-dd-subscriptions-mrr",
-    "name": "Subscriptions: MRR & Churn",
-    "description": "Recurring revenue month by month with the subscriber base behind it, last month's churn, what moved MRR over the last 12 months and why subscribers left, which plans carry the revenue, and how much of itself each signup cohort keeps month over month.",
-    "connectionId": "rbt-sample-northwind-duckdb-4f2",
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "plan",
+          "label": "Plan",
+          "type": "string",
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT \"plan\" FROM \"dash_demo\".\"subscriptions\" WHERE \"plan\" IS NOT NULL ORDER BY \"plan\"",
+          "defaultValue": []
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd15-text-title",
@@ -37,18 +45,49 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(g.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 11) AS g(i)\n),\nmonth_end AS (\n  SELECT month,\n         CAST(least(month + to_months(1) - to_days(1), (SELECT a.as_of FROM dash_demo.as_of a)) AS DATE) AS read_at\n  FROM months\n)\nSELECT m.month AS month,\n       round(sum(s.mrr), 2) AS mrr\nFROM month_end m\nJOIN dash_demo.subscriptions s\n  ON s.start_date <= m.read_at\n AND (s.cancel_date IS NULL OR s.cancel_date > m.read_at)\nWHERE true\n  AND s.plan IN (${plan})\nGROUP BY m.month\nORDER BY m.month"
+          "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(g.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 11) AS g(i)\n),\nmonth_end AS (\n  SELECT month,\n         CAST(least(month + to_months(1) - to_days(1), (SELECT a.as_of FROM dash_demo.as_of a)) AS DATE) AS read_at\n  FROM months\n)\nSELECT m.month AS month,\n       round(sum(s.mrr), 2) AS mrr\nFROM month_end m\nJOIN dash_demo.subscriptions s\n  ON s.start_date <= m.read_at\n AND (s.cancel_date IS NULL OR s.cancel_date > m.read_at)\nWHERE true\n  AND s.plan IN (${plan})\nGROUP BY m.month\nORDER BY m.month",
+          "tables": [
+            "dash_demo.as_of",
+            "dash_demo.subscriptions"
+          ]
         },
         "displayConfig": {
           "dateField": "month",
+          "_auto_dateField": true,
           "field": "mrr",
+          "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "currency": "EUR",
           "decimals": 0,
+          "_auto_decimals": true,
           "widgetTitle": "MRR per month"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "month",
+            "typeName": "TIMESTAMP",
+            "isNullable": true
+          },
+          {
+            "columnName": "mrr",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "month",
+              "kind": "temporal"
+            }
+          ],
+          "measures": [
+            {
+              "name": "mrr"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd15-kpi-active-subscribers",
@@ -60,16 +99,60 @@
           "h": 3
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT count(*) AS active_subscribers\nFROM dash_demo.subscriptions s\nWHERE true\n  AND s.plan IN (${plan})\n  AND s.cancel_date IS NULL"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "subscriptions",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "plan",
+                "operator": "in",
+                "value": "${plan}"
+              },
+              {
+                "column": "cancel_date",
+                "operator": "is_null",
+                "value": ""
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "COUNT",
+                "field": "*"
+              }
+            ],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"subscriptions\"\nWHERE \"plan\" IN (${plan})\n  AND \"cancel_date\" IS NULL",
+          "tables": [
+            "dash_demo.subscriptions"
+          ]
         },
         "displayConfig": {
-          "field": "active_subscribers",
-          "widgetTitle": "Active subscribers",
-          "format": "number"
+          "_auto_type": true,
+          "field": "count",
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
+          "widgetTitle": "Active subscribers"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "count",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "count"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd15-gauge-churn-last-month",
@@ -82,14 +165,21 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(count(*) FILTER (WHERE date_trunc('month', s.cancel_date) = date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)))\n             / count(*)::DOUBLE, 4) AS churn_last_month\nFROM dash_demo.subscriptions s\nWHERE true\n  AND s.plan IN (${plan})\n  AND s.start_date < date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a))\n  AND (s.cancel_date IS NULL OR s.cancel_date >= date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)))"
+          "sql": "SELECT round(count(*) FILTER (WHERE date_trunc('month', s.cancel_date) = date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)))\n             / count(*)::DOUBLE, 4) AS churn_last_month\nFROM dash_demo.subscriptions s\nWHERE true\n  AND s.plan IN (${plan})\n  AND s.start_date < date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a))\n  AND (s.cancel_date IS NULL OR s.cancel_date >= date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)))",
+          "tables": [
+            "dash_demo.as_of",
+            "dash_demo.subscriptions"
+          ]
         },
         "displayConfig": {
           "field": "churn_last_month",
-          "min": 0,
-          "max": 0.05,
-          "widgetTitle": "Churn last month",
+          "_auto_field": true,
           "format": "percent",
+          "higherIsWorse": true,
+          "_auto_higherIsWorse": true,
+          "min": 0,
+          "_auto_min": true,
+          "max": 0.05,
           "bands": [
             {
               "to": 0.01
@@ -98,11 +188,23 @@
               "to": 0.02
             },
             {}
-          ],
-          "higherIsWorse": true
+          ]
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "churn_last_month",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "churn_last_month"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd15-chart-waterfall-mrr-movement",
@@ -115,26 +217,56 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT CASE ch.change_type\n         WHEN 'new' THEN 'New'\n         WHEN 'expansion' THEN 'Expansion'\n         WHEN 'reactivation' THEN 'Reactivation'\n         WHEN 'contraction' THEN 'Contraction'\n         ELSE 'Churn' END AS movement,\n       round(sum(ch.mrr_delta), 2) AS mrr_delta\nFROM dash_demo.subscription_changes ch\nJOIN dash_demo.subscriptions s ON s.subscription_id = ch.subscription_id\nWHERE ch.change_date > (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 12 MONTH\n  AND s.plan IN (${plan})\nGROUP BY movement\nORDER BY CASE movement\n           WHEN 'New' THEN 1\n           WHEN 'Expansion' THEN 2\n           WHEN 'Reactivation' THEN 3\n           WHEN 'Contraction' THEN 4\n           ELSE 5 END"
+          "sql": "SELECT CASE ch.change_type\n         WHEN 'new' THEN 'New'\n         WHEN 'expansion' THEN 'Expansion'\n         WHEN 'reactivation' THEN 'Reactivation'\n         WHEN 'contraction' THEN 'Contraction'\n         ELSE 'Churn' END AS movement,\n       round(sum(ch.mrr_delta), 2) AS mrr_delta\nFROM dash_demo.subscription_changes ch\nJOIN dash_demo.subscriptions s ON s.subscription_id = ch.subscription_id\nWHERE ch.change_date > (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 12 MONTH\n  AND s.plan IN (${plan})\nGROUP BY movement\nORDER BY CASE movement\n           WHEN 'New' THEN 1\n           WHEN 'Expansion' THEN 2\n           WHEN 'Reactivation' THEN 3\n           WHEN 'Contraction' THEN 4\n           ELSE 5 END",
+          "tables": [
+            "dash_demo.subscription_changes",
+            "dash_demo.subscriptions",
+            "dash_demo.as_of"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "MRR movement over the last 12 months",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "waterfall",
-            "currency": "EUR",
             "data": {
-              "labelField": "movement",
               "datasets": [
                 {
-                  "field": "mrr_delta",
-                  "label": "MRR movement"
+                  "field": "mrr_delta"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "movement"
+            },
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "MRR movement over the last 12 months"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "movement",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "mrr_delta",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "movement",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "mrr_delta"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd15-chart-churn-reasons",
@@ -148,6 +280,7 @@
         "dataSource": {
           "mode": "visual",
           "visualQuery": {
+            "kind": "table",
             "table": "subscriptions",
             "tableSchema": "dash_demo",
             "filters": [
@@ -165,7 +298,7 @@
             "summarize": [
               {
                 "aggregation": "COUNT",
-                "field": "subscription_id"
+                "field": "*"
               }
             ],
             "groupBy": [
@@ -173,30 +306,70 @@
             ],
             "sort": [
               {
-                "column": "subscription_id_count",
+                "column": "count",
                 "direction": "DESC"
               }
             ]
           },
-          "generatedSql": "SELECT \"cancel_reason\", COUNT(\"subscription_id\") AS \"subscription_id_count\"\nFROM \"dash_demo\".\"subscriptions\"\nWHERE \"status\" = 'cancelled'\n  AND \"plan\" IN (${plan})\nGROUP BY \"cancel_reason\"\nORDER BY COUNT(\"subscription_id\") DESC\nLIMIT 10000"
+          "generatedSql": "SELECT \"cancel_reason\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"subscriptions\"\nWHERE \"status\" = 'cancelled'\n  AND \"plan\" IN (${plan})\nGROUP BY \"cancel_reason\"\nORDER BY COUNT(*) DESC\nLIMIT 10000",
+          "rowsSql": "SELECT *\nFROM \"dash_demo\".\"subscriptions\"\nWHERE \"status\" = 'cancelled'\n  AND \"plan\" IN (${plan})\n  AND \"cancel_reason\" = ${__drill_cancel_reason}\nLIMIT 500",
+          "rowsFields": [
+            "cancel_reason"
+          ],
+          "tables": [
+            "dash_demo.subscriptions"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Churn reasons",
+          "_auto_chartType": true,
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "bar",
             "data": {
-              "labelField": "cancel_reason",
               "datasets": [
                 {
-                  "field": "subscription_id_count",
+                  "field": "count",
                   "label": "Subscribers"
                 }
-              ]
+              ],
+              "labelField": "cancel_reason"
             }
-          }
+          },
+          "widgetTitle": "Churn reasons"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "cancel_reason",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "count",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "cancel_reason",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "count"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd15-chart-mrr-by-plan",
@@ -209,27 +382,67 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(g.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 11) AS g(i)\n),\nmonth_end AS (\n  SELECT month,\n         CAST(least(month + to_months(1) - to_days(1), (SELECT a.as_of FROM dash_demo.as_of a)) AS DATE) AS read_at\n  FROM months\n)\nSELECT strftime(m.month, '%Y-%m') AS month,\n       s.plan AS plan,\n       round(sum(s.mrr), 2) AS mrr\nFROM month_end m\nJOIN dash_demo.subscriptions s\n  ON s.start_date <= m.read_at\n AND (s.cancel_date IS NULL OR s.cancel_date > m.read_at)\nWHERE true\n  AND s.plan IN (${plan})\nGROUP BY m.month, s.plan\nORDER BY m.month, s.plan"
+          "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(g.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 11) AS g(i)\n),\nmonth_end AS (\n  SELECT month,\n         CAST(least(month + to_months(1) - to_days(1), (SELECT a.as_of FROM dash_demo.as_of a)) AS DATE) AS read_at\n  FROM months\n)\nSELECT strftime(m.month, '%Y-%m') AS month,\n       s.plan AS plan,\n       round(sum(s.mrr), 2) AS mrr\nFROM month_end m\nJOIN dash_demo.subscriptions s\n  ON s.start_date <= m.read_at\n AND (s.cancel_date IS NULL OR s.cancel_date > m.read_at)\nWHERE true\n  AND s.plan IN (${plan})\nGROUP BY m.month, s.plan\nORDER BY m.month, s.plan",
+          "tables": [
+            "dash_demo.as_of",
+            "dash_demo.subscriptions"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "MRR by plan",
+          "_auto_chartX": true,
+          "_auto_chartSeries": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "area",
-            "currency": "EUR",
             "data": {
-              "labelField": "month",
-              "seriesField": "plan",
               "datasets": [
                 {
-                  "field": "mrr",
-                  "label": "MRR"
+                  "field": "mrr"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "month",
+              "seriesField": "plan"
+            },
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "MRR by plan"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "month",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "plan",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "mrr",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "month",
+              "kind": "temporal",
+              "bucket": "month"
+            },
+            {
+              "name": "plan",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "mrr"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd15-pivot-subscriber-cohorts",
@@ -242,10 +455,15 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(g.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 11) AS g(i)\n)\nSELECT year(s.start_date) || ' Q' || quarter(s.start_date) AS cohort,\n       strftime(m.month, '%Y-%m') AS month,\n       round(100.0 * count(*) FILTER (WHERE s.cancel_date IS NULL\n                                        OR s.cancel_date >= m.month + to_months(1))\n             / count(*), 1) AS retained_pct\nFROM months m\nJOIN dash_demo.subscriptions s\n  ON s.start_date < m.month\n AND (s.cancel_date IS NULL OR s.cancel_date >= m.month)\nWHERE true\n  AND s.plan IN (${plan})\n  AND s.start_date >= DATE '2025-01-01'\nGROUP BY cohort, m.month\nORDER BY cohort, m.month"
+          "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(g.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 11) AS g(i)\n)\nSELECT year(s.start_date) || ' Q' || quarter(s.start_date) AS cohort,\n       strftime(m.month, '%Y-%m') AS month,\n       round(100.0 * count(*) FILTER (WHERE s.cancel_date IS NULL\n                                        OR s.cancel_date >= m.month + to_months(1))\n             / count(*), 1) AS retained_pct\nFROM months m\nJOIN dash_demo.subscriptions s\n  ON s.start_date < m.month\n AND (s.cancel_date IS NULL OR s.cancel_date >= m.month)\nWHERE true\n  AND s.plan IN (${plan})\n  AND s.start_date >= DATE '2025-01-01'\nGROUP BY cohort, m.month\nORDER BY cohort, m.month",
+          "tables": [
+            "dash_demo.as_of",
+            "dash_demo.subscriptions"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Subscribers still active, by cohort, %",
+          "_auto_pivotRowOrder": true,
+          "_auto_pivotColOrder": true,
           "dslConfig": {
             "rows": [
               "cohort"
@@ -259,33 +477,45 @@
             "type": "heatmap",
             "rowOrder": "key_a_to_z",
             "colOrder": "key_a_to_z"
-          }
+          },
+          "widgetTitle": "Subscribers still active, by cohort, %"
         },
-        "columns": null,
-        "shape": null
-      }
-    ],
-    "queryResults": {},
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "plan",
-          "type": "string",
-          "label": "Plan",
-          "defaultValue": [],
-          "required": false,
-          "control": "multiselect",
-          "choices": "SELECT DISTINCT s.plan AS value, s.plan AS label FROM dash_demo.subscriptions s ORDER BY label"
+        "columns": [
+          {
+            "columnName": "cohort",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "month",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "retained_pct",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "cohort",
+              "kind": "category-low"
+            },
+            {
+              "name": "month",
+              "kind": "temporal",
+              "bucket": "month"
+            }
+          ],
+          "measures": [
+            {
+              "name": "retained_pct"
+            }
+          ]
         }
-      ]
-    },
-    "filterValues": {},
-    "filterVersion": 0,
-    "selectedWidgetId": null,
-    "editMode": false,
-    "exportedReportCode": "g-dd-subscriptions-mrr",
-    "exploreSelections": [],
-    "exploreFieldStates": {},
-    "exploreVersion": 0
+      }
+    ]
   }
 }

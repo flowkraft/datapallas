@@ -16,15 +16,15 @@
   "kpis": [
     {
       "widget": "pivot-weekday-hour",
-      "label": "Busiest weekday and hour",
+      "label": "Busiest weekday and hour, Monday is 1",
       "format": "text",
-      "value": "Monday 20",
-      "sql": "SELECT dayname(o.order_ts) || ' ' || lpad(hour(o.order_ts)::VARCHAR, 2, '0') FROM dash_demo.orders o WHERE true GROUP BY 1 ORDER BY count(*) DESC LIMIT 1",
-      "column": "orders",
+      "value": "1 20",
+      "sql": "SELECT dayofweek(o.order_ts) || ' ' || hour(o.order_ts) FROM dash_demo.orders o WHERE true GROUP BY 1 ORDER BY count(*) DESC LIMIT 1",
+      "column": "count",
       "reading": "argmax",
       "labels": [
-        "weekday",
-        "hour_of_day"
+        "order_ts",
+        "order_hour"
       ]
     },
     {
@@ -33,7 +33,7 @@
       "format": "number",
       "value": 11,
       "sql": "SELECT month(o.order_ts) FROM dash_demo.orders o WHERE true GROUP BY 1 ORDER BY count(*) DESC LIMIT 1",
-      "column": "order_id_count",
+      "column": "count",
       "reading": "argmax",
       "labels": [
         "order_ts"
@@ -70,15 +70,15 @@
       "kpis": [
         {
           "widget": "pivot-weekday-hour",
-          "label": "Busiest weekday and hour",
+          "label": "Busiest weekday and hour, Monday is 1",
           "format": "text",
-          "value": "Monday 13",
-          "sql": "SELECT dayname(o.order_ts) || ' ' || lpad(hour(o.order_ts)::VARCHAR, 2, '0') FROM dash_demo.orders o WHERE true AND o.channel = 'sales_rep' GROUP BY 1 ORDER BY count(*) DESC LIMIT 1",
-          "column": "orders",
+          "value": "1 13",
+          "sql": "SELECT dayofweek(o.order_ts) || ' ' || hour(o.order_ts) FROM dash_demo.orders o WHERE true AND o.channel = 'sales_rep' GROUP BY 1 ORDER BY count(*) DESC LIMIT 1",
+          "column": "count",
           "reading": "argmax",
           "labels": [
-            "weekday",
-            "hour_of_day"
+            "order_ts",
+            "order_hour"
           ]
         },
         {
@@ -87,7 +87,7 @@
           "format": "number",
           "value": 11,
           "sql": "SELECT month(o.order_ts) FROM dash_demo.orders o WHERE true AND o.channel = 'sales_rep' GROUP BY 1 ORDER BY count(*) DESC LIMIT 1",
-          "column": "order_id_count",
+          "column": "count",
           "reading": "argmax",
           "labels": [
             "order_ts"

@@ -1,8 +1,7 @@
 reportParameters {
   parameter('priority') {
-    type 'string'
     label 'Priority'
-    required false
+    type 'string'
     control 'multiselect'
     choices {
       choice 'urgent', 'Urgent'
@@ -12,12 +11,10 @@ reportParameters {
     }
   }
   parameter('team') {
-    type 'string'
     label 'Team'
-    required false
+    type 'string'
     control 'select'
     choices {
-      choice '', '-- All teams --'
       choice 'Tier 1'
       choice 'Technical'
       choice 'Billing'

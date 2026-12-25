@@ -1,23 +1,20 @@
 reportParameters {
   parameter('dateFrom') {
-    type 'date'
     label 'From'
-    defaultValue '{dataToday:minus 7 quarter, startOf quarter}'
+    type 'date'
     required true
-    control 'date'
+    defaultValue '{dataToday:minus 7 quarters, startOf quarter}'
   }
   parameter('dateTo') {
-    type 'date'
     label 'To'
-    defaultValue '{dataToday}'
+    type 'date'
     required true
-    control 'date'
+    defaultValue '{dataToday}'
   }
   parameter('category') {
-    type 'string'
     label 'Category'
-    required false
+    type 'string'
     control 'select'
-    choices 'SELECT \'\' AS value, \'-- All categories --\' AS label UNION ALL SELECT DISTINCT p.category AS value, p.category AS label FROM dash_demo.products p ORDER BY label'
+    choices 'SELECT DISTINCT "category" FROM "dash_demo"."products" WHERE "category" IS NOT NULL ORDER BY "category"'
   }
 }

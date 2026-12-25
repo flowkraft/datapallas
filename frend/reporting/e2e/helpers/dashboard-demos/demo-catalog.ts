@@ -17,6 +17,8 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import { canvasComponentId, type WidgetState } from '../dashboard-test-helper';
+import { asksTheSame, canvasToShip } from './canvas-parity';
+import type { Recipe } from './recipe';
 
 const fs = require('fs');
 const path = require('path');
@@ -93,7 +95,7 @@ export interface Kpi {
   label?: string;
   format?: string;
   value: unknown;
-  /** `rows`, `distinct`, `argmax`, `mean`, or absent for "the tile's own reading". */
+  /** `rows`, `distinct`, `argmax`, `mean`, `share` (the row's part of the whole column, in percent), or absent for "the tile's own reading". */
   reading?: string;
   column?: string;
   row?: Record<string, unknown>;
@@ -165,9 +167,9 @@ export interface DemoWidget {
   componentId: string;
   displayConfig: Record<string, unknown>;
   /**
-   * Set on a "(low-code)" twin's widget whose query is not its original's (a Visual query or a cube
-   * in place of SQL): the original's column names, in order. The claims name those columns, and the
-   * twin's answer is read by position, because a builder names its own columns (`amount_sum`).
+   * Set on a "(low-code)" twin's widget that asks otherwise than its original's (a cube in place of
+   * SQL): the original's column names, in order. The claims name those columns, and the twin's answer
+   * is read by position, because a cube names its own columns.
    */
   columns?: string[];
 }
@@ -216,13 +218,17 @@ export function loadCanvas(id: string): Record<string, any> {
   );
 }
 
-/**
- * The canvas a "(low-code)" twin ships (`g-<id>-low-code`), or null while its recipe has not yet
- * recorded one (TODO 8 of the low-code plan: the twin's test prints the canvas it built).
- */
-export function loadTwinCanvas(reportId: string): Record<string, any> | null {
+/** The canvas a "(low-code)" twin ships (`g-<id>-low-code`). */
+export function loadTwinCanvas(reportId: string): Record<string, any> {
+  return readJson<Record<string, any>>(path.join(SAMPLES_PATH, reportId, `${reportId}.canvas.json`));
+}
+
+/** With E2E_DD_WRITE_CANVASES=1 the canvas a recipe built becomes the one that ships, instead of being compared with it. */
+export const writesCanvases = process.env.E2E_DD_WRITE_CANVASES === '1';
+export function shipCanvas(reportId: string, rebuilt: Record<string, any>, recipe: Recipe): void {
   const file = path.join(SAMPLES_PATH, reportId, `${reportId}.canvas.json`);
-  return fs.existsSync(file) ? readJson<Record<string, any>>(file) : null;
+  const ids = recipe.steps.flatMap((step) => ('key' in step ? [step.key] : []));
+  fs.writeFileSync(file, `${JSON.stringify(canvasToShip(rebuilt, readJson(file), ids), null, 2)}\n`);
 }
 
 /** The questions a demo offers a reader, from the stories file its dashboard serves in its config. */
@@ -272,10 +278,12 @@ export function widgetsOf(id: string): DemoWidget[] {
 /**
  * The widgets a rebuilt canvas holds, under the keys the shipped demo's widgets have: the Nth
  * rebuilt widget takes the key of the Nth shipped one (parity has already proved they match by
- * order and type), and its own canvas id and component id.
+ * order and type), and its own canvas id and component id. One that asks otherwise than the shipped
+ * one (a twin's) is read under the column names of the shipped one.
  */
 export function rebuiltWidgetsOf(id: string, rebuiltState: { widgets?: WidgetState[] }): DemoWidget[] {
   const shipped = widgetsOf(id);
+  const originals = (loadCanvas(id).state?.widgets ?? []) as WidgetState[];
   const widgets = rebuiltState.widgets ?? [];
   if (widgets.length !== shipped.length)
     throw new Error(`${id}: the rebuilt canvas has ${widgets.length} widgets, the shipped one ${shipped.length}`);
@@ -285,6 +293,7 @@ export function rebuiltWidgetsOf(id: string, rebuiltState: { widgets?: WidgetSta
     type: w.type,
     componentId: canvasComponentId(w),
     displayConfig: (w.displayConfig ?? {}) as Record<string, unknown>,
+    ...(asksTheSame(w, originals[i]) ? {} : { columns: originals[i].columns?.map((c) => c.columnName) }),
   }));
 }
 

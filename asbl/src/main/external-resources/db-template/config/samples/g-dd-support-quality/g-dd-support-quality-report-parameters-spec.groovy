@@ -1,23 +1,20 @@
 reportParameters {
   parameter('team') {
-    type 'string'
     label 'Team'
-    required false
+    type 'string'
     control 'radio'
-    choices 'SELECT \'\' AS value, \'-- All teams --\' AS label UNION ALL SELECT DISTINCT sa.team AS value, sa.team AS label FROM dash_demo.support_agents sa ORDER BY label'
+    choices 'SELECT DISTINCT "team" FROM "dash_demo"."support_agents" WHERE "team" IS NOT NULL ORDER BY "team"'
   }
   parameter('dateFrom') {
-    type 'date'
     label 'From'
-    defaultValue '{dataToday:minus 11 months, startOf month}'
+    type 'date'
     required true
-    control 'date'
+    defaultValue '{dataToday:minus 11 months, startOf month}'
   }
   parameter('dateTo') {
-    type 'date'
     label 'To'
-    defaultValue '{dataToday}'
+    type 'date'
     required true
-    control 'date'
+    defaultValue '{dataToday}'
   }
 }

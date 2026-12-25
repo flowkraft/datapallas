@@ -1,6 +1,4 @@
-// Dashboard Demo 08, Targets vs Actual: what a person does in the Canvas to rebuild it (section 9.3).
-// Generated from the shipped canvas and DSL files of g-dd-targets-vs-actual, then reviewed; the data is the recipe,
-// recipe-runner.ts is what knows the controls.
+// Dashboard Demo 08, Targets vs Actual, as a person builds it in the Canvas (`recipe.ts`).
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 
 export const recipe: Recipe = {
@@ -10,51 +8,34 @@ export const recipe: Recipe = {
   steps: [
     {
       kind: 'filters',
-      via: 'dsl',
-      params: [],
-      dsl: `reportParameters {
-  parameter('year') {
-    type 'date'
-    label 'Year'
-    defaultValue '{dataToday:startOf year}'
-    required true
-    control 'select'
-    choices 'SELECT DISTINCT CAST(date_trunc(\\'year\\', month) AS VARCHAR) AS value, CAST(year(month) AS VARCHAR) AS label FROM dash_demo.sales_targets ORDER BY value DESC'
-  }
-  parameter('region') {
-    type 'string'
-    label 'Region'
-    required false
-    control 'radio'
-    choices 'SELECT \\'\\' AS value, \\'-- All regions --\\' AS label UNION ALL SELECT DISTINCT region AS value, region AS label FROM dash_demo.sales_targets ORDER BY label'
-  }
-}
-`,
-      shot: {
-        title: 'The dashboard\'s filters',
-        caption: 'Open **Filters**, switch to the code view and paste the filters (Year, Region).',
-      },
+      filters: [
+        {
+          label: 'Year',
+          asks: 'list',
+          values: 'date',
+          required: true,
+          startsWith: '{dataToday:startOf year}',
+          choices: `SELECT DISTINCT CAST(date_trunc('year', month) AS VARCHAR) AS value, CAST(year(month) AS VARCHAR) AS label
+FROM dash_demo.sales_targets
+ORDER BY value DESC`,
+        },
+        { label: 'Region', column: 'dash_demo.sales_targets.region', pick: 'buttons' },
+      ],
     },
+
+    // The words that go with it.
     {
       kind: 'addElement',
       element: 'text',
       key: 'w-dd08-text-title',
-      grid: { x: 0, y: 0, w: 12, h: 1 },
       text: `## Targets vs Actual
 
 EMEA is at 103% of target and APAC at 85%, with NA and LATAM on plan.`,
-      shot: { title: 'Add a text', caption: 'From **Elements**, add a text and write its words.' },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd08-progress-emea',
-      table: 'dash_demo.sales_targets',
-      grid: { x: 0, y: 1, w: 3, h: 2 },
-      shot: {
-        title: 'Start a widget on sales_targets',
-        caption: 'In the schema browser, pick **sales_targets**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
+
+    // EMEA vs target (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd08-progress-emea' },
     {
       kind: 'sql',
       sql: `SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target
@@ -69,35 +50,14 @@ LEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,
           ) a ON a.m = t.month AND a.region = t.region
 WHERE year(t.month) = year(CAST(\${year} AS DATE))
   AND t.region = 'EMEA'`,
-      shot: {
-        title: 'The query for emea',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'progress',
-      shot: { title: 'Show emea as progress', caption: 'Under **Visualize as**, choose **progress**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'progress',
-      config: { field: 'pct_of_target', goal: 1, widgetTitle: 'EMEA vs target', format: 'percent' },
-      shot: {
-        title: 'Set up emea',
-        caption: 'On the **Display** tab, set the progress\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd08-progress-na',
-      table: 'dash_demo.sales_targets',
-      grid: { x: 3, y: 1, w: 3, h: 2 },
-      shot: {
-        title: 'Start a widget on sales_targets',
-        caption: 'In the schema browser, pick **sales_targets**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'visualizeAs', widget: 'progress' },
+    { kind: 'displayConfig', widget: 'progress', config: { title: 'EMEA vs target', format: 'percent', goal: 1 } },
+    { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 2 } },
+
+    // NA vs target (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd08-progress-na' },
     {
       kind: 'sql',
       sql: `SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target
@@ -112,35 +72,13 @@ LEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,
           ) a ON a.m = t.month AND a.region = t.region
 WHERE year(t.month) = year(CAST(\${year} AS DATE))
   AND t.region = 'NA'`,
-      shot: {
-        title: 'The query for na',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'progress',
-      shot: { title: 'Show na as progress', caption: 'Under **Visualize as**, choose **progress**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'progress',
-      config: { field: 'pct_of_target', goal: 1, widgetTitle: 'NA vs target', format: 'percent' },
-      shot: {
-        title: 'Set up na',
-        caption: 'On the **Display** tab, set the progress\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd08-progress-apac',
-      table: 'dash_demo.sales_targets',
-      grid: { x: 6, y: 1, w: 3, h: 2 },
-      shot: {
-        title: 'Start a widget on sales_targets',
-        caption: 'In the schema browser, pick **sales_targets**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'visualizeAs', widget: 'progress' },
+    { kind: 'displayConfig', widget: 'progress', config: { title: 'NA vs target', format: 'percent', goal: 1 } },
+    { kind: 'place', grid: { x: 3, y: 1, w: 3, h: 2 } },
+
+    // APAC vs target (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd08-progress-apac' },
     {
       kind: 'sql',
       sql: `SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target
@@ -155,35 +93,13 @@ LEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,
           ) a ON a.m = t.month AND a.region = t.region
 WHERE year(t.month) = year(CAST(\${year} AS DATE))
   AND t.region = 'APAC'`,
-      shot: {
-        title: 'The query for apac',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'progress',
-      shot: { title: 'Show apac as progress', caption: 'Under **Visualize as**, choose **progress**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'progress',
-      config: { field: 'pct_of_target', goal: 1, widgetTitle: 'APAC vs target', format: 'percent' },
-      shot: {
-        title: 'Set up apac',
-        caption: 'On the **Display** tab, set the progress\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd08-progress-latam',
-      table: 'dash_demo.sales_targets',
-      grid: { x: 9, y: 1, w: 3, h: 2 },
-      shot: {
-        title: 'Start a widget on sales_targets',
-        caption: 'In the schema browser, pick **sales_targets**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'visualizeAs', widget: 'progress' },
+    { kind: 'displayConfig', widget: 'progress', config: { title: 'APAC vs target' } },
+    { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 2 } },
+
+    // LATAM vs target (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd08-progress-latam' },
     {
       kind: 'sql',
       sql: `SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target
@@ -198,35 +114,13 @@ LEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,
           ) a ON a.m = t.month AND a.region = t.region
 WHERE year(t.month) = year(CAST(\${year} AS DATE))
   AND t.region = 'LATAM'`,
-      shot: {
-        title: 'The query for latam',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'progress',
-      shot: { title: 'Show latam as progress', caption: 'Under **Visualize as**, choose **progress**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'progress',
-      config: { field: 'pct_of_target', goal: 1, widgetTitle: 'LATAM vs target', format: 'percent' },
-      shot: {
-        title: 'Set up latam',
-        caption: 'On the **Display** tab, set the progress\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd08-chart-monthly-revenue-vs-target',
-      table: 'dash_demo.sales_targets',
-      grid: { x: 0, y: 3, w: 8, h: 4 },
-      shot: {
-        title: 'Start a widget on sales_targets',
-        caption: 'In the schema browser, pick **sales_targets**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'visualizeAs', widget: 'progress' },
+    { kind: 'displayConfig', widget: 'progress', config: { title: 'LATAM vs target', format: 'percent', goal: 1 } },
+    { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 2 } },
+
+    // Monthly revenue vs target (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd08-chart-monthly-revenue-vs-target' },
     {
       kind: 'sql',
       sql: `SELECT strftime(t.month, '%Y-%m') AS month,
@@ -245,66 +139,21 @@ WHERE year(t.month) = year(CAST(\${year} AS DATE))
   AND t.region = \${region}
 GROUP BY 1
 ORDER BY 1`,
-      shot: {
-        title: 'The query for monthly revenue vs target',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show monthly revenue vs target as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
     },
     {
       kind: 'displayConfig',
       widget: 'chart',
       config: {
-        widgetTitle: 'Monthly revenue vs target',
-        dslConfig: {
-          type: 'combo',
-          currency: 'EUR',
-          data: {
-            labelField: 'month',
-            datasets: [{ field: 'actual', label: 'Actual' }, { field: 'revenue_target', label: 'Target' }],
-          },
-        },
-      },
-      dsl: `chart {
-  type 'combo'
-  currency 'EUR'
-  data {
-    labelField 'month'
-    datasets {
-      dataset {
-        field 'actual'
-        label 'Actual'
-      }
-      dataset {
-        field 'revenue_target'
-        label 'Target'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up monthly revenue vs target',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
+        title: 'Monthly revenue vs target',
+        type: 'combo',
+        numbers: [{ field: 'actual' }, { field: 'revenue_target', name: 'Target' }],
+        currency: 'EUR',
       },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd08-gauge-ytd-attainment',
-      table: 'dash_demo.sales_targets',
-      grid: { x: 8, y: 3, w: 4, h: 4 },
-      shot: {
-        title: 'Start a widget on sales_targets',
-        caption: 'In the schema browser, pick **sales_targets**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 3, w: 8, h: 4 } },
+
+    // YTD attainment (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd08-gauge-ytd-attainment' },
     {
       kind: 'sql',
       sql: `SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target
@@ -319,45 +168,13 @@ LEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,
           ) a ON a.m = t.month AND a.region = t.region
 WHERE year(t.month) = year(CAST(\${year} AS DATE))
   AND t.region = \${region}`,
-      shot: {
-        title: 'The query for ytd attainment',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'gauge',
-      shot: {
-        title: 'Show ytd attainment as gauge',
-        caption: 'Under **Visualize as**, choose **gauge**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'gauge',
-      config: {
-        field: 'pct_of_target',
-        min: 0,
-        max: 1.5,
-        widgetTitle: 'YTD attainment',
-        format: 'percent',
-        bands: [{ to: 1, color: '#c62828' }, { color: '#2e7d32' }],
-      },
-      shot: {
-        title: 'Set up ytd attainment',
-        caption: 'On the **Display** tab, set the gauge\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd08-pivot-variance-by-region-month',
-      table: 'dash_demo.sales_targets',
-      grid: { x: 0, y: 7, w: 12, h: 4 },
-      shot: {
-        title: 'Start a widget on sales_targets',
-        caption: 'In the schema browser, pick **sales_targets**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'visualizeAs', widget: 'gauge' },
+    { kind: 'displayConfig', widget: 'gauge', config: { title: 'YTD attainment', max: 1.5, bands: [1] } },
+    { kind: 'place', grid: { x: 8, y: 3, w: 4, h: 4 } },
+
+    // Variance to target by region and month, % (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd08-pivot-variance-by-region-month' },
     {
       kind: 'sql',
       sql: `SELECT t.region AS region,
@@ -375,58 +192,22 @@ LEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,
           ) a ON a.m = t.month AND a.region = t.region
 WHERE year(t.month) = year(CAST(\${year} AS DATE))
 ORDER BY 1, 2`,
-      shot: {
-        title: 'The query for variance by region month',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'pivot',
-      shot: {
-        title: 'Show variance by region month as pivot',
-        caption: 'Under **Visualize as**, choose **pivot**.',
-      },
-    },
+    { kind: 'visualizeAs', widget: 'pivot' },
     {
       kind: 'displayConfig',
       widget: 'pivot',
-      config: { widgetTitle: 'Variance to target by region and month, %' },
-      dsl: `pivotTable {
-  rows 'region'
-  cols 'month'
-  values 'variance_pct'
-  type 'heatmap'
-  rowOrder 'value_z_to_a'
-  colOrder 'key_a_to_z'
-}
-`,
-      shot: {
-        title: 'Set up variance by region month',
-        caption: 'On the **Display** tab, set the pivot\'s rows, columns and values (the code view says it in one paste).',
+      config: {
+        title: 'Variance to target by region and month, %',
+        rows: ['region'],
+        cols: ['month'],
+        values: ['variance_pct'],
+        heat: 'heatmap',
       },
     },
-    {
-      kind: 'layout',
-      grids: [
-        { x: 0, y: 0, w: 12, h: 1 },
-        { x: 0, y: 1, w: 3, h: 2 },
-        { x: 3, y: 1, w: 3, h: 2 },
-        { x: 6, y: 1, w: 3, h: 2 },
-        { x: 9, y: 1, w: 3, h: 2 },
-        { x: 0, y: 3, w: 8, h: 4 },
-        { x: 8, y: 3, w: 4, h: 4 },
-        { x: 0, y: 7, w: 12, h: 4 },
-      ],
-      shot: { title: 'Arrange the dashboard', caption: 'Drag and resize each tile to its place.' },
-    },
-    {
-      kind: 'publish',
-      shot: {
-        title: 'Publish',
-        caption: 'Press **Publish** and confirm. The dashboard has its own page.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 7, w: 12, h: 4 } },
+
+    { kind: 'publish' },
   ],
 };
 

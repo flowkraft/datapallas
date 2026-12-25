@@ -5,10 +5,27 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-payroll",
   "state": {
-    "id": "g-dd-payroll",
-    "name": "Payroll Cost",
-    "description": "What a month of payroll costs, the average gross pay and the overtime hours behind it, the cost per month by department, what the bill is made of, the warehouse's overtime season, and each department's change on last year split into more people and higher pay.",
-    "connectionId": "rbt-sample-northwind-duckdb-4f2",
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "period",
+          "label": "Period",
+          "type": "string",
+          "control": "select",
+          "choices": "SELECT DISTINCT strftime(period_month, '%Y-%m') AS month\nFROM dash_demo.payroll_lines\nORDER BY month DESC",
+          "required": true,
+          "defaultValue": "2026-09"
+        },
+        {
+          "id": "department",
+          "label": "Department",
+          "type": "string",
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT \"name\" FROM \"dash_demo\".\"departments\" WHERE \"name\" IS NOT NULL ORDER BY \"name\"",
+          "defaultValue": []
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd17-text-title",
@@ -37,17 +54,38 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(sum(pl.gross_pay + pl.employer_taxes + pl.benefits), 2) AS payroll_cost\nFROM dash_demo.payroll_lines pl\nJOIN dash_demo.employees e ON e.employee_id = pl.employee_id\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nWHERE true\n  AND strftime(pl.period_month, '%Y-%m') = ${period}\n  AND d.name IN (${department})"
+          "sql": "SELECT round(sum(pl.gross_pay + pl.employer_taxes + pl.benefits), 2) AS payroll_cost\nFROM dash_demo.payroll_lines pl\nJOIN dash_demo.employees e ON e.employee_id = pl.employee_id\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nWHERE true\n  AND strftime(pl.period_month, '%Y-%m') = ${period}\n  AND d.name IN (${department})",
+          "tables": [
+            "dash_demo.payroll_lines",
+            "dash_demo.employees",
+            "dash_demo.departments"
+          ]
         },
         "displayConfig": {
           "field": "payroll_cost",
-          "widgetTitle": "Payroll cost in the period",
+          "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "currency": "EUR",
-          "decimals": 0
+          "decimals": 0,
+          "_auto_decimals": true,
+          "widgetTitle": "Payroll cost in the period"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "payroll_cost",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "payroll_cost"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd17-kpi-average-gross-pay",
@@ -60,17 +98,37 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(avg(pl.gross_pay), 2) AS average_gross_pay\nFROM dash_demo.payroll_lines pl\nJOIN dash_demo.employees e ON e.employee_id = pl.employee_id\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nWHERE true\n  AND strftime(pl.period_month, '%Y-%m') = ${period}\n  AND d.name IN (${department})"
+          "sql": "SELECT round(avg(pl.gross_pay), 2) AS average_gross_pay\nFROM dash_demo.payroll_lines pl\nJOIN dash_demo.employees e ON e.employee_id = pl.employee_id\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nWHERE true\n  AND strftime(pl.period_month, '%Y-%m') = ${period}\n  AND d.name IN (${department})",
+          "tables": [
+            "dash_demo.payroll_lines",
+            "dash_demo.employees",
+            "dash_demo.departments"
+          ]
         },
         "displayConfig": {
           "field": "average_gross_pay",
-          "widgetTitle": "Average gross pay",
+          "_auto_field": true,
           "format": "currency",
           "currency": "EUR",
-          "decimals": 0
+          "_auto_currency": true,
+          "decimals": 0,
+          "_auto_decimals": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "average_gross_pay",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "average_gross_pay"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd17-kpi-overtime-hours",
@@ -83,15 +141,35 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(sum(pl.overtime_hours), 2) AS overtime_hours\nFROM dash_demo.payroll_lines pl\nJOIN dash_demo.employees e ON e.employee_id = pl.employee_id\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nWHERE true\n  AND strftime(pl.period_month, '%Y-%m') = ${period}\n  AND d.name IN (${department})"
+          "sql": "SELECT round(sum(pl.overtime_hours), 2) AS overtime_hours\nFROM dash_demo.payroll_lines pl\nJOIN dash_demo.employees e ON e.employee_id = pl.employee_id\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nWHERE true\n  AND strftime(pl.period_month, '%Y-%m') = ${period}\n  AND d.name IN (${department})",
+          "tables": [
+            "dash_demo.payroll_lines",
+            "dash_demo.employees",
+            "dash_demo.departments"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "overtime_hours",
-          "widgetTitle": "Overtime hours",
-          "format": "number"
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "overtime_hours",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "overtime_hours"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd17-chart-cost-per-month-by-department",
@@ -104,28 +182,70 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT strftime(pl.period_month, '%Y-%m') AS month,\n       d.name AS department,\n       round(sum(pl.gross_pay + pl.employer_taxes + pl.benefits), 2) AS total_cost\nFROM dash_demo.payroll_lines pl\nJOIN dash_demo.employees e ON e.employee_id = pl.employee_id\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nWHERE true\n  AND d.name IN (${department})\nGROUP BY month, department\nORDER BY month, department"
+          "sql": "SELECT strftime(pl.period_month, '%Y-%m') AS month,\n       d.name AS department,\n       round(sum(pl.gross_pay + pl.employer_taxes + pl.benefits), 2) AS total_cost\nFROM dash_demo.payroll_lines pl\nJOIN dash_demo.employees e ON e.employee_id = pl.employee_id\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nWHERE true\n  AND d.name IN (${department})\nGROUP BY month, department\nORDER BY month, department",
+          "tables": [
+            "dash_demo.payroll_lines",
+            "dash_demo.employees",
+            "dash_demo.departments"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Cost per month by department",
+          "_auto_chartX": true,
+          "_auto_chartSeries": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "bar",
-            "currency": "EUR",
-            "stacked": true,
             "data": {
-              "labelField": "month",
-              "seriesField": "department",
               "datasets": [
                 {
-                  "field": "total_cost",
-                  "label": "Cost"
+                  "field": "total_cost"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "month",
+              "seriesField": "department"
+            },
+            "currency": "EUR",
+            "stacked": true
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "Cost per month by department",
+          "_auto_chartStacked": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "month",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "department",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "total_cost",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "month",
+              "kind": "temporal",
+              "bucket": "month"
+            },
+            {
+              "name": "department",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "total_cost"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd17-chart-cost-components",
@@ -138,26 +258,56 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH scope AS (\n  SELECT pl.base_pay AS base_pay,\n         pl.bonus AS bonus,\n         pl.overtime_pay AS overtime_pay,\n         pl.employer_taxes AS employer_taxes,\n         pl.benefits AS benefits\n  FROM dash_demo.payroll_lines pl\n  JOIN dash_demo.employees e ON e.employee_id = pl.employee_id\n  JOIN dash_demo.departments d ON d.department_id = e.department_id\n  WHERE true\n    AND strftime(pl.period_month, '%Y-%m') = ${period}\n    AND d.name IN (${department})\n),\ntotals AS (\n  SELECT round(sum(base_pay), 2) AS base_pay,\n         round(sum(bonus), 2) AS bonus,\n         round(sum(overtime_pay), 2) AS overtime_pay,\n         round(sum(employer_taxes), 2) AS employer_taxes,\n         round(sum(benefits), 2) AS benefits\n  FROM scope\n)\nSELECT component, amount\nFROM (SELECT 1 AS ord, 'Base pay' AS component, base_pay AS amount FROM totals\n      UNION ALL SELECT 2, 'Bonus', bonus FROM totals\n      UNION ALL SELECT 3, 'Overtime', overtime_pay FROM totals\n      UNION ALL SELECT 4, 'Employer taxes', employer_taxes FROM totals\n      UNION ALL SELECT 5, 'Benefits', benefits FROM totals)\nORDER BY ord"
+          "sql": "WITH scope AS (\n  SELECT pl.base_pay AS base_pay,\n         pl.bonus AS bonus,\n         pl.overtime_pay AS overtime_pay,\n         pl.employer_taxes AS employer_taxes,\n         pl.benefits AS benefits\n  FROM dash_demo.payroll_lines pl\n  JOIN dash_demo.employees e ON e.employee_id = pl.employee_id\n  JOIN dash_demo.departments d ON d.department_id = e.department_id\n  WHERE true\n    AND strftime(pl.period_month, '%Y-%m') = ${period}\n    AND d.name IN (${department})\n),\ntotals AS (\n  SELECT round(sum(base_pay), 2) AS base_pay,\n         round(sum(bonus), 2) AS bonus,\n         round(sum(overtime_pay), 2) AS overtime_pay,\n         round(sum(employer_taxes), 2) AS employer_taxes,\n         round(sum(benefits), 2) AS benefits\n  FROM scope\n)\nSELECT component, amount\nFROM (SELECT 1 AS ord, 'Base pay' AS component, base_pay AS amount FROM totals\n      UNION ALL SELECT 2, 'Bonus', bonus FROM totals\n      UNION ALL SELECT 3, 'Overtime', overtime_pay FROM totals\n      UNION ALL SELECT 4, 'Employer taxes', employer_taxes FROM totals\n      UNION ALL SELECT 5, 'Benefits', benefits FROM totals)\nORDER BY ord",
+          "tables": [
+            "dash_demo.payroll_lines",
+            "dash_demo.employees",
+            "dash_demo.departments"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "What the cost is made of",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "doughnut",
-            "currency": "EUR",
             "data": {
-              "labelField": "component",
               "datasets": [
                 {
-                  "field": "amount",
-                  "label": "Amount"
+                  "field": "amount"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "component"
+            },
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "What the cost is made of"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "component",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "amount",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "component",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "amount"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd17-chart-warehouse-overtime-hours",
@@ -170,25 +320,57 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT strftime(pl.period_month, '%Y-%m') AS month,\n       round(sum(pl.overtime_hours), 1) AS overtime_hours\nFROM dash_demo.payroll_lines pl\nJOIN dash_demo.employees e ON e.employee_id = pl.employee_id\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nWHERE d.name = 'Warehouse'\nGROUP BY month\nORDER BY month"
+          "sql": "SELECT strftime(pl.period_month, '%Y-%m') AS month,\n       round(sum(pl.overtime_hours), 1) AS overtime_hours\nFROM dash_demo.payroll_lines pl\nJOIN dash_demo.employees e ON e.employee_id = pl.employee_id\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nWHERE d.name = 'Warehouse'\nGROUP BY month\nORDER BY month",
+          "tables": [
+            "dash_demo.payroll_lines",
+            "dash_demo.employees",
+            "dash_demo.departments"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Warehouse overtime hours per month",
+          "_auto_type": true,
+          "_auto_chartType": true,
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "line",
             "data": {
-              "labelField": "month",
               "datasets": [
                 {
-                  "field": "overtime_hours",
-                  "label": "Overtime hours"
+                  "field": "overtime_hours"
                 }
-              ]
+              ],
+              "labelField": "month"
             }
-          }
+          },
+          "widgetTitle": "Warehouse overtime hours per month"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "month",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "overtime_hours",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "month",
+              "kind": "temporal",
+              "bucket": "month"
+            }
+          ],
+          "measures": [
+            {
+              "name": "overtime_hours"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd17-table-cost-change-by-department",
@@ -201,73 +383,85 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH lines AS (\n  SELECT d.name AS department,\n         date_trunc('month', pl.period_month) AS month,\n         pl.gross_pay + pl.employer_taxes + pl.benefits AS cost\n  FROM dash_demo.payroll_lines pl\n  JOIN dash_demo.employees e ON e.employee_id = pl.employee_id\n  JOIN dash_demo.departments d ON d.department_id = e.department_id\n  WHERE true\n    AND date_trunc('month', pl.period_month) IN (CAST(${period} || '-01' AS DATE), CAST(${period} || '-01' AS DATE) - INTERVAL 12 MONTH)\n    AND d.name IN (${department})\n),\nper_month AS (\n  SELECT department, month, sum(cost) AS cost, count(*) AS people\n  FROM lines\n  GROUP BY department, month\n),\npaired AS (\n  SELECT n.department AS department,\n         n.people AS people_now,\n         p.people AS people_last_year,\n         n.cost AS cost_now,\n         p.cost AS cost_last_year\n  FROM per_month n\n  JOIN per_month p\n    ON p.department = n.department\n   AND p.month = n.month - INTERVAL 12 MONTH\n)\nSELECT department,\n       people_now - people_last_year AS people_change,\n       round(cost_now - cost_last_year, 2) AS cost_change,\n       round((people_now - people_last_year) * (cost_last_year / people_last_year), 2) AS from_more_people,\n       round((cost_now / people_now - cost_last_year / people_last_year) * people_now, 2) AS from_higher_pay\nFROM paired\nORDER BY cost_change DESC"
+          "sql": "WITH lines AS (\n  SELECT d.name AS department,\n         date_trunc('month', pl.period_month) AS month,\n         pl.gross_pay + pl.employer_taxes + pl.benefits AS cost\n  FROM dash_demo.payroll_lines pl\n  JOIN dash_demo.employees e ON e.employee_id = pl.employee_id\n  JOIN dash_demo.departments d ON d.department_id = e.department_id\n  WHERE true\n    AND date_trunc('month', pl.period_month) IN (CAST(${period} || '-01' AS DATE), CAST(${period} || '-01' AS DATE) - INTERVAL 12 MONTH)\n    AND d.name IN (${department})\n),\nper_month AS (\n  SELECT department, month, sum(cost) AS cost, count(*) AS people\n  FROM lines\n  GROUP BY department, month\n),\npaired AS (\n  SELECT n.department AS department,\n         n.people AS people_now,\n         p.people AS people_last_year,\n         n.cost AS cost_now,\n         p.cost AS cost_last_year\n  FROM per_month n\n  JOIN per_month p\n    ON p.department = n.department\n   AND p.month = n.month - INTERVAL 12 MONTH\n)\nSELECT department,\n       people_now - people_last_year AS people_change,\n       round(cost_now - cost_last_year, 2) AS cost_change,\n       round((people_now - people_last_year) * (cost_last_year / people_last_year), 2) AS from_more_people,\n       round((cost_now / people_now - cost_last_year / people_last_year) * people_now, 2) AS from_higher_pay\nFROM paired\nORDER BY cost_change DESC",
+          "tables": [
+            "dash_demo.payroll_lines",
+            "dash_demo.employees",
+            "dash_demo.departments"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Cost change by department",
+          "_auto_dslCurrency": true,
           "dslConfig": {
-            "currency": "EUR",
             "options": {
               "layout": "fitColumns",
-              "autoColumns": true,
-              "pagination": false,
-              "theme": "midnight"
-            }
+              "autoColumns": true
+            },
+            "currency": "EUR"
           },
           "columnSettings": {
-            "department": {
-              "columnTitle": "Department"
-            },
             "people_change": {
               "columnTitle": "People"
             },
-            "cost_change": {
-              "columnTitle": "Cost change"
-            },
             "from_more_people": {
-              "columnTitle": "From more people",
               "format": "currency"
             },
             "from_higher_pay": {
-              "columnTitle": "From higher pay",
               "format": "currency"
             }
+          },
+          "widgetTitle": "Cost change by department"
+        },
+        "columns": [
+          {
+            "columnName": "department",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "people_change",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "cost_change",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "from_more_people",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "from_higher_pay",
+            "typeName": "DOUBLE",
+            "isNullable": true
           }
-        },
-        "columns": null,
-        "shape": null
-      }
-    ],
-    "queryResults": {},
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "period",
-          "type": "string",
-          "label": "Period",
-          "defaultValue": "2026-09",
-          "required": true,
-          "control": "select",
-          "choices": "SELECT DISTINCT strftime(pl.period_month, '%Y-%m') AS value, strftime(pl.period_month, '%Y-%m') AS label FROM dash_demo.payroll_lines pl ORDER BY value DESC"
-        },
-        {
-          "id": "department",
-          "type": "string",
-          "label": "Department",
-          "defaultValue": [],
-          "required": false,
-          "control": "multiselect",
-          "choices": "SELECT d.name AS value, d.name AS label FROM dash_demo.departments d ORDER BY d.name"
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "department",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "people_change"
+            },
+            {
+              "name": "cost_change"
+            },
+            {
+              "name": "from_more_people"
+            },
+            {
+              "name": "from_higher_pay"
+            }
+          ]
         }
-      ]
-    },
-    "filterValues": {},
-    "filterVersion": 0,
-    "selectedWidgetId": null,
-    "editMode": false,
-    "exportedReportCode": "g-dd-payroll",
-    "exploreSelections": [],
-    "exploreFieldStates": {},
-    "exploreVersion": 0
+      }
+    ]
   }
 }

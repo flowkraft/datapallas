@@ -4,7 +4,7 @@ tabulator('tabulator_dd23-table-column-profile') {
     autoColumns true
     pagination true
     paginationSize 10
-    theme 'modern'
+    paginationCounter 'rows'
     autoColumnsDefinitions([
       [
         field: 'column_name',
@@ -29,10 +29,6 @@ tabulator('tabulator_dd23-table-column-profile') {
       [
         field: 'smallest',
         title: 'Min'
-      ],
-      [
-        field: 'average',
-        title: 'Average'
       ],
       [
         field: 'largest',

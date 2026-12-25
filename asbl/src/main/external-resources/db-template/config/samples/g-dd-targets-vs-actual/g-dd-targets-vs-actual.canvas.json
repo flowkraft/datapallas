@@ -5,10 +5,26 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-targets-vs-actual",
   "state": {
-    "id": "g-dd-targets-vs-actual",
-    "name": "Targets vs Actual",
-    "description": "Month end against plan: the four regions side by side, then the chosen region's year against its target and its attainment, and the variance of every region and month in one grid.",
-    "connectionId": "rbt-sample-northwind-duckdb-4f2",
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "year",
+          "label": "Year",
+          "type": "date",
+          "control": "select",
+          "choices": "SELECT DISTINCT CAST(date_trunc('year', month) AS VARCHAR) AS value, CAST(year(month) AS VARCHAR) AS label\nFROM dash_demo.sales_targets\nORDER BY value DESC",
+          "required": true,
+          "defaultValue": "{dataToday:startOf year}"
+        },
+        {
+          "id": "region",
+          "label": "Region",
+          "type": "string",
+          "control": "radio",
+          "choices": "SELECT DISTINCT \"region\" FROM \"dash_demo\".\"sales_targets\" WHERE \"region\" IS NOT NULL ORDER BY \"region\""
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd08-text-title",
@@ -37,16 +53,36 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target\nFROM dash_demo.sales_targets t\nLEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,\n                  g.region AS region,\n                  sum(o.total_amount) AS actual\n           FROM dash_demo.orders o\n           JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n           WHERE o.status <> 'cancelled'\n           GROUP BY 1, 2\n          ) a ON a.m = t.month AND a.region = t.region\nWHERE year(t.month) = year(CAST(${year} AS DATE))\n  AND t.region = 'EMEA'"
+          "sql": "SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target\nFROM dash_demo.sales_targets t\nLEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,\n                  g.region AS region,\n                  sum(o.total_amount) AS actual\n           FROM dash_demo.orders o\n           JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n           WHERE o.status <> 'cancelled'\n           GROUP BY 1, 2\n          ) a ON a.m = t.month AND a.region = t.region\nWHERE year(t.month) = year(CAST(${year} AS DATE))\n  AND t.region = 'EMEA'",
+          "tables": [
+            "dash_demo.sales_targets",
+            "dash_demo.orders",
+            "dash_demo.geo_cities"
+          ]
         },
         "displayConfig": {
           "field": "pct_of_target",
+          "_auto_field": true,
+          "format": "percent",
           "goal": 1,
-          "widgetTitle": "EMEA vs target",
-          "format": "percent"
+          "_auto_goal": true,
+          "widgetTitle": "EMEA vs target"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "pct_of_target",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "pct_of_target"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd08-progress-na",
@@ -59,16 +95,36 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target\nFROM dash_demo.sales_targets t\nLEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,\n                  g.region AS region,\n                  sum(o.total_amount) AS actual\n           FROM dash_demo.orders o\n           JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n           WHERE o.status <> 'cancelled'\n           GROUP BY 1, 2\n          ) a ON a.m = t.month AND a.region = t.region\nWHERE year(t.month) = year(CAST(${year} AS DATE))\n  AND t.region = 'NA'"
+          "sql": "SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target\nFROM dash_demo.sales_targets t\nLEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,\n                  g.region AS region,\n                  sum(o.total_amount) AS actual\n           FROM dash_demo.orders o\n           JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n           WHERE o.status <> 'cancelled'\n           GROUP BY 1, 2\n          ) a ON a.m = t.month AND a.region = t.region\nWHERE year(t.month) = year(CAST(${year} AS DATE))\n  AND t.region = 'NA'",
+          "tables": [
+            "dash_demo.sales_targets",
+            "dash_demo.orders",
+            "dash_demo.geo_cities"
+          ]
         },
         "displayConfig": {
           "field": "pct_of_target",
+          "_auto_field": true,
+          "format": "percent",
           "goal": 1,
-          "widgetTitle": "NA vs target",
-          "format": "percent"
+          "_auto_goal": true,
+          "widgetTitle": "NA vs target"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "pct_of_target",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "pct_of_target"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd08-progress-apac",
@@ -81,16 +137,37 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target\nFROM dash_demo.sales_targets t\nLEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,\n                  g.region AS region,\n                  sum(o.total_amount) AS actual\n           FROM dash_demo.orders o\n           JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n           WHERE o.status <> 'cancelled'\n           GROUP BY 1, 2\n          ) a ON a.m = t.month AND a.region = t.region\nWHERE year(t.month) = year(CAST(${year} AS DATE))\n  AND t.region = 'APAC'"
+          "sql": "SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target\nFROM dash_demo.sales_targets t\nLEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,\n                  g.region AS region,\n                  sum(o.total_amount) AS actual\n           FROM dash_demo.orders o\n           JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n           WHERE o.status <> 'cancelled'\n           GROUP BY 1, 2\n          ) a ON a.m = t.month AND a.region = t.region\nWHERE year(t.month) = year(CAST(${year} AS DATE))\n  AND t.region = 'APAC'",
+          "tables": [
+            "dash_demo.sales_targets",
+            "dash_demo.orders",
+            "dash_demo.geo_cities"
+          ]
         },
         "displayConfig": {
           "field": "pct_of_target",
+          "_auto_field": true,
+          "format": "percent",
+          "_auto_format": true,
           "goal": 1,
-          "widgetTitle": "APAC vs target",
-          "format": "percent"
+          "_auto_goal": true,
+          "widgetTitle": "APAC vs target"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "pct_of_target",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "pct_of_target"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd08-progress-latam",
@@ -103,16 +180,36 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target\nFROM dash_demo.sales_targets t\nLEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,\n                  g.region AS region,\n                  sum(o.total_amount) AS actual\n           FROM dash_demo.orders o\n           JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n           WHERE o.status <> 'cancelled'\n           GROUP BY 1, 2\n          ) a ON a.m = t.month AND a.region = t.region\nWHERE year(t.month) = year(CAST(${year} AS DATE))\n  AND t.region = 'LATAM'"
+          "sql": "SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target\nFROM dash_demo.sales_targets t\nLEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,\n                  g.region AS region,\n                  sum(o.total_amount) AS actual\n           FROM dash_demo.orders o\n           JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n           WHERE o.status <> 'cancelled'\n           GROUP BY 1, 2\n          ) a ON a.m = t.month AND a.region = t.region\nWHERE year(t.month) = year(CAST(${year} AS DATE))\n  AND t.region = 'LATAM'",
+          "tables": [
+            "dash_demo.sales_targets",
+            "dash_demo.orders",
+            "dash_demo.geo_cities"
+          ]
         },
         "displayConfig": {
           "field": "pct_of_target",
+          "_auto_field": true,
+          "format": "percent",
           "goal": 1,
-          "widgetTitle": "LATAM vs target",
-          "format": "percent"
+          "_auto_goal": true,
+          "widgetTitle": "LATAM vs target"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "pct_of_target",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "pct_of_target"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd08-chart-monthly-revenue-vs-target",
@@ -125,30 +222,67 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT strftime(t.month, '%Y-%m') AS month,\n       round(sum(a.actual), 2) AS actual,\n       round(sum(t.revenue_target), 2) AS revenue_target\nFROM dash_demo.sales_targets t\nLEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,\n                  g.region AS region,\n                  sum(o.total_amount) AS actual\n           FROM dash_demo.orders o\n           JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n           WHERE o.status <> 'cancelled'\n           GROUP BY 1, 2\n          ) a ON a.m = t.month AND a.region = t.region\nWHERE year(t.month) = year(CAST(${year} AS DATE))\n  AND t.region = ${region}\nGROUP BY 1\nORDER BY 1"
+          "sql": "SELECT strftime(t.month, '%Y-%m') AS month,\n       round(sum(a.actual), 2) AS actual,\n       round(sum(t.revenue_target), 2) AS revenue_target\nFROM dash_demo.sales_targets t\nLEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,\n                  g.region AS region,\n                  sum(o.total_amount) AS actual\n           FROM dash_demo.orders o\n           JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n           WHERE o.status <> 'cancelled'\n           GROUP BY 1, 2\n          ) a ON a.m = t.month AND a.region = t.region\nWHERE year(t.month) = year(CAST(${year} AS DATE))\n  AND t.region = ${region}\nGROUP BY 1\nORDER BY 1",
+          "tables": [
+            "dash_demo.sales_targets",
+            "dash_demo.orders",
+            "dash_demo.geo_cities"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Monthly revenue vs target",
+          "_auto_chartX": true,
           "dslConfig": {
             "type": "combo",
-            "currency": "EUR",
             "data": {
-              "labelField": "month",
               "datasets": [
                 {
-                  "field": "actual",
-                  "label": "Actual"
+                  "field": "actual"
                 },
                 {
                   "field": "revenue_target",
                   "label": "Target"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "month"
+            },
+            "currency": "EUR"
+          },
+          "widgetTitle": "Monthly revenue vs target"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "month",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "actual",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "revenue_target",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "month",
+              "kind": "temporal",
+              "bucket": "month"
+            }
+          ],
+          "measures": [
+            {
+              "name": "actual"
+            },
+            {
+              "name": "revenue_target"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd08-gauge-ytd-attainment",
@@ -161,26 +295,44 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target\nFROM dash_demo.sales_targets t\nLEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,\n                  g.region AS region,\n                  sum(o.total_amount) AS actual\n           FROM dash_demo.orders o\n           JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n           WHERE o.status <> 'cancelled'\n           GROUP BY 1, 2\n          ) a ON a.m = t.month AND a.region = t.region\nWHERE year(t.month) = year(CAST(${year} AS DATE))\n  AND t.region = ${region}"
+          "sql": "SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target\nFROM dash_demo.sales_targets t\nLEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,\n                  g.region AS region,\n                  sum(o.total_amount) AS actual\n           FROM dash_demo.orders o\n           JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n           WHERE o.status <> 'cancelled'\n           GROUP BY 1, 2\n          ) a ON a.m = t.month AND a.region = t.region\nWHERE year(t.month) = year(CAST(${year} AS DATE))\n  AND t.region = ${region}",
+          "tables": [
+            "dash_demo.sales_targets",
+            "dash_demo.orders",
+            "dash_demo.geo_cities"
+          ]
         },
         "displayConfig": {
           "field": "pct_of_target",
-          "min": 0,
-          "max": 1.5,
-          "widgetTitle": "YTD attainment",
+          "_auto_field": true,
           "format": "percent",
+          "_auto_format": true,
+          "min": 0,
+          "_auto_min": true,
+          "max": 1.5,
           "bands": [
             {
-              "to": 1,
-              "color": "#c62828"
+              "to": 1
             },
+            {}
+          ],
+          "widgetTitle": "YTD attainment"
+        },
+        "columns": [
+          {
+            "columnName": "pct_of_target",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
             {
-              "color": "#2e7d32"
+              "name": "pct_of_target"
             }
           ]
-        },
-        "columns": null,
-        "shape": null
+        }
       },
       {
         "id": "w-dd08-pivot-variance-by-region-month",
@@ -193,10 +345,16 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT t.region AS region,\n       strftime(t.month, '%Y-%m') AS month,\n       round(100.0 * (coalesce(a.actual, 0) - t.revenue_target)\n                   / t.revenue_target, 2) AS variance_pct\nFROM dash_demo.sales_targets t\nLEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,\n                  g.region AS region,\n                  sum(o.total_amount) AS actual\n           FROM dash_demo.orders o\n           JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n           WHERE o.status <> 'cancelled'\n           GROUP BY 1, 2\n          ) a ON a.m = t.month AND a.region = t.region\nWHERE year(t.month) = year(CAST(${year} AS DATE))\nORDER BY 1, 2"
+          "sql": "SELECT t.region AS region,\n       strftime(t.month, '%Y-%m') AS month,\n       round(100.0 * (coalesce(a.actual, 0) - t.revenue_target)\n                   / t.revenue_target, 2) AS variance_pct\nFROM dash_demo.sales_targets t\nLEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,\n                  g.region AS region,\n                  sum(o.total_amount) AS actual\n           FROM dash_demo.orders o\n           JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n           WHERE o.status <> 'cancelled'\n           GROUP BY 1, 2\n          ) a ON a.m = t.month AND a.region = t.region\nWHERE year(t.month) = year(CAST(${year} AS DATE))\nORDER BY 1, 2",
+          "tables": [
+            "dash_demo.sales_targets",
+            "dash_demo.orders",
+            "dash_demo.geo_cities"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Variance to target by region and month, %",
+          "_auto_pivotRowOrder": true,
+          "_auto_pivotColOrder": true,
           "dslConfig": {
             "rows": [
               "region"
@@ -208,44 +366,47 @@
               "variance_pct"
             ],
             "type": "heatmap",
-            "rowOrder": "value_z_to_a",
+            "rowOrder": "as_in_data",
             "colOrder": "key_a_to_z"
+          },
+          "widgetTitle": "Variance to target by region and month, %"
+        },
+        "columns": [
+          {
+            "columnName": "region",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "month",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "variance_pct",
+            "typeName": "DOUBLE",
+            "isNullable": true
           }
-        },
-        "columns": null,
-        "shape": null
-      }
-    ],
-    "queryResults": {},
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "year",
-          "type": "date",
-          "label": "Year",
-          "defaultValue": "{dataToday:startOf year}",
-          "required": true,
-          "control": "select",
-          "choices": "SELECT DISTINCT CAST(date_trunc('year', month) AS VARCHAR) AS value, CAST(year(month) AS VARCHAR) AS label FROM dash_demo.sales_targets ORDER BY value DESC"
-        },
-        {
-          "id": "region",
-          "type": "string",
-          "label": "Region",
-          "defaultValue": "",
-          "required": false,
-          "control": "radio",
-          "choices": "SELECT '' AS value, '-- All regions --' AS label UNION ALL SELECT DISTINCT region AS value, region AS label FROM dash_demo.sales_targets ORDER BY label"
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "region",
+              "kind": "category-low"
+            },
+            {
+              "name": "month",
+              "kind": "temporal",
+              "bucket": "month"
+            }
+          ],
+          "measures": [
+            {
+              "name": "variance_pct"
+            }
+          ]
         }
-      ]
-    },
-    "filterValues": {},
-    "filterVersion": 0,
-    "selectedWidgetId": null,
-    "editMode": false,
-    "exportedReportCode": "g-dd-targets-vs-actual",
-    "exploreSelections": [],
-    "exploreFieldStates": {},
-    "exploreVersion": 0
+      }
+    ]
   }
 }

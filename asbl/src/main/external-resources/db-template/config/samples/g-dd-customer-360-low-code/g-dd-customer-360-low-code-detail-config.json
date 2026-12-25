@@ -8,7 +8,6 @@
       }
     },
     "columnTitles" : {
-      "credit_limit" : "Credit limit",
       "payment_terms_days" : "Payment terms (days)"
     }
   }

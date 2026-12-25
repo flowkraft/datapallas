@@ -1,8 +1,4 @@
-// Dashboard Demo 12, Website Traffic & Conversion (low-code): the same dashboard as
-// 12-dd-web-funnel.recipe.ts, built with less code (plan-dashboard-demos-low-code.md, TODO 7 and 8).
-// Against the original: the filters through the form; the conversion gauge on the Visual tab (the
-// average of a formula IF(purchased, 1, 0)), not SQL; charts and the pivot by the pickers where they
-// say it all.
+// Dashboard Demo 12, Website Traffic & Conversion (low-code): the low-code twin of 12-dd-web-funnel.recipe.ts, as a person builds it in the Canvas (`recipe.ts`).
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 
 export const recipe: Recipe = {
@@ -12,61 +8,28 @@ export const recipe: Recipe = {
   steps: [
     {
       kind: 'filters',
-      via: 'form',
-      params: [
-        {
-          id: 'dateFrom',
-          type: 'date',
-          label: 'From',
-          defaultValue: '{dataToday:minus 11 months, startOf month}',
-          required: true,
-          control: 'date',
-        },
-        {
-          id: 'dateTo',
-          type: 'date',
-          label: 'To',
-          defaultValue: '{dataToday}',
-          required: true,
-          control: 'date',
-        },
-        {
-          id: 'device',
-          type: 'string',
-          label: 'Device',
-          defaultValue: [],
-          required: false,
-          control: 'multiselect',
-          choices: 'SELECT DISTINCT device AS value, device AS label FROM dash_demo.web_sessions ORDER BY label',
-        },
+      filters: [
+        { label: 'From', id: 'dateFrom', asks: 'day', startsWith: '{dataToday:minus 11 months, startOf month}', required: true },
+        { label: 'To', id: 'dateTo', asks: 'day', startsWith: '{dataToday}', required: true },
+        { label: 'Device', column: 'dash_demo.web_sessions.device', pick: 'several' },
       ],
-      shot: {
-        title: 'The dashboard\'s filters',
-        caption: 'Open **Filters** and add each filter in the form (From, To, Device): its label, id, type, control, default and choices.',
-      },
     },
+
+    // The words that go with it.
     {
       kind: 'addElement',
       element: 'text',
       key: 'w-dd12-text-title',
-      grid: { x: 0, y: 0, w: 12, h: 1 },
       text: `## Website Traffic & Conversion
 
 Mobile checkout to purchase fell from about 62% to 41% in June 2026 - a checkout bug - and was back at 62% in August; email visitors convert at 6.1%, about twice paid social's 2.7%.
 
 **Sessions are sampled 1 in 8**, the way an analytics tool samples them: the table holds 60,000 of about 480,000 real sessions, and the rate is stored with the data. Counts on this page are estimated - the sample times the rate - and every label that shows one says so. Rates are worked out inside the sample, so they do not depend on the rate at all.`,
-      shot: { title: 'Add a text', caption: 'From **Elements**, add a text and write its words.' },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd12-kpi-estimated-sessions',
-      table: 'dash_demo.as_of',
-      grid: { x: 0, y: 1, w: 4, h: 3 },
-      shot: {
-        title: 'Start a widget on as_of',
-        caption: 'In the schema browser, pick **as_of**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
+
+    // Estimated sessions (sampled 1 in 8) (SQL: the count, times the sampling)
+    { kind: 'startQuery', key: 'w-dd12-kpi-estimated-sessions' },
     {
       kind: 'sql',
       sql: `SELECT count(*) * (SELECT a.web_session_sample_rate FROM dash_demo.as_of a) AS estimated_sessions
@@ -75,96 +38,35 @@ WHERE true
   AND s.started_ts >= \${dateFrom}
   AND s.started_ts < \${dateTo__next_day}
   AND s.device IN (\${device})`,
-      shot: {
-        title: 'The query for estimated sessions',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show estimated sessions as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: {
-        field: 'estimated_sessions',
-        widgetTitle: 'Estimated sessions (sampled 1 in 8)',
-        format: 'number',
-      },
-      shot: {
-        title: 'Set up estimated sessions',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd12-gauge-conversion-rate',
-      table: 'dash_demo.web_sessions',
-      grid: { x: 4, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Pick the web_sessions table',
-        caption: 'In the schema browser, pick **web_sessions**.',
-      },
-    },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it asks another query inside it'] },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Estimated sessions (sampled 1 in 8)' } },
+    { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 3 } },
+
+    // Conversion rate
+    { kind: 'pickTable', key: 'w-dd12-gauge-conversion-rate', table: 'dash_demo.web_sessions' },
     {
       kind: 'visualQuery',
       query: {
         computed: [{ name: 'conversion', formula: 'IF(purchased, 1, 0)' }],
         filters: [
-          {
-            column: 'started_ts',
-            operator: 'between',
-            value: '${dateFrom}',
-            valueTo: '${dateTo}',
-          },
+          { column: 'started_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
           { column: 'device', operator: 'in', value: '${device}' },
         ],
         summarize: [{ aggregation: 'AVG', field: 'conversion' }],
       },
-      shot: {
-        title: 'Build the query for conversion rate',
-        caption: 'Fill the Visual tab: a formula **conversion = IF(purchased, 1, 0)**, the session start between **From** and **To**, the **Device**; **Average of conversion**: the share of sessions that bought.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'gauge',
-      shot: {
-        title: 'Show conversion rate as gauge',
-        caption: 'Under **Visualize as**, choose **gauge**.',
-      },
-    },
+    { kind: 'look', at: 'finetune', sees: ['AS "conversion_avg"', 'WHERE "started_ts"'] },
+    { kind: 'visualizeAs', widget: 'gauge' },
     {
       kind: 'displayConfig',
       widget: 'gauge',
-      config: {
-        field: 'conversion_avg',
-        min: 0,
-        max: 0.08,
-        widgetTitle: 'Conversion rate',
-        format: 'percent',
-        bands: [{ to: 0.03 }, { to: 0.05 }, {}],
-      },
-      shot: {
-        title: 'Set up conversion rate',
-        caption: 'On the **Display** tab, set the gauge\'s fields, title and format.',
-      },
+      config: { title: 'Conversion rate', format: 'percent', min: 0, max: 0.08, bands: [0.03, 0.05] },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd12-trend-sessions-per-week',
-      table: 'dash_demo.web_sessions',
-      grid: { x: 7, y: 1, w: 5, h: 3 },
-      shot: {
-        title: 'Pick the web_sessions table',
-        caption: 'In the schema browser, pick **web_sessions**.',
-      },
-    },
+    { kind: 'place', grid: { x: 4, y: 1, w: 3, h: 3 } },
+
+    // Sessions per week (sampled 1 in 8)
+    { kind: 'pickTable', key: 'w-dd12-trend-sessions-per-week', table: 'dash_demo.web_sessions' },
     {
       kind: 'visualQuery',
       query: {
@@ -172,48 +74,16 @@ WHERE true
           { column: 'started_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
           { column: 'device', operator: 'in', value: '${device}' },
         ],
-        summarize: [{ aggregation: 'COUNT', field: 'session_id' }],
-        groupBy: ['started_ts'],
-        buckets: { started_ts: 'week' },
-        sort: [{ column: 'started_ts', direction: 'ASC' }],
-      },
-      shot: {
-        title: 'Build the query for sessions per week',
-        caption: 'Fill the Visual tab: **Summarize → Count of session_id**, then run it.',
+        summarize: [{ aggregation: 'COUNT', field: '*' }],
+        groupBy: [{ column: 'started_ts', by: 'week' }],
       },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'trend',
-      shot: {
-        title: 'Show sessions per week as trend',
-        caption: 'Under **Visualize as**, choose **trend**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'trend',
-      config: {
-        dateField: 'started_ts',
-        field: 'session_id_count',
-        format: 'number',
-        widgetTitle: 'Sessions per week (sampled 1 in 8)',
-      },
-      shot: {
-        title: 'Set up sessions per week',
-        caption: 'On the **Display** tab, set the trend\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd12-chart-funnel',
-      table: 'dash_demo.web_sessions',
-      grid: { x: 0, y: 4, w: 6, h: 5 },
-      shot: {
-        title: 'Start a widget on web_sessions',
-        caption: 'In the schema browser, pick **web_sessions**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'visualizeAs', widget: 'trend' },
+    { kind: 'displayConfig', widget: 'trend', config: { title: 'Sessions per week (sampled 1 in 8)' } },
+    { kind: 'place', grid: { x: 7, y: 1, w: 5, h: 3 } },
+
+    // Session to product to cart to checkout to purchase (SQL: the five steps are five columns of one row)
+    { kind: 'startQuery', key: 'w-dd12-chart-funnel' },
     {
       kind: 'sql',
       sql: `WITH scope AS (
@@ -239,44 +109,16 @@ SELECT step AS step,
        round(100.0 * sessions / (SELECT max(sessions) FROM steps), 2) AS pct_of_sessions
 FROM steps
 ORDER BY ord`,
-      shot: {
-        title: 'The query for funnel',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: { title: 'Show funnel as chart', caption: 'Under **Visualize as**, choose **chart**.' },
     },
     {
       kind: 'displayConfig',
       widget: 'chart',
-      config: {
-        widgetTitle: 'Session to product to cart to checkout to purchase',
-        dslConfig: {
-          type: 'funnel',
-          data: {
-            labelField: 'step',
-            datasets: [{ field: 'sessions', label: 'Sessions (sampled 1 in 8)' }],
-          },
-        },
-      },
-      shot: {
-        title: 'Set up funnel',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
-      },
+      config: { title: 'Session to product to cart to checkout to purchase', type: 'funnel', numbers: [{ field: 'sessions' }] },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd12-chart-sessions-per-week-by-device',
-      table: 'dash_demo.web_sessions',
-      grid: { x: 6, y: 4, w: 6, h: 5 },
-      shot: {
-        title: 'Pick the web_sessions table',
-        caption: 'In the schema browser, pick **web_sessions**.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
+
+    // Sessions per week by device (sampled 1 in 8)
+    { kind: 'pickTable', key: 'w-dd12-chart-sessions-per-week-by-device', table: 'dash_demo.web_sessions' },
     {
       kind: 'visualQuery',
       query: {
@@ -284,251 +126,89 @@ ORDER BY ord`,
           { column: 'started_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
           { column: 'device', operator: 'in', value: '${device}' },
         ],
-        summarize: [{ aggregation: 'COUNT', field: 'session_id' }],
-        groupBy: ['started_ts', 'device'],
-        buckets: { started_ts: 'week' },
-        sort: [{ column: 'started_ts', direction: 'ASC' }],
-      },
-      shot: {
-        title: 'Build the query for sessions per week by device',
-        caption: 'Fill the Visual tab: **Summarize → Count of session_id**, then run it.',
+        summarize: [{ aggregation: 'COUNT', field: '*' }],
+        groupBy: [{ column: 'started_ts', by: 'week' }, 'device'],
       },
     },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Sessions per week by device (sampled 1 in 8)' } },
+    { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 5 } },
+
+    // Checkout to purchase % per month - filter to mobile for the June story
+    { kind: 'pickTable', key: 'w-dd12-chart-mobile-checkout-per-month', table: 'dash_demo.web_sessions' },
     {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show sessions per week by device as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'chart',
-      config: {
-        widgetTitle: 'Sessions per week by device (sampled 1 in 8)',
-        dslConfig: {
-          type: 'line',
-          data: {
-            labelField: 'started_ts',
-            seriesField: 'device',
-            datasets: [{ field: 'session_id_count', label: 'Sessions' }],
-          },
-        },
-      },
-      dsl: `chart {
-  type 'line'
-  data {
-    labelField 'started_ts'
-    seriesField 'device'
-    datasets {
-      dataset {
-        field 'session_id_count'
-        label 'Sessions'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up sessions per week by device',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd12-chart-mobile-checkout-per-month',
-      table: 'dash_demo.web_sessions',
-      grid: { x: 0, y: 9, w: 6, h: 4 },
-      shot: {
-        title: 'Start a widget on web_sessions',
-        caption: 'In the schema browser, pick **web_sessions**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      kind: 'sql',
-      sql: `SELECT strftime(date_trunc('month', s.started_ts), '%Y-%m') AS month,
-       round(100.0 * count(CASE WHEN s.purchased THEN 1 END)
-             / nullif(count(CASE WHEN s.reached_checkout THEN 1 END), 0), 2) AS checkout_to_purchase_pct,
-       count(CASE WHEN s.reached_checkout THEN 1 END) AS reached_checkout
-FROM dash_demo.web_sessions s
-WHERE true
-  AND s.started_ts >= \${dateFrom}
-  AND s.started_ts < \${dateTo__next_day}
-  AND s.device IN (\${device})
-GROUP BY 1
-ORDER BY 1`,
-      shot: {
-        title: 'The query for mobile checkout per month',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show mobile checkout per month as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
+      kind: 'visualQuery',
+      query: {
+        computed: [{ name: 'to_purchase', formula: 'IF(purchased, 100, 0)' }],
+        filters: [
+          { column: 'started_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
+          { column: 'device', operator: 'in', value: '${device}' },
+          { column: 'reached_checkout', operator: 'equals', value: 'true' },
+        ],
+        summarize: [{ aggregation: 'AVG', field: 'to_purchase' }],
+        groupBy: [{ column: 'started_ts', by: 'month' }],
       },
     },
     {
       kind: 'displayConfig',
       widget: 'chart',
       config: {
-        widgetTitle: 'Checkout to purchase % per month - filter to mobile for the June story',
-        dslConfig: {
-          type: 'line',
-          data: {
-            labelField: 'month',
-            datasets: [{ field: 'checkout_to_purchase_pct', label: 'Checkout to purchase %' }],
-          },
-        },
-      },
-      dsl: `chart {
-  type 'line'
-  data {
-    labelField 'month'
-    datasets {
-      dataset {
-        field 'checkout_to_purchase_pct'
-        label 'Checkout to purchase %'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up mobile checkout per month',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
+        title: 'Checkout to purchase % per month - filter to mobile for the June story',
+        numbers: [{ field: 'to_purchase_avg', name: 'Checkout to purchase %' }],
       },
     },
+    { kind: 'place', grid: { x: 0, y: 9, w: 6, h: 4 } },
+
+    // Sessions by weekday and hour
+    { kind: 'pickTable', key: 'w-dd12-pivot-sessions-weekday-hour', table: 'dash_demo.web_sessions' },
     {
-      kind: 'pickTable',
-      key: 'w-dd12-pivot-sessions-weekday-hour',
-      table: 'dash_demo.web_sessions',
-      grid: { x: 6, y: 9, w: 6, h: 4 },
-      shot: {
-        title: 'Start a widget on web_sessions',
-        caption: 'In the schema browser, pick **web_sessions**: any table will do, the query below replaces it.',
+      kind: 'visualQuery',
+      query: {
+        filters: [
+          { column: 'started_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
+          { column: 'device', operator: 'in', value: '${device}' },
+        ],
+        summarize: [{ aggregation: 'COUNT', field: '*' }],
+        groupBy: [{ column: 'started_ts', by: 'day-of-week' }, { column: 'started_ts', by: 'hour-of-day' }],
       },
     },
-    {
-      kind: 'sql',
-      sql: `SELECT CAST(isodow(s.started_ts) AS VARCHAR) || ' ' || strftime(s.started_ts, '%a') AS weekday,
-       lpad(CAST(hour(s.started_ts) AS VARCHAR), 2, '0') AS hour_of_day,
-       count(*) AS sessions
-FROM dash_demo.web_sessions s
-WHERE true
-  AND s.started_ts >= \${dateFrom}
-  AND s.started_ts < \${dateTo__next_day}
-  AND s.device IN (\${device})
-GROUP BY 1, 2
-ORDER BY 1, 2`,
-      shot: {
-        title: 'The query for sessions weekday hour',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'pivot',
-      shot: {
-        title: 'Show sessions weekday hour as pivot',
-        caption: 'Under **Visualize as**, choose **pivot**.',
-      },
-    },
+    { kind: 'visualizeAs', widget: 'pivot' },
     {
       kind: 'displayConfig',
       widget: 'pivot',
-      config: { widgetTitle: 'Sessions by weekday and hour', dslConfig: {
-          rows: ['weekday'],
-          cols: ['hour_of_day'],
-          values: ['sessions'],
-          type: 'heatmap',
-          rowOrder: 'key_a_to_z',
-          colOrder: 'key_a_to_z',
-          colTotals: false,
-        } },
-      shot: {
-        title: 'Set up sessions weekday hour',
-        caption: 'On the **Display** tab, set the pivot\'s rows, columns and values with the pickers.',
+      config: {
+        title: 'Sessions by weekday and hour',
+        rows: ['started_ts'],
+        cols: ['started_hour'],
+        values: ['count'],
+        heat: 'heatmap',
+        colTotals: false,
       },
     },
+    { kind: 'place', grid: { x: 6, y: 9, w: 6, h: 4 } },
+
+    // Conversion rate by traffic source
+    { kind: 'pickTable', key: 'w-dd12-chart-conversion-by-traffic-source', table: 'dash_demo.web_sessions' },
     {
-      kind: 'pickTable',
-      key: 'w-dd12-chart-conversion-by-traffic-source',
-      table: 'dash_demo.web_sessions',
-      grid: { x: 0, y: 13, w: 12, h: 4 },
-      shot: {
-        title: 'Start a widget on web_sessions',
-        caption: 'In the schema browser, pick **web_sessions**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      kind: 'sql',
-      sql: `SELECT s.traffic_source AS traffic_source,
-       round(100.0 * count(CASE WHEN s.purchased THEN 1 END) / count(*), 2) AS conversion_pct,
-       count(CASE WHEN s.purchased THEN 1 END) AS purchasing_sessions
-FROM dash_demo.web_sessions s
-WHERE true
-  AND s.started_ts >= \${dateFrom}
-  AND s.started_ts < \${dateTo__next_day}
-  AND s.device IN (\${device})
-GROUP BY 1
-ORDER BY conversion_pct DESC`,
-      shot: {
-        title: 'The query for conversion by traffic source',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show conversion by traffic source as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
+      kind: 'visualQuery',
+      query: {
+        computed: [{ name: 'conversion', formula: 'IF(purchased, 100, 0)' }],
+        filters: [
+          { column: 'started_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
+          { column: 'device', operator: 'in', value: '${device}' },
+        ],
+        summarize: [{ aggregation: 'AVG', field: 'conversion' }],
+        groupBy: ['traffic_source'],
+        sort: [{ column: 'conversion_avg', direction: 'DESC' }],
       },
     },
     {
       kind: 'displayConfig',
       widget: 'chart',
-      config: {
-        widgetTitle: 'Conversion rate by traffic source',
-        dslConfig: {
-          type: 'bar',
-          data: {
-            labelField: 'traffic_source',
-            datasets: [{ field: 'conversion_pct', label: 'Conversion %' }],
-          },
-        },
-      },
-      shot: {
-        title: 'Set up conversion by traffic source',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
-      },
+      config: { title: 'Conversion rate by traffic source', numbers: [{ field: 'conversion_avg', name: 'Conversion %' }] },
     },
-    {
-      kind: 'layout',
-      grids: [
-        { x: 0, y: 0, w: 12, h: 1 },
-        { x: 0, y: 1, w: 4, h: 3 },
-        { x: 4, y: 1, w: 3, h: 3 },
-        { x: 7, y: 1, w: 5, h: 3 },
-        { x: 0, y: 4, w: 6, h: 5 },
-        { x: 6, y: 4, w: 6, h: 5 },
-        { x: 0, y: 9, w: 6, h: 4 },
-        { x: 6, y: 9, w: 6, h: 4 },
-        { x: 0, y: 13, w: 12, h: 4 },
-      ],
-      shot: { title: 'Arrange the dashboard', caption: 'Drag and resize each tile to its place.' },
-    },
-    {
-      kind: 'publish',
-      shot: {
-        title: 'Publish',
-        caption: 'Press **Publish** and confirm. The dashboard has its own page.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 13, w: 12, h: 4 } },
+
+    { kind: 'publish' },
   ],
 };
 

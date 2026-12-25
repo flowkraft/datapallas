@@ -1,7 +1,4 @@
-// Dashboard Demo 19, Inventory & Stock Health (low-code): the same dashboard as
-// 19-dd-inventory.recipe.ts, built with less code (plan-dashboard-demos-low-code.md, TODO 7 and 8).
-// Against the original: the filters through the form; stock value and SKUs below reorder level from
-// the dd-inventory cube, bound to the filters, not SQL; charts by the pickers where they say it all.
+// Dashboard Demo 19, Inventory & Stock Health (low-code): the low-code twin of 19-dd-inventory.recipe.ts, as a person builds it in the Canvas (`recipe.ts`).
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 
 export const recipe: Recipe = {
@@ -11,143 +8,60 @@ export const recipe: Recipe = {
   steps: [
     {
       kind: 'filters',
-      via: 'form',
-      params: [
-        {
-          id: 'warehouse',
-          type: 'string',
-          label: 'Warehouse',
-          required: false,
-          control: 'select',
-          choices: 'SELECT \'\' AS value, \'-- All warehouses --\' AS label UNION ALL SELECT w.name AS value, w.name AS label FROM dash_demo.warehouses w ORDER BY label',
-        },
-        {
-          id: 'belowReorderOnly',
-          type: 'boolean',
-          label: 'Below reorder level only',
-          defaultValue: true,
-          required: false,
-          control: 'checkbox',
-        },
-        {
-          id: 'category',
-          type: 'string',
-          label: 'Category',
-          defaultValue: [],
-          required: false,
-          control: 'multiselect',
-          choices: 'SELECT DISTINCT pr.category AS value, pr.category AS label FROM dash_demo.products pr ORDER BY label',
-        },
+      filters: [
+        { label: 'Warehouse', column: 'dash_demo.warehouses.name' },
+        { label: 'Below reorder level only', id: 'belowReorderOnly', asks: 'yesno', startsWith: true },
+        { label: 'Category', column: 'dash_demo.products.category', pick: 'several' },
       ],
-      shot: {
-        title: 'The dashboard\'s filters',
-        caption: 'Open **Filters** and add each filter in the form (Warehouse, Below reorder level only, Category): its label, id, type, control, default and choices.',
-      },
     },
+
+    // The words that go with it.
     {
       kind: 'addElement',
       element: 'text',
       key: 'w-dd19-text-title',
-      grid: { x: 0, y: 0, w: 12, h: 1 },
       text: `## Inventory & Stock Health
 
 14 SKUs are below their reorder level, 4 of them in Rotterdam, and Rotterdam is the warehouse with no room left: 94% of capacity against 71% in Frankfurt and 52% in Sao Paulo. 62,110.83 sits in 9 slow movers that have not sold in 90 days, none of them worth more than 6,979.31 on its own, and every one of them is in a different building - so the money to free is spread thin while the space problem is in one place.
 
 The money in stock, the size of today's ordering job and the money stuck, then where there is room and what to clear, then the list to act on. **Below reorder level only** is ticked, so the table is today's reorder list; untick it to see all 1,000 stock rows. It moves the table alone - the three numbers keep their own meaning. Space used counts everything in a building, so it does not narrow with **Category**.`,
-      shot: { title: 'Add a text', caption: 'From **Elements**, add a text and write its words.' },
     },
-    {
-      kind: 'pickCube',
-      key: 'w-dd19-kpi-stock-value',
-      cubeId: 'dd-inventory',
-      grid: { x: 0, y: 1, w: 4, h: 2 },
-      shot: {
-        title: 'Pick the dd-inventory cube',
-        caption: 'In the schema browser, pick the cube **dd-inventory**.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
+
+    // Stock value
+    { kind: 'pickCube', key: 'w-dd19-kpi-stock-value', cubeId: 'dd-inventory' },
     {
       kind: 'cubeFields',
       cube: {
         dimensions: [],
         measures: ['StockValue'],
-        bindings: [
-          { param: 'warehouse', member: 'Warehouse', operator: 'equals' },
-          { param: 'category', member: 'Category', operator: 'in' },
+        follows: [
+          { member: 'Warehouse', operator: 'equals', filter: 'warehouse' },
+          { member: 'Category', operator: 'in', filter: 'category' },
         ],
       },
-      shot: { title: 'Tick the fields of stock value', caption: 'Tick **StockValue**.' },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: { title: 'Show stock value as value', caption: 'Under **Visualize as**, choose **value**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'StockValue', widgetTitle: 'Stock value', format: 'currency', currency: 'EUR', decimals: 0 },
-      shot: {
-        title: 'Set up stock value',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickCube',
-      key: 'w-dd19-kpi-skus-below-reorder',
-      cubeId: 'dd-inventory',
-      grid: { x: 4, y: 1, w: 4, h: 2 },
-      shot: {
-        title: 'Pick the dd-inventory cube',
-        caption: 'In the schema browser, pick the cube **dd-inventory**.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Stock value' } },
+    { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 2 } },
+
+    // SKUs below reorder level
+    { kind: 'pickCube', key: 'w-dd19-kpi-skus-below-reorder', cubeId: 'dd-inventory' },
     {
       kind: 'cubeFields',
       cube: {
         dimensions: [],
         measures: ['BelowReorder'],
-        bindings: [
-          { param: 'warehouse', member: 'Warehouse', operator: 'equals' },
-          { param: 'category', member: 'Category', operator: 'in' },
+        follows: [
+          { member: 'Warehouse', operator: 'equals', filter: 'warehouse' },
+          { member: 'Category', operator: 'in', filter: 'category' },
         ],
       },
-      shot: {
-        title: 'Tick the fields of skus below reorder',
-        caption: 'Tick **BelowReorder**.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show skus below reorder as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: {
-        field: 'BelowReorder',
-        widgetTitle: 'SKUs below reorder level',
-        format: 'number',
-      },
-      shot: {
-        title: 'Set up skus below reorder',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd19-kpi-slow-mover-value',
-      table: 'dash_demo.stock_levels',
-      grid: { x: 8, y: 1, w: 4, h: 2 },
-      shot: {
-        title: 'Start a widget on stock_levels',
-        caption: 'In the schema browser, pick **stock_levels**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'SKUs below reorder level' } },
+    { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 2 } },
+
+    // Slow-mover value, no sale in 90 days (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd19-kpi-slow-mover-value' },
     {
       kind: 'sql',
       sql: `SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS slow_mover_value
@@ -158,44 +72,13 @@ WHERE true
   AND w.name = \${warehouse}
   AND pr.category IN (\${category})
   AND (sl.last_sold_date IS NULL OR sl.last_sold_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY)`,
-      shot: {
-        title: 'The query for slow mover value',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show slow mover value as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: {
-        field: 'slow_mover_value',
-        widgetTitle: 'Slow-mover value, no sale in 90 days',
-        format: 'currency',
-        currency: 'EUR',
-        decimals: 0,
-      },
-      shot: {
-        title: 'Set up slow mover value',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd19-chart-space-used-by-warehouse',
-      table: 'dash_demo.stock_levels',
-      grid: { x: 0, y: 3, w: 6, h: 5 },
-      shot: {
-        title: 'Start a widget on stock_levels',
-        caption: 'In the schema browser, pick **stock_levels**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Slow-mover value, no sale in 90 days' } },
+    { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 2 } },
+
+    // Space used by warehouse, % of capacity (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd19-chart-space-used-by-warehouse' },
     {
       kind: 'sql',
       sql: `SELECT w.name AS warehouse,
@@ -206,65 +89,20 @@ WHERE true
   AND w.name = \${warehouse}
 GROUP BY w.name
 ORDER BY capacity_pct DESC`,
-      shot: {
-        title: 'The query for space used by warehouse',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show space used by warehouse as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
     },
     {
       kind: 'displayConfig',
       widget: 'chart',
       config: {
-        widgetTitle: 'Space used by warehouse, % of capacity',
-        dslConfig: {
-          type: 'bar',
-          data: { labelField: 'warehouse', datasets: [{ field: 'capacity_pct', label: '% of capacity' }] },
-          options: { scales: { y: { suggestedMax: 100 } } },
-        },
-      },
-      dsl: `chart {
-  type 'bar'
-  data {
-    labelField 'warehouse'
-    datasets {
-      dataset {
-        field 'capacity_pct'
-        label '% of capacity'
-      }
-    }
-  }
-  options {
-    scales {
-      y {
-        suggestedMax 100
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up space used by warehouse',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
+        title: 'Space used by warehouse, % of capacity',
+        numbers: [{ field: 'capacity_pct', name: '% of capacity' }],
+        axisMax: 100,
       },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd19-chart-slow-movers-by-value',
-      table: 'dash_demo.stock_levels',
-      grid: { x: 6, y: 3, w: 6, h: 5 },
-      shot: {
-        title: 'Start a widget on stock_levels',
-        caption: 'In the schema browser, pick **stock_levels**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 3, w: 6, h: 5 } },
+
+    // Slow movers by value, no sale in 90 days (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd19-chart-slow-movers-by-value' },
     {
       kind: 'sql',
       sql: `SELECT pr.sku || ' ' || pr.name AS product,
@@ -279,45 +117,16 @@ WHERE true
 GROUP BY pr.sku, pr.name
 ORDER BY stuck_value DESC
 LIMIT 10`,
-      shot: {
-        title: 'The query for slow movers by value',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show slow movers by value as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
     },
     {
       kind: 'displayConfig',
       widget: 'chart',
-      config: {
-        widgetTitle: 'Slow movers by value, no sale in 90 days',
-        dslConfig: {
-          type: 'row',
-          currency: 'EUR',
-          data: { labelField: 'product', datasets: [{ field: 'stuck_value', label: 'Value stuck' }] },
-        },
-      },
-      shot: {
-        title: 'Set up slow movers by value',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
-      },
+      config: { title: 'Slow movers by value, no sale in 90 days', type: 'row', numbers: [{ field: 'stuck_value', name: 'Value stuck' }] },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd19-table-stock-by-sku',
-      table: 'dash_demo.stock_levels',
-      grid: { x: 0, y: 8, w: 12, h: 4 },
-      shot: {
-        title: 'Start a widget on stock_levels',
-        caption: 'In the schema browser, pick **stock_levels**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 6, y: 3, w: 6, h: 5 } },
+
+    // Stock by SKU (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd19-table-stock-by-sku' },
     {
       kind: 'sql',
       sql: `SELECT pr.sku AS sku,
@@ -335,66 +144,15 @@ WHERE true
   AND pr.category IN (\${category})
   AND (sl.qty_on_hand < sl.reorder_level OR NOT \${belowReorderOnly})
 ORDER BY suggested_order DESC, pr.sku`,
-      shot: {
-        title: 'The query for stock by sku',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'tabulator',
-      shot: {
-        title: 'Show stock by sku as tabulator',
-        caption: 'Under **Visualize as**, choose **tabulator**.',
-      },
     },
     {
       kind: 'displayConfig',
       widget: 'tabulator',
-      config: {
-        widgetTitle: 'Stock by SKU',
-        dslConfig: {
-          options: {
-            layout: 'fitColumns',
-            autoColumns: true,
-            pagination: true,
-            paginationSize: 10,
-            theme: 'bootstrap5',
-          },
-        },
-        columnSettings: {
-          sku: { columnTitle: 'SKU' },
-          product: { columnTitle: 'Product' },
-          qty_on_hand: { columnTitle: 'On hand' },
-          reorder_level: { columnTitle: 'Reorder level' },
-          suggested_order: { columnTitle: 'Suggested order' },
-        },
-      },
-      shot: {
-        title: 'Set up stock by sku',
-        caption: 'On the **Display** tab, set the table\'s layout, page size and columns.',
-      },
+      config: { title: 'Stock by SKU', pageSize: 10, columns: { qty_on_hand: { title: 'On hand' } } },
     },
-    {
-      kind: 'layout',
-      grids: [
-        { x: 0, y: 0, w: 12, h: 1 },
-        { x: 0, y: 1, w: 4, h: 2 },
-        { x: 4, y: 1, w: 4, h: 2 },
-        { x: 8, y: 1, w: 4, h: 2 },
-        { x: 0, y: 3, w: 6, h: 5 },
-        { x: 6, y: 3, w: 6, h: 5 },
-        { x: 0, y: 8, w: 12, h: 4 },
-      ],
-      shot: { title: 'Arrange the dashboard', caption: 'Drag and resize each tile to its place.' },
-    },
-    {
-      kind: 'publish',
-      shot: {
-        title: 'Publish',
-        caption: 'Press **Publish** and confirm. The dashboard has its own page.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 8, w: 12, h: 4 } },
+
+    { kind: 'publish' },
   ],
 };
 

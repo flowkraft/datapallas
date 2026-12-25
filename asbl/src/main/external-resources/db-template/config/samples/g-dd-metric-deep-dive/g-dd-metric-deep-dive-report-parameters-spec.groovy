@@ -1,9 +1,7 @@
 reportParameters {
   parameter('metric') {
-    type 'string'
     label 'Metric'
-    defaultValue 'Revenue'
-    required true
+    type 'string'
     control 'radio'
     choices {
       choice 'Revenue'
@@ -12,5 +10,7 @@ reportParameters {
       choice 'Tickets'
       choice 'Payroll cost'
     }
+    defaultValue 'Revenue'
+    required true
   }
 }

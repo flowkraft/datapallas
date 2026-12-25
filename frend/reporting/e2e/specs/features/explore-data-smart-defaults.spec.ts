@@ -186,14 +186,7 @@ import {
   TWO_NUMBERS_IN_ONE_ROW,
   type VisualizeAs,
 } from '../../explore-data/fixtures/northwind.fixture';
-import {
-  createFreshCanvas,
-  toConnectionCode,
-  selectConnection,
-  addTableToCanvas,
-  runSqlQuery,
-  visualizeAs,
-} from '../../helpers/explore-data-test-helper';
+import { createFreshCanvas, toConnectionCode, selectConnection, addTableToCanvas, runSqlQuery, visualizeAs } from '../../helpers/explore-data-test-helper';
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 const AGORA_APP_ID = 'flowkraft-data-canvas';

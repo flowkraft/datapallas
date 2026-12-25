@@ -5,8 +5,8 @@
     "currency" : "EUR",
     "decimals" : 0
   },
-  "value_order_id_count_orders" : {
-    "field" : "order_id_count",
+  "value_count_orders" : {
+    "field" : "count",
     "format" : "number"
   },
   "value_total_amount_avg_value" : {

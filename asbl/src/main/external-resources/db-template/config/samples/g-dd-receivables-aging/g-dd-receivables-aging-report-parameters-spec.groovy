@@ -1,16 +1,14 @@
 reportParameters {
   parameter('minAmount') {
-    type 'decimal'
     label 'Minimum amount'
-    defaultValue 0
+    type 'decimal'
     required true
-    control 'text'
+    defaultValue 0
   }
   parameter('accountManagerId') {
-    type 'integer'
     label 'Account manager'
-    required false
+    type 'integer'
     control 'select'
-    choices 'SELECT \'\' AS value, \'-- All managers --\' AS label UNION ALL SELECT CAST(e.employee_id AS VARCHAR) AS value, e.name AS label FROM dash_demo.employees e WHERE EXISTS (SELECT 1 FROM dash_demo.customers c WHERE c.account_manager_id = e.employee_id) ORDER BY label'
+    choices 'SELECT e.employee_id, e.name\nFROM dash_demo.employees e\nWHERE EXISTS (SELECT 1 FROM dash_demo.customers c WHERE c.account_manager_id = e.employee_id)\nORDER BY e.name'
   }
 }

@@ -14,9 +14,24 @@ import {
   wordsOf,
 } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/widget-contracts';
 import {
-  addAggregation, addGroupBy, addSlicer, addTableToCanvas, addVisualFilter, clickDataTab, editorLines, enterTextIntoEditor,
-  getLastWidgetId, glanceAtFinetune, goToVisualTab, openDslEditor, runGroovyScript, runSqlQuery, setProgressGoal, setTimeBucket, switchToWidget, waitForAnswer,
+  addAggregation,
+  addGroupBy,
+  addSlicer,
+  addTableToCanvas,
+  addVisualFilter,
+  openDataTab,
+  editorLines,
+  enterTextIntoEditor,
+  getLastWidgetId,
+  glanceAtFinetune,
+  goToVisualTab,
+  runGroovyScript,
+  runSqlQuery,
+  setTimeBucket,
+  switchToWidget,
+  waitForAnswer,
 } from './explore-data-test-helper';
+import { openDslEditor, setProgressGoal } from './widget-settings-helper';
 import { showSettings, whatIsNotRight } from './just-right-helper';
 
 /** `test.step`, or whatever else tells what a person does next. */
@@ -111,7 +126,7 @@ export const JOURNEYS: Story[] = [
         await isJustRight(page, 'gauge-one-number', await shown(page));
       });
       await step('wants it per channel, and is told what a gauge can show', async () => {
-        await clickDataTab(page);
+        await openDataTab(page);
         await addGroupBy(page, 'channel');
         await waitForAnswer(page);
         await expect(page.locator(`[id="widget-${widget}"]`)).toContainText('A gauge needs one number, not 4 rows.');
@@ -327,7 +342,7 @@ export async function roundTrip(page: Page, type: string, step: Step): Promise<v
     widget = await getLastWidgetId(page);
     if (await page.locator(`#btnVisualizeAs-${type}[aria-pressed="false"]`).count()) await switchToWidget(page, type as Parameters<typeof switchToWidget>[1]);
     if (type === 'progress') await setProgressGoal(page, 100_000_000); // without a goal it shows no number
-    await clickDataTab(page);
+    await openDataTab(page);
     first = await looksLike(page, widget);
     asked = await glanceAtFinetune(page);
   });

@@ -154,7 +154,7 @@
   </style>
 
     <div id="parameterBarContainer" class="params-bar">
-      <rb-parameters report-id="g-dd-invoices" api-base-url="http://localhost:9090/api" show-reload="true"></rb-parameters>
+      <rb-parameters report-id="g-dd-invoices" api-base-url="http://localhost:9090/api" show-reload="true" layout="bar"></rb-parameters>
     </div>
   <div class="dashboard-grid">
     <div class="grid-item" style="grid-column: 1 / span 12; grid-row: 1 / span 1;">
@@ -164,20 +164,20 @@
 </div>
     </div>
     <div class="grid-item value-card" style="grid-column: 1 / span 3; grid-row: 2 / span 2;">
-      <p class="value-label" id="tileTitle-value_billed_this_month_month">Billed this month</p>
-      <p class="value-figure"><rb-value report-id="g-dd-invoices" api-base-url="http://localhost:9090/api" component-id="value_billed_this_month_month"></rb-value></p>
+      <p class="value-label" id="tileTitle-value_billed_sum_month">Billed this month</p>
+      <p class="value-figure"><rb-value report-id="g-dd-invoices" api-base-url="http://localhost:9090/api" component-id="value_billed_sum_month"></rb-value></p>
     </div>
     <div class="grid-item value-card" style="grid-column: 4 / span 3; grid-row: 2 / span 2;">
-      <p class="value-label" id="tileTitle-value_collected_this_month_month">Collected this month</p>
-      <p class="value-figure"><rb-value report-id="g-dd-invoices" api-base-url="http://localhost:9090/api" component-id="value_collected_this_month_month"></rb-value></p>
+      <p class="value-label" id="tileTitle-value_amount_sum_month">Collected this month</p>
+      <p class="value-figure"><rb-value report-id="g-dd-invoices" api-base-url="http://localhost:9090/api" component-id="value_amount_sum_month"></rb-value></p>
     </div>
     <div class="grid-item value-card" style="grid-column: 7 / span 3; grid-row: 2 / span 2;">
       <p class="value-label" id="tileTitle-value_openamount_amount">Open amount</p>
       <p class="value-figure"><rb-value report-id="g-dd-invoices" api-base-url="http://localhost:9090/api" component-id="value_openamount_amount"></rb-value></p>
     </div>
     <div class="grid-item value-card" style="grid-column: 10 / span 3; grid-row: 2 / span 2;">
-      <p class="value-label" id="tileTitle-value_overdue_amount_amount">Overdue amount</p>
-      <p class="value-figure"><rb-value report-id="g-dd-invoices" api-base-url="http://localhost:9090/api" component-id="value_overdue_amount_amount"></rb-value></p>
+      <p class="value-label" id="tileTitle-value_billed_sum_amount">Overdue amount</p>
+      <p class="value-figure"><rb-value report-id="g-dd-invoices" api-base-url="http://localhost:9090/api" component-id="value_billed_sum_amount"></rb-value></p>
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 1 / span 8; grid-row: 4 / span 4; min-height: 320px;">
       <div class="rb-tile-title" id="tileTitle-chart_dd13-chart-billed-per-month-by-status" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Billed per month by status</div>
@@ -185,7 +185,7 @@
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 9 / span 4; grid-row: 4 / span 4; min-height: 320px;">
       <div class="rb-tile-title" id="tileTitle-chart_dd13-chart-billed-by-source" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Billed by source: trade orders vs Care plans</div>
-      <rb-chart fill-height report-id="g-dd-invoices" api-base-url="http://localhost:9090/api" component-id="chart_dd13-chart-billed-by-source"></rb-chart>
+      <rb-chart fill-height report-id="g-dd-invoices" api-base-url="http://localhost:9090/api" component-id="chart_dd13-chart-billed-by-source" drill-fields="source"></rb-chart>
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 1 / span 6; grid-row: 8 / span 4; min-height: 320px;">
       <div class="rb-tile-title" id="tileTitle-chart_dd13-chart-top-10-customers-by-billed" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Top 10 customers by billed amount</div>

@@ -451,12 +451,15 @@ export function reading(widget: DemoWidget, rows: Array<Record<string, unknown>>
     return (kpi.labels ?? []).map((label) => String(valueOf(peak as Record<string, unknown>, label) ?? '')).join(' ');
   }
 
+  // The part a row has of the whole: a pie is asked for the amounts, and draws the shares.
+  const whole = how === 'share' ? answered.reduce((total, row) => total + Number(valueOf(row, column)), 0) : 0;
   if (kpi.row) {
     const kept = answered.filter((row) => holds(row, kpi.row as Record<string, unknown>));
     if (kept.length === 0) return null;
     answered = kept;
   }
 
+  if (how === 'share') return (100 * Number(valueOf(answered[0], column))) / whole;
   if (how === 'mean') {
     const sum = answered.reduce((total, row) => total + Number(valueOf(row, column)), 0);
     return sum / answered.length;
@@ -545,18 +548,6 @@ function sameCell(a: unknown, b: unknown): boolean {
   return String(a) === String(b);
 }
 
-/** The column names a dashboard's widget answers with, in order: the first row's. */
-export async function columnsOf(
-  root: Locator,
-  demo: Demo,
-  widget: DemoWidget,
-  params: Record<string, unknown>,
-): Promise<string[]> {
-  const rows = await askData(root, demo, widget, params);
-  if (rows.length === 0) throw new Error(`${demo.id}/${widget.key} answers no row, so its columns are unknown`);
-  return Object.keys(rows[0]);
-}
-
 function valueOf(row: Record<string, unknown>, column: string | null): unknown {
   if (column === null) return first(row);
   if (column in row) return row[column];
@@ -608,7 +599,7 @@ function asNumber(text: string): number | null {
 // ── The whole dashboard ───────────────────────────────────────────────────────
 
 /**
- * Every chart inside this root has drawn something.
+ * Every chart inside this root has drawn something, or its tile says in its place that there are no rows.
  *
  * `waitForRbChartsRendered` (e2e/utils/docs-screenshot-helper.ts) asks the same question of every
  * chart on the page, which is right for a dashboard's own page and wrong for the Gallery: the cards
@@ -624,6 +615,9 @@ export async function waitForChartsIn(root: Locator, timeout = 60_000): Promise<
         charts.evaluateAll((els) =>
           els.every((el) => {
             const canvas = el as HTMLCanvasElement;
+            const chart = (canvas.getRootNode() as ShadowRoot).host ?? canvas;
+            const noRows = canvas.id.replace('chartCanvas-', 'tileNoData-');
+            if ((chart.getRootNode() as Document).getElementById(noRows)) return true;
             if (!canvas.width || !canvas.height) return false;
             try {
               const ctx = canvas.getContext('2d');

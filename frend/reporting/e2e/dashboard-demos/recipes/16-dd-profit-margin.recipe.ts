@@ -1,6 +1,4 @@
-// Dashboard Demo 16, Profit & Margin: what a person does in the Canvas to rebuild it (section 9.3).
-// Generated from the shipped canvas and DSL files of g-dd-profit-margin, then reviewed; the data is the recipe,
-// recipe-runner.ts is what knows the controls.
+// Dashboard Demo 16, Profit & Margin, as a person builds it in the Canvas (`recipe.ts`).
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 
 export const recipe: Recipe = {
@@ -10,137 +8,60 @@ export const recipe: Recipe = {
   steps: [
     {
       kind: 'filters',
-      via: 'dsl',
-      params: [],
-      dsl: `reportParameters {
-  parameter('dateFrom') {
-    type 'date'
-    label 'From'
-    defaultValue '{dataToday:minus 7 quarter, startOf quarter}'
-    required true
-    control 'date'
-  }
-  parameter('dateTo') {
-    type 'date'
-    label 'To'
-    defaultValue '{dataToday}'
-    required true
-    control 'date'
-  }
-  parameter('category') {
-    type 'string'
-    label 'Category'
-    required false
-    control 'select'
-    choices 'SELECT \\'\\' AS value, \\'-- All categories --\\' AS label UNION ALL SELECT DISTINCT p.category AS value, p.category AS label FROM dash_demo.products p ORDER BY label'
-  }
-}
-`,
-      shot: {
-        title: 'The dashboard\'s filters',
-        caption: 'Open **Filters**, switch to the code view and paste the filters (From, To, Category).',
-      },
+      filters: [
+        { label: 'From', id: 'dateFrom', asks: 'day', startsWith: '{dataToday:minus 7 quarters, startOf quarter}', required: true },
+        { label: 'To', id: 'dateTo', asks: 'day', startsWith: '{dataToday}', required: true },
+        { label: 'Category', column: 'dash_demo.products.category' },
+      ],
     },
+
+    // The words that go with it.
     {
       kind: 'addElement',
       element: 'text',
       key: 'w-dd16-text-title',
-      grid: { x: 0, y: 0, w: 12, h: 1 },
       text: `## Profit & Margin
 
 Q4 discounting costs about six points of margin every year: the discount rate runs near 6% for three quarters and 14.5% in Q4, and margin falls from 33.49% to 27.94% in 2024 and from 35.35% to 29.03% in 2025 - every category gives ground, Laptops most of all.
 
 The board pack, in reading order: what the margin is, what it left and how much of it was given away; then margin against revenue month by month, on a second axis, so the Q4 dips show themselves; then where the money goes between the price on the label and the profit, and which categories dip in Q4. The period is the board's - the last eight quarters, so both Q4s are on the page - and **category** isolates the one the board asks about.`,
-      shot: { title: 'Add a text', caption: 'From **Elements**, add a text and write its words.' },
     },
-    {
-      kind: 'pickCube',
-      key: 'w-dd16-kpi-gross-margin',
-      cubeId: 'dd-sales',
-      grid: { x: 0, y: 1, w: 4, h: 2 },
-      shot: {
-        title: 'Pick the dd-sales cube',
-        caption: 'In the schema browser, pick the cube **dd-sales**.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
+
+    // Gross margin %
+    { kind: 'pickCube', key: 'w-dd16-kpi-gross-margin', cubeId: 'dd-sales' },
     {
       kind: 'cubeFields',
       cube: {
         dimensions: [],
         measures: ['MarginPct'],
-        bindings: [
-          { param: 'dateFrom', paramTo: 'dateTo', member: 'OrderedAt', operator: 'between' },
-          { param: 'category', member: 'Category', operator: 'equals' },
+        follows: [
+          { member: 'OrderedAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' },
+          { member: 'Category', operator: 'equals', filter: 'category' },
         ],
       },
-      shot: { title: 'Tick the fields of gross margin', caption: 'Tick **MarginPct**.' },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show gross margin as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'MarginPct', widgetTitle: 'Gross margin %', format: 'percent' },
-      shot: {
-        title: 'Set up gross margin',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickCube',
-      key: 'w-dd16-kpi-gross-profit',
-      cubeId: 'dd-sales',
-      grid: { x: 4, y: 1, w: 4, h: 2 },
-      shot: {
-        title: 'Pick the dd-sales cube',
-        caption: 'In the schema browser, pick the cube **dd-sales**.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Gross margin %' } },
+    { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 2 } },
+
+    // Gross profit
+    { kind: 'pickCube', key: 'w-dd16-kpi-gross-profit', cubeId: 'dd-sales' },
     {
       kind: 'cubeFields',
       cube: {
         dimensions: [],
         measures: ['GrossProfit'],
-        bindings: [
-          { param: 'dateFrom', paramTo: 'dateTo', member: 'OrderedAt', operator: 'between' },
-          { param: 'category', member: 'Category', operator: 'equals' },
+        follows: [
+          { member: 'OrderedAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' },
+          { member: 'Category', operator: 'equals', filter: 'category' },
         ],
       },
-      shot: { title: 'Tick the fields of gross profit', caption: 'Tick **GrossProfit**.' },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show gross profit as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'GrossProfit', widgetTitle: 'Gross profit', format: 'currency', currency: 'EUR', decimals: 0 },
-      shot: {
-        title: 'Set up gross profit',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd16-kpi-discounts-given',
-      table: 'dash_demo.order_lines',
-      grid: { x: 8, y: 1, w: 4, h: 2 },
-      shot: {
-        title: 'Start a widget on order_lines',
-        caption: 'In the schema browser, pick **order_lines**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Gross profit' } },
+    { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 2 } },
+
+    // Discounts given (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd16-kpi-discounts-given' },
     {
       kind: 'sql',
       sql: `SELECT round(sum(l.qty * l.unit_price * l.discount_pct / 100.0), 2) AS discounts_given
@@ -151,38 +72,12 @@ WHERE o.status <> 'cancelled'
   AND o.order_ts >= \${dateFrom}
   AND o.order_ts < \${dateTo__next_day}
   AND p.category = \${category}`,
-      shot: {
-        title: 'The query for discounts given',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show discounts given as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'discounts_given', widgetTitle: 'Discounts given', format: 'currency', currency: 'EUR', decimals: 0 },
-      shot: {
-        title: 'Set up discounts given',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd16-chart-revenue-and-margin-per-month',
-      table: 'dash_demo.order_lines',
-      grid: { x: 0, y: 3, w: 12, h: 4 },
-      shot: {
-        title: 'Start a widget on order_lines',
-        caption: 'In the schema browser, pick **order_lines**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 2 } },
+
+    // Revenue and margin % per month (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd16-chart-revenue-and-margin-per-month' },
     {
       kind: 'sql',
       sql: `SELECT strftime(date_trunc('month', o.order_ts), '%Y-%m') AS month,
@@ -197,75 +92,13 @@ WHERE o.status <> 'cancelled'
   AND p.category = \${category}
 GROUP BY month
 ORDER BY month`,
-      shot: {
-        title: 'The query for revenue and margin per month',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
+    { kind: 'displayConfig', widget: 'chart', config: { type: 'combo' } },
+    { kind: 'place', grid: { x: 0, y: 3, w: 12, h: 4 } },
+
+    // From list price to gross profit: discounts and cost of goods (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd16-chart-waterfall-list-price-to-gross-profit' },
     {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show revenue and margin per month as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'chart',
-      config: {
-        widgetTitle: 'Revenue and margin % per month',
-        dslConfig: {
-          type: 'combo',
-          currency: 'EUR',
-          data: {
-            labelField: 'month',
-            datasets: [
-              { field: 'revenue', label: 'Revenue' },
-              { field: 'margin_pct', label: 'Margin %', yAxisID: 'y1' },
-            ],
-          },
-        },
-      },
-      dsl: `chart {
-  type 'combo'
-  currency 'EUR'
-  data {
-    labelField 'month'
-    datasets {
-      dataset {
-        field 'revenue'
-        label 'Revenue'
-      }
-      dataset {
-        field 'margin_pct'
-        label 'Margin %'
-        yAxisID 'y1'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up revenue and margin per month',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd16-chart-waterfall-list-price-to-gross-profit',
-      table: 'dash_demo.order_lines',
-      grid: { x: 0, y: 7, w: 6, h: 5 },
-      shot: {
-        title: 'Start a widget on order_lines',
-        caption: 'In the schema browser, pick **order_lines**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      // Where the money goes between the price on the label and the profit left: the discount given away,
-      // then what the goods cost. The three steps run from the running total before them, so the level the
-      // last one lands on is the gross profit the r1 tile shows. With no category chosen its line is not
-      // applied and every category counts, like the tiles beside it.
       kind: 'sql',
       sql: `WITH scope AS (
   SELECT l.qty * l.unit_price AS list_amount,
@@ -284,126 +117,37 @@ SELECT 1 AS ord, 'Revenue at list price' AS step, round(sum(list_amount), 2) AS 
 UNION ALL SELECT 2, 'Discounts', -round(sum(discount_amount), 2) FROM scope
 UNION ALL SELECT 3, 'Cost of goods sold', -round(sum(cost), 2) FROM scope
 ORDER BY ord`,
-      shot: {
-        title: 'The query for waterfall list price to gross profit',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show waterfall list price to gross profit as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
     },
     {
       kind: 'displayConfig',
       widget: 'chart',
-      config: {
-        widgetTitle: 'From list price to gross profit: discounts and cost of goods',
-        dslConfig: {
-          type: 'waterfall',
-          currency: 'EUR',
-          total: 'Gross profit',
-          data: {
-            labelField: 'step',
-            datasets: [{ field: 'amount', label: 'From list price to gross profit' }],
-          },
-        },
-      },
-      dsl: `chart {
-  type 'waterfall'
-  currency 'EUR'
-  total 'Gross profit'
-  data {
-    labelField 'step'
-    datasets {
-      dataset {
-        field 'amount'
-        label 'From list price to gross profit'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up waterfall list price to gross profit',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
+      config: { title: 'From list price to gross profit: discounts and cost of goods', type: 'waterfall', numbers: [{ field: 'amount' }] },
     },
-    {
-      kind: 'pickCube',
-      key: 'w-dd16-pivot-margin-by-category-quarter',
-      cubeId: 'dd-sales',
-      grid: { x: 6, y: 7, w: 6, h: 5 },
-      shot: {
-        title: 'Pick the dd-sales cube',
-        caption: 'In the schema browser, pick the cube **dd-sales**.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 7, w: 6, h: 5 } },
+
+    // Margin by category and quarter
+    { kind: 'pickCube', key: 'w-dd16-pivot-margin-by-category-quarter', cubeId: 'dd-sales' },
     {
       kind: 'cubeFields',
       cube: {
         dimensions: ['Category', 'OrderedAt'],
         measures: ['MarginPct'],
         granularities: { OrderedAt: 'quarter' },
-        bindings: [
-          { param: 'dateFrom', paramTo: 'dateTo', member: 'OrderedAt', operator: 'between' },
-          { param: 'category', member: 'Category', operator: 'equals' },
+        follows: [
+          { member: 'OrderedAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' },
+          { member: 'Category', operator: 'equals', filter: 'category' },
         ],
       },
-      shot: {
-        title: 'Tick the fields of margin by category quarter',
-        caption: 'Tick **Category, OrderedAt, MarginPct**.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'pivot',
-      shot: {
-        title: 'Show margin by category quarter as pivot',
-        caption: 'Under **Visualize as**, choose **pivot**.',
-      },
-    },
+    { kind: 'visualizeAs', widget: 'pivot' },
     {
       kind: 'displayConfig',
       widget: 'pivot',
-      config: { widgetTitle: 'Margin by category and quarter' },
-      dsl: `pivotTable {
-  rows 'Category'
-  cols 'OrderedAt'
-  values 'MarginPct'
-  type 'heatmap'
-  rowOrder 'key_a_to_z'
-  colOrder 'key_a_to_z'
-}
-`,
-      shot: {
-        title: 'Set up margin by category quarter',
-        caption: 'On the **Display** tab, set the pivot\'s rows, columns and values (the code view says it in one paste).',
-      },
+      config: { title: 'Margin by category and quarter', rows: ['Category'], cols: ['OrderedAt'], values: ['MarginPct'], heat: 'heatmap' },
     },
-    {
-      kind: 'layout',
-      grids: [
-        { x: 0, y: 0, w: 12, h: 1 },
-        { x: 0, y: 1, w: 4, h: 2 },
-        { x: 4, y: 1, w: 4, h: 2 },
-        { x: 8, y: 1, w: 4, h: 2 },
-        { x: 0, y: 3, w: 12, h: 4 },
-        { x: 0, y: 7, w: 6, h: 5 },
-        { x: 6, y: 7, w: 6, h: 5 },
-      ],
-      shot: { title: 'Arrange the dashboard', caption: 'Drag and resize each tile to its place.' },
-    },
-    {
-      kind: 'publish',
-      shot: {
-        title: 'Publish',
-        caption: 'Press **Publish** and confirm. The dashboard has its own page.',
-      },
-    },
+    { kind: 'place', grid: { x: 6, y: 7, w: 6, h: 5 } },
+
+    { kind: 'publish' },
   ],
 };
 

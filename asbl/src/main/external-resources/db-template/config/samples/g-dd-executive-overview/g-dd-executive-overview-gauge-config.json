@@ -6,23 +6,16 @@
     "min" : 0,
     "max" : 1,
     "bands" : [ {
-      "to" : 0.925,
-      "color" : "#c62828"
-    }, {
-      "color" : "#2e7d32"
-    } ]
+      "to" : 0.925
+    }, { } ]
   },
   "gauge_sla_met_pct_met" : {
     "field" : "sla_met_pct",
     "format" : "percent",
-    "label" : "SLA met %",
     "min" : 0,
     "max" : 1,
     "bands" : [ {
-      "to" : 0.9,
-      "color" : "#c62828"
-    }, {
-      "color" : "#2e7d32"
-    } ]
+      "to" : 0.9
+    }, { } ]
   }
 }

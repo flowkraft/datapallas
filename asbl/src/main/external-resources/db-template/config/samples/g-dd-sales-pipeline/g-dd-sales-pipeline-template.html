@@ -154,7 +154,7 @@
   </style>
 
     <div id="parameterBarContainer" class="params-bar">
-      <rb-parameters report-id="g-dd-sales-pipeline" api-base-url="http://localhost:9090/api" show-reload="true"></rb-parameters>
+      <rb-parameters report-id="g-dd-sales-pipeline" api-base-url="http://localhost:9090/api" show-reload="true" layout="bar"></rb-parameters>
     </div>
   <div class="dashboard-grid">
     <div class="grid-item" style="grid-column: 1 / span 12; grid-row: 1 / span 1;">
@@ -163,12 +163,12 @@
 </div>
     </div>
     <div class="grid-item value-card" style="grid-column: 1 / span 3; grid-row: 2 / span 3;">
-      <p class="value-label" id="tileTitle-value_open_pipeline_pipeline">Open pipeline</p>
-      <p class="value-figure"><rb-value report-id="g-dd-sales-pipeline" api-base-url="http://localhost:9090/api" component-id="value_open_pipeline_pipeline"></rb-value></p>
+      <p class="value-label" id="tileTitle-value_amount_sum_pipeline">Open pipeline</p>
+      <p class="value-figure"><rb-value report-id="g-dd-sales-pipeline" api-base-url="http://localhost:9090/api" component-id="value_amount_sum_pipeline"></rb-value></p>
     </div>
     <div class="grid-item value-card" style="grid-column: 4 / span 3; grid-row: 2 / span 3;">
-      <p class="value-label" id="tileTitle-value_weighted_pipeline_pipeline">Weighted pipeline</p>
-      <p class="value-figure"><rb-value report-id="g-dd-sales-pipeline" api-base-url="http://localhost:9090/api" component-id="value_weighted_pipeline_pipeline"></rb-value></p>
+      <p class="value-label" id="tileTitle-value_weighted_sum_pipeline">Weighted pipeline</p>
+      <p class="value-figure"><rb-value report-id="g-dd-sales-pipeline" api-base-url="http://localhost:9090/api" component-id="value_weighted_sum_pipeline"></rb-value></p>
     </div>
     <div class="grid-item kpi-card" style="grid-column: 7 / span 3; grid-row: 2 / span 3;">
       <rb-gauge report-id="g-dd-sales-pipeline" api-base-url="http://localhost:9090/api" component-id="gauge_quota_attainment_attainment"></rb-gauge>
@@ -179,11 +179,11 @@
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 1 / span 6; grid-row: 5 / span 5; min-height: 400px;">
       <div class="rb-tile-title" id="tileTitle-chart_dd07-chart-deals-by-stage" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Open deals by stage, any close date</div>
-      <rb-chart fill-height report-id="g-dd-sales-pipeline" api-base-url="http://localhost:9090/api" component-id="chart_dd07-chart-deals-by-stage"></rb-chart>
+      <rb-chart fill-height report-id="g-dd-sales-pipeline" api-base-url="http://localhost:9090/api" component-id="chart_dd07-chart-deals-by-stage" drill-fields="stage"></rb-chart>
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 7 / span 6; grid-row: 5 / span 5; min-height: 400px;">
       <div class="rb-tile-title" id="tileTitle-chart_dd07-chart-win-rate-by-lead-source" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Win rate by lead source</div>
-      <rb-chart fill-height report-id="g-dd-sales-pipeline" api-base-url="http://localhost:9090/api" component-id="chart_dd07-chart-win-rate-by-lead-source"></rb-chart>
+      <rb-chart fill-height report-id="g-dd-sales-pipeline" api-base-url="http://localhost:9090/api" component-id="chart_dd07-chart-win-rate-by-lead-source" drill-fields="lead_source"></rb-chart>
     </div>
     <div class="grid-item rb-table-tile" style="grid-column: 1 / span 12; grid-row: 10 / span 4; min-height: 320px;">
       <div class="rb-tile-title" id="tileTitle-tabulator_crm_opportunities_deals" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Open deals closing in the window</div>

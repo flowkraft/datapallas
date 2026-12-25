@@ -14,20 +14,18 @@ WHERE "status" <> 'cancelled'
   AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
   AND "country_code" = :country
   AND "channel" IN (:channel)
-LIMIT 1
 ''')
 }
 
-// ─── Widget: value_order_id_count_orders (type=value, dataSource=visual) ───
-component('value_order_id_count_orders') {
+// ─── Widget: value_count_orders (type=value, dataSource=visual) ───
+component('value_count_orders') {
     ctx.reportData = query('''
-SELECT COUNT("order_id") AS "order_id_count"
+SELECT COUNT(*) AS "count"
 FROM "dash_demo"."orders"
 WHERE "status" <> 'cancelled'
   AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
   AND "country_code" = :country
   AND "channel" IN (:channel)
-LIMIT 1
 ''')
 }
 
@@ -40,7 +38,6 @@ WHERE "status" <> 'cancelled'
   AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
   AND "country_code" = :country
   AND "channel" IN (:channel)
-LIMIT 1
 ''')
 }
 
@@ -53,24 +50,19 @@ WHERE "status" <> 'cancelled'
   AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
   AND "country_code" = :country
   AND "channel" IN (:channel)
-LIMIT 1
 ''')
 }
 
 // ─── Widget: chart_dd02-chart-revenue-per-month (type=chart, dataSource=visual) ───
 component('chart_dd02-chart-revenue-per-month') {
     ctx.reportData = query('''
-SELECT *
-FROM (
-  SELECT strftime("order_ts", '%Y-%m') AS "order_ts", CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
-  FROM "dash_demo"."orders"
-  WHERE "status" <> 'cancelled'
-    AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
-    AND "country_code" = :country
-    AND "channel" IN (:channel)
-  GROUP BY strftime("order_ts", '%Y-%m')
-) grouped_rows
-ORDER BY CASE WHEN "order_ts" IS NULL THEN 1 ELSE 0 END, "order_ts" ASC
+SELECT strftime("order_ts", '%Y-%m') AS "order_ts", CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
+FROM "dash_demo"."orders"
+WHERE "status" <> 'cancelled'
+  AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
+  AND "country_code" = :country
+  AND "channel" IN (:channel)
+GROUP BY strftime("order_ts", '%Y-%m')
 LIMIT 10000
 ''')
 }
@@ -104,7 +96,21 @@ WHERE "status" <> 'cancelled'
   AND "channel" IN (:channel)
 GROUP BY "channel"
 ORDER BY CASE WHEN CAST(SUM("total_amount") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM("total_amount") AS DECIMAL(31,4)) DESC
-LIMIT 50
+LIMIT 10000
+''')
+}
+
+// ─── Widget: chart_dd02-chart-revenue-by-channel__rows (type=chart, dataSource=sql) ───
+component('chart_dd02-chart-revenue-by-channel__rows') {
+    ctx.reportData = query('''
+SELECT *
+FROM "dash_demo"."orders"
+WHERE "status" <> 'cancelled'
+  AND "order_ts" >= :dateFrom AND "order_ts" < :dateTo__next_day
+  AND "country_code" = :country
+  AND "channel" IN (:channel)
+  AND "channel" = :__drill_channel
+LIMIT 500
 ''')
 }
 

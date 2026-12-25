@@ -57,9 +57,9 @@
       "format": "percent",
       "value": 46.74,
       "sql": "SELECT round(100.0 * count(CASE WHEN s.purchased THEN 1 END) / nullif(count(CASE WHEN s.reached_checkout THEN 1 END), 0), 2) FROM dash_demo.web_sessions s WHERE true AND s.started_ts >= DATE '2025-10-01' AND s.started_ts < DATE '2026-09-30' + INTERVAL 1 DAY AND date_trunc('month', s.started_ts) = DATE '2026-06-01'",
-      "column": "checkout_to_purchase_pct",
+      "column": "to_purchase_avg",
       "row": {
-        "month": "2026-06"
+        "started_ts": "2026-06"
       }
     }
   ],
@@ -123,9 +123,9 @@
           "format": "percent",
           "value": 40.91,
           "sql": "SELECT round(100.0 * count(CASE WHEN s.purchased THEN 1 END) / nullif(count(CASE WHEN s.reached_checkout THEN 1 END), 0), 2) FROM dash_demo.web_sessions s WHERE true AND s.started_ts >= DATE '2026-06-01' AND s.started_ts < DATE '2026-07-31' + INTERVAL 1 DAY AND s.device IN ('mobile') AND date_trunc('month', s.started_ts) = DATE '2026-06-01'",
-          "column": "checkout_to_purchase_pct",
+          "column": "to_purchase_avg",
           "row": {
-            "month": "2026-06"
+            "started_ts": "2026-06"
           }
         }
       ]
@@ -189,9 +189,9 @@
           "format": "percent",
           "value": 55.17,
           "sql": "SELECT round(100.0 * count(CASE WHEN s.purchased THEN 1 END) / nullif(count(CASE WHEN s.reached_checkout THEN 1 END), 0), 2) FROM dash_demo.web_sessions s WHERE true AND s.started_ts >= DATE '2026-06-01' AND s.started_ts < DATE '2026-07-31' + INTERVAL 1 DAY AND s.device IN ('desktop') AND date_trunc('month', s.started_ts) = DATE '2026-06-01'",
-          "column": "checkout_to_purchase_pct",
+          "column": "to_purchase_avg",
           "row": {
-            "month": "2026-06"
+            "started_ts": "2026-06"
           }
         }
       ]

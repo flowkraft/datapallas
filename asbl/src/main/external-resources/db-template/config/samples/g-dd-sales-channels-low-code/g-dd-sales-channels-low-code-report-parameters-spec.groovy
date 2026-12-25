@@ -1,8 +1,7 @@
 reportParameters {
   parameter('includeReturns') {
-    type 'boolean'
     label 'Include returns'
+    type 'boolean'
     defaultValue false
-    control 'checkbox'
   }
 }

@@ -1,6 +1,4 @@
-// Dashboard Demo 05, Product Performance: what a person does in the Canvas to rebuild it (section 9.3).
-// Generated from the shipped canvas and DSL files of g-dd-product-performance, then reviewed; the data is the recipe,
-// recipe-runner.ts is what knows the controls.
+// Dashboard Demo 05, Product Performance, as a person builds it in the Canvas (`recipe.ts`).
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 
 export const recipe: Recipe = {
@@ -10,55 +8,25 @@ export const recipe: Recipe = {
   steps: [
     {
       kind: 'filters',
-      via: 'dsl',
-      params: [],
-      dsl: `reportParameters {
-  parameter('category') {
-    type 'string'
-    label 'Category'
-    required false
-    control 'select'
-    choices 'SELECT \\'\\' AS value, \\'-- All categories --\\' AS label UNION ALL SELECT DISTINCT category AS value, category AS label FROM dash_demo.products ORDER BY label'
-  }
-  parameter('topN') {
-    type 'integer'
-    label 'How many'
-    defaultValue 10
-    required true
-    control 'select'
-    choices {
-      choice 5
-      choice 10
-      choice 25
-    }
-  }
-}
-`,
-      shot: {
-        title: 'The dashboard\'s filters',
-        caption: 'Open **Filters**, switch to the code view and paste the filters (Category, How many).',
-      },
+      filters: [
+        { label: 'Category', column: 'dash_demo.products.category' },
+        { label: 'How many', id: 'topN', asks: 'list', choices: '5, 10, 25', required: true, startsWith: 10 },
+      ],
     },
+
+    // The words that go with it.
     {
       kind: 'addElement',
       element: 'text',
       key: 'w-dd05-text-title',
-      grid: { x: 0, y: 0, w: 12, h: 1 },
       text: `## Product Performance
 
 Products rated under 3.5 stars sell about 40% fewer units per product; the AeroDesk Pro standing desk (3.2 stars) has a 17.5% return rate since April 2026.`,
-      shot: { title: 'Add a text', caption: 'From **Elements**, add a text and write its words.' },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd05-chart-rating-vs-units',
-      table: 'dash_demo.order_lines',
-      grid: { x: 0, y: 1, w: 6, h: 4 },
-      shot: {
-        title: 'Start a widget on order_lines',
-        caption: 'In the schema browser, pick **order_lines**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
+
+    // Rating against units sold, one dot per product (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd05-chart-rating-vs-units' },
     {
       kind: 'sql',
       sql: `SELECT p.rating AS rating,
@@ -71,57 +39,22 @@ WHERE o.status <> 'cancelled'
   AND p.category = \${category}
 GROUP BY 1, 3
 ORDER BY rating`,
-      shot: {
-        title: 'The query for rating vs units',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show rating vs units as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
     {
       kind: 'displayConfig',
       widget: 'chart',
       config: {
-        widgetTitle: 'Rating against units sold, one dot per product',
-        dslConfig: {
-          type: 'scatter',
-          data: { labelField: 'rating', datasets: [{ field: 'units', label: 'Units sold' }] },
-        },
-      },
-      dsl: `chart {
-  type 'scatter'
-  data {
-    labelField 'rating'
-    datasets {
-      dataset {
-        field 'units'
-        label 'Units sold'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up rating vs units',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
+        title: 'Rating against units sold, one dot per product',
+        type: 'scatter',
+        x: 'rating',
+        numbers: [{ field: 'units', name: 'Units sold' }],
       },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd05-chart-discount-vs-return-rate',
-      table: 'dash_demo.order_lines',
-      grid: { x: 6, y: 1, w: 6, h: 4 },
-      shot: {
-        title: 'Start a widget on order_lines',
-        caption: 'In the schema browser, pick **order_lines**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 1, w: 6, h: 4 } },
+
+    // Discount % against return rate, sized by revenue, last six months (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd05-chart-discount-vs-return-rate' },
     {
       kind: 'sql',
       sql: `SELECT p.name AS product,
@@ -136,64 +69,23 @@ WHERE o.order_ts >= date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a))
   AND p.category = \${category}
 GROUP BY 1
 ORDER BY return_rate_pct DESC`,
-      shot: {
-        title: 'The query for discount vs return rate',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show discount vs return rate as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
     },
     {
       kind: 'displayConfig',
       widget: 'chart',
       config: {
-        widgetTitle: 'Discount % against return rate, sized by revenue, last six months',
-        dslConfig: {
-          type: 'bubble',
-          currency: 'EUR',
-          bubbleSizeField: 'revenue',
-          data: {
-            labelField: 'discount_pct',
-            datasets: [{ field: 'return_rate_pct', label: 'Return rate %' }],
-          },
-        },
-      },
-      dsl: `chart {
-  type 'bubble'
-  currency 'EUR'
-  bubbleSizeField 'revenue'
-  data {
-    labelField 'discount_pct'
-    datasets {
-      dataset {
-        field 'return_rate_pct'
-        label 'Return rate %'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up discount vs return rate',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
+        title: 'Discount % against return rate, sized by revenue, last six months',
+        type: 'bubble',
+        x: 'discount_pct',
+        numbers: [{ field: 'return_rate_pct' }],
+        bubbleSize: 'revenue',
+        currency: 'EUR',
       },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd05-chart-top-n-by-margin',
-      table: 'dash_demo.order_lines',
-      grid: { x: 0, y: 5, w: 6, h: 4 },
-      shot: {
-        title: 'Start a widget on order_lines',
-        caption: 'In the schema browser, pick **order_lines**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 6, y: 1, w: 6, h: 4 } },
+
+    // Top by gross margin (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd05-chart-top-n-by-margin' },
     {
       kind: 'sql',
       sql: `SELECT p.name AS product,
@@ -206,59 +98,12 @@ WHERE o.status <> 'cancelled'
 GROUP BY 1
 ORDER BY gross_margin DESC
 LIMIT \${topN}`,
-      shot: {
-        title: 'The query for top n by margin',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show top n by margin as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'chart',
-      config: {
-        widgetTitle: 'Top by gross margin',
-        dslConfig: {
-          type: 'row',
-          currency: 'EUR',
-          data: { labelField: 'product', datasets: [{ field: 'gross_margin', label: 'Gross margin' }] },
-        },
-      },
-      dsl: `chart {
-  type 'row'
-  currency 'EUR'
-  data {
-    labelField 'product'
-    datasets {
-      dataset {
-        field 'gross_margin'
-        label 'Gross margin'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up top n by margin',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd05-chart-bottom-n-by-margin',
-      table: 'dash_demo.order_lines',
-      grid: { x: 6, y: 5, w: 6, h: 4 },
-      shot: {
-        title: 'Start a widget on order_lines',
-        caption: 'In the schema browser, pick **order_lines**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Top by gross margin', type: 'row' } },
+    { kind: 'place', grid: { x: 0, y: 5, w: 6, h: 4 } },
+
+    // Bottom by gross margin (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd05-chart-bottom-n-by-margin' },
     {
       kind: 'sql',
       sql: `SELECT p.name AS product,
@@ -271,116 +116,24 @@ WHERE o.status <> 'cancelled'
 GROUP BY 1
 ORDER BY gross_margin ASC
 LIMIT \${topN}`,
-      shot: {
-        title: 'The query for bottom n by margin',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show bottom n by margin as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'chart',
-      config: {
-        widgetTitle: 'Bottom by gross margin',
-        dslConfig: {
-          type: 'row',
-          currency: 'EUR',
-          data: { labelField: 'product', datasets: [{ field: 'gross_margin', label: 'Gross margin' }] },
-        },
-      },
-      dsl: `chart {
-  type 'row'
-  currency 'EUR'
-  data {
-    labelField 'product'
-    datasets {
-      dataset {
-        field 'gross_margin'
-        label 'Gross margin'
-      }
-    }
-  }
-}
-`,
-      shot: {
-        title: 'Set up bottom n by margin',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd05-table-all-products',
-      table: 'dash_demo.products',
-      grid: { x: 0, y: 9, w: 12, h: 5 },
-      shot: { title: 'Pick the products table', caption: 'In the schema browser, pick **products**.' },
-    },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Bottom by gross margin', type: 'row' } },
+    { kind: 'place', grid: { x: 6, y: 5, w: 6, h: 4 } },
+
+    // All products
+    { kind: 'pickTable', key: 'w-dd05-table-all-products', table: 'dash_demo.products' },
     {
       kind: 'visualQuery',
       query: {
         filters: [{ column: 'category', operator: 'equals', value: '${category}' }],
-        sort: [{ column: 'name', direction: 'asc' }],
-        leaveOut: ['product_id', 'subcategory'],
-      },
-      shot: {
-        title: 'Build the query for all products',
-        caption: 'On the **Data** tab, set the filter and the sort, and click the columns nobody needs out of the list.',
+        sort: [{ column: 'name', direction: 'ASC' }],
+        columns: ['sku', 'name', 'category', 'brand', 'unit_cost', 'list_price', 'launch_date', 'discontinued', 'rating'],
       },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'tabulator',
-      shot: {
-        title: 'Show all products as tabulator',
-        caption: 'Under **Visualize as**, choose **tabulator**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'tabulator',
-      config: {
-        widgetTitle: 'All products',
-        dslConfig: {
-          currency: 'EUR',
-          options: {
-            layout: 'fitColumns',
-            autoColumns: true,
-            pagination: true,
-            paginationSize: 25,
-            theme: 'modern',
-          },
-        },
-      },
-      shot: {
-        title: 'Set up all products',
-        caption: 'On the **Display** tab, set the table\'s layout, page size and columns.',
-      },
-    },
-    {
-      kind: 'layout',
-      grids: [
-        { x: 0, y: 0, w: 12, h: 1 },
-        { x: 0, y: 1, w: 6, h: 4 },
-        { x: 6, y: 1, w: 6, h: 4 },
-        { x: 0, y: 5, w: 6, h: 4 },
-        { x: 6, y: 5, w: 6, h: 4 },
-        { x: 0, y: 9, w: 12, h: 5 },
-      ],
-      shot: { title: 'Arrange the dashboard', caption: 'Drag and resize each tile to its place.' },
-    },
-    {
-      kind: 'publish',
-      shot: {
-        title: 'Publish',
-        caption: 'Press **Publish** and confirm. The dashboard has its own page.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'tabulator', config: { title: 'All products', pageSize: 25 } },
+    { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 5 } },
+
+    { kind: 'publish' },
   ],
 };
 

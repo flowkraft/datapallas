@@ -5,10 +5,31 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-profit-margin",
   "state": {
-    "id": "g-dd-profit-margin",
-    "name": "Profit & Margin",
-    "description": "Gross margin, gross profit and the discounts given over the last eight quarters, revenue against margin month by month on two axes, the steps from list price to gross profit, and margin by category and quarter.",
-    "connectionId": "rbt-sample-northwind-duckdb-4f2",
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "dateFrom",
+          "label": "From",
+          "type": "date",
+          "required": true,
+          "defaultValue": "{dataToday:minus 7 quarters, startOf quarter}"
+        },
+        {
+          "id": "dateTo",
+          "label": "To",
+          "type": "date",
+          "required": true,
+          "defaultValue": "{dataToday}"
+        },
+        {
+          "id": "category",
+          "label": "Category",
+          "type": "string",
+          "control": "select",
+          "choices": "SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\""
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd16-text-title",
@@ -45,7 +66,6 @@
             "summarize": [],
             "groupBy": [],
             "sort": [],
-            "limit": 500,
             "cubeSelection": {
               "dimensions": [],
               "measures": [
@@ -58,28 +78,55 @@
               "limit": null,
               "paramBindings": [
                 {
-                  "param": "dateFrom",
-                  "paramTo": "dateTo",
                   "member": "OrderedAt",
-                  "operator": "between"
+                  "param": "dateFrom",
+                  "operator": "between",
+                  "paramTo": "dateTo"
                 },
                 {
-                  "param": "category",
                   "member": "Category",
+                  "param": "category",
                   "operator": "equals"
                 }
               ]
             }
           },
-          "generatedSql": "SELECT\n  1.0 * ((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4)))) / NULLIF((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))), 0) AS \"MarginPct\"\nFROM dash_demo.order_lines\nLEFT JOIN dash_demo.orders ON dash_demo.order_lines.order_id = dash_demo.orders.order_id\nLEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id\nWHERE dash_demo.orders.order_ts >= ${dateFrom}\n  AND dash_demo.orders.order_ts < ${dateTo__next_day}\n  AND dash_demo.products.category = ${category}"
+          "generatedSql": "SELECT\n  1.0 * ((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4)))) / NULLIF((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))), 0) AS \"MarginPct\"\nFROM dash_demo.order_lines\nLEFT JOIN dash_demo.orders ON dash_demo.order_lines.order_id = dash_demo.orders.order_id\nLEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id\nWHERE dash_demo.orders.order_ts >= ${dateFrom}\n  AND dash_demo.orders.order_ts < ${dateTo__next_day}\n  AND dash_demo.products.category = ${category}",
+          "tables": [
+            "dash_demo.order_lines",
+            "dash_demo.orders",
+            "dash_demo.products"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
+          "columnSettings": {
+            "MarginPct": {
+              "columnTitle": "Margin %",
+              "format": "percent"
+            }
+          },
           "field": "MarginPct",
-          "widgetTitle": "Gross margin %",
-          "format": "percent"
+          "_auto_field": true,
+          "format": "percent",
+          "_auto_format": true,
+          "widgetTitle": "Gross margin %"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "MarginPct",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "MarginPct"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd16-kpi-gross-profit",
@@ -100,7 +147,6 @@
             "summarize": [],
             "groupBy": [],
             "sort": [],
-            "limit": 500,
             "cubeSelection": {
               "dimensions": [],
               "measures": [
@@ -113,30 +159,60 @@
               "limit": null,
               "paramBindings": [
                 {
-                  "param": "dateFrom",
-                  "paramTo": "dateTo",
                   "member": "OrderedAt",
-                  "operator": "between"
+                  "param": "dateFrom",
+                  "operator": "between",
+                  "paramTo": "dateTo"
                 },
                 {
-                  "param": "category",
                   "member": "Category",
+                  "param": "category",
                   "operator": "equals"
                 }
               ]
             }
           },
-          "generatedSql": "SELECT\n  (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4))) AS \"GrossProfit\"\nFROM dash_demo.order_lines\nLEFT JOIN dash_demo.orders ON dash_demo.order_lines.order_id = dash_demo.orders.order_id\nLEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id\nWHERE dash_demo.orders.order_ts >= ${dateFrom}\n  AND dash_demo.orders.order_ts < ${dateTo__next_day}\n  AND dash_demo.products.category = ${category}"
+          "generatedSql": "SELECT\n  (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4))) AS \"GrossProfit\"\nFROM dash_demo.order_lines\nLEFT JOIN dash_demo.orders ON dash_demo.order_lines.order_id = dash_demo.orders.order_id\nLEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id\nWHERE dash_demo.orders.order_ts >= ${dateFrom}\n  AND dash_demo.orders.order_ts < ${dateTo__next_day}\n  AND dash_demo.products.category = ${category}",
+          "tables": [
+            "dash_demo.order_lines",
+            "dash_demo.orders",
+            "dash_demo.products"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
+          "columnSettings": {
+            "GrossProfit": {
+              "columnTitle": "Gross Profit",
+              "format": "currency",
+              "currency": "EUR"
+            }
+          },
           "field": "GrossProfit",
-          "widgetTitle": "Gross profit",
+          "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "currency": "EUR",
-          "decimals": 0
+          "_auto_currency": true,
+          "decimals": 0,
+          "_auto_decimals": true,
+          "widgetTitle": "Gross profit"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "GrossProfit",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "GrossProfit"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd16-kpi-discounts-given",
@@ -149,17 +225,39 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(sum(l.qty * l.unit_price * l.discount_pct / 100.0), 2) AS discounts_given\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND o.order_ts >= ${dateFrom}\n  AND o.order_ts < ${dateTo__next_day}\n  AND p.category = ${category}"
+          "sql": "SELECT round(sum(l.qty * l.unit_price * l.discount_pct / 100.0), 2) AS discounts_given\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND o.order_ts >= ${dateFrom}\n  AND o.order_ts < ${dateTo__next_day}\n  AND p.category = ${category}",
+          "tables": [
+            "dash_demo.order_lines",
+            "dash_demo.orders",
+            "dash_demo.products"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "field": "discounts_given",
-          "widgetTitle": "Discounts given",
+          "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "currency": "EUR",
-          "decimals": 0
+          "_auto_currency": true,
+          "decimals": 0,
+          "_auto_decimals": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "discounts_given",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "discounts_given"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd16-chart-revenue-and-margin-per-month",
@@ -172,31 +270,71 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT strftime(date_trunc('month', o.order_ts), '%Y-%m') AS month,\n       round(sum(l.line_amount), 2) AS revenue,\n       round(100.0 * sum(l.line_amount - l.line_cost) / sum(l.line_amount), 2) AS margin_pct\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND o.order_ts >= ${dateFrom}\n  AND o.order_ts < ${dateTo__next_day}\n  AND p.category = ${category}\nGROUP BY month\nORDER BY month"
+          "sql": "SELECT strftime(date_trunc('month', o.order_ts), '%Y-%m') AS month,\n       round(sum(l.line_amount), 2) AS revenue,\n       round(100.0 * sum(l.line_amount - l.line_cost) / sum(l.line_amount), 2) AS margin_pct\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND o.order_ts >= ${dateFrom}\n  AND o.order_ts < ${dateTo__next_day}\n  AND p.category = ${category}\nGROUP BY month\nORDER BY month",
+          "tables": [
+            "dash_demo.order_lines",
+            "dash_demo.orders",
+            "dash_demo.products"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Revenue and margin % per month",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
+          "_auto_chartRight": true,
           "dslConfig": {
             "type": "combo",
-            "currency": "EUR",
             "data": {
-              "labelField": "month",
               "datasets": [
                 {
-                  "field": "revenue",
-                  "label": "Revenue"
+                  "field": "revenue"
                 },
                 {
                   "field": "margin_pct",
-                  "label": "Margin %",
                   "yAxisID": "y1"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "month"
+            },
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "Revenue and margin % per month",
+          "_auto_widgetTitle": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "month",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "revenue",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "margin_pct",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "month",
+              "kind": "temporal",
+              "bucket": "month"
+            }
+          ],
+          "measures": [
+            {
+              "name": "revenue"
+            },
+            {
+              "name": "margin_pct"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd16-chart-waterfall-list-price-to-gross-profit",
@@ -209,27 +347,63 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH scope AS (\n  SELECT l.qty * l.unit_price AS list_amount,\n         l.qty * l.unit_price * l.discount_pct / 100.0 AS discount_amount,\n         l.line_amount AS revenue,\n         l.line_cost AS cost\n  FROM dash_demo.order_lines l\n  JOIN dash_demo.orders o ON o.order_id = l.order_id\n  JOIN dash_demo.products p ON p.product_id = l.product_id\n  WHERE o.status <> 'cancelled'\n    AND o.order_ts >= ${dateFrom}\n    AND o.order_ts < ${dateTo__next_day}\n    AND p.category = ${category}\n)\nSELECT 1 AS ord, 'Revenue at list price' AS step, round(sum(list_amount), 2) AS amount FROM scope\nUNION ALL SELECT 2, 'Discounts', -round(sum(discount_amount), 2) FROM scope\nUNION ALL SELECT 3, 'Cost of goods sold', -round(sum(cost), 2) FROM scope\nORDER BY ord"
+          "sql": "WITH scope AS (\n  SELECT l.qty * l.unit_price AS list_amount,\n         l.qty * l.unit_price * l.discount_pct / 100.0 AS discount_amount,\n         l.line_amount AS revenue,\n         l.line_cost AS cost\n  FROM dash_demo.order_lines l\n  JOIN dash_demo.orders o ON o.order_id = l.order_id\n  JOIN dash_demo.products p ON p.product_id = l.product_id\n  WHERE o.status <> 'cancelled'\n    AND o.order_ts >= ${dateFrom}\n    AND o.order_ts < ${dateTo__next_day}\n    AND p.category = ${category}\n)\nSELECT 1 AS ord, 'Revenue at list price' AS step, round(sum(list_amount), 2) AS amount FROM scope\nUNION ALL SELECT 2, 'Discounts', -round(sum(discount_amount), 2) FROM scope\nUNION ALL SELECT 3, 'Cost of goods sold', -round(sum(cost), 2) FROM scope\nORDER BY ord",
+          "tables": [
+            "dash_demo.order_lines",
+            "dash_demo.orders",
+            "dash_demo.products"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "From list price to gross profit: discounts and cost of goods",
+          "_auto_chartX": true,
           "dslConfig": {
             "type": "waterfall",
-            "currency": "EUR",
-            "total": "Gross profit",
             "data": {
-              "labelField": "step",
               "datasets": [
                 {
-                  "field": "amount",
-                  "label": "From list price to gross profit"
+                  "field": "amount"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "step"
+            },
+            "currency": "EUR"
+          },
+          "widgetTitle": "From list price to gross profit: discounts and cost of goods",
+          "_auto_dslCurrency": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "ord",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "step",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "amount",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "step",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "ord"
+            },
+            {
+              "name": "amount"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd16-pivot-margin-by-category-quarter",
@@ -250,11 +424,10 @@
             "summarize": [],
             "groupBy": [],
             "sort": [],
-            "limit": 500,
             "cubeSelection": {
               "dimensions": [
                 "Category",
-                "OrderedAt"
+                "OrderedAt.quarter"
               ],
               "measures": [
                 "MarginPct"
@@ -268,23 +441,27 @@
               "limit": null,
               "paramBindings": [
                 {
-                  "param": "dateFrom",
-                  "paramTo": "dateTo",
                   "member": "OrderedAt",
-                  "operator": "between"
+                  "param": "dateFrom",
+                  "operator": "between",
+                  "paramTo": "dateTo"
                 },
                 {
-                  "param": "category",
                   "member": "Category",
+                  "param": "category",
                   "operator": "equals"
                 }
               ]
             }
           },
-          "generatedSql": "SELECT\n  dash_demo.products.category AS \"Category\",\n  CAST(DATE_TRUNC('quarter', dash_demo.orders.order_ts) AS DATE) AS \"OrderedAt\",\n  1.0 * ((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4)))) / NULLIF((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))), 0) AS \"MarginPct\"\nFROM dash_demo.order_lines\nLEFT JOIN dash_demo.orders ON dash_demo.order_lines.order_id = dash_demo.orders.order_id\nLEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id\nWHERE dash_demo.orders.order_ts >= ${dateFrom}\n  AND dash_demo.orders.order_ts < ${dateTo__next_day}\n  AND dash_demo.products.category = ${category}\nGROUP BY\n  dash_demo.products.category,\n  CAST(DATE_TRUNC('quarter', dash_demo.orders.order_ts) AS DATE)\nORDER BY\n  \"OrderedAt\" ASC,\n  \"Category\" ASC"
+          "generatedSql": "SELECT\n  dash_demo.products.category AS \"Category\",\n  CAST(DATE_TRUNC('quarter', dash_demo.orders.order_ts) AS DATE) AS \"OrderedAt\",\n  1.0 * ((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4)))) / NULLIF((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))), 0) AS \"MarginPct\"\nFROM dash_demo.order_lines\nLEFT JOIN dash_demo.orders ON dash_demo.order_lines.order_id = dash_demo.orders.order_id\nLEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id\nWHERE dash_demo.orders.order_ts >= ${dateFrom}\n  AND dash_demo.orders.order_ts < ${dateTo__next_day}\n  AND dash_demo.products.category = ${category}\nGROUP BY\n  dash_demo.products.category,\n  CAST(DATE_TRUNC('quarter', dash_demo.orders.order_ts) AS DATE)\nORDER BY\n  \"OrderedAt\" ASC,\n  \"Category\" ASC",
+          "tables": [
+            "dash_demo.order_lines",
+            "dash_demo.orders",
+            "dash_demo.products"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Margin by category and quarter",
           "columnSettings": {
             "OrderedAt": {
               "columnTitle": "Ordered"
@@ -294,6 +471,8 @@
               "format": "percent"
             }
           },
+          "_auto_pivotRowOrder": true,
+          "_auto_pivotColOrder": true,
           "dslConfig": {
             "rows": [
               "Category"
@@ -305,51 +484,47 @@
               "MarginPct"
             ],
             "type": "heatmap",
-            "rowOrder": "key_a_to_z",
+            "rowOrder": "value_z_to_a",
             "colOrder": "key_a_to_z"
+          },
+          "widgetTitle": "Margin by category and quarter"
+        },
+        "columns": [
+          {
+            "columnName": "Category",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "OrderedAt",
+            "typeName": "TIMESTAMP",
+            "isNullable": true
+          },
+          {
+            "columnName": "MarginPct",
+            "typeName": "DOUBLE",
+            "isNullable": true
           }
-        },
-        "columns": null,
-        "shape": null
-      }
-    ],
-    "queryResults": {},
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "dateFrom",
-          "type": "date",
-          "label": "From",
-          "defaultValue": "{dataToday:minus 7 quarter, startOf quarter}",
-          "required": true,
-          "control": "date"
-        },
-        {
-          "id": "dateTo",
-          "type": "date",
-          "label": "To",
-          "defaultValue": "{dataToday}",
-          "required": true,
-          "control": "date"
-        },
-        {
-          "id": "category",
-          "type": "string",
-          "label": "Category",
-          "defaultValue": "",
-          "required": false,
-          "control": "select",
-          "choices": "SELECT '' AS value, '-- All categories --' AS label UNION ALL SELECT DISTINCT p.category AS value, p.category AS label FROM dash_demo.products p ORDER BY label"
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "Category",
+              "kind": "category-low"
+            },
+            {
+              "name": "OrderedAt",
+              "kind": "temporal",
+              "bucket": "quarter"
+            }
+          ],
+          "measures": [
+            {
+              "name": "MarginPct"
+            }
+          ]
         }
-      ]
-    },
-    "filterValues": {},
-    "filterVersion": 0,
-    "selectedWidgetId": null,
-    "editMode": false,
-    "exportedReportCode": "g-dd-profit-margin",
-    "exploreSelections": [],
-    "exploreFieldStates": {},
-    "exploreVersion": 0
+      }
+    ]
   }
 }

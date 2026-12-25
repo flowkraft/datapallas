@@ -5,6 +5,31 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-support-quality-low-code",
   "state": {
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "team",
+          "label": "Team",
+          "type": "string",
+          "control": "radio",
+          "choices": "SELECT DISTINCT \"team\" FROM \"dash_demo\".\"support_agents\" WHERE \"team\" IS NOT NULL ORDER BY \"team\""
+        },
+        {
+          "id": "dateFrom",
+          "label": "From",
+          "type": "date",
+          "required": true,
+          "defaultValue": "{dataToday:minus 11 months, startOf month}"
+        },
+        {
+          "id": "dateTo",
+          "label": "To",
+          "type": "date",
+          "required": true,
+          "defaultValue": "{dataToday}"
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd22-text-title",
@@ -41,7 +66,6 @@
             "summarize": [],
             "groupBy": [],
             "sort": [],
-            "limit": 500,
             "cubeSelection": {
               "dimensions": [
                 "OpenedAt.month"
@@ -54,58 +78,51 @@
               "granularities": {
                 "OpenedAt": "month"
               },
-              "order": [
-                {
-                  "member": "OpenedAt",
-                  "dir": "asc"
-                }
-              ],
+              "order": [],
               "limit": null,
               "paramBindings": [
                 {
-                  "param": "team",
                   "member": "Team",
+                  "param": "team",
                   "operator": "equals"
                 },
                 {
-                  "param": "dateFrom",
-                  "paramTo": "dateTo",
                   "member": "OpenedAt",
-                  "operator": "between"
+                  "param": "dateFrom",
+                  "operator": "between",
+                  "paramTo": "dateTo"
                 }
               ]
             }
           },
-          "generatedSql": "SELECT\n  CAST(DATE_TRUNC('month', dash_demo.support_tickets.opened_ts) AS DATE) AS \"OpenedAt\",\n  CAST(AVG(CAST(dash_demo.support_tickets.csat_score AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"AvgCsat\"\nFROM dash_demo.support_tickets\nLEFT JOIN dash_demo.support_agents ON dash_demo.support_tickets.agent_id = dash_demo.support_agents.agent_id\nWHERE dash_demo.support_agents.team = ${team}\n  AND dash_demo.support_tickets.opened_ts >= ${dateFrom}\n  AND dash_demo.support_tickets.opened_ts < ${dateTo__next_day}\nGROUP BY\n  CAST(DATE_TRUNC('month', dash_demo.support_tickets.opened_ts) AS DATE)\nORDER BY\n  \"OpenedAt\" ASC"
+          "generatedSql": "SELECT\n  CAST(DATE_TRUNC('month', dash_demo.support_tickets.opened_ts) AS DATE) AS \"OpenedAt\",\n  CAST(AVG(CAST(dash_demo.support_tickets.csat_score AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"AvgCsat\"\nFROM dash_demo.support_tickets\nLEFT JOIN dash_demo.support_agents ON dash_demo.support_tickets.agent_id = dash_demo.support_agents.agent_id\nWHERE dash_demo.support_agents.team = ${team}\n  AND dash_demo.support_tickets.opened_ts >= ${dateFrom}\n  AND dash_demo.support_tickets.opened_ts < ${dateTo__next_day}\nGROUP BY\n  CAST(DATE_TRUNC('month', dash_demo.support_tickets.opened_ts) AS DATE)\nORDER BY\n  \"OpenedAt\" ASC",
+          "tables": [
+            "dash_demo.support_tickets",
+            "dash_demo.support_agents"
+          ]
         },
         "displayConfig": {
           "columnSettings": {
+            "OpenedAt": {
+              "columnTitle": "Opened"
+            },
             "AvgCsat": {
+              "columnTitle": "Average CSAT",
               "format": "number"
             }
           },
-          "dslConfig": {
-            "type": "bar",
-            "data": {
-              "labelField": "OpenedAt",
-              "datasets": [
-                {
-                  "field": "AvgCsat",
-                  "label": "AvgCsat"
-                }
-              ]
-            }
-          },
+          "dateField": "OpenedAt",
+          "_auto_dateField": true,
           "field": "AvgCsat",
           "_auto_field": true,
-          "dateField": "OpenedAt",
           "format": "number",
+          "_auto_format": true,
           "widgetTitle": "CSAT per month"
         },
         "columns": [
           {
             "columnName": "OpenedAt",
-            "typeName": "VARCHAR",
+            "typeName": "TIMESTAMP",
             "isNullable": true
           },
           {
@@ -119,15 +136,12 @@
             {
               "name": "OpenedAt",
               "kind": "temporal",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "bucket": "month"
             }
           ],
           "measures": [
             {
-              "name": "AvgCsat",
-              "kind": "measure"
+              "name": "AvgCsat"
             }
           ]
         }
@@ -143,30 +157,19 @@
         },
         "dataSource": {
           "mode": "sql",
-          "visualQuery": {
-            "kind": "table",
-            "table": "kpi_targets",
-            "tableSchema": "dash_demo",
-            "filters": [],
-            "summarize": [],
-            "groupBy": [],
-            "sort": [],
-            "limit": 500
-          },
           "sql": "SELECT round(count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*)::DOUBLE\n             * 100.0 / (SELECT k.target FROM dash_demo.kpi_targets k WHERE k.area = 'Support' AND k.kpi = 'sla_met'), 4) AS pct_of_target\nFROM dash_demo.support_tickets t\nWHERE true\n  AND t.opened_ts >= ${dateFrom}\n  AND t.opened_ts < ${dateTo__next_day}\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})",
-          "executeVersion": 1
+          "tables": [
+            "dash_demo.kpi_targets",
+            "dash_demo.support_tickets",
+            "dash_demo.support_agents"
+          ]
         },
         "displayConfig": {
-          "dslConfig": {
-            "options": {
-              "layout": "fitColumns",
-              "autoColumns": true
-            }
-          },
           "field": "pct_of_target",
           "_auto_field": true,
-          "goal": 1,
           "format": "percent",
+          "goal": 1,
+          "_auto_goal": true,
           "widgetTitle": "Team SLA vs target"
         },
         "columns": [
@@ -180,8 +183,7 @@
           "dims": [],
           "measures": [
             {
-              "name": "pct_of_target",
-              "kind": "measure"
+              "name": "pct_of_target"
             }
           ]
         }
@@ -197,26 +199,14 @@
         },
         "dataSource": {
           "mode": "sql",
-          "visualQuery": {
-            "kind": "table",
-            "table": "support_tickets",
-            "tableSchema": "dash_demo",
-            "filters": [],
-            "summarize": [],
-            "groupBy": [],
-            "sort": [],
-            "limit": 500
-          },
           "sql": "SELECT round(count(CASE WHEN t.reopened THEN 1 END) / count(*)::DOUBLE, 4) AS reopened_rate\nFROM dash_demo.support_tickets t\nWHERE true\n  AND t.opened_ts >= ${dateFrom}\n  AND t.opened_ts < ${dateTo__next_day}\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})",
-          "executeVersion": 1
+          "tables": [
+            "dash_demo.support_tickets",
+            "dash_demo.support_agents"
+          ]
         },
         "displayConfig": {
-          "dslConfig": {
-            "options": {
-              "layout": "fitColumns",
-              "autoColumns": true
-            }
-          },
+          "_auto_type": true,
           "field": "reopened_rate",
           "_auto_field": true,
           "format": "percent",
@@ -234,8 +224,7 @@
           "dims": [],
           "measures": [
             {
-              "name": "reopened_rate",
-              "kind": "measure"
+              "name": "reopened_rate"
             }
           ]
         }
@@ -251,33 +240,29 @@
         },
         "dataSource": {
           "mode": "sql",
-          "visualQuery": {
-            "kind": "table",
-            "table": "support_tickets",
-            "tableSchema": "dash_demo",
-            "filters": [],
-            "summarize": [],
-            "groupBy": [],
-            "sort": [],
-            "limit": 500
-          },
           "sql": "SELECT t.channel AS channel,\n       round(date_diff('minute', t.opened_ts, t.resolved_ts) / 60.0, 2) AS resolution_hours\nFROM dash_demo.support_tickets t\nWHERE true\n  AND t.opened_ts >= ${dateFrom}\n  AND t.opened_ts < ${dateTo__next_day}\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})\n  AND t.resolved_ts IS NOT NULL\nORDER BY t.channel, resolution_hours",
-          "executeVersion": 1
+          "tables": [
+            "dash_demo.support_tickets",
+            "dash_demo.support_agents"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Resolution hours by channel",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "boxplot",
             "data": {
-              "labelField": "channel",
               "datasets": [
                 {
                   "field": "resolution_hours",
                   "label": "Hours to resolve"
                 }
-              ]
+              ],
+              "labelField": "channel"
             }
-          }
+          },
+          "widgetTitle": "Hours to resolve by channel",
+          "_auto_widgetTitle": true
         },
         "columns": [
           {
@@ -295,16 +280,12 @@
           "dims": [
             {
               "name": "channel",
-              "kind": "category-low",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "kind": "category-low"
             }
           ],
           "measures": [
             {
-              "name": "resolution_hours",
-              "kind": "measure"
+              "name": "resolution_hours"
             }
           ]
         }
@@ -328,7 +309,6 @@
             "summarize": [],
             "groupBy": [],
             "sort": [],
-            "limit": 500,
             "cubeSelection": {
               "dimensions": [
                 "Channel"
@@ -339,62 +319,82 @@
               "segments": [],
               "filters": [],
               "granularities": {},
-              "order": [
-                {
-                  "member": "AvgCsat",
-                  "dir": "desc"
-                }
-              ],
+              "order": [],
               "limit": null,
               "paramBindings": [
                 {
-                  "param": "team",
                   "member": "Team",
+                  "param": "team",
                   "operator": "equals"
                 },
                 {
-                  "param": "dateFrom",
-                  "paramTo": "dateTo",
                   "member": "OpenedAt",
-                  "operator": "between"
+                  "param": "dateFrom",
+                  "operator": "between",
+                  "paramTo": "dateTo"
                 }
               ]
             }
           },
-          "generatedSql": "SELECT\n  dash_demo.support_tickets.channel AS \"Channel\",\n  CAST(AVG(CAST(dash_demo.support_tickets.csat_score AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"AvgCsat\"\nFROM dash_demo.support_tickets\nLEFT JOIN dash_demo.support_agents ON dash_demo.support_tickets.agent_id = dash_demo.support_agents.agent_id\nWHERE dash_demo.support_agents.team = ${team}\n  AND dash_demo.support_tickets.opened_ts >= ${dateFrom}\n  AND dash_demo.support_tickets.opened_ts < ${dateTo__next_day}\nGROUP BY\n  dash_demo.support_tickets.channel\nORDER BY\n  \"AvgCsat\" DESC"
+          "generatedSql": "SELECT\n  dash_demo.support_tickets.channel AS \"Channel\",\n  CAST(AVG(CAST(dash_demo.support_tickets.csat_score AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"AvgCsat\"\nFROM dash_demo.support_tickets\nLEFT JOIN dash_demo.support_agents ON dash_demo.support_tickets.agent_id = dash_demo.support_agents.agent_id\nWHERE dash_demo.support_agents.team = ${team}\n  AND dash_demo.support_tickets.opened_ts >= ${dateFrom}\n  AND dash_demo.support_tickets.opened_ts < ${dateTo__next_day}\nGROUP BY\n  dash_demo.support_tickets.channel\nORDER BY\n  \"AvgCsat\" DESC",
+          "tables": [
+            "dash_demo.support_tickets",
+            "dash_demo.support_agents"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "CSAT by channel",
           "columnSettings": {
             "AvgCsat": {
+              "columnTitle": "Average CSAT",
               "format": "number"
             }
           },
+          "_auto_chartType": true,
+          "_auto_chartX": true,
+          "_auto_chartY": true,
+          "_auto_chartSort": true,
           "dslConfig": {
             "type": "bar",
-            "options": {
-              "scales": {
-                "y": {
-                  "suggestedMin": 3,
-                  "suggestedMax": 5
-                }
-              }
-            },
             "data": {
-              "labelField": "Channel",
               "datasets": [
                 {
                   "field": "AvgCsat",
                   "label": "CSAT"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "Channel"
+            },
+            "sort": "largest",
+            "format": "number"
+          },
+          "_auto_dslFormat": true,
+          "widgetTitle": "CSAT by channel",
+          "_auto_widgetTitle": true
         },
-        "columns": [],
+        "columns": [
+          {
+            "columnName": "Channel",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "AvgCsat",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
         "shape": {
-          "dims": [],
-          "measures": []
+          "dims": [
+            {
+              "name": "Channel",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "AvgCsat"
+            }
+          ]
         }
       },
       {
@@ -408,50 +408,31 @@
         },
         "dataSource": {
           "mode": "sql",
-          "visualQuery": {
-            "kind": "table",
-            "table": "support_tickets",
-            "tableSchema": "dash_demo",
-            "filters": [],
-            "summarize": [],
-            "groupBy": [],
-            "sort": [],
-            "limit": 500
-          },
           "sql": "SELECT sa.name AS agent,\n       sa.team AS team,\n       count(*) AS tickets,\n       round(avg(date_diff('minute', t.opened_ts, t.resolved_ts) / 60.0), 2) AS avg_resolution_hours,\n       round(avg(t.csat_score), 2) AS avg_csat,\n       round(100.0 * count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*), 2) AS sla_met_pct\nFROM dash_demo.support_tickets t\nJOIN dash_demo.support_agents sa ON sa.agent_id = t.agent_id\nWHERE true\n  AND t.opened_ts >= ${dateFrom}\n  AND t.opened_ts < ${dateTo__next_day}\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})\nGROUP BY sa.name, sa.team\nORDER BY tickets DESC, agent",
-          "executeVersion": 1
+          "tables": [
+            "dash_demo.support_tickets",
+            "dash_demo.support_agents"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Agent leaderboard",
           "dslConfig": {
             "options": {
               "layout": "fitColumns",
               "autoColumns": true,
               "pagination": true,
               "paginationSize": 10,
-              "theme": "bulma"
+              "paginationCounter": "rows"
             }
           },
           "columnSettings": {
-            "agent": {
-              "columnTitle": "Agent"
-            },
-            "team": {
-              "columnTitle": "Team"
-            },
-            "tickets": {
-              "columnTitle": "Tickets"
-            },
             "avg_resolution_hours": {
               "columnTitle": "Average resolution, hours"
             },
             "avg_csat": {
               "columnTitle": "CSAT"
-            },
-            "sla_met_pct": {
-              "columnTitle": "SLA met %"
             }
-          }
+          },
+          "widgetTitle": "Agent leaderboard"
         },
         "columns": [
           {
@@ -489,69 +470,29 @@
           "dims": [
             {
               "name": "agent",
-              "kind": "category-low",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "kind": "category-low"
             },
             {
               "name": "team",
-              "kind": "category-low",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "kind": "category-low"
             }
           ],
           "measures": [
             {
-              "name": "tickets",
-              "kind": "measure"
+              "name": "tickets"
             },
             {
-              "name": "avg_resolution_hours",
-              "kind": "measure"
+              "name": "avg_resolution_hours"
             },
             {
-              "name": "avg_csat",
-              "kind": "measure"
+              "name": "avg_csat"
             },
             {
-              "name": "sla_met_pct",
-              "kind": "measure"
+              "name": "sla_met_pct"
             }
           ]
         }
       }
-    ],
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "team",
-          "type": "string",
-          "label": "Team",
-          "description": "",
-          "control": "radio",
-          "choices": "SELECT '' AS value, '-- All teams --' AS label UNION ALL SELECT DISTINCT sa.team AS value, sa.team AS label FROM dash_demo.support_agents sa ORDER BY label"
-        },
-        {
-          "id": "dateFrom",
-          "type": "date",
-          "label": "From",
-          "description": "",
-          "defaultValue": "{dataToday:minus 11 months, startOf month}",
-          "required": true,
-          "control": "date"
-        },
-        {
-          "id": "dateTo",
-          "type": "date",
-          "label": "To",
-          "description": "",
-          "defaultValue": "{dataToday}",
-          "required": true,
-          "control": "date"
-        }
-      ]
-    }
+    ]
   }
 }

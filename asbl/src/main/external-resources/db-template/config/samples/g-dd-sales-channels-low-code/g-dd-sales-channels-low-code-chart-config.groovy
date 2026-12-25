@@ -1,21 +1,19 @@
 chart('chart_dd04-chart-revenue-mix-by-channel') {
   type 'pie'
-  currency 'EUR'
   data {
-    labelField 'channel'
     datasets {
       dataset {
         field 'total_amount_sum'
-        label 'Revenue'
       }
     }
+    labelField 'channel'
   }
+  currency 'EUR'
 }
 
 
 chart('chart_dd04-chart-average-order-value-per-channel') {
   type 'bar'
-  currency 'EUR'
   data {
     datasets {
       dataset {
@@ -25,19 +23,21 @@ chart('chart_dd04-chart-average-order-value-per-channel') {
     }
     labelField 'channel'
   }
+  currency 'EUR'
 }
 
 
 chart('chart_dd04-chart-channel-share-per-month') {
   type 'area'
   data {
-    labelField 'month'
     datasets {
       dataset {
-        field 'share_pct'
-        label 'Share of orders %'
+        field 'count'
       }
     }
+    labelField 'order_ts'
     seriesField 'channel'
   }
+  sort 'name'
+  stacked 'percent'
 }

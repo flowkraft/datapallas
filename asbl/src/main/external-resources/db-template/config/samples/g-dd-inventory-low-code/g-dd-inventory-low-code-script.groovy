@@ -81,8 +81,8 @@ LIMIT 10
 ''')
 }
 
-// ─── Widget: tabulator_stock_levels_sku (type=tabulator, dataSource=sql) ───
-component('tabulator_stock_levels_sku') {
+// ─── Widget: tabulator_dd19-table-stock-by-sku (type=tabulator, dataSource=sql) ───
+component('tabulator_dd19-table-stock-by-sku') {
     ctx.reportData = query('''
 SELECT pr.sku AS sku,
        pr.name AS product,

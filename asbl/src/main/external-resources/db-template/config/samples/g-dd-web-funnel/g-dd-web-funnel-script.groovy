@@ -17,30 +17,24 @@ WHERE true
 ''')
 }
 
-// ─── Widget: gauge_conversion_rate_rate (type=gauge, dataSource=sql) ───
-component('gauge_conversion_rate_rate') {
+// ─── Widget: gauge_conversion_avg_rate (type=gauge, dataSource=visual) ───
+component('gauge_conversion_avg_rate') {
     ctx.reportData = query('''
-SELECT round(count(CASE WHEN s.purchased THEN 1 END) * 1.0 / count(*), 4) AS conversion_rate
-FROM dash_demo.web_sessions s
-WHERE true
-  AND s.started_ts >= :dateFrom
-  AND s.started_ts < :dateTo__next_day
-  AND s.device IN (:device)
+SELECT CAST(AVG(CAST((CASE WHEN ("purchased" = TRUE) THEN 1 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "conversion_avg"
+FROM "dash_demo"."web_sessions"
+WHERE "started_ts" >= :dateFrom AND "started_ts" < :dateTo__next_day
+  AND "device" IN (:device)
 ''')
 }
 
 // ─── Widget: trend_started_ts_week (type=trend, dataSource=visual) ───
 component('trend_started_ts_week') {
     ctx.reportData = query('''
-SELECT *
-FROM (
-  SELECT strftime("started_ts", '%G-W%V') AS "started_ts", COUNT("session_id") AS "session_id_count"
-  FROM "dash_demo"."web_sessions"
-  WHERE "started_ts" >= :dateFrom AND "started_ts" < :dateTo__next_day
-    AND "device" IN (:device)
-  GROUP BY strftime("started_ts", '%G-W%V')
-) grouped_rows
-ORDER BY CASE WHEN "started_ts" IS NULL THEN 1 ELSE 0 END, "started_ts" ASC
+SELECT strftime("started_ts", '%G-W%V') AS "started_ts", COUNT(*) AS "count"
+FROM "dash_demo"."web_sessions"
+WHERE "started_ts" >= :dateFrom AND "started_ts" < :dateTo__next_day
+  AND "device" IN (:device)
+GROUP BY strftime("started_ts", '%G-W%V')
 LIMIT 10000
 ''')
 }
@@ -77,65 +71,62 @@ ORDER BY ord
 // ─── Widget: chart_dd12-chart-sessions-per-week-by-device (type=chart, dataSource=visual) ───
 component('chart_dd12-chart-sessions-per-week-by-device') {
     ctx.reportData = query('''
-SELECT *
-FROM (
-  SELECT strftime("started_ts", '%G-W%V') AS "started_ts", "device", COUNT("session_id") AS "session_id_count"
-  FROM "dash_demo"."web_sessions"
-  WHERE "started_ts" >= :dateFrom AND "started_ts" < :dateTo__next_day
-    AND "device" IN (:device)
-  GROUP BY strftime("started_ts", '%G-W%V'), "device"
-) grouped_rows
-ORDER BY CASE WHEN "started_ts" IS NULL THEN 1 ELSE 0 END, "started_ts" ASC
+SELECT strftime("started_ts", '%G-W%V') AS "started_ts", "device", COUNT(*) AS "count"
+FROM "dash_demo"."web_sessions"
+WHERE "started_ts" >= :dateFrom AND "started_ts" < :dateTo__next_day
+  AND "device" IN (:device)
+GROUP BY strftime("started_ts", '%G-W%V'), "device"
 LIMIT 10000
 ''')
 }
 
-// ─── Widget: chart_dd12-chart-mobile-checkout-per-month (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd12-chart-mobile-checkout-per-month (type=chart, dataSource=visual) ───
 component('chart_dd12-chart-mobile-checkout-per-month') {
     ctx.reportData = query('''
-SELECT strftime(date_trunc('month', s.started_ts), '%Y-%m') AS month,
-       round(100.0 * count(CASE WHEN s.purchased THEN 1 END)
-             / nullif(count(CASE WHEN s.reached_checkout THEN 1 END), 0), 2) AS checkout_to_purchase_pct,
-       count(CASE WHEN s.reached_checkout THEN 1 END) AS reached_checkout
-FROM dash_demo.web_sessions s
-WHERE true
-  AND s.started_ts >= :dateFrom
-  AND s.started_ts < :dateTo__next_day
-  AND s.device IN (:device)
-GROUP BY 1
-ORDER BY 1
+SELECT strftime("started_ts", '%Y-%m') AS "started_ts", CAST(AVG(CAST((CASE WHEN ("purchased" = TRUE) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "to_purchase_avg"
+FROM "dash_demo"."web_sessions"
+WHERE "started_ts" >= :dateFrom AND "started_ts" < :dateTo__next_day
+  AND "device" IN (:device)
+  AND "reached_checkout" = TRUE
+GROUP BY strftime("started_ts", '%Y-%m')
+LIMIT 10000
 ''')
 }
 
-// ─── Widget: pivot_dd12-pivot-sessions-weekday-hour (type=pivot, dataSource=sql) ───
+// ─── Widget: pivot_dd12-pivot-sessions-weekday-hour (type=pivot, dataSource=visual) ───
 component('pivot_dd12-pivot-sessions-weekday-hour') {
     ctx.reportData = query('''
-SELECT CAST(isodow(s.started_ts) AS VARCHAR) || ' ' || strftime(s.started_ts, '%a') AS weekday,
-       lpad(CAST(hour(s.started_ts) AS VARCHAR), 2, '0') AS hour_of_day,
-       count(*) AS sessions
-FROM dash_demo.web_sessions s
-WHERE true
-  AND s.started_ts >= :dateFrom
-  AND s.started_ts < :dateTo__next_day
-  AND s.device IN (:device)
-GROUP BY 1, 2
-ORDER BY 1, 2
+SELECT CAST(dayofweek("started_ts") AS INTEGER) AS "started_ts", CAST(hour("started_ts") AS INTEGER) AS "started_hour", COUNT(*) AS "count"
+FROM "dash_demo"."web_sessions"
+WHERE "started_ts" >= :dateFrom AND "started_ts" < :dateTo__next_day
+  AND "device" IN (:device)
+GROUP BY CAST(dayofweek("started_ts") AS INTEGER), CAST(hour("started_ts") AS INTEGER)
+LIMIT 10000
 ''')
 }
 
-// ─── Widget: chart_dd12-chart-conversion-by-traffic-source (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd12-chart-conversion-by-traffic-source (type=chart, dataSource=visual) ───
 component('chart_dd12-chart-conversion-by-traffic-source') {
     ctx.reportData = query('''
-SELECT s.traffic_source AS traffic_source,
-       round(100.0 * count(CASE WHEN s.purchased THEN 1 END) / count(*), 2) AS conversion_pct,
-       count(CASE WHEN s.purchased THEN 1 END) AS purchasing_sessions
-FROM dash_demo.web_sessions s
-WHERE true
-  AND s.started_ts >= :dateFrom
-  AND s.started_ts < :dateTo__next_day
-  AND s.device IN (:device)
-GROUP BY 1
-ORDER BY conversion_pct DESC
+SELECT "traffic_source", CAST(AVG(CAST((CASE WHEN ("purchased" = TRUE) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "conversion_avg"
+FROM "dash_demo"."web_sessions"
+WHERE "started_ts" >= :dateFrom AND "started_ts" < :dateTo__next_day
+  AND "device" IN (:device)
+GROUP BY "traffic_source"
+ORDER BY CASE WHEN CAST(AVG(CAST((CASE WHEN ("purchased" = TRUE) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST((CASE WHEN ("purchased" = TRUE) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC
+LIMIT 10000
+''')
+}
+
+// ─── Widget: chart_dd12-chart-conversion-by-traffic-source__rows (type=chart, dataSource=sql) ───
+component('chart_dd12-chart-conversion-by-traffic-source__rows') {
+    ctx.reportData = query('''
+SELECT "web_sessions".*, (CASE WHEN ("purchased" = TRUE) THEN 100 ELSE 0 END) AS "conversion"
+FROM "dash_demo"."web_sessions"
+WHERE "started_ts" >= :dateFrom AND "started_ts" < :dateTo__next_day
+  AND "device" IN (:device)
+  AND "traffic_source" = :__drill_traffic_source
+LIMIT 500
 ''')
 }
 

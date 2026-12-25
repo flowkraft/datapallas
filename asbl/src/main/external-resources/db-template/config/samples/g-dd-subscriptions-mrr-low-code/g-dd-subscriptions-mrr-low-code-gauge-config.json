@@ -2,7 +2,7 @@
   "gauge_churn_last_month_month" : {
     "field" : "churn_last_month",
     "format" : "percent",
-    "label" : "Churn last month",
+    "min" : 0,
     "max" : 0.05,
     "bands" : [ {
       "to" : 0.01

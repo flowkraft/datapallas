@@ -1,6 +1,6 @@
 {
   "trend_signup_date_month" : {
-    "field" : "customer_id_count",
+    "field" : "count",
     "format" : "number",
     "label" : "New customers per month",
     "dateField" : "signup_date"

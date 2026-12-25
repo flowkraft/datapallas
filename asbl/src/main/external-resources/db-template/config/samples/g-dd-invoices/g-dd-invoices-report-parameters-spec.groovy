@@ -1,30 +1,26 @@
 reportParameters {
   parameter('status') {
-    type 'string'
     label 'Status'
-    required false
+    type 'string'
     control 'multiselect'
-    choices 'SELECT DISTINCT status AS value, status AS label FROM dash_demo.invoices ORDER BY label'
+    choices 'SELECT DISTINCT "status" FROM "dash_demo"."invoices" WHERE "status" IS NOT NULL ORDER BY "status"'
   }
   parameter('customerId') {
-    type 'integer'
     label 'Customer'
-    required false
+    type 'integer'
     control 'select'
-    choices 'SELECT \'\' AS value, \'-- All customers --\' AS label UNION ALL SELECT CAST(c.customer_id AS VARCHAR) AS value, c.name AS label FROM dash_demo.customers c WHERE EXISTS (SELECT 1 FROM dash_demo.invoices i WHERE i.customer_id = c.customer_id) ORDER BY label'
+    choices 'SELECT c.customer_id, c.name\nFROM dash_demo.customers c\nWHERE EXISTS (SELECT 1 FROM dash_demo.invoices i WHERE i.customer_id = c.customer_id)\nORDER BY c.name'
   }
   parameter('issuedFrom') {
-    type 'date'
     label 'Issued from'
-    defaultValue '{dataToday:startOf year}'
+    type 'date'
     required true
-    control 'date'
+    defaultValue '{dataToday:startOf year}'
   }
   parameter('issuedTo') {
-    type 'date'
     label 'Issued to'
-    defaultValue '{dataToday}'
+    type 'date'
     required true
-    control 'date'
+    defaultValue '{dataToday}'
   }
 }

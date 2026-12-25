@@ -5,10 +5,32 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-fulfillment",
   "state": {
-    "id": "g-dd-fulfillment",
-    "name": "Fulfillment & Delivery",
-    "description": "On-time delivery over a chosen window with the weekly trend, the average days to deliver and the late orders behind it; the late rate and the spread of delivery days per carrier; the late rate per country, blank where there are too few deliveries to rate; and the late orders themselves, worst first.",
-    "connectionId": "rbt-sample-northwind-duckdb-4f2",
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "dateFrom",
+          "label": "From",
+          "type": "date",
+          "required": true,
+          "defaultValue": "{dataToday:minus 90 days}"
+        },
+        {
+          "id": "dateTo",
+          "label": "To",
+          "type": "date",
+          "required": true,
+          "defaultValue": "{dataToday}"
+        },
+        {
+          "id": "carrier",
+          "label": "Carrier",
+          "type": "string",
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT \"carrier\" FROM \"dash_demo\".\"orders\" WHERE \"carrier\" IS NOT NULL ORDER BY \"carrier\"",
+          "defaultValue": []
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd20-text-title",
@@ -36,27 +58,78 @@
           "h": 3
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT round(count(CASE WHEN o.delivered_ts::DATE <= o.promised_date THEN 1 END)\n             / count(*)::DOUBLE, 4) AS on_time_rate\nFROM dash_demo.orders o\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "delivered_ts",
+                "operator": "between",
+                "value": "${dateFrom}",
+                "valueTo": "${dateTo}"
+              },
+              {
+                "column": "carrier",
+                "operator": "in",
+                "value": "${carrier}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "AVG",
+                "field": "on_time"
+              }
+            ],
+            "groupBy": [],
+            "sort": [],
+            "computed": [
+              {
+                "name": "on_time",
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "IF(DAYS(promised_date, delivered_ts) <= 0, 1, 0)"
+              }
+            ]
+          },
+          "generatedSql": "SELECT CAST(AVG(CAST((CASE WHEN (date_diff('day', CAST(\"promised_date\" AS DATE), CAST(\"delivered_ts\" AS DATE)) <= 0) THEN 1 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"on_time_avg\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"delivered_ts\" >= ${dateFrom} AND \"delivered_ts\" < ${dateTo__next_day}\n  AND \"carrier\" IN (${carrier})",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "field": "on_time_rate",
+          "field": "on_time_avg",
+          "_auto_field": true,
+          "format": "percent",
           "min": 0.8,
           "max": 1,
-          "widgetTitle": "On-time delivery",
-          "format": "percent",
+          "_auto_max": true,
           "bands": [
             {
               "to": 0.9
             },
-            {
-              "to": 0.95
-            },
+            {},
             {}
-          ]
+          ],
+          "widgetTitle": "On-time delivery"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "on_time_avg",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "on_time_avg"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd20-kpi-average-days-to-deliver",
@@ -68,16 +141,69 @@
           "h": 3
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT round(avg(date_diff('day', o.order_ts::DATE, o.delivered_ts::DATE)), 2) AS average_days_to_deliver\nFROM dash_demo.orders o\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "delivered_ts",
+                "operator": "between",
+                "value": "${dateFrom}",
+                "valueTo": "${dateTo}"
+              },
+              {
+                "column": "carrier",
+                "operator": "in",
+                "value": "${carrier}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "AVG",
+                "field": "days_to_deliver"
+              }
+            ],
+            "groupBy": [],
+            "sort": [],
+            "computed": [
+              {
+                "name": "days_to_deliver",
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "DAYS(order_ts, delivered_ts)"
+              }
+            ]
+          },
+          "generatedSql": "SELECT CAST(AVG(CAST(date_diff('day', CAST(\"order_ts\" AS DATE), CAST(\"delivered_ts\" AS DATE)) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"days_to_deliver_avg\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"delivered_ts\" >= ${dateFrom} AND \"delivered_ts\" < ${dateTo__next_day}\n  AND \"carrier\" IN (${carrier})",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "field": "average_days_to_deliver",
-          "widgetTitle": "Average days to deliver",
-          "format": "number"
+          "_auto_type": true,
+          "field": "days_to_deliver_avg",
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "days_to_deliver_avg",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "days_to_deliver_avg"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd20-kpi-late-orders",
@@ -89,16 +215,75 @@
           "h": 3
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT count(*) AS late_orders\nFROM dash_demo.orders o\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\n  AND o.delivered_ts::DATE > o.promised_date"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "delivered_ts",
+                "operator": "between",
+                "value": "${dateFrom}",
+                "valueTo": "${dateTo}"
+              },
+              {
+                "column": "carrier",
+                "operator": "in",
+                "value": "${carrier}"
+              },
+              {
+                "column": "days_late",
+                "operator": "greater_than",
+                "value": "0"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "COUNT",
+                "field": "*"
+              }
+            ],
+            "groupBy": [],
+            "sort": [],
+            "computed": [
+              {
+                "name": "days_late",
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "DAYS(promised_date, delivered_ts)"
+              }
+            ]
+          },
+          "generatedSql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"delivered_ts\" >= ${dateFrom} AND \"delivered_ts\" < ${dateTo__next_day}\n  AND \"carrier\" IN (${carrier})\n  AND date_diff('day', CAST(\"promised_date\" AS DATE), CAST(\"delivered_ts\" AS DATE)) > 0",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "field": "late_orders",
-          "widgetTitle": "Late orders",
-          "format": "number"
+          "_auto_type": true,
+          "field": "count",
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
+          "widgetTitle": "Late orders"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "count",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [],
+          "measures": [
+            {
+              "name": "count"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd20-trend-on-time-per-week",
@@ -110,17 +295,93 @@
           "h": 3
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT date_trunc('week', o.delivered_ts)::DATE AS week,\n       round(count(CASE WHEN o.delivered_ts::DATE <= o.promised_date THEN 1 END)\n             / count(*)::DOUBLE, 4) AS on_time_rate\nFROM dash_demo.orders o\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\nGROUP BY week\nORDER BY week"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "delivered_ts",
+                "operator": "between",
+                "value": "${dateFrom}",
+                "valueTo": "${dateTo}"
+              },
+              {
+                "column": "carrier",
+                "operator": "in",
+                "value": "${carrier}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "AVG",
+                "field": "on_time"
+              }
+            ],
+            "groupBy": [
+              "delivered_ts"
+            ],
+            "sort": [],
+            "computed": [
+              {
+                "name": "on_time",
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "IF(DAYS(promised_date, delivered_ts) <= 0, 1, 0)"
+              }
+            ],
+            "groupByBuckets": {
+              "delivered_ts": "week"
+            }
+          },
+          "generatedSql": "SELECT strftime(\"delivered_ts\", '%G-W%V') AS \"delivered_ts\", CAST(AVG(CAST((CASE WHEN (date_diff('day', CAST(\"promised_date\" AS DATE), CAST(\"delivered_ts\" AS DATE)) <= 0) THEN 1 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"on_time_avg\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"delivered_ts\" >= ${dateFrom} AND \"delivered_ts\" < ${dateTo__next_day}\n  AND \"carrier\" IN (${carrier})\nGROUP BY strftime(\"delivered_ts\", '%G-W%V')\nLIMIT 10000",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "dateField": "week",
-          "field": "on_time_rate",
+          "dateField": "delivered_ts",
+          "_auto_dateField": true,
+          "field": "on_time_avg",
+          "_auto_field": true,
           "format": "percent",
           "widgetTitle": "On-time % per week"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "delivered_ts",
+            "dataType": 93,
+            "typeName": "TIMESTAMP",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "on_time_avg",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "delivered_ts",
+              "kind": "temporal",
+              "bucket": "week"
+            }
+          ],
+          "measures": [
+            {
+              "name": "on_time_avg"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd20-chart-late-by-carrier",
@@ -132,26 +393,109 @@
           "h": 4
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT o.carrier AS carrier,\n       round(100.0 * count(CASE WHEN o.delivered_ts::DATE > o.promised_date THEN 1 END) / count(*), 2) AS late_pct\nFROM dash_demo.orders o\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\nGROUP BY o.carrier\nORDER BY late_pct DESC"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "delivered_ts",
+                "operator": "between",
+                "value": "${dateFrom}",
+                "valueTo": "${dateTo}"
+              },
+              {
+                "column": "carrier",
+                "operator": "in",
+                "value": "${carrier}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "AVG",
+                "field": "late"
+              }
+            ],
+            "groupBy": [
+              "carrier"
+            ],
+            "sort": [
+              {
+                "column": "late_avg",
+                "direction": "DESC"
+              }
+            ],
+            "computed": [
+              {
+                "name": "late",
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "IF(DAYS(promised_date, delivered_ts) > 0, 100, 0)"
+              }
+            ]
+          },
+          "generatedSql": "SELECT \"carrier\", CAST(AVG(CAST((CASE WHEN (date_diff('day', CAST(\"promised_date\" AS DATE), CAST(\"delivered_ts\" AS DATE)) > 0) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"late_avg\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"delivered_ts\" >= ${dateFrom} AND \"delivered_ts\" < ${dateTo__next_day}\n  AND \"carrier\" IN (${carrier})\nGROUP BY \"carrier\"\nORDER BY CASE WHEN CAST(AVG(CAST((CASE WHEN (date_diff('day', CAST(\"promised_date\" AS DATE), CAST(\"delivered_ts\" AS DATE)) > 0) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST((CASE WHEN (date_diff('day', CAST(\"promised_date\" AS DATE), CAST(\"delivered_ts\" AS DATE)) > 0) THEN 100 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC\nLIMIT 10000",
+          "rowsSql": "SELECT \"orders\".*, (CASE WHEN (date_diff('day', CAST(\"promised_date\" AS DATE), CAST(\"delivered_ts\" AS DATE)) > 0) THEN 100 ELSE 0 END) AS \"late\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"delivered_ts\" >= ${dateFrom} AND \"delivered_ts\" < ${dateTo__next_day}\n  AND \"carrier\" IN (${carrier})\n  AND \"carrier\" = ${__drill_carrier}\nLIMIT 500",
+          "rowsFields": [
+            "carrier"
+          ],
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Late % by carrier",
+          "_auto_chartType": true,
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "bar",
             "data": {
-              "labelField": "carrier",
               "datasets": [
                 {
-                  "field": "late_pct",
+                  "field": "late_avg",
                   "label": "Late %"
                 }
-              ]
+              ],
+              "labelField": "carrier"
             }
-          }
+          },
+          "widgetTitle": "Late % by carrier",
+          "_auto_widgetTitle": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "carrier",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "late_avg",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "carrier",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "late_avg"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd20-chart-boxplot-delivery-days-by-carrier",
@@ -163,26 +507,343 @@
           "h": 4
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT o.carrier AS carrier,\n       date_diff('day', o.order_ts::DATE, o.delivered_ts::DATE) AS delivery_days\nFROM dash_demo.orders o\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\nORDER BY o.carrier, delivery_days"
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "delivered_ts",
+                "operator": "between",
+                "value": "${dateFrom}",
+                "valueTo": "${dateTo}"
+              },
+              {
+                "column": "carrier",
+                "operator": "in",
+                "value": "${carrier}"
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": [],
+            "computed": [
+              {
+                "name": "days_to_deliver",
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "DAYS(order_ts, delivered_ts)"
+              }
+            ],
+            "limit": 10000
+          },
+          "generatedSql": "SELECT \"orders\".*, date_diff('day', CAST(\"order_ts\" AS DATE), CAST(\"delivered_ts\" AS DATE)) AS \"days_to_deliver\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"delivered_ts\" >= ${dateFrom} AND \"delivered_ts\" < ${dateTo__next_day}\n  AND \"carrier\" IN (${carrier})\nLIMIT 10000",
+          "tables": [
+            "dash_demo.orders"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Delivery days by carrier",
+          "_auto_chartSort": true,
           "dslConfig": {
             "type": "boxplot",
             "data": {
-              "labelField": "carrier",
               "datasets": [
                 {
-                  "field": "delivery_days",
-                  "label": "Days to deliver"
+                  "field": "days_to_deliver"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "carrier"
+            },
+            "sort": "largest"
+          },
+          "widgetTitle": "Delivery days by carrier"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "order_id",
+            "dataType": 4,
+            "typeName": "INTEGER",
+            "columnSize": 32,
+            "decimalDigits": 0,
+            "numPrecRadix": 10,
+            "isNullable": false,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "customer_id",
+            "dataType": 4,
+            "typeName": "INTEGER",
+            "columnSize": 32,
+            "decimalDigits": 0,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "order_ts",
+            "dataType": 93,
+            "typeName": "TIMESTAMP",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "channel",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "device",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "status",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "country_code",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "semanticHint": "country"
+          },
+          {
+            "columnName": "city_id",
+            "dataType": 4,
+            "typeName": "INTEGER",
+            "columnSize": 32,
+            "decimalDigits": 0,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "subtotal",
+            "dataType": 3,
+            "typeName": "DECIMAL(12,2)",
+            "columnSize": 12,
+            "decimalDigits": 2,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "discount_amount",
+            "dataType": 3,
+            "typeName": "DECIMAL(12,2)",
+            "columnSize": 12,
+            "decimalDigits": 2,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "shipping_fee",
+            "dataType": 3,
+            "typeName": "DECIMAL(12,2)",
+            "columnSize": 12,
+            "decimalDigits": 2,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "tax_amount",
+            "dataType": 3,
+            "typeName": "DECIMAL(12,2)",
+            "columnSize": 12,
+            "decimalDigits": 2,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "total_amount",
+            "dataType": 3,
+            "typeName": "DECIMAL(12,2)",
+            "columnSize": 12,
+            "decimalDigits": 2,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "warehouse_id",
+            "dataType": 4,
+            "typeName": "INTEGER",
+            "columnSize": 32,
+            "decimalDigits": 0,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "carrier",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "shipped_ts",
+            "dataType": 93,
+            "typeName": "TIMESTAMP",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "promised_date",
+            "dataType": 91,
+            "typeName": "DATE",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "delivered_ts",
+            "dataType": 93,
+            "typeName": "TIMESTAMP",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "days_to_deliver",
+            "typeName": "DECIMAL",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "order_ts",
+              "kind": "temporal"
+            },
+            {
+              "name": "channel",
+              "kind": "category-low"
+            },
+            {
+              "name": "device",
+              "kind": "category-low"
+            },
+            {
+              "name": "status",
+              "kind": "category-low"
+            },
+            {
+              "name": "country_code",
+              "kind": "id"
+            },
+            {
+              "name": "carrier",
+              "kind": "category-low"
+            },
+            {
+              "name": "shipped_ts",
+              "kind": "temporal"
+            },
+            {
+              "name": "promised_date",
+              "kind": "temporal"
+            },
+            {
+              "name": "delivered_ts",
+              "kind": "temporal"
+            }
+          ],
+          "measures": [
+            {
+              "name": "subtotal"
+            },
+            {
+              "name": "discount_amount"
+            },
+            {
+              "name": "shipping_fee"
+            },
+            {
+              "name": "tax_amount"
+            },
+            {
+              "name": "total_amount"
+            },
+            {
+              "name": "days_to_deliver"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd20-map-late-by-country",
@@ -190,46 +851,83 @@
         "gridPosition": {
           "x": 0,
           "y": 8,
-          "w": 6,
+          "w": 5,
           "h": 4
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT g.country AS country,\n       CASE WHEN count(*) >= 60\n            THEN round(100.0 * count(CASE WHEN o.delivered_ts::DATE > o.promised_date THEN 1 END) / count(*), 2)\n       END AS late_pct\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\nGROUP BY g.country\nORDER BY g.country"
+          "sql": "SELECT g.country AS country,\n       CASE WHEN count(*) >= 60\n            THEN round(100.0 * count(CASE WHEN o.delivered_ts::DATE > o.promised_date THEN 1 END) / count(*), 2)\n       END AS late_pct\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\nGROUP BY g.country\nORDER BY g.country",
+          "tables": [
+            "dash_demo.orders",
+            "dash_demo.geo_cities"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Late deliveries by country, %",
+          "_auto_type": true,
           "mapType": "region",
-          "region": "world_countries",
+          "_auto_mapType": true,
           "regionField": "country",
+          "_auto_regionField": true,
+          "region": "world_countries",
+          "_auto_region": true,
           "field": "late_pct",
-          "format": "percent100"
+          "_auto_field": true,
+          "format": "percent100",
+          "_auto_format": true,
+          "widgetTitle": "Late deliveries by country, %"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "country",
+            "typeName": "VARCHAR",
+            "isNullable": true,
+            "semanticHint": "country"
+          },
+          {
+            "columnName": "late_pct",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "country",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "late_pct"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd20-table-late-orders",
         "type": "tabulator",
         "gridPosition": {
-          "x": 6,
+          "x": 5,
           "y": 8,
-          "w": 6,
+          "w": 7,
           "h": 4
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT o.order_id AS order_id,\n       o.carrier AS carrier,\n       g.country AS country,\n       o.promised_date AS promised_date,\n       o.delivered_ts::DATE AS delivered_date,\n       date_diff('day', o.promised_date, o.delivered_ts::DATE) AS days_late\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\n  AND o.delivered_ts::DATE > o.promised_date\nORDER BY days_late DESC, o.delivered_ts DESC"
+          "sql": "SELECT o.order_id AS order_id,\n       o.carrier AS carrier,\n       g.country AS country,\n       o.promised_date AS promised_date,\n       o.delivered_ts::DATE AS delivered_date,\n       date_diff('day', o.promised_date, o.delivered_ts::DATE) AS days_late\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\n  AND o.delivered_ts::DATE > o.promised_date\nORDER BY days_late DESC, o.delivered_ts DESC",
+          "tables": [
+            "dash_demo.orders",
+            "dash_demo.geo_cities"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Late orders",
           "dslConfig": {
             "options": {
               "layout": "fitColumns",
               "autoColumns": true,
               "pagination": true,
               "paginationSize": 10,
-              "theme": "modern"
+              "paginationCounter": "rows"
             }
           },
           "columnSettings": {
@@ -241,53 +939,69 @@
             },
             "delivered_date": {
               "columnTitle": "Delivered"
-            },
-            "days_late": {
-              "columnTitle": "Days late"
             }
+          },
+          "widgetTitle": "Late orders"
+        },
+        "columns": [
+          {
+            "columnName": "order_id",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "carrier",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "country",
+            "typeName": "VARCHAR",
+            "isNullable": true,
+            "semanticHint": "country"
+          },
+          {
+            "columnName": "promised_date",
+            "typeName": "TIMESTAMP",
+            "isNullable": true
+          },
+          {
+            "columnName": "delivered_date",
+            "typeName": "TIMESTAMP",
+            "isNullable": true
+          },
+          {
+            "columnName": "days_late",
+            "typeName": "DOUBLE",
+            "isNullable": true
           }
-        },
-        "columns": null,
-        "shape": null
-      }
-    ],
-    "queryResults": {},
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "dateFrom",
-          "type": "date",
-          "label": "From",
-          "defaultValue": "{dataToday:minus 90 days}",
-          "required": true,
-          "control": "date"
-        },
-        {
-          "id": "dateTo",
-          "type": "date",
-          "label": "To",
-          "defaultValue": "{dataToday}",
-          "required": true,
-          "control": "date"
-        },
-        {
-          "id": "carrier",
-          "type": "string",
-          "label": "Carrier",
-          "defaultValue": [],
-          "required": false,
-          "control": "multiselect",
-          "choices": "SELECT DISTINCT o.carrier AS value, o.carrier AS label FROM dash_demo.orders o WHERE o.carrier IS NOT NULL ORDER BY label"
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "carrier",
+              "kind": "category-low"
+            },
+            {
+              "name": "country",
+              "kind": "category-low"
+            },
+            {
+              "name": "promised_date",
+              "kind": "temporal"
+            },
+            {
+              "name": "delivered_date",
+              "kind": "temporal"
+            }
+          ],
+          "measures": [
+            {
+              "name": "days_late"
+            }
+          ]
         }
-      ]
-    },
-    "filterValues": {},
-    "filterVersion": 0,
-    "selectedWidgetId": null,
-    "editMode": false,
-    "exportedReportCode": "g-dd-fulfillment",
-    "exploreSelections": [],
-    "exploreFieldStates": {},
-    "exploreVersion": 0
+      }
+    ]
   }
 }

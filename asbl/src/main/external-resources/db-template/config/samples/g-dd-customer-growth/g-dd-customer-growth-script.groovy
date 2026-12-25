@@ -5,41 +5,35 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: value_customer_id_count_customers (type=value, dataSource=visual) ───
-component('value_customer_id_count_customers') {
+// ─── Widget: value_count_customers (type=value, dataSource=visual) ───
+component('value_count_customers') {
     ctx.reportData = query('''
-SELECT COUNT("customer_id") AS "customer_id_count"
+SELECT COUNT(*) AS "count"
 FROM "dash_demo"."customers"
 WHERE "segment" = :segment
   AND "acquisition_channel" IN (:acquisitionChannel)
 ''')
 }
 
-// ─── Widget: value_new_customers_days (type=value, dataSource=sql) ───
-component('value_new_customers_days') {
+// ─── Widget: value_count_days (type=value, dataSource=visual) ───
+component('value_count_days') {
     ctx.reportData = query('''
-SELECT count(*) AS new_customers
-FROM dash_demo.customers c
-WHERE true
-  AND c.segment = :segment
-  AND c.acquisition_channel IN (:acquisitionChannel)
-  AND c.signup_date > (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY
-  AND c.signup_date <= (SELECT a.as_of FROM dash_demo.as_of a)
+SELECT COUNT(*) AS "count"
+FROM "dash_demo"."customers"
+WHERE "segment" = :segment
+  AND "acquisition_channel" IN (:acquisitionChannel)
+  AND "signup_date" >= DATE '2026-09-01' AND "signup_date" < DATE '2026-10-01'
 ''')
 }
 
 // ─── Widget: trend_signup_date_month (type=trend, dataSource=visual) ───
 component('trend_signup_date_month') {
     ctx.reportData = query('''
-SELECT *
-FROM (
-  SELECT strftime("signup_date", '%Y-%m') AS "signup_date", COUNT("customer_id") AS "customer_id_count"
-  FROM "dash_demo"."customers"
-  WHERE "segment" = :segment
-    AND "acquisition_channel" IN (:acquisitionChannel)
-  GROUP BY strftime("signup_date", '%Y-%m')
-) grouped_rows
-ORDER BY CASE WHEN "signup_date" IS NULL THEN 1 ELSE 0 END, "signup_date" ASC
+SELECT strftime("signup_date", '%Y-%m') AS "signup_date", COUNT(*) AS "count"
+FROM "dash_demo"."customers"
+WHERE "segment" = :segment
+  AND "acquisition_channel" IN (:acquisitionChannel)
+GROUP BY strftime("signup_date", '%Y-%m')
 LIMIT 10000
 ''')
 }
@@ -59,45 +53,53 @@ FROM (SELECT (SELECT count(*) FROM dash_demo.orders o
 ''')
 }
 
-// ─── Widget: chart_dd09-chart-new-customers-per-month-by-channel (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd09-chart-new-customers-per-month-by-channel (type=chart, dataSource=visual) ───
 component('chart_dd09-chart-new-customers-per-month-by-channel') {
     ctx.reportData = query('''
-SELECT strftime(date_trunc('month', c.signup_date), '%Y-%m') AS month,
-       CASE WHEN c.acquisition_channel IN ('partner', 'email') THEN 'Other'
-            ELSE c.acquisition_channel END AS channel,
-       count(*) AS new_customers
-FROM dash_demo.customers c
-WHERE true
-  AND c.segment = :segment
-  AND c.acquisition_channel IN (:acquisitionChannel)
-  AND c.signup_date >= DATE '2024-01-01'
-GROUP BY 1, 2
-ORDER BY 1, 2
+SELECT strftime("signup_date", '%Y-%m') AS "signup_date", (CASE WHEN (("acquisition_channel" = 'partner') OR ("acquisition_channel" = 'email')) THEN 'Other' ELSE "acquisition_channel" END) AS "channel", COUNT(*) AS "count"
+FROM "dash_demo"."customers"
+WHERE "segment" = :segment
+  AND "acquisition_channel" IN (:acquisitionChannel)
+  AND "signup_date" >= DATE '2024-01-01'
+GROUP BY strftime("signup_date", '%Y-%m'), (CASE WHEN (("acquisition_channel" = 'partner') OR ("acquisition_channel" = 'email')) THEN 'Other' ELSE "acquisition_channel" END)
+LIMIT 10000
 ''')
 }
 
 // ─── Widget: chart_dd09-chart-segment-mix (type=chart, dataSource=visual) ───
 component('chart_dd09-chart-segment-mix') {
     ctx.reportData = query('''
-SELECT "segment", COUNT("customer_id") AS "customer_id_count"
+SELECT "segment", COUNT(*) AS "count"
 FROM "dash_demo"."customers"
 WHERE "segment" = :segment
   AND "acquisition_channel" IN (:acquisitionChannel)
 GROUP BY "segment"
-ORDER BY COUNT("customer_id") DESC
+ORDER BY COUNT(*) DESC
 LIMIT 10000
+''')
+}
+
+// ─── Widget: chart_dd09-chart-segment-mix__rows (type=chart, dataSource=sql) ───
+component('chart_dd09-chart-segment-mix__rows') {
+    ctx.reportData = query('''
+SELECT *
+FROM "dash_demo"."customers"
+WHERE "segment" = :segment
+  AND "acquisition_channel" IN (:acquisitionChannel)
+  AND "segment" = :__drill_segment
+LIMIT 500
 ''')
 }
 
 // ─── Widget: map_dd09-map-customers-by-country (type=map, dataSource=visual) ───
 component('map_dd09-map-customers-by-country') {
     ctx.reportData = query('''
-SELECT "country_code", COUNT("customer_id") AS "customer_id_count"
+SELECT "country_code", COUNT(*) AS "count"
 FROM "dash_demo"."customers"
 WHERE "segment" = :segment
   AND "acquisition_channel" IN (:acquisitionChannel)
 GROUP BY "country_code"
-ORDER BY COUNT("customer_id") DESC
+ORDER BY COUNT(*) DESC
 LIMIT 10000
 ''')
 }

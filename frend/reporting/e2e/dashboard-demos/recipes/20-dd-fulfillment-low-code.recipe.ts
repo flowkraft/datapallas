@@ -1,8 +1,4 @@
-// Dashboard Demo 20, Fulfillment & Delivery (low-code): the same dashboard as
-// 20-dd-fulfillment.recipe.ts, built with less code (plan-dashboard-demos-low-code.md, TODO 7 and 8).
-// Against the original: the filters through the form; the on-time gauge, the late orders and the
-// on-time trend per week from the dd-delivery cube, bound to the filters, not SQL; charts by the
-// pickers.
+// Dashboard Demo 20, Fulfillment & Delivery (low-code): the low-code twin of 20-dd-fulfillment.recipe.ts, as a person builds it in the Canvas (`recipe.ts`).
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 
 export const recipe: Recipe = {
@@ -12,336 +8,134 @@ export const recipe: Recipe = {
   steps: [
     {
       kind: 'filters',
-      via: 'form',
-      params: [
-        {
-          id: 'dateFrom',
-          type: 'date',
-          label: 'From',
-          defaultValue: '{dataToday:minus 90 days}',
-          required: true,
-          control: 'date',
-        },
-        {
-          id: 'dateTo',
-          type: 'date',
-          label: 'To',
-          defaultValue: '{dataToday}',
-          required: true,
-          control: 'date',
-        },
-        {
-          id: 'carrier',
-          type: 'string',
-          label: 'Carrier',
-          defaultValue: [],
-          required: false,
-          control: 'multiselect',
-          choices: 'SELECT DISTINCT o.carrier AS value, o.carrier AS label FROM dash_demo.orders o WHERE o.carrier IS NOT NULL ORDER BY label',
-        },
+      filters: [
+        { label: 'From', id: 'dateFrom', asks: 'day', startsWith: '{dataToday:minus 90 days}', required: true },
+        { label: 'To', id: 'dateTo', asks: 'day', startsWith: '{dataToday}', required: true },
+        { label: 'Carrier', column: 'dash_demo.orders.carrier', pick: 'several' },
       ],
-      shot: {
-        title: 'The dashboard\'s filters',
-        caption: 'Open **Filters** and add each filter in the form (From, To, Carrier): its label, id, type, control, default and choices.',
-      },
     },
+
+    // The words that go with it.
     {
       kind: 'addElement',
       element: 'text',
       key: 'w-dd20-text-title',
-      grid: { x: 0, y: 0, w: 12, h: 1 },
       text: `## Fulfillment & Delivery
 
 Lateness is a carrier, not a country: SwiftPost is late 12.3% of the time against 4.28% for the other two over every delivery on the books - 12.38% against 4.25% and 3.05% in the last 90 days - and it is the worse carrier in all 18 countries where it delivers at least 60 parcels a year, from 7.56% in the Netherlands to 20% in Sweden. When it is late the parcel arrives 3.51 days late, against about a day and a half for the others, which is why its delivery-days box has the long tail.
 
 Are we on time and which way it is going, then whether it is one carrier and how late its parcels are, then the map and the list: the map is flat when lateness is not a country problem, and the list is what to chase. **A country with fewer than 60 deliveries in the window has no rate and stays uncoloured** - one late parcel in three is not a fact. The window defaults to the last 90 days, the carrier review period.`,
-      shot: { title: 'Add a text', caption: 'From **Elements**, add a text and write its words.' },
     },
-    {
-      kind: 'pickCube',
-      key: 'w-dd20-gauge-on-time-delivery',
-      cubeId: 'dd-delivery',
-      grid: { x: 0, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Pick the dd-delivery cube',
-        caption: 'In the schema browser, pick the cube **dd-delivery**.',
-      },
-    },
+    { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
+
+    // On-time delivery
+    { kind: 'pickCube', key: 'w-dd20-gauge-on-time-delivery', cubeId: 'dd-delivery' },
     {
       kind: 'cubeFields',
       cube: {
         dimensions: [],
         measures: ['OnTimePct'],
-        bindings: [
-          { param: 'dateFrom', paramTo: 'dateTo', member: 'DeliveredAt', operator: 'between' },
-          { param: 'carrier', member: 'Carrier', operator: 'in' },
+        follows: [
+          { member: 'DeliveredAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' },
+          { member: 'Carrier', operator: 'in', filter: 'carrier' },
         ],
       },
-      shot: { title: 'Tick the fields of on-time delivery', caption: 'Tick **OnTimePct**.' },
     },
+    { kind: 'visualizeAs', widget: 'gauge' },
+    { kind: 'displayConfig', widget: 'gauge', config: { title: 'On-time delivery', min: 0.8, bands: [0.9, 0.95] } },
+    { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 3 } },
+
+    // Average days to deliver
+    { kind: 'pickTable', key: 'w-dd20-kpi-average-days-to-deliver', table: 'dash_demo.orders' },
     {
-      kind: 'visualizeAs',
-      widget: 'gauge',
-      shot: {
-        title: 'Show on time delivery as gauge',
-        caption: 'Under **Visualize as**, choose **gauge**.',
+      kind: 'visualQuery',
+      query: {
+        computed: [{ name: 'days_to_deliver', formula: 'DAYS(order_ts, delivered_ts)' }],
+        filters: [
+          { column: 'delivered_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
+          { column: 'carrier', operator: 'in', value: '${carrier}' },
+        ],
+        summarize: [{ aggregation: 'AVG', field: 'days_to_deliver' }],
       },
     },
-    {
-      kind: 'displayConfig',
-      widget: 'gauge',
-      config: {
-        field: 'OnTimePct',
-        min: 0.8,
-        max: 1,
-        widgetTitle: 'On-time delivery',
-        format: 'percent',
-        bands: [{ to: 0.9 }, { to: 0.95 }, {}],
-      },
-      shot: {
-        title: 'Set up on time delivery',
-        caption: 'On the **Display** tab, set the gauge\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd20-kpi-average-days-to-deliver',
-      table: 'dash_demo.orders',
-      grid: { x: 3, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      kind: 'sql',
-      sql: `SELECT round(avg(date_diff('day', o.order_ts::DATE, o.delivered_ts::DATE)), 2) AS average_days_to_deliver
-FROM dash_demo.orders o
-WHERE o.delivered_ts IS NOT NULL
-  AND o.delivered_ts >= \${dateFrom}
-  AND o.delivered_ts < \${dateTo__next_day}
-  AND o.carrier IN (\${carrier})`,
-      shot: {
-        title: 'The query for average days to deliver',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: {
-        title: 'Show average days to deliver as value',
-        caption: 'Under **Visualize as**, choose **value**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: {
-        field: 'average_days_to_deliver',
-        widgetTitle: 'Average days to deliver',
-        format: 'number',
-      },
-      shot: {
-        title: 'Set up average days to deliver',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickCube',
-      key: 'w-dd20-kpi-late-orders',
-      cubeId: 'dd-delivery',
-      grid: { x: 6, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Pick the dd-delivery cube',
-        caption: 'In the schema browser, pick the cube **dd-delivery**.',
-      },
-    },
+    { kind: 'look', at: 'finetune', sees: ['AS "days_to_deliver_avg"', 'WHERE "delivered_ts"'] },
+    { kind: 'place', grid: { x: 3, y: 1, w: 3, h: 3 } },
+
+    // Late orders
+    { kind: 'pickCube', key: 'w-dd20-kpi-late-orders', cubeId: 'dd-delivery' },
     {
       kind: 'cubeFields',
       cube: {
         dimensions: [],
         measures: ['Late'],
-        bindings: [
-          { param: 'dateFrom', paramTo: 'dateTo', member: 'DeliveredAt', operator: 'between' },
-          { param: 'carrier', member: 'Carrier', operator: 'in' },
+        follows: [
+          { member: 'DeliveredAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' },
+          { member: 'Carrier', operator: 'in', filter: 'carrier' },
         ],
       },
-      shot: { title: 'Tick the fields of late orders', caption: 'Tick **Late**.' },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'value',
-      shot: { title: 'Show late orders as value', caption: 'Under **Visualize as**, choose **value**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'value',
-      config: { field: 'Late', widgetTitle: 'Late orders', format: 'number' },
-      shot: {
-        title: 'Set up late orders',
-        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
-      },
-    },
-    {
-      kind: 'pickCube',
-      key: 'w-dd20-trend-on-time-per-week',
-      cubeId: 'dd-delivery',
-      grid: { x: 9, y: 1, w: 3, h: 3 },
-      shot: {
-        title: 'Pick the dd-delivery cube',
-        caption: 'In the schema browser, pick the cube **dd-delivery**.',
-      },
-    },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Late orders' } },
+    { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 3 } },
+
+    // On-time % per week
+    { kind: 'pickCube', key: 'w-dd20-trend-on-time-per-week', cubeId: 'dd-delivery' },
     {
       kind: 'cubeFields',
       cube: {
         dimensions: ['DeliveredAt'],
         measures: ['OnTimePct'],
         granularities: { DeliveredAt: 'week' },
-        order: { member: 'DeliveredAt', dir: 'asc' },
-        bindings: [
-          { param: 'dateFrom', paramTo: 'dateTo', member: 'DeliveredAt', operator: 'between' },
-          { param: 'carrier', member: 'Carrier', operator: 'in' },
+        follows: [
+          { member: 'DeliveredAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' },
+          { member: 'Carrier', operator: 'in', filter: 'carrier' },
         ],
       },
-      shot: {
-        title: 'Tick the fields of on-time per week',
-        caption: 'Tick **DeliveredAt, OnTimePct**.',
-      },
     },
+    { kind: 'visualizeAs', widget: 'trend' },
+    { kind: 'displayConfig', widget: 'trend', config: { title: 'On-time % per week' } },
+    { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 3 } },
+
+    // Late % by carrier
+    { kind: 'pickTable', key: 'w-dd20-chart-late-by-carrier', table: 'dash_demo.orders' },
     {
-      kind: 'visualizeAs',
-      widget: 'trend',
-      shot: {
-        title: 'Show on time per week as trend',
-        caption: 'Under **Visualize as**, choose **trend**.',
+      kind: 'visualQuery',
+      query: {
+        computed: [{ name: 'late', formula: 'IF(DAYS(promised_date, delivered_ts) > 0, 100, 0)' }],
+        filters: [
+          { column: 'delivered_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
+          { column: 'carrier', operator: 'in', value: '${carrier}' },
+        ],
+        summarize: [{ aggregation: 'AVG', field: 'late' }],
+        groupBy: ['carrier'],
+        sort: [{ column: 'late_avg', direction: 'DESC' }],
       },
     },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Late % by carrier', numbers: [{ field: 'late_avg', name: 'Late %' }] } },
+    { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 4 } },
+
+    // Delivery days by carrier
+    { kind: 'pickTable', key: 'w-dd20-chart-boxplot-delivery-days-by-carrier', table: 'dash_demo.orders' },
     {
-      kind: 'displayConfig',
-      widget: 'trend',
-      config: {
-        dateField: 'DeliveredAt',
-        field: 'OnTimePct',
-        format: 'percent',
-        widgetTitle: 'On-time % per week',
-      },
-      shot: {
-        title: 'Set up on time per week',
-        caption: 'On the **Display** tab, set the trend\'s fields, title and format.',
+      kind: 'visualQuery',
+      query: {
+        computed: [{ name: 'days_to_deliver', formula: 'DAYS(order_ts, delivered_ts)' }],
+        filters: [
+          { column: 'delivered_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
+          { column: 'carrier', operator: 'in', value: '${carrier}' },
+        ],
+        limit: 10000,
       },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd20-chart-late-by-carrier',
-      table: 'dash_demo.orders',
-      grid: { x: 0, y: 4, w: 6, h: 4 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      kind: 'sql',
-      sql: `SELECT o.carrier AS carrier,
-       round(100.0 * count(CASE WHEN o.delivered_ts::DATE > o.promised_date THEN 1 END) / count(*), 2) AS late_pct
-FROM dash_demo.orders o
-WHERE o.delivered_ts IS NOT NULL
-  AND o.delivered_ts >= \${dateFrom}
-  AND o.delivered_ts < \${dateTo__next_day}
-  AND o.carrier IN (\${carrier})
-GROUP BY o.carrier
-ORDER BY late_pct DESC`,
-      shot: {
-        title: 'The query for late by carrier',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show late by carrier as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
+    { kind: 'visualizeAs', widget: 'chart' },
     {
       kind: 'displayConfig',
       widget: 'chart',
-      config: {
-        widgetTitle: 'Late % by carrier',
-        dslConfig: {
-          type: 'bar',
-          data: { labelField: 'carrier', datasets: [{ field: 'late_pct', label: 'Late %' }] },
-        },
-      },
-      shot: {
-        title: 'Set up late by carrier',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
-      },
+      config: { title: 'Delivery days by carrier', type: 'boxplot', x: 'carrier', numbers: [{ field: 'days_to_deliver' }] },
     },
-    {
-      kind: 'pickTable',
-      key: 'w-dd20-chart-boxplot-delivery-days-by-carrier',
-      table: 'dash_demo.orders',
-      grid: { x: 6, y: 4, w: 6, h: 4 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
-    {
-      kind: 'sql',
-      sql: `SELECT o.carrier AS carrier,
-       date_diff('day', o.order_ts::DATE, o.delivered_ts::DATE) AS delivery_days
-FROM dash_demo.orders o
-WHERE o.delivered_ts IS NOT NULL
-  AND o.delivered_ts >= \${dateFrom}
-  AND o.delivered_ts < \${dateTo__next_day}
-  AND o.carrier IN (\${carrier})
-ORDER BY o.carrier, delivery_days`,
-      shot: {
-        title: 'The query for boxplot delivery days by carrier',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'chart',
-      shot: {
-        title: 'Show boxplot delivery days by carrier as chart',
-        caption: 'Under **Visualize as**, choose **chart**.',
-      },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'chart',
-      config: {
-        widgetTitle: 'Delivery days by carrier',
-        dslConfig: {
-          type: 'boxplot',
-          data: {
-            labelField: 'carrier',
-            datasets: [{ field: 'delivery_days', label: 'Days to deliver' }],
-          },
-        },
-      },
-      shot: {
-        title: 'Set up boxplot delivery days by carrier',
-        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd20-map-late-by-country',
-      table: 'dash_demo.orders',
-      grid: { x: 0, y: 8, w: 6, h: 4 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 4 } },
+
+    // Late deliveries by country, % (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd20-map-late-by-country' },
     {
       kind: 'sql',
       sql: `SELECT g.country AS country,
@@ -356,35 +150,13 @@ WHERE o.delivered_ts IS NOT NULL
   AND o.carrier IN (\${carrier})
 GROUP BY g.country
 ORDER BY g.country`,
-      shot: {
-        title: 'The query for late by country',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
     },
-    {
-      kind: 'visualizeAs',
-      widget: 'map',
-      shot: { title: 'Show late by country as map', caption: 'Under **Visualize as**, choose **map**.' },
-    },
-    {
-      kind: 'displayConfig',
-      widget: 'map',
-      config: { widgetTitle: 'Late deliveries by country, %', mapType: 'region', region: 'world_countries', regionField: 'country', field: 'late_pct', format: 'percent100' },
-      shot: {
-        title: 'Set up late by country',
-        caption: 'On the **Display** tab, set the map\'s fields, label and format.',
-      },
-    },
-    {
-      kind: 'pickTable',
-      key: 'w-dd20-table-late-orders',
-      table: 'dash_demo.orders',
-      grid: { x: 6, y: 8, w: 6, h: 4 },
-      shot: {
-        title: 'Start a widget on orders',
-        caption: 'In the schema browser, pick **orders**: any table will do, the query below replaces it.',
-      },
-    },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'displayConfig', widget: 'map', config: { title: 'Late deliveries by country, %' } },
+    { kind: 'place', grid: { x: 0, y: 8, w: 5, h: 4 } },
+
+    // Late orders (SQL: it reads several tables together)
+    { kind: 'startQuery', key: 'w-dd20-table-late-orders' },
     {
       kind: 'sql',
       sql: `SELECT o.order_id AS order_id,
@@ -401,67 +173,19 @@ WHERE o.delivered_ts IS NOT NULL
   AND o.carrier IN (\${carrier})
   AND o.delivered_ts::DATE > o.promised_date
 ORDER BY days_late DESC, o.delivered_ts DESC`,
-      shot: {
-        title: 'The query for late orders',
-        caption: 'Open Finetune → SQL and paste the query. It needs more than the Visual tab offers, so this one is SQL: copy it.',
-      },
-    },
-    {
-      kind: 'visualizeAs',
-      widget: 'tabulator',
-      shot: {
-        title: 'Show late orders as tabulator',
-        caption: 'Under **Visualize as**, choose **tabulator**.',
-      },
     },
     {
       kind: 'displayConfig',
       widget: 'tabulator',
       config: {
-        widgetTitle: 'Late orders',
-        dslConfig: {
-          options: {
-            layout: 'fitColumns',
-            autoColumns: true,
-            pagination: true,
-            paginationSize: 10,
-            theme: 'modern',
-          },
-        },
-        columnSettings: {
-          order_id: { columnTitle: 'Order' },
-          promised_date: { columnTitle: 'Promised' },
-          delivered_date: { columnTitle: 'Delivered' },
-          days_late: { columnTitle: 'Days late' },
-        },
-      },
-      shot: {
-        title: 'Set up late orders',
-        caption: 'On the **Display** tab, set the table\'s layout, page size and columns.',
+        title: 'Late orders',
+        pageSize: 10,
+        columns: { order_id: { title: 'Order' }, promised_date: { title: 'Promised' }, delivered_date: { title: 'Delivered' } },
       },
     },
-    {
-      kind: 'layout',
-      grids: [
-        { x: 0, y: 0, w: 12, h: 1 },
-        { x: 0, y: 1, w: 3, h: 3 },
-        { x: 3, y: 1, w: 3, h: 3 },
-        { x: 6, y: 1, w: 3, h: 3 },
-        { x: 9, y: 1, w: 3, h: 3 },
-        { x: 0, y: 4, w: 6, h: 4 },
-        { x: 6, y: 4, w: 6, h: 4 },
-        { x: 0, y: 8, w: 6, h: 4 },
-        { x: 6, y: 8, w: 6, h: 4 },
-      ],
-      shot: { title: 'Arrange the dashboard', caption: 'Drag and resize each tile to its place.' },
-    },
-    {
-      kind: 'publish',
-      shot: {
-        title: 'Publish',
-        caption: 'Press **Publish** and confirm. The dashboard has its own page.',
-      },
-    },
+    { kind: 'place', grid: { x: 5, y: 8, w: 7, h: 4 } },
+
+    { kind: 'publish' },
   ],
 };
 

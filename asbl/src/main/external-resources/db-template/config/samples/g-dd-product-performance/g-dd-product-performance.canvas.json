@@ -5,10 +5,39 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-product-performance",
   "state": {
-    "id": "g-dd-product-performance",
-    "name": "Product Performance",
-    "description": "The category manager's page: the two relations that decide a product's fate - how its rating moves its units, and how its discount moves its returns - then the push list, the review list and the full product table for the meeting.",
-    "connectionId": "rbt-sample-northwind-duckdb-4f2",
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "category",
+          "label": "Category",
+          "type": "string",
+          "control": "select",
+          "choices": "SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\""
+        },
+        {
+          "id": "topN",
+          "label": "How many",
+          "type": "integer",
+          "control": "select",
+          "choices": [
+            {
+              "value": 5,
+              "label": "5"
+            },
+            {
+              "value": 10,
+              "label": "10"
+            },
+            {
+              "value": 25,
+              "label": "25"
+            }
+          ],
+          "defaultValue": 10,
+          "required": true
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd05-text-title",
@@ -37,25 +66,63 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT p.rating AS rating,\n       sum(l.qty) AS units,\n       p.name AS product\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND p.category = ${category}\nGROUP BY 1, 3\nORDER BY rating"
+          "sql": "SELECT p.rating AS rating,\n       sum(l.qty) AS units,\n       p.name AS product\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND p.category = ${category}\nGROUP BY 1, 3\nORDER BY rating",
+          "tables": [
+            "dash_demo.order_lines",
+            "dash_demo.orders",
+            "dash_demo.products"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Rating against units sold, one dot per product",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "scatter",
             "data": {
-              "labelField": "rating",
               "datasets": [
                 {
                   "field": "units",
                   "label": "Units sold"
                 }
-              ]
+              ],
+              "labelField": "rating"
             }
-          }
+          },
+          "widgetTitle": "Rating against units sold, one dot per product"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "rating",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "units",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "product",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "product",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "rating"
+            },
+            {
+              "name": "units"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd05-chart-discount-vs-return-rate",
@@ -68,27 +135,74 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT p.name AS product,\n       round(avg(l.discount_pct), 2) AS discount_pct,\n       round(100.0 * count(DISTINCT CASE WHEN o.status = 'returned' THEN o.order_id END)\n             / count(DISTINCT o.order_id), 2) AS return_rate_pct,\n       round(sum(l.line_amount), 2) AS revenue\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.order_ts >= date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 5 MONTH\n  AND p.category = ${category}\nGROUP BY 1\nORDER BY return_rate_pct DESC"
+          "sql": "SELECT p.name AS product,\n       round(avg(l.discount_pct), 2) AS discount_pct,\n       round(100.0 * count(DISTINCT CASE WHEN o.status = 'returned' THEN o.order_id END)\n             / count(DISTINCT o.order_id), 2) AS return_rate_pct,\n       round(sum(l.line_amount), 2) AS revenue\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.order_ts >= date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 5 MONTH\n  AND p.category = ${category}\nGROUP BY 1\nORDER BY return_rate_pct DESC",
+          "tables": [
+            "dash_demo.order_lines",
+            "dash_demo.orders",
+            "dash_demo.products",
+            "dash_demo.as_of"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Discount % against return rate, sized by revenue, last six months",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "bubble",
-            "currency": "EUR",
-            "bubbleSizeField": "revenue",
             "data": {
-              "labelField": "discount_pct",
               "datasets": [
                 {
-                  "field": "return_rate_pct",
-                  "label": "Return rate %"
+                  "field": "return_rate_pct"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "discount_pct"
+            },
+            "bubbleSizeField": "revenue",
+            "currency": "EUR"
+          },
+          "widgetTitle": "Discount % against return rate, sized by revenue, last six months",
+          "_auto_bubbleSize": true
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "product",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "discount_pct",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "return_rate_pct",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          },
+          {
+            "columnName": "revenue",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "product",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "discount_pct"
+            },
+            {
+              "name": "return_rate_pct"
+            },
+            {
+              "name": "revenue"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd05-chart-top-n-by-margin",
@@ -101,26 +215,56 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT p.name AS product,\n       round(sum(l.line_amount - l.line_cost), 2) AS gross_margin\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND p.category = ${category}\nGROUP BY 1\nORDER BY gross_margin DESC\nLIMIT ${topN}"
+          "sql": "SELECT p.name AS product,\n       round(sum(l.line_amount - l.line_cost), 2) AS gross_margin\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND p.category = ${category}\nGROUP BY 1\nORDER BY gross_margin DESC\nLIMIT ${topN}",
+          "tables": [
+            "dash_demo.order_lines",
+            "dash_demo.orders",
+            "dash_demo.products"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Top by gross margin",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "row",
-            "currency": "EUR",
             "data": {
-              "labelField": "product",
               "datasets": [
                 {
-                  "field": "gross_margin",
-                  "label": "Gross margin"
+                  "field": "gross_margin"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "product"
+            },
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "Top by gross margin"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "product",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "gross_margin",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "product",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "gross_margin"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd05-chart-bottom-n-by-margin",
@@ -133,26 +277,56 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT p.name AS product,\n       round(sum(l.line_amount - l.line_cost), 2) AS gross_margin\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND p.category = ${category}\nGROUP BY 1\nORDER BY gross_margin ASC\nLIMIT ${topN}"
+          "sql": "SELECT p.name AS product,\n       round(sum(l.line_amount - l.line_cost), 2) AS gross_margin\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND p.category = ${category}\nGROUP BY 1\nORDER BY gross_margin ASC\nLIMIT ${topN}",
+          "tables": [
+            "dash_demo.order_lines",
+            "dash_demo.orders",
+            "dash_demo.products"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Bottom by gross margin",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "row",
-            "currency": "EUR",
             "data": {
-              "labelField": "product",
               "datasets": [
                 {
-                  "field": "gross_margin",
-                  "label": "Gross margin"
+                  "field": "gross_margin"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "product"
+            },
+            "currency": "EUR"
+          },
+          "_auto_dslCurrency": true,
+          "widgetTitle": "Bottom by gross margin"
         },
-        "columns": null,
-        "shape": null
+        "columns": [
+          {
+            "columnName": "product",
+            "typeName": "VARCHAR",
+            "isNullable": true
+          },
+          {
+            "columnName": "gross_margin",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
+        "shape": {
+          "dims": [
+            {
+              "name": "product",
+              "kind": "category-low"
+            }
+          ],
+          "measures": [
+            {
+              "name": "gross_margin"
+            }
+          ]
+        }
       },
       {
         "id": "w-dd05-table-all-products",
@@ -166,19 +340,9 @@
         "dataSource": {
           "mode": "visual",
           "visualQuery": {
+            "kind": "table",
             "table": "products",
             "tableSchema": "dash_demo",
-            "columns": [
-              "sku",
-              "name",
-              "category",
-              "brand",
-              "unit_cost",
-              "list_price",
-              "launch_date",
-              "discontinued",
-              "rating"
-            ],
             "filters": [
               {
                 "column": "category",
@@ -191,72 +355,191 @@
             "sort": [
               {
                 "column": "name",
-                "direction": "asc"
+                "direction": "ASC"
               }
+            ],
+            "columns": [
+              "sku",
+              "name",
+              "category",
+              "brand",
+              "unit_cost",
+              "list_price",
+              "launch_date",
+              "discontinued",
+              "rating"
             ]
           },
-          "generatedSql": "SELECT \"sku\", \"name\", \"category\", \"brand\", \"unit_cost\", \"list_price\", \"launch_date\", \"discontinued\", \"rating\"\nFROM \"dash_demo\".\"products\"\nWHERE \"category\" = ${category}\nORDER BY CASE WHEN \"name\" IS NULL THEN 1 ELSE 0 END, \"name\" asc\nLIMIT 500"
+          "generatedSql": "SELECT \"sku\", \"name\", \"category\", \"brand\", \"unit_cost\", \"list_price\", \"launch_date\", \"discontinued\", \"rating\"\nFROM \"dash_demo\".\"products\"\nWHERE \"category\" = ${category}\nORDER BY CASE WHEN \"name\" IS NULL THEN 1 ELSE 0 END, \"name\" ASC\nLIMIT 500",
+          "tables": [
+            "dash_demo.products"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "All products",
+          "_auto_type": true,
+          "_auto_dslCurrency": true,
           "dslConfig": {
-            "currency": "EUR",
             "options": {
               "layout": "fitColumns",
               "autoColumns": true,
               "pagination": true,
               "paginationSize": 25,
-              "theme": "modern"
-            }
+              "paginationCounter": "rows"
+            },
+            "currency": "EUR"
+          },
+          "widgetTitle": "All products"
+        },
+        "columns": [
+          {
+            "columnName": "sku",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "name",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "category",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "brand",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "unit_cost",
+            "dataType": 3,
+            "typeName": "DECIMAL(12,2)",
+            "columnSize": 12,
+            "decimalDigits": 2,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "list_price",
+            "dataType": 3,
+            "typeName": "DECIMAL(12,2)",
+            "columnSize": 12,
+            "decimalDigits": 2,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "launch_date",
+            "dataType": 91,
+            "typeName": "DATE",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "discontinued",
+            "dataType": 16,
+            "typeName": "BOOLEAN",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "rating",
+            "dataType": 3,
+            "typeName": "DECIMAL(3,1)",
+            "columnSize": 3,
+            "decimalDigits": 1,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
           }
-        },
-        "columns": null,
-        "shape": null
-      }
-    ],
-    "queryResults": {},
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "category",
-          "type": "string",
-          "label": "Category",
-          "defaultValue": "",
-          "required": false,
-          "control": "select",
-          "choices": "SELECT '' AS value, '-- All categories --' AS label UNION ALL SELECT DISTINCT category AS value, category AS label FROM dash_demo.products ORDER BY label"
-        },
-        {
-          "id": "topN",
-          "type": "integer",
-          "label": "How many",
-          "defaultValue": 10,
-          "required": true,
-          "control": "select",
-          "choices": [
+        ],
+        "shape": {
+          "dims": [
             {
-              "value": 5,
-              "label": "5"
+              "name": "sku",
+              "kind": "category-low"
             },
             {
-              "value": 10,
-              "label": "10"
+              "name": "name",
+              "kind": "category-low"
             },
             {
-              "value": 25,
-              "label": "25"
+              "name": "category",
+              "kind": "category-low"
+            },
+            {
+              "name": "brand",
+              "kind": "category-low"
+            },
+            {
+              "name": "launch_date",
+              "kind": "temporal"
+            },
+            {
+              "name": "discontinued",
+              "kind": "boolean"
+            }
+          ],
+          "measures": [
+            {
+              "name": "unit_cost"
+            },
+            {
+              "name": "list_price"
+            },
+            {
+              "name": "rating"
             }
           ]
         }
-      ]
-    },
-    "filterValues": {},
-    "filterVersion": 0,
-    "selectedWidgetId": null,
-    "editMode": false,
-    "exportedReportCode": "g-dd-product-performance",
-    "exploreSelections": [],
-    "exploreFieldStates": {},
-    "exploreVersion": 0
+      }
+    ]
   }
 }

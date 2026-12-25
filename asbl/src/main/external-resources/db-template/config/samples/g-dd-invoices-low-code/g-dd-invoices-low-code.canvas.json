@@ -5,6 +5,39 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-invoices-low-code",
   "state": {
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "status",
+          "label": "Status",
+          "type": "string",
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT \"status\" FROM \"dash_demo\".\"invoices\" WHERE \"status\" IS NOT NULL ORDER BY \"status\"",
+          "defaultValue": []
+        },
+        {
+          "id": "customerId",
+          "label": "Customer",
+          "type": "integer",
+          "control": "select",
+          "choices": "SELECT c.customer_id, c.name\nFROM dash_demo.customers c\nWHERE EXISTS (SELECT 1 FROM dash_demo.invoices i WHERE i.customer_id = c.customer_id)\nORDER BY c.name"
+        },
+        {
+          "id": "issuedFrom",
+          "label": "Issued from",
+          "type": "date",
+          "required": true,
+          "defaultValue": "{dataToday:startOf year}"
+        },
+        {
+          "id": "issuedTo",
+          "label": "Issued to",
+          "type": "date",
+          "required": true,
+          "defaultValue": "{dataToday}"
+        }
+      ]
+    },
     "widgets": [
       {
         "id": "w-dd13-text-title",
@@ -32,36 +65,54 @@
           "h": 2
         },
         "dataSource": {
-          "mode": "sql",
+          "mode": "visual",
           "visualQuery": {
             "kind": "table",
             "table": "invoices",
             "tableSchema": "dash_demo",
-            "filters": [],
-            "summarize": [],
+            "filters": [
+              {
+                "column": "issue_date",
+                "operator": "this_month",
+                "value": ""
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "SUM",
+                "field": "billed"
+              }
+            ],
             "groupBy": [],
             "sort": [],
-            "limit": 500
+            "computed": [
+              {
+                "name": "billed",
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "amount + tax_amount"
+              }
+            ]
           },
-          "sql": "SELECT round(sum(i.amount + i.tax_amount), 2) AS billed_this_month\nFROM dash_demo.invoices i\nWHERE date_trunc('month', i.issue_date) = date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a))",
-          "executeVersion": 1
+          "generatedSql": "SELECT CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4)) AS \"billed_sum\"\nFROM \"dash_demo\".\"invoices\"\nWHERE \"issue_date\" >= DATE '2026-09-01' AND \"issue_date\" < DATE '2026-10-01'",
+          "tables": [
+            "dash_demo.invoices"
+          ]
         },
         "displayConfig": {
-          "dslConfig": {
-            "options": {
-              "layout": "fitColumns",
-              "autoColumns": true
-            }
-          },
-          "field": "billed_this_month",
+          "field": "billed_sum",
+          "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "currency": "EUR",
           "decimals": 0,
+          "_auto_decimals": true,
           "widgetTitle": "Billed this month"
         },
         "columns": [
           {
-            "columnName": "billed_this_month",
+            "columnName": "billed_sum",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -70,8 +121,7 @@
           "dims": [],
           "measures": [
             {
-              "name": "billed_this_month",
-              "kind": "measure"
+              "name": "billed_sum"
             }
           ]
         }
@@ -86,36 +136,47 @@
           "h": 2
         },
         "dataSource": {
-          "mode": "sql",
+          "mode": "visual",
           "visualQuery": {
             "kind": "table",
             "table": "invoice_payments",
             "tableSchema": "dash_demo",
-            "filters": [],
-            "summarize": [],
+            "filters": [
+              {
+                "column": "paid_date",
+                "operator": "this_month",
+                "value": ""
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "SUM",
+                "field": "amount"
+              }
+            ],
             "groupBy": [],
-            "sort": [],
-            "limit": 500
+            "sort": []
           },
-          "sql": "SELECT round(sum(p.amount), 2) AS collected_this_month\nFROM dash_demo.invoice_payments p\nWHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a))",
-          "executeVersion": 1
+          "generatedSql": "SELECT CAST(SUM(\"amount\") AS DECIMAL(31,4)) AS \"amount_sum\"\nFROM \"dash_demo\".\"invoice_payments\"\nWHERE \"paid_date\" >= DATE '2026-09-01' AND \"paid_date\" < DATE '2026-10-01'",
+          "tables": [
+            "dash_demo.invoice_payments"
+          ]
         },
         "displayConfig": {
-          "dslConfig": {
-            "options": {
-              "layout": "fitColumns",
-              "autoColumns": true
-            }
-          },
-          "field": "collected_this_month",
+          "_auto_type": true,
+          "field": "amount_sum",
+          "_auto_field": true,
           "format": "currency",
+          "_auto_format": true,
           "currency": "EUR",
+          "_auto_currency": true,
           "decimals": 0,
+          "_auto_decimals": true,
           "widgetTitle": "Collected this month"
         },
         "columns": [
           {
-            "columnName": "collected_this_month",
+            "columnName": "amount_sum",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -124,8 +185,7 @@
           "dims": [],
           "measures": [
             {
-              "name": "collected_this_month",
-              "kind": "measure"
+              "name": "amount_sum"
             }
           ]
         }
@@ -149,7 +209,6 @@
             "summarize": [],
             "groupBy": [],
             "sort": [],
-            "limit": 500,
             "cubeSelection": {
               "dimensions": [],
               "measures": [
@@ -162,11 +221,16 @@
               "limit": null
             }
           },
-          "generatedSql": "SELECT\n  CAST(SUM(CASE WHEN (dash_demo.invoices.status IN ('open', 'overdue', 'partially_paid')) THEN dash_demo.invoices.amount + dash_demo.invoices.tax_amount END) AS DECIMAL(31,4)) AS \"OpenAmount\"\nFROM dash_demo.invoices"
+          "generatedSql": "SELECT\n  CAST(SUM(CASE WHEN (dash_demo.invoices.status IN ('open', 'overdue', 'partially_paid')) THEN dash_demo.invoices.amount + dash_demo.invoices.tax_amount END) AS DECIMAL(31,4)) AS \"OpenAmount\"\nFROM dash_demo.invoices",
+          "tables": [
+            "dash_demo.invoices"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "columnSettings": {
             "OpenAmount": {
+              "columnTitle": "Open Amount",
               "format": "currency",
               "currency": "EUR"
             }
@@ -174,15 +238,27 @@
           "field": "OpenAmount",
           "_auto_field": true,
           "format": "currency",
-          "currency": "EUR",
-          "decimals": 0,
           "_auto_format": true,
+          "currency": "EUR",
+          "_auto_currency": true,
+          "decimals": 0,
+          "_auto_decimals": true,
           "widgetTitle": "Open amount"
         },
-        "columns": [],
+        "columns": [
+          {
+            "columnName": "OpenAmount",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
         "shape": {
           "dims": [],
-          "measures": []
+          "measures": [
+            {
+              "name": "OpenAmount"
+            }
+          ]
         }
       },
       {
@@ -204,7 +280,6 @@
             "summarize": [],
             "groupBy": [],
             "sort": [],
-            "limit": 500,
             "cubeSelection": {
               "dimensions": [],
               "measures": [
@@ -217,11 +292,16 @@
               "limit": null
             }
           },
-          "generatedSql": "SELECT\n  CAST(SUM(CASE WHEN (dash_demo.invoices.status = 'overdue') THEN dash_demo.invoices.amount + dash_demo.invoices.tax_amount END) AS DECIMAL(31,4)) AS \"OverdueAmount\"\nFROM dash_demo.invoices"
+          "generatedSql": "SELECT\n  CAST(SUM(CASE WHEN (dash_demo.invoices.status = 'overdue') THEN dash_demo.invoices.amount + dash_demo.invoices.tax_amount END) AS DECIMAL(31,4)) AS \"OverdueAmount\"\nFROM dash_demo.invoices",
+          "tables": [
+            "dash_demo.invoices"
+          ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "columnSettings": {
             "OverdueAmount": {
+              "columnTitle": "Overdue Amount",
               "format": "currency",
               "currency": "EUR"
             }
@@ -229,15 +309,27 @@
           "field": "OverdueAmount",
           "_auto_field": true,
           "format": "currency",
-          "currency": "EUR",
-          "decimals": 0,
           "_auto_format": true,
+          "currency": "EUR",
+          "_auto_currency": true,
+          "decimals": 0,
+          "_auto_decimals": true,
           "widgetTitle": "Overdue amount"
         },
-        "columns": [],
+        "columns": [
+          {
+            "columnName": "OverdueAmount",
+            "typeName": "DOUBLE",
+            "isNullable": true
+          }
+        ],
         "shape": {
           "dims": [],
-          "measures": []
+          "measures": [
+            {
+              "name": "OverdueAmount"
+            }
+          ]
         }
       },
       {
@@ -259,11 +351,10 @@
             "summarize": [],
             "groupBy": [],
             "sort": [],
-            "limit": 500,
             "cubeSelection": {
               "dimensions": [
-                "IssuedAt.month",
-                "Status"
+                "Status",
+                "IssuedAt.month"
               ],
               "measures": [
                 "Billed"
@@ -277,54 +368,69 @@
               "limit": null,
               "paramBindings": [
                 {
-                  "param": "issuedFrom",
-                  "paramTo": "issuedTo",
                   "member": "IssuedAt",
-                  "operator": "between"
+                  "param": "issuedFrom",
+                  "operator": "between",
+                  "paramTo": "issuedTo"
                 },
                 {
-                  "param": "status",
                   "member": "Status",
+                  "param": "status",
                   "operator": "in"
                 }
               ]
             }
           },
-          "generatedSql": "SELECT\n  CAST(DATE_TRUNC('month', dash_demo.invoices.issue_date) AS DATE) AS \"IssuedAt\",\n  dash_demo.invoices.status AS \"Status\",\n  CAST(SUM(dash_demo.invoices.amount + dash_demo.invoices.tax_amount) AS DECIMAL(31,4)) AS \"Billed\"\nFROM dash_demo.invoices\nWHERE dash_demo.invoices.issue_date >= ${issuedFrom}\n  AND dash_demo.invoices.issue_date < ${issuedTo__next_day}\n  AND dash_demo.invoices.status IN (${status})\nGROUP BY\n  CAST(DATE_TRUNC('month', dash_demo.invoices.issue_date) AS DATE),\n  dash_demo.invoices.status\nORDER BY\n  \"IssuedAt\" ASC,\n  \"Status\" ASC"
+          "generatedSql": "SELECT\n  dash_demo.invoices.status AS \"Status\",\n  CAST(DATE_TRUNC('month', dash_demo.invoices.issue_date) AS DATE) AS \"IssuedAt\",\n  CAST(SUM(dash_demo.invoices.amount + dash_demo.invoices.tax_amount) AS DECIMAL(31,4)) AS \"Billed\"\nFROM dash_demo.invoices\nWHERE dash_demo.invoices.issue_date >= ${issuedFrom}\n  AND dash_demo.invoices.issue_date < ${issuedTo__next_day}\n  AND dash_demo.invoices.status IN (${status})\nGROUP BY\n  dash_demo.invoices.status,\n  CAST(DATE_TRUNC('month', dash_demo.invoices.issue_date) AS DATE)\nORDER BY\n  \"IssuedAt\" ASC,\n  \"Status\" ASC",
+          "tables": [
+            "dash_demo.invoices"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Billed per month by status",
           "columnSettings": {
+            "IssuedAt": {
+              "columnTitle": "Issued"
+            },
             "Billed": {
               "format": "currency",
               "currency": "EUR"
             }
           },
+          "_auto_chartX": true,
+          "_auto_chartSeries": true,
+          "_auto_chartY": true,
+          "_auto_chartSort": true,
           "dslConfig": {
             "type": "bar",
-            "currency": "EUR",
-            "stacked": true,
             "data": {
-              "labelField": "IssuedAt",
               "datasets": [
                 {
-                  "field": "Billed",
-                  "label": "Billed"
+                  "field": "Billed"
                 }
               ],
+              "labelField": "IssuedAt",
               "seriesField": "Status"
-            }
-          }
+            },
+            "sort": "name",
+            "format": "currency",
+            "currency": "EUR",
+            "stacked": true
+          },
+          "_auto_dslFormat": true,
+          "_auto_dslCurrency": true,
+          "widgetTitle": "Billed per month by status",
+          "_auto_widgetTitle": true,
+          "_auto_chartStacked": true
         },
         "columns": [
           {
-            "columnName": "IssuedAt",
+            "columnName": "Status",
             "typeName": "VARCHAR",
             "isNullable": true
           },
           {
-            "columnName": "Status",
-            "typeName": "VARCHAR",
+            "columnName": "IssuedAt",
+            "typeName": "TIMESTAMP",
             "isNullable": true
           },
           {
@@ -336,24 +442,18 @@
         "shape": {
           "dims": [
             {
-              "name": "IssuedAt",
-              "kind": "category-low",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "name": "Status",
+              "kind": "category-low"
             },
             {
-              "name": "Status",
-              "kind": "category-low",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "name": "IssuedAt",
+              "kind": "temporal",
+              "bucket": "month"
             }
           ],
           "measures": [
             {
-              "name": "Billed",
-              "kind": "measure"
+              "name": "Billed"
             }
           ]
         }
@@ -410,38 +510,51 @@
             "computed": [
               {
                 "name": "billed",
-                "left": "amount",
-                "operator": "+",
-                "right": "tax_amount"
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "amount + tax_amount"
               }
-            ],
-            "groupByNumericBuckets": {},
-            "groupByBuckets": {}
+            ]
           },
           "generatedSql": "SELECT \"source\", (100.0 * CAST(CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4)) AS DECIMAL(20,4)) / NULLIF(SUM(CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4))) OVER (), 0)) AS \"billed_sum_pct\"\nFROM \"dash_demo\".\"invoices\"\nWHERE \"issue_date\" >= ${issuedFrom} AND \"issue_date\" < ${issuedTo__next_day}\n  AND \"status\" IN (${status})\n  AND \"customer_id\" = ${customerId}\nGROUP BY \"source\"\nORDER BY CASE WHEN CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4)) DESC\nLIMIT 10000",
           "rowsSql": "SELECT \"invoices\".*, (\"amount\" + \"tax_amount\") AS \"billed\"\nFROM \"dash_demo\".\"invoices\"\nWHERE \"issue_date\" >= ${issuedFrom} AND \"issue_date\" < ${issuedTo__next_day}\n  AND \"status\" IN (${status})\n  AND \"customer_id\" = ${customerId}\n  AND \"source\" = ${__drill_source}\nLIMIT 500",
           "rowsFields": [
             "source"
           ],
-          "sql": "SELECT \"source\", (100.0 * CAST(CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4)) AS DECIMAL(20,4)) / NULLIF(SUM(CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4))) OVER (), 0)) AS \"billed_sum_pct\"\nFROM \"dash_demo\".\"invoices\"\nWHERE \"issue_date\" >= ${issuedFrom} AND \"issue_date\" < ${issuedTo__next_day}\n  AND \"status\" IN (${status})\n  AND \"customer_id\" = ${customerId}\nGROUP BY \"source\"\nORDER BY CASE WHEN CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4)) DESC\nLIMIT 500",
-          "executeVersion": 1
+          "tables": [
+            "dash_demo.invoices"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Billed by source: trade orders vs Care plans",
+          "_auto_chartX": true,
+          "_auto_chartY": true,
           "dslConfig": {
             "type": "doughnut",
             "data": {
               "datasets": [
                 {
-                  "field": "billed_sum_pct",
-                  "label": "Share of billing %"
+                  "field": "billed_sum_pct"
                 }
               ],
               "labelField": "source"
             }
-          }
+          },
+          "widgetTitle": "Billed by source: trade orders vs Care plans"
         },
         "columns": [
+          {
+            "columnName": "source",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
           {
             "columnName": "billed_sum_pct",
             "typeName": "DOUBLE",
@@ -449,11 +562,15 @@
           }
         ],
         "shape": {
-          "dims": [],
+          "dims": [
+            {
+              "name": "source",
+              "kind": "category-low"
+            }
+          ],
           "measures": [
             {
-              "name": "billed_sum_pct",
-              "kind": "measure"
+              "name": "billed_sum_pct"
             }
           ]
         }
@@ -477,7 +594,6 @@
             "summarize": [],
             "groupBy": [],
             "sort": [],
-            "limit": 500,
             "cubeSelection": {
               "dimensions": [
                 "Customer"
@@ -488,51 +604,56 @@
               "segments": [],
               "filters": [],
               "granularities": {},
-              "order": [
-                {
-                  "member": "Billed",
-                  "dir": "desc"
-                }
-              ],
+              "order": [],
               "limit": 10,
               "paramBindings": [
                 {
-                  "param": "issuedFrom",
-                  "paramTo": "issuedTo",
                   "member": "IssuedAt",
-                  "operator": "between"
+                  "param": "issuedFrom",
+                  "operator": "between",
+                  "paramTo": "issuedTo"
                 },
                 {
-                  "param": "status",
                   "member": "Status",
+                  "param": "status",
                   "operator": "in"
                 }
               ]
             }
           },
-          "generatedSql": "SELECT\n  dash_demo.customers.name AS \"Customer\",\n  CAST(SUM(dash_demo.invoices.amount + dash_demo.invoices.tax_amount) AS DECIMAL(31,4)) AS \"Billed\"\nFROM dash_demo.invoices\nLEFT JOIN dash_demo.customers ON dash_demo.invoices.customer_id = dash_demo.customers.customer_id\nWHERE dash_demo.invoices.issue_date >= ${issuedFrom}\n  AND dash_demo.invoices.issue_date < ${issuedTo__next_day}\n  AND dash_demo.invoices.status IN (${status})\nGROUP BY\n  dash_demo.customers.name\nORDER BY\n  \"Billed\" DESC\nLIMIT 10"
+          "generatedSql": "SELECT\n  dash_demo.customers.name AS \"Customer\",\n  CAST(SUM(dash_demo.invoices.amount + dash_demo.invoices.tax_amount) AS DECIMAL(31,4)) AS \"Billed\"\nFROM dash_demo.invoices\nLEFT JOIN dash_demo.customers ON dash_demo.invoices.customer_id = dash_demo.customers.customer_id\nWHERE dash_demo.invoices.issue_date >= ${issuedFrom}\n  AND dash_demo.invoices.issue_date < ${issuedTo__next_day}\n  AND dash_demo.invoices.status IN (${status})\nGROUP BY\n  dash_demo.customers.name\nORDER BY\n  \"Billed\" DESC\nLIMIT 10",
+          "tables": [
+            "dash_demo.invoices",
+            "dash_demo.customers"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Top 10 customers by billed amount",
           "columnSettings": {
             "Billed": {
               "format": "currency",
               "currency": "EUR"
             }
           },
+          "_auto_chartX": true,
+          "_auto_chartY": true,
+          "_auto_chartSort": true,
           "dslConfig": {
             "type": "row",
-            "currency": "EUR",
             "data": {
-              "labelField": "Customer",
               "datasets": [
                 {
-                  "field": "Billed",
-                  "label": "Billed"
+                  "field": "Billed"
                 }
-              ]
-            }
-          }
+              ],
+              "labelField": "Customer"
+            },
+            "sort": "largest",
+            "format": "currency",
+            "currency": "EUR"
+          },
+          "_auto_dslFormat": true,
+          "_auto_dslCurrency": true,
+          "widgetTitle": "Top 10 customers by billed amount"
         },
         "columns": [
           {
@@ -550,16 +671,12 @@
           "dims": [
             {
               "name": "Customer",
-              "kind": "category-low",
-              "isState": false,
-              "isCountry": false,
-              "isCoordinate": false
+              "kind": "category-low"
             }
           ],
           "measures": [
             {
-              "name": "Billed",
-              "kind": "measure"
+              "name": "Billed"
             }
           ]
         }
@@ -608,20 +725,22 @@
             "limit": 5000
           },
           "generatedSql": "SELECT *\nFROM \"dash_demo\".\"invoices\"\nWHERE \"issue_date\" >= ${issuedFrom} AND \"issue_date\" < ${issuedTo__next_day}\n  AND \"status\" IN (${status})\n  AND \"customer_id\" = ${customerId}\nORDER BY CASE WHEN \"issue_date\" IS NULL THEN 1 ELSE 0 END, \"issue_date\" DESC\nLIMIT 5000",
-          "sql": "SELECT *\nFROM \"dash_demo\".\"invoices\"\nWHERE \"issue_date\" >= ${issuedFrom} AND \"issue_date\" < ${issuedTo__next_day}\n  AND \"status\" IN (${status})\n  AND \"customer_id\" = ${customerId}\nORDER BY CASE WHEN \"issue_date\" IS NULL THEN 1 ELSE 0 END, \"issue_date\" DESC\nLIMIT 5000",
-          "executeVersion": 1
+          "tables": [
+            "dash_demo.invoices"
+          ]
         },
         "displayConfig": {
-          "widgetTitle": "Invoices",
+          "_auto_type": true,
+          "_auto_dslCurrency": true,
           "dslConfig": {
-            "currency": "EUR",
             "options": {
               "layout": "fitColumns",
               "autoColumns": true,
               "pagination": true,
               "paginationSize": 12,
-              "theme": "simple"
-            }
+              "paginationCounter": "rows"
+            },
+            "currency": "EUR"
           },
           "columnSettings": {
             "invoice_no": {
@@ -636,53 +755,192 @@
             "tax_amount": {
               "columnTitle": "Tax"
             }
-          }
+          },
+          "widgetTitle": "Invoices"
         },
-        "columns": [],
+        "columns": [
+          {
+            "columnName": "invoice_id",
+            "dataType": 4,
+            "typeName": "INTEGER",
+            "columnSize": 32,
+            "decimalDigits": 0,
+            "numPrecRadix": 10,
+            "isNullable": false,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "invoice_no",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "customer_id",
+            "dataType": 4,
+            "typeName": "INTEGER",
+            "columnSize": 32,
+            "decimalDigits": 0,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "source",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "order_id",
+            "dataType": 4,
+            "typeName": "INTEGER",
+            "columnSize": 32,
+            "decimalDigits": 0,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "subscription_id",
+            "dataType": 4,
+            "typeName": "INTEGER",
+            "columnSize": 32,
+            "decimalDigits": 0,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "issue_date",
+            "dataType": 91,
+            "typeName": "DATE",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "due_date",
+            "dataType": 91,
+            "typeName": "DATE",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "amount",
+            "dataType": 3,
+            "typeName": "DECIMAL(12,2)",
+            "columnSize": 12,
+            "decimalDigits": 2,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "tax_amount",
+            "dataType": 3,
+            "typeName": "DECIMAL(12,2)",
+            "columnSize": 12,
+            "decimalDigits": 2,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "status",
+            "dataType": 12,
+            "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          },
+          {
+            "columnName": "last_paid_date",
+            "dataType": 91,
+            "typeName": "DATE",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
+          }
+        ],
         "shape": {
-          "dims": [],
-          "measures": []
+          "dims": [
+            {
+              "name": "invoice_no",
+              "kind": "category-low"
+            },
+            {
+              "name": "source",
+              "kind": "category-low"
+            },
+            {
+              "name": "issue_date",
+              "kind": "temporal"
+            },
+            {
+              "name": "due_date",
+              "kind": "temporal"
+            },
+            {
+              "name": "status",
+              "kind": "category-low"
+            },
+            {
+              "name": "last_paid_date",
+              "kind": "temporal"
+            }
+          ],
+          "measures": [
+            {
+              "name": "amount"
+            },
+            {
+              "name": "tax_amount"
+            }
+          ]
         }
       }
-    ],
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "status",
-          "type": "string",
-          "label": "Status",
-          "description": "",
-          "defaultValue": [],
-          "control": "multiselect",
-          "choices": "SELECT DISTINCT status AS value, status AS label FROM dash_demo.invoices ORDER BY label"
-        },
-        {
-          "id": "customerId",
-          "type": "integer",
-          "label": "Customer",
-          "description": "",
-          "control": "select",
-          "choices": "SELECT '' AS value, '-- All customers --' AS label UNION ALL SELECT CAST(c.customer_id AS VARCHAR) AS value, c.name AS label FROM dash_demo.customers c WHERE EXISTS (SELECT 1 FROM dash_demo.invoices i WHERE i.customer_id = c.customer_id) ORDER BY label"
-        },
-        {
-          "id": "issuedFrom",
-          "type": "date",
-          "label": "Issued from",
-          "description": "",
-          "defaultValue": "{dataToday:startOf year}",
-          "required": true,
-          "control": "date"
-        },
-        {
-          "id": "issuedTo",
-          "type": "date",
-          "label": "Issued to",
-          "description": "",
-          "defaultValue": "{dataToday}",
-          "required": true,
-          "control": "date"
-        }
-      ]
-    }
+    ]
   }
 }

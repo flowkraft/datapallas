@@ -1,6 +1,6 @@
 {
-  "value_active_subscribers_subscribers" : {
-    "field" : "active_subscribers",
+  "value_count_subscribers" : {
+    "field" : "count",
     "format" : "number"
   }
 }

@@ -3,6 +3,7 @@
     "field" : "conversion_avg",
     "format" : "percent",
     "label" : "Conversion rate",
+    "min" : 0,
     "max" : 0.08,
     "bands" : [ {
       "to" : 0.03

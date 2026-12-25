@@ -154,7 +154,7 @@
   </style>
 
     <div id="parameterBarContainer" class="params-bar">
-      <rb-parameters report-id="g-dd-customer-growth" api-base-url="http://localhost:9090/api" show-reload="true"></rb-parameters>
+      <rb-parameters report-id="g-dd-customer-growth" api-base-url="http://localhost:9090/api" show-reload="true" layout="bar"></rb-parameters>
     </div>
   <div class="dashboard-grid">
     <div class="grid-item" style="grid-column: 1 / span 12; grid-row: 1 / span 1;">
@@ -163,12 +163,12 @@
 </div>
     </div>
     <div class="grid-item value-card" style="grid-column: 1 / span 3; grid-row: 2 / span 3;">
-      <p class="value-label" id="tileTitle-value_customer_id_count_customers">Customers</p>
-      <p class="value-figure"><rb-value report-id="g-dd-customer-growth" api-base-url="http://localhost:9090/api" component-id="value_customer_id_count_customers"></rb-value></p>
+      <p class="value-label" id="tileTitle-value_count_customers">Customers</p>
+      <p class="value-figure"><rb-value report-id="g-dd-customer-growth" api-base-url="http://localhost:9090/api" component-id="value_count_customers"></rb-value></p>
     </div>
     <div class="grid-item value-card" style="grid-column: 4 / span 3; grid-row: 2 / span 3;">
-      <p class="value-label" id="tileTitle-value_new_customers_days">New in the last 30 days</p>
-      <p class="value-figure"><rb-value report-id="g-dd-customer-growth" api-base-url="http://localhost:9090/api" component-id="value_new_customers_days"></rb-value></p>
+      <p class="value-label" id="tileTitle-value_count_days">New in the last 30 days</p>
+      <p class="value-figure"><rb-value report-id="g-dd-customer-growth" api-base-url="http://localhost:9090/api" component-id="value_count_days"></rb-value></p>
     </div>
     <div class="grid-item kpi-card" style="grid-column: 7 / span 3; grid-row: 2 / span 3;">
       <rb-trend report-id="g-dd-customer-growth" api-base-url="http://localhost:9090/api" component-id="trend_signup_date_month"></rb-trend>
@@ -183,7 +183,7 @@
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 9 / span 4; grid-row: 5 / span 4; min-height: 320px;">
       <div class="rb-tile-title" id="tileTitle-chart_dd09-chart-segment-mix" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Segment mix</div>
-      <rb-chart fill-height report-id="g-dd-customer-growth" api-base-url="http://localhost:9090/api" component-id="chart_dd09-chart-segment-mix"></rb-chart>
+      <rb-chart fill-height report-id="g-dd-customer-growth" api-base-url="http://localhost:9090/api" component-id="chart_dd09-chart-segment-mix" drill-fields="segment"></rb-chart>
     </div>
     <div class="grid-item rb-map-tile" style="grid-column: 1 / span 6; grid-row: 9 / span 5; min-height: 400px;">
       <div class="rb-tile-title" id="tileTitle-map_dd09-map-customers-by-country" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Customers by country</div>

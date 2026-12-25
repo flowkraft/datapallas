@@ -125,17 +125,18 @@ import {
   enterTextIntoEditor,
   editorLines,
   runSqlQuery,
-  openDslEditor,
   switchToWidget,
   visualizeAs,
-  clickDisplayTab,
-  clickDataTab,
+  openDisplayTab,
+  openDataTab,
   assertWidgetRenders,
   clickWidgetHeader,
   getLastWidgetId,
   addAggregation,
   addGroupBy,
 } from '../../helpers/explore-data-test-helper';
+import { addFilter, closeFilters, openFilters } from '../../helpers/dashboard-filters-helper';
+import { openDslEditor } from '../../helpers/widget-settings-helper';
 
 // The worker's own fixtures (beforeAfterAll: the app), so beforeAll can make what every test shares.
 const test = electronBeforeAfterAllTest as any;
@@ -324,7 +325,7 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_CATEGORICAL);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'chart');
     await assertWidgetRenders(page, 'chart');
     console.log('[A-2] DONE — chart widget visible');
@@ -337,7 +338,7 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_TWO_DIMS);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'pivot');
     await assertWidgetRenders(page, 'pivot');
     console.log('[A-3] DONE — pivot widget visible');
@@ -350,7 +351,7 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_SCALAR);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'value');
     await assertWidgetRenders(page, 'value');
     console.log('[A-4] DONE — number widget visible');
@@ -363,7 +364,7 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_CATEGORICAL);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'map');
     await assertWidgetRenders(page, 'map');
     console.log('[A-5] DONE — map widget visible');
@@ -376,7 +377,7 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_SANKEY);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'sankey');
     await assertWidgetRenders(page, 'sankey');
     console.log('[A-6] DONE — sankey widget visible');
@@ -389,7 +390,7 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_SCALAR);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'gauge');
     await assertWidgetRenders(page, 'gauge');
     console.log('[A-7] DONE — gauge widget visible');
@@ -402,7 +403,7 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_TEMPORAL);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'trend');
     await assertWidgetRenders(page, 'trend');
     console.log('[A-8] DONE — trend widget visible');
@@ -415,7 +416,7 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_SCALAR);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'progress');
     await assertWidgetRenders(page, 'progress');
     console.log('[A-9] DONE — progress widget visible');
@@ -454,7 +455,7 @@ test.describe('Data Canvas Visualizations', () => {
       await expect.poll(async () => (await visualizeAs(page)).best, { timeout: 15_000 }).toEqual(['tabulator']);
 
       // Add aggregation via Data tab Visual mode
-      await clickDataTab(page);
+      await openDataTab(page);
       await addAggregation(page, 0, 'SUM', 'Freight');
 
       // One number now: a value, and no chart.
@@ -479,7 +480,7 @@ test.describe('Data Canvas Visualizations', () => {
     await switchToWidget(page, 'tabulator');
     await assertWidgetRenders(page, 'tabulator');
     // Switch to Display tab and verify #configPanel-tabulator renders
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await expect(page.locator('#configPanel-tabulator')).toBeVisible({ timeout: 5_000 });
     console.log('[B-3] DONE — configPanel-tabulator visible');
   });
@@ -522,7 +523,7 @@ test.describe('Data Canvas Visualizations', () => {
       // the effect to run, then assert the palette.
       await page.locator('#btnRunSqlQuery').click();
       await page.waitForTimeout(2_000);
-      await clickDisplayTab(page);
+      await openDisplayTab(page);
       await page.waitForTimeout(500);  // give the store → columns effect time to flush
 
       // DO NOT click #btnQueryTab-visual here: it calls forceVisualMode() which reverts
@@ -537,7 +538,7 @@ test.describe('Data Canvas Visualizations', () => {
       console.log('[C-2] START — Script mode: type Groovy, click Run Script, assert tabulator renders');
       // C-1 ended on the Display tab — switch back to Data tab first so the
       // QueryBuilder sub-tabs (#btnQueryTab-finetune) are visible and clickable.
-      await clickDataTab(page);
+      await openDataTab(page);
       await page.waitForTimeout(300);
       await page.locator('#btnQueryTab-finetune').click();
       await page.waitForTimeout(500);
@@ -560,7 +561,7 @@ test.describe('Data Canvas Visualizations', () => {
       await page.waitForTimeout(300);
 
       // Switch to tabulator widget so the script result has a widget to render into
-      await clickDataTab(page);
+      await openDataTab(page);
       await switchToWidget(page, 'tabulator');
 
       // Run Script — backend executes Groovy, result stored in dataSource.scriptResult,
@@ -723,9 +724,9 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_CATEGORICAL);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'chart');
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await expect(page.locator('#configPanel-chart')).toBeVisible({ timeout: 5_000 });
     // bar should be auto-selected for categorical data
     const barBtn = page.locator('#btnChartType-bar');
@@ -754,9 +755,9 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_CHART_TEMPORAL);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'chart');
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     const lineBtn = page.locator('#btnChartType-line');
     await lineBtn.waitFor({ state: 'visible', timeout: 5_000 });
     await expect(lineBtn).toHaveAttribute('aria-pressed', 'true');
@@ -770,9 +771,9 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Order Details');
     await runSqlQuery(page, SQL_CHART_MULTIMEASURE);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'chart');
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     const scatterBtn = page.locator('#btnChartType-scatter');
     await scatterBtn.waitFor({ state: 'visible', timeout: 5_000 });
     await expect(scatterBtn).toHaveAttribute('aria-pressed', 'true');
@@ -786,9 +787,9 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_SCALAR);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'value');
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await expect(page.locator('#configPanel-value')).toBeVisible({ timeout: 5_000 });
     const fieldSelect = page.locator('#selectValueField');
     await fieldSelect.waitFor({ state: 'visible', timeout: 3_000 });
@@ -806,9 +807,9 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_TEMPORAL);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'trend');
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await expect(page.locator('#configPanel-trend')).toBeVisible({ timeout: 5_000 });
     const dateSelect  = page.locator('#selectTrendDate');
     const valueSelect = page.locator('#selectTrendValue');
@@ -843,9 +844,9 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_CATEGORICAL);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'map');
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await expect(page.locator('#configPanel-map')).toBeVisible({ timeout: 5_000 });
     // ShipCountry names countries, and there is no latitude or longitude: one map fits, so nothing is asked.
     await expect.poll(() => page.locator('[id^="widgetViz-"]').last().evaluate((el) => (el as unknown as { options?: { mapType?: string } }).options?.mapType),
@@ -861,9 +862,9 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_SCALAR);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'gauge');
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await expect(page.locator('#configPanel-gauge')).toBeVisible({ timeout: 5_000 });
     await expect(page.locator('#selectGaugeField'), 'one number, and nothing to choose').toHaveCount(0);
     // Min/max inputs must be present
@@ -883,9 +884,9 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_SCALAR);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'progress');
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await expect(page.locator('#configPanel-progress')).toBeVisible({ timeout: 5_000 });
     await expect(page.locator('#selectProgressField'), 'one number, and nothing to choose').toHaveCount(0);
     // Goal input present and editable
@@ -904,9 +905,9 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_SANKEY);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'sankey');
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await expect(page.locator('#configPanel-sankey')).toBeVisible({ timeout: 5_000 });
     // Source and target should auto-pick the two dimension columns
     const sourceSelect = page.locator('#selectSankeySource');
@@ -928,9 +929,9 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_TWO_DIMS);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'pivot');
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await expect(page.locator('#configPanel-pivot')).toBeVisible({ timeout: 5_000 });
     console.log('[D-pivot] DONE — pivot config panel visible');
   });
@@ -942,7 +943,7 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await switchToWidget(page, 'tabulator');
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await expect(page.locator('#configPanel-tabulator')).toBeVisible({ timeout: 5_000 });
     console.log('[D-tabulator] DONE — tabulator config panel visible');
   });
@@ -954,7 +955,7 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Categories');
     await switchToWidget(page, 'detail');
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await expect(page.locator('#configPanel-detail')).toBeVisible({ timeout: 5_000 });
     console.log('[D-detail] DONE — detail config panel visible');
   });
@@ -978,9 +979,9 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_CATEGORICAL);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'chart');
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await expect(page.locator('#configPanel-chart')).toBeVisible({ timeout: 5_000 });
 
     const canvasUrl = page.url();
@@ -1045,7 +1046,7 @@ test.describe('Data Canvas Visualizations', () => {
     await clickWidgetHeader(page, 'chart');
 
     // Re-open display tab and DSL editor
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await expect(page.locator('#configPanel-chart')).toBeVisible({ timeout: 5_000 });
     await openDslEditor(page);
 
@@ -1066,7 +1067,7 @@ test.describe('Data Canvas Visualizations', () => {
 
     const canvasUrl = page.url();
 
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await openDslEditor(page);
 
     // Tabulator DSL must contain the canonical seeded layout — `layout 'fitColumns'`.
@@ -1100,7 +1101,7 @@ test.describe('Data Canvas Visualizations', () => {
 
     await assertWidgetRenders(page, 'tabulator');
     await clickWidgetHeader(page, 'tabulator');
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await expect(page.locator('#configPanel-tabulator')).toBeVisible({ timeout: 5_000 });
     await openDslEditor(page);
 
@@ -1117,12 +1118,12 @@ test.describe('Data Canvas Visualizations', () => {
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_TWO_DIMS);
-    await clickDataTab(page);
+    await openDataTab(page);
     await switchToWidget(page, 'pivot');
 
     const canvasUrl = page.url();
 
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await expect(page.locator('#configPanel-pivot')).toBeVisible({ timeout: 5_000 });
     await openDslEditor(page);
 
@@ -1156,7 +1157,7 @@ test.describe('Data Canvas Visualizations', () => {
 
     await assertWidgetRenders(page, 'pivot');
     await clickWidgetHeader(page, 'pivot');
-    await clickDisplayTab(page);
+    await openDisplayTab(page);
     await expect(page.locator('#configPanel-pivot')).toBeVisible({ timeout: 5_000 });
     await openDslEditor(page);
 
@@ -1167,41 +1168,27 @@ test.describe('Data Canvas Visualizations', () => {
 
   test('E-4: parameters — filter-bar DSL persist (navigate away/back)', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    console.log('[E-4] START — filter-bar filterDsl: add param, flip label Param1→E2E_LABEL, navigate away/back, assert label persists');
+    console.log('[E-4] START — filter-bar filterDsl: add a filter, change its label Region→E2E_LABEL in the code, navigate away/back, assert label persists');
     // Fresh empty canvas — no widget Display tab open, so no widget #btnDslToggle in DOM
     await createFreshCanvas(page, DATA_CANVAS_URL, 'E4 — Parameters | DSL persist');
 
     const canvasUrl = page.url();
 
-    // Open filter-bar config via gear icon (visible in edit mode, which is the default)
-    const configBtn = page.locator('#btnConfigureFilters');
-    await configBtn.waitFor({ state: 'visible', timeout: 5_000 });
-    await configBtn.click();
-    await page.waitForTimeout(300);
-
-    // Add one parameter — emptyParam() seeds id='param1', label='Param1', type='string'.
-    // This triggers serialize → populates filterDsl with a `parameter('param1') { … label 'Param1' … }` entry.
-    await page.locator('#btnAddParameter').waitFor({ state: 'visible', timeout: 3_000 });
-    await page.locator('#btnAddParameter').click();
-    await page.waitForTimeout(800); // serialize debounce (500ms) + margin
-
-    // Open DSL section in modal (#filterDslEditorContainer added for testability)
-    await openDslEditor(page, '#filterDslEditorContainer', '#btnFilterDslToggle');
-
-    // Parameters DSL must contain the canonical block + the seeded label.
-    // Line-by-line read preserves newlines for the paste-back round-trip; see E-1.
-    const dslBeforeLines = await editorLines(page, 'filterDslEditorInput');
-    const dslBefore = dslBeforeLines.join('\n');
-    expect(dslBefore).toMatch(/parameters|reportparameters/i);
-    expect(dslBefore).toMatch(/label\s+'Param1'/);
+    // One filter, set up in the dialog; then the same filter as code.
+    await openFilters(page);
+    await addFilter(page, { label: 'Region', asks: 'text' });
+    await page.locator('#btnFilterDslToggle').click();
+    await expect
+      .poll(async () => (await editorLines(page, 'filterDslEditorInput')).join('\n'), 'the code of the filter: its block and its label')
+      .toMatch(/reportParameters[\s\S]*label\s+'Region'/);
+    const dslBefore = (await editorLines(page, 'filterDslEditorInput')).join('\n');
 
     // AI help button for filter-bar DSL
     await expect(page.locator('#btnAiHelpFilters')).toBeVisible({ timeout: 3_000 });
 
-    // Flip the first parameter's label Param1 → E2E_LABEL. `label` is a parameter
-    // keyword, round-trips cleanly through the parser. See E-1 for the clipboard
-    // + Ctrl+V rationale.
-    const newDsl = dslBefore.replace(/label\s+'Param1'/, "label 'E2E_LABEL'");
+    // Change the label in the code. `label` is a parameter keyword, round-trips cleanly through
+    // the parser. See E-1 for the clipboard + Ctrl+V rationale.
+    const newDsl = dslBefore.replace(/label\s+'Region'/, "label 'E2E_LABEL'");
     await page.evaluate(async (text) => { await navigator.clipboard.writeText(text); }, newDsl);
     await page.locator('#filterDslEditorInput').click();
     await page.keyboard.press('Control+A');
@@ -1209,7 +1196,7 @@ test.describe('Data Canvas Visualizations', () => {
     await page.waitForTimeout(300);
 
     // Close modal, wait for canvas auto-save (filterDsl is included in canvas state)
-    await page.locator('#btnDoneFilters').click();
+    await closeFilters(page);
     await page.waitForTimeout(3_000);
 
     // Navigate away/back
@@ -1218,20 +1205,14 @@ test.describe('Data Canvas Visualizations', () => {
     await page.goto(canvasUrl);
     await waitNetworkQuiet(page);
 
-    // Re-open filter config
-    await page.locator('#btnConfigureFilters').waitFor({ state: 'visible', timeout: 5_000 });
-    await page.locator('#btnConfigureFilters').click();
-    await page.waitForTimeout(300);
+    // The dialog and its code again: the new label, not the old one.
+    await openFilters(page);
+    const code = page.locator('#filterDslEditorInput');
+    if (!(await code.isVisible())) await page.locator('#btnFilterDslToggle').click();
+    await expect(code).toContainText(/label\s+'E2E_LABEL'/);
+    await expect(code).not.toContainText(/label\s+'Region'/);
 
-    // Re-open DSL in modal
-    await openDslEditor(page, '#filterDslEditorContainer', '#btnFilterDslToggle');
-
-    const dslAfter = await page.locator('#filterDslEditorInput').textContent() ?? '';
-    expect(dslAfter).toMatch(/label\s+'E2E_LABEL'/);
-    expect(dslAfter).not.toMatch(/label\s+'Param1'/);
-
-    // Close modal cleanly
-    await page.locator('#btnDoneFilters').click();
+    await closeFilters(page);
     console.log('[E-4] DONE — filter-bar filterDsl label=E2E_LABEL persisted through navigation');
   });
 

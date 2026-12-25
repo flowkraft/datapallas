@@ -5,30 +5,25 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: pivot_dd06-pivot-weekday-hour (type=pivot, dataSource=sql) ───
+// ─── Widget: pivot_dd06-pivot-weekday-hour (type=pivot, dataSource=visual) ───
 component('pivot_dd06-pivot-weekday-hour') {
     ctx.reportData = query('''
-SELECT dayname(o.order_ts) AS weekday,
-       lpad(hour(o.order_ts)::VARCHAR, 2, '0') AS hour_of_day,
-       count(*) AS orders
-FROM dash_demo.orders o
-WHERE o.channel = :channel
-GROUP BY 1, 2
+SELECT CAST(dayofweek("order_ts") AS INTEGER) AS "order_ts", CAST(hour("order_ts") AS INTEGER) AS "order_hour", COUNT(*) AS "count"
+FROM "dash_demo"."orders"
+WHERE "channel" = :channel
+GROUP BY CAST(dayofweek("order_ts") AS INTEGER), CAST(hour("order_ts") AS INTEGER)
+LIMIT 10000
 ''')
 }
 
 // ─── Widget: chart_dd06-chart-orders-by-month-of-year (type=chart, dataSource=visual) ───
 component('chart_dd06-chart-orders-by-month-of-year') {
     ctx.reportData = query('''
-SELECT *
-FROM (
-  SELECT CAST(month("order_ts") AS INTEGER) AS "order_ts", COUNT("order_id") AS "order_id_count"
-  FROM "dash_demo"."orders"
-  WHERE "channel" = :channel
-  GROUP BY CAST(month("order_ts") AS INTEGER)
-) grouped_rows
-ORDER BY CASE WHEN "order_ts" IS NULL THEN 1 ELSE 0 END, "order_ts" ASC
-LIMIT 12
+SELECT CAST(month("order_ts") AS INTEGER) AS "order_ts", COUNT(*) AS "count"
+FROM "dash_demo"."orders"
+WHERE "channel" = :channel
+GROUP BY CAST(month("order_ts") AS INTEGER)
+LIMIT 10000
 ''')
 }
 
@@ -55,17 +50,15 @@ ORDER BY 1
 ''')
 }
 
-// ─── Widget: chart_dd06-chart-daily-orders-black-friday (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd06-chart-daily-orders-black-friday (type=chart, dataSource=visual) ───
 component('chart_dd06-chart-daily-orders-black-friday') {
     ctx.reportData = query('''
-SELECT o.order_ts::DATE AS day,
-       count(*) AS orders
-FROM dash_demo.orders o
-WHERE o.order_ts >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 2 MONTH
-  AND o.order_ts < date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 16 DAY
-  AND o.channel = :channel
-GROUP BY 1
-ORDER BY 1
+SELECT strftime("order_ts", '%Y-%m-%d') AS "order_ts", COUNT(*) AS "count"
+FROM "dash_demo"."orders"
+WHERE "order_ts" >= DATE '2025-11-01' AND "order_ts" < DATE '2025-12-16'
+  AND "channel" = :channel
+GROUP BY strftime("order_ts", '%Y-%m-%d')
+LIMIT 10000
 ''')
 }
 

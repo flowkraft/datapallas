@@ -1,7 +1,6 @@
 chart('chart_dd25-chart-category-share-here-vs-everyone') {
   type 'bar'
   data {
-    labelField 'category'
     datasets {
       dataset {
         field 'share_here_pct'
@@ -12,6 +11,7 @@ chart('chart_dd25-chart-category-share-here-vs-everyone') {
         label 'Everywhere, % of revenue'
       }
     }
+    labelField 'category'
   }
 }
 
@@ -19,7 +19,6 @@ chart('chart_dd25-chart-category-share-here-vs-everyone') {
 chart('chart_dd25-chart-quarterly-index') {
   type 'line'
   data {
-    labelField 'quarter'
     datasets {
       dataset {
         field 'index_here'
@@ -30,6 +29,7 @@ chart('chart_dd25-chart-quarterly-index') {
         label 'Everywhere'
       }
     }
+    labelField 'quarter'
   }
 }
 
@@ -37,12 +37,11 @@ chart('chart_dd25-chart-quarterly-index') {
 chart('chart_dd25-chart-channel-mix-here') {
   type 'pie'
   data {
-    labelField 'channel'
     datasets {
       dataset {
         field 'share_pct'
-        label '% of orders'
       }
     }
+    labelField 'channel'
   }
 }

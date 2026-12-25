@@ -1,229 +1,93 @@
 // ═══════════════════════════════════════════════════════════════════════════════
-// data-canvas-use-cases.spec.ts
-// 22 end-to-end tests — one per business dashboard use case (Northwind, SQLite).
-// Each test creates a canvas, builds a multi-widget dashboard via the UI,
-// asserts every widget renders, publishes to DataPallas, then deletes the
-// canvas via the UI in a finally block (zero leftover state after any run).
+// explore-data-use-cases.spec.ts
+// Dashboards for real questions, each built in the Canvas the way a person builds it, published, and held to its numbers.
 //
-// Principles enforced:
-//   • No .catch() — every assertion fails hard on real failure
-//   • Named semantic IDs only — no structural CSS selectors
-//   • SQLite-compatible SQL throughout (no TOP 1, QUARTER(), DAYOFWEEK())
-//   • State hygiene — each test cleans up via UI before it ends
+//   D1–D22   dashboards on Northwind (SQLite): sales, employees, logistics, stock, suppliers, …
+//   D23–D26  the Northwind cube: its answers, and the cube itself on the dashboard
+//   D24, D27–D40  one question each, on the demo data of the shipped `northwind.duckdb`: what the SQL of the clicks says, and what it finds
+//   D41      a cube that follows whoever is looking
+//
+// A test is the story of its dashboard, in the words of `dashboard-demos/recipe.ts`: what is picked, what is asked by clicks, and SQL or a script only
+// where the question is more than clicks can say; its look, its place, a short look at the other side now and then. What the Canvas picks well by
+// itself is not said. Then the published page is opened, and each widget, by the name it has in the story, answers with the right rows.
+//
+// Every test makes its own canvas and takes it back again, whatever happens.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-import { expect, type Page, type Browser } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 import { Helpers } from '../../utils/helpers';
 import { electronBeforeAfterAllTest } from '../../utils/common-setup';
 import { Constants } from '../../utils/constants';
 import { FluentTester } from '../../helpers/fluent-tester';
 import { ConnectionsTestHelper } from '../../helpers/areas/connections-test-helper';
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
-import { getCanvasComponentIds, assertDashboardRendersCorrectly, expectPublishedTiles } from '../../helpers/dashboard-test-helper';
+import { buildDashboard, publishedFrom, type Row } from '../../helpers/built-dashboard';
 import { reseedCubeDemoData, type AdminFetch } from '../../helpers/cube-stories-test-helper';
-import {
-  type WidgetType,
-  getLastWidgetId,
-  toConnectionCode,
-  demoShiftDays,
-  shiftedDay,
-  createFreshCanvas,
-  selectConnection,
-  addTableToCanvas,
-  addCubeToCanvas,
-  openCubeFolders,
-  selectCubeFields,
-  switchToWidget,
-  enterTextIntoEditor,
-  runSqlQuery,
-  runGroovyScript,
-  clickDataTab,
-  clickDisplayTab,
-  openDslEditor,
-  layoutWidgetsByDrag,
-  addUIElement,
-  addAggregation,
-  addGroupBy,
-  addVisualSort,
-  setVisualLimit,
-  addVisualFilter,
-  bindVisualFilterToParam,
-  addComputedColumn,
-  setAggregationCondition,
-  showAggregationAs,
-  matchAnyFilter,
-  setTimeBucket,
-  waitForAnswer,
-} from '../../helpers/explore-data-test-helper';
+import { setShowSamples, withFreshCanvas } from '../../helpers/dashboard-demos/canvas-mechanics-helper';
+import type { VisualFilter } from '../../helpers/dashboard-demos/recipe';
+import { runSteps } from '../../helpers/dashboard-demos/recipe-runner';
+import { assertDashboardRendersCorrectly } from '../../helpers/dashboard-test-helper';
+import { bindVisualFilterToParam, demoShiftDays, glanceAtFinetune, shiftedDay, toConnectionCode } from '../../helpers/explore-data-test-helper';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const test = electronBeforeAfterAllTest as any;
+
+const AGORA_APP_ID = 'flowkraft-data-canvas';
+const AGORA_BASE_URL = 'http://localhost:8440';
+const DATA_CANVAS_URL = `${AGORA_BASE_URL}/explore-data`;
+const SERVER_URL = 'http://localhost:9090';
+/** The connection of D1 to D22, which the first of them to run makes. */
+const NORTHWIND = 'UseCase-sqlite';
+const NORTHWIND_CODE = toConnectionCode(NORTHWIND, 'sqlite');
 
 /** The admin API key on every call: the seed endpoint is an author's. */
 const adminFetch: AdminFetch = (url, init = {}) =>
   fetch(url, { ...init, headers: { ...(init.headers as Record<string, string>), ...Helpers.apiKeyHeader() } });
 
-// ── Constants ──────────────────────────────────────────────────────────────────
+// ── What is on the screen ─────────────────────────────────────────────────────
 
-const AGORA_APP_ID   = 'flowkraft-data-canvas';
-const AGORA_BASE_URL = 'http://localhost:8440';
-const DATA_CANVAS_URL = `${AGORA_BASE_URL}/explore-data`;
-const DB_VENDOR       = 'sqlite';
-const CONNECTION_NAME = `UseCase-${DB_VENDOR}`;
+/** What a list offers, in the words a person reads. */
+const optionsOf = (page: Page, list: string): Promise<string[]> => page.locator(`${list} option`).allTextContents();
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+/** The values a list offers under one of its headings. */
+const optionsUnder = (page: Page, list: string, heading: string): Promise<string[]> =>
+  page.locator(`${list} optgroup[label^="${heading}"] option`).evaluateAll((all) => all.map((one) => (one as HTMLOptionElement).value));
 
-/** Navigate to canvas list, create a new canvas, rename it, select the connection.
- *  Uses the proven shared-helper pattern from explore-data-visualizations.spec. */
-async function createCanvas(page: Page, name: string): Promise<void> {
-  await createFreshCanvas(page, DATA_CANVAS_URL, name);
-  await selectConnection(page, CONNECTION_NAME, DB_VENDOR);
+/** "Show in dashboard": the cube itself is published, its tree of fields with it, which moves onto the canvas. */
+async function showTheCubeItself(page: Page): Promise<void> {
+  await page.locator('#chkCubeShowInDashboard').check();
+  await expect(page.locator('#cubeOnCanvasNote')).toBeVisible({ timeout: 10_000 });
 }
 
-/**
- * Open FilterBarConfigPanel, switch to DSL editor, type the full filterDsl, save.
- * Used before adding widgets so that param IDs are available to ScriptAssembler.
- */
-async function addFilterBarParam(page: Page, dslCode: string): Promise<void> {
-  await page.locator('#btnConfigureFilters').click();
-  await page.locator('#btnFilterDslToggle').waitFor({ state: 'visible', timeout: 5_000 });
-  await page.locator('#btnFilterDslToggle').click();
-  const dslEditor = page.locator('#filterDslEditorInput');
-  await dslEditor.waitFor({ state: 'visible', timeout: 5_000 });
-  await dslEditor.click();
-  await page.keyboard.press('Control+a');
-  await enterTextIntoEditor(page, dslCode);
-  await page.locator('#btnDoneFilters').click();
-  await page.waitForTimeout(1_500); // autosave debounce
-  // Wait for the filter bar's form to appear — confirms DSL parsed, parameters mounted,
-  // and valueChange with default values fired into the canvas store.
-  await page.locator('#formReportParameters').waitFor({ state: 'visible', timeout: 10_000 });
-  await page.waitForTimeout(500); // let Zustand store write and React re-render complete
+// ── What the server answers ───────────────────────────────────────────────────
+
+/** The rows a question finds, asked as a widget on the canvas asks it, with these values of the filters. */
+async function askOnCanvas(
+  page: Page, connectionId: string, sql: string, params: Record<string, string> = {}, paramTypes: Record<string, string> = {},
+): Promise<Row[]> {
+  return page.evaluate(async (question) => {
+    const answer = await fetch('/api/dp/queries/run-sql', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(question) });
+    return (await answer.json()).data as Row[];
+  }, { connectionId, sql, params, paramTypes });
 }
 
-/**
- * Add a widget via SchemaBrowser (click table → "Add? Yes"), set its SQL via
- * the finetune tab, switch to the target widget type, assert the web component renders.
- * Parameterised SQL (${param} placeholders) are sent to the backend along with
- * the current filterValues; the backend converts them to JDBI :param syntax and
- * binds them safely, so a concrete filter value in the canvas filter bar is all
- * that is needed for column detection to return rows.
- */
-async function addWidget(
-  page:       Page,
-  tableName:  string,
-  sql:        string,
-  widgetType: WidgetType,
-): Promise<void> {
-  await addTableToCanvas(page, tableName);
-  await runSqlQuery(page, sql);
-  await clickDataTab(page);
-  await switchToWidget(page, widgetType);
-  await expect(page.locator(`[id="widgetViz-${await getLastWidgetId(page)}"]`)).toBeVisible({ timeout: 20_000 });
+/** What the server knows about whoever is signed in: the names a filter or a cube can follow, and their values. */
+const knownByTheServer = (page: Page): Promise<Record<string, string>> =>
+  page.evaluate(async () => (await fetch('/api/dp/user-variables')).json());
+
+/** A cube on the published page that is open, asked for its fields (`query`) or for the rows behind a number (`drill`), as the page itself asks it. */
+async function askLiveCube(page: Page, reportId: string, componentId: string, what: 'query' | 'drill', question: Row) {
+  const answer = await page.evaluate(async ([path, body]) => {
+    // The token goes back in a header, as the page does: the server takes no POST of a session without it.
+    const token = /(?:^|;\s*)XSRF-TOKEN=([^;]+)/.exec(document.cookie)?.[1];
+    const headers = { 'Content-Type': 'application/json', ...(token ? { 'X-XSRF-TOKEN': decodeURIComponent(token) } : {}) };
+    const got = await fetch(path, { method: 'POST', headers, body });
+    return { status: got.status, text: await got.text() };
+  }, [`/api/reports/${reportId}/cube/${componentId}/${what}`, JSON.stringify(question)]);
+  return { ...answer, json: () => JSON.parse(answer.text) };
 }
 
-/**
- * Add a widget whose data comes from a Groovy script (Finetune → Script mode)
- * instead of SQL. Mirrors addWidget but routes through runGroovyScript.
- * The script should return a List<Map> — typically `ctx.dbSql.rows(sql)` then `return data`.
- */
-async function addScriptWidget(
-  page:       Page,
-  tableName:  string,
-  script:     string,
-  widgetType: WidgetType,
-): Promise<void> {
-  await addTableToCanvas(page, tableName);
-  await runGroovyScript(page, script);
-  await clickDataTab(page);
-  await switchToWidget(page, widgetType);
-  await expect(page.locator(`[id="widgetViz-${await getLastWidgetId(page)}"]`)).toBeVisible({ timeout: 20_000 });
-}
-
-/**
- * Add a Visual-mode widget. addTableToCanvas leaves the canvas on the Visual
- * sub-tab with an implicit SELECT * on the chosen table, so for "plain visual"
- * we just switch widget type. For variants (filter/group/sort/param), pass
- * a `customize` callback that clicks Add-Aggregation / Add-GroupBy /
- * Add-Sort / Add-Filter — then we re-run the visual query.
- */
-async function addVisualWidget(
-  page:       Page,
-  tableName:  string,
-  widgetType: WidgetType,
-  customize?: () => Promise<void>,
-): Promise<void> {
-  await addTableToCanvas(page, tableName);
-  if (customize) {
-    await customize();
-    await waitForAnswer(page);
-  }
-  await switchToWidget(page, widgetType);
-  await expect(page.locator(`[id="widgetViz-${await getLastWidgetId(page)}"]`)).toBeVisible({ timeout: 20_000 });
-}
-
-/** For the currently-selected widget, open the Display tab's DSL editor, replace
- *  its content with the given DSL, and wait for autosave (useDslSync serialize
- *  debounce 600ms + canvas autosave debounce 1200ms). Returns to the Data tab.
- *  Used to exercise the custom-DSL path for chart / tabulator / pivot widgets. */
-async function setCustomWidgetDsl(page: Page, dsl: string): Promise<void> {
-  await clickDisplayTab(page);
-  await openDslEditor(page);
-  const editor = page.locator('#dslEditorInput');
-  await editor.click();
-  await page.keyboard.press('Control+a');
-  await enterTextIntoEditor(page, dsl);
-  await page.waitForTimeout(3_000);
-  await clickDataTab(page);
-}
-
-/** Click Publish, confirm, assert success banner, close dialog.
- *  Captures the export API response and returns the backend-generated reportId
- *  and absolute dashboardUrl — so tests don't need to duplicate the slugify logic. */
-async function publishDashboard(page: Page): Promise<{ reportId: string; dashboardUrl: string }> {
-  // Let any in-flight preview queries / schema fetches settle before publish
-  // so the server is not competing for threads while processing the export.
-  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
-  await page.locator('#btnPublishDashboard').click();
-  const confirmBtn = page.locator('#btnPublishConfirm');
-  await confirmBtn.waitFor({ state: 'visible', timeout: 5_000 });
-
-  const [response] = await Promise.all([
-    page.waitForResponse(
-      r => /\/canvases\/[^/]+\/export$/.test(r.url()) && r.request().method() === 'POST',
-      { timeout: 90_000 },
-    ),
-    confirmBtn.click(),
-  ]);
-  const body = await response.json();
-
-  await page.locator('#publishSuccess').waitFor({ state: 'visible', timeout: 30_000 });
-  await expect(page.locator('#publishSuccess')).toBeVisible();
-  await page.locator('#btnPublishClose').click();
-
-  return { reportId: body.reportId, dashboardUrl: body.dashboardUrl };
-}
-
-/**
- * Navigate to canvas list, force-click the (opacity-0) delete button by aria-label,
- * confirm deletion. Leaves the page on the canvas list.
- */
-async function deleteCanvasViaUI(page: Page, canvasName: string): Promise<void> {
-  // The canvas list's delete buttons are named after the canvas id; the test knows its canvas by name.
-  const canvases: Array<{ id: string; name: string }> =
-    await (await page.request.get('http://localhost:9090/api/canvases')).json();
-  const named = canvases.filter((canvas) => canvas.name === canvasName);
-  expect(named, `one canvas is called ${canvasName}`).toHaveLength(1);
-  await page.goto(DATA_CANVAS_URL);
-  await page.waitForLoadState('networkidle');
-  // The delete button is opacity-0 until hover; force bypasses the visibility check
-  await page.locator(`[id="btnDeleteCanvas-${named[0].id}"]`).click({ force: true });
-  await page.locator('#btnConfirmDeleteCanvas').waitFor({ state: 'visible', timeout: 5_000 });
-  await page.locator('#btnConfirmDeleteCanvas').click();
-  await page.waitForTimeout(1_500);
-}
-
-// ── Geo-locations synthetic table (used by D22 for pin-map testing) ────────────
+// ── The places of D22 ─────────────────────────────────────────────────────────
 
 const GEO_ROWS = [
   { name: 'New York',    lat:  40.7128,  lon:  -74.0060  },
@@ -239,92 +103,86 @@ const GEO_ROWS = [
 ];
 
 /**
- * Runs a Groovy script on the spec's own connection through the seed endpoint, the one door that
- * may change data: `run-sql` answers a single SELECT/WITH and nothing else (`AdHocSqlGuard`), on
- * purpose. The seed is accepted at once and goes on behind the answer, so the callers wait for
+ * Runs a Groovy script on the Northwind connection through the seed endpoint, the one door that may change data: `run-sql` answers a single
+ * SELECT/WITH and nothing else (`AdHocSqlGuard`), on purpose. The seed is accepted at once and goes on behind the answer, so the callers wait for
  * what it makes. The script gets `dbSql`, a `groovy.sql.Sql` on the connection.
  */
 async function runSeedScript(script: string): Promise<void> {
-  const connectionCode = toConnectionCode(CONNECTION_NAME, DB_VENDOR);
-  const accepted = await fetch(`http://localhost:9090/api/connections/${connectionCode}/run-seed`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...Helpers.apiKeyHeader() },
-    body: JSON.stringify({ script, params: {} }),
+  const accepted = await adminFetch(`${SERVER_URL}/api/connections/${NORTHWIND_CODE}/run-seed`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ script, params: {} }),
   });
   expect(accepted.status, 'the seed script was accepted').toBe(200);
 }
 
 /** The rows of `geo_locations`, or null while the table is not there. */
 async function geoLocationsCount(): Promise<number | null> {
-  const connectionCode = toConnectionCode(CONNECTION_NAME, DB_VENDOR);
-  const answer = await fetch('http://localhost:9090/api/queries/run-sql', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...Helpers.apiKeyHeader() },
-    body: JSON.stringify({ connectionId: connectionCode, sql: 'SELECT COUNT(*) AS n FROM geo_locations' }),
+  const answer = await adminFetch(`${SERVER_URL}/api/queries/run-sql`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ connectionId: NORTHWIND_CODE, sql: 'SELECT COUNT(*) AS n FROM geo_locations' }),
   });
-  if (!answer.ok) return null;
-  const payload = await answer.json();
-  return Number((payload.data as Record<string, unknown>[])[0].n);
+  return answer.ok ? Number((await answer.json()).data[0].n) : null;
 }
 
 async function setupGeoLocations(): Promise<void> {
   const statements = [
     'CREATE TABLE IF NOT EXISTS geo_locations (name TEXT PRIMARY KEY, lat REAL, lon REAL)',
-    ...GEO_ROWS.map((row) =>
-      `INSERT OR IGNORE INTO geo_locations VALUES('${row.name}', ${row.lat}, ${row.lon})`),
+    ...GEO_ROWS.map((row) => `INSERT OR IGNORE INTO geo_locations VALUES('${row.name}', ${row.lat}, ${row.lon})`),
   ];
   await runSeedScript(statements.map((sql) => `dbSql.execute(${JSON.stringify(sql)})`).join('\n'));
-  await expect
-    .poll(geoLocationsCount, { timeout: 60_000, intervals: [1_000] })
-    .toBe(GEO_ROWS.length);
+  await expect.poll(geoLocationsCount, { timeout: 60_000, intervals: [1_000] }).toBe(GEO_ROWS.length);
 }
 
 async function teardownGeoLocations(): Promise<void> {
   await runSeedScript(`dbSql.execute(${JSON.stringify('DROP TABLE IF EXISTS geo_locations')})`);
-  await expect
-    .poll(geoLocationsCount, { timeout: 60_000, intervals: [1_000] })
-    .toBeNull();
+  await expect.poll(geoLocationsCount, { timeout: 60_000, intervals: [1_000] }).toBeNull();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// TEST SUITE — 22 independent tests, one per dashboard (~55 min total)
-// Shared setup: connection + Agora + external browser created once in beforeAll.
-// Each test is independent: a failure in D3 does NOT prevent D4–D22 from running.
+// One connection, one Agora and one browser for all of them, made once. A test that fails does not keep the next one from running.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 test.describe('Data Canvas Use Cases', () => {
   let externalBrowser: Browser | null = null;
   let page: Page;
-  // Stored so afterAll can stop the Agora server regardless of test outcome
+  // Kept for afterAll, which stops the Agora whatever the tests did.
   let electronPage: Page | null = null;
+
+  /** A canvas of its own on the Northwind connection. */
+  const onNorthwind = (name: string, build: () => Promise<void>): Promise<void> => withFreshCanvas(page, name, build, NORTHWIND_CODE);
+
+  /** A canvas of its own on a connection of its own, to a copy of the shipped `northwind.duckdb`. The canvas, the connection and the copy go again. */
+  async function onSampleCopy(name: string, connection: string, build: (connectionCode: string) => Promise<void>): Promise<void> {
+    const connectionCode = toConnectionCode(connection, 'duckdb');
+    await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(new FluentTester(electronPage!), connection, 'duckdb');
+    // This is what makes the copy, and points the connection at it. It also changes the connection's label, not its code.
+    await ConnectionsTestHelper.readUpdateAndAssertDatabaseConnection(new FluentTester(electronPage!), connection, 'duckdb');
+    try {
+      await withFreshCanvas(page, name, () => build(connectionCode), connectionCode);
+    } finally {
+      await ConnectionsTestHelper.deleteAndAssertDatabaseConnection(new FluentTester(electronPage!), `${connectionCode}\\.xml`, 'duckdb');
+      await new FluentTester(electronPage!).deleteFolder(`${process.env.PORTABLE_EXECUTABLE_DIR}/db/sample-northwind-duckdb-test`);
+    }
+  }
+
+  test.beforeEach(() => test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS));
 
   test.beforeAll(async ({ beforeAfterAll }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    // Get the Electron/browser first page for connection + Agora setup
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const app = beforeAfterAll as any;
-    electronPage = process.env.TEST_ENV === 'electron'
-      ? await app.firstWindow()
-      : app.context.pages()[0];
+    electronPage = process.env.TEST_ENV === 'electron' ? await app.firstWindow() : app.context.pages()[0];
     // This page is the worker's, opened without signing in; on the Server it still shows the login form.
     await Helpers.signInIfLoginFormIsShown(electronPage!);
 
-    // Many of this file's truths are counts and months of the cube demo data as it was frozen
-    // (the first month a deal closed, the 425 deals closed by a date): load it on that day.
-    await reseedCubeDemoData(adminFetch, 'http://localhost:9090');
+    // Many of this file's truths are counts and months of the cube demo data as it was frozen (the first month a deal closed, the 425 deals closed
+    // by a date): load it on that day.
+    await reseedCubeDemoData(adminFetch, SERVER_URL);
 
-    const connectionCode = toConnectionCode(CONNECTION_NAME, DB_VENDOR);
-    const dbConnsResp = await fetch('http://localhost:9090/api/connections?type=database', { headers: Helpers.apiKeyHeader() });
-    const existingConns: Array<{ fileName: string }> = await dbConnsResp.json();
-    if (!existingConns.some(c => c.fileName === `${connectionCode}.xml`)) {
-      await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(
-        new FluentTester(electronPage!), CONNECTION_NAME, DB_VENDOR,
-      );
+    const connections: Array<{ fileName: string }> = await (await adminFetch(`${SERVER_URL}/api/connections?type=database`)).json();
+    if (!connections.some((connection) => connection.fileName === `${NORTHWIND_CODE}.xml`)) {
+      await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(new FluentTester(electronPage!), NORTHWIND, 'sqlite');
     }
-    await SelfServicePortalsTestHelper.startApp(
-      new FluentTester(electronPage).gotoApps(),
-      AGORA_APP_ID,
-    );
+    await SelfServicePortalsTestHelper.startApp(new FluentTester(electronPage).gotoApps(), AGORA_APP_ID);
     const result = await SelfServicePortalsTestHelper.createExternalBrowser();
     externalBrowser = result.browser;
     await Helpers.signInBrowserContext(result.context);
@@ -334,2362 +192,1593 @@ test.describe('Data Canvas Use Cases', () => {
 
   test.afterAll(async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    // Close the external Chromium browser first (fast, doesn't need Electron)
     if (externalBrowser) await externalBrowser.close();
-    // Stop the Agora server via the Electron app — runs whether tests pass or fail
-    if (electronPage) {
-      await SelfServicePortalsTestHelper.stopApp(
-        new FluentTester(electronPage).gotoApps(),
-        AGORA_APP_ID,
-      );
-    }
+    if (electronPage) await SelfServicePortalsTestHelper.stopApp(new FluentTester(electronPage).gotoApps(), AGORA_APP_ID);
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D1 — Sales Executive Overview  (Audience: VP of Sales / CEO)
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D1 — Sales Executive Overview  (Audience: VP of Sales / CEO) ───────────
   test('D1 — Sales Executive Overview', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D1 — Sales Executive Overview';
-    try {
-      await createCanvas(page, canvasName);
-      // Insertion order: text, number[0]=revenue, number[1]=orders, number[2]=customers, trend[0], divider, map[0].
-      await addUIElement(page, 'text', {
-        textContent: '## Sales Executive Overview\n\nTotal revenue · Orders placed · Unique customers · Monthly freight trend · Geographic reach.',
-      });
-      await addWidget(page, 'Order Details',
-        `SELECT SUM(UnitPrice*Quantity) AS total_revenue FROM "Order Details"`,
-        'value');
-      await addWidget(page, 'Orders',
-        `SELECT COUNT(*) AS total_orders FROM Orders`,
-        'value');
-      await addWidget(page, 'Orders',
-        `SELECT COUNT(DISTINCT CustomerID) AS unique_customers FROM Orders`,
-        'value');
-      await addWidget(page, 'Orders',
-        `SELECT STRFTIME('%Y-%m', OrderDate/1000, 'unixepoch') AS order_month, SUM(Freight) AS total_freight FROM Orders GROUP BY order_month ORDER BY order_month`,
-        'trend');
-      await addUIElement(page, 'divider');
-      await addWidget(page, 'Orders',
-        `SELECT ShipCountry, SUM(Freight) AS total_freight FROM Orders GROUP BY ShipCountry ORDER BY total_freight DESC`,
-        'map');
+    await onNorthwind('D1 — Sales Executive Overview', async () => {
+      const dashboard = await buildDashboard(page, [
+        { kind: 'addElement', element: 'text', key: 'header', text: '## Sales Executive Overview\n\nTotal revenue · Orders placed · Unique customers · Monthly freight trend · Geographic reach.' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      // Layout: text → 3 KPIs → trend → divider → map.
-      // Insertion order: text, n, n, n, trend, divider, map.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2,  w: 4,  h: 2 }, // number   — total_revenue
-        { x: 4, y: 2,  w: 4,  h: 2 }, // number   — total_orders
-        { x: 8, y: 2,  w: 4,  h: 2 }, // number   — unique_customers
-        { x: 0, y: 4,  w: 12, h: 4 }, // trend    — monthly freight
-        { x: 0, y: 8,  w: 12, h: 1 }, // divider
-        { x: 0, y: 9,  w: 12, h: 5 }, // map      — country freight
+        { kind: 'pickTable', key: 'revenue', table: 'Order Details' },
+        { kind: 'visualQuery', query: { computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }] } },
+        { kind: 'look', at: 'finetune', sees: ['SUM(', '"UnitPrice"', '"Quantity"', 'FROM "Order Details"'] },
+        { kind: 'place', grid: { x: 0, y: 2, w: 4, h: 2 } },
+
+        { kind: 'pickTable', key: 'orders', table: 'Orders' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }] } },
+        { kind: 'place', grid: { x: 4, y: 2, w: 4, h: 2 } },
+
+        { kind: 'pickTable', key: 'customers', table: 'Orders' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT DISTINCT', field: 'CustomerID' }] } },
+        { kind: 'place', grid: { x: 8, y: 2, w: 4, h: 2 } },
+
+        { kind: 'pickTable', key: 'freight by month', table: 'Orders' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'SUM', field: 'Freight' }], groupBy: [{ column: 'OrderDate', by: 'month' }] } },
+        { kind: 'visualizeAs', widget: 'trend' },
+        { kind: 'place', grid: { x: 0, y: 4, w: 12, h: 4 } },
+
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 8, w: 12, h: 1 } },
+
+        { kind: 'pickTable', key: 'freight by country', table: 'Orders' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'SUM', field: 'Freight' }], groupBy: ['ShipCountry'] } },
+        { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 5 } },
       ]);
 
-      const d1CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d1Url } = await publishDashboard(page);
-      const d1Ids = await getCanvasComponentIds(page, d1CanvasId);
-      const d1ReportCode = d1Url.split('/').pop()!;
-
-      await page.goto(d1Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d1Ids, { value: 3, trend: 1, map: 1 });
-
-      // total_revenue: Northwind carries substantial revenue across all order lines
-      const d1RevId = (d1Ids['value'] ?? [])[0];
-      const d1RevData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d1ReportCode, cid: d1RevId });
-      const d1TotalRevenue = Number(d1RevData.data[0].total_revenue);
-      expect(d1TotalRevenue).toBeGreaterThan(0);
-
-      // total_orders and unique_customers: Northwind customers placed multiple orders each
-      const d1OrdId = (d1Ids['value'] ?? [])[1];
-      const d1OrdData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d1ReportCode, cid: d1OrdId });
-      const d1TotalOrders = Number(d1OrdData.data[0].total_orders);
-      expect(d1TotalOrders).toBeGreaterThan(0);
-
-      const d1CustId = (d1Ids['value'] ?? [])[2];
-      const d1CustData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d1ReportCode, cid: d1CustId });
-      const d1UniqueCust = Number(d1CustData.data[0].unique_customers);
-      expect(d1UniqueCust).toBeGreaterThan(0);
-      // Each customer placed more than one order on average
-      expect(d1TotalOrders).toBeGreaterThan(d1UniqueCust);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+      await dashboard.open({ value: 3, trend: 1, map: 1 });
+      const [[{ revenue_sum: revenue }], [{ count: orders }], [{ 'CustomerID_count distinct': customers }]] =
+        [await dashboard.rowsOf('revenue'), await dashboard.rowsOf('orders'), await dashboard.rowsOf('customers')];
+      expect(Number(revenue), 'revenue over all order lines').toBeGreaterThan(0);
+      expect(Number(customers)).toBeGreaterThan(0);
+      expect(Number(orders), 'a customer orders more than once on average').toBeGreaterThan(Number(customers));
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D2 — Product Performance Dashboard  (Audience: Product Manager)
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D2 — Product Performance Dashboard  (Audience: Product Manager) ────────
   test('D2 — Product Performance Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D2 — Product Performance Dashboard';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D2 — Product Performance Dashboard', async () => {
+      const dashboard = await buildDashboard(page, [
+        { kind: 'addElement', element: 'text', key: 'header', text: '## Product Performance\n\nRevenue by category · Top products · Inventory reorder alerts.' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      // Header text block — sets the scene for the Product Manager audience.
-      await addUIElement(page, 'text', {
-        textContent: '## Product Performance\n\nRevenue by category · Top products · Inventory reorder alerts.',
-      });
+        { kind: 'pickTable', key: 'products', table: 'Products' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }] } },
+        { kind: 'place', grid: { x: 0, y: 2, w: 6, h: 2 } },
 
-      // KPI widgets
-      await addWidget(page, 'Products',
-        `SELECT COUNT(*) AS total_products FROM Products`,
-        'value');
-      await addWidget(page, 'Products',
-        `SELECT COUNT(*) AS discontinued FROM Products WHERE Discontinued=1`,
-        'value');
+        { kind: 'pickTable', key: 'discontinued', table: 'Products' },
+        { kind: 'visualQuery', query: { filters: [{ column: 'Discontinued', operator: 'equals', value: 'true' }], summarize: [{ aggregation: 'COUNT', field: '*' }] } },
+        { kind: 'displayConfig', widget: 'value', config: { title: 'Discontinued products' } },
+        { kind: 'place', grid: { x: 6, y: 2, w: 6, h: 2 } },
 
-      // Revenue analysis charts
-      await addWidget(page, 'Order Details',
-        `SELECT c.CategoryName, SUM(od.UnitPrice*od.Quantity) AS revenue FROM "Order Details" od JOIN Products p ON p.ProductID=od.ProductID JOIN Categories c ON c.CategoryID=p.CategoryID GROUP BY c.CategoryName ORDER BY revenue DESC`,
-        'chart');
-      await addWidget(page, 'Order Details',
-        `SELECT p.ProductName, SUM(od.UnitPrice*od.Quantity) AS revenue FROM "Order Details" od JOIN Products p ON p.ProductID=od.ProductID GROUP BY p.ProductName ORDER BY revenue DESC LIMIT 10`,
-        'chart');
+        // The category stands in a table of its own, and so do the names of the products: SQL joins them.
+        { kind: 'startQuery', key: 'revenue by category' },
+        {
+          kind: 'sql',
+          sql: `SELECT c.CategoryName, SUM(od.UnitPrice * od.Quantity) AS revenue
+FROM "Order Details" od
+JOIN Products p ON p.ProductID = od.ProductID
+JOIN Categories c ON c.CategoryID = p.CategoryID
+GROUP BY c.CategoryName
+ORDER BY revenue DESC`,
+        },
+        { kind: 'look', at: 'visual', sees: ['it reads several tables together (JOIN)'] },
+        { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 4 } },
 
-      // Divider separates analysis from the inventory action section
-      await addUIElement(page, 'divider');
+        { kind: 'startQuery', key: 'top products' },
+        {
+          kind: 'sql',
+          sql: `SELECT p.ProductName, SUM(od.UnitPrice * od.Quantity) AS revenue
+FROM "Order Details" od
+JOIN Products p ON p.ProductID = od.ProductID
+GROUP BY p.ProductName
+ORDER BY revenue DESC
+LIMIT 10`,
+        },
+        { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 4 } },
 
-      // Inventory reorder alert table
-      await addWidget(page, 'Products',
-        `SELECT ProductName, UnitsInStock, ReorderLevel FROM Products WHERE UnitsInStock < ReorderLevel ORDER BY UnitsInStock`,
-        'tabulator');
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 8, w: 12, h: 1 } },
 
-      // Layout — text header full-width, KPIs side-by-side, charts side-by-side,
-      // divider, then full-width reorder table. Insertion order: text, n, n, c, c, divider, t.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2, w: 6,  h: 2 }, // number   — total_products
-        { x: 6, y: 2, w: 6,  h: 2 }, // number   — discontinued
-        { x: 0, y: 4, w: 6,  h: 4 }, // chart    — revenue by category
-        { x: 6, y: 4, w: 6,  h: 4 }, // chart    — top 10 products
-        { x: 0, y: 8, w: 12, h: 1 }, // divider  — visual separator
-        { x: 0, y: 9, w: 12, h: 4 }, // tabulator — reorder alerts
+        { kind: 'pickTable', key: 'to order again', table: 'Products' },
+        {
+          kind: 'visualQuery',
+          query: {
+            filters: [{ column: 'UnitsInStock', operator: 'less_than', than: 'ReorderLevel' }],
+            sort: [{ column: 'UnitsInStock', direction: 'ASC' }],
+            columns: ['ProductName', 'UnitsInStock', 'ReorderLevel'],
+          },
+        },
+        { kind: 'displayConfig', widget: 'tabulator', config: { title: 'Products to order again' } },
+        { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 4 } },
       ]);
 
-      const d2CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d2Url } = await publishDashboard(page);
-      const d2Ids = await getCanvasComponentIds(page, d2CanvasId);
-      const d2ReportCode = d2Url.split('/').pop()!;
-
-      await page.goto(d2Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d2Ids, { value: 2, chart: 2, tabulator: 1 });
-
-      // total_products: Northwind ships at least 77 products
-      const d2ProdId = (d2Ids['value'] ?? [])[0];
-      const d2ProdData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d2ReportCode, cid: d2ProdId });
-      const d2TotalProducts = Number(d2ProdData.data[0].total_products);
-      expect(d2TotalProducts).toBe(20); // test fixture has exactly 20 products
-
-      // discontinued: Northwind has some discontinued products
-      const d2DiscId = (d2Ids['value'] ?? [])[1];
-      const d2DiscData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d2ReportCode, cid: d2DiscId });
-      expect(Number(d2DiscData.data[0].discontinued)).toBeGreaterThan(0);
-
-      // Category revenue chart: Northwind has exactly 8 categories
-      const d2CatId = (d2Ids['chart'] ?? [])[0];
-      const d2CatData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d2ReportCode, cid: d2CatId });
-      expect(d2CatData.data.length).toBe(8);
-
-      // Reorder alert tabulator: every listed product is genuinely below its reorder level
-      const d2TabId = (d2Ids['tabulator'] ?? [])[0];
-      const d2TabData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d2ReportCode, cid: d2TabId });
-      expect(d2TabData.data.length).toBeGreaterThan(0);
-      for (const row of d2TabData.data) {
-        expect(Number(row.UnitsInStock)).toBeLessThan(Number(row.ReorderLevel));
-      }
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+      await dashboard.open({ value: 2, chart: 2, tabulator: 1 });
+      const [{ count: products }] = await dashboard.rowsOf('products');
+      expect(products, 'the test data has 20 products').toBe(20);
+      const [{ count: discontinued }] = await dashboard.rowsOf('discontinued');
+      expect(Number(discontinued)).toBeGreaterThan(0);
+      expect(await dashboard.rowsOf('revenue by category'), 'one bar for each of the 8 categories').toHaveLength(8);
+      const toOrder = await dashboard.rowsOf('to order again');
+      expect(toOrder.length).toBeGreaterThan(0);
+      for (const row of toOrder) expect(Number(row.UnitsInStock), `${row.ProductName} is below its reorder level`).toBeLessThan(Number(row.ReorderLevel));
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D3 — Employee Sales Performance  (Audience: HR Director / Sales Manager)
-  // W4 uses Country region map (Employees has no lat/lon columns)
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D3 — Employee Sales Performance  (Audience: HR Director / Sales Manager) ──
   test('D3 — Employee Sales Performance', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D3 — Employee Sales Performance';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D3 — Employee Sales Performance', async () => {
+      const dashboard = await buildDashboard(page, [
+        { kind: 'addElement', element: 'text', key: 'header', text: '## Employee Sales Performance\n\nHeadcount · Freight by employee · Monthly freight trend · Employee geography · Directory.' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      // Insertion order: text, number[0]=total_employees, chart[0]=freight by employee, trend[0]=monthly, map[0]=countries, divider, tabulator[0]=directory.
-      await addUIElement(page, 'text', {
-        textContent: '## Employee Sales Performance\n\nHeadcount · Freight by employee · Monthly freight trend · Employee geography · Directory.',
-      });
-      await addWidget(page, 'Employees',
-        `SELECT COUNT(*) AS total_employees FROM Employees`,
-        'value');
-      await addWidget(page, 'Orders',
-        `SELECT e.LastName, SUM(o.Freight) AS total_freight FROM Orders o JOIN Employees e ON e.EmployeeID=o.EmployeeID GROUP BY e.LastName ORDER BY total_freight DESC`,
-        'chart');
-      await addWidget(page, 'Orders',
-        `SELECT STRFTIME('%Y-%m', o.OrderDate/1000, 'unixepoch') AS order_month, SUM(o.Freight) AS total_freight FROM Orders o GROUP BY order_month ORDER BY order_month`,
-        'trend');
-      await addWidget(page, 'Employees',
-        `SELECT Country, COUNT(*) AS employee_count FROM Employees GROUP BY Country`,
-        'map');
-      await addUIElement(page, 'divider');
-      await addWidget(page, 'Employees',
-        `SELECT LastName, FirstName, Title, Country FROM Employees ORDER BY LastName`,
-        'tabulator');
+        { kind: 'pickTable', key: 'employees', table: 'Employees' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }] } },
+        { kind: 'place', grid: { x: 0, y: 2, w: 4, h: 2 } },
 
-      // Layout: text → KPI + chart → trend + map → divider → directory.
-      // Insertion order: text, n, c, trend, map, divider, t.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2,  w: 4,  h: 2 }, // number   — total_employees
-        { x: 4, y: 2,  w: 8,  h: 5 }, // chart    — freight by employee
-        { x: 0, y: 7,  w: 6,  h: 5 }, // trend    — monthly freight
-        { x: 6, y: 7,  w: 6,  h: 5 }, // map      — employee countries
-        { x: 0, y: 12, w: 12, h: 1 }, // divider
-        { x: 0, y: 13, w: 12, h: 4 }, // tabulator — employee directory
+        // An order only has the number of its employee: SQL joins the name.
+        { kind: 'startQuery', key: 'freight by employee' },
+        {
+          kind: 'sql',
+          sql: `SELECT e.LastName, SUM(o.Freight) AS total_freight
+FROM Orders o
+JOIN Employees e ON e.EmployeeID = o.EmployeeID
+GROUP BY e.LastName
+ORDER BY total_freight DESC`,
+        },
+        { kind: 'place', grid: { x: 4, y: 2, w: 8, h: 5 } },
+
+        { kind: 'pickTable', key: 'freight by month', table: 'Orders' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'SUM', field: 'Freight' }], groupBy: [{ column: 'OrderDate', by: 'month' }] } },
+        { kind: 'look', at: 'finetune', sees: ['SUM(', '"Freight"', 'FROM "Orders"', 'GROUP BY'] },
+        { kind: 'visualizeAs', widget: 'trend' },
+        { kind: 'place', grid: { x: 0, y: 7, w: 6, h: 5 } },
+
+        { kind: 'pickTable', key: 'employees by country', table: 'Employees' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: ['Country'] } },
+        { kind: 'place', grid: { x: 6, y: 7, w: 6, h: 5 } },
+
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 12, w: 12, h: 1 } },
+
+        { kind: 'pickTable', key: 'directory', table: 'Employees' },
+        { kind: 'visualQuery', query: { sort: [{ column: 'LastName', direction: 'ASC' }], columns: ['LastName', 'FirstName', 'Title', 'Country'] } },
+        { kind: 'displayConfig', widget: 'tabulator', config: { title: 'Directory' } },
+        { kind: 'place', grid: { x: 0, y: 13, w: 12, h: 4 } },
       ]);
 
-      const d3CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d3Url } = await publishDashboard(page);
-      const d3Ids = await getCanvasComponentIds(page, d3CanvasId);
-      const d3ReportCode = d3Url.split('/').pop()!;
-
-      await page.goto(d3Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d3Ids, { value: 1, chart: 1, trend: 1, map: 1, tabulator: 1 });
-
-      // Test fixture has 3 employees (see NorthwindDataGenerator.createEmployees)
-      const d3NumId = (d3Ids['value'] ?? [])[0];
-      const d3NumData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d3ReportCode, cid: d3NumId });
-      expect(Number(d3NumData.data[0].total_employees)).toBe(3);
-
-      // Employee directory: exactly 3 rows (test fixture employees), all contact columns populated
-      const d3TabId = (d3Ids['tabulator'] ?? [])[0];
-      const d3TabData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d3ReportCode, cid: d3TabId });
-      expect(d3TabData.data.length).toBe(3);
-      for (const row of d3TabData.data) {
-        expect(row.LastName).toBeDefined();
-        expect(row.FirstName).toBeDefined();
-        expect(row.Title).toBeDefined();
-        expect(row.Country).toBeDefined();
+      await dashboard.open({ value: 1, chart: 1, trend: 1, map: 1, tabulator: 1 });
+      const [{ count: employees }] = await dashboard.rowsOf('employees');
+      expect(employees, 'the test data has 3 employees (NorthwindDataGenerator.createEmployees)').toBe(3);
+      const directory = await dashboard.rowsOf('directory');
+      expect(directory, 'the directory names each of them').toHaveLength(3);
+      for (const row of directory) {
+        for (const column of ['LastName', 'FirstName', 'Title', 'Country']) expect(row[column], column).toBeTruthy();
       }
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D4 — Customer Analytics Dashboard  (Audience: Marketing Manager / CRM Lead)
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D4 — Customer Analytics Dashboard  (Audience: Marketing Manager / CRM Lead) ──
   test('D4 — Customer Analytics Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D4 — Customer Analytics Dashboard';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D4 — Customer Analytics Dashboard', async () => {
+      const dashboard = await buildDashboard(page, [
+        { kind: 'addElement', element: 'text', key: 'header', text: '## Customer Analytics\n\nTotal customers · Top 10 by revenue · Top 10 by orders · Customer geography · Freight flow.' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      // Insertion order: text, number[0]=total_customers, chart[0]=top by revenue, chart[1]=top by orders, map[0]=customer countries, divider, sankey[0]=customer-country freight.
-      await addUIElement(page, 'text', {
-        textContent: '## Customer Analytics\n\nTotal customers · Top 10 by revenue · Top 10 by orders · Customer geography · Freight flow.',
-      });
-      await addWidget(page, 'Customers',
-        `SELECT COUNT(*) AS total_customers FROM Customers`,
-        'value');
-      await addWidget(page, 'Order Details',
-        `SELECT c.CompanyName, SUM(od.UnitPrice*od.Quantity) AS revenue FROM "Order Details" od JOIN Orders o ON o.OrderID=od.OrderID JOIN Customers c ON c.CustomerID=o.CustomerID GROUP BY c.CompanyName ORDER BY revenue DESC LIMIT 10`,
-        'chart');
-      await addWidget(page, 'Orders',
-        `SELECT CustomerID, COUNT(*) AS order_count FROM Orders GROUP BY CustomerID ORDER BY order_count DESC LIMIT 10`,
-        'chart');
-      await addWidget(page, 'Customers',
-        `SELECT Country, COUNT(*) AS customer_count FROM Customers GROUP BY Country`,
-        'map');
-      await addUIElement(page, 'divider');
-      await addWidget(page, 'Orders',
-        `SELECT CustomerID, ShipCountry, SUM(Freight) AS total_freight FROM Orders GROUP BY CustomerID, ShipCountry ORDER BY total_freight DESC LIMIT 50`,
-        'sankey');
+        { kind: 'pickTable', key: 'customers', table: 'Customers' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }] } },
+        { kind: 'place', grid: { x: 0, y: 2, w: 4, h: 2 } },
 
-      // Layout: text → KPI → top-10 charts → map → divider → sankey flow.
-      // Insertion order: text, n, c, c, map, divider, sankey.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2,  w: 4,  h: 2 }, // number   — total_customers
-        { x: 4, y: 2,  w: 8,  h: 5 }, // chart    — top 10 by revenue
-        { x: 0, y: 7,  w: 6,  h: 5 }, // chart    — top 10 by order count
-        { x: 6, y: 7,  w: 6,  h: 5 }, // map      — customer countries
-        { x: 0, y: 12, w: 12, h: 1 }, // divider
-        { x: 0, y: 13, w: 12, h: 5 }, // sankey   — customer-country freight
+        // The lines of an order have the money, the customer has the name: SQL joins the three tables.
+        { kind: 'startQuery', key: 'top 10 by revenue' },
+        {
+          kind: 'sql',
+          sql: `SELECT c.CompanyName, SUM(od.UnitPrice * od.Quantity) AS revenue
+FROM "Order Details" od
+JOIN Orders o ON o.OrderID = od.OrderID
+JOIN Customers c ON c.CustomerID = o.CustomerID
+GROUP BY c.CompanyName
+ORDER BY revenue DESC
+LIMIT 10`,
+        },
+        { kind: 'look', at: 'visual', sees: ['it reads several tables together (JOIN)'] },
+        { kind: 'place', grid: { x: 4, y: 2, w: 8, h: 5 } },
+
+        { kind: 'pickTable', key: 'top 10 by orders', table: 'Orders' },
+        {
+          kind: 'visualQuery',
+          query: { summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: ['CustomerID'], sort: [{ column: 'count', direction: 'DESC' }], limit: 10 },
+        },
+        { kind: 'place', grid: { x: 0, y: 7, w: 6, h: 5 } },
+
+        { kind: 'pickTable', key: 'customers by country', table: 'Customers' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: ['Country'] } },
+        { kind: 'place', grid: { x: 6, y: 7, w: 6, h: 5 } },
+
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 12, w: 12, h: 1 } },
+
+        { kind: 'pickTable', key: 'freight flow', table: 'Orders' },
+        {
+          kind: 'visualQuery',
+          query: {
+            summarize: [{ aggregation: 'SUM', field: 'Freight' }], groupBy: ['CustomerID', 'ShipCountry'],
+            sort: [{ column: 'Freight_sum', direction: 'DESC' }], limit: 50,
+          },
+        },
+        { kind: 'visualizeAs', widget: 'sankey' },
+        { kind: 'place', grid: { x: 0, y: 13, w: 12, h: 5 } },
       ]);
 
-      const d4CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d4Url } = await publishDashboard(page);
-      const d4Ids = await getCanvasComponentIds(page, d4CanvasId);
-      const d4ReportCode = d4Url.split('/').pop()!;
-
-      await page.goto(d4Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d4Ids, { value: 1, chart: 2, map: 1, sankey: 1 });
-
-      // Northwind has customers across multiple countries — total is positive
-      const d4NumId = (d4Ids['value'] ?? [])[0];
-      const d4NumData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d4ReportCode, cid: d4NumId });
-      expect(Number(d4NumData.data[0].total_customers)).toBeGreaterThan(0);
-
-      // Top-10 revenue chart: exactly 10 rows, all with positive revenue
-      const d4ChartId = (d4Ids['chart'] ?? [])[0];
-      const d4ChartData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d4ReportCode, cid: d4ChartId });
-      expect(d4ChartData.data.length).toBe(10);
-      for (const row of d4ChartData.data) {
-        expect(Number(row.revenue)).toBeGreaterThan(0);
-      }
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+      await dashboard.open({ value: 1, chart: 2, map: 1, sankey: 1 });
+      const [{ count: customers }] = await dashboard.rowsOf('customers');
+      expect(Number(customers)).toBeGreaterThan(0);
+      const best = await dashboard.rowsOf('top 10 by revenue');
+      expect(best).toHaveLength(10);
+      for (const row of best) expect(Number(row.revenue), String(row.CompanyName)).toBeGreaterThan(0);
+      const often = await dashboard.rowsOf('top 10 by orders');
+      expect(often).toHaveLength(10);
+      expect(Number(often[0].count), 'the one with the most orders comes first').toBeGreaterThanOrEqual(Number(often[9].count));
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D5 — Supply Chain & Inventory Dashboard  (Audience: Supply Chain Manager)
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D5 — Supply Chain & Inventory Dashboard  (Audience: Supply Chain Manager) ──
   test('D5 — Supply Chain & Inventory Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D5 — Supply Chain & Inventory Dashboard';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D5 — Supply Chain & Inventory Dashboard', async () => {
+      const dashboard = await buildDashboard(page, [
+        { kind: 'addElement', element: 'text', key: 'header', text: '## Supply Chain & Inventory\n\nTotal suppliers · Products at reorder threshold · Supply concentration · Supplier geography · Reorder alerts.' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      // Insertion order: text, number[0]=total_suppliers, number[1]=below_reorder, chart[0]=products by supplier, map[0]=supplier countries, divider, tabulator[0]=reorder alerts.
-      await addUIElement(page, 'text', {
-        textContent: '## Supply Chain & Inventory\n\nTotal suppliers · Products at reorder threshold · Supply concentration · Supplier geography · Reorder alerts.',
-      });
-      await addWidget(page, 'Suppliers',
-        `SELECT COUNT(*) AS total_suppliers FROM Suppliers`,
-        'value');
-      await addWidget(page, 'Products',
-        `SELECT COUNT(*) AS below_reorder FROM Products WHERE UnitsInStock <= ReorderLevel`,
-        'value');
-      await addWidget(page, 'Products',
-        `SELECT s.CompanyName, COUNT(p.ProductID) AS product_count FROM Products p JOIN Suppliers s ON s.SupplierID=p.SupplierID GROUP BY s.CompanyName ORDER BY product_count DESC`,
-        'chart');
-      await addWidget(page, 'Suppliers',
-        `SELECT Country, COUNT(*) AS supplier_count FROM Suppliers GROUP BY Country`,
-        'map');
-      await addUIElement(page, 'divider');
-      await addWidget(page, 'Products',
-        `SELECT ProductName, UnitsInStock, ReorderLevel FROM Products WHERE UnitsInStock <= ReorderLevel ORDER BY UnitsInStock`,
-        'tabulator');
+        { kind: 'pickTable', key: 'suppliers', table: 'Suppliers' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }] } },
+        { kind: 'place', grid: { x: 0, y: 2, w: 6, h: 2 } },
 
-      // Layout: text → 2 KPIs → chart + map → divider → reorder table.
-      // Insertion order: text, n, n, c, map, divider, t.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2,  w: 6,  h: 2 }, // number   — total_suppliers
-        { x: 6, y: 2,  w: 6,  h: 2 }, // number   — below_reorder
-        { x: 0, y: 4,  w: 6,  h: 5 }, // chart    — products by supplier
-        { x: 6, y: 4,  w: 6,  h: 5 }, // map      — supplier countries
-        { x: 0, y: 9,  w: 12, h: 1 }, // divider
-        { x: 0, y: 10, w: 12, h: 4 }, // tabulator — reorder alerts
+        { kind: 'pickTable', key: 'at the threshold', table: 'Products' },
+        { kind: 'visualQuery', query: { filters: [{ column: 'UnitsInStock', operator: 'less_or_equal', than: 'ReorderLevel' }], summarize: [{ aggregation: 'COUNT', field: '*' }] } },
+        { kind: 'look', at: 'finetune', sees: ['"UnitsInStock" <= "ReorderLevel"'] },
+        { kind: 'displayConfig', widget: 'value', config: { title: 'Products at their reorder threshold' } },
+        { kind: 'place', grid: { x: 6, y: 2, w: 6, h: 2 } },
+
+        // A product only has the number of its supplier: SQL joins the name.
+        { kind: 'startQuery', key: 'products by supplier' },
+        {
+          kind: 'sql',
+          sql: `SELECT s.CompanyName, COUNT(p.ProductID) AS product_count
+FROM Products p
+JOIN Suppliers s ON s.SupplierID = p.SupplierID
+GROUP BY s.CompanyName
+ORDER BY product_count DESC`,
+        },
+        { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
+
+        { kind: 'pickTable', key: 'suppliers by country', table: 'Suppliers' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: ['Country'] } },
+        { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 5 } },
+
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 1 } },
+
+        { kind: 'pickTable', key: 'reorder alerts', table: 'Products' },
+        {
+          kind: 'visualQuery',
+          query: {
+            filters: [{ column: 'UnitsInStock', operator: 'less_or_equal', than: 'ReorderLevel' }],
+            sort: [{ column: 'UnitsInStock', direction: 'ASC' }],
+            columns: ['ProductName', 'UnitsInStock', 'ReorderLevel'],
+          },
+        },
+        { kind: 'displayConfig', widget: 'tabulator', config: { title: 'Reorder alerts' } },
+        { kind: 'place', grid: { x: 0, y: 10, w: 12, h: 4 } },
       ]);
 
-      const d5CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d5Url } = await publishDashboard(page);
-      const d5Ids = await getCanvasComponentIds(page, d5CanvasId);
-      const d5ReportCode = d5Url.split('/').pop()!;
-
-      await page.goto(d5Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d5Ids, { value: 2, chart: 1, map: 1, tabulator: 1 });
-
-      // total_suppliers: Northwind sources from multiple countries
-      const d5SupId = (d5Ids['value'] ?? [])[0];
-      const d5SupData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d5ReportCode, cid: d5SupId });
-      expect(Number(d5SupData.data[0].total_suppliers)).toBeGreaterThan(0);
-
-      // below_reorder: Northwind always has products at or below their reorder level
-      const d5ReorderId = (d5Ids['value'] ?? [])[1];
-      const d5ReorderData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d5ReportCode, cid: d5ReorderId });
-      expect(Number(d5ReorderData.data[0].below_reorder)).toBeGreaterThan(0);
-
-      // Reorder alert table: every row is genuinely at or below its reorder threshold
-      const d5TabId = (d5Ids['tabulator'] ?? [])[0];
-      const d5TabData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d5ReportCode, cid: d5TabId });
-      expect(d5TabData.data.length).toBeGreaterThan(0);
-      for (const row of d5TabData.data) {
-        expect(Number(row.UnitsInStock)).toBeLessThanOrEqual(Number(row.ReorderLevel));
-      }
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+      await dashboard.open({ value: 2, chart: 1, map: 1, tabulator: 1 });
+      const [{ count: suppliers }] = await dashboard.rowsOf('suppliers');
+      expect(Number(suppliers)).toBeGreaterThan(0);
+      const alerts = await dashboard.rowsOf('reorder alerts');
+      expect(alerts.length).toBeGreaterThan(0);
+      for (const row of alerts) expect(Number(row.UnitsInStock), `${row.ProductName} is at its reorder level or below`).toBeLessThanOrEqual(Number(row.ReorderLevel));
+      const [{ count: atTheThreshold }] = await dashboard.rowsOf('at the threshold');
+      expect(atTheThreshold, 'the number over the table counts its rows').toBe(alerts.length);
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D6 — Shipping & Logistics Dashboard  (Audience: Logistics Manager)
-  // Parameter: single-value hardcoded-list select (carrier)
-  // Every widget is carrier-scoped so switching the filter rewrites the whole
-  // dashboard (volume, quality, efficiency, reach) instead of leaving one
-  // widget stranded in "compare all" mode.
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D6 — Shipping & Logistics Dashboard  (Audience: Logistics Manager) ─────
+  // One filter, the carrier, with a list of its own. Every widget follows it: another carrier is another dashboard (volume, quality,
+  // efficiency, reach), and no widget is left behind.
   test('D6 — Shipping & Logistics Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D6 — Shipping & Logistics Dashboard';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D6 — Shipping & Logistics Dashboard', async () => {
+      const dashboard = await buildDashboard(page, [
+        // The three carriers of the test data (NorthwindDataGenerator.createShippers).
+        { kind: 'filters', filters: [{ label: 'Carrier', id: 'shipper', choices: 'Speedy Express, United Package, Federal Shipping', startsWith: 'Speedy Express' }] },
 
-      // Hardcoded-list carrier filter — the 3 Northwind shippers exactly as seeded
-      // in NorthwindDataGenerator.createShippers().
-      await addFilterBarParam(page,
-        "reportParameters {\n" +
-        "  parameter('shipper') {\n" +
-        "    type 'string'\n" +
-        "    label 'Carrier'\n" +
-        "    defaultValue 'Speedy Express'\n" +
-        "    required false\n" +
-        "    control 'select'\n" +
-        "    choices {\n" +
-        "      choice 'Speedy Express'\n" +
-        "      choice 'United Package'\n" +
-        "      choice 'Federal Shipping'\n" +
-        "    }\n" +
-        "  }\n" +
-        "}"
-      );
+        {
+          kind: 'addElement', element: 'text', key: 'header',
+          text: '## Shipping & Logistics Dashboard\n\nPick a carrier above to see their **freight cost**, **on-time rate**, **monthly volume**, **efficiency trend**, and **geographic reach** across 18 months of Northwind orders.',
+        },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      // Dashboard header — sets the scene for the Logistics Manager.
-      await addUIElement(page, 'text', {
-        textContent: '## Shipping & Logistics Dashboard\n\nPick a carrier above to see their **freight cost**, **on-time rate**, **monthly volume**, **efficiency trend**, and **geographic reach** across 18 months of Northwind orders.',
-      });
+        // An order only has the number of its carrier: SQL joins the name, in every widget.
+        { kind: 'startQuery', key: 'freight' },
+        {
+          kind: 'sql',
+          sql: `SELECT SUM(o.Freight) AS total_freight
+FROM Orders o
+JOIN Shippers s ON s.ShipperID = o.ShipVia
+WHERE s.CompanyName = \${shipper}`,
+        },
+        { kind: 'look', at: 'visual', sees: ['it reads several tables together (JOIN)'] },
+        { kind: 'place', grid: { x: 0, y: 2, w: 6, h: 2 } },
 
-      // KPI 1 — total freight billed by the selected carrier (what we pay them).
-      await addWidget(page, 'Orders',
-        `SELECT SUM(o.Freight) AS total_freight FROM Orders o JOIN Shippers s ON s.ShipperID=o.ShipVia\nWHERE s.CompanyName = \${shipper}`,
-        'value');
-      // KPI 2 — on-time delivery rate (quality): ShippedDate <= RequiredDate,
-      // excluding still-unshipped orders so the denominator is fair.
-      await addWidget(page, 'Orders',
-        `SELECT ROUND(100.0 * SUM(CASE WHEN o.ShippedDate <= o.RequiredDate THEN 1 ELSE 0 END) / COUNT(*), 1) AS on_time_pct FROM Orders o JOIN Shippers s ON s.ShipperID=o.ShipVia\nWHERE o.ShippedDate IS NOT NULL\nAND s.CompanyName = \${shipper}`,
-        'value');
+        // An order that has not left yet is neither on time nor late.
+        { kind: 'startQuery', key: 'on time' },
+        {
+          kind: 'sql',
+          sql: `SELECT ROUND(100.0 * SUM(CASE WHEN o.ShippedDate <= o.RequiredDate THEN 1 ELSE 0 END) / COUNT(*), 1) AS on_time_pct
+FROM Orders o
+JOIN Shippers s ON s.ShipperID = o.ShipVia
+WHERE o.ShippedDate IS NOT NULL
+  AND s.CompanyName = \${shipper}`,
+        },
+        { kind: 'place', grid: { x: 6, y: 2, w: 6, h: 2 } },
 
-      // Visual break between the KPI row and the detail row.
-      await addUIElement(page, 'divider');
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 4, w: 12, h: 1 } },
 
-      // Chart — monthly shipment volume for the selected carrier.
-      // OrderDate is stored as epoch-ms by Hibernate → divide by 1000 + unixepoch modifier.
-      await addWidget(page, 'Orders',
-        `SELECT STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') AS month, COUNT(*) AS shipments FROM Orders o JOIN Shippers s ON s.ShipperID=o.ShipVia\nWHERE s.CompanyName = \${shipper}\nGROUP BY month ORDER BY month`,
-        'chart');
-      // Trend — avg freight per order month-by-month (efficiency proxy).
-      await addWidget(page, 'Orders',
-        `SELECT STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') AS order_month, AVG(o.Freight) AS avg_freight FROM Orders o JOIN Shippers s ON s.ShipperID=o.ShipVia\nWHERE s.CompanyName = \${shipper}\nGROUP BY order_month ORDER BY order_month`,
-        'trend');
+        { kind: 'startQuery', key: 'shipments by month' },
+        {
+          kind: 'sql',
+          sql: `SELECT STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') AS month, COUNT(*) AS shipments
+FROM Orders o
+JOIN Shippers s ON s.ShipperID = o.ShipVia
+WHERE s.CompanyName = \${shipper}
+GROUP BY month
+ORDER BY month`,
+        },
+        { kind: 'place', grid: { x: 0, y: 5, w: 6, h: 4 } },
 
-      // Section label for the geographic reach view.
-      await addUIElement(page, 'text', {
-        textContent: '### Shipments by country',
-      });
+        { kind: 'startQuery', key: 'average freight by month' },
+        {
+          kind: 'sql',
+          sql: `SELECT STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') AS order_month, AVG(o.Freight) AS avg_freight
+FROM Orders o
+JOIN Shippers s ON s.ShipperID = o.ShipVia
+WHERE s.CompanyName = \${shipper}
+GROUP BY order_month
+ORDER BY order_month`,
+        },
+        { kind: 'visualizeAs', widget: 'trend' },
+        { kind: 'place', grid: { x: 6, y: 5, w: 6, h: 4 } },
 
-      // Map — carrier's shipment count per country (geographic reach).
-      // Normalize legacy short codes to GeoJSON names so countries highlight on the map.
-      await addWidget(page, 'Orders',
-        `SELECT CASE o.ShipCountry WHEN 'UK' THEN 'United Kingdom' WHEN 'USA' THEN 'United States of America' ELSE o.ShipCountry END AS ShipCountry, COUNT(*) AS shipments FROM Orders o JOIN Shippers s ON s.ShipperID=o.ShipVia\nWHERE s.CompanyName = \${shipper}\nGROUP BY o.ShipCountry ORDER BY shipments DESC`,
-        'map');
+        { kind: 'addElement', element: 'text', key: 'label', text: '### Shipments by country' },
+        { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 1 } },
 
-      // Arrange on the 12-col grid: header full-width → 2 KPIs side-by-side →
-      // divider → chart + trend side-by-side → section label → map full-width.
-      // Insertion order must match: text, number, number, divider, chart, trend, text, map.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2,  w: 6,  h: 2 }, // number   — total_freight
-        { x: 6, y: 2,  w: 6,  h: 2 }, // number   — on_time_pct
-        { x: 0, y: 4,  w: 12, h: 1 }, // divider  — visual separator
-        { x: 0, y: 5,  w: 6,  h: 4 }, // chart    — monthly shipments
-        { x: 6, y: 5,  w: 6,  h: 4 }, // trend    — avg freight per month
-        { x: 0, y: 9,  w: 12, h: 1 }, // text     — "Shipments by country"
-        { x: 0, y: 10, w: 12, h: 5 }, // map      — shipments by country
+        { kind: 'startQuery', key: 'shipments by country' },
+        {
+          kind: 'sql',
+          sql: `SELECT o.ShipCountry, COUNT(*) AS shipments
+FROM Orders o
+JOIN Shippers s ON s.ShipperID = o.ShipVia
+WHERE s.CompanyName = \${shipper}
+GROUP BY o.ShipCountry
+ORDER BY shipments DESC`,
+        },
+        { kind: 'place', grid: { x: 0, y: 10, w: 12, h: 5 } },
       ]);
 
-      const canvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d6Url } = await publishDashboard(page);
-      const rawIds = await getCanvasComponentIds(page, canvasId);
-      const numId = (rawIds['value'] ?? [])[0];
-      const reportCode = d6Url.split('/').pop()!;
-
-      await page.goto(d6Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, rawIds, { value: 2, chart: 1, trend: 1, map: 1 });
-
-      // All three inline-list shippers must return distinct, positive freight totals
-      const speedyData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&shipper=${encodeURIComponent('Speedy Express')}`);
-        return r.json();
-      }, { rc: reportCode, cid: numId });
-      expect(Number(speedyData.data[0].total_freight)).toBeGreaterThan(0);
-      const unitedData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&shipper=${encodeURIComponent('United Package')}`);
-        return r.json();
-      }, { rc: reportCode, cid: numId });
-      expect(Number(unitedData.data[0].total_freight)).toBeGreaterThan(0);
-      const federalData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&shipper=${encodeURIComponent('Federal Shipping')}`);
-        return r.json();
-      }, { rc: reportCode, cid: numId });
-      expect(Number(federalData.data[0].total_freight)).toBeGreaterThan(0);
-      // All three shippers produce distinct totals — no two are identical
-      const totals = [speedyData, unitedData, federalData].map(d => Number(d.data[0].total_freight));
-      expect(new Set(totals).size).toBe(3);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+      await dashboard.open({ value: 2, chart: 1, trend: 1, map: 1 });
+      const totals: number[] = [];
+      for (const shipper of ['Speedy Express', 'United Package', 'Federal Shipping']) {
+        const [{ total_freight: freight }] = await dashboard.rowsOf('freight', { shipper });
+        expect(Number(freight), shipper).toBeGreaterThan(0);
+        totals.push(Number(freight));
+      }
+      expect(new Set(totals).size, 'each carrier has a total of its own').toBe(3);
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D7 — Revenue Deep Dive Dashboard  (Audience: CFO / Finance Analyst)
-  // Quarter uses SQLite strftime — no QUARTER() function
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D7 — Revenue Deep Dive Dashboard  (Audience: CFO / Finance Analyst) ────
   test('D7 — Revenue Deep Dive Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D7 — Revenue Deep Dive Dashboard';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D7 — Revenue Deep Dive Dashboard', async () => {
+      const dashboard = await buildDashboard(page, [
+        { kind: 'addElement', element: 'text', key: 'header', text: '## Revenue Deep Dive\n\nTotal revenue · Average order value · Category breakdown · Quarterly trend · Geographic distribution.' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      // Header text — anchors the CFO audience and summarises the five insight areas.
-      await addUIElement(page, 'text', {
-        textContent: '## Revenue Deep Dive\n\nTotal revenue · Average order value · Category breakdown · Quarterly trend · Geographic distribution.',
-      });
+        { kind: 'pickTable', key: 'revenue', table: 'Order Details' },
+        { kind: 'visualQuery', query: { computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }] } },
+        { kind: 'look', at: 'finetune', sees: ['SUM(', '"UnitPrice"', '"Quantity"'] },
+        { kind: 'place', grid: { x: 0, y: 2, w: 6, h: 2 } },
 
-      // KPI row — total_revenue is the headline number; avg_order_value is the efficiency companion.
-      await addWidget(page, 'Order Details',
-        `SELECT SUM(UnitPrice*Quantity) AS total_revenue FROM "Order Details"`,
-        'value');
-      await addWidget(page, 'Order Details',
-        `SELECT AVG(order_total) AS avg_order_value FROM (SELECT SUM(UnitPrice*Quantity) AS order_total FROM "Order Details" GROUP BY OrderID)`,
-        'value');
+        // The average of the orders, and an order is itself a sum of its lines: SQL adds up first and takes the average then.
+        { kind: 'startQuery', key: 'average order' },
+        {
+          kind: 'sql',
+          sql: `SELECT AVG(order_total) AS avg_order_value
+FROM (SELECT SUM(UnitPrice * Quantity) AS order_total FROM "Order Details" GROUP BY OrderID)`,
+        },
+        { kind: 'place', grid: { x: 6, y: 2, w: 6, h: 2 } },
 
-      // Revenue by category — which product lines drive the business.
-      await addWidget(page, 'Order Details',
-        `SELECT c.CategoryName, SUM(od.UnitPrice*od.Quantity) AS revenue FROM "Order Details" od JOIN Products p ON p.ProductID=od.ProductID JOIN Categories c ON c.CategoryID=p.CategoryID GROUP BY c.CategoryName ORDER BY revenue DESC`,
-        'chart');
+        // The lines have the money, other tables the category, the day, the country and the employee: SQL joins them.
+        { kind: 'startQuery', key: 'revenue by category' },
+        {
+          kind: 'sql',
+          sql: `SELECT c.CategoryName, SUM(od.UnitPrice * od.Quantity) AS revenue
+FROM "Order Details" od
+JOIN Products p ON p.ProductID = od.ProductID
+JOIN Categories c ON c.CategoryID = p.CategoryID
+GROUP BY c.CategoryName
+ORDER BY revenue DESC`,
+        },
+        { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
 
-      // Revenue by quarter — YYYY-Q format preserves year context across Northwind's 3-year span.
-      await addWidget(page, 'Orders',
-        `SELECT STRFTIME('%Y', o.OrderDate/1000, 'unixepoch') || '-Q' || CAST((STRFTIME('%m', o.OrderDate/1000, 'unixepoch') + 2) / 3 AS INTEGER) AS yr_quarter, SUM(od.UnitPrice*od.Quantity) AS revenue FROM Orders o JOIN "Order Details" od ON od.OrderID=o.OrderID GROUP BY yr_quarter ORDER BY yr_quarter`,
-        'chart');
+        { kind: 'startQuery', key: 'revenue by quarter' },
+        {
+          kind: 'sql',
+          sql: `SELECT STRFTIME('%Y', o.OrderDate / 1000, 'unixepoch') || '-Q' || CAST((STRFTIME('%m', o.OrderDate / 1000, 'unixepoch') + 2) / 3 AS INTEGER) AS yr_quarter,
+       SUM(od.UnitPrice * od.Quantity) AS revenue
+FROM Orders o
+JOIN "Order Details" od ON od.OrderID = o.OrderID
+GROUP BY yr_quarter
+ORDER BY yr_quarter`,
+        },
+        { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 5 } },
 
-      // Monthly revenue trend — cadence across the full period.
-      await addWidget(page, 'Orders',
-        `SELECT STRFTIME('%Y-%m', o.OrderDate/1000, 'unixepoch') AS order_month, SUM(od.UnitPrice*od.Quantity) AS revenue FROM Orders o JOIN "Order Details" od ON od.OrderID=o.OrderID GROUP BY order_month ORDER BY order_month`,
-        'trend');
+        { kind: 'startQuery', key: 'revenue by month' },
+        {
+          kind: 'sql',
+          sql: `SELECT STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') AS order_month, SUM(od.UnitPrice * od.Quantity) AS revenue
+FROM Orders o
+JOIN "Order Details" od ON od.OrderID = o.OrderID
+GROUP BY order_month
+ORDER BY order_month`,
+        },
+        { kind: 'visualizeAs', widget: 'trend' },
+        { kind: 'place', grid: { x: 0, y: 9, w: 6, h: 5 } },
 
-      // Revenue by shipping country — geographic spread of sales.
-      await addWidget(page, 'Orders',
-        `SELECT ShipCountry, SUM(od.UnitPrice*od.Quantity) AS revenue FROM Orders o JOIN "Order Details" od ON od.OrderID=o.OrderID GROUP BY ShipCountry ORDER BY revenue DESC`,
-        'chart');
+        { kind: 'startQuery', key: 'revenue by country' },
+        {
+          kind: 'sql',
+          sql: `SELECT o.ShipCountry, SUM(od.UnitPrice * od.Quantity) AS revenue
+FROM Orders o
+JOIN "Order Details" od ON od.OrderID = o.OrderID
+GROUP BY o.ShipCountry
+ORDER BY revenue DESC`,
+        },
+        { kind: 'visualizeAs', widget: 'chart' },
+        { kind: 'place', grid: { x: 6, y: 9, w: 6, h: 5 } },
 
-      // Divider — separates the CFO summary from the analyst drill-down.
-      await addUIElement(page, 'divider');
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 14, w: 12, h: 1 } },
 
-      // Employee × Category pivot — drill-down for deeper sales attribution.
-      await addWidget(page, 'Orders',
-        `SELECT e.LastName, c.CategoryName, SUM(od.UnitPrice*od.Quantity) AS revenue FROM Orders o JOIN Employees e ON e.EmployeeID=o.EmployeeID JOIN "Order Details" od ON od.OrderID=o.OrderID JOIN Products p ON p.ProductID=od.ProductID JOIN Categories c ON c.CategoryID=p.CategoryID GROUP BY e.LastName, c.CategoryName`,
-        'pivot');
-
-      // Layout: text → 2-KPI row → 2 analysis charts → trend + geo → divider → pivot.
-      // Insertion order: text, n, n, c, c, trend, c, divider, pivot.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2,  w: 6,  h: 2 }, // number   — total_revenue
-        { x: 6, y: 2,  w: 6,  h: 2 }, // number   — avg_order_value
-        { x: 0, y: 4,  w: 6,  h: 5 }, // chart    — category revenue
-        { x: 6, y: 4,  w: 6,  h: 5 }, // chart    — quarterly YYYY-Q
-        { x: 0, y: 9,  w: 6,  h: 5 }, // trend    — monthly revenue
-        { x: 6, y: 9,  w: 6,  h: 5 }, // chart    — country revenue
-        { x: 0, y: 14, w: 12, h: 1 }, // divider
-        { x: 0, y: 15, w: 12, h: 6 }, // pivot    — employee × category
+        { kind: 'startQuery', key: 'employees by category' },
+        {
+          kind: 'sql',
+          sql: `SELECT e.LastName, c.CategoryName, SUM(od.UnitPrice * od.Quantity) AS revenue
+FROM Orders o
+JOIN Employees e ON e.EmployeeID = o.EmployeeID
+JOIN "Order Details" od ON od.OrderID = o.OrderID
+JOIN Products p ON p.ProductID = od.ProductID
+JOIN Categories c ON c.CategoryID = p.CategoryID
+GROUP BY e.LastName, c.CategoryName`,
+        },
+        { kind: 'visualizeAs', widget: 'pivot' },
+        { kind: 'place', grid: { x: 0, y: 15, w: 12, h: 6 } },
       ]);
 
-      const d7CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d7Url } = await publishDashboard(page);
-      const d7Ids = await getCanvasComponentIds(page, d7CanvasId);
-      const d7ReportCode = d7Url.split('/').pop()!;
+      await dashboard.open({ value: 2, chart: 3, trend: 1, pivot: 1 });
+      const [[{ revenue_sum: revenue }], [{ avg_order_value: average }]] = [await dashboard.rowsOf('revenue'), await dashboard.rowsOf('average order')];
+      expect(Number(average)).toBeGreaterThan(0);
+      expect(Number(revenue), 'all the orders together are more than one of them').toBeGreaterThan(Number(average));
 
-      await page.goto(d7Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d7Ids, { value: 2, chart: 3, trend: 1, pivot: 1 });
-
-      // total_revenue: Northwind has substantial revenue across all order lines.
-      const d7RevId = (d7Ids['value'] ?? [])[0];
-      const d7RevData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d7ReportCode, cid: d7RevId });
-      const totalRevenue = Number(d7RevData.data[0].total_revenue);
-      expect(totalRevenue).toBeGreaterThan(0);
-
-      // avg_order_value must be positive and far below total (it is per-order, not total).
-      const d7AvgId = (d7Ids['value'] ?? [])[1];
-      const d7AvgData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d7ReportCode, cid: d7AvgId });
-      const avgOrderValue = Number(d7AvgData.data[0].avg_order_value);
-      expect(avgOrderValue).toBeGreaterThan(0);
-      expect(avgOrderValue).toBeLessThan(totalRevenue);
-
-      // Category chart: Northwind has exactly 8 categories, all with positive revenue.
-      const d7CatId = (d7Ids['chart'] ?? [])[0];
-      const d7CatData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d7ReportCode, cid: d7CatId });
-      expect(d7CatData.data.length).toBe(8);
-      for (const row of d7CatData.data) {
-        expect(row.CategoryName).toBeDefined();
-        expect(Number(row.revenue)).toBeGreaterThan(0);
+      const categories = await dashboard.rowsOf('revenue by category');
+      expect(categories, 'one bar for each of the 8 categories').toHaveLength(8);
+      for (const row of categories) {
+        expect(row.CategoryName).toBeTruthy();
+        expect(Number(row.revenue), String(row.CategoryName)).toBeGreaterThan(0);
       }
 
-      // Quarterly chart: Northwind spans 1996–1998 → 7–9 YYYY-Q rows, each a valid label.
-      const d7QtrId = (d7Ids['chart'] ?? [])[1];
-      const d7QtrData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d7ReportCode, cid: d7QtrId });
-      expect(d7QtrData.data.length).toBeGreaterThanOrEqual(7);
-      expect(d7QtrData.data.length).toBeLessThanOrEqual(10);
-      for (const row of d7QtrData.data) {
+      // The orders span 1996 to 1998, or as many quarters as the test data has: each keeps its year.
+      const quarters = await dashboard.rowsOf('revenue by quarter');
+      expect(quarters.length).toBeGreaterThanOrEqual(7);
+      expect(quarters.length).toBeLessThanOrEqual(10);
+      for (const row of quarters) {
         expect(String(row.yr_quarter)).toMatch(/^\d{4}-Q[1-4]$/);
-        expect(Number(row.revenue)).toBeGreaterThan(0);
+        expect(Number(row.revenue), String(row.yr_quarter)).toBeGreaterThan(0);
       }
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D8 — Inventory Management Dashboard  (Audience: Warehouse Manager)
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D8 — Inventory Management Dashboard  (Audience: Warehouse Manager) ─────
   test('D8 — Inventory Management Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D8 — Inventory Management Dashboard';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D8 — Inventory Management Dashboard', async () => {
+      const dashboard = await buildDashboard(page, [
+        { kind: 'addElement', element: 'text', key: 'header', text: '## Inventory Management\n\nTotal stock · Reorder alerts · Stock value by category · Price distribution.' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      await addUIElement(page, 'text', {
-        textContent: '## Inventory Management\n\nTotal stock · Reorder alerts · Stock value by category · Price distribution.',
-      });
+        { kind: 'pickTable', key: 'stock', table: 'Products' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'SUM', field: 'UnitsInStock' }] } },
+        { kind: 'place', grid: { x: 0, y: 2, w: 6, h: 2 } },
 
-      await addWidget(page, 'Products',
-        `SELECT SUM(UnitsInStock) AS total_stock FROM Products`,
-        'value');
-      await addWidget(page, 'Products',
-        `SELECT COUNT(*) AS below_reorder FROM Products WHERE UnitsInStock <= ReorderLevel`,
-        'value');
-      await addWidget(page, 'Products',
-        `SELECT c.CategoryName, SUM(p.UnitPrice * p.UnitsInStock) AS stock_value FROM Products p JOIN Categories c ON c.CategoryID=p.CategoryID GROUP BY c.CategoryName ORDER BY stock_value DESC`,
-        'chart');
-      await addWidget(page, 'Products',
-        `SELECT CASE WHEN UnitPrice < 10 THEN 'Under $10' WHEN UnitPrice < 25 THEN '$10-$25' WHEN UnitPrice < 50 THEN '$25-$50' ELSE 'Over $50' END AS price_range, COUNT(*) AS product_count FROM Products GROUP BY price_range ORDER BY product_count DESC`,
-        'chart');
+        { kind: 'pickTable', key: 'to order again', table: 'Products' },
+        { kind: 'visualQuery', query: { filters: [{ column: 'UnitsInStock', operator: 'less_or_equal', than: 'ReorderLevel' }], summarize: [{ aggregation: 'COUNT', field: '*' }] } },
+        { kind: 'displayConfig', widget: 'value', config: { title: 'Products to order again' } },
+        { kind: 'place', grid: { x: 6, y: 2, w: 6, h: 2 } },
 
-      await addUIElement(page, 'divider');
+        // The name of a category stands in a table of its own: SQL joins it.
+        { kind: 'startQuery', key: 'stock value by category' },
+        {
+          kind: 'sql',
+          sql: `SELECT c.CategoryName, SUM(p.UnitPrice * p.UnitsInStock) AS stock_value
+FROM Products p
+JOIN Categories c ON c.CategoryID = p.CategoryID
+GROUP BY c.CategoryName
+ORDER BY stock_value DESC`,
+        },
+        { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
 
-      await addWidget(page, 'Products',
-        `SELECT ProductName, UnitsInStock, ReorderLevel, UnitPrice FROM Products WHERE UnitsInStock < 10 ORDER BY UnitsInStock`,
-        'tabulator');
+        { kind: 'pickTable', key: 'products by price range', table: 'Products' },
+        {
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'price_range', formula: `CASE(UnitPrice < 10, 'Under $10', UnitPrice < 25, '$10-$25', UnitPrice < 50, '$25-$50', 'Over $50')` }],
+            summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: ['price_range'], sort: [{ column: 'count', direction: 'DESC' }],
+          },
+        },
+        { kind: 'look', at: 'finetune', sees: ['CASE WHEN', '\'Under $10\'', 'AS "price_range"'] },
+        { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 5 } },
 
-      // Layout: text → 2 KPIs → 2 charts → divider → low-stock detail.
-      // Insertion order: text, n, n, c, c, divider, t.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2,  w: 6,  h: 2 }, // number   — total_stock
-        { x: 6, y: 2,  w: 6,  h: 2 }, // number   — below_reorder
-        { x: 0, y: 4,  w: 6,  h: 5 }, // chart    — stock value by category
-        { x: 6, y: 4,  w: 6,  h: 5 }, // chart    — price range distribution
-        { x: 0, y: 9,  w: 12, h: 1 }, // divider
-        { x: 0, y: 10, w: 12, h: 4 }, // tabulator — low-stock items
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 1 } },
+
+        { kind: 'pickTable', key: 'low stock', table: 'Products' },
+        {
+          kind: 'visualQuery',
+          query: {
+            filters: [{ column: 'UnitsInStock', operator: 'less_than', value: '10' }], sort: [{ column: 'UnitsInStock', direction: 'ASC' }],
+            columns: ['ProductName', 'UnitsInStock', 'ReorderLevel', 'UnitPrice'],
+          },
+        },
+        { kind: 'displayConfig', widget: 'tabulator', config: { title: 'Fewer than 10 left' } },
+        { kind: 'place', grid: { x: 0, y: 10, w: 12, h: 4 } },
       ]);
 
-      const d8CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d8Url } = await publishDashboard(page);
-      const d8Ids = await getCanvasComponentIds(page, d8CanvasId);
-      const d8ReportCode = d8Url.split('/').pop()!;
-
-      await page.goto(d8Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d8Ids, { value: 2, chart: 2, tabulator: 1 });
-
-      // total_stock: Northwind products carry inventory
-      const d8StockId = (d8Ids['value'] ?? [])[0];
-      const d8StockData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d8ReportCode, cid: d8StockId });
-      expect(Number(d8StockData.data[0].total_stock)).toBeGreaterThan(0);
-
-      // below_reorder: Northwind has products at or below their reorder level
-      const d8ReorderId = (d8Ids['value'] ?? [])[1];
-      const d8ReorderData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d8ReportCode, cid: d8ReorderId });
-      expect(Number(d8ReorderData.data[0].below_reorder)).toBeGreaterThan(0);
-
-      // Low-stock detail: every row must have UnitsInStock < 10
-      const d8TabId = (d8Ids['tabulator'] ?? [])[0];
-      const d8TabData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d8ReportCode, cid: d8TabId });
-      expect(d8TabData.data.length).toBeGreaterThan(0);
-      for (const row of d8TabData.data) {
-        expect(Number(row.UnitsInStock)).toBeLessThan(10);
-      }
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+      await dashboard.open({ value: 2, chart: 2, tabulator: 1 });
+      const [[{ UnitsInStock_sum: stock }], [{ count: toOrder }]] = [await dashboard.rowsOf('stock'), await dashboard.rowsOf('to order again')];
+      expect(Number(stock)).toBeGreaterThan(0);
+      expect(Number(toOrder)).toBeGreaterThan(0);
+      const ranges = await dashboard.rowsOf('products by price range');
+      expect(ranges.reduce((sum, row) => sum + Number(row.count), 0), 'every product has one price range').toBe(20);
+      const low = await dashboard.rowsOf('low stock');
+      expect(low.length).toBeGreaterThan(0);
+      for (const row of low) expect(Number(row.UnitsInStock), String(row.ProductName)).toBeLessThan(10);
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D9 — Regional Sales Dashboard  (Audience: Regional Sales Manager)
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D9 — Regional Sales Dashboard  (Audience: Regional Sales Manager) ──────
   test('D9 — Regional Sales Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D9 — Regional Sales Dashboard';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D9 — Regional Sales Dashboard', async () => {
+      const dashboard = await buildDashboard(page, [
+        { kind: 'addElement', element: 'text', key: 'header', text: '## Regional Sales\n\nCountries served · Freight by country · Top shipping cities · Country breakdown.' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      await addUIElement(page, 'text', {
-        textContent: '## Regional Sales\n\nCountries served · Freight by country · Top shipping cities · Country breakdown.',
-      });
+        { kind: 'pickTable', key: 'countries', table: 'Orders' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT DISTINCT', field: 'ShipCountry' }] } },
+        { kind: 'displayConfig', widget: 'value', config: { title: 'Countries served' } },
+        { kind: 'place', grid: { x: 0, y: 2, w: 6, h: 2 } },
 
-      await addWidget(page, 'Orders',
-        `SELECT COUNT(DISTINCT ShipCountry) AS countries_served FROM Orders`,
-        'value');
-      await addWidget(page, 'Orders',
-        `SELECT ShipCountry, SUM(Freight) AS total_freight FROM Orders GROUP BY ShipCountry ORDER BY total_freight DESC`,
-        'map');
-      await addWidget(page, 'Orders',
-        `SELECT ShipCity, SUM(Freight) AS total_freight FROM Orders GROUP BY ShipCity ORDER BY total_freight DESC LIMIT 10`,
-        'chart');
+        { kind: 'pickTable', key: 'freight by country', table: 'Orders' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'SUM', field: 'Freight' }], groupBy: ['ShipCountry'] } },
+        { kind: 'place', grid: { x: 6, y: 2, w: 6, h: 6 } },
 
-      await addUIElement(page, 'divider');
+        { kind: 'pickTable', key: 'top cities', table: 'Orders' },
+        {
+          kind: 'visualQuery',
+          query: { summarize: [{ aggregation: 'SUM', field: 'Freight' }], groupBy: ['ShipCity'], sort: [{ column: 'Freight_sum', direction: 'DESC' }], limit: 10 },
+        },
+        { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 4 } },
 
-      await addWidget(page, 'Orders',
-        `SELECT ShipCountry, COUNT(*) AS order_count, SUM(Freight) AS total_freight, AVG(Freight) AS avg_freight FROM Orders GROUP BY ShipCountry ORDER BY order_count DESC`,
-        'tabulator');
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 8, w: 12, h: 1 } },
 
-      // Layout: text → KPI + map → top cities → divider → country breakdown.
-      // Insertion order: text, n, map, c, divider, t.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2, w: 6,  h: 2 }, // number   — countries_served
-        { x: 6, y: 2, w: 6,  h: 6 }, // map      — freight by country
-        { x: 0, y: 4, w: 6,  h: 4 }, // chart    — top 10 cities
-        { x: 0, y: 8, w: 12, h: 1 }, // divider
-        { x: 0, y: 9, w: 12, h: 4 }, // tabulator — country analysis
+        { kind: 'pickTable', key: 'country breakdown', table: 'Orders' },
+        {
+          kind: 'visualQuery',
+          query: {
+            summarize: [{ aggregation: 'COUNT', field: '*' }, { aggregation: 'SUM', field: 'Freight' }, { aggregation: 'AVG', field: 'Freight' }],
+            groupBy: ['ShipCountry'], sort: [{ column: 'count', direction: 'DESC' }],
+          },
+        },
+        { kind: 'look', at: 'finetune', sees: ['COUNT(*)', 'SUM(', 'AVG(', 'GROUP BY "ShipCountry"', 'ORDER BY COUNT(*) DESC'] },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'displayConfig', widget: 'tabulator', config: { title: 'Country breakdown' } },
+        { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 4 } },
       ]);
 
-      const d9CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d9Url } = await publishDashboard(page);
-      const d9Ids = await getCanvasComponentIds(page, d9CanvasId);
-      const d9ReportCode = d9Url.split('/').pop()!;
-
-      await page.goto(d9Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d9Ids, { value: 1, map: 1, chart: 1, tabulator: 1 });
-
-      // Northwind ships to at least 10 countries
-      const d9NumId = (d9Ids['value'] ?? [])[0];
-      const d9NumData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d9ReportCode, cid: d9NumId });
-      expect(Number(d9NumData.data[0].countries_served)).toBeGreaterThanOrEqual(10);
-
-      // Country analysis table: avg_freight ≈ total_freight / order_count for the top row
-      const d9TabId = (d9Ids['tabulator'] ?? [])[0];
-      const d9TabData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d9ReportCode, cid: d9TabId });
-      expect(d9TabData.data.length).toBeGreaterThan(0);
-      const top = d9TabData.data[0];
-      expect(top.ShipCountry).toBeDefined();
-      expect(Number(top.order_count)).toBeGreaterThan(0);
-      expect(Number(top.total_freight)).toBeGreaterThan(0);
-      // avg ≈ total / count within $1
-      expect(Math.abs(Number(top.avg_freight) - Number(top.total_freight) / Number(top.order_count))).toBeLessThan(1);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+      await dashboard.open({ value: 1, map: 1, chart: 1, tabulator: 1 });
+      const [{ 'ShipCountry_count distinct': countries }] = await dashboard.rowsOf('countries');
+      expect(Number(countries), 'Northwind ships to at least 10 countries').toBeGreaterThanOrEqual(10);
+      expect(await dashboard.rowsOf('top cities')).toHaveLength(10);
+      const [top] = await dashboard.rowsOf('country breakdown');
+      expect(top.ShipCountry).toBeTruthy();
+      expect(Number(top.count)).toBeGreaterThan(0);
+      expect(Number(top.Freight_sum)).toBeGreaterThan(0);
+      expect(Math.abs(Number(top.Freight_avg) - Number(top.Freight_sum) / Number(top.count)), 'the average is the sum over the count, to a dollar').toBeLessThan(1);
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D10 — Order Processing Dashboard  (Audience: Operations Manager)
-  // Parameter: single date (startDate — show orders from this date forward)
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D10 — Order Processing Dashboard  (Audience: Operations Manager) ───────
+  // One filter: a day, and everything from that day on.
   test('D10 — Order Processing Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D10 — Order Processing Dashboard';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D10 — Order Processing Dashboard', async () => {
+      const fromThatDay: VisualFilter[] = [{ column: 'OrderDate', operator: 'greater_or_equal', value: '${startDate}' }];
+      const dashboard = await buildDashboard(page, [
+        { kind: 'filters', filters: [{ label: 'Orders from', id: 'startDate', asks: 'day', startsWith: '2023-01-01' }] },
 
-      // Single date filter — "orders from startDate onwards" pattern
-      await addFilterBarParam(page,
-        "reportParameters {\n" +
-        "  parameter('startDate') {\n" +
-        "    type 'string'\n" +
-        "    label 'Orders from'\n" +
-        "    defaultValue '2023-01-01'\n" +
-        "    required false\n" +
-        "    control 'date'\n" +
-        "  }\n" +
-        "}"
-      );
+        { kind: 'addElement', element: 'text', key: 'header', text: '## Order Processing\n\nOrder volume · Freight costs · Monthly trend · Shipper performance · Recent orders.' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      await addUIElement(page, 'text', {
-        textContent: '## Order Processing\n\nOrder volume · Freight costs · Monthly trend · Shipper performance · Recent orders.',
-      });
+        { kind: 'pickTable', key: 'orders', table: 'Orders' },
+        { kind: 'visualQuery', query: { filters: fromThatDay, summarize: [{ aggregation: 'COUNT', field: '*' }] } },
+        { kind: 'look', at: 'finetune', sees: ['"OrderDate"', '${startDate}'] },
+        { kind: 'place', grid: { x: 0, y: 2, w: 6, h: 2 } },
 
-      await addWidget(page, 'Orders',
-        `SELECT COUNT(*) AS total_orders FROM Orders\nWHERE STRFTIME('%Y-%m-%d', OrderDate/1000, 'unixepoch') >= \${startDate}`,
-        'value');
-      await addWidget(page, 'Orders',
-        `SELECT AVG(Freight) AS avg_freight FROM Orders\nWHERE STRFTIME('%Y-%m-%d', OrderDate/1000, 'unixepoch') >= \${startDate}`,
-        'value');
-      await addWidget(page, 'Orders',
-        `SELECT STRFTIME('%Y-%m', OrderDate/1000, 'unixepoch') AS order_month, COUNT(*) AS order_count FROM Orders\nWHERE STRFTIME('%Y-%m-%d', OrderDate/1000, 'unixepoch') >= \${startDate}\nGROUP BY order_month ORDER BY order_month`,
-        'trend');
-      await addWidget(page, 'Orders',
-        `SELECT s.CompanyName, COUNT(o.OrderID) AS order_count FROM Orders o JOIN Shippers s ON s.ShipperID=o.ShipVia\nWHERE STRFTIME('%Y-%m-%d', o.OrderDate/1000, 'unixepoch') >= \${startDate}\nGROUP BY s.CompanyName ORDER BY order_count DESC`,
-        'chart');
-      await addUIElement(page, 'divider');
+        { kind: 'pickTable', key: 'average freight', table: 'Orders' },
+        { kind: 'visualQuery', query: { filters: fromThatDay, summarize: [{ aggregation: 'AVG', field: 'Freight' }] } },
+        { kind: 'place', grid: { x: 6, y: 2, w: 6, h: 2 } },
 
-      await addWidget(page, 'Orders',
-        `SELECT OrderID, CustomerID, OrderDate, ShipCountry, Freight FROM Orders\nWHERE STRFTIME('%Y-%m-%d', OrderDate/1000, 'unixepoch') >= \${startDate}\nORDER BY OrderDate DESC LIMIT 20`,
-        'tabulator');
+        { kind: 'pickTable', key: 'orders by month', table: 'Orders' },
+        { kind: 'visualQuery', query: { filters: fromThatDay, summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: [{ column: 'OrderDate', by: 'month' }] } },
+        { kind: 'visualizeAs', widget: 'trend' },
+        { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
 
-      // Layout: text → 2 KPIs → trend + shipper chart → divider → recent orders.
-      // Insertion order: text(added below), n, n, trend, c, divider, t.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2,  w: 6,  h: 2 }, // number   — total_orders
-        { x: 6, y: 2,  w: 6,  h: 2 }, // number   — avg_freight
-        { x: 0, y: 4,  w: 6,  h: 5 }, // trend    — monthly order count
-        { x: 6, y: 4,  w: 6,  h: 5 }, // chart    — shipper order count
-        { x: 0, y: 9,  w: 12, h: 1 }, // divider
-        { x: 0, y: 10, w: 12, h: 4 }, // tabulator — recent orders
+        // An order only has the number of its shipper: SQL joins the name.
+        { kind: 'startQuery', key: 'orders by shipper' },
+        {
+          kind: 'sql',
+          sql: `SELECT s.CompanyName, COUNT(o.OrderID) AS order_count
+FROM Orders o
+JOIN Shippers s ON s.ShipperID = o.ShipVia
+WHERE STRFTIME('%Y-%m-%d', o.OrderDate / 1000, 'unixepoch') >= \${startDate}
+GROUP BY s.CompanyName
+ORDER BY order_count DESC`,
+        },
+        { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 5 } },
+
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 1 } },
+
+        { kind: 'pickTable', key: 'recent orders', table: 'Orders' },
+        {
+          kind: 'visualQuery',
+          query: {
+            filters: fromThatDay, sort: [{ column: 'OrderDate', direction: 'DESC' }], limit: 20,
+            columns: ['OrderID', 'CustomerID', 'OrderDate', 'ShipCountry', 'Freight'],
+          },
+        },
+        { kind: 'displayConfig', widget: 'tabulator', config: { title: 'The last 20 orders' } },
+        { kind: 'place', grid: { x: 0, y: 10, w: 12, h: 4 } },
       ]);
 
-      const canvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d10Url } = await publishDashboard(page);
-      const rawIds = await getCanvasComponentIds(page, canvasId);
-      const trendId = (rawIds['trend'] ?? [])[0];
-      const reportCode = d10Url.split('/').pop()!;
-
-      await page.goto(d10Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, rawIds, { value: 2, trend: 1, chart: 1, tabulator: 1 });
-
-      // startDate=2024-01-01 → trend contains only 2024 months
-      const trendData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&startDate=2024-01-01`);
-        return r.json();
-      }, { rc: reportCode, cid: trendId });
-      expect(trendData.data.length).toBeGreaterThan(0);
-      for (const row of trendData.data) {
-        expect(String(row.order_month)).toMatch(/^2024-/);
-      }
-
-      // startDate far in the past → trend returns many months (all data included)
-      const allTrendData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&startDate=1990-01-01`);
-        return r.json();
-      }, { rc: reportCode, cid: trendId });
-      expect(allTrendData.data.length).toBeGreaterThan(1);
-
-      // startDate far in the future → no orders exist yet, trend returns 0 rows
-      const futureTrendData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&startDate=2030-01-01`);
-        return r.json();
-      }, { rc: reportCode, cid: trendId });
-      expect(futureTrendData.data.length).toBe(0);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+      await dashboard.open({ value: 2, trend: 1, chart: 1, tabulator: 1 });
+      const from2024 = await dashboard.rowsOf('orders by month', { startDate: '2024-01-01' });
+      expect(from2024.length).toBeGreaterThan(0);
+      for (const row of from2024) expect(String(row.OrderDate), 'only months of 2024').toMatch(/^2024-/);
+      expect((await dashboard.rowsOf('orders by month', { startDate: '1990-01-01' })).length, 'a day long ago leaves every month').toBeGreaterThan(1);
+      expect(await dashboard.rowsOf('orders by month', { startDate: '2030-01-01' }), 'nothing was ordered after a day to come').toHaveLength(0);
+      const recent = await dashboard.rowsOf('recent orders', { startDate: '1990-01-01' });
+      expect(recent).toHaveLength(20);
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D11 — Category Analysis Dashboard  (Audience: Category Manager)
-  // Parameter: SQL-driven select (category options from Categories table)
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D11 — Category Analysis Dashboard  (Audience: Category Manager) ────────
+  // One filter, made from a column: its choices are the categories the database has.
   test('D11 — Category Analysis Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D11 — Category Analysis Dashboard';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D11 — Category Analysis Dashboard', async () => {
+      const dashboard = await buildDashboard(page, [
+        { kind: 'filters', filters: [{ label: 'Category', column: 'Categories.CategoryName', id: 'category', startsWith: 'Beverages' }] },
 
-      // SQL-driven category dropdown — options resolved from the DB at runtime
-      await addFilterBarParam(page,
-        "reportParameters {\n" +
-        "  parameter('category') {\n" +
-        "    type 'string'\n" +
-        "    label 'Category'\n" +
-        "    defaultValue 'Beverages'\n" +
-        "    required false\n" +
-        "    control 'select'\n" +
-        "    choices \"SELECT DISTINCT CategoryName FROM Categories ORDER BY CategoryName\"\n" +
-        "  }\n" +
-        "}"
-      );
+        { kind: 'addElement', element: 'text', key: 'header', text: '## Category Analysis\n\nProduct count · Stock by product · Revenue per product · Unit prices.' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      await addUIElement(page, 'text', {
-        textContent: '## Category Analysis\n\nProduct count · Stock by category · Revenue per product · Unit prices.',
-      });
+        // A product only has the number of its category: SQL joins the name the filter asks for, in every widget.
+        { kind: 'startQuery', key: 'products' },
+        {
+          kind: 'sql',
+          sql: `SELECT COUNT(*) AS product_count
+FROM Products p
+JOIN Categories c ON c.CategoryID = p.CategoryID
+WHERE c.CategoryName = \${category}`,
+        },
+        { kind: 'look', at: 'visual', sees: ['it reads several tables together (JOIN)'] },
+        { kind: 'place', grid: { x: 0, y: 2, w: 12, h: 2 } },
 
-      // Product count in the selected category
-      await addWidget(page, 'Products',
-        `SELECT COUNT(*) AS product_count FROM Products p JOIN Categories c ON c.CategoryID=p.CategoryID\nWHERE c.CategoryName = \${category}`,
-        'value');
-      // Products in the selected category — stock levels
-      await addWidget(page, 'Products',
-        `SELECT p.ProductName, p.UnitsInStock AS stock FROM Products p JOIN Categories c ON c.CategoryID=p.CategoryID\nWHERE c.CategoryName = \${category}\nORDER BY stock DESC`,
-        'chart');
-      // Revenue per product in the selected category
-      await addWidget(page, 'Order Details',
-        `SELECT p.ProductName, ROUND(SUM(od.UnitPrice*od.Quantity), 2) AS revenue FROM "Order Details" od JOIN Products p ON p.ProductID=od.ProductID JOIN Categories c ON c.CategoryID=p.CategoryID\nWHERE c.CategoryName = \${category}\nGROUP BY p.ProductName ORDER BY revenue DESC`,
-        'chart');
-      // Unit prices for products in the selected category
-      await addWidget(page, 'Products',
-        `SELECT p.ProductName, p.UnitPrice FROM Products p JOIN Categories c ON c.CategoryID=p.CategoryID\nWHERE c.CategoryName = \${category}\nORDER BY p.UnitPrice DESC`,
-        'chart');
-      await addUIElement(page, 'divider');
+        { kind: 'startQuery', key: 'stock' },
+        {
+          kind: 'sql',
+          sql: `SELECT p.ProductName, p.UnitsInStock AS stock
+FROM Products p
+JOIN Categories c ON c.CategoryID = p.CategoryID
+WHERE c.CategoryName = \${category}
+ORDER BY stock DESC`,
+        },
+        { kind: 'place', grid: { x: 0, y: 4, w: 4, h: 5 } },
 
-      // Full product detail table for the selected category
-      await addWidget(page, 'Products',
-        `SELECT p.ProductName, c.CategoryName, p.UnitPrice, p.UnitsInStock, p.ReorderLevel FROM Products p JOIN Categories c ON c.CategoryID=p.CategoryID\nWHERE c.CategoryName = \${category}\nORDER BY p.ProductName`,
-        'tabulator');
+        { kind: 'startQuery', key: 'revenue' },
+        {
+          kind: 'sql',
+          sql: `SELECT p.ProductName, ROUND(SUM(od.UnitPrice * od.Quantity), 2) AS revenue
+FROM "Order Details" od
+JOIN Products p ON p.ProductID = od.ProductID
+JOIN Categories c ON c.CategoryID = p.CategoryID
+WHERE c.CategoryName = \${category}
+GROUP BY p.ProductName
+ORDER BY revenue DESC`,
+        },
+        { kind: 'place', grid: { x: 4, y: 4, w: 4, h: 5 } },
 
-      // Layout: text → category count → 3 charts side-by-side → divider → detail.
-      // Insertion order: text, n, c, c, c, divider, t.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2,  w: 12, h: 2 }, // number   — product_count
-        { x: 0, y: 4,  w: 4,  h: 5 }, // chart    — stock by category
-        { x: 4, y: 4,  w: 4,  h: 5 }, // chart    — revenue per product
-        { x: 8, y: 4,  w: 4,  h: 5 }, // chart    — unit prices
-        { x: 0, y: 9,  w: 12, h: 1 }, // divider
-        { x: 0, y: 10, w: 12, h: 4 }, // tabulator — product detail
+        { kind: 'startQuery', key: 'prices' },
+        {
+          kind: 'sql',
+          sql: `SELECT p.ProductName, p.UnitPrice
+FROM Products p
+JOIN Categories c ON c.CategoryID = p.CategoryID
+WHERE c.CategoryName = \${category}
+ORDER BY p.UnitPrice DESC`,
+        },
+        { kind: 'place', grid: { x: 8, y: 4, w: 4, h: 5 } },
+
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 1 } },
+
+        { kind: 'startQuery', key: 'product detail' },
+        {
+          kind: 'sql',
+          sql: `SELECT p.ProductName, c.CategoryName, p.UnitPrice, p.UnitsInStock, p.ReorderLevel
+FROM Products p
+JOIN Categories c ON c.CategoryID = p.CategoryID
+WHERE c.CategoryName = \${category}
+ORDER BY p.ProductName`,
+        },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 0, y: 10, w: 12, h: 4 } },
       ]);
 
-      const canvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d11Url } = await publishDashboard(page);
-      const rawIds = await getCanvasComponentIds(page, canvasId);
-      const tabId = (rawIds['tabulator'] ?? [])[0];
-      const reportCode = d11Url.split('/').pop()!;
-
-      await page.goto(d11Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, rawIds, { value: 1, chart: 3, tabulator: 1 });
-
-      // Beverages filter: all rows belong to Beverages
-      const bevData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&category=${encodeURIComponent('Beverages')}`);
-        return r.json();
-      }, { rc: reportCode, cid: tabId });
-      expect(bevData.data.length).toBeGreaterThan(0);
-      for (const row of bevData.data) {
-        expect(String(row.CategoryName)).toBe('Beverages');
+      await dashboard.open({ value: 1, chart: 3, tabulator: 1 });
+      const products: string[][] = [];
+      for (const category of ['Beverages', 'Dairy Products']) {
+        const rows = await dashboard.rowsOf('product detail', { category });
+        expect(rows.length, category).toBeGreaterThan(0);
+        for (const row of rows) expect(row.CategoryName).toBe(category);
+        products.push(rows.map((row) => String(row.ProductName)));
       }
-
-      // Dairy Products filter: all rows belong to Dairy Products
-      const dairyData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&category=${encodeURIComponent('Dairy Products')}`);
-        return r.json();
-      }, { rc: reportCode, cid: tabId });
-      expect(dairyData.data.length).toBeGreaterThan(0);
-      for (const row of dairyData.data) {
-        expect(String(row.CategoryName)).toBe('Dairy Products');
-      }
-
-      // The two categories produce completely disjoint product sets
-      const bevProducts = new Set(bevData.data.map((r: { ProductName: string }) => r.ProductName));
-      const dairyProducts = new Set(dairyData.data.map((r: { ProductName: string }) => r.ProductName));
-      for (const name of dairyProducts) {
-        expect(bevProducts.has(name)).toBe(false);
-      }
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+      const [beverages, dairy] = products;
+      expect(dairy.filter((name) => beverages.includes(name)), 'no product is in both categories').toEqual([]);
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D12 — Customer Lifetime Value Dashboard  (Audience: Marketing Director)
-  // Parameter: top-N integer selector — user controls ranking depth
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D12 — Customer Lifetime Value Dashboard  (Audience: Marketing Director) ──
+  // One filter: how many customers the ranking shows.
   test('D12 — Customer Lifetime Value Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D12 — Customer Lifetime Value Dashboard';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D12 — Customer Lifetime Value Dashboard', async () => {
+      const dashboard = await buildDashboard(page, [
+        { kind: 'filters', filters: [{ label: 'Show top', id: 'topN', choices: '5, 10, 25', startsWith: '10' }] },
 
-      // Integer top-N selector — controls how many top customers to rank
-      await addFilterBarParam(page,
-        "reportParameters {\n" +
-        "  parameter('topN') {\n" +
-        "    type 'integer'\n" +
-        "    label 'Show top'\n" +
-        "    defaultValue 10\n" +
-        "    required false\n" +
-        "    control 'select'\n" +
-        "    choices {\n" +
-        "      choice 5\n" +
-        "      choice 10\n" +
-        "      choice 25\n" +
-        "    }\n" +
-        "  }\n" +
-        "}"
-      );
+        { kind: 'addElement', element: 'text', key: 'header', text: '## Customer Lifetime Value\n\nAverage customer value · Top customers by revenue · Top customers by orders · Revenue by country.' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      await addUIElement(page, 'text', {
-        textContent: '## Customer Lifetime Value\n\nAverage customer value · Top customers by revenue · Top customers by orders · Revenue by country.',
-      });
+        // What a customer has bought is itself a sum over the orders: SQL adds up first and takes the average then.
+        { kind: 'startQuery', key: 'average customer' },
+        {
+          kind: 'sql',
+          sql: `SELECT AVG(total) AS avg_customer_value
+FROM (SELECT SUM(od.UnitPrice * od.Quantity) AS total
+      FROM "Order Details" od
+      JOIN Orders o ON o.OrderID = od.OrderID
+      GROUP BY o.CustomerID)`,
+        },
+        { kind: 'place', grid: { x: 0, y: 2, w: 12, h: 2 } },
 
-      // Average revenue of the top-N customers
-      await addWidget(page, 'Order Details',
-        `SELECT AVG(total) AS avg_customer_value FROM (SELECT SUM(od.UnitPrice*od.Quantity) AS total FROM "Order Details" od JOIN Orders o ON o.OrderID=od.OrderID GROUP BY o.CustomerID)`,
-        'value');
-      await addWidget(page, 'Order Details',
-        `SELECT c.CompanyName, SUM(od.UnitPrice*od.Quantity) AS revenue FROM "Order Details" od JOIN Orders o ON o.OrderID=od.OrderID JOIN Customers c ON c.CustomerID=o.CustomerID GROUP BY c.CompanyName ORDER BY revenue DESC\nLIMIT \${topN}`,
-        'chart');
-      await addWidget(page, 'Orders',
-        `SELECT CustomerID, COUNT(*) AS order_count FROM Orders GROUP BY CustomerID ORDER BY order_count DESC\nLIMIT \${topN}`,
-        'chart');
-      // Top-N countries by revenue
-      await addWidget(page, 'Order Details',
-        `SELECT cu.Country, SUM(od.UnitPrice*od.Quantity) AS revenue FROM "Order Details" od JOIN Orders o ON o.OrderID=od.OrderID JOIN Customers cu ON cu.CustomerID=o.CustomerID GROUP BY cu.Country ORDER BY revenue DESC`,
-        'chart');
-      await addUIElement(page, 'divider');
+        { kind: 'startQuery', key: 'top by revenue' },
+        {
+          kind: 'sql',
+          sql: `SELECT c.CompanyName, SUM(od.UnitPrice * od.Quantity) AS revenue
+FROM "Order Details" od
+JOIN Orders o ON o.OrderID = od.OrderID
+JOIN Customers c ON c.CustomerID = o.CustomerID
+GROUP BY c.CompanyName
+ORDER BY revenue DESC
+LIMIT \${topN}`,
+        },
+        { kind: 'place', grid: { x: 0, y: 4, w: 4, h: 5 } },
 
-      await addWidget(page, 'Orders',
-        `SELECT o.CustomerID, c.CompanyName, COUNT(*) AS orders, SUM(o.Freight) AS total_freight, MAX(o.OrderDate) AS last_order FROM Orders o JOIN Customers c ON c.CustomerID=o.CustomerID GROUP BY o.CustomerID, c.CompanyName ORDER BY orders DESC\nLIMIT \${topN}`,
-        'tabulator');
+        { kind: 'pickTable', key: 'top by orders', table: 'Orders' },
+        {
+          kind: 'visualQuery',
+          query: { summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: ['CustomerID'], sort: [{ column: 'count', direction: 'DESC' }], limit: '${topN}' },
+        },
+        { kind: 'look', at: 'finetune', sees: ['ORDER BY COUNT(*) DESC', 'LIMIT ${topN}'] },
+        { kind: 'place', grid: { x: 4, y: 4, w: 4, h: 5 } },
 
-      // Layout: text → avg KPI → 3 charts side-by-side → divider → ranked detail.
-      // Insertion order: text, n, c, c, c, divider, t.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2,  w: 12, h: 2 }, // number   — avg_customer_value
-        { x: 0, y: 4,  w: 4,  h: 5 }, // chart    — top by revenue
-        { x: 4, y: 4,  w: 4,  h: 5 }, // chart    — top by order count
-        { x: 8, y: 4,  w: 4,  h: 5 }, // chart    — revenue by country
-        { x: 0, y: 9,  w: 12, h: 1 }, // divider
-        { x: 0, y: 10, w: 12, h: 4 }, // tabulator — customer ranking
+        { kind: 'startQuery', key: 'revenue by country' },
+        {
+          kind: 'sql',
+          sql: `SELECT cu.Country, SUM(od.UnitPrice * od.Quantity) AS revenue
+FROM "Order Details" od
+JOIN Orders o ON o.OrderID = od.OrderID
+JOIN Customers cu ON cu.CustomerID = o.CustomerID
+GROUP BY cu.Country
+ORDER BY revenue DESC`,
+        },
+        { kind: 'visualizeAs', widget: 'chart' },
+        { kind: 'place', grid: { x: 8, y: 4, w: 4, h: 5 } },
+
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 1 } },
+
+        { kind: 'startQuery', key: 'ranking' },
+        {
+          kind: 'sql',
+          sql: `SELECT o.CustomerID, c.CompanyName, COUNT(*) AS orders, SUM(o.Freight) AS total_freight, MAX(o.OrderDate) AS last_order_date
+FROM Orders o
+JOIN Customers c ON c.CustomerID = o.CustomerID
+GROUP BY o.CustomerID, c.CompanyName
+ORDER BY orders DESC
+LIMIT \${topN}`,
+        },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 0, y: 10, w: 12, h: 4 } },
       ]);
 
-      const canvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d12Url } = await publishDashboard(page);
-      const rawIds = await getCanvasComponentIds(page, canvasId);
-      const tabId = (rawIds['tabulator'] ?? [])[0];
-      const reportCode = d12Url.split('/').pop()!;
-
-      await page.goto(d12Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, rawIds, { value: 1, chart: 3, tabulator: 1 });
-
-      // topN=5 → 5 rows
-      const data5 = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&topN=5`);
-        return r.json();
-      }, { rc: reportCode, cid: tabId });
-      expect(data5.data.length).toBe(5);
-
-      // topN=10 → 10 rows
-      const data10 = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&topN=10`);
-        return r.json();
-      }, { rc: reportCode, cid: tabId });
-      expect(data10.data.length).toBe(10);
-
-      // topN=25 → 25 rows (third inline-list option)
-      const data25 = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&topN=25`);
-        return r.json();
-      }, { rc: reportCode, cid: tabId });
-      expect(data25.data.length).toBe(25);
-
-      // ORDER BY orders DESC is respected: first row has at least as many orders as second
-      expect(Number(data10.data[0].orders)).toBeGreaterThanOrEqual(Number(data10.data[1].orders));
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+      await dashboard.open({ value: 1, chart: 3, tabulator: 1 });
+      for (const topN of [5, 10, 25]) {
+        const ranking = await dashboard.rowsOf('ranking', { topN });
+        expect(ranking, `the top ${topN}`).toHaveLength(topN);
+        expect(Number(ranking[0].orders), 'the one with the most orders comes first').toBeGreaterThanOrEqual(Number(ranking[1].orders));
+        expect(await dashboard.rowsOf('top by orders', { topN }), `the top ${topN} of the chart`).toHaveLength(topN);
+      }
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D13 — Employee Comparison Dashboard  (Audience: Sales Team Lead)
-  // TOP 1 replaced with ORDER BY … LIMIT 1 (SQLite)
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D13 — Employee Comparison Dashboard  (Audience: Sales Team Lead) ───────
   test('D13 — Employee Comparison Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D13 — Employee Comparison Dashboard';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D13 — Employee Comparison Dashboard', async () => {
+      const dashboard = await buildDashboard(page, [
+        { kind: 'addElement', element: 'text', key: 'header', text: '## Employee Sales Performance\n\nTop performer freight · Employee freight totals · Monthly trend · Employee geography.' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      await addUIElement(page, 'text', {
-        textContent: '## Employee Sales Performance\n\nTop performer freight · Employee freight totals · Monthly trend · Employee geography.',
-      });
+        // The best of the team and how far ahead of the next one: a script compares two rows of one answer.
+        { kind: 'startQuery', key: 'top performer' },
+        {
+          kind: 'script',
+          script: `def team = ctx.dbSql.rows('SELECT EmployeeID, SUM(Freight) AS freight FROM Orders GROUP BY EmployeeID ORDER BY freight DESC')
+return [[top_performer_freight: team[0].freight, ahead_of_the_next: team[0].freight - team[1].freight]]`,
+        },
+        { kind: 'look', at: 'visual', sees: ['Data comes from a custom script'] },
+        { kind: 'visualizeAs', widget: 'value' },
+        { kind: 'place', grid: { x: 0, y: 2, w: 4, h: 2 } },
 
-      // Top-performer KPI — Groovy script instead of SQL. Exercises the Script
-      // mode end-to-end: ctx.dbSql.rows delegates to QueriesService, same data
-      // contract as SQL mode (List<Map>), but through the scripting runtime.
-      await addScriptWidget(page, 'Orders',
-`def data = ctx.dbSql.rows('SELECT SUM(Freight) AS top_performer_freight FROM Orders GROUP BY EmployeeID ORDER BY SUM(Freight) DESC LIMIT 1')
-return data`,
-        'value');
-      await addWidget(page, 'Orders',
-        `SELECT e.LastName, SUM(o.Freight) AS total_freight FROM Orders o JOIN Employees e ON e.EmployeeID=o.EmployeeID GROUP BY e.LastName ORDER BY total_freight DESC`,
-        'chart');
-      // Single-series monthly aggregate — multi-column (month × employee) confuses the chart renderer.
-      await addWidget(page, 'Orders',
-        `SELECT STRFTIME('%Y-%m', o.OrderDate/1000, 'unixepoch') AS order_month, SUM(o.Freight) AS total_freight FROM Orders o GROUP BY order_month ORDER BY order_month`,
-        'chart');
-      await addWidget(page, 'Employees',
-        `SELECT Country, COUNT(*) AS employee_count FROM Employees GROUP BY Country`,
-        'map');
+        // An order only has the number of its employee: SQL joins the name.
+        { kind: 'startQuery', key: 'freight by employee' },
+        {
+          kind: 'sql',
+          sql: `SELECT e.LastName, SUM(o.Freight) AS total_freight
+FROM Orders o
+JOIN Employees e ON e.EmployeeID = o.EmployeeID
+GROUP BY e.LastName
+ORDER BY total_freight DESC`,
+        },
+        { kind: 'place', grid: { x: 4, y: 2, w: 8, h: 5 } },
 
-      await addUIElement(page, 'divider');
+        { kind: 'pickTable', key: 'freight by month', table: 'Orders' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'SUM', field: 'Freight' }], groupBy: [{ column: 'OrderDate', by: 'month' }] } },
+        { kind: 'place', grid: { x: 0, y: 7, w: 6, h: 5 } },
 
-      await addWidget(page, 'Orders',
-        `SELECT e.LastName, e.FirstName, COUNT(o.OrderID) AS orders, SUM(o.Freight) AS total_freight, AVG(o.Freight) AS avg_freight FROM Orders o JOIN Employees e ON e.EmployeeID=o.EmployeeID GROUP BY e.EmployeeID, e.LastName, e.FirstName ORDER BY total_freight DESC`,
-        'tabulator');
+        { kind: 'pickTable', key: 'employees by country', table: 'Employees' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: ['Country'] } },
+        { kind: 'place', grid: { x: 6, y: 7, w: 6, h: 5 } },
 
-      // Layout: text → KPI + freight chart → monthly trend + map → divider → detail.
-      // Insertion order: text, n, c, c, map, divider, t.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2,  w: 4,  h: 2 }, // number   — top_performer_freight
-        { x: 4, y: 2,  w: 8,  h: 5 }, // chart    — freight by employee
-        { x: 0, y: 7,  w: 6,  h: 5 }, // chart    — monthly freight by employee
-        { x: 6, y: 7,  w: 6,  h: 5 }, // map      — employee countries
-        { x: 0, y: 12, w: 12, h: 1 }, // divider
-        { x: 0, y: 13, w: 12, h: 4 }, // tabulator — employee performance
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 12, w: 12, h: 1 } },
+
+        { kind: 'startQuery', key: 'performance' },
+        {
+          kind: 'sql',
+          sql: `SELECT e.LastName, e.FirstName, COUNT(o.OrderID) AS orders, SUM(o.Freight) AS total_freight, AVG(o.Freight) AS avg_freight
+FROM Orders o
+JOIN Employees e ON e.EmployeeID = o.EmployeeID
+GROUP BY e.EmployeeID, e.LastName, e.FirstName
+ORDER BY total_freight DESC`,
+        },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'displayConfig', widget: 'tabulator', config: { title: 'Performance' } },
+        { kind: 'place', grid: { x: 0, y: 13, w: 12, h: 4 } },
       ]);
 
-      const d13CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d13Url } = await publishDashboard(page);
-      const d13Ids = await getCanvasComponentIds(page, d13CanvasId);
-      const d13ReportCode = d13Url.split('/').pop()!;
-
-      await page.goto(d13Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d13Ids, { value: 1, chart: 2, tabulator: 1, map: 1 });
-
-      // top_performer_freight: the best employee moved positive freight
-      const d13NumId = (d13Ids['value'] ?? [])[0];
-      const d13NumData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d13ReportCode, cid: d13NumId });
-      expect(Number(d13NumData.data[0].top_performer_freight)).toBeGreaterThan(0);
-
-      // Freight by employee chart: exactly 3 rows (test fixture employees), DESC by total_freight
-      const d13Chart0Id = (d13Ids['chart'] ?? [])[0];
-      const d13Chart0Data = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d13ReportCode, cid: d13Chart0Id });
-      expect(d13Chart0Data.data.length).toBe(3);
-      for (const row of d13Chart0Data.data) {
-        expect(row.LastName).toBeDefined();
-        expect(Number(row.total_freight)).toBeGreaterThan(0);
+      await dashboard.open({ value: 1, chart: 2, tabulator: 1, map: 1 });
+      const byEmployee = await dashboard.rowsOf('freight by employee');
+      expect(byEmployee, 'the test data has 3 employees').toHaveLength(3);
+      for (const row of byEmployee) {
+        expect(row.LastName).toBeTruthy();
+        expect(Number(row.total_freight), String(row.LastName)).toBeGreaterThan(0);
       }
-      expect(Number(d13Chart0Data.data[0].total_freight)).toBeGreaterThanOrEqual(Number(d13Chart0Data.data[1].total_freight));
+      expect(Number(byEmployee[0].total_freight), 'the best one comes first').toBeGreaterThanOrEqual(Number(byEmployee[1].total_freight));
 
-      // Monthly freight trend chart: 18 months of data (createBulkDashboardOrders spans 18 months), all positive
-      const d13Chart1Id = (d13Ids['chart'] ?? [])[1];
-      const d13Chart1Data = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d13ReportCode, cid: d13Chart1Id });
-      expect(d13Chart1Data.data.length).toBeGreaterThan(5); // at least several months
-      for (const row of d13Chart1Data.data) {
-        expect(String(row.order_month)).toMatch(/^\d{4}-\d{2}$/);
-        expect(Number(row.total_freight)).toBeGreaterThan(0);
+      const [best] = await dashboard.rowsOf('top performer');
+      expect(Number(best.top_performer_freight), 'the script finds the same best one').toBeCloseTo(Number(byEmployee[0].total_freight), 2);
+      expect(Number(best.ahead_of_the_next)).toBeCloseTo(Number(byEmployee[0].total_freight) - Number(byEmployee[1].total_freight), 2);
+
+      // 18 months of orders (createBulkDashboardOrders).
+      const months = await dashboard.rowsOf('freight by month');
+      expect(months.length).toBeGreaterThan(5);
+      for (const row of months) {
+        expect(String(row.OrderDate)).toMatch(/^\d{4}-\d{2}$/);
+        expect(Number(row.Freight_sum), String(row.OrderDate)).toBeGreaterThan(0);
       }
 
-      // Employee countries map: all 3 test-fixture employees are in USA
-      const d13MapId = (d13Ids['map'] ?? [])[0];
-      const d13MapData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d13ReportCode, cid: d13MapId });
-      expect(d13MapData.data.length).toBe(1); // all employees share Country=USA
-      expect(String(d13MapData.data[0].Country)).toBe('USA');
-      expect(Number(d13MapData.data[0].employee_count)).toBe(3);
+      const countries = await dashboard.rowsOf('employees by country');
+      expect(countries, 'all three work in one country').toHaveLength(1);
+      expect(countries[0]).toMatchObject({ Country: 'USA', count: 3 });
 
-      // Employee performance table: all employees in the test fixture, sorted by total_freight DESC
-      const d13TabId = (d13Ids['tabulator'] ?? [])[0];
-      const d13TabData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d13ReportCode, cid: d13TabId });
-      expect(d13TabData.data.length).toBe(3);
-      expect(Number(d13TabData.data[0].total_freight)).toBeGreaterThanOrEqual(Number(d13TabData.data[1].total_freight));
-      for (const row of d13TabData.data) {
-        expect(row.LastName).toBeDefined();
-        expect(row.FirstName).toBeDefined();
-        expect(Number(row.orders)).toBeGreaterThan(0);
-        expect(Number(row.total_freight)).toBeGreaterThan(0);
+      const performance = await dashboard.rowsOf('performance');
+      expect(performance).toHaveLength(3);
+      expect(Number(performance[0].total_freight)).toBeGreaterThanOrEqual(Number(performance[1].total_freight));
+      for (const row of performance) {
+        expect(row.LastName).toBeTruthy();
+        expect(row.FirstName).toBeTruthy();
+        expect(Number(row.orders), String(row.LastName)).toBeGreaterThan(0);
+        expect(Number(row.total_freight), String(row.LastName)).toBeGreaterThan(0);
       }
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D14 — Financial Summary Dashboard  (Audience: CFO)
-  // Parameter: date range (dateFrom / dateTo) — fiscal period scoping
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D14 — Financial Summary Dashboard  (Audience: CFO) ─────────────────────
+  // Two filters: the first and the last day of what is looked at.
   test('D14 — Financial Summary Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D14 — Financial Summary Dashboard';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D14 — Financial Summary Dashboard', async () => {
+      const dashboard = await buildDashboard(page, [
+        {
+          kind: 'filters',
+          filters: [
+            { label: 'From', id: 'dateFrom', asks: 'day', startsWith: '2023-01-01' },
+            { label: 'To', id: 'dateTo', asks: 'day', startsWith: '2023-12-31' },
+          ],
+        },
 
-      // Date range filter — from/to pattern for fiscal period selection
-      await addFilterBarParam(page,
-        "reportParameters {\n" +
-        "  parameter('dateFrom') {\n" +
-        "    type 'string'\n" +
-        "    label 'From'\n" +
-        "    defaultValue '2023-01-01'\n" +
-        "    required false\n" +
-        "    control 'date'\n" +
-        "  }\n" +
-        "  parameter('dateTo') {\n" +
-        "    type 'string'\n" +
-        "    label 'To'\n" +
-        "    defaultValue '2023-12-31'\n" +
-        "    required false\n" +
-        "    control 'date'\n" +
-        "  }\n" +
-        "}"
-      );
+        { kind: 'addElement', element: 'text', key: 'header', text: '## Financial Summary\n\nRevenue · Freight · Average order value · Monthly trend · Quarterly breakdown.' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      await addUIElement(page, 'text', {
-        textContent: '## Financial Summary\n\nRevenue · Freight · Average order value · Monthly trend · Quarterly breakdown.',
-      });
+        // The lines have the money, the orders the day: SQL joins them.
+        { kind: 'startQuery', key: 'revenue' },
+        {
+          kind: 'sql',
+          sql: `SELECT SUM(od.UnitPrice * od.Quantity) AS total_revenue
+FROM "Order Details" od
+JOIN Orders o ON o.OrderID = od.OrderID
+WHERE STRFTIME('%Y-%m-%d', o.OrderDate / 1000, 'unixepoch') >= \${dateFrom}
+  AND STRFTIME('%Y-%m-%d', o.OrderDate / 1000, 'unixepoch') <= \${dateTo}`,
+        },
+        { kind: 'place', grid: { x: 0, y: 2, w: 4, h: 2 } },
 
-      await addWidget(page, 'Order Details',
-        `SELECT SUM(od.UnitPrice*od.Quantity) AS total_revenue FROM "Order Details" od JOIN Orders o ON o.OrderID=od.OrderID\nWHERE STRFTIME('%Y-%m-%d', o.OrderDate/1000, 'unixepoch') >= \${dateFrom}\nAND STRFTIME('%Y-%m-%d', o.OrderDate/1000, 'unixepoch') <= \${dateTo}`,
-        'value');
-      await addWidget(page, 'Orders',
-        `SELECT SUM(Freight) AS total_freight FROM Orders\nWHERE STRFTIME('%Y-%m-%d', OrderDate/1000, 'unixepoch') >= \${dateFrom}\nAND STRFTIME('%Y-%m-%d', OrderDate/1000, 'unixepoch') <= \${dateTo}`,
-        'value');
-      await addWidget(page, 'Order Details',
-        `SELECT AVG(order_total) AS avg_order_value FROM (SELECT SUM(od.UnitPrice*od.Quantity) AS order_total FROM "Order Details" od JOIN Orders o ON o.OrderID=od.OrderID\nWHERE STRFTIME('%Y-%m-%d', o.OrderDate/1000, 'unixepoch') >= \${dateFrom}\nAND STRFTIME('%Y-%m-%d', o.OrderDate/1000, 'unixepoch') <= \${dateTo}\nGROUP BY od.OrderID)`,
-        'value');
-      await addWidget(page, 'Orders',
-        `SELECT STRFTIME('%Y-%m', o.OrderDate/1000, 'unixepoch') AS order_month, SUM(od.UnitPrice*od.Quantity) AS revenue, SUM(o.Freight) AS freight FROM Orders o JOIN "Order Details" od ON od.OrderID=o.OrderID\nWHERE STRFTIME('%Y-%m-%d', o.OrderDate/1000, 'unixepoch') >= \${dateFrom}\nAND STRFTIME('%Y-%m-%d', o.OrderDate/1000, 'unixepoch') <= \${dateTo}\nGROUP BY order_month ORDER BY order_month`,
-        'chart');
-      await addWidget(page, 'Orders',
-        `SELECT STRFTIME('%Y', o.OrderDate/1000, 'unixepoch') AS yr, CAST((STRFTIME('%m', o.OrderDate/1000, 'unixepoch') + 2) / 3 AS INTEGER) AS quarter, SUM(od.UnitPrice*od.Quantity) AS revenue FROM Orders o JOIN "Order Details" od ON od.OrderID=o.OrderID\nWHERE STRFTIME('%Y-%m-%d', o.OrderDate/1000, 'unixepoch') >= \${dateFrom}\nAND STRFTIME('%Y-%m-%d', o.OrderDate/1000, 'unixepoch') <= \${dateTo}\nGROUP BY yr, quarter ORDER BY yr, quarter`,
-        'chart');
+        { kind: 'pickTable', key: 'freight', table: 'Orders' },
+        {
+          kind: 'visualQuery',
+          query: { filters: [{ column: 'OrderDate', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' }], summarize: [{ aggregation: 'SUM', field: 'Freight' }] },
+        },
+        { kind: 'look', at: 'finetune', sees: ['${dateFrom}', '${dateTo'] },
+        { kind: 'place', grid: { x: 4, y: 2, w: 4, h: 2 } },
 
-      // Layout: text → 3 KPIs → monthly chart + quarterly chart.
-      // Insertion order: text(added below), n, n, n, c, c.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2, w: 4,  h: 2 }, // number   — total_revenue
-        { x: 4, y: 2, w: 4,  h: 2 }, // number   — total_freight
-        { x: 8, y: 2, w: 4,  h: 2 }, // number   — avg_order_value
-        { x: 0, y: 4, w: 6,  h: 5 }, // chart    — monthly revenue + freight
-        { x: 6, y: 4, w: 6,  h: 5 }, // chart    — quarterly revenue
+        { kind: 'startQuery', key: 'average order' },
+        {
+          kind: 'sql',
+          sql: `SELECT AVG(order_total) AS avg_order_value
+FROM (SELECT SUM(od.UnitPrice * od.Quantity) AS order_total
+      FROM "Order Details" od
+      JOIN Orders o ON o.OrderID = od.OrderID
+      WHERE STRFTIME('%Y-%m-%d', o.OrderDate / 1000, 'unixepoch') >= \${dateFrom}
+        AND STRFTIME('%Y-%m-%d', o.OrderDate / 1000, 'unixepoch') <= \${dateTo}
+      GROUP BY od.OrderID)`,
+        },
+        { kind: 'place', grid: { x: 8, y: 2, w: 4, h: 2 } },
+
+        { kind: 'startQuery', key: 'by month' },
+        {
+          kind: 'sql',
+          sql: `SELECT STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') AS order_month, SUM(od.UnitPrice * od.Quantity) AS revenue, SUM(o.Freight) AS freight
+FROM Orders o
+JOIN "Order Details" od ON od.OrderID = o.OrderID
+WHERE STRFTIME('%Y-%m-%d', o.OrderDate / 1000, 'unixepoch') >= \${dateFrom}
+  AND STRFTIME('%Y-%m-%d', o.OrderDate / 1000, 'unixepoch') <= \${dateTo}
+GROUP BY order_month
+ORDER BY order_month`,
+        },
+        { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
+
+        { kind: 'startQuery', key: 'by quarter' },
+        {
+          kind: 'sql',
+          sql: `SELECT CAST((STRFTIME('%m', o.OrderDate / 1000, 'unixepoch') + 2) / 3 AS INTEGER) AS quarter, SUM(od.UnitPrice * od.Quantity) AS revenue
+FROM Orders o
+JOIN "Order Details" od ON od.OrderID = o.OrderID
+WHERE STRFTIME('%Y-%m-%d', o.OrderDate / 1000, 'unixepoch') >= \${dateFrom}
+  AND STRFTIME('%Y-%m-%d', o.OrderDate / 1000, 'unixepoch') <= \${dateTo}
+GROUP BY STRFTIME('%Y', o.OrderDate / 1000, 'unixepoch'), quarter
+ORDER BY STRFTIME('%Y', o.OrderDate / 1000, 'unixepoch'), quarter`,
+        },
+        { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 5 } },
       ]);
 
-      const canvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d14Url } = await publishDashboard(page);
-      const rawIds = await getCanvasComponentIds(page, canvasId);
-      const d14NumRevId  = (rawIds['value'] ?? [])[0];
-      const d14NumFrtId  = (rawIds['value'] ?? [])[1];
-      const d14NumAvgId  = (rawIds['value'] ?? [])[2];
-      const d14Chart0Id  = (rawIds['chart']  ?? [])[0];
-      const d14Chart1Id  = (rawIds['chart']  ?? [])[1];
-      const reportCode = d14Url.split('/').pop()!;
+      await dashboard.open({ value: 3, chart: 2 });
+      const year2023 = { dateFrom: '2023-01-01', dateTo: '2023-12-31' };
+      const [{ total_revenue: revenue }] = await dashboard.rowsOf('revenue', year2023);
+      expect(Number(revenue)).toBeGreaterThan(0);
+      const [{ Freight_sum: freight }] = await dashboard.rowsOf('freight', year2023);
+      expect(Number(freight)).toBeGreaterThan(0);
+      const [{ avg_order_value: average }] = await dashboard.rowsOf('average order', year2023);
+      expect(Number(average)).toBeGreaterThan(0);
 
-      await page.goto(d14Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, rawIds, { value: 3, chart: 2 });
+      const months = await dashboard.rowsOf('by month', year2023);
+      expect(months.length).toBeGreaterThan(0);
+      for (const row of months) expect(String(row.order_month), 'only months of 2023').toMatch(/^2023-/);
+      const quarters = await dashboard.rowsOf('by quarter', year2023);
+      expect(quarters.map((row) => Number(row.quarter)), 'the four quarters of 2023, in their order').toEqual([1, 2, 3, 4]);
+      for (const row of quarters) expect(Number(row.revenue), `quarter ${row.quarter}`).toBeGreaterThan(0);
 
-      // 2023 total_revenue must be positive
-      const revenueData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&dateFrom=2023-01-01&dateTo=2023-12-31`);
-        return r.json();
-      }, { rc: reportCode, cid: d14NumRevId });
-      expect(Number(revenueData.data[0].total_revenue)).toBeGreaterThan(0);
-
-      // 2023 total_freight must be positive
-      const freightData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&dateFrom=2023-01-01&dateTo=2023-12-31`);
-        return r.json();
-      }, { rc: reportCode, cid: d14NumFrtId });
-      expect(Number(freightData.data[0].total_freight)).toBeGreaterThan(0);
-
-      // 2023 avg_order_value must be positive
-      const avgData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&dateFrom=2023-01-01&dateTo=2023-12-31`);
-        return r.json();
-      }, { rc: reportCode, cid: d14NumAvgId });
-      expect(Number(avgData.data[0].avg_order_value)).toBeGreaterThan(0);
-
-      // 2023 date range → monthly chart contains only 2023 months
-      const chartData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&dateFrom=2023-01-01&dateTo=2023-12-31`);
-        return r.json();
-      }, { rc: reportCode, cid: d14Chart0Id });
-      expect(chartData.data.length).toBeGreaterThan(0);
-      for (const row of chartData.data) {
-        expect(String(row.order_month)).toMatch(/^2023-/);
-      }
-
-      // Quarterly chart: 2023 has 4 quarters, each with positive revenue
-      const quarterlyData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&dateFrom=2023-01-01&dateTo=2023-12-31`);
-        return r.json();
-      }, { rc: reportCode, cid: d14Chart1Id });
-      expect(quarterlyData.data.length).toBe(4);
-      for (const row of quarterlyData.data) {
-        expect(Number(row.quarter)).toBeGreaterThanOrEqual(1);
-        expect(Number(row.quarter)).toBeLessThanOrEqual(4);
-        expect(Number(row.revenue)).toBeGreaterThan(0);
-      }
-
-      // Future range → no data (both date boundaries gate the result)
-      const futureData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&dateFrom=2030-01-01&dateTo=2030-12-31`);
-        return r.json();
-      }, { rc: reportCode, cid: d14NumRevId });
-      expect(Number(futureData.data[0].total_revenue ?? 0)).toBe(0);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+      const [none] = await dashboard.rowsOf('revenue', { dateFrom: '2030-01-01', dateTo: '2030-12-31' });
+      expect(Number(none.total_revenue ?? 0), 'nothing was sold in a year to come').toBe(0);
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D15 — Product Catalog Dashboard  (Audience: Catalog Manager)
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D15 — Product Catalog Dashboard  (Audience: Catalog Manager) ───────────
   test('D15 — Product Catalog Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D15 — Product Catalog Dashboard';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D15 — Product Catalog Dashboard', async () => {
+      const dashboard = await buildDashboard(page, [
+        { kind: 'addElement', element: 'text', key: 'header', text: '## Product Catalog\n\nTotal products · Average price · Products by category · Price distribution.' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      await addUIElement(page, 'text', {
-        textContent: '## Product Catalog\n\nTotal products · Average price · Products by category · Price distribution.',
-      });
+        { kind: 'pickTable', key: 'products', table: 'Products' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }] } },
+        { kind: 'place', grid: { x: 0, y: 2, w: 6, h: 2 } },
 
-      await addWidget(page, 'Products',
-        `SELECT COUNT(*) AS total_products FROM Products`,
-        'value');
-      await addWidget(page, 'Products',
-        `SELECT AVG(UnitPrice) AS avg_price FROM Products`,
-        'value');
-      await addWidget(page, 'Products',
-        `SELECT c.CategoryName, COUNT(p.ProductID) AS product_count FROM Products p JOIN Categories c ON c.CategoryID=p.CategoryID GROUP BY c.CategoryName ORDER BY product_count DESC`,
-        'chart');
-      await addWidget(page, 'Products',
-        `SELECT CASE WHEN UnitPrice < 10 THEN 'Under $10' WHEN UnitPrice < 25 THEN '$10-$25' WHEN UnitPrice < 50 THEN '$25-$50' ELSE 'Over $50' END AS price_range, COUNT(*) AS count FROM Products GROUP BY price_range ORDER BY count DESC`,
-        'chart');
+        { kind: 'pickTable', key: 'average price', table: 'Products' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'AVG', field: 'UnitPrice' }] } },
+        { kind: 'look', at: 'finetune', sees: ['AVG(', '"UnitPrice"', 'FROM "Products"'] },
+        { kind: 'place', grid: { x: 6, y: 2, w: 6, h: 2 } },
 
-      await addUIElement(page, 'divider');
+        // The name of a category stands in a table of its own: SQL joins it.
+        { kind: 'startQuery', key: 'products by category' },
+        {
+          kind: 'sql',
+          sql: `SELECT c.CategoryName, COUNT(p.ProductID) AS product_count
+FROM Products p
+JOIN Categories c ON c.CategoryID = p.CategoryID
+GROUP BY c.CategoryName
+ORDER BY product_count DESC`,
+        },
+        { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
 
-      // Full catalog — plain Visual mode (no filter/group/sort), just the
-      // implicit SELECT * from addTableToCanvas. Exercises the default Visual
-      // path end-to-end: widget → Visual tab → picked table → auto-run.
-      await addVisualWidget(page, 'Products', 'tabulator');
+        { kind: 'pickTable', key: 'products by price range', table: 'Products' },
+        {
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'price_range', formula: `CASE(UnitPrice < 10, 'Under $10', UnitPrice < 25, '$10-$25', UnitPrice < 50, '$25-$50', 'Over $50')` }],
+            summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: ['price_range'], sort: [{ column: 'count', direction: 'DESC' }],
+          },
+        },
+        { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 5 } },
 
-      // Layout: text → 2 KPIs → 2 charts → divider → full catalog.
-      // Insertion order: text, n, n, c, c, divider, t.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2,  w: 6,  h: 2 }, // number   — total_products
-        { x: 6, y: 2,  w: 6,  h: 2 }, // number   — avg_price
-        { x: 0, y: 4,  w: 6,  h: 5 }, // chart    — products by category
-        { x: 6, y: 4,  w: 6,  h: 5 }, // chart    — price range distribution
-        { x: 0, y: 9,  w: 12, h: 1 }, // divider
-        { x: 0, y: 10, w: 12, h: 5 }, // tabulator — full catalog
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 1 } },
+
+        // The table as it is: nothing is asked of it.
+        { kind: 'pickTable', key: 'catalog', table: 'Products' },
+        { kind: 'place', grid: { x: 0, y: 10, w: 12, h: 5 } },
       ]);
 
-      const d15CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d15Url } = await publishDashboard(page);
-      const d15Ids = await getCanvasComponentIds(page, d15CanvasId);
-      const d15ReportCode = d15Url.split('/').pop()!;
+      await dashboard.open({ value: 2, chart: 2, tabulator: 1 });
+      const [{ count: products }] = await dashboard.rowsOf('products');
+      expect(products, 'the test data has 20 products').toBe(20);
+      const [{ UnitPrice_avg: price }] = await dashboard.rowsOf('average price');
+      expect(Number(price)).toBeGreaterThan(0);
 
-      await page.goto(d15Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d15Ids, { value: 2, chart: 2, tabulator: 1 });
-
-      // total_products: test fixture has exactly 20 products
-      const d15NumProdId = (d15Ids['value'] ?? [])[0];
-      const d15NumProdData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d15ReportCode, cid: d15NumProdId });
-      const totalProducts = Number(d15NumProdData.data[0].total_products);
-      expect(totalProducts).toBe(20); // test fixture has exactly 20 products
-
-      // avg_price: positive across the catalog
-      const d15NumAvgId = (d15Ids['value'] ?? [])[1];
-      const d15NumAvgData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d15ReportCode, cid: d15NumAvgId });
-      expect(Number(d15NumAvgData.data[0].avg_price)).toBeGreaterThan(0);
-
-      // Products by category: exactly 8 categories, each has at least 1 product
-      const d15Chart0Id = (d15Ids['chart'] ?? [])[0];
-      const d15Chart0Data = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d15ReportCode, cid: d15Chart0Id });
-      expect(d15Chart0Data.data.length).toBe(8);
-      for (const row of d15Chart0Data.data) {
-        expect(row.CategoryName).toBeDefined();
-        expect(Number(row.product_count)).toBeGreaterThan(0);
+      const categories = await dashboard.rowsOf('products by category');
+      expect(categories, 'one bar for each of the 8 categories').toHaveLength(8);
+      for (const row of categories) {
+        expect(row.CategoryName).toBeTruthy();
+        expect(Number(row.product_count), String(row.CategoryName)).toBeGreaterThan(0);
       }
 
-      // Price range distribution: at least 2 buckets, known bucket names only
-      const d15Chart1Id = (d15Ids['chart'] ?? [])[1];
-      const d15Chart1Data = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d15ReportCode, cid: d15Chart1Id });
-      expect(d15Chart1Data.data.length).toBeGreaterThanOrEqual(2);
-      const validBuckets = new Set(['Under $10', '$10-$25', '$25-$50', 'Over $50']);
-      for (const row of d15Chart1Data.data) {
-        expect(validBuckets.has(String(row.price_range))).toBe(true);
-        expect(Number(row.count)).toBeGreaterThan(0);
+      const ranges = await dashboard.rowsOf('products by price range');
+      expect(ranges.length).toBeGreaterThanOrEqual(2);
+      for (const row of ranges) {
+        expect(['Under $10', '$10-$25', '$25-$50', 'Over $50']).toContain(row.price_range);
+        expect(Number(row.count), String(row.price_range)).toBeGreaterThan(0);
       }
 
-      // Full-catalog table (Visual plain): exactly one row per product, no LIMIT
-      const d15TabId = (d15Ids['tabulator'] ?? [])[0];
-      const d15TabData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d15ReportCode, cid: d15TabId });
-      expect(d15TabData.data.length).toBe(totalProducts);
-      expect(d15TabData.data[0].ProductName).toBeDefined();
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+      const catalog = await dashboard.rowsOf('catalog');
+      expect(catalog, 'every product, and no other row').toHaveLength(20);
+      expect(catalog[0].ProductName).toBeTruthy();
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D16 — Supplier Performance Dashboard  (Audience: Procurement Manager)
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D16 — Supplier Performance Dashboard  (Audience: Procurement Manager) ──
   test('D16 — Supplier Performance Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D16 — Supplier Performance Dashboard';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D16 — Supplier Performance Dashboard', async () => {
+      const dashboard = await buildDashboard(page, [
+        { kind: 'addElement', element: 'text', key: 'header', text: '## Supplier Performance\n\nTotal suppliers · Suppliers per country · Average price by supplier · Supplier geography.' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      await addUIElement(page, 'text', {
-        textContent: '## Supplier Performance\n\nTotal suppliers · Products per supplier · Average price by supplier · Supplier geography.',
-      });
+        { kind: 'pickTable', key: 'suppliers', table: 'Suppliers' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }] } },
+        { kind: 'place', grid: { x: 0, y: 2, w: 4, h: 2 } },
 
-      await addWidget(page, 'Suppliers',
-        `SELECT COUNT(*) AS total_suppliers FROM Suppliers`,
-        'value');
-      // Suppliers per country — Visual mode with groupBy + aggregation.
-      // Groups by Country (string label) so the chart renders. Exercises the
-      // Summarize UI end-to-end: table → COUNT(SupplierID) + GROUP BY Country.
-      // Procurement insight: geographic distribution of the supply chain.
-      await addVisualWidget(page, 'Suppliers', 'chart', async () => {
-        await addAggregation(page, 0, 'COUNT', 'SupplierID');
-        await addGroupBy(page, 'Country');
-      });
-      await addWidget(page, 'Products',
-        `SELECT s.CompanyName, AVG(p.UnitPrice) AS avg_price FROM Products p JOIN Suppliers s ON s.SupplierID=p.SupplierID GROUP BY s.CompanyName ORDER BY avg_price DESC`,
-        'chart');
-      await addWidget(page, 'Suppliers',
-        `SELECT Country, COUNT(*) AS supplier_count FROM Suppliers GROUP BY Country`,
-        'map');
+        { kind: 'pickTable', key: 'suppliers per country', table: 'Suppliers' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: 'SupplierID' }], groupBy: ['Country'] } },
+        { kind: 'look', at: 'finetune', sees: ['COUNT("SupplierID")', 'GROUP BY "Country"'] },
+        { kind: 'visualizeAs', widget: 'chart' },
+        { kind: 'place', grid: { x: 4, y: 2, w: 8, h: 5 } },
 
-      await addUIElement(page, 'divider');
+        // A product only has the number of its supplier: SQL joins the name.
+        { kind: 'startQuery', key: 'average price by supplier' },
+        {
+          kind: 'sql',
+          sql: `SELECT s.CompanyName, AVG(p.UnitPrice) AS avg_price
+FROM Products p
+JOIN Suppliers s ON s.SupplierID = p.SupplierID
+GROUP BY s.CompanyName
+ORDER BY avg_price DESC`,
+        },
+        { kind: 'place', grid: { x: 0, y: 7, w: 6, h: 5 } },
 
-      await addWidget(page, 'Suppliers',
-        `SELECT CompanyName, ContactName, Country, Phone FROM Suppliers ORDER BY Country, CompanyName`,
-        'tabulator');
+        { kind: 'pickTable', key: 'suppliers on the map', table: 'Suppliers' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: ['Country'] } },
+        { kind: 'place', grid: { x: 6, y: 7, w: 6, h: 5 } },
 
-      // Layout: text → KPI + products chart → avg-price + map → divider → directory.
-      // Insertion order: text, n, c, c, map, divider, t.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2,  w: 4,  h: 2 }, // number   — total_suppliers
-        { x: 4, y: 2,  w: 8,  h: 5 }, // chart    — suppliers per country
-        { x: 0, y: 7,  w: 6,  h: 5 }, // chart    — avg price by supplier
-        { x: 6, y: 7,  w: 6,  h: 5 }, // map      — supplier countries
-        { x: 0, y: 12, w: 12, h: 1 }, // divider
-        { x: 0, y: 13, w: 12, h: 4 }, // tabulator — supplier directory
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 12, w: 12, h: 1 } },
+
+        { kind: 'pickTable', key: 'directory', table: 'Suppliers' },
+        {
+          kind: 'visualQuery',
+          query: {
+            sort: [{ column: 'Country', direction: 'ASC' }, { column: 'CompanyName', direction: 'ASC' }],
+            columns: ['CompanyName', 'ContactName', 'Country', 'Phone'],
+          },
+        },
+        { kind: 'displayConfig', widget: 'tabulator', config: { title: 'Supplier directory' } },
+        { kind: 'place', grid: { x: 0, y: 13, w: 12, h: 4 } },
       ]);
 
-      const d16CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d16Url } = await publishDashboard(page);
-      const d16Ids = await getCanvasComponentIds(page, d16CanvasId);
-      const d16ReportCode = d16Url.split('/').pop()!;
+      await dashboard.open({ value: 1, chart: 2, map: 1, tabulator: 1 });
+      const [{ count: suppliers }] = await dashboard.rowsOf('suppliers');
+      expect(suppliers, 'the test data has 6 suppliers').toBe(6);
 
-      await page.goto(d16Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d16Ids, { value: 1, chart: 2, map: 1, tabulator: 1 });
-
-      const d16NumId = (d16Ids['value'] ?? [])[0];
-      const d16NumData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d16ReportCode, cid: d16NumId });
-      const totalSuppliers = Number(d16NumData.data[0].total_suppliers);
-      expect(totalSuppliers).toBe(6); // test fixture has exactly 6 suppliers
-
-      // Suppliers per country chart (Visual+groupBy — KEY visual-mode test):
-      // fixture has 5 distinct supplier countries (UK, USA, Japan, Australia, Italy).
-      const d16Chart0Id = (d16Ids['chart'] ?? [])[0];
-      const d16Chart0Data = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d16ReportCode, cid: d16Chart0Id });
-      expect(d16Chart0Data.data.length).toBe(5);
-      for (const row of d16Chart0Data.data) {
-        expect(String(row.Country).length).toBeGreaterThan(0);
-        expect(Number(row.SupplierID_count)).toBeGreaterThan(0);
+      const perCountry = await dashboard.rowsOf('suppliers per country');
+      expect(perCountry, 'they are in 5 countries: UK, USA, Japan, Australia, Italy').toHaveLength(5);
+      for (const row of perCountry) {
+        expect(row.Country).toBeTruthy();
+        expect(Number(row.SupplierID_count), String(row.Country)).toBeGreaterThan(0);
       }
 
-      // Avg price by supplier chart: exactly 6 rows, all with positive avg_price
-      const d16Chart1Id = (d16Ids['chart'] ?? [])[1];
-      const d16Chart1Data = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d16ReportCode, cid: d16Chart1Id });
-      expect(d16Chart1Data.data.length).toBe(6);
-      for (const row of d16Chart1Data.data) {
-        expect(row.CompanyName).toBeDefined();
-        expect(Number(row.avg_price)).toBeGreaterThan(0);
+      const prices = await dashboard.rowsOf('average price by supplier');
+      expect(prices, 'one bar for each supplier').toHaveLength(6);
+      for (const row of prices) {
+        expect(row.CompanyName).toBeTruthy();
+        expect(Number(row.avg_price), String(row.CompanyName)).toBeGreaterThan(0);
       }
 
-      // Supplier countries map: fixture suppliers span multiple countries, all with positive count
-      const d16MapId = (d16Ids['map'] ?? [])[0];
-      const d16MapData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d16ReportCode, cid: d16MapId });
-      expect(d16MapData.data.length).toBeGreaterThan(0);
-      for (const row of d16MapData.data) {
-        expect(Number(row.supplier_count)).toBeGreaterThan(0);
-      }
+      const onTheMap = await dashboard.rowsOf('suppliers on the map');
+      expect(onTheMap.reduce((sum, row) => sum + Number(row.count), 0), 'every supplier is on the map').toBe(6);
 
-      // Supplier directory: one row per supplier, all have required contact columns
-      const d16TabId = (d16Ids['tabulator'] ?? [])[0];
-      const d16TabData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d16ReportCode, cid: d16TabId });
-      expect(d16TabData.data.length).toBe(totalSuppliers);
-      for (const row of d16TabData.data) {
-        expect(row.CompanyName).toBeDefined();
-        expect(row.ContactName).toBeDefined();
-        expect(row.Country).toBeDefined();
-        expect(row.Phone).toBeDefined();
+      const directory = await dashboard.rowsOf('directory');
+      expect(directory).toHaveLength(6);
+      for (const row of directory) {
+        for (const column of ['CompanyName', 'ContactName', 'Country', 'Phone']) expect(row[column], column).toBeTruthy();
       }
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D17 — Time-Based Sales Analysis Dashboard  (Audience: Business Analyst)
-  // DAYOFWEEK() → strftime('%w', …)   QUARTER() → CAST((m+2)/3 AS INT)
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D17 — Time-Based Sales Analysis Dashboard  (Audience: Business Analyst) ──
+  // One date, looked at in five ways: the month of the year, the day, the day of the week, the quarter and the month.
   test('D17 — Time-Based Sales Analysis Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D17 — Time-Based Sales Analysis Dashboard';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D17 — Time-Based Sales Analysis Dashboard', async () => {
+      const dashboard = await buildDashboard(page, [
+        { kind: 'addElement', element: 'text', key: 'header', text: '## Time-Based Sales Analysis\n\nBusiest month · Daily order trend · Orders by day of the week · Quarterly breakdown.' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      await addUIElement(page, 'text', {
-        textContent: '## Time-Based Sales Analysis\n\nBusiest month · Daily order trend · Orders per employee (sorted) · Quarterly breakdown.',
-      });
+        { kind: 'pickTable', key: 'busiest month', table: 'Orders' },
+        {
+          kind: 'visualQuery',
+          query: {
+            summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: [{ column: 'OrderDate', by: 'month-of-year' }],
+            sort: [{ column: 'count', direction: 'DESC' }], limit: 1,
+          },
+        },
+        { kind: 'visualizeAs', widget: 'value' },
+        { kind: 'displayConfig', widget: 'value', config: { title: 'Orders in the busiest month' } },
+        { kind: 'place', grid: { x: 0, y: 2, w: 4, h: 2 } },
 
-      await addWidget(page, 'Orders',
-        `SELECT STRFTIME('%m', OrderDate/1000, 'unixepoch') AS month_num, COUNT(*) AS order_count FROM Orders GROUP BY month_num ORDER BY order_count DESC LIMIT 1`,
-        'value');
-      await addWidget(page, 'Orders',
-        `SELECT STRFTIME('%Y-%m-%d', OrderDate/1000, 'unixepoch') AS order_date, COUNT(*) AS daily_orders FROM Orders GROUP BY order_date ORDER BY order_date`,
-        'trend');
-      // Orders per employee — Visual mode with groupBy + aggregation + sort.
-      // Exercises the SortStep UI (sort by EmployeeID ASC). Replaces the
-      // original day-of-week chart because STRFTIME is a computed column
-      // that the visual query builder doesn't expose directly.
-      await addVisualWidget(page, 'Orders', 'chart', async () => {
-        await addAggregation(page, 0, 'COUNT', 'OrderID');
-        await addGroupBy(page, 'EmployeeID');
-        await addVisualSort(page, 0, 'EmployeeID', 'ASC');
-      });
-      await addWidget(page, 'Orders',
-        `SELECT STRFTIME('%Y', OrderDate/1000, 'unixepoch') AS yr, CAST((STRFTIME('%m', OrderDate/1000, 'unixepoch') + 2) / 3 AS INTEGER) AS quarter, COUNT(*) AS order_count FROM Orders GROUP BY yr, quarter ORDER BY yr, quarter`,
-        'chart');
-      await addUIElement(page, 'divider');
+        { kind: 'pickTable', key: 'orders by day', table: 'Orders' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: [{ column: 'OrderDate', by: 'day' }] } },
+        { kind: 'visualizeAs', widget: 'trend' },
+        { kind: 'place', grid: { x: 4, y: 2, w: 8, h: 5 } },
 
-      await addWidget(page, 'Orders',
-        `SELECT STRFTIME('%Y-%m', OrderDate/1000, 'unixepoch') AS month, COUNT(*) AS orders, SUM(Freight) AS freight, AVG(Freight) AS avg_freight FROM Orders GROUP BY month ORDER BY month`,
-        'tabulator');
+        { kind: 'pickTable', key: 'orders by day of the week', table: 'Orders' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: [{ column: 'OrderDate', by: 'day-of-week' }] } },
+        { kind: 'look', at: 'finetune', sees: ['%w', 'COUNT(*)', 'GROUP BY'] },
+        { kind: 'place', grid: { x: 0, y: 7, w: 6, h: 5 } },
 
-      // Layout: text → KPI + daily trend → day-of-week + quarterly → divider → monthly detail.
-      // Insertion order: text, n, trend, c(dow), c(quarterly), divider, t.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2,  w: 4,  h: 2 }, // number   — busiest month
-        { x: 4, y: 2,  w: 8,  h: 5 }, // trend    — daily orders
-        { x: 0, y: 7,  w: 6,  h: 5 }, // chart    — day of week
-        { x: 6, y: 7,  w: 6,  h: 5 }, // chart    — quarterly
-        { x: 0, y: 12, w: 12, h: 1 }, // divider
-        { x: 0, y: 13, w: 12, h: 4 }, // tabulator — monthly detail
+        { kind: 'pickTable', key: 'orders by quarter', table: 'Orders' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: [{ column: 'OrderDate', by: 'quarter' }] } },
+        { kind: 'place', grid: { x: 6, y: 7, w: 6, h: 5 } },
+
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 12, w: 12, h: 1 } },
+
+        { kind: 'pickTable', key: 'month by month', table: 'Orders' },
+        {
+          kind: 'visualQuery',
+          query: {
+            summarize: [{ aggregation: 'COUNT', field: '*' }, { aggregation: 'SUM', field: 'Freight' }, { aggregation: 'AVG', field: 'Freight' }],
+            groupBy: [{ column: 'OrderDate', by: 'month' }],
+          },
+        },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'displayConfig', widget: 'tabulator', config: { title: 'Month by month' } },
+        { kind: 'place', grid: { x: 0, y: 13, w: 12, h: 4 } },
       ]);
 
-      const d17CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d17Url } = await publishDashboard(page);
-      const d17Ids = await getCanvasComponentIds(page, d17CanvasId);
-      const d17ReportCode = d17Url.split('/').pop()!;
+      await dashboard.open({ value: 1, trend: 1, chart: 2, tabulator: 1 });
+      const busiest = await dashboard.rowsOf('busiest month');
+      expect(busiest, 'one month is the busiest').toHaveLength(1);
+      expect(Number(busiest[0].count)).toBeGreaterThan(0);
+      expect(Number(busiest[0].OrderDate), 'a month of the year').toBeGreaterThanOrEqual(1);
+      expect(Number(busiest[0].OrderDate), 'a month of the year').toBeLessThanOrEqual(12);
 
-      await page.goto(d17Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d17Ids, { value: 1, trend: 1, chart: 2, tabulator: 1 });
-
-      // Busiest month KPI: exactly 1 row, month_num in 01–12, order_count positive
-      const d17NumId = (d17Ids['value'] ?? [])[0];
-      const d17NumData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d17ReportCode, cid: d17NumId });
-      expect(d17NumData.data.length).toBe(1);
-      expect(Number(d17NumData.data[0].order_count)).toBeGreaterThan(0);
-      const monthNum = String(d17NumData.data[0].month_num);
-      expect(['01','02','03','04','05','06','07','08','09','10','11','12']).toContain(monthNum);
-
-      // Daily order trend: each row is a valid ISO date with positive daily order count
-      const d17TrendId = (d17Ids['trend'] ?? [])[0];
-      const d17TrendData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d17ReportCode, cid: d17TrendId });
-      expect(d17TrendData.data.length).toBeGreaterThan(0);
-      for (const row of d17TrendData.data) {
-        expect(String(row.order_date)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-        expect(Number(row.daily_orders)).toBeGreaterThan(0);
+      const days = await dashboard.rowsOf('orders by day');
+      expect(days.length).toBeGreaterThan(0);
+      for (const row of days) {
+        expect(String(row.OrderDate)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(Number(row.count), String(row.OrderDate)).toBeGreaterThan(0);
       }
 
-      // Orders-per-employee chart (Visual mode with sort): one row per employee,
-      // rows sorted by EmployeeID ASC, each row has positive order count.
-      const d17ChartId = (d17Ids['chart'] ?? [])[0];
-      const d17ChartData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d17ReportCode, cid: d17ChartId });
-      expect(d17ChartData.data.length).toBeGreaterThan(0);
-      expect(d17ChartData.data.length).toBeLessThanOrEqual(3); // ≤ 3 test-fixture employees
-      for (const row of d17ChartData.data) {
-        expect(Number(row.EmployeeID)).toBeGreaterThan(0);
-        expect(Number(row.OrderID_count)).toBeGreaterThan(0);
-      }
-      // Sort ASC by EmployeeID — every successive row's ID strictly increases
-      for (let i = 1; i < d17ChartData.data.length; i++) {
-        const prev = Number(d17ChartData.data[i - 1].EmployeeID);
-        const curr = Number(d17ChartData.data[i].EmployeeID);
-        expect(curr).toBeGreaterThan(prev);
+      const weekdays = await dashboard.rowsOf('orders by day of the week');
+      expect(weekdays.length, 'no more than the seven days of a week').toBeLessThanOrEqual(7);
+      for (const row of weekdays) expect([0, 1, 2, 3, 4, 5, 6], 'a day of the week, Sunday first').toContain(Number(row.OrderDate));
+      expect(weekdays.reduce((sum, row) => sum + Number(row.count), 0), 'every order of the days was made on a day of the week')
+        .toBe(days.reduce((sum, row) => sum + Number(row.count), 0));
+
+      const quarters = await dashboard.rowsOf('orders by quarter');
+      expect(quarters.length, '18 months are 4 quarters at least').toBeGreaterThanOrEqual(4);
+      for (const row of quarters) {
+        expect(String(row.OrderDate)).toMatch(/^\d{4}-Q[1-4]$/);
+        expect(Number(row.count), String(row.OrderDate)).toBeGreaterThan(0);
       }
 
-      // Quarterly chart: at least 4 quarters across the 18-month fixture, each with positive revenue
-      const d17Chart1Id = (d17Ids['chart'] ?? [])[1];
-      const d17Chart1Data = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d17ReportCode, cid: d17Chart1Id });
-      expect(d17Chart1Data.data.length).toBeGreaterThanOrEqual(4);
-      for (const row of d17Chart1Data.data) {
-        expect(Number(row.quarter)).toBeGreaterThanOrEqual(1);
-        expect(Number(row.quarter)).toBeLessThanOrEqual(4);
-        expect(Number(row.order_count)).toBeGreaterThan(0);
+      const months = await dashboard.rowsOf('month by month');
+      expect(months.length).toBeGreaterThan(5);
+      for (const row of months) {
+        expect(String(row.OrderDate)).toMatch(/^\d{4}-\d{2}$/);
+        expect(Number(row.count), String(row.OrderDate)).toBeGreaterThan(0);
       }
-
-      // Monthly tabulator: dataset spans multiple months, all rows have positive orders
-      const d17TabId = (d17Ids['tabulator'] ?? [])[0];
-      const d17TabData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d17ReportCode, cid: d17TabId });
-      expect(d17TabData.data.length).toBeGreaterThan(5);
-      for (const row of d17TabData.data) {
-        expect(row.month).toBeDefined();
-        expect(Number(row.orders)).toBeGreaterThan(0);
-      }
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D18 — Geographic Sales Dashboard  (Audience: International Sales Manager)
-  // Parameter: multi-value text (comma-separated countries) + LIKE IN-clause
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D18 — Geographic Sales Dashboard  (Audience: International Sales Manager) ──
+  // One filter made from a column, of which several values can be picked. The number and the map stay as they are, for the whole picture.
   test('D18 — Geographic Sales Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D18 — Geographic Sales Dashboard';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D18 — Geographic Sales Dashboard', async () => {
+      const inTheseCountries: VisualFilter[] = [{ column: 'ShipCountry', operator: 'in', value: '${countries}' }];
+      const dashboard = await buildDashboard(page, [
+        { kind: 'filters', filters: [{ label: 'Countries', column: 'Orders.ShipCountry', id: 'countries', pick: 'several', startsWith: ['Germany', 'France'] }] },
 
-      // Multi-value text filter — comma-separated country list.
-      // Widgets use (',' || ${countries} || ',') LIKE ('%,' || ShipCountry || ',%')
-      // so that 'Germany,France' matches rows for Germany OR France without Groovy.
-      await addFilterBarParam(page,
-        "reportParameters {\n" +
-        "  parameter('countries') {\n" +
-        "    type 'string'\n" +
-        "    label 'Countries'\n" +
-        "    defaultValue 'Germany,France'\n" +
-        "    required false\n" +
-        "    control 'text'\n" +
-        "  }\n" +
-        "}"
-      );
+        {
+          kind: 'addElement', element: 'text', key: 'header',
+          text: '## Geographic Sales\n\nCountries served · Global freight map · Filter by country to compare order volume and freight costs.',
+        },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      await addUIElement(page, 'text', {
-        textContent: '## Geographic Sales\n\nCountries served · Global freight map · Filter by country to compare order volume and freight costs.',
-      });
+        { kind: 'pickTable', key: 'countries served', table: 'Orders' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT DISTINCT', field: 'ShipCountry' }] } },
+        { kind: 'displayConfig', widget: 'value', config: { title: 'Countries served' } },
+        { kind: 'place', grid: { x: 0, y: 2, w: 12, h: 2 } },
 
-      // Countries matched by the current filter
-      await addWidget(page, 'Orders',
-        `SELECT COUNT(DISTINCT ShipCountry) AS countries_served FROM Orders`,
-        'value');
-      // Choropleth map (unfiltered — shows global picture alongside filtered widgets)
-      await addWidget(page, 'Orders',
-        `SELECT ShipCountry, SUM(Freight) AS total_freight FROM Orders GROUP BY ShipCountry ORDER BY total_freight DESC`,
-        'map');
-      await addWidget(page, 'Orders',
-        `SELECT ShipCountry, COUNT(*) AS order_count FROM Orders\nWHERE (',' || \${countries} || ',') LIKE ('%,' || ShipCountry || ',%')\nGROUP BY ShipCountry ORDER BY order_count DESC`,
-        'chart');
-      await addWidget(page, 'Orders',
-        `SELECT ShipCountry, ROUND(AVG(Freight), 2) AS avg_freight FROM Orders\nWHERE (',' || \${countries} || ',') LIKE ('%,' || ShipCountry || ',%')\nGROUP BY ShipCountry ORDER BY avg_freight DESC`,
-        'chart');
-      await addUIElement(page, 'divider');
+        { kind: 'pickTable', key: 'freight on the map', table: 'Orders' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'SUM', field: 'Freight' }], groupBy: ['ShipCountry'] } },
+        { kind: 'place', grid: { x: 0, y: 4, w: 12, h: 6 } },
 
-      await addWidget(page, 'Orders',
-        `SELECT ShipCountry, COUNT(*) AS orders, ROUND(SUM(Freight), 2) AS total_freight, ROUND(AVG(Freight), 2) AS avg_freight FROM Orders\nWHERE (',' || \${countries} || ',') LIKE ('%,' || ShipCountry || ',%')\nGROUP BY ShipCountry ORDER BY orders DESC`,
-        'tabulator');
+        { kind: 'pickTable', key: 'orders by country', table: 'Orders' },
+        { kind: 'visualQuery', query: { filters: inTheseCountries, summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: ['ShipCountry'], sort: [{ column: 'count', direction: 'DESC' }] } },
+        { kind: 'look', at: 'finetune', sees: ['"ShipCountry" IN (${countries})'] },
+        { kind: 'visualizeAs', widget: 'chart' },
+        { kind: 'place', grid: { x: 0, y: 10, w: 6, h: 4 } },
 
-      // Layout: text → countries KPI → global map (full-width) → 2 filtered charts → divider → filtered detail.
-      // Insertion order: text, n, map, c, c, divider, t.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2,  w: 12, h: 2 }, // number   — countries_served
-        { x: 0, y: 4,  w: 12, h: 6 }, // map      — global freight (unfiltered context)
-        { x: 0, y: 10, w: 6,  h: 4 }, // chart    — order count by country
-        { x: 6, y: 10, w: 6,  h: 4 }, // chart    — avg freight by country
-        { x: 0, y: 14, w: 12, h: 1 }, // divider
-        { x: 0, y: 15, w: 12, h: 4 }, // tabulator — filtered country detail
+        { kind: 'pickTable', key: 'average freight by country', table: 'Orders' },
+        { kind: 'visualQuery', query: { filters: inTheseCountries, summarize: [{ aggregation: 'AVG', field: 'Freight' }], groupBy: ['ShipCountry'], sort: [{ column: 'Freight_avg', direction: 'DESC' }] } },
+        { kind: 'visualizeAs', widget: 'chart' },
+        { kind: 'place', grid: { x: 6, y: 10, w: 6, h: 4 } },
+
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 14, w: 12, h: 1 } },
+
+        { kind: 'pickTable', key: 'country detail', table: 'Orders' },
+        {
+          kind: 'visualQuery',
+          query: {
+            filters: inTheseCountries,
+            summarize: [{ aggregation: 'COUNT', field: '*' }, { aggregation: 'SUM', field: 'Freight' }, { aggregation: 'AVG', field: 'Freight' }],
+            groupBy: ['ShipCountry'], sort: [{ column: 'count', direction: 'DESC' }],
+          },
+        },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'displayConfig', widget: 'tabulator', config: { title: 'Country by country' } },
+        { kind: 'place', grid: { x: 0, y: 15, w: 12, h: 4 } },
       ]);
 
-      const canvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d18Url } = await publishDashboard(page);
-      const rawIds = await getCanvasComponentIds(page, canvasId);
-      const d18NumId    = (rawIds['value']   ?? [])[0];
-      const d18MapId    = (rawIds['map']      ?? [])[0];
-      const d18Chart0Id = (rawIds['chart']    ?? [])[0];
-      const d18Chart1Id = (rawIds['chart']    ?? [])[1];
-      const tabId       = (rawIds['tabulator'] ?? [])[0];
-      const reportCode = d18Url.split('/').pop()!;
+      await dashboard.open({ value: 1, map: 1, chart: 2, tabulator: 1 });
+      const [{ 'ShipCountry_count distinct': served }] = await dashboard.rowsOf('countries served');
+      expect(Number(served)).toBeGreaterThan(1);
+      const onTheMap = await dashboard.rowsOf('freight on the map');
+      expect(onTheMap, 'the map shows every country, whatever is filtered').toHaveLength(Number(served));
+      for (const row of onTheMap) expect(Number(row.Freight_sum), String(row.ShipCountry)).toBeGreaterThan(0);
 
-      await page.goto(d18Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, rawIds, { value: 1, map: 1, chart: 2, tabulator: 1 });
-
-      // countries_served: fixture orders ship to multiple distinct countries
-      const d18NumData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: reportCode, cid: d18NumId });
-      expect(Number(d18NumData.data[0].countries_served)).toBeGreaterThan(1);
-
-      // Global freight map: multiple countries, every row has positive freight
-      const d18MapData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: reportCode, cid: d18MapId });
-      expect(d18MapData.data.length).toBeGreaterThan(1);
-      for (const row of d18MapData.data) {
-        expect(Number(row.total_freight)).toBeGreaterThan(0);
+      // Several values reach the page the way its own filter sends them.
+      const both = { countries: 'Germany,France' };
+      for (const key of ['orders by country', 'average freight by country', 'country detail']) {
+        const rows = await dashboard.rowsOf(key, both);
+        expect(rows.map((row) => row.ShipCountry).sort(), `${key}: the two countries that are picked`).toEqual(['France', 'Germany']);
       }
-
-      // Order count chart (filtered default Germany,France): rows only from those countries
-      const d18Chart0Data = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&countries=Germany,France`);
-        return r.json();
-      }, { rc: reportCode, cid: d18Chart0Id });
-      expect(d18Chart0Data.data.length).toBeGreaterThan(0);
-      for (const row of d18Chart0Data.data) {
-        expect(['Germany', 'France']).toContain(String(row.ShipCountry));
-        expect(Number(row.order_count)).toBeGreaterThan(0);
-      }
-
-      // Avg freight chart (filtered Germany,France): rows only from those countries
-      const d18Chart1Data = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&countries=Germany,France`);
-        return r.json();
-      }, { rc: reportCode, cid: d18Chart1Id });
-      expect(d18Chart1Data.data.length).toBeGreaterThan(0);
-      for (const row of d18Chart1Data.data) {
-        expect(['Germany', 'France']).toContain(String(row.ShipCountry));
-        expect(Number(row.avg_freight)).toBeGreaterThan(0);
-      }
-
-      // Germany,France → only rows for Germany or France
-      const multiData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&countries=Germany,France`);
-        return r.json();
-      }, { rc: reportCode, cid: tabId });
-      expect(multiData.data.length).toBeGreaterThan(0);
-      for (const row of multiData.data) {
-        expect(['Germany', 'France']).toContain(String(row.ShipCountry));
-      }
-
-      // Germany only → fewer rows than Germany+France
-      const singleData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&countries=Germany`);
-        return r.json();
-      }, { rc: reportCode, cid: tabId });
-      expect(singleData.data.length).toBeGreaterThan(0);
-      expect(singleData.data.length).toBeLessThan(multiData.data.length);
-      for (const row of singleData.data) {
-        expect(String(row.ShipCountry)).toBe('Germany');
-      }
-
-      // Non-existent country → zero rows (filter doesn't leak all data)
-      const noData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&countries=Atlantis`);
-        return r.json();
-      }, { rc: reportCode, cid: tabId });
-      expect(noData.data.length).toBe(0);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+      expect((await dashboard.rowsOf('country detail', { countries: 'Germany' })).map((row) => row.ShipCountry)).toEqual(['Germany']);
+      expect(await dashboard.rowsOf('country detail', { countries: 'Atlantis' }), 'a country nobody ships to has no rows').toHaveLength(0);
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D19 — Discount Analysis Dashboard  (Audience: Pricing Manager)
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D19 — Discount Analysis Dashboard  (Audience: Pricing Manager) ─────────
+  // One filter, a number: the detail shows the lines with a higher discount.
   test('D19 — Discount Analysis Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D19 — Discount Analysis Dashboard';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D19 — Discount Analysis Dashboard', async () => {
+      const dashboard = await buildDashboard(page, [
+        // The discounts of the test data are 0, 0.05 and 0.10 (NorthwindDataGenerator): over 0.04 is every line that has one.
+        { kind: 'filters', filters: [{ label: 'Min Discount', id: 'minDiscount', asks: 'number', startsWith: 0.04 }] },
 
-      // Min-discount threshold — consumed by the Visual-mode high-discount
-      // tabulator via the FilterStep "bind to ${param}" chip. String type
-      // because SQLite coerces numeric strings. The fixture (NorthwindDataGenerator)
-      // has discounts of 0.00, 0.05, 0.10 ONLY — default 0.04 matches every
-      // row with a non-zero discount (0.05 and 0.10 values).
-      await addFilterBarParam(page,
-        "reportParameters {\n" +
-        "  parameter('minDiscount') {\n" +
-        "    type 'string'\n" +
-        "    label 'Min Discount'\n" +
-        "    defaultValue '0.04'\n" +
-        "    required false\n" +
-        "    control 'text'\n" +
-        "  }\n" +
-        "}"
-      );
+        {
+          kind: 'addElement', element: 'text', key: 'header',
+          text: '## Discount Analysis\n\nTotal discount impact · Average discount rate · Discount distribution · Monthly trend · Filterable high-discount detail.',
+        },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      await addUIElement(page, 'text', {
-        textContent: '## Discount Analysis\n\nTotal discount impact · Average discount rate · Discount distribution · Monthly trend · Filterable high-discount detail.',
-      });
+        { kind: 'pickTable', key: 'given away', table: 'Order Details' },
+        {
+          kind: 'visualQuery',
+          query: { computed: [{ name: 'discount_amount', formula: 'Discount * UnitPrice * Quantity' }], summarize: [{ aggregation: 'SUM', field: 'discount_amount' }] },
+        },
+        { kind: 'place', grid: { x: 0, y: 2, w: 6, h: 2 } },
 
-      await addWidget(page, 'Order Details',
-        `SELECT SUM(Discount * UnitPrice * Quantity) AS total_discount FROM "Order Details"`,
-        'value');
-      await addWidget(page, 'Order Details',
-        `SELECT AVG(Discount) AS avg_discount_rate FROM "Order Details"`,
-        'value');
-      await addWidget(page, 'Order Details',
-        `SELECT CASE WHEN Discount = 0 THEN 'No Discount' WHEN Discount <= 0.05 THEN '1-5%' WHEN Discount <= 0.10 THEN '6-10%' WHEN Discount <= 0.15 THEN '11-15%' ELSE 'Over 15%' END AS discount_bucket, COUNT(*) AS item_count FROM "Order Details" GROUP BY discount_bucket ORDER BY item_count DESC`,
-        'chart');
-      await addWidget(page, 'Order Details',
-        `SELECT STRFTIME('%Y-%m', o.OrderDate/1000, 'unixepoch') AS order_month, SUM(od.Discount*od.UnitPrice*od.Quantity) AS discount_amount FROM "Order Details" od JOIN Orders o ON o.OrderID=od.OrderID GROUP BY order_month ORDER BY order_month`,
-        'trend');
-      await addUIElement(page, 'divider');
+        { kind: 'pickTable', key: 'average discount', table: 'Order Details' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'AVG', field: 'Discount' }] } },
+        { kind: 'displayConfig', widget: 'value', config: { decimals: 1 } },
+        { kind: 'place', grid: { x: 6, y: 2, w: 6, h: 2 } },
 
-      // High-discount detail — Visual mode with a filter bound to the
-      // ${minDiscount} dashboard param. Exercises FilterStep end-to-end:
-      // Discount > <value> + the "${}" bind-to-param chip. SELECT * returns
-      // all Order Details columns (no Products join because visual mode is
-      // single-table).
-      await addVisualWidget(page, 'Order Details', 'tabulator', async () => {
-        await addVisualFilter(page, 0, 'Discount', 'greater_than');
-        await bindVisualFilterToParam(page, 0, 'minDiscount');
-      });
+        { kind: 'pickTable', key: 'lines by discount', table: 'Order Details' },
+        {
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'discount_bucket', formula: `CASE(Discount = 0, 'No Discount', Discount <= 0.05, '1-5%', Discount <= 0.10, '6-10%', Discount <= 0.15, '11-15%', 'Over 15%')` }],
+            summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: ['discount_bucket'], sort: [{ column: 'count', direction: 'DESC' }],
+          },
+        },
+        { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
 
-      // Layout: text → 2 KPIs → distribution + trend → divider → high-discount detail.
-      // Insertion order: text, n, n, c, trend, divider, t.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text     — dashboard header
-        { x: 0, y: 2,  w: 6,  h: 2 }, // number   — total_discount
-        { x: 6, y: 2,  w: 6,  h: 2 }, // number   — avg_discount_rate
-        { x: 0, y: 4,  w: 6,  h: 5 }, // chart    — discount buckets
-        { x: 6, y: 4,  w: 6,  h: 5 }, // trend    — monthly discount amount
-        { x: 0, y: 9,  w: 12, h: 1 }, // divider
-        { x: 0, y: 10, w: 12, h: 4 }, // tabulator — high-discount items
+        // The lines have the discount, the orders the day: SQL joins them.
+        { kind: 'startQuery', key: 'discount by month' },
+        {
+          kind: 'sql',
+          sql: `SELECT STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') AS order_month, SUM(od.Discount * od.UnitPrice * od.Quantity) AS discount_amount
+FROM "Order Details" od
+JOIN Orders o ON o.OrderID = od.OrderID
+GROUP BY order_month
+ORDER BY order_month`,
+        },
+        { kind: 'visualizeAs', widget: 'trend' },
+        { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 5 } },
+
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 1 } },
+
+        { kind: 'pickTable', key: 'high discounts', table: 'Order Details' },
+        { kind: 'visualQuery', query: { filters: [{ column: 'Discount', operator: 'greater_than', value: '${minDiscount}' }] } },
+        { kind: 'look', at: 'finetune', sees: ['"Discount" > ${minDiscount}'] },
+        { kind: 'displayConfig', widget: 'tabulator', config: { title: 'Lines with a higher discount' } },
+        { kind: 'place', grid: { x: 0, y: 10, w: 12, h: 4 } },
       ]);
 
-      const d19CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d19Url } = await publishDashboard(page);
-      const d19Ids = await getCanvasComponentIds(page, d19CanvasId);
-      const d19ReportCode = d19Url.split('/').pop()!;
+      await dashboard.open({ value: 2, chart: 1, trend: 1, tabulator: 1 });
+      const [{ discount_amount_sum: givenAway }] = await dashboard.rowsOf('given away');
+      expect(Number(givenAway)).toBeGreaterThan(0);
+      const [{ Discount_avg: average }] = await dashboard.rowsOf('average discount');
+      expect(Number(average), 'a rate between 0 and 1').toBeGreaterThan(0);
+      expect(Number(average), 'a rate between 0 and 1').toBeLessThan(1);
 
-      await page.goto(d19Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d19Ids, { value: 2, chart: 1, trend: 1, tabulator: 1 });
-
-      // total_discount: positive impact across all order lines
-      const d19NumDiscId = (d19Ids['value'] ?? [])[0];
-      const d19NumDiscData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d19ReportCode, cid: d19NumDiscId });
-      expect(Number(d19NumDiscData.data[0].total_discount)).toBeGreaterThan(0);
-
-      // avg_discount_rate is a fraction between 0 and 1
-      const d19NumId = (d19Ids['value'] ?? [])[1];
-      const d19NumData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d19ReportCode, cid: d19NumId });
-      const avgRate = Number(d19NumData.data[0].avg_discount_rate);
-      expect(avgRate).toBeGreaterThan(0);
-      expect(avgRate).toBeLessThan(1);
-
-      // Monthly discount trend: data spans multiple months, discount_amount non-negative each month
-      const d19TrendId = (d19Ids['trend'] ?? [])[0];
-      const d19TrendData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d19ReportCode, cid: d19TrendId });
-      expect(d19TrendData.data.length).toBeGreaterThan(0);
-      for (const row of d19TrendData.data) {
+      const months = await dashboard.rowsOf('discount by month');
+      expect(months.length).toBeGreaterThan(0);
+      for (const row of months) {
         expect(String(row.order_month)).toMatch(/^\d{4}-\d{2}$/);
-        expect(Number(row.discount_amount)).toBeGreaterThanOrEqual(0);
+        expect(Number(row.discount_amount), String(row.order_month)).toBeGreaterThanOrEqual(0);
       }
+      expect((await dashboard.rowsOf('lines by discount')).map((row) => row.discount_bucket), 'many lines have none').toContain('No Discount');
 
-      // High-discount table (Visual mode, Discount > ${minDiscount} bound to param).
-      // Fixture has discounts 0.00, 0.05, 0.10 ONLY — baseline 0.04 matches every
-      // 0.05 and 0.10 row (all non-zero-discount rows).
-      const d19TabId = (d19Ids['tabulator'] ?? [])[0];
-      const d19TabData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&minDiscount=0.04`);
-        return r.json();
-      }, { rc: d19ReportCode, cid: d19TabId });
-      expect(d19TabData.data.length).toBeGreaterThan(0);
-      for (const row of d19TabData.data) {
-        expect(Number(row.Discount)).toBeGreaterThan(0.04);
-      }
-
-      // Raise the threshold via the bound param → strictly fewer rows (only
-      // the 0.10-discount rows survive; 0.05-discount rows drop out).
-      const d19HighData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&minDiscount=0.09`);
-        return r.json();
-      }, { rc: d19ReportCode, cid: d19TabId });
-      for (const row of d19HighData.data) {
-        expect(Number(row.Discount)).toBeGreaterThan(0.09);
-      }
-      expect(d19HighData.data.length).toBeLessThan(d19TabData.data.length);
-
-      // Lower the threshold below 0 → all rows including zero-discount ones,
-      // strictly more than the 0.04 baseline.
-      const d19LowData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&minDiscount=-0.01`);
-        return r.json();
-      }, { rc: d19ReportCode, cid: d19TabId });
-      expect(d19LowData.data.length).toBeGreaterThan(d19TabData.data.length);
-
-      // Discount buckets chart: 'No Discount' bucket must exist (many items have 0 discount)
-      const d19ChartId = (d19Ids['chart'] ?? [])[0];
-      const d19ChartData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d19ReportCode, cid: d19ChartId });
-      const buckets = d19ChartData.data.map((r: { discount_bucket: string }) => r.discount_bucket);
-      expect(buckets).toContain('No Discount');
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+      const over = async (minDiscount: number) => {
+        const rows = await dashboard.rowsOf('high discounts', { minDiscount });
+        for (const row of rows) expect(Number(row.Discount), `more than ${minDiscount}`).toBeGreaterThan(minDiscount);
+        return rows.length;
+      };
+      const [all, some, few] = [await over(-0.01), await over(0.04), await over(0.09)];
+      expect(few, 'a higher limit leaves the lines with 0.10').toBeGreaterThan(0);
+      expect(some, 'the lines with 0.05 as well').toBeGreaterThan(few);
+      expect(all, 'and a limit under 0 those without a discount too').toBeGreaterThan(some);
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D20 — Northwind Executive KPI Dashboard  (Audience: CEO / Board)
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D20 — Northwind Executive KPI Dashboard  (Audience: CEO / Board) ───────
   test('D20 — Northwind Executive KPI Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D20 — Northwind Executive KPI Dashboard';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D20 — Northwind Executive KPI Dashboard', async () => {
+      const dashboard = await buildDashboard(page, [
+        { kind: 'addElement', element: 'text', key: 'header', text: '## Northwind Executive KPIs\n\nTotal revenue · Customers · Orders · Monthly revenue trend · Global freight reach.' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      await addUIElement(page, 'text', {
-        textContent: '## Northwind Executive KPIs\n\nTotal revenue · Customers · Orders · Monthly revenue trend · Global freight reach.',
-      });
+        { kind: 'pickTable', key: 'revenue', table: 'Order Details' },
+        { kind: 'visualQuery', query: { computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }] } },
+        { kind: 'displayConfig', widget: 'value', config: { title: 'Total revenue' } },
+        { kind: 'place', grid: { x: 0, y: 2, w: 4, h: 2 } },
 
-      await addWidget(page, 'Order Details',
-        `SELECT SUM(UnitPrice*Quantity) AS total_revenue FROM "Order Details"`,
-        'value');
-      await addWidget(page, 'Customers',
-        `SELECT COUNT(*) AS total_customers FROM Customers`,
-        'value');
-      await addWidget(page, 'Orders',
-        `SELECT COUNT(*) AS total_orders FROM Orders`,
-        'value');
-      // Monthly revenue — chart widget with custom DSL (exercises the line-chart
-      // DSL path end-to-end, cribbed from samples/_frend/charts-examples).
-      await addWidget(page, 'Orders',
-        `SELECT STRFTIME('%Y-%m', o.OrderDate/1000, 'unixepoch') AS order_month, SUM(od.UnitPrice*od.Quantity) AS revenue FROM Orders o JOIN "Order Details" od ON od.OrderID=o.OrderID GROUP BY order_month ORDER BY order_month`,
-        'chart');
-      await setCustomWidgetDsl(page,
-`chart {
-  type 'line'
-  data {
-    labelField 'order_month'
-    datasets {
-      dataset {
-        field 'revenue'
-        label 'Monthly Revenue ($)'
-        borderColor '#4e79a7'
-        backgroundColor 'rgba(78, 121, 167, 0.1)'
-        tension 0.3
-        borderWidth 2
-        pointRadius 4
-        fill true
-      }
-    }
-  }
-  options {
-    responsive true
-    plugins {
-      title { display true; text 'Monthly Revenue Trend' }
-      legend { position 'bottom' }
-    }
-    scales {
-      y { beginAtZero true; title { display true; text 'Revenue ($)' } }
-    }
-  }
-}`);
-      await addWidget(page, 'Orders',
-        `SELECT ShipCountry, SUM(Freight) AS total_freight FROM Orders GROUP BY ShipCountry ORDER BY total_freight DESC`,
-        'map');
+        { kind: 'pickTable', key: 'customers', table: 'Customers' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }] } },
+        { kind: 'place', grid: { x: 4, y: 2, w: 4, h: 2 } },
 
-      // Layout: text → 3 KPIs → monthly revenue chart + global map.
-      // Insertion order: text, n, n, n, chart (custom DSL), map.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 12, h: 2 }, // text  — dashboard header
-        { x: 0, y: 2, w: 4,  h: 2 }, // number — total_revenue
-        { x: 4, y: 2, w: 4,  h: 2 }, // number — total_customers
-        { x: 8, y: 2, w: 4,  h: 2 }, // number — total_orders
-        { x: 0, y: 4, w: 6,  h: 5 }, // chart  — monthly revenue (custom DSL)
-        { x: 6, y: 4, w: 6,  h: 5 }, // map    — freight by country
+        { kind: 'pickTable', key: 'orders', table: 'Orders' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }] } },
+        { kind: 'look', at: 'finetune', sees: ['COUNT(*)', 'FROM "Orders"'] },
+        { kind: 'place', grid: { x: 8, y: 2, w: 4, h: 2 } },
+
+        // The lines have the money, the orders the day: SQL joins them. The look of the chart is set by clicks.
+        { kind: 'startQuery', key: 'revenue by month' },
+        {
+          kind: 'sql',
+          sql: `SELECT STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') AS order_month, SUM(od.UnitPrice * od.Quantity) AS revenue
+FROM Orders o
+JOIN "Order Details" od ON od.OrderID = o.OrderID
+GROUP BY order_month
+ORDER BY order_month`,
+        },
+        {
+          kind: 'displayConfig', widget: 'chart',
+          config: {
+            title: 'Monthly Revenue Trend', type: 'area', numbers: [{ field: 'revenue', name: 'Monthly Revenue' }],
+            yTitle: 'Revenue ($)',
+          },
+        },
+        { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
+
+        { kind: 'pickTable', key: 'freight by country', table: 'Orders' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'SUM', field: 'Freight' }], groupBy: ['ShipCountry'] } },
+        { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 5 } },
       ]);
 
-      const d20CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d20Url } = await publishDashboard(page);
-      const d20Ids = await getCanvasComponentIds(page, d20CanvasId);
-      const d20ReportCode = d20Url.split('/').pop()!;
+      await dashboard.open({ value: 3, chart: 1, map: 1 });
+      const [[{ revenue_sum: revenue }], [{ count: customers }], [{ count: orders }]] =
+        [await dashboard.rowsOf('revenue'), await dashboard.rowsOf('customers'), await dashboard.rowsOf('orders')];
+      expect(Number(revenue)).toBeGreaterThan(0);
+      expect(customers, 'the test data has 25 customers').toBe(25);
+      expect(orders, 'and 79 orders').toBe(79);
 
-      await page.goto(d20Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d20Ids, { value: 3, chart: 1, map: 1 });
-
-      // All three headline KPIs — exact fixture counts
-      const d20RevId  = (d20Ids['value'] ?? [])[0];
-      const d20CustId = (d20Ids['value'] ?? [])[1];
-      const d20OrdId  = (d20Ids['value'] ?? [])[2];
-      const [d20RevData, d20CustData, d20OrdData] = await Promise.all([
-        page.evaluate(async ({ rc, cid }) => {
-          const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-          return r.json();
-        }, { rc: d20ReportCode, cid: d20RevId }),
-        page.evaluate(async ({ rc, cid }) => {
-          const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-          return r.json();
-        }, { rc: d20ReportCode, cid: d20CustId }),
-        page.evaluate(async ({ rc, cid }) => {
-          const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-          return r.json();
-        }, { rc: d20ReportCode, cid: d20OrdId }),
-      ]);
-      expect(Number(d20RevData.data[0].total_revenue)).toBeGreaterThan(0);
-      expect(Number(d20CustData.data[0].total_customers)).toBe(25); // exact fixture count
-      expect(Number(d20OrdData.data[0].total_orders)).toBe(79);     // exact fixture count
-
-      // Custom-DSL chart: monthly revenue must return multiple months, all with positive revenue.
-      const d20ChartId = (d20Ids['chart'] ?? [])[0];
-      const d20ChartData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d20ReportCode, cid: d20ChartId });
-      expect(d20ChartData.data.length).toBeGreaterThanOrEqual(12);
-      for (const row of d20ChartData.data) {
+      const months = await dashboard.rowsOf('revenue by month');
+      expect(months.length).toBeGreaterThanOrEqual(12);
+      for (const row of months) {
         expect(String(row.order_month)).toMatch(/^\d{4}-\d{2}$/);
-        expect(Number(row.revenue)).toBeGreaterThan(0);
+        expect(Number(row.revenue), String(row.order_month)).toBeGreaterThan(0);
       }
 
-      // Global freight map: multiple countries shipping, all with positive freight totals
-      const d20MapId = (d20Ids['map'] ?? [])[0];
-      const d20MapData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d20ReportCode, cid: d20MapId });
-      expect(d20MapData.data.length).toBeGreaterThan(1);
-      for (const row of d20MapData.data) {
-        expect(String(row.ShipCountry).length).toBeGreaterThan(0);
-        expect(Number(row.total_freight)).toBeGreaterThan(0);
+      const countries = await dashboard.rowsOf('freight by country');
+      expect(countries.length).toBeGreaterThan(1);
+      for (const row of countries) {
+        expect(row.ShipCountry).toBeTruthy();
+        expect(Number(row.Freight_sum), String(row.ShipCountry)).toBeGreaterThan(0);
       }
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D21 — Reconstruct g-dashboard sample (shipped with DataPallas)
-  // config/samples/g-dashboard/settings.xml
-  // Mirrors: atomicValues (KPI), revenueTrend (chart), revenueByCategory (chart),
-  //          topCustomers (tabulator), orderExplorer (pivot) — all with country param.
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D21 — The g-dashboard sample, built by hand ────────────────────────────
+  // The dashboard that ships with DataPallas (config/samples/g-dashboard): four numbers, a line, a doughnut, a table and a pivot, and a
+  // country that filters them all.
   test('D21 — Reconstruct g-dashboard sample', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D21 — Reconstruct g-dashboard sample';
-    try {
-      await createCanvas(page, canvasName);
+    await onNorthwind('D21 — Reconstruct g-dashboard sample', async () => {
+      const dashboard = await buildDashboard(page, [
+        // Not required: it starts with every country.
+        { kind: 'filters', filters: [{ label: 'Country', column: 'Orders.ShipCountry', id: 'country' }] },
 
-      // Wire up the country filter parameter — faithful clone of
-      // config/samples/g-dashboard/g-dashboard-report-parameters-spec.groovy.
-      // Default '-- All --' is the sample's sentinel meaning "don't filter";
-      // each widget's Groovy script checks `country != '-- All --'` and only
-      // appends the WHERE clause when a real country is selected.
-      await addFilterBarParam(page,
-        "reportParameters {\n" +
-        "  parameter('country') {\n" +
-        "    type 'string'\n" +
-        "    label 'Country'\n" +
-        "    defaultValue '-- All --'\n" +
-        "    required false\n" +
-        "    control 'select'\n" +
-        "    choices \"SELECT '-- All --' AS ShipCountry UNION ALL SELECT DISTINCT ShipCountry FROM Orders WHERE ShipCountry IS NOT NULL ORDER BY ShipCountry\"\n" +
-        "  }\n" +
-        "}"
-      );
+        { kind: 'addElement', element: 'text', key: 'header', text: '# Northwind Sales Dashboard\n\nWholesale distribution — revenue, customers & product performance.' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      await addUIElement(page, 'text', {
-        textContent: '# Northwind Sales Dashboard\n\nWholesale distribution — revenue, customers & product performance.',
-      });
+        // The country stands with the orders, the money with their lines: SQL joins them. A country nobody has picked drops its line.
+        { kind: 'startQuery', key: 'revenue' },
+        {
+          kind: 'sql',
+          sql: `SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 0) AS revenue
+FROM Orders o
+JOIN "Order Details" od ON od.OrderID = o.OrderID
+WHERE o.ShipCountry = \${country}`,
+        },
+        { kind: 'look', at: 'visual', sees: ['it reads several tables together (JOIN)'] },
+        { kind: 'place', grid: { x: 0, y: 2, w: 3, h: 2 } },
 
-      // ── Shared Groovy preamble ────────────────────────────────────────
-      // All 5 widgets read the `country` filter-bar param and skip the WHERE
-      // clause when it's '-- All --' (sentinel = unfiltered), mirroring the
-      // sample's `if (filterByCountry)` pattern. The local variable must
-      // NOT be named `country` — the canvas's published dispatcher
-      // (Script1.groovy emitted by DashboardFileGenerator) pre-declares a
-      // top-level `country` binding for all widget blocks; a `def country`
-      // inside a widget block throws "current scope already contains a
-      // variable of the name country" at publish-time compile. We use
-      // `countryVal` and read from `binding.getVariable('country')` (set by
-      // ScriptsService at canvas-preview AND by the dispatcher at published
-      // runtime), with a fallback to ctx.variables.getUserVariables for
-      // safety (same pattern the shipped sample uses as its primary path).
-      const countryPreamble = `def countryVal = binding.hasVariable('country') ? binding.getVariable('country')?.toString() : null
-if (countryVal == null) {
-  try { def uv = ctx.variables?.getUserVariables(ctx.token ?: ''); countryVal = uv?.get('country')?.toString() } catch (Exception e) {}
-}
-def filterByCountry = countryVal && countryVal != '-- All --' && countryVal != 'null' && countryVal != 'All' && countryVal.trim() != ''
-`;
+        { kind: 'pickTable', key: 'orders', table: 'Orders' },
+        { kind: 'visualQuery', query: { filters: [{ column: 'ShipCountry', operator: 'equals', value: '${country}' }], summarize: [{ aggregation: 'COUNT', field: '*' }] } },
+        { kind: 'look', at: 'finetune', sees: ['"ShipCountry" = ${country}'] },
+        { kind: 'place', grid: { x: 3, y: 2, w: 3, h: 2 } },
 
-      // Four separate KPI number widgets — faithful to the sample's 4-card header row.
-      // Each returns a single-field single-row result so the canvas renders 4 rb-value cards.
-      // Triple-quoted Groovy strings avoid escaping issues with "Order Details" table name.
-      await addScriptWidget(page, 'Orders',
-`${countryPreamble}
-def sql = '''SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 0) AS revenue
-  FROM Orders o JOIN "Order Details" od ON o.OrderID = od.OrderID'''
-if (filterByCountry) sql += " WHERE o.ShipCountry = '\${countryVal}'"
-return ctx.dbSql.rows(sql)`,
-        'value');
+        { kind: 'startQuery', key: 'average order' },
+        {
+          kind: 'sql',
+          sql: `SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) / COUNT(DISTINCT o.OrderID), 0) AS avgOrderValue
+FROM Orders o
+JOIN "Order Details" od ON od.OrderID = o.OrderID
+WHERE o.ShipCountry = \${country}`,
+        },
+        { kind: 'place', grid: { x: 6, y: 2, w: 3, h: 2 } },
 
-      await addScriptWidget(page, 'Orders',
-`${countryPreamble}
-def sql = '''SELECT COUNT(DISTINCT o.OrderID) AS orders
-  FROM Orders o JOIN "Order Details" od ON o.OrderID = od.OrderID'''
-if (filterByCountry) sql += " WHERE o.ShipCountry = '\${countryVal}'"
-return ctx.dbSql.rows(sql)`,
-        'value');
+        { kind: 'pickTable', key: 'customers', table: 'Orders' },
+        { kind: 'visualQuery', query: { filters: [{ column: 'ShipCountry', operator: 'equals', value: '${country}' }], summarize: [{ aggregation: 'COUNT DISTINCT', field: 'CustomerID' }] } },
+        { kind: 'place', grid: { x: 9, y: 2, w: 3, h: 2 } },
 
-      await addScriptWidget(page, 'Orders',
-`${countryPreamble}
-def sql = '''SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) / COUNT(DISTINCT o.OrderID), 0) AS avgOrderValue
-  FROM Orders o JOIN "Order Details" od ON o.OrderID = od.OrderID'''
-if (filterByCountry) sql += " WHERE o.ShipCountry = '\${countryVal}'"
-return ctx.dbSql.rows(sql)`,
-        'value');
+        { kind: 'startQuery', key: 'revenue by month' },
+        {
+          kind: 'sql',
+          sql: `SELECT STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') AS month,
+       ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 0) AS revenue
+FROM Orders o
+JOIN "Order Details" od ON od.OrderID = o.OrderID
+WHERE o.OrderDate IS NOT NULL
+  AND o.ShipCountry = \${country}
+GROUP BY month
+ORDER BY month`,
+        },
+        { kind: 'displayConfig', widget: 'chart', config: { type: 'area', xTitle: 'Month', yTitle: 'Revenue ($)' } },
+        { kind: 'place', grid: { x: 0, y: 4, w: 8, h: 5 } },
 
-      await addScriptWidget(page, 'Orders',
-`${countryPreamble}
-def sql = '''SELECT COUNT(DISTINCT o.CustomerID) AS customers FROM Orders o'''
-if (filterByCountry) sql += " WHERE o.ShipCountry = '\${countryVal}'"
-return ctx.dbSql.rows(sql)`,
-        'value');
+        { kind: 'startQuery', key: 'revenue by category' },
+        {
+          kind: 'sql',
+          sql: `SELECT c.CategoryName AS category, ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 0) AS revenue
+FROM "Order Details" od
+JOIN Products p ON p.ProductID = od.ProductID
+JOIN Categories c ON c.CategoryID = p.CategoryID
+JOIN Orders o ON o.OrderID = od.OrderID
+WHERE o.ShipCountry = \${country}
+GROUP BY c.CategoryName
+ORDER BY revenue DESC`,
+        },
+        { kind: 'displayConfig', widget: 'chart', config: { type: 'doughnut', legend: 'right' } },
+        { kind: 'place', grid: { x: 8, y: 4, w: 4, h: 5 } },
 
-      // Chart 1 (revenueTrend): line chart, monthly revenue.
-      await addScriptWidget(page, 'Orders',
-`${countryPreamble}
-def sql = '''SELECT
-    STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') AS month,
-    ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 0) AS revenue
-  FROM Orders o
-  JOIN "Order Details" od ON o.OrderID = od.OrderID
-  WHERE o.OrderDate IS NOT NULL'''
-if (filterByCountry) sql += " AND o.ShipCountry = '\${countryVal}'"
-sql += " GROUP BY STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') ORDER BY month"
-return ctx.dbSql.rows(sql)`,
-        'chart');
-      // Custom DSL — faithful clone of g-dashboard-chart-config.groovy (revenueTrend block).
-      await setCustomWidgetDsl(page,
-`chart {
-  type 'line'
-  data {
-    labelField 'month'
-    datasets {
-      dataset {
-        field 'revenue'
-        label 'Revenue'
-        backgroundColor 'rgba(15, 118, 110, 0.1)'
-        borderColor '#0f766e'
-        borderWidth 2
-        fill true
-        tension 0.3
-        pointRadius 3
-        pointBackgroundColor '#0f766e'
-      }
-    }
-  }
-  options {
-    plugins {
-      legend { display false }
-    }
-    scales {
-      y {
-        beginAtZero true
-        title { display true; text 'Revenue ($)' }
-      }
-      x {
-        title { display true; text 'Month' }
-      }
-    }
-  }
-}`);
-
-      // Chart 2 (revenueByCategory): doughnut, revenue per product category.
-      await addScriptWidget(page, 'Orders',
-`${countryPreamble}
-def sql = '''SELECT
-    c.CategoryName AS category,
-    ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 0) AS revenue
-  FROM "Order Details" od
-  JOIN Products p ON od.ProductID = p.ProductID
-  JOIN Categories c ON p.CategoryID = c.CategoryID
-  JOIN Orders o ON od.OrderID = o.OrderID'''
-if (filterByCountry) sql += " WHERE o.ShipCountry = '\${countryVal}'"
-sql += " GROUP BY c.CategoryName ORDER BY revenue DESC"
-return ctx.dbSql.rows(sql)`,
-        'chart');
-      // Custom DSL — faithful clone of g-dashboard-chart-config.groovy (revenueByCategory block).
-      await setCustomWidgetDsl(page,
-`chart {
-  type 'doughnut'
-  data {
-    labelField 'category'
-    datasets {
-      dataset {
-        field 'revenue'
-        label 'Revenue'
-        backgroundColor(['#0f766e', '#e15759', '#4e79a7', '#f28e2b', '#76b7b2', '#59a14f', '#edc949', '#af7aa1'])
-        borderColor '#ffffff'
-        borderWidth 2
-      }
-    }
-  }
-  options {
-    plugins {
-      legend { position 'right' }
-    }
-  }
-}`);
-
-      // Tabulator (topCustomers): top 10 by revenue.
-      await addScriptWidget(page, 'Orders',
-`${countryPreamble}
-def sql = '''SELECT
-    cu.CompanyName AS company,
-    cu.Country AS country,
-    cu.ContactName AS contact,
-    COUNT(DISTINCT o.OrderID) AS orders,
-    ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS revenue
-  FROM Customers cu
-  JOIN Orders o ON cu.CustomerID = o.CustomerID
-  JOIN "Order Details" od ON o.OrderID = od.OrderID'''
-if (filterByCountry) sql += " WHERE o.ShipCountry = '\${countryVal}'"
-sql += " GROUP BY cu.CustomerID, cu.CompanyName, cu.Country, cu.ContactName ORDER BY revenue DESC LIMIT 10"
-return ctx.dbSql.rows(sql)`,
-        'tabulator');
-      // Custom DSL — faithful clone of g-dashboard-tabulator-config.groovy.
-      await setCustomWidgetDsl(page,
-`tabulator {
+        { kind: 'startQuery', key: 'top customers' },
+        {
+          kind: 'sql',
+          sql: `SELECT cu.CompanyName AS company, cu.Country AS country, cu.ContactName AS contact,
+       COUNT(DISTINCT o.OrderID) AS orders,
+       ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS revenue
+FROM Customers cu
+JOIN Orders o ON o.CustomerID = cu.CustomerID
+JOIN "Order Details" od ON od.OrderID = o.OrderID
+WHERE o.ShipCountry = \${country}
+GROUP BY cu.CustomerID, cu.CompanyName, cu.Country, cu.ContactName
+ORDER BY revenue DESC
+LIMIT 10`,
+        },
+        // A box to filter by over single columns is said in code.
+        {
+          kind: 'displayConfig', widget: 'tabulator', config: { title: 'Top customers' },
+          code: `tabulator {
   options {
     layout 'fitColumns'
   }
@@ -2698,3251 +1787,1181 @@ return ctx.dbSql.rows(sql)`,
     column { label 'Country'; field 'country'; headerFilter 'list' }
     column { label 'Contact'; field 'contact' }
     column { label 'Orders'; field 'orders'; hozAlign 'right'; sorter 'number' }
-    column {
-      label 'Revenue'
-      field 'revenue'
-      hozAlign 'right'
-      sorter 'number'
-      format 'currency'
-    }
+    column { label 'Revenue'; field 'revenue'; hozAlign 'right'; sorter 'number'; format 'currency' }
   }
-}`);
+}`,
+        },
+        { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 4 } },
 
-      // Pivot (orderExplorer): country × category × year.
-      await addScriptWidget(page, 'Orders',
-`${countryPreamble}
-def sql = '''SELECT
-    o.ShipCountry AS country,
-    c.CategoryName AS category,
-    STRFTIME('%Y', o.OrderDate / 1000, 'unixepoch') AS year,
-    ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS revenue,
-    SUM(od.Quantity) AS quantity
-  FROM Orders o
-  JOIN "Order Details" od ON o.OrderID = od.OrderID
-  JOIN Products p ON od.ProductID = p.ProductID
-  JOIN Categories c ON p.CategoryID = c.CategoryID
-  WHERE o.OrderDate IS NOT NULL'''
-if (filterByCountry) sql += " AND o.ShipCountry = '\${countryVal}'"
-sql += " GROUP BY o.ShipCountry, c.CategoryName, STRFTIME('%Y', o.OrderDate / 1000, 'unixepoch') ORDER BY country, category, year"
-return ctx.dbSql.rows(sql)`,
-        'pivot');
-      // Custom DSL — faithful clone of g-dashboard-pivot-config.groovy.
-      await setCustomWidgetDsl(page,
-`pivotTable {
-  rows 'country'
-  cols 'year'
-  values 'revenue'
-  aggregation 'sum'
-  type 'heatmap'
-  rowOrder 'value_z_to_a'
-}`);
-
-      // Layout — matches the sample's g-dashboard-template.html:
-      //   header → 4-card KPI row → (2fr trend + 1fr doughnut) → table → pivot.
-      // 2fr/1fr on a 12-col grid = 8/4 widths (no divider; sample uses CSS margins).
-      // Insertion order: text, n[0]=revenue, n[1]=orders, n[2]=avgOrderValue, n[3]=customers,
-      //                  c[0]=revenueTrend, c[1]=revenueByCategory, tabulator, pivot.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text       — dashboard header
-        { x: 0, y: 2,  w: 3,  h: 2 }, // number[0]  — revenue
-        { x: 3, y: 2,  w: 3,  h: 2 }, // number[1]  — orders
-        { x: 6, y: 2,  w: 3,  h: 2 }, // number[2]  — avgOrderValue
-        { x: 9, y: 2,  w: 3,  h: 2 }, // number[3]  — customers
-        { x: 0, y: 4,  w: 8,  h: 5 }, // chart[0]   — revenueTrend (2fr)
-        { x: 8, y: 4,  w: 4,  h: 5 }, // chart[1]   — revenueByCategory (1fr)
-        { x: 0, y: 9,  w: 12, h: 4 }, // tabulator  — topCustomers
-        { x: 0, y: 13, w: 12, h: 6 }, // pivot      — orderExplorer
+        { kind: 'startQuery', key: 'order explorer' },
+        {
+          kind: 'sql',
+          sql: `SELECT o.ShipCountry AS country, c.CategoryName AS category, STRFTIME('%Y', o.OrderDate / 1000, 'unixepoch') AS year,
+       ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS revenue,
+       SUM(od.Quantity) AS quantity
+FROM Orders o
+JOIN "Order Details" od ON od.OrderID = o.OrderID
+JOIN Products p ON p.ProductID = od.ProductID
+JOIN Categories c ON c.CategoryID = p.CategoryID
+WHERE o.OrderDate IS NOT NULL
+  AND o.ShipCountry = \${country}
+GROUP BY o.ShipCountry, c.CategoryName, year
+ORDER BY country, category, year`,
+        },
+        { kind: 'visualizeAs', widget: 'pivot' },
+        {
+          kind: 'displayConfig', widget: 'pivot',
+          config: { title: 'Order explorer', rows: ['country'], cols: ['year'], values: ['revenue'], heat: 'heatmap', rowOrder: 'value_z_to_a' },
+        },
+        { kind: 'place', grid: { x: 0, y: 13, w: 12, h: 6 } },
       ]);
 
-      const canvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d21Url } = await publishDashboard(page);
-      const rawIds = await getCanvasComponentIds(page, canvasId);
-      const d21ComponentIds = {
-        revenue:           (rawIds['value']    ?? [])[0],
-        orders:            (rawIds['value']    ?? [])[1],
-        avgOrderValue:     (rawIds['value']    ?? [])[2],
-        customers:         (rawIds['value']    ?? [])[3],
-        revenueTrend:      (rawIds['chart']     ?? [])[0],
-        revenueByCategory: (rawIds['chart']     ?? [])[1],
-        topCustomers:      (rawIds['tabulator'] ?? [])[0],
-        orderExplorer:     (rawIds['pivot']     ?? [])[0],
+      await dashboard.open({ value: 4, chart: 2, tabulator: 1, pivot: 1 });
+      const ids = {
+        revenue: dashboard.componentIds['revenue'], orders: dashboard.componentIds['orders'],
+        avgOrderValue: dashboard.componentIds['average order'], customers: dashboard.componentIds['customers'],
+        revenueTrend: dashboard.componentIds['revenue by month'], revenueByCategory: dashboard.componentIds['revenue by category'],
+        topCustomers: dashboard.componentIds['top customers'], orderExplorer: dashboard.componentIds['order explorer'],
       };
-      const d21ReportCode = d21Url.split('/').pop()!;
-
-      // Published dashboard renders all expected widget types
-      await page.goto(d21Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, rawIds, { value: 4, chart: 2, tabulator: 1, pivot: 1 });
-
-      // Germany: deep data validation — known customer names, revenue amounts, pivot rows
-      await assertDashboardRendersCorrectly(page, d21ReportCode, 'Germany', d21ComponentIds);
-
-      // France: verifies the country parameter works for a second value
-      // (all customers must be from France, revenue and orders must be positive)
-      await assertDashboardRendersCorrectly(page, d21ReportCode, 'France', d21ComponentIds);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
+      // With no country, then with one and with another: the numbers, the customers and the rows of the pivot are those of the sample.
+      for (const country of [undefined, 'Germany', 'France']) await assertDashboardRendersCorrectly(page, dashboard.reportId, country, ids);
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D22 — Reconstruct g-pivottable sample + pin map
-  // config/samples/g-pivottable/settings.xml
-  // Pin map uses synthetic geo_locations table (lat/lon rows, created in beforeAll)
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D22 — The g-pivottable sample, built by hand, and a map with pins ──────
+  // The places of the map are in a table the test makes (`geo_locations`), with the latitude and the longitude of each.
   test('D22 — Reconstruct g-pivottable sample + pin map', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D22 — Reconstruct g-pivottable sample + pin map';
     await setupGeoLocations();
     try {
-      await createCanvas(page, canvasName);
+      await onNorthwind('D22 — Reconstruct g-pivottable sample + pin map', async () => {
+        const dashboard = await buildDashboard(page, [
+          { kind: 'addElement', element: 'text', key: 'header', text: '## Sales Pivot & Map\n\nTotal revenue · Geographic pin map · Employee × category revenue matrix.' },
+          { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      await addUIElement(page, 'text', {
-        textContent: '## Sales Pivot & Map\n\nTotal revenue · Geographic pin map · Employee × category revenue matrix.',
+          { kind: 'pickTable', key: 'revenue', table: 'Order Details' },
+          { kind: 'visualQuery', query: { computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }] } },
+          { kind: 'look', at: 'finetune', sees: ['SUM(', '"UnitPrice"', '"Quantity"'] },
+          { kind: 'displayConfig', widget: 'value', config: { title: 'Total revenue' } },
+          { kind: 'place', grid: { x: 0, y: 2, w: 12, h: 2 } },
+
+          { kind: 'pickTable', key: 'places', table: 'geo_locations' },
+          { kind: 'place', grid: { x: 0, y: 4, w: 12, h: 6 } },
+
+          { kind: 'addElement', element: 'divider', key: 'line' },
+          { kind: 'place', grid: { x: 0, y: 10, w: 12, h: 1 } },
+
+          // The names of the employees and of the categories stand in tables of their own: SQL joins them. The look of the pivot is set by clicks.
+          { kind: 'startQuery', key: 'employees by category' },
+          {
+            kind: 'sql',
+            sql: `SELECT e.LastName, c.CategoryName, SUM(od.UnitPrice * od.Quantity) AS revenue
+FROM "Order Details" od
+JOIN Orders o ON o.OrderID = od.OrderID
+JOIN Employees e ON e.EmployeeID = o.EmployeeID
+JOIN Products p ON p.ProductID = od.ProductID
+JOIN Categories c ON c.CategoryID = p.CategoryID
+GROUP BY e.LastName, c.CategoryName`,
+          },
+          { kind: 'visualizeAs', widget: 'pivot' },
+          {
+            kind: 'displayConfig', widget: 'pivot',
+            config: { rows: ['LastName'], cols: ['CategoryName'], values: ['revenue'], heat: 'heatmap', colOrder: 'key_a_to_z' },
+          },
+          { kind: 'place', grid: { x: 0, y: 11, w: 12, h: 6 } },
+        ]);
+
+        await dashboard.open({ pivot: 1, map: 1, value: 1 });
+        const [{ revenue_sum: revenue }] = await dashboard.rowsOf('revenue');
+        expect(Number(revenue)).toBeGreaterThan(0);
+
+        const places = await dashboard.rowsOf('places');
+        expect(places.map((row) => row.name).sort(), 'every place of the table is a pin').toEqual(GEO_ROWS.map((row) => row.name).sort());
+        for (const row of places) {
+          expect(Math.abs(Number(row.lat)), `${row.name}: a latitude`).toBeLessThanOrEqual(90);
+          expect(Math.abs(Number(row.lon)), `${row.name}: a longitude`).toBeLessThanOrEqual(180);
+        }
+
+        const cells = await dashboard.rowsOf('employees by category');
+        expect(cells.map((row) => row.CategoryName)).toContain('Beverages');
+        expect(Number(cells[0].revenue)).toBeGreaterThan(0);
       });
-
-      await addWidget(page, 'Order Details',
-        `SELECT SUM(UnitPrice*Quantity) AS total_revenue FROM "Order Details"`,
-        'value');
-      await addWidget(page, 'geo_locations',
-        `SELECT name, lat, lon FROM geo_locations`,
-        'map');
-
-      await addUIElement(page, 'divider');
-
-      // Pivot: employee × category cross-tab — custom DSL exercises the pivot
-      // DSL path end-to-end (Table Heatmap renderer + sorted rows/cols),
-      // cribbed from samples/g-pivottable/g-pivottable-pivot-config.groovy.
-      await addWidget(page, 'Order Details',
-        `SELECT e.LastName, c.CategoryName, SUM(od.UnitPrice*od.Quantity) AS revenue FROM "Order Details" od JOIN Orders o ON o.OrderID=od.OrderID JOIN Employees e ON e.EmployeeID=o.EmployeeID JOIN Products p ON p.ProductID=od.ProductID JOIN Categories c ON c.CategoryID=p.CategoryID GROUP BY e.LastName, c.CategoryName`,
-        'pivot');
-      await setCustomWidgetDsl(page,
-`pivotTable {
-  rows 'LastName'
-  cols 'CategoryName'
-  values 'revenue'
-  aggregation 'sum'
-  type 'heatmap'
-  rowOrder 'value_z_to_a'
-  colOrder 'key_a_to_z'
-}`);
-
-      // Layout: text → revenue KPI → pin map → divider → employee × category pivot.
-      // Insertion order: text, n, map, divider, pivot.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text   — dashboard header
-        { x: 0, y: 2,  w: 12, h: 2 }, // number — total_revenue
-        { x: 0, y: 4,  w: 12, h: 6 }, // map    — geo_locations pin map
-        { x: 0, y: 10, w: 12, h: 1 }, // divider
-        { x: 0, y: 11, w: 12, h: 6 }, // pivot  — employee × category
-      ]);
-
-      const d22CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d22Url } = await publishDashboard(page);
-      const d22Ids = await getCanvasComponentIds(page, d22CanvasId);
-      const d22ReportCode = d22Url.split('/').pop()!;
-
-      await page.goto(d22Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d22Ids, { pivot: 1, map: 1, value: 1 });
-
-      // Total revenue KPI: the full Northwind order dataset drives a positive revenue total
-      const d22NumId = (d22Ids['value'] ?? [])[0];
-      const d22NumData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d22ReportCode, cid: d22NumId });
-      expect(Number(d22NumData.data[0].total_revenue)).toBeGreaterThan(0);
-
-      // Pin map: exactly the 10 GEO_ROWS seeded in setupGeoLocations, all in valid lat/lon range
-      const d22MapId = (d22Ids['map'] ?? [])[0];
-      const d22MapData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d22ReportCode, cid: d22MapId });
-      expect(d22MapData.data.length).toBe(10);
-      for (const row of d22MapData.data) {
-        expect(row.name).toBeDefined();
-        const lat = Number(row.lat);
-        const lon = Number(row.lon);
-        expect(lat).toBeGreaterThanOrEqual(-90);
-        expect(lat).toBeLessThanOrEqual(90);
-        expect(lon).toBeGreaterThanOrEqual(-180);
-        expect(lon).toBeLessThanOrEqual(180);
-      }
-
-      // Pivot: employee × category cross-tab has data with Beverages category present
-      const d22PivotId = (d22Ids['pivot'] ?? [])[0];
-      const d22PivotData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d22ReportCode, cid: d22PivotId });
-      expect(d22PivotData.data.length).toBeGreaterThan(0);
-      expect(Number(d22PivotData.data[0].revenue)).toBeGreaterThan(0);
-      const d22Categories = d22PivotData.data.map((r: { CategoryName: string }) => r.CategoryName);
-      expect(d22Categories).toContain('Beverages');
     } finally {
-      await deleteCanvasViaUI(page, canvasName);
       await teardownGeoLocations();
     }
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D23 — Northwind Sales Cube Dashboard  (Audience: VP of Sales, cube-backed)
-  // Unlike D1..D22 which create a fresh UseCase-sqlite connection, D23 uses the
-  // SHIPPED sample Northwind DB directly — connection code
-  // `rbt-sample-northwind-sqlite-4f2`, shipped cube `northwind-sales` (both
-  // under config/samples-cubes/). No cube duplication, no re-point. Sample
-  // connections are hidden from the #selectConnection dropdown unless the
-  // `showsamples` preference is enabled, so we toggle it via
-  // POST /api/system/preferences before the canvas is created.
-  //
-  // Fixture differs from the rest of the suite: this is the FULL classic
-  // Northwind (9 employees, 91 customers, 77 products, ~830 orders) rather
-  // than NorthwindDataGenerator's reduced fixture.
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D23 — Northwind Sales Cube Dashboard  (Audience: VP of Sales) ──────────
+  // On the Northwind connection and the cube `northwind-sales` that ship with DataPallas, which are in the lists once "Show samples" is on:
+  // no SQL is written, the cube has joined the tables already.
   test('D23 — Northwind Sales Cube Dashboard', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D23 — Northwind Sales Cube Dashboard';
-    const cubeId = 'northwind-sales';
-    const sampleConnectionCode = 'rbt-sample-northwind-sqlite-4f2';
+    await page.goto(DATA_CANVAS_URL);
+    await setShowSamples(page, true);
+    await withFreshCanvas(page, 'D23 — Northwind Sales Cube Dashboard', async () => {
+      const dashboard = await buildDashboard(page, [
+        {
+          kind: 'addElement', element: 'text', key: 'header',
+          text: '## Northwind Sales Cube Dashboard\n\nTotal revenue · Revenue by category · Revenue by country · Employee leaderboard — all sourced from the pre-joined Sales cube (no custom SQL).',
+        },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-    // Enable the "show sample connections & cubes" preference so the shipped
-    // Northwind sample appears in the connection dropdown + its bound cubes
-    // appear in the SchemaBrowser.
-    await page.goto(AGORA_BASE_URL);
-    await page.waitForLoadState('networkidle');
-    await page.evaluate(async () => {
-      // Through the app's /api/dp proxy, as the app itself does: it carries the session + CSRF token.
-      const res = await fetch('/api/dp/system/preferences', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ settings: { showsamples: true } }),
-      });
-      if (!res.ok) throw new Error(`enable showsamples failed: ${res.status} ${await res.text()}`);
-    });
+        { kind: 'pickCube', key: 'revenue', cubeId: 'northwind-sales' },
+        { kind: 'cubeFields', cube: { dimensions: [], measures: ['Revenue'] } },
+        { kind: 'place', grid: { x: 0, y: 2, w: 12, h: 2 } },
 
-    try {
-      // Fresh canvas, then select the SHIPPED sample connection directly
-      // (bypasses createCanvas's UseCase-sqlite default).
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await page.locator('#selectConnection').waitFor({ state: 'visible', timeout: 10_000 });
-      await page.locator('#selectConnection').selectOption(sampleConnectionCode);
-      await page.locator('#schemaBrowserTablesList').waitFor({ state: 'visible', timeout: 15_000 });
+        { kind: 'pickCube', key: 'revenue by category', cubeId: 'northwind-sales' },
+        { kind: 'cubeFields', cube: { dimensions: ['CategoryName'], measures: ['Revenue'] } },
+        { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
 
-      await addUIElement(page, 'text', {
-        textContent: '## Northwind Sales Cube Dashboard\n\nTotal revenue · Revenue by category · Revenue by country · Employee leaderboard — all sourced from the pre-joined Sales cube (no custom SQL).',
-      });
+        { kind: 'pickCube', key: 'revenue by country', cubeId: 'northwind-sales' },
+        { kind: 'cubeFields', cube: { dimensions: ['ShipCountry'], measures: ['Revenue'] } },
+        { kind: 'visualizeAs', widget: 'chart' },
+        { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 5 } },
 
-      // KPI: total Revenue (no dimensions, one measure).
-      await addCubeToCanvas(page, cubeId);
-      await selectCubeFields(page, [], ['Revenue']);
-      await switchToWidget(page, 'value');
+        { kind: 'addElement', element: 'divider', key: 'line' },
+        { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 1 } },
 
-      // Chart: Revenue by CategoryName (8 Northwind categories).
-      await addCubeToCanvas(page, cubeId);
-      await selectCubeFields(page, ['CategoryName'], ['Revenue']);
-      await switchToWidget(page, 'chart');
-
-      // Chart: Revenue by ShipCountry.
-      await addCubeToCanvas(page, cubeId);
-      await selectCubeFields(page, ['ShipCountry'], ['Revenue']);
-      await switchToWidget(page, 'chart');
-
-      await addUIElement(page, 'divider');
-
-      // Tabulator: Employee leaderboard with 3 measures.
-      await addCubeToCanvas(page, cubeId);
-      await selectCubeFields(page, ['EmployeeName'], ['Revenue', 'OrderCount', 'UniqueCustomers']);
-      await switchToWidget(page, 'tabulator');
-
-      // Layout: text → KPI → 2 charts → divider → employee leaderboard.
-      // Insertion order: text, n, c, c, divider, t.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0,  w: 12, h: 2 }, // text      — dashboard header
-        { x: 0, y: 2,  w: 12, h: 2 }, // number    — total revenue
-        { x: 0, y: 4,  w: 6,  h: 5 }, // chart     — revenue by category
-        { x: 6, y: 4,  w: 6,  h: 5 }, // chart     — revenue by country
-        { x: 0, y: 9,  w: 12, h: 1 }, // divider
-        { x: 0, y: 10, w: 12, h: 5 }, // tabulator — employee leaderboard
+        { kind: 'pickCube', key: 'employees', cubeId: 'northwind-sales' },
+        { kind: 'cubeFields', cube: { dimensions: ['EmployeeName'], measures: ['Revenue', 'OrderCount', 'UniqueCustomers'] } },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'displayConfig', widget: 'tabulator', config: { title: 'Employee leaderboard' } },
+        { kind: 'place', grid: { x: 0, y: 10, w: 12, h: 5 } },
       ]);
 
-      const d23CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d23Url } = await publishDashboard(page);
-      const d23Ids = await getCanvasComponentIds(page, d23CanvasId);
-      const d23ReportCode = d23Url.split('/').pop()!;
+      await dashboard.open({ value: 1, chart: 2, tabulator: 1 });
+      const [{ Revenue: revenue }] = await dashboard.rowsOf('revenue');
+      expect(Number(revenue)).toBeGreaterThan(0);
 
-      await page.goto(d23Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d23Ids, { value: 1, chart: 2, tabulator: 1 });
+      const categories = await dashboard.rowsOf('revenue by category');
+      expect(categories, 'one bar for each of the 8 categories').toHaveLength(8);
+      expect(categories.map((row) => row.CategoryName)).toContain('Beverages');
+      const countries = await dashboard.rowsOf('revenue by country');
+      expect(countries, 'the orders ship to 10 countries').toHaveLength(10);
+      for (const row of [...categories, ...countries]) expect(Number(row.Revenue), String(row.CategoryName ?? row.ShipCountry)).toBeGreaterThan(0);
 
-      // KPI — total revenue must be positive (Northwind has ~$1.3M in sales)
-      const d23RevId = (d23Ids['value'] ?? [])[0];
-      const d23RevData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d23ReportCode, cid: d23RevId });
-      expect(Number(d23RevData.data[0].Revenue)).toBeGreaterThan(0);
-
-      // Category chart — exactly 8 Northwind categories, Beverages present, all > 0
-      const d23CatId = (d23Ids['chart'] ?? [])[0];
-      const d23CatData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d23ReportCode, cid: d23CatId });
-      expect(d23CatData.data.length).toBe(8);
-      for (const row of d23CatData.data) {
-        expect(Number(row.Revenue)).toBeGreaterThan(0);
+      const employees = await dashboard.rowsOf('employees');
+      expect(employees, 'the 3 employees who sold something').toHaveLength(3);
+      for (const row of employees) {
+        expect(row.EmployeeName).toBeTruthy();
+        for (const measure of ['Revenue', 'OrderCount', 'UniqueCustomers']) expect(Number(row[measure]), `${row.EmployeeName}: ${measure}`).toBeGreaterThan(0);
       }
-      const categories = d23CatData.data.map((r: { CategoryName: string }) => r.CategoryName);
-      expect(categories).toContain('Beverages');
-
-      // Country chart — 10 distinct ShipCountry values in the testground northwind.db,
-      // all with positive revenue.
-      const d23CountryId = (d23Ids['chart'] ?? [])[1];
-      const d23CountryData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d23ReportCode, cid: d23CountryId });
-      expect(d23CountryData.data.length).toBe(10);
-      for (const row of d23CountryData.data) {
-        expect(String(row.ShipCountry).length).toBeGreaterThan(0);
-        expect(Number(row.Revenue)).toBeGreaterThan(0);
-      }
-
-      // Employee leaderboard — testground northwind.db has 3 employees with sales
-      // orders; all 3 have positive values for all three cube measures.
-      const d23EmpId = (d23Ids['tabulator'] ?? [])[0];
-      const d23EmpData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d23ReportCode, cid: d23EmpId });
-      expect(d23EmpData.data.length).toBe(3);
-      for (const row of d23EmpData.data) {
-        expect(String(row.EmployeeName).length).toBeGreaterThan(0);
-        expect(Number(row.Revenue)).toBeGreaterThan(0);
-        expect(Number(row.OrderCount)).toBeGreaterThan(0);
-        expect(Number(row.UniqueCustomers)).toBeGreaterThan(0);
-      }
-    } finally {
-      // Delete the canvas only. The sample connection and the shipped
-      // `northwind-sales` cube are NOT test-provisioned — they ship with
-      // DataPallas and must remain untouched for subsequent runs.
-      await deleteCanvasViaUI(page, canvasName);
-    }
+    }, 'rbt-sample-northwind-sqlite-4f2');
   });
 
-
-  // ────────────────────────────────────────────────────────────────────────────
-  // D24 — a table in another schema  (Phase 2, TODO 10a: the schema reach)
+  // ── D24 — A table in another schema ────────────────────────────────────────
+  // D24 and D27 to D40 ask the `cube_demo` schema of a COPY of the shipped `northwind.duckdb`, on a connection of their own (`onSampleCopy`),
+  // so no shipped file is ever written to. The numbers are the truths of `agora-sql-cases.json` and `truths-agora.out`.
   //
-  // Everything else in this suite lives in the connection's default schema.
-  // This one proves the reach into another schema, end to end, on a temporary
-  // duckdb connection pointed at a COPY of the shipped `northwind.duckdb`
-  // (which carries both plain Northwind and the `cube_demo` schema), so no
-  // shipped file is ever written to:
-  //   • the schema browser lists `cube_demo.crm_deals` AND a bare `Orders`;
-  //   • the generated SQL quotes the reference per part —
-  //     `"cube_demo"."crm_deals"`, never `"cube_demo.crm_deals"`;
-  //   • a table in the default schema is still unqualified: `FROM "Orders"`;
-  //   • the numbers are `agora-sql-cases.json`'s own truths (case a3):
-  //     1,200 deals, Closed Won 402, Closed Lost 244.
-  //
-  // The canvas has no row-count label and the grid renders virtualised rows,
-  // so the row count is asserted as data — COUNT over the primary key, read
-  // from the published dashboard, the way every other number in this suite is.
-  // ────────────────────────────────────────────────────────────────────────────
+  // The reach into another schema: its table is in the list under its schema, the SQL quotes the two names one by one, and a table of the
+  // default schema still goes by its bare name.
   test('(explore-data) D24 — a table in another schema', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName      = 'D24 — a table in another schema';
-    const connectionName  = 'SchemaReach';
-    const connectionVendor = 'duckdb';
-    const connectionCode  = toConnectionCode(connectionName, connectionVendor);
-    const copyFolder      = `${process.env.PORTABLE_EXECUTABLE_DIR}/db/sample-northwind-duckdb-test`;
-
-    // Create the connection, then re-point it at a copy of the shipped sample:
-    // readUpdateAndAssertDatabaseConnection makes the copy under
-    // db/sample-northwind-duckdb-test/ and browses to it. It also renames the
-    // connection's label ("SchemaReach Updated"); the connection CODE, which is
-    // what the canvas dropdown selects by, is unchanged.
-    await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-    await ConnectionsTestHelper.readUpdateAndAssertDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-
-    try {
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await selectConnection(page, connectionName, connectionVendor);
-
-      // Both reaches are visible at once: the other schema's table under its
-      // schema, the default schema's table bare.
+    await onSampleCopy('D24 — a table in another schema', 'SchemaReach', async () => {
       await expect(page.locator('[id="btnTable-cube_demo.crm_deals"]')).toBeVisible({ timeout: 15_000 });
       await expect(page.locator('[id="btnTable-Orders"]')).toBeVisible({ timeout: 15_000 });
 
-      // ── the qualified table: its row count ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'value', async () => {
-        await addAggregation(page, 0, 'COUNT', 'deal_id');
-      });
+      const dashboard = await buildDashboard(page, [
+        { kind: 'pickTable', key: 'deals', table: 'cube_demo.crm_deals' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: 'deal_id' }] } },
+        { kind: 'look', at: 'finetune', sees: ['FROM "cube_demo"."crm_deals"'] },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-      // View SQL — quoted per part, not as one name
-      await clickDataTab(page);
-      await page.locator('#btnToggleVisualSql').click();
-      await page.locator('#preVisualSql').waitFor({ state: 'visible', timeout: 5_000 });
-      const d24DealsSql = await page.locator('#preVisualSql').innerText();
-      expect(d24DealsSql).toContain('"cube_demo"."crm_deals"');
-      expect(d24DealsSql).not.toContain('"cube_demo.crm_deals"');
-      await page.locator('#btnToggleVisualSql').click();
+        { kind: 'pickTable', key: 'deals by stage', table: 'cube_demo.crm_deals' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: 'deal_id' }], groupBy: ['stage'] } },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 0, y: 2, w: 6, h: 5 } },
 
-      // ── the qualified table: the grouped count (case a3's truth) ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'tabulator', async () => {
-        await addAggregation(page, 0, 'COUNT', 'deal_id');
-        await addGroupBy(page, 'stage');
-      });
-
-      // ── the default schema is untouched: still unqualified ──
-      await addVisualWidget(page, 'Orders', 'chart', async () => {
-        await addAggregation(page, 0, 'COUNT', 'OrderID');
-        await addGroupBy(page, 'ShipCountry');
-      });
-
-      await clickDataTab(page);
-      await page.locator('#btnToggleVisualSql').click();
-      await page.locator('#preVisualSql').waitFor({ state: 'visible', timeout: 5_000 });
-      const d24OrdersSql = await page.locator('#preVisualSql').innerText();
-      expect(d24OrdersSql).toContain('FROM "Orders"');
-      expect(d24OrdersSql).not.toContain('."Orders"');
-      await page.locator('#btnToggleVisualSql').click();
-
-      // Layout. Insertion order: number, tabulator, chart.
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 12, h: 2 }, // number    — deals in cube_demo.crm_deals
-        { x: 0, y: 2, w: 6,  h: 5 }, // tabulator — deals by stage
-        { x: 6, y: 2, w: 6,  h: 5 }, // chart     — orders by ship country
+        { kind: 'pickTable', key: 'orders by country', table: 'Orders' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: 'OrderID' }], groupBy: ['ShipCountry'] } },
+        { kind: 'look', at: 'finetune', sees: ['FROM "Orders"'] },
+        { kind: 'visualizeAs', widget: 'chart' },
+        { kind: 'place', grid: { x: 6, y: 2, w: 6, h: 5 } },
       ]);
 
-      const d24CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d24Url } = await publishDashboard(page);
-      const d24Ids = await getCanvasComponentIds(page, d24CanvasId);
-      const d24ReportCode = d24Url.split('/').pop()!;
+      await dashboard.open({ value: 1, tabulator: 1, chart: 1 });
+      const [{ deal_id_count: deals }] = await dashboard.rowsOf('deals');
+      expect(Number(deals)).toBe(1200);
 
-      await page.goto(d24Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d24Ids, { value: 1, tabulator: 1, chart: 1 });
-
-      // 1,200 rows in cube_demo.crm_deals
-      const d24CountId = (d24Ids['value'] ?? [])[0];
-      const d24CountData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d24ReportCode, cid: d24CountId });
-      expect(Number(d24CountData.data[0].deal_id_count)).toBe(1200);
-
-      // By stage — Closed Won 402, Closed Lost 244, six stages, 1,200 in total
-      const d24StageId = (d24Ids['tabulator'] ?? [])[0];
-      const d24StageData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d24ReportCode, cid: d24StageId });
-      const byStage = new Map<string, number>(
-        d24StageData.data.map((row: { stage: string; deal_id_count: number }) =>
-          [String(row.stage), Number(row.deal_id_count)] as [string, number]),
-      );
+      const stages = await dashboard.rowsOf('deals by stage');
+      const byStage = new Map(stages.map((row) => [String(row.stage), Number(row.deal_id_count)]));
       expect(byStage.get('Closed Won')).toBe(402);
       expect(byStage.get('Closed Lost')).toBe(244);
-      expect(d24StageData.data.length).toBe(6);
-      expect([...byStage.values()].reduce((a, b) => a + b, 0)).toBe(1200);
+      expect(stages).toHaveLength(6);
+      expect([...byStage.values()].reduce((sum, count) => sum + count, 0)).toBe(1200);
 
-      // The default schema's own table still answers as it always did
-      const d24CountryId = (d24Ids['chart'] ?? [])[0];
-      const d24CountryData = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d24ReportCode, cid: d24CountryId });
-      const germany = d24CountryData.data.find(
-        (row: { ShipCountry: string }) => row.ShipCountry === 'Germany');
-      expect(germany).toBeDefined();
-      expect(Number(germany.OrderID_count)).toBe(32);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-      // The connection and its copy of the sample are test-provisioned: both go.
-      await ConnectionsTestHelper.deleteAndAssertDatabaseConnection(
-        new FluentTester(electronPage!), `${connectionCode}\\.xml`, connectionVendor,
-      );
-      await new FluentTester(electronPage!).deleteFolder(copyFolder);
-    }
+      const countries = await dashboard.rowsOf('orders by country');
+      expect(Number(countries.find((row) => row.ShipCountry === 'Germany')?.OrderID_count)).toBe(32);
+    });
   });
 
-
-  // ────────────────────────────────────────────────────────────────────────────
-  // D25 — Northwind Sales Live Cube  (Phase 3, W1 + W2 + W3 + W5)
-  //
-  // D23 publishes a cube as a SQL GENERATOR — the canvas turns the selection
-  // into SQL and the dashboard carries that frozen SQL. This one publishes THE
-  // CUBE ITSELF: the author ticks Show In Dashboard, the exporter writes an
-  // <rb-cube-renderer> plus this widget's entry in {reportId}-cube-widgets.json
-  // with the author's own opening selection, and the viewer asks the live cube.
-  //
-  // Same fixture as D23: the SHIPPED sample connection
-  // `rbt-sample-northwind-sqlite-4f2` and the shipped `northwind-sales` cube,
-  // both reachable once the `showsamples` preference is on. Nothing here is
-  // test-provisioned but the canvas, which the finally block deletes.
-  //
-  // What it proves, in the order the two people do it:
-  //   • W1 + W3 — the author ticks CategoryName + Revenue and filters
-  //     ShipCountry to Germany on the canvas, ticks #chkCubeShowInDashboard,
-  //     and the tree moves onto the canvas widget (#cubeOnCanvasNote);
-  //   • W2 — the published dashboard opens on the author's own selection, the
-  //     Germany chip included, and every change is a new answer from the live
-  //     cube: removing the chip, a date range on OrderDate and ticking
-  //     ShipCountry each change what the result says (both halves — the filter
-  //     is really applied and really removed);
-  //   • W5 — the viewer's own view: the panel header says what the data is
-  //     filtered by, collapsing it survives F5 because it was saved to the
-  //     ACCOUNT (GET …/my-view answers with it, in a fresh page), and Reset
-  //     view puts the author's dashboard back and leaves nothing behind (204);
-  //   • the lock is still the lock: through the API, an unknown member is
-  //     refused, and a request naming another connection is answered on the
-  //     connection the widget file names, never the one that was asked for.
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D25 — Northwind Sales Live Cube ────────────────────────────────────────
+  // D23 publishes what a cube answered: SQL, made of the fields that were ticked. This one publishes THE CUBE ITSELF ("Show in dashboard"): who
+  // looks at the dashboard finds the tree of fields on it, set as the author left it, and every tick asks the cube again. On the connection and
+  // the cube that ship with DataPallas, as D23. It goes on as the two people do:
+  //   • the author ticks Category and Revenue, leaves only Germany, and shows the cube in the dashboard: the tree moves onto the canvas;
+  //   • the viewer finds that question, takes Germany out, asks for half a year, adds the country: another answer each time;
+  //   • the viewer's own view is kept for their account: the line over the cube says what it is filtered by, folded it stays folded after F5,
+  //     and "Reset view" gives the author's question back and leaves nothing behind;
+  //   • what is locked stays locked: a field the cube does not have is refused, and so is a question that names another connection.
   test('D25 — Northwind Sales Live Cube', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D25 — Northwind Sales Live Cube';
-    const cubeId = 'northwind-sales';
-    const sampleConnectionCode = 'rbt-sample-northwind-sqlite-4f2';
-
-    // Same preference as D23: the shipped sample connection and its bound cubes
-    // are hidden from the canvas until it is on.
-    await page.goto(AGORA_BASE_URL);
-    await page.waitForLoadState('networkidle');
-    await page.evaluate(async () => {
-      // Through the app's /api/dp proxy, as the app itself does: it carries the session + CSRF token.
-      const res = await fetch('/api/dp/system/preferences', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ settings: { showsamples: true } }),
-      });
-      if (!res.ok) throw new Error(`enable showsamples failed: ${res.status} ${await res.text()}`);
-    });
-
-    try {
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await page.locator('#selectConnection').waitFor({ state: 'visible', timeout: 10_000 });
-      await page.locator('#selectConnection').selectOption(sampleConnectionCode);
-      await page.locator('#schemaBrowserTablesList').waitFor({ state: 'visible', timeout: 15_000 });
-
-      await addCubeToCanvas(page, cubeId);
-      await switchToWidget(page, 'tabulator');
-
-      // ── W1 on the canvas: the author's own ticks, and one filter ─────────
-      // CategoryName comes from the joined Categories table, so its folder is
-      // opened first; Revenue is a measure of the cube itself.
-      await openCubeFolders(page, ['chk-dim-CategoryName']);
-      await page.locator('#chk-dim-CategoryName').check();
-      await page.locator('#chk-meas-Revenue').check();
-
-      await page.locator('#btnFilter-ShipCountry').click();
-      await page.locator('#cubeFilterPopover').waitFor({ state: 'visible', timeout: 10_000 });
-      await page.locator('#cubeFilterParams').waitFor({ state: 'visible', timeout: 10_000 });
-      await page.locator('#ShipCountry').click();
-      await page.locator('#ShipCountry_cb_Germany').waitFor({ state: 'visible', timeout: 15_000 });
-      await page.locator('#ShipCountry_cb_Germany').click();
-      await page.locator('#ShipCountry_btnOk').click();
-      await page.locator('#btnFilterApply').click();
+    await page.goto(DATA_CANVAS_URL);
+    await setShowSamples(page, true);
+    await withFreshCanvas(page, 'D25 — Northwind Sales Live Cube', async () => {
+      await runSteps(page, [
+        { kind: 'pickCube', key: 'sales', cubeId: 'northwind-sales' },
+        {
+          kind: 'cubeFields',
+          cube: { dimensions: ['CategoryName'], measures: ['Revenue'], filters: [{ member: 'ShipCountry', operator: 'in', values: ['Germany'] }] },
+        },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+      ], 'D25');
       await expect(page.locator('#chipFilter-ShipCountry')).toContainText('Ship Country: Germany');
+      await showTheCubeItself(page);
 
-      // ── W3: Show In Dashboard — the cube itself is published ─────────────
-      await page.locator('#chkCubeShowInDashboard').check();
-      await expect(page.locator('#cubeOnCanvasNote')).toBeVisible({ timeout: 10_000 });
-      await page.waitForTimeout(1_500);
-
-      const d25CanvasId = page.url().split('/').pop()!;
-      const { reportId: d25ReportId, dashboardUrl: d25Url } = await publishDashboard(page);
-      const d25Ids = await getCanvasComponentIds(page, d25CanvasId);
-      const d25ComponentId = (d25Ids['tabulator'] ?? [])[0];
-      expect(d25ComponentId).toBeTruthy();
-
-      // ── W2: the dashboard opens on the author's own selection ────────────
-      await page.goto(d25Url);
+      const dashboard = await publishedFrom(page, ['sales']);
+      const cube = dashboard.componentIds.sales;
+      await page.goto(dashboard.url);
       await page.waitForLoadState('networkidle');
       await expect(page.locator('#publishedDashboard')).toBeVisible({ timeout: 15_000 });
-      await expect(page.locator(`[id="widgetCube-${d25ComponentId}"]`)).toBeVisible({ timeout: 20_000 });
-      // The field tree is the live cube's own /meta, ticked as the author left it.
+      await expect(page.locator(`[id="widgetCube-${cube}"]`)).toBeVisible({ timeout: 20_000 });
+
+      // The tree of fields is the cube's own, ticked as the author left it.
       await expect(page.locator('#chk-meas-Revenue')).toBeChecked({ timeout: 30_000 });
       await expect(page.locator('#chk-dim-CategoryName')).toBeChecked();
       await expect(page.locator('#chipFilter-ShipCountry')).toContainText('Ship Country: Germany');
+      const result = page.locator('#cubeRuntimeResult');
+      await expect(result).toContainText('Beverages', { timeout: 30_000 });
+      const germany = await result.textContent();
 
-      const d25Result = page.locator('#cubeRuntimeResult');
-      await expect(d25Result).toContainText('Beverages', { timeout: 30_000 });
-      const d25Germany = await d25Result.textContent();
-
-      // Removing the filter is a new question to the live cube, not a redraw.
+      // Without the filter it is another question, and another answer.
       await page.locator('#btnChipRemove-ShipCountry').click();
-      await expect.poll(() => d25Result.textContent(), { timeout: 30_000 }).not.toBe(d25Germany);
-      const d25Everywhere = await d25Result.textContent();
+      await expect.poll(() => result.textContent(), { timeout: 30_000 }).not.toBe(germany);
+      const everywhere = await result.textContent();
 
-      // A date range on OrderDate: the same rows, cut by when they happened.
+      // The orders of the sample run from December 2022 to June 2024: the first half of 2023 is some of them.
       await page.locator('#btnFilter-OrderDate').click();
       await page.locator('#cubeFilterPopover').waitFor({ state: 'visible', timeout: 10_000 });
-      // The shipped sample's orders run from December 2022 to June 2024: the half year is one of them.
       await page.locator('#OrderDate__from').fill('2023-01-01');
       await page.locator('#OrderDate__to').fill('2023-06-30');
       await page.locator('#btnFilterApply').click();
       await expect(page.locator('#chipFilter-OrderDate')).toBeVisible({ timeout: 10_000 });
-      await expect.poll(() => d25Result.textContent(), { timeout: 30_000 }).not.toBe(d25Everywhere);
-      const d25FirstHalf = await d25Result.textContent();
+      await expect.poll(() => result.textContent(), { timeout: 30_000 }).not.toBe(everywhere);
+      const firstHalf = await result.textContent();
 
-      // And one more field in the tree is one more column in the answer.
+      // One more field in the tree is one more column in the answer.
       await page.locator('#chk-dim-ShipCountry').check();
-      await expect.poll(() => d25Result.textContent(), { timeout: 30_000 }).not.toBe(d25FirstHalf);
-      await expect(d25Result).toContainText('Germany', { timeout: 30_000 });
+      await expect.poll(() => result.textContent(), { timeout: 30_000 }).not.toBe(firstHalf);
+      await expect(result).toContainText('Germany', { timeout: 30_000 });
 
-      // ── W5: back to the author's question, plus this viewer's own filter ──
+      // Back to the author's question, with Germany picked by the viewer.
       await page.locator('#chk-dim-ShipCountry').uncheck();
       await page.locator('#btnFilter-OrderDate').click();
       await page.locator('#cubeFilterPopover').waitFor({ state: 'visible', timeout: 10_000 });
       await page.locator('#btnFilterClear').click();
       await expect(page.locator('#chipFilter-OrderDate')).toHaveCount(0, { timeout: 10_000 });
-
       await page.locator('#btnFilter-ShipCountry').click();
       await page.locator('#cubeFilterPopover').waitFor({ state: 'visible', timeout: 10_000 });
-      await page.locator('#cubeFilterParams').waitFor({ state: 'visible', timeout: 10_000 });
       await page.locator('#ShipCountry').click();
-      await page.locator('#ShipCountry_cb_Germany').waitFor({ state: 'visible', timeout: 15_000 });
-      await page.locator('#ShipCountry_cb_Germany').click();
+      await page.locator('#ShipCountry_cb_Germany').click({ timeout: 15_000 });
       await page.locator('#ShipCountry_btnOk').click();
       await page.locator('#btnFilterApply').click();
       await expect(page.locator('#chipFilter-ShipCountry')).toContainText('Ship Country: Germany');
 
-      // The header says which cube this is and what the data is filtered by, in the viewer's
-      // own words. The cube's title is its own, out of its definition (D5).
-      await expect(page.locator('#cubePanelHeader'))
-        .toHaveText('▾ Northwind Sales Analysis · Ship Country: Germany', { timeout: 30_000 });
-
-      // One click folds the cube away and leaves the data where it was.
-      await page.locator('#cubePanelHeader').click();
+      // The line over the cube says which one it is and what it is filtered by. A click on it folds the fields away and leaves the answer.
+      const header = page.locator('#cubePanelHeader');
+      await expect(header).toHaveText('▾ Northwind Sales Analysis · Ship Country: Germany', { timeout: 30_000 });
+      await header.click();
       await expect(page.locator('#cubePanelBody')).toHaveCount(0, { timeout: 10_000 });
-      await expect(d25Result).toBeVisible();
-      await expect(page.locator('#cubePanelHeader')).toHaveAttribute('aria-expanded', 'false');
+      await expect(result).toBeVisible();
+      await expect(header).toHaveAttribute('aria-expanded', 'false');
 
-      // The save is debounced a second, and it is the account that is written to.
-      await page.waitForTimeout(3_000);
-      const d25Saved = await page.evaluate(async ({ rid, cid }) => {
-        const r = await fetch(`/api/reports/${rid}/cube/${cid}/my-view`);
-        return { status: r.status, body: r.status === 200 ? await r.json() : null };
-      }, { rid: d25ReportId, cid: d25ComponentId });
-      expect(d25Saved.status).toBe(200);
-      expect(d25Saved.body.collapsed).toBe(true);
-      expect(d25Saved.body.selection.filters[0].member).toBe('ShipCountry');
-      expect(d25Saved.body.selection.filters[0].values).toEqual(['Germany']);
+      // It is kept for the account a second after the last change.
+      const myView = () => page.evaluate(async ([report, component]) => {
+        const answer = await fetch(`/api/reports/${report}/cube/${component}/my-view`);
+        return { status: answer.status, body: answer.status === 200 ? await answer.json() : null };
+      }, [dashboard.reportId, cube]);
+      await expect.poll(async () => (await myView()).body?.collapsed, { timeout: 15_000 }).toBe(true);
+      const { selection } = (await myView()).body;
+      expect(selection.filters[0].member).toBe('ShipCountry');
+      expect(selection.filters[0].values).toEqual(['Germany']);
 
-      // F5: the dashboard opens as this viewer left it, from that saved view.
+      // F5: it opens as this viewer left it.
       await page.reload();
       await page.waitForLoadState('networkidle');
-      await expect(page.locator('#cubePanelHeader'))
-        .toHaveText('▸ Northwind Sales Analysis · Ship Country: Germany', { timeout: 30_000 });
+      await expect(header).toHaveText('▸ Northwind Sales Analysis · Ship Country: Germany', { timeout: 30_000 });
       await expect(page.locator('#cubePanelBody')).toHaveCount(0);
-      await expect(d25Result).toContainText('Beverages', { timeout: 30_000 });
-
-      // The header is the only control, and it works both ways.
-      await page.locator('#cubePanelHeader').click();
+      await expect(result).toContainText('Beverages', { timeout: 30_000 });
+      await header.click();
       await expect(page.locator('#cubePanelBody')).toBeVisible({ timeout: 10_000 });
 
-      // A view that is no longer the author's says so, and can be given back.
+      // A view that is no longer the author's can be given back, once the viewer has said yes.
       await page.locator('#btnChipRemove-ShipCountry').click();
-      // With nothing filtering it, the line says which cube it is and what the panel is for.
-      await expect(page.locator('#cubePanelHeader'))
-        .toHaveText('▾ Northwind Sales Analysis · pick what to see', { timeout: 30_000 });
+      await expect(header).toHaveText('▾ Northwind Sales Analysis · pick what to see', { timeout: 30_000 });
       await page.locator('#lnkCubeResetView').click();
-      // Reset view asks first; only Yes gives the view back.
       await page.locator('#btnResetYes').click();
-      await expect(page.locator('#chipFilter-ShipCountry')).toContainText('Ship Country: Germany',
-        { timeout: 30_000 });
-      await expect(page.locator('#cubePanelHeader'))
-        .toHaveText('▾ Northwind Sales Analysis · Ship Country: Germany');
-      // Nothing is left in the store: the next default the author publishes is
-      // the one this viewer will open.
+      await expect(page.locator('#chipFilter-ShipCountry')).toContainText('Ship Country: Germany', { timeout: 30_000 });
+      await expect(header).toHaveText('▾ Northwind Sales Analysis · Ship Country: Germany');
+      // Nothing is left behind: what the author publishes next is what this viewer will find. The page saves up to a second later.
       await page.waitForTimeout(3_000);
-      const d25Reset = await page.evaluate(async ({ rid, cid }) => {
-        const r = await fetch(`/api/reports/${rid}/cube/${cid}/my-view`);
-        return r.status;
-      }, { rid: d25ReportId, cid: d25ComponentId });
-      expect(d25Reset).toBe(204);
+      expect((await myView()).status).toBe(204);
 
-      // ── The lock, through the API ────────────────────────────────────────
-      // A member this cube does not offer is refused, and the refusal says so
-      // rather than answering something near it.
-      const d25Unknown = await page.evaluate(async ({ rid, cid }) => {
-        // Echo the CSRF token as the app does: the Server rejects a session POST without it.
-        const xsrf = /(?:^|;\s*)XSRF-TOKEN=([^;]+)/.exec(document.cookie)?.[1];
-        const r = await fetch(`/api/reports/${rid}/cube/${cid}/query`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...(xsrf ? { 'X-XSRF-TOKEN': decodeURIComponent(xsrf) } : {}) },
-          body: JSON.stringify({ dimensions: ['NoSuchField'], measures: ['Revenue'] }),
-        });
-        return { status: r.status, body: await r.text() };
-      }, { rid: d25ReportId, cid: d25ComponentId });
-      expect(d25Unknown.status).toBe(400);
-      expect(d25Unknown.body).toContain('NoSuchField');
-
-      // The connection is the widget file's, and a viewer cannot point the question at another
-      // one: the request is refused, by name, rather than answered from what it brought. The same
-      // selection without it is answered from the connection the file names.
-      const d25Smuggled = await page.evaluate(async ({ rid, cid }) => {
-        // Echo the CSRF token as the app does: the Server rejects a session POST without it.
-        const xsrf = /(?:^|;\s*)XSRF-TOKEN=([^;]+)/.exec(document.cookie)?.[1];
-        const r = await fetch(`/api/reports/${rid}/cube/${cid}/query`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...(xsrf ? { 'X-XSRF-TOKEN': decodeURIComponent(xsrf) } : {}) },
-          body: JSON.stringify({
-            dimensions: ['CategoryName'],
-            measures: ['Revenue'],
-            connectionId: 'some-other-connection',
-          }),
-        });
-        return { status: r.status, body: await r.text() };
-      }, { rid: d25ReportId, cid: d25ComponentId });
-      expect(d25Smuggled.status).toBe(400);
-      expect(d25Smuggled.body).toContain('connectionId');
-
-      const d25Honest = await page.evaluate(async ({ rid, cid }) => {
-        const xsrf = /(?:^|;\s*)XSRF-TOKEN=([^;]+)/.exec(document.cookie)?.[1];
-        const r = await fetch(`/api/reports/${rid}/cube/${cid}/query`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...(xsrf ? { 'X-XSRF-TOKEN': decodeURIComponent(xsrf) } : {}) },
-          body: JSON.stringify({ dimensions: ['CategoryName'], measures: ['Revenue'] }),
-        });
-        return { status: r.status, body: await r.json().catch(() => null) };
-      }, { rid: d25ReportId, cid: d25ComponentId });
-      // The eight Northwind categories, out of the connection the file names.
-      expect(d25Honest.status).toBe(200);
-      expect(d25Honest.body.data.length).toBe(8);
-    } finally {
-      // The canvas only: the sample connection and the shipped `northwind-sales`
-      // cube are not test-provisioned and must survive the run (as in D23).
-      await deleteCanvasViaUI(page, canvasName);
-    }
+      // What is locked: a field the cube does not have is refused by its name, and so is a question that names another connection.
+      const unknown = await askLiveCube(page, dashboard.reportId, cube, 'query', { dimensions: ['NoSuchField'], measures: ['Revenue'] });
+      expect(unknown.status).toBe(400);
+      expect(unknown.text).toContain('NoSuchField');
+      const categories = { dimensions: ['CategoryName'], measures: ['Revenue'] };
+      const smuggled = await askLiveCube(page, dashboard.reportId, cube, 'query', { ...categories, connectionId: 'some-other-connection' });
+      expect(smuggled.status).toBe(400);
+      expect(smuggled.text).toContain('connectionId');
+      const honest = await askLiveCube(page, dashboard.reportId, cube, 'query', categories);
+      expect(honest.status).toBe(200);
+      expect(honest.json().data).toHaveLength(8);
+    }, 'rbt-sample-northwind-sqlite-4f2');
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D26 — Northwind Sales Live Cube analysis  (Phase 3, W3 + W4)
-  //
-  // D23 publishes a cube as a SQL GENERATOR: the selection is turned into SQL on
-  // the canvas and the dashboard carries that frozen SQL. This one publishes THE
-  // CUBE ITSELF — the author ticks Show In Dashboard, the exporter writes an
-  // <rb-cube-renderer> plus this widget's entry in {reportId}-cube-widgets.json,
-  // and a viewer picks the fields in the dashboard, against the live cube.
-  //
-  // Same fixture as D23: the SHIPPED sample connection
-  // `rbt-sample-northwind-sqlite-4f2` and the shipped `northwind-sales` cube,
-  // both reachable once the `showsamples` preference is on. Nothing here is
-  // test-provisioned but the canvas, which the finally block deletes.
-  //
-  // What it proves, in the order a viewer does it:
-  //   • the cube is published live — the dashboard holds an <rb-cube-renderer>
-  //     with the whole field tree, and nothing is ticked in it, because the
-  //     author ticked nothing on the canvas;
-  //   • W4.2 — ticking only `Revenue` gives one number, written in the currency
-  //     the cube declares (`format 'currency'`, and no `currency` of its own, so
-  //     the default USD): the answer says `$` without anyone formatting it here;
-  //   • W4.6 — that number is clickable, the rows behind it come up in
-  //     #cubeDrillModal, and #btnDrillClose puts them away;
-  //   • W4.1 / W4.3 / W4.4 — ticking `OrderDate` asks for its month
-  //     (#gran-OrderDate), and with `RevenueRunning` beside `Revenue` the table
-  //     carries a month label and the server's own `Total` row;
-  //   • the same component answered through the API: `totals`, a `RevenueShare`
-  //     that sums to 1 over the groups (W4.5), and a `/drill` that returns rows.
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D26 — Northwind Sales Live Cube analysis ───────────────────────────────
+  // The cube itself again, but the author ticks nothing: the dashboard opens on the bare tree, and the viewer asks.
+  //   • Revenue alone is one number, in the currency the cube says, and a click on it shows the rows behind it;
+  //   • with the order date it is asked by month, and a running total beside it brings the server's own Total row;
+  //   • through the API: totals, shares that add up to 1, and the rows behind one category.
   test('D26 — Northwind Sales Live Cube analysis', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName = 'D26 — Northwind Sales Live Cube analysis';
-    const cubeId = 'northwind-sales';
-    const sampleConnectionCode = 'rbt-sample-northwind-sqlite-4f2';
+    await page.goto(DATA_CANVAS_URL);
+    await setShowSamples(page, true);
+    await withFreshCanvas(page, 'D26 — Northwind Sales Live Cube analysis', async () => {
+      // A table, because the type of the widget says how the answer under the tree is drawn.
+      await runSteps(page, [{ kind: 'pickCube', key: 'sales', cubeId: 'northwind-sales' }, { kind: 'visualizeAs', widget: 'tabulator' }], 'D26');
+      await showTheCubeItself(page);
 
-    // Same preference as D23: the shipped sample connection and its bound cubes
-    // are hidden from the canvas until it is on.
-    await page.goto(AGORA_BASE_URL);
-    await page.waitForLoadState('networkidle');
-    await page.evaluate(async () => {
-      // Through the app's /api/dp proxy, as the app itself does: it carries the session + CSRF token.
-      const res = await fetch('/api/dp/system/preferences', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ settings: { showsamples: true } }),
-      });
-      if (!res.ok) throw new Error(`enable showsamples failed: ${res.status} ${await res.text()}`);
-    });
-
-    try {
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await page.locator('#selectConnection').waitFor({ state: 'visible', timeout: 10_000 });
-      await page.locator('#selectConnection').selectOption(sampleConnectionCode);
-      await page.locator('#schemaBrowserTablesList').waitFor({ state: 'visible', timeout: 15_000 });
-
-      // The cube widget, left as a table: the widget type is what says how the
-      // result under the field tree is drawn, and `tabulator` means the rows.
-      await addCubeToCanvas(page, cubeId);
-      await switchToWidget(page, 'tabulator');
-
-      // Show In Dashboard — the whole difference between the two modes. Nothing
-      // is ticked on the canvas, so the dashboard opens on the bare tree.
-      await page.locator('#chkCubeShowInDashboard').check();
-      // The tree moves to the canvas: the right panel says so instead of showing a second one.
-      await expect(page.locator('#cubeOnCanvasNote')).toBeVisible({ timeout: 10_000 });
-      await page.waitForTimeout(1_500);
-
-      const d26CanvasId = page.url().split('/').pop()!;
-      const { reportId: d26ReportId, dashboardUrl: d26Url } = await publishDashboard(page);
-      const d26Ids = await getCanvasComponentIds(page, d26CanvasId);
-      const d26ComponentId = (d26Ids['tabulator'] ?? [])[0];
-      expect(d26ComponentId).toBeTruthy();
-
-      // ── The dashboard: the cube itself, not a frozen answer ──────────────
-      await page.goto(d26Url);
+      const dashboard = await publishedFrom(page, ['sales']);
+      const cube = dashboard.componentIds.sales;
+      await page.goto(dashboard.url);
       await page.waitForLoadState('networkidle');
       await expect(page.locator('#publishedDashboard')).toBeVisible({ timeout: 15_000 });
-      await expect(page.locator(`[id="widgetCube-${d26ComponentId}"]`)).toBeVisible({ timeout: 20_000 });
-      // The field tree is the live cube's own /meta, so its arrival is the proof
-      // that the dashboard reads the cube rather than a published copy of it.
+      await expect(page.locator(`[id="widgetCube-${cube}"]`)).toBeVisible({ timeout: 20_000 });
       await expect(page.locator('#chk-meas-Revenue')).toBeVisible({ timeout: 30_000 });
       await expect(page.locator('#chk-meas-Revenue')).not.toBeChecked();
       await expect(page.locator('#chk-dim-OrderDate')).not.toBeChecked();
 
-      // ── W4.2: one measure, one number, in the cube's own currency ────────
+      // One measure is one number, and the rows behind it are a click away.
       await page.locator('#chk-meas-Revenue').check();
-      await expect(page.locator('#cubeRuntimeValue')).toBeVisible({ timeout: 30_000 });
       await expect(page.locator('#cubeRuntimeValue')).toContainText('$', { timeout: 30_000 });
-
-      // ── W4.6: the rows behind that number ────────────────────────────────
       await page.locator('#cubeRuntimeValue').click();
       await expect(page.locator('#cubeDrillModal')).toBeVisible({ timeout: 30_000 });
-      // `Revenue` drills into OrderID, OrderDate, CustomerCompanyName,
-      // EmployeeName and OrderValue, so the modal names the measure it opened on
-      // and holds the order lines behind it.
       await expect(page.locator('#cubeDrillTitle')).toContainText('Revenue');
       await expect(page.locator('#cubeDrillError')).toHaveCount(0);
       await page.locator('#btnDrillClose').click();
       await expect(page.locator('#cubeDrillModal')).toHaveCount(0, { timeout: 10_000 });
 
-      // ── W4.1 / W4.3 / W4.4: a month, a running total, and the Total row ──
+      // A date is asked by its month, and a running total stands beside the revenue. The Total row is a question of its own, not a sum of the page.
       await page.locator('#chk-dim-OrderDate').check();
-      // Ticking a time dimension asks for its month.
       await expect(page.locator('#gran-OrderDate')).toHaveValue('month');
       await page.locator('#chk-meas-RevenueRunning').check();
-      const d26Result = page.locator('#cubeRuntimeResult');
-      // A month label the cube's own grain wrote, like `Jul 1996`.
-      await expect(d26Result).toContainText(
-        /(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}/, { timeout: 30_000 });
-      // The bottom row is the server's second query, not a sum of the page.
-      await expect(d26Result).toContainText('Total', { timeout: 30_000 });
-      await expect(d26Result).toContainText('$');
+      const result = page.locator('#cubeRuntimeResult');
+      await expect(result).toContainText(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}/, { timeout: 30_000 });
+      await expect(result).toContainText('Total', { timeout: 30_000 });
+      await expect(result).toContainText('$');
 
-      // ── The same component, asked through the API ────────────────────────
-      // W4.5: a share of the total is 1 by definition, and the groups add up to it.
-      const d26Query = await page.evaluate(async ({ rid, cid }) => {
-        // Echo the CSRF token as the app does: the Server rejects a session POST without it.
-        const xsrf = /(?:^|;\s*)XSRF-TOKEN=([^;]+)/.exec(document.cookie)?.[1];
-        const r = await fetch(`/api/reports/${rid}/cube/${cid}/query`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...(xsrf ? { 'X-XSRF-TOKEN': decodeURIComponent(xsrf) } : {}) },
-          body: JSON.stringify({
-            dimensions: ['CategoryName'],
-            measures: ['Revenue', 'RevenueShare'],
-            totals: true,
-          }),
-        });
-        if (!r.ok) throw new Error(`live cube query failed: ${r.status} ${await r.text()}`);
-        return r.json();
-      }, { rid: d26ReportId, cid: d26ComponentId });
+      // The same cube through the API: the shares of the 8 categories add up to the whole.
+      const shares = await askLiveCube(page, dashboard.reportId, cube, 'query', { dimensions: ['CategoryName'], measures: ['Revenue', 'RevenueShare'], totals: true });
+      expect(shares.status, shares.text).toBe(200);
+      const { data, totals } = shares.json();
+      expect(data).toHaveLength(8);
+      expect(Number(totals.Revenue)).toBeGreaterThan(0);
+      expect(Number(totals.RevenueShare)).toBe(1);
+      expect(data.reduce((sum: number, row: Row) => sum + Number(row.RevenueShare), 0)).toBeCloseTo(1, 3);
 
-      // The eight Northwind categories, as D23 reads them out of the same database.
-      expect(d26Query.data.length).toBe(8);
-      expect(Number(d26Query.totals.Revenue)).toBeGreaterThan(0);
-      expect(Number(d26Query.totals.RevenueShare)).toBe(1);
-      const d26Share = d26Query.data.reduce(
-        (sum: number, row: { RevenueShare: number }) => sum + Number(row.RevenueShare), 0);
-      expect(d26Share).toBeCloseTo(1, 3);
-
-      // W4.6 again, without the UI: the rows behind one category's revenue.
-      const d26Drill = await page.evaluate(async ({ rid, cid }) => {
-        // Echo the CSRF token as the app does: the Server rejects a session POST without it.
-        const xsrf = /(?:^|;\s*)XSRF-TOKEN=([^;]+)/.exec(document.cookie)?.[1];
-        const r = await fetch(`/api/reports/${rid}/cube/${cid}/drill`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...(xsrf ? { 'X-XSRF-TOKEN': decodeURIComponent(xsrf) } : {}) },
-          body: JSON.stringify({
-            measure: 'Revenue',
-            cell: { CategoryName: 'Beverages' },
-          }),
-        });
-        if (!r.ok) throw new Error(`live cube drill failed: ${r.status} ${await r.text()}`);
-        return r.json();
-      }, { rid: d26ReportId, cid: d26ComponentId });
-
-      expect(d26Drill.data.length).toBeGreaterThan(0);
-      // Its columns are the measure's own drillDown fields.
-      expect(Number(d26Drill.data[0].OrderID)).toBeGreaterThan(0);
-      expect(Number(d26Drill.data[0].OrderValue)).toBeGreaterThan(0);
-    } finally {
-      // The canvas only: the sample connection and the shipped `northwind-sales`
-      // cube are not test-provisioned and must survive the run (as in D23).
-      await deleteCanvasViaUI(page, canvasName);
-    }
+      // And the rows behind one of them, in the columns the measure names for it.
+      const behind = await askLiveCube(page, dashboard.reportId, cube, 'drill', { measure: 'Revenue', cell: { CategoryName: 'Beverages' } });
+      expect(behind.status, behind.text).toBe(200);
+      const rows: Row[] = behind.json().data;
+      expect(rows.length).toBeGreaterThan(0);
+      expect(Number(rows[0].OrderID)).toBeGreaterThan(0);
+      expect(Number(rows[0].OrderValue)).toBeGreaterThan(0);
+    }, 'rbt-sample-northwind-sqlite-4f2');
   });
 
-  // ────────────────────────────────────────────────────────────────────────────
-  // D27 — starts with ignores case and treats % as a character
-  //       (Phase 2a, TODO T2: the three LIKE filters are one predicate)
-  //
-  // `starts with` used to write `c LIKE 'v%'` on its own: whether it ignored
-  // case was the column collation's business, and a `%` the user typed was a
-  // wildcard. It now goes through the same vendor-layer predicate as
-  // `contains` - the value's wildcards escaped, both sides folded to lower
-  // case - so on a DuckDB connection, where the collation is case sensitive:
-  //   • `stage` starts with `closed` finds the 646 Closed Won + Closed Lost
-  //     deals (before this, 0);
-  //   • `stage` starts with `%` finds none, because the `%` is a character the
-  //     data does not hold (before this, all 1,200 - `%` matched everything).
-  // The numbers are `agora-sql-cases.json`'s own truths (cases a18 and a21).
-  //
-  // Same shape as D24: a temporary duckdb connection pointed at a COPY of the
-  // shipped `northwind.duckdb`, which carries the `cube_demo` schema, so no
-  // shipped file is ever written to.
-  // ────────────────────────────────────────────────────────────────────────────
+  // ── D27 — "Starts with" ignores case, and a % is a character ───────────────
+  // The column of a DuckDB table minds the case, so "closed" finds Closed Won and Closed Lost only because both sides are folded; and no stage
+  // starts with a "%", which as a wildcard would find all 1,200.
   test('(explore-data) D27 — starts with ignores case and treats % as a character', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName       = 'D27 — starts with ignores case and treats % as a character';
-    const connectionName   = 'LikeFilters';
-    const connectionVendor = 'duckdb';
-    const connectionCode   = toConnectionCode(connectionName, connectionVendor);
-    const copyFolder       = `${process.env.PORTABLE_EXECUTABLE_DIR}/db/sample-northwind-duckdb-test`;
+    await onSampleCopy('D27 — starts with ignores case and treats % as a character', 'LikeFilters', async () => {
+      const dashboard = await buildDashboard(page, [
+        { kind: 'pickTable', key: 'closed deals', table: 'cube_demo.crm_deals' },
+        {
+          kind: 'visualQuery',
+          query: { filters: [{ column: 'stage', operator: 'starts_with', value: 'closed' }], summarize: [{ aggregation: 'COUNT', field: 'deal_id' }] },
+        },
+        { kind: 'look', at: 'finetune', sees: ['LOWER("stage") LIKE LOWER(', "ESCAPE '!'"] },
+        { kind: 'place', grid: { x: 0, y: 0, w: 6, h: 2 } },
 
-    await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-    await ConnectionsTestHelper.readUpdateAndAssertDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-
-    try {
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await selectConnection(page, connectionName, connectionVendor);
-
-      await expect(page.locator('[id="btnTable-cube_demo.crm_deals"]')).toBeVisible({ timeout: 15_000 });
-
-      // ── starts with `closed`, in lower case, against `Closed Won` / `Closed Lost` ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'value', async () => {
-        await addAggregation(page, 0, 'COUNT', 'deal_id');
-        await addVisualFilter(page, 0, 'stage', 'starts_with', 'closed');
-      });
-
-      // The SQL folds both sides and escapes the value's wildcards, exactly as
-      // `contains` does; the bare `LIKE 'closed%'` form must not come back.
-      await clickDataTab(page);
-      await page.locator('#btnToggleVisualSql').click();
-      await page.locator('#preVisualSql').waitFor({ state: 'visible', timeout: 5_000 });
-      const d27StartsSql = await page.locator('#preVisualSql').innerText();
-      expect(d27StartsSql).toContain('LOWER("stage") LIKE LOWER(');
-      expect(d27StartsSql).toContain("ESCAPE '!'");
-      expect(d27StartsSql).not.toContain('"stage" LIKE \'closed%\'');
-      await page.locator('#btnToggleVisualSql').click();
-
-      // ── starts with `%`: a character, not a wildcard ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'value', async () => {
-        await addAggregation(page, 0, 'COUNT', 'deal_id');
-        await addVisualFilter(page, 0, 'stage', 'starts_with', '%');
-      });
-
-      await clickDataTab(page);
-      await page.locator('#btnToggleVisualSql').click();
-      await page.locator('#preVisualSql').waitFor({ state: 'visible', timeout: 5_000 });
-      const d27PercentSql = await page.locator('#preVisualSql').innerText();
-      // The typed `%` is escaped, so the pattern is "a literal % then anything".
-      expect(d27PercentSql).toContain("LOWER('!%%')");
-      await page.locator('#btnToggleVisualSql').click();
-
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 6, h: 2 }, // number — deals whose stage starts with `closed`
-        { x: 6, y: 0, w: 6, h: 2 }, // number — deals whose stage starts with `%`
+        { kind: 'pickTable', key: 'deals at %', table: 'cube_demo.crm_deals' },
+        {
+          kind: 'visualQuery',
+          query: { filters: [{ column: 'stage', operator: 'starts_with', value: '%' }], summarize: [{ aggregation: 'COUNT', field: 'deal_id' }] },
+        },
+        { kind: 'look', at: 'finetune', sees: ["LOWER('!%%')"] },
+        { kind: 'place', grid: { x: 6, y: 0, w: 6, h: 2 } },
       ]);
 
-      const d27CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d27Url } = await publishDashboard(page);
-      const d27Ids = await getCanvasComponentIds(page, d27CanvasId);
-      const d27ReportCode = d27Url.split('/').pop()!;
-
-      await page.goto(d27Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d27Ids, { value: 2 });
-
-      const readCount = async (componentId: string): Promise<number> => {
-        const payload = await page.evaluate(async ({ rc, cid }) => {
-          const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-          return r.json();
-        }, { rc: d27ReportCode, cid: componentId });
-        return Number(payload.data[0].deal_id_count);
-      };
-
-      const [d27StartsId, d27PercentId] = d27Ids['value'] ?? [];
-      // 402 Closed Won + 244 Closed Lost, found although the data holds them
-      // capitalised and the filter was typed in lower case.
-      expect(await readCount(d27StartsId)).toBe(646);
-      // No stage starts with a literal `%`.
-      expect(await readCount(d27PercentId)).toBe(0);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-      await ConnectionsTestHelper.deleteAndAssertDatabaseConnection(
-        new FluentTester(electronPage!), `${connectionCode}\\.xml`, connectionVendor,
-      );
-      await new FluentTester(electronPage!).deleteFolder(copyFolder);
-    }
+      await dashboard.open({ value: 2 });
+      const [{ deal_id_count: closed }] = await dashboard.rowsOf('closed deals');
+      expect(Number(closed), '402 won and 244 lost').toBe(646);
+      const [{ deal_id_count: odd }] = await dashboard.rowsOf('deals at %');
+      expect(Number(odd)).toBe(0);
+    });
   });
 
-
-  // ───────────────────────────────────────────────────────────────────────
-  // D28 — top N by an aggregate
-  //       (Phase 2a, TODO T7: sorting an aggregated query)
-  //
-  // A summarized query can only sort by what it selects - one of the grouped
-  // columns, or one of the aggregates - and sorting it by any other column is
-  // SQL that MySQL and MariaDB refuse under `ONLY_FULL_GROUP_BY` and that
-  // PostgreSQL, Oracle and Db2 refuse always. So the Sort step now offers only
-  // those: for "count the deals of each stage" it offers `stage` and
-  // `deal_id_count`, and `deal_name` is not in the list at all.
-  //
-  // What the query answers: the three biggest stages by deal count, the count
-  // descending, a limit of 3 - Closed Won 402, Closed Lost 244, Negotiation 189,
-  // `agora-sql-cases.json`'s own truths (case a27; the fourth stage, Proposal,
-  // has 148, so the cut is a real one). The sort key is written as the aggregate
-  // expression `COUNT("deal_id")` and never as the alias, which PostgreSQL
-  // rejects inside an ORDER BY expression.
-  //
-  // Same shape as D24 and D27: a temporary duckdb connection pointed at a COPY
-  // of the shipped `northwind.duckdb`, which carries the `cube_demo` schema, so
-  // no shipped file is ever written to.
-  // ───────────────────────────────────────────────────────────────────────
+  // ── D28 — The top 3 by a number that is counted ────────────────────────────
+  // A question that is summarized can be sorted by what it answers and by nothing else: by any other column it is SQL that most databases refuse.
+  // The order is written with the count itself, because PostgreSQL knows no alias inside an ORDER BY expression.
   test('(explore-data) D28 — top N by an aggregate', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName       = 'D28 — top N by an aggregate';
-    const connectionName   = 'TopNAggregate';
-    const connectionVendor = 'duckdb';
-    const connectionCode   = toConnectionCode(connectionName, connectionVendor);
-    const copyFolder       = `${process.env.PORTABLE_EXECUTABLE_DIR}/db/sample-northwind-duckdb-test`;
+    await onSampleCopy('D28 — top N by an aggregate', 'TopNAggregate', async () => {
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'biggest stages', table: 'cube_demo.crm_deals' },
+        {
+          kind: 'visualQuery',
+          query: { summarize: [{ aggregation: 'COUNT', field: 'deal_id' }], groupBy: ['stage'], sort: [{ column: 'deal_id_count', direction: 'DESC' }], limit: 3 },
+        },
+        { kind: 'look', at: 'finetune', sees: ['ORDER BY COUNT("deal_id") DESC'] },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 5 } },
+      ], 'D28');
+      expect(await optionsOf(page, '#selectSortCol-0'), 'what it can be sorted by').toEqual(['stage', 'deal_id_count']);
 
-    await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-    await ConnectionsTestHelper.readUpdateAndAssertDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-
-    try {
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await selectConnection(page, connectionName, connectionVendor);
-
-      await expect(page.locator('[id="btnTable-cube_demo.crm_deals"]')).toBeVisible({ timeout: 15_000 });
-
-      // ── count the deals of each stage, the count descending, the top 3 ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'tabulator', async () => {
-        await addAggregation(page, 0, 'COUNT', 'deal_id');
-        await addGroupBy(page, 'stage');
-        // The Sort step offers the grouped column and the aggregate, and nothing
-        // else: a key on `deal_name` is SQL no strict database runs, so it is not
-        // on offer at all. The list is read from the fresh sort row, because that
-        // is what the user chooses from.
-        await page.locator('#btnAddSort').click();
-        await page.locator('#selectSortCol-0').waitFor({ state: 'visible', timeout: 5_000 });
-        const offered = await page.locator('#selectSortCol-0').locator('option').allTextContents();
-        expect(offered).toEqual(['stage', 'deal_id_count']);
-        expect(offered).not.toContain('deal_name');
-
-        await page.locator('#selectSortCol-0').selectOption('deal_id_count');
-        await page.locator('#selectSortDir-0').selectOption('DESC');
-        await setVisualLimit(page, 3);
-      });
-
-      // The sort key is the aggregate expression, not the alias PostgreSQL
-      // rejects inside an ORDER BY expression.
-      await clickDataTab(page);
-      await page.locator('#btnToggleVisualSql').click();
-      await page.locator('#preVisualSql').waitFor({ state: 'visible', timeout: 5_000 });
-      const d28Sql = await page.locator('#preVisualSql').innerText();
-      expect(d28Sql).toContain('ORDER BY COUNT("deal_id") DESC');
-      expect(d28Sql).not.toContain('ORDER BY "deal_id_count"');
-      await page.locator('#btnToggleVisualSql').click();
-
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 12, h: 5 }, // tabulator — the three biggest stages
-      ]);
-
-      const d28CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d28Url } = await publishDashboard(page);
-      const d28Ids = await getCanvasComponentIds(page, d28CanvasId);
-      const d28ReportCode = d28Url.split('/').pop()!;
-
-      await page.goto(d28Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d28Ids, { tabulator: 1 });
-
-      // The grid's own rows, in the order the SQL returned them: three rows, the
-      // counts descending.
-      const [d28GridId] = d28Ids['tabulator'] ?? [];
-      const payload = await page.evaluate(async ({ rc, cid }) => {
-        const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-        return r.json();
-      }, { rc: d28ReportCode, cid: d28GridId });
-      const rows = payload.data as Record<string, unknown>[];
-      expect(rows.length).toBe(3);
-      expect(rows.map((r) => String(r.stage))).toEqual(['Closed Won', 'Closed Lost', 'Negotiation']);
-      expect(rows.map((r) => Number(r.deal_id_count))).toEqual([402, 244, 189]);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-      await ConnectionsTestHelper.deleteAndAssertDatabaseConnection(
-        new FluentTester(electronPage!), `${connectionCode}\\.xml`, connectionVendor,
-      );
-      await new FluentTester(electronPage!).deleteFolder(copyFolder);
-    }
+      const dashboard = await publishedFrom(page, ['biggest stages']);
+      await dashboard.open({ tabulator: 1 });
+      const stages = await dashboard.rowsOf('biggest stages');
+      expect(stages.map((row) => String(row.stage))).toEqual(['Closed Won', 'Closed Lost', 'Negotiation']);
+      expect(stages.map((row) => Number(row.deal_id_count))).toEqual([402, 244, 189]);
+    });
   });
 
-  // ────────────────────────────────────────────────────────────────────
-  // D29 — a dashboard Date parameter filters a date column
-  //       (Phase 2a, TODO P1: parameters bound with their declared type)
-  //
-  // A date picker writes text: `2026-01-31`. Until P1, that text was bound as
-  // text, which PostgreSQL refuses outright ("operator does not exist: date <=
-  // character varying") and SQLite answers with whatever its rank ordering makes
-  // of a string against a number. Now the type the dashboard declared travels
-  // with the value - the canvas sends `paramTypes` beside `params`, the published
-  // script calls the same conversion - and the value is bound as a date.
-  //
-  // What the query answers: 425 of the 500 deals of `cube_demo.crm_deals` close
-  // on or before 2026-01-31, and 394 of them are over 31999.99 - the truths of
-  // `truths-agora.out` (cases p1a and p1d), which the vendor loop runs on every
-  // vendor from the committed SQL. Here the same two numbers are asked of the
-  // product itself: on the canvas, and again on the published dashboard, whose
-  // script is a different path to the same conversion.
-  //
-  // The Double parameter is the one that cannot be faked: nine deals are exactly
-  // 32000.00, so an Integer 32000 answers 385 and the Double 31999.99 answers
-  // 394. A fraction that never left the text bind would show up as 385.
-  //
-  // Same shape as D24, D27 and D28: a temporary duckdb connection pointed at a
-  // COPY of the shipped `northwind.duckdb`, which carries the `cube_demo` schema,
-  // so no shipped file is ever written to.
-  // ────────────────────────────────────────────────────────────────────
+  // ── D29 — A day and an amount, both asked of the reader ────────────────────
+  // What a filter holds is bound as what it is, a day as a day and an amount as a number with its fraction. 425 deals close on or before
+  // 31 January 2026, and 394 are over 31999.99: nine deals are exactly 32000, so an amount that lost its fraction would answer 385.
   test('(explore-data) D29 — a dashboard Date parameter filters a date column', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName       = 'D29 — a dashboard Date parameter filters a date column';
-    const connectionName   = 'DateParameterBind';
-    const connectionVendor = 'duckdb';
-    const connectionCode   = toConnectionCode(connectionName, connectionVendor);
-    const copyFolder       = `${process.env.PORTABLE_EXECUTABLE_DIR}/db/sample-northwind-duckdb-test`;
-
-    await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-    await ConnectionsTestHelper.readUpdateAndAssertDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-
-    try {
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await selectConnection(page, connectionName, connectionVendor);
-
-      await expect(page.locator('[id="btnTable-cube_demo.crm_deals"]')).toBeVisible({ timeout: 15_000 });
-
-      // The dates of the demo data moved by whole days when it was loaded; the truths below are about
-      // the data as shipped, so the day asked is moved by the same days (`demoShiftDays`).
+    await onSampleCopy('D29 — a dashboard Date parameter filters a date column', 'DateParameterBind', async (connectionCode) => {
+      // The dates of the demo data moved by whole days when it was loaded. The day that is asked moves with them.
       const closing = shiftedDay('2026-01-31', await demoShiftDays(page, connectionCode));
+      const dashboard = await buildDashboard(page, [
+        {
+          kind: 'filters',
+          filters: [
+            { label: 'Closing on or before', id: 'to', asks: 'day', startsWith: closing, required: false },
+            { label: 'Amount over', id: 'min', asks: 'number', startsWith: 31999.99, required: false },
+          ],
+        },
 
-      // A date and a number with a fraction, declared as what they are. `Double`
-      // is the name the backend conversion knows; the parameter bar gives it the
-      // same number box a `decimal` gets.
-      await addFilterBarParam(page,
-        "reportParameters {\n" +
-        "  parameter('to') {\n" +
-        "    type 'date'\n" +
-        "    label 'Closing on or before'\n" +
-        "    defaultValue '" + closing + "'\n" +
-        "    required false\n" +
-        "  }\n" +
-        "  parameter('min') {\n" +
-        "    type 'decimal'\n" +
-        "    label 'Amount over'\n" +
-        "    defaultValue '31999.99'\n" +
-        "    required false\n" +
-        "  }\n" +
-        "}"
-      );
+        { kind: 'pickTable', key: 'deals by the day', table: 'cube_demo.crm_deals' },
+        {
+          kind: 'visualQuery',
+          query: { filters: [{ column: 'close_date', operator: 'less_or_equal', value: '${to}' }], summarize: [{ aggregation: 'COUNT', field: '*' }] },
+        },
+        { kind: 'place', grid: { x: 0, y: 0, w: 6, h: 4 } },
 
-      // The date picker is a date control and the Double is a number box - the
-      // declared type reaches the parameter bar, not only the query.
-      await expect(page.locator('#formReportParameters')).toBeVisible({ timeout: 10_000 });
+        { kind: 'pickTable', key: 'big deals', table: 'cube_demo.crm_deals' },
+        {
+          kind: 'visualQuery',
+          query: { filters: [{ column: 'amount', operator: 'greater_than', value: '${min}' }], summarize: [{ aggregation: 'COUNT', field: '*' }] },
+        },
+        { kind: 'look', at: 'finetune', sees: ['"amount" > ${min}'] },
+        { kind: 'place', grid: { x: 6, y: 0, w: 6, h: 4 } },
+      ]);
+
+      await dashboard.open({ value: 2 });
       await expect(page.locator('#formReportParameters #to')).toHaveAttribute('type', 'date');
       await expect(page.locator('#formReportParameters #min')).toHaveAttribute('type', 'number');
-
-      // ── the deals closing on or before the date the picker holds ──
-      await addWidget(page, 'cube_demo.crm_deals',
-        `SELECT COUNT(*) AS deal_count FROM cube_demo.crm_deals\nWHERE close_date <= \${to}`,
-        'value');
-      // ── and, of those, the ones over an amount with a fraction ──
-      await addWidget(page, 'cube_demo.crm_deals',
-        `SELECT COUNT(*) AS big_deal_count FROM cube_demo.crm_deals\nWHERE amount > \${min}`,
-        'value');
-
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 6, h: 4 },  // number — deals closing by the date
-        { x: 6, y: 0, w: 6, h: 4 },  // number — deals over the amount
-      ]);
-
-      const d29CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d29Url } = await publishDashboard(page);
-      const d29Ids = await getCanvasComponentIds(page, d29CanvasId);
-      const d29ReportCode = d29Url.split('/').pop()!;
-
-      await page.goto(d29Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d29Ids, { value: 2 });
-
-      // The published dashboard's own answers, from the script the publisher
-      // wrote - the path that converts through ParameterTypes.typed.
-      const [byDate, byAmount] = d29Ids['value'] ?? [];
-      const answers = await page.evaluate(async ({ rc, ids }) => {
-        const out: Record<string, unknown>[] = [];
-        const config = await (await fetch(`/api/reports/${rc}/config`)).json();
-        const asked = new URLSearchParams();
-        for (const parameter of config.parameters ?? []) {
-          if (parameter.defaultValue != null) asked.set(parameter.id, String(parameter.defaultValue));
-        }
-        for (const cid of ids) {
-          const r = await fetch(`/api/reports/${rc}/data?${asked.toString()}&componentId=${cid}`);
-          const payload = await r.json();
-          out.push((payload.data as Record<string, unknown>[])[0]);
-        }
-        return out;
-      }, { rc: d29ReportCode, ids: [byDate, byAmount] });
-
-      expect(Number(answers[0].deal_count)).toBe(425);
-      expect(Number(answers[1].big_deal_count)).toBe(394);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-      await ConnectionsTestHelper.deleteAndAssertDatabaseConnection(
-        new FluentTester(electronPage!), `${connectionCode}\\.xml`, connectionVendor,
-      );
-      await new FluentTester(electronPage!).deleteFolder(copyFolder);
-    }
-  });
-
-  // ────────────────────────────────────────────────────────────────────
-  // D30 — clearing a dashboard filter shows every row again
-  //       (Phase 2a, TODO P2: an empty parameter means the filter is not applied)
-  //
-  // A filter with nothing in it is not a filter. Until P2 the canvas bound the
-  // empty text and asked `close_date <= ''`, which answers nothing at all, while
-  // the published dashboard left the line out and answered every row: the same
-  // dashboard, two answers. Now both leave the filter out - the line becomes
-  // `WHERE 1=1`, so the rest of the query is still a whole question - and both
-  // answer every row.
-  //
-  // What the query answers: 425 of the deals of `cube_demo.crm_deals` close on
-  // or before 2026-01-31 (`truths-agora.out`, case p1a), and all 1,200 of them
-  // are deals (`crm_deals.psv`). So 425 with the date picker filled in, 1,200
-  // with it cleared - asked of the canvas path (`/api/dp/queries/run-sql`, what
-  // a widget calls) and of the published dashboard's own data endpoint.
-  //
-  // Same shape as D24, D27, D28 and D29: a temporary duckdb connection pointed
-  // at a COPY of the shipped `northwind.duckdb`, which carries the `cube_demo`
-  // schema, so no shipped file is ever written to.
-  // ────────────────────────────────────────────────────────────────────
-  test('(explore-data) D30 — clearing a dashboard filter shows every row again', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName       = 'D30 — clearing a dashboard filter shows every row again';
-    const connectionName   = 'ClearedFilterShowsAll';
-    const connectionVendor = 'duckdb';
-    const connectionCode   = toConnectionCode(connectionName, connectionVendor);
-    const copyFolder       = `${process.env.PORTABLE_EXECUTABLE_DIR}/db/sample-northwind-duckdb-test`;
-
-    await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-    await ConnectionsTestHelper.readUpdateAndAssertDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-
-    try {
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await selectConnection(page, connectionName, connectionVendor);
-
-      await expect(page.locator('[id="btnTable-cube_demo.crm_deals"]')).toBeVisible({ timeout: 15_000 });
-
-      // The dates of the demo data moved by whole days when it was loaded; the truths below are about
-      // the data as shipped, so the day asked is moved by the same days (`demoShiftDays`).
-      const closing = shiftedDay('2026-01-31', await demoShiftDays(page, connectionCode));
-
-      await addFilterBarParam(page,
-        "reportParameters {\n" +
-        "  parameter('to') {\n" +
-        "    type 'date'\n" +
-        "    label 'Closing on or before'\n" +
-        "    defaultValue '" + closing + "'\n" +
-        "    required false\n" +
-        "  }\n" +
-        "}"
-      );
-
-      const d30Sql = `SELECT COUNT(*) AS deal_count\nFROM cube_demo.crm_deals\nWHERE close_date <= \${to}`;
-      await addWidget(page, 'cube_demo.crm_deals', d30Sql, 'value');
-
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 6, h: 4 },  // number — the deals the filter lets through
-      ]);
-
-      // ── the canvas path, the one a widget calls, asked both ways ──
-      const onCanvas = async (value: string): Promise<number> =>
-        page.evaluate(async ({ connectionId, sql, to }) => {
-          const r = await fetch('/api/dp/queries/run-sql', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ connectionId, sql, params: { to }, paramTypes: { to: 'date' } }),
-          });
-          const payload = await r.json();
-          const rows = payload.data as Record<string, unknown>[];
-          return Number(rows[0].deal_count);
-        }, { connectionId: connectionCode, sql: d30Sql, to: value });
-
-      expect(await onCanvas(closing)).toBe(425);
-      // Nothing in the box: the filter is not applied, and every deal comes back -
-      // not the nothing an empty text bind used to answer.
-      expect(await onCanvas('')).toBe(1200);
-
-      // ── and the same thing done the way a person does it: clear the picker ──
-      const datePicker = page.locator('#formReportParameters #to');
-      await expect(datePicker).toHaveAttribute('type', 'date', { timeout: 10_000 });
-      await datePicker.evaluate((box: HTMLInputElement) => {
-        box.value = '';
-        box.dispatchEvent(new Event('input', { bubbles: true }));
-        box.dispatchEvent(new Event('change', { bubbles: true }));
-      });
-      // The cleared value reaches the canvas - it is not dropped as an echo of the
-      // component seeding itself - so the widget asks its question again without
-      // the filter.
-      await expect(datePicker).toHaveValue('');
-
-      const d30CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d30Url } = await publishDashboard(page);
-      const d30Ids = await getCanvasComponentIds(page, d30CanvasId);
-      const d30ReportCode = d30Url.split('/').pop()!;
-
-      await page.goto(d30Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d30Ids, { value: 1 });
-
-      // ── the published dashboard, asked both ways through its own data door ──
-      const [d30WidgetId] = d30Ids['value'] ?? [];
-      const published = async (value: string): Promise<number> =>
-        page.evaluate(async ({ rc, cid, to }) => {
-          const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&to=${encodeURIComponent(to)}`);
-          const payload = await r.json();
-          return Number((payload.data as Record<string, unknown>[])[0].deal_count);
-        }, { rc: d30ReportCode, cid: d30WidgetId, to: value });
-
-      expect(await published(closing)).toBe(425);
-      expect(await published('')).toBe(1200);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-      await ConnectionsTestHelper.deleteAndAssertDatabaseConnection(
-        new FluentTester(electronPage!), `${connectionCode}\\.xml`, connectionVendor,
-      );
-      await new FluentTester(electronPage!).deleteFolder(copyFolder);
-    }
-  });
-
-  // ────────────────────────────────────────────────────────────────────
-  // D31 — a relative date filter means the same rows as the dates it stands for
-  //       (Phase 2a, TODO F1: relative dates)
-  //
-  // Every KPI and trend on a dashboard says "this year" or "the last 30 days",
-  // and a canvas saved with a typed date goes stale the day after it is saved.
-  // The date dropdown therefore offers the relative spans, and their two bounds
-  // are computed in the browser (`relative-dates.ts`) from the data's today, the
-  // day the connection's demo rows were seeded to (#3, `CubeDataToday`), and
-  // written as the half-open range of whole days a `between` writes - so the SQL
-  // is ANSI, holds no `CURRENT_DATE` and no interval, and is the same text on
-  // every vendor (Jasmine block 19, and case a33 on all nine).
-  //
-  // What this proves that the text cannot: the range runs, and it answers the
-  // same rows as the two typed comparisons it stands for. So the canvas asks
-  // `close_date this year` in one widget, and `close_date on or after <from>`
-  // and `before <to>` - the very two days the first widget's SQL shows - in
-  // another, and the published dashboard answers both with the same count.
-  // Written that way on purpose: the deals of `cube_demo.crm_deals` close
-  // between 2025-01-30 and 2026-09-30, so any count pinned here would be a
-  // different number next year, while "the same rows as the dates it stands
-  // for" is true on every day the test is ever run.
-  //
-  // Same shape as D24, D27, D28, D29 and D30: a temporary duckdb connection
-  // pointed at a COPY of the shipped `northwind.duckdb`, which carries the
-  // `cube_demo` schema, so no shipped file is ever written to.
-  // ────────────────────────────────────────────────────────────────────
-  test('(explore-data) D31 — a relative date filter means the same rows as the dates it stands for', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName       = 'D31 — a relative date filter means the same rows as the dates it stands for';
-    const connectionName   = 'RelativeDateFilter';
-    const connectionVendor = 'duckdb';
-    const connectionCode   = toConnectionCode(connectionName, connectionVendor);
-    const copyFolder       = `${process.env.PORTABLE_EXECUTABLE_DIR}/db/sample-northwind-duckdb-test`;
-
-    await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-    await ConnectionsTestHelper.readUpdateAndAssertDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-
-    /** The SQL the Visual builder shows for the widget being edited. */
-    const visualSql = async (): Promise<string> => {
-      await clickDataTab(page);
-      await page.locator('#btnToggleVisualSql').click();
-      await page.locator('#preVisualSql').waitFor({ state: 'visible', timeout: 5_000 });
-      const sql = await page.locator('#preVisualSql').innerText();
-      await page.locator('#btnToggleVisualSql').click();
-      return sql;
-    };
-
-    try {
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await selectConnection(page, connectionName, connectionVendor);
-
-      await expect(page.locator('[id="btnTable-cube_demo.crm_deals"]')).toBeVisible({ timeout: 15_000 });
-
-      // A relative date counts from the data's today, the day its rows were seeded to (#3,
-      // `CubeDataToday`), not from this machine's clock: read the same answer the Canvas reads.
-      const today: string = await page.evaluate(async (code) => {
-        const res = await fetch(`/api/dp/queries/data-today/${encodeURIComponent(code)}`);
-        return res.ok ? (await res.json())?.today : null;
-      }, connectionCode);
-      expect(today, 'the demo data on this connection says which day is its today').toMatch(/^\d{4}-\d{2}-\d{2}$/);
-
-      // ── the deals closed this year, said as "this year" ──
-      let offered: string[] = [];
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'tabulator', async () => {
-        await addAggregation(page, 0, 'COUNT', 'deal_id');
-        await page.locator('#btnAddFilter').click();
-        await page.locator('#selectFilterCol-0').selectOption('close_date');
-        // The dropdown of a date column offers the relative spans beside the
-        // typed comparisons; the value box of a fixed period is not there at all.
-        offered = await page.locator('#selectFilterOp-0').locator('option').allTextContents();
-        await page.locator('#selectFilterOp-0').selectOption('this_year');
-        await expect(page.locator('#inputFilterValue-0')).toHaveCount(0);
-      });
-      expect(offered).toContain('this year');
-      expect(offered).toContain('in the last N days');
-      expect(offered).toContain('previous month');
-
-      const relativeSql = await visualSql();
-      // Nothing the database computes: two days, and a plain half-open range.
-      for (const forbidden of ['CURRENT_DATE', 'INTERVAL', 'DATEADD', 'GETDATE', "'now'"]) {
-        expect(relativeSql).not.toContain(forbidden);
-      }
-      const days = relativeSql.match(/DATE '(\d{4}-\d{2}-\d{2})'/g) ?? [];
-      expect(days.length).toBe(2);
-      const [from, to] = days.map((one) => one.slice(6, 16));
-      // The data's today decides the year, so the assertion holds on any day of any year.
-      const thisYear = Number(today.slice(0, 4));
-      expect(from).toBe(`${thisYear}-01-01`);
-      expect(to).toBe(`${thisYear + 1}-01-01`);
-      expect(relativeSql).toContain(`"close_date" >= DATE '${from}' AND "close_date" < DATE '${to}'`);
-
-      // ── the same rows, said as the two dates that span it ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'tabulator', async () => {
-        await addAggregation(page, 0, 'COUNT', 'deal_id');
-        await addVisualFilter(page, 0, 'close_date', 'greater_or_equal', from);
-        await addVisualFilter(page, 1, 'close_date', 'less_than', to);
-      });
-      const typedSql = await visualSql();
-      // The same WHERE: what the relative span stands for. Two typed conditions are written on two
-      // lines and the relative span on one; the clause is the contract, not where it breaks.
-      const clause = (sql: string): string => sql.split('WHERE ')[1].replace(/\s+/g, ' ').trim();
-      expect(clause(typedSql)).toBe(clause(relativeSql));
-
-      // ── and "in the last N days" counts back from the data's today ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'tabulator', async () => {
-        await addAggregation(page, 0, 'COUNT', 'deal_id');
-        await addVisualFilter(page, 0, 'close_date', 'last_n_days', '30');
-      });
-      const lastThirtySql = await visualSql();
-      const dayOf = (iso: string, shift: number): string => {
-        const d = new Date(`${iso}T00:00:00Z`);
-        d.setUTCDate(d.getUTCDate() + shift);
-        return d.toISOString().slice(0, 10);
-      };
-      // The last 30 days end today, today included: 29 days back, and the
-      // half-open end is tomorrow.
-      expect(lastThirtySql).toContain(
-        `"close_date" >= DATE '${dayOf(today, -29)}' AND "close_date" < DATE '${dayOf(today, 1)}'`);
-
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 6, h: 4 },  // tabulator — this year, as a relative span
-        { x: 6, y: 0, w: 6, h: 4 },  // tabulator — this year, as two typed dates
-        { x: 0, y: 4, w: 6, h: 4 },  // tabulator — the last 30 days
-      ]);
-
-      const d31CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d31Url } = await publishDashboard(page);
-      const d31Ids = await getCanvasComponentIds(page, d31CanvasId);
-      const d31ReportCode = d31Url.split('/').pop()!;
-
-      await page.goto(d31Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d31Ids, { tabulator: 3 });
-
-      // ── the published dashboard: the relative span and the typed dates agree ──
-      const gridIds = d31Ids['tabulator'] ?? [];
-      expect(gridIds.length).toBe(3);
-      const countOf = async (componentId: string): Promise<number> =>
-        page.evaluate(async ({ rc, cid }) => {
-          const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-          const payload = await r.json();
-          return Number((payload.data as Record<string, unknown>[])[0].deal_id_count);
-        }, { rc: d31ReportCode, cid: componentId });
-
-      const [relativeCount, typedCount, lastThirtyCount] = [
-        await countOf(gridIds[0]), await countOf(gridIds[1]), await countOf(gridIds[2]),
-      ];
-      // The range runs on a real database, and says what the two dates say.
-      expect(relativeCount).toBe(typedCount);
-      // The newest deal in the sample closes on 2026-09-30, so the last 30 days
-      // hold a different number of them every year this runs: what is asserted
-      // here is that the computed range ran on the database and came back with a
-      // count. The days it counts between are pinned on its SQL, above.
-      expect(lastThirtyCount).toBeGreaterThanOrEqual(0);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-      await ConnectionsTestHelper.deleteAndAssertDatabaseConnection(
-        new FluentTester(electronPage!), `${connectionCode}\\.xml`, connectionVendor,
-      );
-      await new FluentTester(electronPage!).deleteFolder(copyFolder);
-    }
-  });
-
-  // ────────────────────────────────────────────────────────────
-  // D32 — "how many customers ordered" is not "how many orders"
-  //       (Phase 2a, TODO F7: COUNT DISTINCT in Summarize)
-  //
-  // COUNT DISTINCT is the everyday KPI after COUNT and SUM, and the generator
-  // has always written `COUNT(DISTINCT c)` for it - only the Summarize dropdown
-  // had no way to ask for it. It offers it now, labelled "Count distinct"
-  // (`lib/explore-data/aggregations.ts`, Jasmine block 20, case a34 on all nine).
-  //
-  // What this proves that the text cannot: the three counts are three different
-  // numbers, and a real database answers each of them through the published
-  // dashboard. `cube_demo.shop_orders` is frozen demo data - 3000 orders, 2760
-  // of them with a customer_id and 240 without, placed by 359 different
-  // customers - so all three are pinned here:
-  //
-  //   COUNT(order_id)             3000   every order
-  //   COUNT(customer_id)          2760   the orders that name a customer
-  //   COUNT(DISTINCT customer_id)  359   the customers who ordered
-  //
-  // The middle one is why this is worth an e2e: a vendor that counted NULL as
-  // one more distinct value would answer 360, and one that ignored DISTINCT
-  // would answer 2760.
-  //
-  // Same shape as D24, D27-D31: a temporary duckdb connection pointed at a COPY
-  // of the shipped `northwind.duckdb`, which carries the `cube_demo` schema, so
-  // no shipped file is ever written to.
-  // ────────────────────────────────────────────────────────
-  test('(explore-data) D32 — "how many customers ordered" is not "how many orders"', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName       = 'D32 — how many customers ordered';
-    const connectionName   = 'CountDistinct';
-    const connectionVendor = 'duckdb';
-    const connectionCode   = toConnectionCode(connectionName, connectionVendor);
-    const copyFolder       = `${process.env.PORTABLE_EXECUTABLE_DIR}/db/sample-northwind-duckdb-test`;
-
-    await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-    await ConnectionsTestHelper.readUpdateAndAssertDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-
-    /** The SQL the Visual builder shows for the widget being edited. */
-    const visualSql = async (): Promise<string> => {
-      await clickDataTab(page);
-      await page.locator('#btnToggleVisualSql').click();
-      await page.locator('#preVisualSql').waitFor({ state: 'visible', timeout: 5_000 });
-      const sql = await page.locator('#preVisualSql').innerText();
-      await page.locator('#btnToggleVisualSql').click();
-      return sql;
-    };
-
-    try {
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await selectConnection(page, connectionName, connectionVendor);
-
-      await expect(page.locator('[id="btnTable-cube_demo.shop_orders"]')).toBeVisible({ timeout: 15_000 });
-
-      // ── the orders, and the customers who placed them ──
-      let offered: string[] = [];
-      await addVisualWidget(page, 'cube_demo.shop_orders', 'tabulator', async () => {
-        await addAggregation(page, 0, 'COUNT', 'order_id');
-        // The Summarize dropdown offers it in words, not as SQL: the user who
-        // needs "how many customers ordered" is the one who does not write SQL.
-        offered = await page.locator('#selectAggFunc-0').locator('option').allTextContents();
-        await addAggregation(page, 1, 'COUNT DISTINCT', 'customer_id');
-      });
-      expect(offered).toContain('Count distinct');
-      expect(offered).toContain('Count');
-
-      const distinctSql = await visualSql();
-      expect(distinctSql).toContain('COUNT(DISTINCT "customer_id") AS "customer_id_count distinct"');
-      // Nothing of any one vendor: uniqExact and the approximate counts are a
-      // user's own SQL, never the generator's.
-      for (const forbidden of ['uniqExact', 'approx_count_distinct', 'APPROX_COUNT_DISTINCT']) {
-        expect(distinctSql).not.toContain(forbidden);
-      }
-
-      // ── and the plain count of the same column, which is neither number ──
-      await addVisualWidget(page, 'cube_demo.shop_orders', 'tabulator', async () => {
-        await addAggregation(page, 0, 'COUNT', 'customer_id');
-      });
-      const plainSql = await visualSql();
-      expect(plainSql).toContain('COUNT("customer_id") AS "customer_id_count"');
-      expect(plainSql).not.toContain('DISTINCT');
-
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 6, h: 4 },  // tabulator — orders, and distinct customers
-        { x: 6, y: 0, w: 6, h: 4 },  // tabulator — the plain count of customer_id
-      ]);
-
-      const d32CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d32Url } = await publishDashboard(page);
-      const d32Ids = await getCanvasComponentIds(page, d32CanvasId);
-      const d32ReportCode = d32Url.split('/').pop()!;
-
-      await page.goto(d32Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d32Ids, { tabulator: 2 });
-
-      // ── the published dashboard: three numbers, none of them the others ──
-      const gridIds = d32Ids['tabulator'] ?? [];
-      expect(gridIds.length).toBe(2);
-      const rowOf = async (componentId: string): Promise<Record<string, unknown>> =>
-        page.evaluate(async ({ rc, cid }) => {
-          const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-          const payload = await r.json();
-          return (payload.data as Record<string, unknown>[])[0];
-        }, { rc: d32ReportCode, cid: componentId });
-
-      const first = await rowOf(gridIds[0]);
-      const second = await rowOf(gridIds[1]);
-      expect(Number(first['order_id_count'])).toBe(3000);
-      expect(Number(first['customer_id_count distinct'])).toBe(359);
-      expect(Number(second['customer_id_count'])).toBe(2760);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-      await ConnectionsTestHelper.deleteAndAssertDatabaseConnection(
-        new FluentTester(electronPage!), `${connectionCode}\\.xml`, connectionVendor,
-      );
-      await new FluentTester(electronPage!).deleteFolder(copyFolder);
-    }
-  });
-
-
-  // ────────────────────────────────────────────────────────────
-  // D33 — a dashboard date range means whole days, the last one included
-  //       (Phase 2a, TODO F8: a date range bound to two filter-bar parameters)
-  //
-  // "1 Jan to 8 Jan" means every row of both days and of every day between
-  // them. A range whose upper bound is the parameter itself stops at midnight
-  // of the 8th and loses that whole day - the same whole-day rule the generator
-  // already applies to a typed date (T5), now applied to a day that only
-  // arrives when someone picks it in the filter bar.
-  //
-  // The day after `to` is not written in SQL: "+ 1 day" is a different text on
-  // nearly every vendor, and the browser does not have the value yet. The
-  // generator writes a parameter of its own, ${to__next_day}, and the day is
-  // derived in the one place both paths convert a parameter
-  // (`DateParameters` - `QueriesService.prepare` for the canvas,
-  // `ScriptAssembler` for the published script).
-  //
-  // What this proves that the text cannot: `cube_demo.erp_invoices` is frozen
-  // demo data, and 18 invoices are issued from 2025-01-01 to 2025-01-08, two of
-  // them on the 8th itself (`truths-agora.out`, cases p1e and p1f):
-  //
-  //   the range as the generator writes it, ${to__next_day}    18   the week
-  //   the same range stopping at ${to}                         16   the 8th lost
-  //
-  // asked of the canvas path (`/api/dp/queries/run-sql`, what a widget calls)
-  // and of the published dashboard's own data endpoint.
-  //
-  // Same shape as D24, D27-D32: a temporary duckdb connection pointed at a COPY
-  // of the shipped `northwind.duckdb`, which carries the `cube_demo` schema, so
-  // no shipped file is ever written to.
-  // ────────────────────────────────────────────────────────────
-  test('(explore-data) D33 — a dashboard date range means whole days, the last one included', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName       = 'D33 — a dashboard date range of whole days';
-    const connectionName   = 'DateRangeWholeDays';
-    const connectionVendor = 'duckdb';
-    const connectionCode   = toConnectionCode(connectionName, connectionVendor);
-    const copyFolder       = `${process.env.PORTABLE_EXECUTABLE_DIR}/db/sample-northwind-duckdb-test`;
-
-    await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-    await ConnectionsTestHelper.readUpdateAndAssertDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-
-    /** The SQL the Visual builder shows for the widget being edited. */
-    const visualSql = async (): Promise<string> => {
-      await clickDataTab(page);
-      await page.locator('#btnToggleVisualSql').click();
-      await page.locator('#preVisualSql').waitFor({ state: 'visible', timeout: 5_000 });
-      const sql = await page.locator('#preVisualSql').innerText();
-      await page.locator('#btnToggleVisualSql').click();
-      return sql;
-    };
-
-    try {
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await selectConnection(page, connectionName, connectionVendor);
-
-      await expect(page.locator('[id="btnTable-cube_demo.erp_invoices"]')).toBeVisible({ timeout: 15_000 });
-
-      // The invoices of the demo data moved by whole days when it was loaded: the week the truths
-      // below are about is the same week, moved by the same days (`demoShiftDays`).
-      const shift = await demoShiftDays(page, connectionCode);
-      const weekFrom = shiftedDay('2025-01-01', shift);
-      const weekTo = shiftedDay('2025-01-08', shift);
-
-      // The two dates of a range are two parameters of the filter bar, each one
-      // a Date: that declared type is what makes the day after derivable.
-      await addFilterBarParam(page,
-        "reportParameters {\n" +
-        "  parameter('from') {\n" +
-        "    type 'date'\n" +
-        "    label 'Issued from'\n" +
-        "    defaultValue '" + weekFrom + "'\n" +
-        "    required false\n" +
-        "  }\n" +
-        "  parameter('to') {\n" +
-        "    type 'date'\n" +
-        "    label 'Issued to'\n" +
-        "    defaultValue '" + weekTo + "'\n" +
-        "    required false\n" +
-        "  }\n" +
-        "}"
-      );
-
-      // ── the range, one parameter per box of a `between` filter ──
-      await addVisualWidget(page, 'cube_demo.erp_invoices', 'tabulator', async () => {
-        await addAggregation(page, 0, 'COUNT', 'invoice_id');
-        await addVisualFilter(page, 0, 'issue_date', 'between');
-        await bindVisualFilterToParam(page, 0, 'from');
-        await bindVisualFilterToParam(page, 0, 'to', 'valueTo');
-      });
-
-      const rangeSql = await visualSql();
-      // One ANSI text, on every vendor: the lower bound as it was picked, the
-      // upper one the day after - named, not computed here.
-      expect(rangeSql).toContain('"issue_date" >= ${from} AND "issue_date" < ${to__next_day}');
-      for (const forbidden of ['INTERVAL', 'DATEADD', 'DATE_ADD', 'GETDATE', 'CURRENT_DATE', 'BETWEEN']) {
-        expect(rangeSql).not.toContain(forbidden);
-      }
-
-      // ── and "on or before" a picked day, which is the same upper bound ──
-      await addVisualWidget(page, 'cube_demo.erp_invoices', 'tabulator', async () => {
-        await addAggregation(page, 0, 'COUNT', 'invoice_id');
-        await addVisualFilter(page, 0, 'issue_date', 'less_or_equal');
-        await bindVisualFilterToParam(page, 0, 'to');
-      });
-      const onOrBeforeSql = await visualSql();
-      expect(onOrBeforeSql).toContain('"issue_date" < ${to__next_day}');
-      expect(onOrBeforeSql).not.toContain('<= ${to}');
-
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 6, h: 4 },  // tabulator — the range, both bounds bound
-        { x: 6, y: 0, w: 6, h: 4 },  // tabulator — on or before the picked day
-      ]);
-
-      // ── the canvas path, the one a widget calls ──
-      const onCanvas = async (sql: string): Promise<number> =>
-        page.evaluate(async ({ connectionId, sql: text, weekFrom, weekTo }) => {
-          const r = await fetch('/api/dp/queries/run-sql', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              connectionId, sql: text,
-              params: { from: weekFrom, to: weekTo },
-              paramTypes: { from: 'date', to: 'date' },
-            }),
-          });
-          const payload = await r.json();
-          return Number((payload.data as Record<string, unknown>[])[0].invoice_id_count);
-        }, { connectionId: connectionCode, sql, weekFrom, weekTo });
-
-      expect(await onCanvas(rangeSql)).toBe(18);
-      expect(await onCanvas(onOrBeforeSql)).toBe(18);
-      // Why the derived day is there: the same range stopping at the parameter
-      // itself answers 16, because two invoices are issued on the 8th.
-      expect(await onCanvas(rangeSql.replace('${to__next_day}', '${to}'))).toBe(16);
-
-      const d33CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d33Url } = await publishDashboard(page);
-      const d33Ids = await getCanvasComponentIds(page, d33CanvasId);
-      const d33ReportCode = d33Url.split('/').pop()!;
-
-      await page.goto(d33Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d33Ids, { tabulator: 2 });
-
-      // ── the published dashboard, asked through its own data door ──
-      // The script it runs was never given a `to__next_day`: it declares one
-      // beside `to` and derives it there, so both paths answer the same week.
-      const gridIds = d33Ids['tabulator'] ?? [];
-      expect(gridIds.length).toBe(2);
-      const published = async (componentId: string): Promise<number> =>
-        page.evaluate(async ({ rc, cid, weekFrom, weekTo }) => {
-          const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`
-            + `&from=${weekFrom}&to=${weekTo}`);
-          const payload = await r.json();
-          return Number((payload.data as Record<string, unknown>[])[0].invoice_id_count);
-        }, { rc: d33ReportCode, cid: componentId, weekFrom, weekTo });
-
-      expect(await published(gridIds[0])).toBe(18);
-      expect(await published(gridIds[1])).toBe(18);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-      await ConnectionsTestHelper.deleteAndAssertDatabaseConnection(
-        new FluentTester(electronPage!), `${connectionCode}\\.xml`, connectionVendor,
-      );
-      await new FluentTester(electronPage!).deleteFolder(copyFolder);
-    }
-  });
-
-
-
-
-  // ──────────────────────────────────────────────────────
-  // D34 — a column the table does not have: price × quantity, then the top 10 by it
-  //       (Phase 2a, TODO F6: computed columns, the narrow form)
-  //
-  // "The top 10 items by revenue" on a table that carries a price and a
-  // quantity and no revenue. The Compute step adds ONE arithmetic step over two
-  // operands, each a numeric column or a number, under a name; from there the
-  // name behaves like a column - it can be filtered, aggregated, grouped and
-  // sorted, and the grid shows it beside the table's own columns.
-  //
-  // What the text specs cannot prove, and this does: the arithmetic answers the
-  // truth. `cube_demo.erp_invoice_lines` is frozen demo data whose `amount`
-  // column IS unit_price × qty, so the computed column has something exact to be
-  // right against (`truths-agora.out`, cases A35 and A36):
-  //
-  //   the lines, SUM(unit_price × qty), SUM(amount)   5500 | 20411515.04 | 20411515.04
-  //   the top item by computed revenue                Server Hardware | 1155157.35
-  //   the 11th item, the one a limit of 10 cuts       Consulting Day  | 1021198.97
-  //   shop_order_lines, and the lines whose unit_price ÷ discount_pct is not NULL
-  //                                                   8500 | 2543
-  //
-  // The last one is the division: dividing by zero is NULL and not an error
-  // (NULLIF), and `qty ÷ 2` is a fraction and not integer division (the vendor
-  // layer's `decimalDivision`), so a filter on it keeps the 2543 lines whose qty
-  // is 1 as well.
-  //
-  // Same shape as D24, D27-D33: a temporary duckdb connection pointed at a COPY
-  // of the shipped `northwind.duckdb`, which carries the `cube_demo` schema, so
-  // no shipped file is ever written to.
-  // ──────────────────────────────────────────────────────
-  test('(explore-data) D34 — a column the table does not have: price × quantity, then the top 10 by it', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName       = 'D34 — a computed column';
-    const connectionName   = 'ComputedColumns';
-    const connectionVendor = 'duckdb';
-    const connectionCode   = toConnectionCode(connectionName, connectionVendor);
-    const copyFolder       = `${process.env.PORTABLE_EXECUTABLE_DIR}/db/sample-northwind-duckdb-test`;
-
-    await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-    await ConnectionsTestHelper.readUpdateAndAssertDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-
-    /** The SQL the Visual builder shows for the widget being edited. */
-    const visualSql = async (): Promise<string> => {
-      await clickDataTab(page);
-      await page.locator('#btnToggleVisualSql').click();
-      await page.locator('#preVisualSql').waitFor({ state: 'visible', timeout: 5_000 });
-      const sql = await page.locator('#preVisualSql').innerText();
-      await page.locator('#btnToggleVisualSql').click();
-      return sql;
-    };
-
-    try {
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await selectConnection(page, connectionName, connectionVendor);
-
-      await expect(page.locator('[id="btnTable-cube_demo.erp_invoice_lines"]')).toBeVisible({ timeout: 15_000 });
-
-      // ── the arithmetic, summed, against the column that already holds it ──
-      await addVisualWidget(page, 'cube_demo.erp_invoice_lines', 'tabulator', async () => {
-        await addComputedColumn(page, 0, 'line_revenue', 'unit_price', '*', 'qty');
-        await addAggregation(page, 0, 'SUM', 'line_revenue');
-        await addAggregation(page, 1, 'SUM', 'amount');
-        await addAggregation(page, 2, 'COUNT', '*');
-      });
-
-      const sumSql = await visualSql();
-      // The name is the expression wherever it is read, never the alias, and a
-      // summarized query selects no star at all.
-      expect(sumSql).toContain('CAST(SUM(("unit_price" * "qty")) AS DECIMAL(31,4)) AS "line_revenue_sum"');
-      expect(sumSql).not.toContain('.*');
-
-      // ── the use case: the top 10 items by that revenue ──
-      await addVisualWidget(page, 'cube_demo.erp_invoice_lines', 'tabulator', async () => {
-        await addComputedColumn(page, 0, 'line_revenue', 'unit_price', '*', 'qty');
-        await addGroupBy(page, 'item');
-        await addAggregation(page, 0, 'SUM', 'line_revenue');
-        await addVisualSort(page, 0, 'line_revenue_sum', 'DESC');
-        await setVisualLimit(page, 10);
-      });
-
-      const top10Sql = await visualSql();
-      expect(top10Sql).toContain('GROUP BY "item"');
-      expect(top10Sql).toContain('ORDER BY CASE WHEN CAST(SUM(("unit_price" * "qty")) AS DECIMAL(31,4)) IS NULL');
-
-      // ── the grid of a query with no aggregate: the column beside the row ──
-      await addVisualWidget(page, 'cube_demo.erp_invoice_lines', 'tabulator', async () => {
-        await addComputedColumn(page, 0, 'line_revenue', 'unit_price', '*', 'qty');
-        await addVisualSort(page, 0, 'line_revenue', 'DESC');
-        await setVisualLimit(page, 5);
-      });
-
-      const rowsSql = await visualSql();
-      // The star is qualified, because Oracle rejects a bare `*` beside another
-      // select item - one text for all nine vendors.
-      expect(rowsSql).toContain('"erp_invoice_lines".*');
-      expect(rowsSql).toContain('("unit_price" * "qty") AS "line_revenue"');
-      expect(rowsSql).not.toContain('SELECT *');
-
-      // ── the division: a zero divisor is NULL, and a half is a half ──
-      await addVisualWidget(page, 'cube_demo.shop_order_lines', 'tabulator', async () => {
-        await addComputedColumn(page, 0, 'per_point', 'unit_price', '/', 'discount_pct');
-        await addComputedColumn(page, 1, 'half_qty', 'qty', '/', '2');
-        await addVisualFilter(page, 0, 'half_qty', 'greater_than', '0');
-        await addAggregation(page, 0, 'COUNT', '*');
-        await addAggregation(page, 1, 'COUNT', 'per_point');
-      });
-
-      const dividedSql = await visualSql();
-      expect(dividedSql).toContain('CAST("unit_price" AS DECIMAL(31,4)) / NULLIF("discount_pct", 0)');
-      expect(dividedSql).toContain('WHERE (CAST("qty" AS DECIMAL(31,4)) / NULLIF(2, 0)) > 0');
-
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 6, h: 4 },  // tabulator — the sums, against `amount`
-        { x: 6, y: 0, w: 6, h: 4 },  // tabulator — the top 10 items by revenue
-        { x: 0, y: 4, w: 6, h: 4 },  // tabulator — the rows, revenue beside them
-        { x: 6, y: 4, w: 6, h: 4 },  // tabulator — the division
-      ]);
-
-      // ── the canvas path, the one a widget calls ──
-      const onCanvas = async (sql: string): Promise<Record<string, unknown>[]> =>
-        page.evaluate(async ({ connectionId, sql: text }) => {
-          const r = await fetch('/api/dp/queries/run-sql', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ connectionId, sql: text, params: {}, paramTypes: {} }),
-          });
-          const payload = await r.json();
-          return payload.data as Record<string, unknown>[];
-        }, { connectionId: connectionCode, sql });
-
-      const sums = (await onCanvas(sumSql))[0];
-      expect(Number(sums.count)).toBe(5500);
-      expect(Number(sums.line_revenue_sum)).toBeCloseTo(20411515.04, 2);
-      // The table's own answer for the same arithmetic: the computed column is
-      // right against a number nobody computed here.
-      expect(Number(sums.line_revenue_sum)).toBeCloseTo(Number(sums.amount_sum), 2);
-
-      const top10 = await onCanvas(top10Sql);
-      expect(top10.length).toBe(10);
-      expect(String(top10[0].item)).toBe('Server Hardware');
-      expect(Number(top10[0].line_revenue_sum)).toBeCloseTo(1155157.35, 2);
-      // The 11th item, 19000 behind the 10th: the cap kept the right rows.
-      expect(top10.map((r) => String(r.item))).not.toContain('Consulting Day');
-
-      const rows = await onCanvas(rowsSql);
-      expect(rows.length).toBe(5);
-      // The row carries the table's columns AND the computed one, whose value is
-      // the arithmetic of that row.
-      expect(Number(rows[0].line_revenue))
-        .toBeCloseTo(Number(rows[0].unit_price) * Number(rows[0].qty), 2);
-
-      const divided = (await onCanvas(dividedSql))[0];
-      // Every line, because half of a qty of 1 is 0.5 and not 0 …
-      expect(Number(divided.count)).toBe(8500);
-      // … and only the lines with a discount, because ÷ 0 answered NULL instead
-      // of failing the query.
-      expect(Number(divided.per_point_count)).toBe(2543);
-
-      const d34CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d34Url } = await publishDashboard(page);
-      const d34Ids = await getCanvasComponentIds(page, d34CanvasId);
-      const d34ReportCode = d34Url.split('/').pop()!;
-
-      await page.goto(d34Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d34Ids, { tabulator: 4 });
-
-      // ── the published dashboard, asked through its own data door ──
-      // The script it runs holds the same arithmetic the canvas showed.
-      const gridIds = d34Ids['tabulator'] ?? [];
-      expect(gridIds.length).toBe(4);
-      const published = async (componentId: string): Promise<Record<string, unknown>[]> =>
-        page.evaluate(async ({ rc, cid }) => {
-          const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-          const payload = await r.json();
-          return payload.data as Record<string, unknown>[];
-        }, { rc: d34ReportCode, cid: componentId });
-
-      const publishedSums = (await published(gridIds[0]))[0];
-      expect(Number(publishedSums.line_revenue_sum)).toBeCloseTo(20411515.04, 2);
-      const publishedTop10 = await published(gridIds[1]);
-      expect(publishedTop10.length).toBe(10);
-      expect(String(publishedTop10[0].item)).toBe('Server Hardware');
-      expect(Number((await published(gridIds[3]))[0].per_point_count)).toBe(2543);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-      await ConnectionsTestHelper.deleteAndAssertDatabaseConnection(
-        new FluentTester(electronPage!), `${connectionCode}\\.xml`, connectionVendor,
-      );
-      await new FluentTester(electronPage!).deleteFolder(copyFolder);
-    }
-  });
-
-
-  // ──────────────────────────────────────────────────────
-  // D35 — a question about the group, not the row: the stages of more than 150 deals
-  //       (Phase 2a, TODO F2: HAVING, a condition on an aggregate)
-  //
-  // "Customers with more than 5 orders" is the everyday shape of this: a
-  // condition on something that does not exist until the rows are grouped. A
-  // filter cannot say it - a filter reads one row, and one row has no count -
-  // so the Summarize step carries a condition of its own, and it becomes
-  // HAVING.
-  //
-  // It holds the aggregate EXPRESSION and never the alias the SELECT gives it:
-  // PostgreSQL, SQL Server, Oracle and Db2 reject an alias inside a HAVING, so
-  // a dashboard built here would have run on SQLite and MySQL and failed on the
-  // other four.
-  //
-  // What the text specs cannot prove, and this does (`truths-agora.out`, A37
-  // and A38, over the frozen `cube_demo.crm_deals`):
-  //
-  //   the stages of more than 150 deals   Closed Won 402, Closed Lost 244, Negotiation 189
-  //   the fourth stage, the one it drops  Proposal 148
-  //   and more than 10 million of amount  Closed Won 402 | 11971500.00 alone
-  //   the stage that fails only the money Closed Lost 244 | 9037500.00
-  //
-  // Same shape as D24, D27-D34: a temporary duckdb connection pointed at a COPY
-  // of the shipped `northwind.duckdb`, which carries the `cube_demo` schema, so
-  // no shipped file is ever written to.
-  // ──────────────────────────────────────────────────────
-  test('(explore-data) D35 — a question about the group, not the row: the stages of more than 150 deals', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName       = 'D35 — a condition on an aggregate';
-    const connectionName   = 'AggregateCondition';
-    const connectionVendor = 'duckdb';
-    const connectionCode   = toConnectionCode(connectionName, connectionVendor);
-    const copyFolder       = `${process.env.PORTABLE_EXECUTABLE_DIR}/db/sample-northwind-duckdb-test`;
-
-    await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-    await ConnectionsTestHelper.readUpdateAndAssertDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-
-    /** The SQL the Visual builder shows for the widget being edited. */
-    const visualSql = async (): Promise<string> => {
-      await clickDataTab(page);
-      await page.locator('#btnToggleVisualSql').click();
-      await page.locator('#preVisualSql').waitFor({ state: 'visible', timeout: 5_000 });
-      const sql = await page.locator('#preVisualSql').innerText();
-      await page.locator('#btnToggleVisualSql').click();
-      return sql;
-    };
-
-    try {
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await selectConnection(page, connectionName, connectionVendor);
-
-      await expect(page.locator('[id="btnTable-cube_demo.crm_deals"]')).toBeVisible({ timeout: 15_000 });
-
-      // ── the count, and the condition on it ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'tabulator', async () => {
-        await addGroupBy(page, 'stage');
-        await addAggregation(page, 0, 'COUNT', '*');
-        await setAggregationCondition(page, 0, '>', '150');
-        await addVisualSort(page, 0, 'count', 'DESC');
-      });
-
-      const overSql = await visualSql();
-      expect(overSql).toContain('HAVING COUNT(*) > 150');
-      // The expression, never the alias: four of the nine reject an alias here.
-      expect(overSql).not.toContain('HAVING "count"');
-      expect(overSql.indexOf('GROUP BY')).toBeLessThan(overSql.indexOf('HAVING'));
-      expect(overSql.indexOf('HAVING')).toBeLessThan(overSql.indexOf('ORDER BY'));
-
-      // ── two conditions, joined with AND ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'tabulator', async () => {
-        await addGroupBy(page, 'stage');
-        await addAggregation(page, 0, 'COUNT', '*');
-        await setAggregationCondition(page, 0, '>', '150');
-        await addAggregation(page, 1, 'SUM', 'amount');
-        await setAggregationCondition(page, 1, '>', '10000000');
-      });
-
-      const bothSql = await visualSql();
-      expect(bothSql).toContain('HAVING COUNT(*) > 150');
-      // A SUM is compared inside the DECIMAL cast it is selected in, so the two
-      // always read the same number.
-      expect(bothSql).toContain('AND CAST(SUM("amount") AS DECIMAL(31,4)) > 10000000');
-
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 6, h: 4 },  // tabulator — the stages of more than 150 deals
-        { x: 6, y: 0, w: 6, h: 4 },  // tabulator — and more than 10 million of amount
-      ]);
-
-      // ── the canvas path, the one a widget calls ──
-      const onCanvas = async (sql: string): Promise<Record<string, unknown>[]> =>
-        page.evaluate(async ({ connectionId, sql: text }) => {
-          const r = await fetch('/api/dp/queries/run-sql', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ connectionId, sql: text, params: {}, paramTypes: {} }),
-          });
-          const payload = await r.json();
-          return payload.data as Record<string, unknown>[];
-        }, { connectionId: connectionCode, sql });
-
-      const over = await onCanvas(overSql);
-      expect(over.map((r) => String(r.stage))).toEqual(['Closed Won', 'Closed Lost', 'Negotiation']);
-      expect(over.map((r) => Number(r.count))).toEqual([402, 244, 189]);
-      // Why the condition is doing something: the fourth stage has 148 deals.
-      expect(over.map((r) => String(r.stage))).not.toContain('Proposal');
-
-      const both = await onCanvas(bothSql);
-      expect(both.length).toBe(1);
-      expect(String(both[0].stage)).toBe('Closed Won');
-      // Closed Lost passes the count with 244 deals and fails the money with
-      // 9037500: the two conditions are joined with AND.
-      expect(Number(both[0].amount_sum)).toBeCloseTo(11971500, 2);
-
-      const d35CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d35Url } = await publishDashboard(page);
-      const d35Ids = await getCanvasComponentIds(page, d35CanvasId);
-      const d35ReportCode = d35Url.split('/').pop()!;
-
-      await page.goto(d35Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d35Ids, { tabulator: 2 });
-
-      // ── the published dashboard, asked through its own data door ──
-      const gridIds = d35Ids['tabulator'] ?? [];
-      expect(gridIds.length).toBe(2);
-      const published = async (componentId: string): Promise<Record<string, unknown>[]> =>
-        page.evaluate(async ({ rc, cid }) => {
-          const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-          const payload = await r.json();
-          return payload.data as Record<string, unknown>[];
-        }, { rc: d35ReportCode, cid: componentId });
-
-      expect((await published(gridIds[0])).map((r) => Number(r.count))).toEqual([402, 244, 189]);
-      const publishedBoth = await published(gridIds[1]);
-      expect(publishedBoth.length).toBe(1);
-      expect(String(publishedBoth[0].stage)).toBe('Closed Won');
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-      await ConnectionsTestHelper.deleteAndAssertDatabaseConnection(
-        new FluentTester(electronPage!), `${connectionCode}\\.xml`, connectionVendor,
-      );
-      await new FluentTester(electronPage!).deleteFolder(copyFolder);
-    }
-  });
-
-
-  // ──────────────────────────────────────────────────────
-  // D36 — Closed Won, or any big deal: matching ANY filter
-  //       (Phase 2a, TODO F3: match all / any)
-  //
-  // Two filters have always meant "both". "Everything Closed Won, plus any deal
-  // above 80000, wherever it stands" is one question the AND join cannot ask:
-  // ANDed, those two filters answer 27 deals - the big won ones - instead of
-  // the 474 the question is about.
-  //
-  // The Filter step carries the choice, and `any` joins the conditions with OR
-  // inside ONE pair of brackets. The brackets are the whole point: without them
-  // a condition the user adds later, or a parameter bound into the slicer, would
-  // bind tighter than the OR and quietly answer something else.
-  //
-  // What the text specs cannot prove, and this does (`truths-agora.out`, A39,
-  // over the frozen `cube_demo.crm_deals`):
-  //
-  //   Closed Won OR above 80000, by stage   Closed Won 402, Closed Lost 22, Proposal 20
-  //   the same two filters ANDed            27 deals in all
-  //   the OR, all stages                    474 deals in all
-  //
-  // Same shape as D24, D27-D35: a temporary duckdb connection pointed at a COPY
-  // of the shipped `northwind.duckdb`, which carries the `cube_demo` schema, so
-  // no shipped file is ever written to.
-  // ──────────────────────────────────────────────────────
-  test('(explore-data) D36 — Closed Won, or any big deal: matching ANY filter', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName       = 'D36 — match any filter';
-    const connectionName   = 'MatchAnyFilter';
-    const connectionVendor = 'duckdb';
-    const connectionCode   = toConnectionCode(connectionName, connectionVendor);
-    const copyFolder       = `${process.env.PORTABLE_EXECUTABLE_DIR}/db/sample-northwind-duckdb-test`;
-
-    await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-    await ConnectionsTestHelper.readUpdateAndAssertDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-
-    /** The SQL the Visual builder shows for the widget being edited. */
-    const visualSql = async (): Promise<string> => {
-      await clickDataTab(page);
-      await page.locator('#btnToggleVisualSql').click();
-      await page.locator('#preVisualSql').waitFor({ state: 'visible', timeout: 5_000 });
-      const sql = await page.locator('#preVisualSql').innerText();
-      await page.locator('#btnToggleVisualSql').click();
-      return sql;
-    };
-
-    try {
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await selectConnection(page, connectionName, connectionVendor);
-
-      await expect(page.locator('[id="btnTable-cube_demo.crm_deals"]')).toBeVisible({ timeout: 15_000 });
-
-      // ── the two filters, matched ANY ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'tabulator', async () => {
-        await addVisualFilter(page, 0, 'stage', 'equals', 'Closed Won');
-        await addVisualFilter(page, 1, 'amount', 'greater_than', '80000');
-        await matchAnyFilter(page);
-        await addGroupBy(page, 'stage');
-        await addAggregation(page, 0, 'COUNT', '*');
-        await addVisualSort(page, 0, 'count', 'DESC');
-      });
-
-      const anySql = await visualSql();
-      expect(anySql).toContain('OR "amount" > 80000)');
-      // One pair of brackets around the whole set, and a WHERE that still
-      // stands where a WHERE stands.
-      expect(anySql).toContain('WHERE ("stage" = \'Closed Won\'');
-      expect(anySql.indexOf('WHERE (')).toBeLessThan(anySql.indexOf('GROUP BY'));
-
-      // ── the same two filters, matched ALL: the question nobody asked ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'tabulator', async () => {
-        await addVisualFilter(page, 0, 'stage', 'equals', 'Closed Won');
-        await addVisualFilter(page, 1, 'amount', 'greater_than', '80000');
-        await addGroupBy(page, 'stage');
-        await addAggregation(page, 0, 'COUNT', '*');
-      });
-
-      const allSql = await visualSql();
-      expect(allSql).toContain('AND "amount" > 80000');
-      expect(allSql).not.toContain('OR "amount"');
-      expect(allSql).not.toContain('WHERE (');
-
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 6, h: 4 },  // tabulator — Closed Won OR a big deal
-        { x: 6, y: 0, w: 6, h: 4 },  // tabulator — the same two filters ANDed
-      ]);
-
-      // ── the canvas path, the one a widget calls ──
-      const onCanvas = async (sql: string): Promise<Record<string, unknown>[]> =>
-        page.evaluate(async ({ connectionId, sql: text }) => {
-          const r = await fetch('/api/dp/queries/run-sql', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ connectionId, sql: text, params: {}, paramTypes: {} }),
-          });
-          const payload = await r.json();
-          return payload.data as Record<string, unknown>[];
-        }, { connectionId: connectionCode, sql });
-
-      const anyRows = await onCanvas(anySql);
-      expect(anyRows.map((r) => String(r.stage)).slice(0, 3))
-        .toEqual(['Closed Won', 'Closed Lost', 'Proposal']);
-      expect(anyRows.map((r) => Number(r.count)).slice(0, 3)).toEqual([402, 22, 20]);
-      // 474 deals in all: every Closed Won deal, and the big deals of the five
-      // other stages.
-      expect(anyRows.reduce((sum, r) => sum + Number(r.count), 0)).toBe(474);
-
-      // The AND answers a different question entirely: 27 big won deals.
-      const allRows = await onCanvas(allSql);
-      expect(allRows.length).toBe(1);
-      expect(String(allRows[0].stage)).toBe('Closed Won');
-      expect(Number(allRows[0].count)).toBe(27);
-
-      const d36CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d36Url } = await publishDashboard(page);
-      const d36Ids = await getCanvasComponentIds(page, d36CanvasId);
-      const d36ReportCode = d36Url.split('/').pop()!;
-
-      await page.goto(d36Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d36Ids, { tabulator: 2 });
-
-      // ── the published dashboard, asked through its own data door ──
-      const gridIds = d36Ids['tabulator'] ?? [];
-      expect(gridIds.length).toBe(2);
-      const published = async (componentId: string): Promise<Record<string, unknown>[]> =>
-        page.evaluate(async ({ rc, cid }) => {
-          const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-          const payload = await r.json();
-          return payload.data as Record<string, unknown>[];
-        }, { rc: d36ReportCode, cid: componentId });
-
-      const publishedAny = await published(gridIds[0]);
-      expect(publishedAny.reduce((sum, r) => sum + Number(r.count), 0)).toBe(474);
-      const publishedAll = await published(gridIds[1]);
-      expect(publishedAll.length).toBe(1);
-      expect(Number(publishedAll[0].count)).toBe(27);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-      await ConnectionsTestHelper.deleteAndAssertDatabaseConnection(
-        new FluentTester(electronPage!), `${connectionCode}\\.xml`, connectionVendor,
-      );
-      await new FluentTester(electronPage!).deleteFolder(copyFolder);
-    }
-  });
-
-
-  // ──────────────────────────────────────────────────────
-  // D37 — which stages are there: grouping with nothing to summarize
-  //       (Phase 2a, TODO F4: SELECT DISTINCT)
-  //
-  // "Which values does this column hold?" is a question of its own, and it is
-  // the one a grouping with no Summarize asks. Until now the grouping was
-  // silently dropped and the widget answered every row of the table - 1200
-  // deals instead of the 6 stages.
-  //
-  // It is written as SELECT DISTINCT over the grouped columns, and a distinct
-  // query that sorts sorts OUTSIDE itself, as a derived table: the NULLs-last
-  // CASE every sorted query in the product carries is an expression the SELECT
-  // list does not hold, and PostgreSQL, Oracle, Db2 and SQL Server refuse such
-  // an ORDER BY for a SELECT DISTINCT outright.
-  //
-  // What the text specs cannot prove, and this does (`truths-agora.out`, A40,
-  // over the frozen `cube_demo.crm_deals`):
-  //
-  //   the stages there are   Closed Lost, Closed Won, Negotiation, Proposal, Prospecting, Qualification
-  //   the rows behind them   1200 deals, 6 distinct stages
-  //
-  // Same shape as D24, D27-D36: a temporary duckdb connection pointed at a COPY
-  // of the shipped `northwind.duckdb`, which carries the `cube_demo` schema, so
-  // no shipped file is ever written to.
-  // ──────────────────────────────────────────────────────
-  test('(explore-data) D37 — which stages are there: grouping with nothing to summarize', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName       = 'D37 — the distinct combinations';
-    const connectionName   = 'DistinctCombinations';
-    const connectionVendor = 'duckdb';
-    const connectionCode   = toConnectionCode(connectionName, connectionVendor);
-    const copyFolder       = `${process.env.PORTABLE_EXECUTABLE_DIR}/db/sample-northwind-duckdb-test`;
-
-    await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-    await ConnectionsTestHelper.readUpdateAndAssertDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-
-    /** The SQL the Visual builder shows for the widget being edited. */
-    const visualSql = async (): Promise<string> => {
-      await clickDataTab(page);
-      await page.locator('#btnToggleVisualSql').click();
-      await page.locator('#preVisualSql').waitFor({ state: 'visible', timeout: 5_000 });
-      const sql = await page.locator('#preVisualSql').innerText();
-      await page.locator('#btnToggleVisualSql').click();
-      return sql;
-    };
-
-    try {
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await selectConnection(page, connectionName, connectionVendor);
-
-      await expect(page.locator('[id="btnTable-cube_demo.crm_deals"]')).toBeVisible({ timeout: 15_000 });
-
-      // ── the stages, sorted: the distinct rows become a derived table ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'tabulator', async () => {
-        await addGroupBy(page, 'stage');
-        await addVisualSort(page, 0, 'stage', 'ASC');
-      });
-
-      const sortedSql = await visualSql();
-      expect(sortedSql).toContain('SELECT DISTINCT "stage"');
-      expect(sortedSql).toContain(') distinct_rows');
-      expect(sortedSql).toContain('ORDER BY CASE WHEN "stage" IS NULL THEN 1 ELSE 0 END, "stage" ASC');
-      // The grouping is not dropped any more, and it is not a GROUP BY either.
-      expect(sortedSql).not.toContain('GROUP BY');
-
-      // ── the same question unsorted: the distinct query on its own ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'tabulator', async () => {
-        await addGroupBy(page, 'stage');
-      });
-
-      const plainSql = await visualSql();
-      expect(plainSql).toContain('SELECT DISTINCT "stage"');
-      expect(plainSql).not.toContain('distinct_rows');
-
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 6, h: 4 },  // tabulator — the stages, sorted
-        { x: 6, y: 0, w: 6, h: 4 },  // tabulator — the same, unsorted
-      ]);
-
-      // ── the canvas path, the one a widget calls ──
-      const onCanvas = async (sql: string): Promise<Record<string, unknown>[]> =>
-        page.evaluate(async ({ connectionId, sql: text }) => {
-          const r = await fetch('/api/dp/queries/run-sql', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ connectionId, sql: text, params: {}, paramTypes: {} }),
-          });
-          const payload = await r.json();
-          return payload.data as Record<string, unknown>[];
-        }, { connectionId: connectionCode, sql });
-
-      const sorted = await onCanvas(sortedSql);
-      expect(sorted.map((r) => String(r.stage))).toEqual([
-        'Closed Lost', 'Closed Won', 'Negotiation', 'Proposal', 'Prospecting', 'Qualification',
-      ]);
-      // 6 rows, not the 1200 the dropped grouping used to answer.
-      expect(sorted.length).toBe(6);
-
-      const plain = await onCanvas(plainSql);
-      expect(plain.length).toBe(6);
-      expect(plain.map((r) => String(r.stage)).sort()).toEqual([
-        'Closed Lost', 'Closed Won', 'Negotiation', 'Proposal', 'Prospecting', 'Qualification',
-      ]);
-
-      const d37CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d37Url } = await publishDashboard(page);
-      const d37Ids = await getCanvasComponentIds(page, d37CanvasId);
-      const d37ReportCode = d37Url.split('/').pop()!;
-
-      await page.goto(d37Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d37Ids, { tabulator: 2 });
-
-      // ── the published dashboard, asked through its own data door ──
-      const gridIds = d37Ids['tabulator'] ?? [];
-      expect(gridIds.length).toBe(2);
-      const published = async (componentId: string): Promise<Record<string, unknown>[]> =>
-        page.evaluate(async ({ rc, cid }) => {
-          const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-          const payload = await r.json();
-          return payload.data as Record<string, unknown>[];
-        }, { rc: d37ReportCode, cid: componentId });
-
-      expect((await published(gridIds[0])).map((r) => String(r.stage))).toEqual([
-        'Closed Lost', 'Closed Won', 'Negotiation', 'Proposal', 'Prospecting', 'Qualification',
-      ]);
-      expect((await published(gridIds[1])).length).toBe(6);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-      await ConnectionsTestHelper.deleteAndAssertDatabaseConnection(
-        new FluentTester(electronPage!), `${connectionCode}\\.xml`, connectionVendor,
-      );
-      await new FluentTester(electronPage!).deleteFolder(copyFolder);
-    }
-  });
-
-  // ──────────────────────────────────────────────────
-  // D38 — how the money splits between the stages: a % of total
-  //       (Phase 2a, TODO F9: share of the whole result)
-  //
-  // "Closed Won is 12 million - is that a lot?" only has an answer next to the
-  // whole: 29% of the money. The share is the number every pie chart and every
-  // breakdown is really about, and until now nothing in the product computed it
-  // - the percent options of the widgets only FORMAT a number that is already a
-  // share, and the pivot's totals are its own row and column sums.
-  //
-  // It is a window over the grouped rows, because the total is a number no
-  // single grouped row holds: `100.0 * SUM(amount) / NULLIF(SUM(SUM(amount))
-  // OVER (), 0)`. The HAVING and the ORDER BY keep the plain aggregate - no
-  // vendor allows a window function in a HAVING, and the total is one number for
-  // the whole result, so the order the shares make is the order the money makes.
-  //
-  // What the text specs cannot prove, and this does (`truths-agora.out`, A41,
-  // over the frozen `cube_demo.crm_deals`):
-  //
-  //   Closed Won     11,971,500   29.12%
-  //   Closed Lost     9,037,500   21.98%
-  //   Proposal        5,873,000   14.28%
-  //   Negotiation     5,822,000   14.16%
-  //   Qualification   5,572,500   13.55%
-  //   Prospecting     2,839,500    6.91%
-  //   the six shares add up to 100, over 41,116,000 of money
-  //
-  // Same shape as D24, D27-D37: a temporary duckdb connection pointed at a COPY
-  // of the shipped `northwind.duckdb`, which carries the `cube_demo` schema, so
-  // no shipped file is ever written to.
-  // ──────────────────────────────────────────────────
-  test('(explore-data) D38 — how the money splits between the stages: a % of total', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName       = 'D38 — the share of the whole';
-    const connectionName   = 'ShareOfTheWhole';
-    const connectionVendor = 'duckdb';
-    const connectionCode   = toConnectionCode(connectionName, connectionVendor);
-    const copyFolder       = `${process.env.PORTABLE_EXECUTABLE_DIR}/db/sample-northwind-duckdb-test`;
-
-    await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-    await ConnectionsTestHelper.readUpdateAndAssertDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-
-    /** The SQL the Visual builder shows for the widget being edited. */
-    const visualSql = async (): Promise<string> => {
-      await clickDataTab(page);
-      await page.locator('#btnToggleVisualSql').click();
-      await page.locator('#preVisualSql').waitFor({ state: 'visible', timeout: 5_000 });
-      const sql = await page.locator('#preVisualSql').innerText();
-      await page.locator('#btnToggleVisualSql').click();
-      return sql;
-    };
-
-    try {
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await selectConnection(page, connectionName, connectionVendor);
-
-      await expect(page.locator('[id="btnTable-cube_demo.crm_deals"]')).toBeVisible({ timeout: 15_000 });
-
-      // ── the money of each stage, and the share of the whole it is ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'tabulator', async () => {
-        await addGroupBy(page, 'stage');
-        await addAggregation(page, 0, 'SUM', 'amount');
-        await addAggregation(page, 1, 'SUM', 'amount');
-        await showAggregationAs(page, 1, 'share');
-        await addVisualSort(page, 0, 'amount_sum', 'DESC');
-      });
-
-      const shareSql = await visualSql();
-      expect(shareSql).toContain('NULLIF(SUM(CAST(SUM("amount") AS DECIMAL(31,4))) OVER (), 0)');
-      // The share stands apart from the number it is a share of.
-      expect(shareSql).toContain('AS "amount_sum"');
-      expect(shareSql).toContain('AS "amount_sum_pct"');
-      // The window never reaches the ORDER BY: the plain aggregate sorts.
-      expect(shareSql.split('ORDER BY')[1]).not.toContain('OVER ()');
-
-      // ── the same aggregate without the share: nothing changed for it ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'tabulator', async () => {
-        await addGroupBy(page, 'stage');
-        await addAggregation(page, 0, 'SUM', 'amount');
-      });
-
-      const plainSql = await visualSql();
-      expect(plainSql).not.toContain('OVER ()');
-      expect(plainSql).toContain('AS "amount_sum"');
-
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 6, h: 4 },  // tabulator — the money and its share
-        { x: 6, y: 0, w: 6, h: 4 },  // tabulator — the money alone
-      ]);
-
-      // ── the canvas path, the one a widget calls ──
-      const onCanvas = async (sql: string): Promise<Record<string, unknown>[]> =>
-        page.evaluate(async ({ connectionId, sql: text }) => {
-          const r = await fetch('/api/dp/queries/run-sql', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ connectionId, sql: text, params: {}, paramTypes: {} }),
-          });
-          const payload = await r.json();
-          return payload.data as Record<string, unknown>[];
-        }, { connectionId: connectionCode, sql });
-
-      const shares = await onCanvas(shareSql);
-      expect(shares.map((r) => String(r.stage))).toEqual([
-        'Closed Won', 'Closed Lost', 'Proposal', 'Negotiation', 'Qualification', 'Prospecting',
-      ]);
-      const pct = shares.map((r) => Math.round(Number(r.amount_sum_pct) * 100) / 100);
-      expect(pct).toEqual([29.12, 21.98, 14.28, 14.16, 13.55, 6.91]);
-      // A share of the whole, so the six of them are the whole.
-      expect(Math.round(pct.reduce((a, b) => a + b, 0))).toBe(100);
-      expect(Number(shares[0].amount_sum)).toBe(11_971_500);
-
-      const plain = await onCanvas(plainSql);
-      expect(plain.length).toBe(6);
-      expect(Object.keys(plain[0])).not.toContain('amount_sum_pct');
-
-      const d38CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d38Url } = await publishDashboard(page);
-      const d38Ids = await getCanvasComponentIds(page, d38CanvasId);
-      const d38ReportCode = d38Url.split('/').pop()!;
-
-      await page.goto(d38Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d38Ids, { tabulator: 2 });
-
-      // ── the published dashboard, asked through its own data door ──
-      const gridIds = d38Ids['tabulator'] ?? [];
-      expect(gridIds.length).toBe(2);
-      const published = async (componentId: string): Promise<Record<string, unknown>[]> =>
-        page.evaluate(async ({ rc, cid }) => {
-          const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-          const payload = await r.json();
-          return payload.data as Record<string, unknown>[];
-        }, { rc: d38ReportCode, cid: componentId });
-
-      const publishedShares = await published(gridIds[0]);
-      expect(publishedShares.map((r) => Math.round(Number(r.amount_sum_pct) * 100) / 100))
-        .toEqual([29.12, 21.98, 14.28, 14.16, 13.55, 6.91]);
-      expect((await published(gridIds[1])).length).toBe(6);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-      await ConnectionsTestHelper.deleteAndAssertDatabaseConnection(
-        new FluentTester(electronPage!), `${connectionCode}\\.xml`, connectionVendor,
-      );
-      await new FluentTester(electronPage!).deleteFolder(copyFolder);
-    }
-  });
-
-  // ──────────────────────────────────────────────────
-  // D39 — the deals closed so far: a running total over the months
-  //       (Phase 2a, TODO F10: running total)
-  //
-  // A bar per month answers "how did March do?"; the cumulative line answers
-  // "where are we for the year?" - and that second question had no answer in
-  // the product at all: no widget accumulates anything in the browser.
-  //
-  // It is a window whose frame starts at the first row the query answers:
-  // `SUM(COUNT(*)) OVER (ORDER BY <month bucket> ROWS UNBOUNDED PRECEDING)`.
-  // The window's ORDER BY is the bucket the query groups by, carrying the same
-  // NULLs-last CASE every sort in the product carries, so the deals that have
-  // not closed - which have no month - are one bucket at the END of the series
-  // (T6) instead of a step that lifts the whole line before it starts.
-  //
-  // What the text specs cannot prove, and this does (`truths-agora.out`, A42,
-  // over the frozen `cube_demo.crm_deals`):
-  //
-  //   2025-01     1 closed,     1 so far
-  //   2025-06    35 closed,   131 so far
-  //   2026-09    33 closed,   646 so far   ← every deal that has closed
-  //   (no month) 554 open,   1200 so far   ← last, and only then all 1200
-  //
-  // Same shape as D24, D27-D38: a temporary duckdb connection pointed at a COPY
-  // of the shipped `northwind.duckdb`, which carries the `cube_demo` schema, so
-  // no shipped file is ever written to.
-  // ──────────────────────────────────────────────────
-  test('(explore-data) D39 — the deals closed so far: a running total over the months', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName       = 'D39 — the deals so far';
-    const connectionName   = 'TheDealsSoFar';
-    const connectionVendor = 'duckdb';
-    const connectionCode   = toConnectionCode(connectionName, connectionVendor);
-    const copyFolder       = `${process.env.PORTABLE_EXECUTABLE_DIR}/db/sample-northwind-duckdb-test`;
-
-    await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-    await ConnectionsTestHelper.readUpdateAndAssertDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-
-    /** The SQL the Visual builder shows for the widget being edited. */
-    const visualSql = async (): Promise<string> => {
-      await clickDataTab(page);
-      await page.locator('#btnToggleVisualSql').click();
-      await page.locator('#preVisualSql').waitFor({ state: 'visible', timeout: 5_000 });
-      const sql = await page.locator('#preVisualSql').innerText();
-      await page.locator('#btnToggleVisualSql').click();
-      return sql;
-    };
-
-    try {
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await selectConnection(page, connectionName, connectionVendor);
-
-      await expect(page.locator('[id="btnTable-cube_demo.crm_deals"]')).toBeVisible({ timeout: 15_000 });
-
-      // ── the deals of each month, and the deals closed so far ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'tabulator', async () => {
-        await addGroupBy(page, 'close_date');
-        await setTimeBucket(page, 'close_date', 'month');
-        await addAggregation(page, 0, 'COUNT', '*');
-        await addAggregation(page, 1, 'COUNT', '*');
-        await showAggregationAs(page, 1, 'runningTotal');
-        await addVisualSort(page, 0, 'close_date', 'ASC');
-      });
-
-      const runningSql = await visualSql();
-      expect(runningSql).toContain('SUM(COUNT(*)) OVER (ORDER BY CASE WHEN ');
-      expect(runningSql).toContain('ROWS UNBOUNDED PRECEDING) AS "count_running"');
-      // The accumulated column stands apart from the number it accumulates.
-      expect(runningSql).toContain('COUNT(*) AS "count"');
-      // The window never reaches the query's own ORDER BY.
-      expect(runningSql.split('ORDER BY').pop()).not.toContain('OVER (');
-
-      // ── the same two counts without the accumulation ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'tabulator', async () => {
-        await addGroupBy(page, 'close_date');
-        await setTimeBucket(page, 'close_date', 'month');
-        await addAggregation(page, 0, 'COUNT', '*');
-        await addVisualSort(page, 0, 'close_date', 'ASC');
-      });
-
-      const plainSql = await visualSql();
-      expect(plainSql).not.toContain('OVER (');
-      expect(plainSql).toContain('COUNT(*) AS "count"');
-
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 6, h: 4 },  // tabulator — the months and the total so far
-        { x: 6, y: 0, w: 6, h: 4 },  // tabulator — the months alone
-      ]);
-
-      // ── the canvas path, the one a widget calls ──
-      const onCanvas = async (sql: string): Promise<Record<string, unknown>[]> =>
-        page.evaluate(async ({ connectionId, sql: text }) => {
-          const r = await fetch('/api/dp/queries/run-sql', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ connectionId, sql: text, params: {}, paramTypes: {} }),
-          });
-          const payload = await r.json();
-          return payload.data as Record<string, unknown>[];
-        }, { connectionId: connectionCode, sql });
-
-      const series = await onCanvas(runningSql);
-      // 21 months that closed a deal, and the bucket of those that have not.
-      expect(series.length).toBe(22);
-      expect(String(series[0].close_date)).toBe('2025-01');
-      expect(Number(series[0].count)).toBe(1);
-      expect(Number(series[0].count_running)).toBe(1);
-
-      // Every step is the month before it plus this month: that is what
-      // "so far" means, and the plain counts on their own never show it.
-      let soFar = 0;
-      for (const row of series) {
-        soFar += Number(row.count);
-        expect(Number(row.count_running)).toBe(soFar);
-      }
-
-      // The deals with no close date are one bucket, LAST in the series, where
-      // the running total finally reaches every row of the table (T6).
-      const last = series[series.length - 1];
-      expect(last.close_date === null || last.close_date === '').toBe(true);
-      expect(Number(last.count)).toBe(554);
-      expect(Number(last.count_running)).toBe(1200);
-      // The month before it is the last month that closed anything.
-      const lastMonth = series[series.length - 2];
-      expect(String(lastMonth.close_date)).toBe('2026-09');
-      expect(Number(lastMonth.count_running)).toBe(646);
-
-      const plain = await onCanvas(plainSql);
-      expect(plain.length).toBe(22);
-      expect(Object.keys(plain[0])).not.toContain('count_running');
-
-      const d39CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d39Url } = await publishDashboard(page);
-      const d39Ids = await getCanvasComponentIds(page, d39CanvasId);
-      const d39ReportCode = d39Url.split('/').pop()!;
-
-      await page.goto(d39Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d39Ids, { tabulator: 2 });
-
-      // ── the published dashboard, asked through its own data door ──
-      const gridIds = d39Ids['tabulator'] ?? [];
-      expect(gridIds.length).toBe(2);
-      const published = async (componentId: string): Promise<Record<string, unknown>[]> =>
-        page.evaluate(async ({ rc, cid }) => {
-          const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-          const payload = await r.json();
-          return payload.data as Record<string, unknown>[];
-        }, { rc: d39ReportCode, cid: componentId });
-
-      const publishedSeries = await published(gridIds[0]);
-      expect(publishedSeries.length).toBe(22);
-      expect(Number(publishedSeries[publishedSeries.length - 1].count_running)).toBe(1200);
-      expect(Number(publishedSeries[publishedSeries.length - 2].count_running)).toBe(646);
-      expect((await published(gridIds[1])).length).toBe(22);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-      await ConnectionsTestHelper.deleteAndAssertDatabaseConnection(
-        new FluentTester(electronPage!), `${connectionCode}\\.xml`, connectionVendor,
-      );
-      await new FluentTester(electronPage!).deleteFolder(copyFolder);
-    }
-  });
-
-
-  // ──────────────────────────────────────────────────
-  // D40 — the bind chip offers the values the server sets
-  //       (Phase 4, TODO 18c: builtins in the visual query builder)
-  //
-  // A filter row in the Visual builder could only ever be bound to a parameter
-  // the dashboard itself declares. Everything the server knows about whoever is
-  // looking - their email, their groups, their tenant, today - had to be typed
-  // into the SQL by hand, in the Finetune tab, by somebody who knew the names.
-  //
-  // The chip now offers both: the dashboard's own parameters first, then, under
-  // "Set by the server", every name `/api/dp/user-variables` returns for the
-  // person signed in. The names are the server's list, never a second copy kept
-  // in the browser, so a name the server adds (a `dp_attr_*`) shows up here
-  // without a line changing.
-  //
-  // Binding writes the same `${name}` text a hand-typed one writes, so the
-  // generated SQL is one ANSI text on every vendor and the value never appears
-  // in it: the server fills it in when the widget runs (R9).
-  //
-  // The two halves, over the frozen `cube_demo` support desk (15 agents,
-  // 3000 tickets, none of them opened after 2026-09-29):
-  //   - bound to `dp_user_email`, `email <> ${dp_user_email}` answers 15: the
-  //     server's value really arrived, because a value that never arrived binds
-  //     NULL and `<>` then answers nobody;
-  //   - the same value with `email = ${dp_user_email}` answers 0: whoever is
-  //     signed in is not one of the demo's support agents - the filter is a
-  //     real filter, not a pass-through;
-  //   - bound to `dp_today`, the tickets opened on or before today are exactly
-  //     as many as the same query answers for the real calendar day, and the
-  //     day is bound as a day, not as text.
-  //
-  // Same shape as D24, D27-D39: a temporary duckdb connection pointed at a COPY
-  // of the shipped `northwind.duckdb`, which carries the `cube_demo` schema, so
-  // no shipped file is ever written to.
-  // ──────────────────────────────────────────────────
-  test('(explore-data) D40 — the bind chip offers the values the server sets', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName       = 'D40 — the values the server sets';
-    const connectionName   = 'BuiltinsInTheChip';
-    const connectionVendor = 'duckdb';
-    const connectionCode   = toConnectionCode(connectionName, connectionVendor);
-    const copyFolder       = `${process.env.PORTABLE_EXECUTABLE_DIR}/db/sample-northwind-duckdb-test`;
-
-    await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-    await ConnectionsTestHelper.readUpdateAndAssertDatabaseConnection(
-      new FluentTester(electronPage!), connectionName, connectionVendor,
-    );
-
-    /** The SQL the Visual builder shows for the widget being edited. */
-    const visualSql = async (): Promise<string> => {
-      await clickDataTab(page);
-      await page.locator('#btnToggleVisualSql').click();
-      await page.locator('#preVisualSql').waitFor({ state: 'visible', timeout: 5_000 });
-      const sql = await page.locator('#preVisualSql').innerText();
-      await page.locator('#btnToggleVisualSql').click();
-      return sql;
-    };
-
-    try {
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await selectConnection(page, connectionName, connectionVendor);
-
-      await expect(page.locator('[id="btnTable-cube_demo.support_agents"]')).toBeVisible({ timeout: 15_000 });
-
-      // One parameter of the dashboard's own, so both groups of the chip are
-      // there to tell apart: this one is asked of the person looking, the
-      // others are known about them without asking.
-      await addFilterBarParam(page,
-        "reportParameters {\n" +
-        "  parameter('team') {\n" +
-        "    type 'string'\n" +
-        "    label 'Team'\n" +
-        "    defaultValue 'Tier 1'\n" +
-        "    required false\n" +
-        "  }\n" +
-        "}"
-      );
-
-      // What the server says it knows about whoever is signed in. The chip's
-      // second group is this list, so the test never carries a copy of it.
-      const fromTheServer: Record<string, string> = await page.evaluate(async () => {
-        const r = await fetch('/api/dp/user-variables');
-        return (await r.json()) as Record<string, string>;
-      });
-      expect(Object.keys(fromTheServer)).toEqual(
-        expect.arrayContaining(['dp_user_id', 'dp_user_email', 'dp_user_groups', 'dp_user_role',
-                                'dp_tenant_id', 'dp_today', 'dp_now']));
-      // The server knows an email only for an account that has one; the names above are what the
-      // chip offers either way, and what it binds is the text, empty or not.
-      const me = fromTheServer['dp_user_email'];
-      expect(typeof me).toBe('string');
-      const knowsMe = me.length > 0;
-
-      // ── everybody but me: the chip's own offer, and the value behind it ──
-      await addVisualWidget(page, 'cube_demo.support_agents', 'tabulator', async () => {
-        await addAggregation(page, 0, 'COUNT', '*');
-        await addVisualFilter(page, 0, 'email', 'not_equals');
-
-        // The dashboard's parameter first, and not inside the server's group.
-        const declared = await page.locator('#selectBindParam-0 > option')
-          .evaluateAll((els) => els.map((e) => (e as HTMLOptionElement).value).filter((v) => v));
-        expect(declared).toContain('team');
-        expect(declared).not.toContain('dp_user_email');
-
-        // Then the server's, every one of them, in the order the server gave.
-        const group = page.locator('#selectBindParam-0-serverGroup');
-        await expect(group).toHaveCount(1);
-        const offered = await group.locator('option')
-          .evaluateAll((els) => els.map((e) => (e as HTMLOptionElement).value));
-        expect(offered).toEqual(Object.keys(fromTheServer));
-
-        await bindVisualFilterToParam(page, 0, 'dp_user_email');
-      });
-
-      const everybodyElseSql = await visualSql();
-      // The bound name is written the way a hand-typed one is written, and the
-      // value the server knows is nowhere in the text.
-      expect(everybodyElseSql).toContain('"email" <> ${dp_user_email}');
-      expect(everybodyElseSql).not.toContain("'${dp_user_email}'");
-      expect(knowsMe && everybodyElseSql.includes(me), 'the value itself is not in the text').toBe(false);
-
-      // ── me: the same value, the opposite question ──
-      await addVisualWidget(page, 'cube_demo.support_agents', 'tabulator', async () => {
-        await addAggregation(page, 0, 'COUNT', '*');
-        await addVisualFilter(page, 0, 'email', 'equals');
-        await bindVisualFilterToParam(page, 0, 'dp_user_email');
-      });
-      const meSql = await visualSql();
-      expect(meSql).toContain('"email" = ${dp_user_email}');
-      expect(knowsMe && meSql.includes(me), 'the value itself is not in the text').toBe(false);
-
-      // ── the tickets opened on or before today, the day the server says ──
-      await addVisualWidget(page, 'cube_demo.support_tickets', 'tabulator', async () => {
-        await addAggregation(page, 0, 'COUNT', '*');
-        await addVisualFilter(page, 0, 'opened_date', 'less_or_equal');
-        await bindVisualFilterToParam(page, 0, 'dp_today');
-      });
-      const todaySql = await visualSql();
-      expect(todaySql).toContain('${dp_today}');
-      expect(todaySql).not.toContain(fromTheServer['dp_today']);
-
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 4, h: 4 },  // tabulator — every agent but me
-        { x: 4, y: 0, w: 4, h: 4 },  // tabulator — me, if the desk knows me
-        { x: 8, y: 0, w: 4, h: 4 },  // tabulator — the tickets opened by today
-      ]);
-
-      // ── the canvas path, the one a widget calls, with the server's values ──
-      const onCanvas = async (sql: string, params: Record<string, string>,
-                              paramTypes: Record<string, string> = {}): Promise<number> =>
-        page.evaluate(async ({ connectionId, sql: text, params: p, paramTypes: t }) => {
-          const r = await fetch('/api/dp/queries/run-sql', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ connectionId, sql: text, params: p, paramTypes: t }),
-          });
-          const payload = await r.json();
-          const rows = payload.data as Record<string, unknown>[];
-          return Number(Object.values(rows[0])[0]);
-        }, { connectionId: connectionCode, sql, params, paramTypes });
-
-      // All 15 agents are somebody else: the value arrived, because a value
-      // that never arrived is NULL and `<>` would answer 0.
-      expect(await onCanvas(everybodyElseSql, { dp_user_email: me })).toBe(15);
-      // And none of them is me: the filter filters. No agent has an empty email either, so for an
-      // account the desk does not know the question finds nobody, exactly as for one it knows.
-      expect(await onCanvas(meSql, { dp_user_email: me })).toBe(0);
-
-      // The day is a day. Every one of the 3000 tickets was opened on or before
-      // 2026-09-29, so today - whenever this runs after that - answers all of
-      // them, and so does the real calendar day asked for on its own.
-      const today = fromTheServer['dp_today'];
-      const byToday = await onCanvas(todaySql, { dp_today: today }, { dp_today: 'date' });
-      expect(byToday).toBe(3000);
-      // 712 tickets were opened on or before 30 June 2025 in the data as shipped: the day moves with it.
-      const june = shiftedDay('2025-06-30', await demoShiftDays(page, connectionCode));
-      expect(await onCanvas(todaySql, { dp_today: june }, { dp_today: 'date' })).toBe(712);
-
-      const d40CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d40Url } = await publishDashboard(page);
-      const d40Ids = await getCanvasComponentIds(page, d40CanvasId);
-      const d40ReportCode = d40Url.split('/').pop()!;
-
-      await page.goto(d40Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d40Ids, { tabulator: 3 });
-
-      // ── the published dashboard, which nobody hands any value to: the
-      //    server fills the builtins in for whoever opens it ──
-      const gridIds = d40Ids['tabulator'] ?? [];
-      expect(gridIds.length).toBe(3);
-      const published = async (componentId: string): Promise<number> =>
-        page.evaluate(async ({ rc, cid }) => {
-          const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-          const payload = await r.json();
-          const rows = payload.data as Record<string, unknown>[];
-          return Number(Object.values(rows[0])[0]);
-        }, { rc: d40ReportCode, cid: componentId });
-
-      expect(await published(gridIds[0])).toBe(15);
-      expect(await published(gridIds[1])).toBe(0);
-      expect(await published(gridIds[2])).toBe(3000);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-      await ConnectionsTestHelper.deleteAndAssertDatabaseConnection(
-        new FluentTester(electronPage!), `${connectionCode}\\.xml`, connectionVendor,
-      );
-      await new FluentTester(electronPage!).deleteFolder(copyFolder);
-    }
-  });
-
-
-  // ──────────────────────────────────────────────────
-  // D41 — a cube's dashboard filter, followed by the server
-  //       (Phase 4, TODO 21b: builtins in paramBindings, R9)
-  //
-  // D40 bound a raw table's filter to a value the server sets. A cube widget
-  // has no filter of that shape: what it carries is a binding - member,
-  // operator, parameter - and until now the parameter had to be one the
-  // dashboard declares and the viewer answers in the filter bar.
-  //
-  // It can now be a name the server sets instead. The author picks it under
-  // "Set by the server" in the same chip; nobody answers it, nobody sees it in
-  // the filter bar, and nobody can type it: the value is the server's, for
-  // whoever is looking, on both kinds of tile.
-  //
-  //   - frozen (Mode 1): the generated SQL carries `${dp_user_id}` and the
-  //     dashboard's own script binds it when the tile runs;
-  //   - live (Mode 2): the binding lives in the published
-  //     `-cube-widgets.json` entry and is bound a moment before the statement
-  //     runs, ANDed with whatever the viewer ticked.
-  //
-  // The two halves, over the frozen `cube_demo` support desk (3000 tickets,
-  // 2959 of them somebody's, 15 agents):
-  //   - `Agent <> dp_user_id` answers 2959: the server's value really arrived,
-  //     because a value that never arrived binds NULL and `<>` then answers
-  //     nobody;
-  //   - `Agent = dp_user_id` answers 0: whoever is signed in is not one of the
-  //     demo's agents, so the binding is a real filter and not a pass-through;
-  //   - the live tile answers the same 2959, and neither a `dp_user_id` sent
-  //     in the request nor a binding sent in its body moves it by one ticket.
-  //
-  // The shipped sample duckdb connection is read, never written, exactly as
-  // D23 reads it: the cube is the shipped Support Desk and no file is touched.
-  // ──────────────────────────────────────────────────
-  test('(explore-data) D41 — a cube tile that follows whoever is looking', async () => {
-    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    const canvasName           = 'D41 — the tickets that are mine';
-    const cubeId               = 'support-desk';
-    const sampleConnectionCode = 'rbt-sample-northwind-duckdb-4f2';
-
-    // The shipped sample connection and its cubes are hidden until asked for.
-    await page.goto(AGORA_BASE_URL);
-    await page.waitForLoadState('networkidle');
-    await page.evaluate(async () => {
-      const res = await fetch('/api/dp/system/preferences', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ settings: { showsamples: true } }),
-      });
-      if (!res.ok) throw new Error(`enable showsamples failed: ${res.status} ${await res.text()}`);
+      const filters = { to: closing, min: 31999.99 };
+      const [{ count: byTheDay }] = await dashboard.rowsOf('deals by the day', filters);
+      expect(Number(byTheDay)).toBe(425);
+      const [{ count: big }] = await dashboard.rowsOf('big deals', filters);
+      expect(Number(big)).toBe(394);
     });
-
-    /**
-     * The frozen SQL of the n-th widget, as the canvas saved it. A cube widget has no visual-SQL
-     * box (that is the table builder's): its statement is the server's answer to the field tree,
-     * and the saved canvas is where it is kept. Asked until it carries the bound name, because the
-     * save follows the bind a moment later.
-     */
-    const savedSql = async (widgetIndex: number): Promise<string> => {
-      const canvasId = page.url().split('/').pop()!;
-      let sql = '';
-      await expect.poll(async () => {
-        const response = await page.request.get(`http://localhost:9090/api/canvases/${canvasId}`);
-        const state = JSON.parse((await response.json()).state);
-        sql = String(state.widgets[widgetIndex]?.dataSource?.generatedSql ?? '');
-        return sql;
-      }, { timeout: 30_000, intervals: [500] }).toContain('${dp_user_id}');
-      return sql;
-    };
-
-    /** One row of the cube's Dashboard filter chip: member, operator, parameter. */
-    const bindCube = async (i: number, member: string, operator: string, param: string) => {
-      await clickDataTab(page);
-      await page.locator('#btnAddCubeBind').click();
-      await page.locator(`#selectCubeBindMember-${i}`).waitFor({ state: 'visible', timeout: 5_000 });
-      await page.locator(`#selectCubeBindMember-${i}`).selectOption(member);
-      await page.locator(`#selectCubeBindOp-${i}`).selectOption(operator);
-      await page.locator(`#selectCubeBindParam-${i}`).selectOption(param);
-    };
-
-    try {
-      await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
-      await page.locator('#selectConnection').waitFor({ state: 'visible', timeout: 10_000 });
-      await page.locator('#selectConnection').selectOption(sampleConnectionCode);
-      await page.locator('#schemaBrowserTablesList').waitFor({ state: 'visible', timeout: 15_000 });
-
-      // One parameter of the dashboard's own, so both groups of the chip are there to tell
-      // apart: this one is asked of the person looking, the other is known about them.
-      await addFilterBarParam(page,
-        "reportParameters {\n" +
-        "  parameter('team') {\n" +
-        "    type 'string'\n" +
-        "    label 'Team'\n" +
-        "    defaultValue 'Tier 1'\n" +
-        "    required false\n" +
-        "  }\n" +
-        "}"
-      );
-
-      // What the server says it knows about whoever is signed in. The chip's second group is
-      // this list, so the test never carries a copy of it.
-      const fromTheServer: Record<string, string> = await page.evaluate(async () => {
-        const r = await fetch('/api/dp/user-variables');
-        return (await r.json()) as Record<string, string>;
-      });
-      const me = fromTheServer['dp_user_id'];
-      expect(me.length).toBeGreaterThan(0);
-
-      // ── every agent but me, frozen ──
-      await addCubeToCanvas(page, cubeId);
-      await selectCubeFields(page, [], ['Tickets']);
-      await switchToWidget(page, 'value');
-      await bindCube(0, 'Agent', 'not_equals', 'dp_user_id');
-
-      // The dashboard's own parameter first, and not inside the server's group.
-      const declared = await page.locator('#selectCubeBindParam-0 > option')
-        .evaluateAll((els) => els.map((e) => (e as HTMLOptionElement).value).filter((v) => v));
-      expect(declared).toContain('team');
-      expect(declared).not.toContain('dp_user_id');
-
-      // Then the server's, every one of them, in the order the server gave.
-      const group = page.locator('#selectCubeBindParam-0-others');
-      await expect(group).toHaveCount(1);
-      const offered = await group.locator('option')
-        .evaluateAll((els) => els.map((e) => (e as HTMLOptionElement).value));
-      expect(offered).toEqual(Object.keys(fromTheServer));
-
-      // The bound name is written the way a hand-typed one is written, and the value the
-      // server knows is nowhere in the text: it arrives when the tile runs, not before.
-      const everybodyElseSql = await savedSql(0);
-      expect(everybodyElseSql).toContain('${dp_user_id}');
-      expect(everybodyElseSql).not.toContain("'${dp_user_id}'");
-      expect(everybodyElseSql).not.toContain(me);
-
-      // ── me, frozen: the same value, the opposite question ──
-      await addCubeToCanvas(page, cubeId);
-      await selectCubeFields(page, [], ['Tickets']);
-      await switchToWidget(page, 'value');
-      await bindCube(0, 'Agent', 'equals', 'dp_user_id');
-      const meSql = await savedSql(1);
-      expect(meSql).toContain('${dp_user_id}');
-      expect(meSql).not.toContain(me);
-
-      // ── every agent but me, live: the same binding on the other kind of tile ──
-      await addCubeToCanvas(page, cubeId);
-      await selectCubeFields(page, ['Team'], ['Tickets']);
-      await switchToWidget(page, 'tabulator');
-      await clickDataTab(page);
-      await page.locator('#chkCubeShowInDashboard').check();
-      await bindCube(0, 'Agent', 'not_equals', 'dp_user_id');
-
-      await layoutWidgetsByDrag(page, [
-        { x: 0, y: 0, w: 6,  h: 3 },  // number    — every agent but me
-        { x: 6, y: 0, w: 6,  h: 3 },  // number    — me, if the desk knows me
-        { x: 0, y: 3, w: 12, h: 8 },  // tabulator — the live cube, everybody but me
-      ]);
-
-      const d41CanvasId = page.url().split('/').pop()!;
-      const { dashboardUrl: d41Url } = await publishDashboard(page);
-      const d41Ids = await getCanvasComponentIds(page, d41CanvasId);
-      const d41ReportCode = d41Url.split('/').pop()!;
-
-      await page.goto(d41Url);
-      await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d41Ids, { value: 2 });
-      await expect(page.locator('[id^="widgetCube-"]'), 'the dashboard carries one live cube')
-        .toHaveCount(1, { timeout: 20_000 });
-
-      // A binding nobody answers is not a filter anybody sees: the filter bar holds the
-      // dashboard's own parameter and nothing else, and the cube shows no chip for it.
-      await expect(page.locator('#team'), "the dashboard's own parameter is asked")
-        .toBeVisible({ timeout: 15_000 });
-      await expect(page.locator('#dp_user_id'), 'and a reserved name is not')
-        .toHaveCount(0);
-      await expect(page.locator('#chipDashFilter-Agent'), 'nor is there a chip nobody chose')
-        .toHaveCount(0, { timeout: 30_000 });
-
-      // ── the frozen tiles, which nobody hands any value to ──
-      const numberIds = d41Ids['value'] ?? [];
-      expect(numberIds.length).toBe(2);
-      const frozen = async (componentId: string): Promise<number> =>
-        page.evaluate(async ({ rc, cid }) => {
-          const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
-          const payload = await r.json();
-          const rows = payload.data as Record<string, unknown>[];
-          return Number(Object.values(rows[0])[0]);
-        }, { rc: d41ReportCode, cid: componentId });
-
-      // All 2959 tickets that have an agent belong to somebody else: the value arrived,
-      // because a value that never arrived is NULL and `<>` would answer 0.
-      expect(await frozen(numberIds[0]), 'every ticket but mine').toBe(2959);
-      // And none of them is mine: the binding filters.
-      expect(await frozen(numberIds[1]), 'and none of them is mine').toBe(0);
-
-      // ── the live tile, asked the way the renderer asks it ──
-      const liveId = (d41Ids['tabulator'] ?? [])[0];
-      const askRaw = async (body: Record<string, unknown>): Promise<{ status: number; body: string }> =>
-        page.evaluate(async ({ rc, cid, b }) => {
-          // Echo the CSRF token as the app does: the Server rejects a session POST without it.
-          const xsrf = /(?:^|;\s*)XSRF-TOKEN=([^;]+)/.exec(document.cookie)?.[1];
-          const r = await fetch(`/api/reports/${rc}/cube/${cid}/query`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...(xsrf ? { 'X-XSRF-TOKEN': decodeURIComponent(xsrf) } : {}) },
-            body: JSON.stringify({ dimensions: ['Team'], measures: ['Tickets'], filters: [], ...b }),
-          });
-          return { status: r.status, body: await r.text() };
-        }, { rc: d41ReportCode, cid: liveId, b: body });
-      const askCube = async (body: Record<string, unknown>): Promise<number> => {
-        const answer = await askRaw(body);
-        expect(answer.status, `the live cube answers ${JSON.stringify(body)}: ${answer.body}`).toBe(200);
-        return (JSON.parse(answer.body).data as Record<string, unknown>[])
-          .reduce((sum, row) => sum + Number(row.Tickets), 0);
-      };
-
-      expect(await askCube({}), 'the live cube reads the same binding').toBe(2959);
-
-      // The negative half, twice. A viewer who sends the reserved name is not answering it:
-      // the server never reads it off a request. It is no parameter this dashboard declares, so
-      // the request is refused by name (DashboardParameters.refuseUndeclared, since 52f8f42f)
-      // rather than answered as though the name had been taken, or dropped without a word.
-      const reserved = await askRaw({ params: { dp_user_id: 'Chiara Muller' } });
-      expect(reserved.status, 'a reserved name sent in the request is not a value the server takes')
-        .toBe(400);
-      expect(reserved.body, 'and the refusal names it').toContain("'dp_user_id'");
-      // Nor is a binding sent in the body a binding: the published entry decides what is bound.
-      // This body binds the dashboard's own parameter (declared, so it is not refused) to Agent
-      // and answers it with one agent's name; taken, it would show that agent's own tickets.
-      expect(await askCube({
-        paramBindings: [{ param: 'team', member: 'Agent', operator: 'equals' }],
-        params: { team: 'Chiara Muller' },
-      }), 'and a binding sent in the body is not one either').toBe(2959);
-
-      // The viewer's own ticks are ANDed with it, never instead of it: one team's tickets
-      // are some of the 2959 and not all of them.
-      const oneTeam = await askCube({
-        filters: [{ member: 'Team', operator: 'equals', values: ['Tier 1'] }],
-      });
-      expect(oneTeam, 'one team is some of the desk').toBeGreaterThan(0);
-      expect(oneTeam, 'and not the whole of it').toBeLessThan(2959);
-    } finally {
-      await deleteCanvasViaUI(page, canvasName);
-    }
   });
 
+  // ── D30 — An emptied filter shows every row again ──────────────────────────
+  // A filter with nothing in it is no filter: 425 deals close on or before the day, and all 1,200 are there once the day is cleared, on the canvas
+  // and on the published dashboard.
+  test('(explore-data) D30 — clearing a dashboard filter shows every row again', async () => {
+    await onSampleCopy('D30 — clearing a dashboard filter shows every row again', 'ClearedFilterShowsAll', async (connectionCode) => {
+      const closing = shiftedDay('2026-01-31', await demoShiftDays(page, connectionCode));
+      await runSteps(page, [
+        { kind: 'filters', filters: [{ label: 'Closing on or before', id: 'to', asks: 'day', startsWith: closing, required: false }] },
+        { kind: 'pickTable', key: 'deals', table: 'cube_demo.crm_deals' },
+        {
+          kind: 'visualQuery',
+          query: { filters: [{ column: 'close_date', operator: 'less_or_equal', value: '${to}' }], summarize: [{ aggregation: 'COUNT', field: '*' }] },
+        },
+        { kind: 'place', grid: { x: 0, y: 0, w: 6, h: 4 } },
+      ], 'D30');
+      const sql = await glanceAtFinetune(page);
+
+      // Cleared as a person does it: into the box, and the Delete key.
+      const day = page.locator('#formReportParameters #to');
+      await expect(day).toHaveValue(closing);
+      await expect(page.locator('#canvasGrid')).toContainText('425');
+      await day.focus();
+      await page.keyboard.press('Delete');
+      await expect(day).toHaveValue('');
+      await expect(page.locator('#canvasGrid')).toContainText('1,200', { timeout: 15_000 });
+      // The same two questions as the canvas asks them.
+      for (const [to, count] of [[closing, 425], ['', 1200]] as const) {
+        const [row] = await askOnCanvas(page, connectionCode, sql, { to }, { to: 'date' });
+        expect(Number(row.count), `on or before "${to}"`).toBe(count);
+      }
+
+      const dashboard = await publishedFrom(page, ['deals']);
+      await dashboard.open({ value: 1 });
+      for (const [to, count] of [[closing, 425], ['', 1200]] as const) {
+        const [row] = await dashboard.rowsOf('deals', { to });
+        expect(Number(row.count), `published, on or before "${to}"`).toBe(count);
+      }
+    });
+  });
+
+  // ── D31 — "This year" is the two days it stands for ────────────────────────
+  // A span ("this year", "in the last 30 days") is counted from today, which for the demo data is the day its rows were moved to, and stands in
+  // the SQL as two days: no CURRENT_DATE and no interval, the same text on every database. It finds the same rows as those two days picked by hand.
+  test('(explore-data) D31 — a relative date filter means the same rows as the dates it stands for', async () => {
+    await onSampleCopy('D31 — a relative date filter means the same rows as the dates it stands for', 'RelativeDateFilter', async (connectionCode) => {
+      const today: string = await page.evaluate(async (connection) => {
+        const answer = await fetch(`/api/dp/queries/data-today/${encodeURIComponent(connection)}`);
+        return answer.ok ? (await answer.json())?.today : null;
+      }, connectionCode);
+      expect(today, 'the demo data says which day is its today').toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      const year = Number(today.slice(0, 4));
+      const [from, to] = [`${year}-01-01`, `${year + 1}-01-01`];
+      const deals = { aggregation: 'COUNT', field: 'deal_id' } as const;
+
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'this year', table: 'cube_demo.crm_deals' },
+        { kind: 'visualQuery', query: { filters: [{ column: 'close_date', operator: 'this_year' }], summarize: [deals] } },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 6, h: 4 } },
+      ], 'D31');
+      const offered = await optionsOf(page, '#selectFilterOp-0');
+      expect(offered).toEqual(expect.arrayContaining(['this year', 'previous month', 'in the last … days']));
+      await expect(page.locator('#inputFilterValue-0'), 'a year needs no value').toHaveCount(0);
+      const sql = await glanceAtFinetune(page);
+      expect(sql).toContain(`"close_date" >= DATE '${from}' AND "close_date" < DATE '${to}'`);
+      for (const word of ['CURRENT_DATE', 'INTERVAL', 'DATEADD', 'GETDATE', "'now'"]) expect(sql).not.toContain(word);
+
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'by the days', table: 'cube_demo.crm_deals' },
+        {
+          kind: 'visualQuery',
+          query: {
+            filters: [{ column: 'close_date', operator: 'greater_or_equal', value: from }, { column: 'close_date', operator: 'less_than', value: to }],
+            summarize: [deals],
+          },
+        },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 6, y: 0, w: 6, h: 4 } },
+      ], 'D31');
+      const where = (text: string): string => text.split('WHERE ')[1].replace(/\s+/g, ' ').trim();
+      expect(where(await glanceAtFinetune(page)), 'the same condition, word for word').toBe(where(sql));
+
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'the last 30 days', table: 'cube_demo.crm_deals' },
+        { kind: 'visualQuery', query: { filters: [{ column: 'close_date', operator: 'last_n_days', value: '30' }], summarize: [deals] } },
+        // Today is one of the thirty.
+        { kind: 'look', at: 'finetune', sees: [`"close_date" >= DATE '${shiftedDay(today, -29)}' AND "close_date" < DATE '${shiftedDay(today, 1)}'`] },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 4 } },
+      ], 'D31');
+
+      const dashboard = await publishedFrom(page, ['this year', 'by the days', 'the last 30 days']);
+      await dashboard.open({ tabulator: 3 });
+      const count = async (key: string): Promise<number> => Number((await dashboard.rowsOf(key))[0].deal_id_count);
+      expect(await count('this year')).toBe(await count('by the days'));
+      expect(await count('the last 30 days')).toBeGreaterThanOrEqual(0);
+    });
+  });
+
+  // ── D32 — How many customers ordered is not how many orders ────────────────
+  // 3,000 orders of 359 customers. A plain count of the customer counts the 2,760 orders that name one.
+  test('(explore-data) D32 — "how many customers ordered" is not "how many orders"', async () => {
+    await onSampleCopy('D32 — how many customers ordered', 'CountDistinct', async () => {
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'orders and customers', table: 'cube_demo.shop_orders' },
+        {
+          kind: 'visualQuery',
+          query: { summarize: [{ aggregation: 'COUNT', field: 'order_id' }, { aggregation: 'COUNT DISTINCT', field: 'customer_id' }] },
+        },
+        { kind: 'place', grid: { x: 0, y: 0, w: 6, h: 4 } },
+      ], 'D32');
+      expect(await optionsOf(page, '#selectAggFunc-0')).toEqual(expect.arrayContaining(['Count', 'Count distinct']));
+      const distinct = await glanceAtFinetune(page);
+      expect(distinct).toContain('COUNT(DISTINCT "customer_id") AS "customer_id_count distinct"');
+      expect(distinct, 'the exact count, never a guess').not.toMatch(/uniqExact|approx_count_distinct/i);
+
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'orders with a customer', table: 'cube_demo.shop_orders' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: 'customer_id' }] } },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 6, y: 0, w: 6, h: 4 } },
+      ], 'D32');
+      const plain = await glanceAtFinetune(page);
+      expect(plain).toContain('COUNT("customer_id") AS "customer_id_count"');
+      expect(plain).not.toContain('DISTINCT');
+
+      const dashboard = await publishedFrom(page, ['orders and customers', 'orders with a customer']);
+      await dashboard.open({ tabulator: 2 });
+      const [both] = await dashboard.rowsOf('orders and customers');
+      expect(Number(both.order_id_count)).toBe(3000);
+      expect(Number(both['customer_id_count distinct'])).toBe(359);
+      const [named] = await dashboard.rowsOf('orders with a customer');
+      expect(Number(named.customer_id_count)).toBe(2760);
+    });
+  });
+
+  // ── D33 — A week, its last day included ────────────────────────────────────
+  // `issue_date` holds a time of the day too. The first week of 2025 has 18 invoices, two of them issued during its last day: SQL that stops at the
+  // beginning of that day finds 16. So the end of a range is written as "before the next day".
+  test('(explore-data) D33 — a dashboard date range means whole days, the last one included', async () => {
+    await onSampleCopy('D33 — a dashboard date range of whole days', 'DateRangeWholeDays', async (connectionCode) => {
+      const shift = await demoShiftDays(page, connectionCode);
+      const week = { from: shiftedDay('2025-01-01', shift), to: shiftedDay('2025-01-08', shift) };
+      const invoices = { aggregation: 'COUNT', field: 'invoice_id' } as const;
+
+      await runSteps(page, [
+        {
+          kind: 'filters',
+          filters: [
+            { label: 'Issued from', id: 'from', asks: 'day', startsWith: week.from, required: false },
+            { label: 'Issued to', id: 'to', asks: 'day', startsWith: week.to, required: false },
+          ],
+        },
+        { kind: 'pickTable', key: 'issued between', table: 'cube_demo.erp_invoices' },
+        {
+          kind: 'visualQuery',
+          query: { filters: [{ column: 'issue_date', operator: 'between', value: '${from}', valueTo: '${to}' }], summarize: [invoices] },
+        },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 6, h: 4 } },
+      ], 'D33');
+      const between = await glanceAtFinetune(page);
+      expect(between).toContain('"issue_date" >= ${from} AND "issue_date" < ${to__next_day}');
+      for (const word of ['INTERVAL', 'DATEADD', 'DATE_ADD', 'GETDATE', 'CURRENT_DATE', 'BETWEEN']) expect(between).not.toContain(word);
+
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'issued by', table: 'cube_demo.erp_invoices' },
+        { kind: 'visualQuery', query: { filters: [{ column: 'issue_date', operator: 'less_or_equal', value: '${to}' }], summarize: [invoices] } },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 6, y: 0, w: 6, h: 4 } },
+      ], 'D33');
+      const by = await glanceAtFinetune(page);
+      expect(by).toContain('"issue_date" < ${to__next_day}');
+      expect(by).not.toContain('<= ${to}');
+
+      const onCanvas = async (sql: string): Promise<number> =>
+        Number((await askOnCanvas(page, connectionCode, sql, week, { from: 'date', to: 'date' }))[0].invoice_id_count);
+      expect(await onCanvas(between)).toBe(18);
+      expect(await onCanvas(by)).toBe(18);
+      expect(await onCanvas(between.replace('${to__next_day}', '${to}')), 'without the last day').toBe(16);
+
+      const dashboard = await publishedFrom(page, ['issued between', 'issued by']);
+      await dashboard.open({ tabulator: 2 });
+      for (const key of ['issued between', 'issued by']) {
+        const [row] = await dashboard.rowsOf(key, week);
+        expect(Number(row.invoice_id_count), key).toBe(18);
+      }
+    });
+  });
+
+  // ── D34 — A column the table does not have ─────────────────────────────────
+  // A price times a quantity: summed over all lines it is exactly the `amount` the table holds; the top 10 items by it; the lines themselves with
+  // the column beside them. And a division, where a zero below the line gives no value instead of an error.
+  test('(explore-data) D34 — a column the table does not have: price × quantity, then the top 10 by it', async () => {
+    await onSampleCopy('D34 — a computed column', 'ComputedColumns', async (connectionCode) => {
+      const lineRevenue = { name: 'line_revenue', left: 'unit_price', by: '*', right: 'qty' } as const;
+
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'the sums', table: 'cube_demo.erp_invoice_lines' },
+        {
+          kind: 'visualQuery',
+          query: {
+            computed: [lineRevenue],
+            summarize: [{ aggregation: 'SUM', field: 'line_revenue' }, { aggregation: 'SUM', field: 'amount' }, { aggregation: 'COUNT', field: '*' }],
+          },
+        },
+        { kind: 'place', grid: { x: 0, y: 0, w: 6, h: 4 } },
+      ], 'D34');
+      const sums = await glanceAtFinetune(page);
+      expect(sums).toContain('CAST(SUM(("unit_price" * "qty")) AS DECIMAL(31,4)) AS "line_revenue_sum"');
+      expect(sums).not.toContain('.*');
+
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'the top 10 items', table: 'cube_demo.erp_invoice_lines' },
+        {
+          kind: 'visualQuery',
+          query: {
+            computed: [lineRevenue], summarize: [{ aggregation: 'SUM', field: 'line_revenue' }], groupBy: ['item'],
+            sort: [{ column: 'line_revenue_sum', direction: 'DESC' }], limit: 10,
+          },
+        },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 6, y: 0, w: 6, h: 4 } },
+      ], 'D34');
+      const top10 = await glanceAtFinetune(page);
+      expect(top10).toContain('GROUP BY "item"');
+      expect(top10).toContain('ORDER BY CASE WHEN CAST(SUM(("unit_price" * "qty")) AS DECIMAL(31,4)) IS NULL');
+
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'the 5 biggest lines', table: 'cube_demo.erp_invoice_lines' },
+        { kind: 'visualQuery', query: { computed: [lineRevenue], sort: [{ column: 'line_revenue', direction: 'DESC' }], limit: 5 } },
+        { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 4 } },
+      ], 'D34');
+      const lines = await glanceAtFinetune(page);
+      expect(lines).toContain('"erp_invoice_lines".*');
+      expect(lines).toContain('("unit_price" * "qty") AS "line_revenue"');
+      expect(lines).not.toContain('SELECT *');
+
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'the division', table: 'cube_demo.shop_order_lines' },
+        {
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'per_point', left: 'unit_price', by: '/', right: 'discount_pct' }, { name: 'half_qty', left: 'qty', by: '/', right: '2' }],
+            filters: [{ column: 'half_qty', operator: 'greater_than', value: '0' }],
+            summarize: [{ aggregation: 'COUNT', field: '*' }, { aggregation: 'COUNT', field: 'per_point' }],
+          },
+        },
+        { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 4 } },
+      ], 'D34');
+      const divided = await glanceAtFinetune(page);
+      expect(divided).toContain('CAST("unit_price" AS DECIMAL(31,4)) / NULLIF("discount_pct", 0)');
+      expect(divided).toContain('WHERE (CAST("qty" AS DECIMAL(31,4)) / NULLIF(2, 0)) > 0');
+
+      const check = async (rowsOf: (key: string, sql: string) => Promise<Row[]>, where: string) => {
+        const [all] = await rowsOf('the sums', sums);
+        expect(Number(all.count), where).toBe(5500);
+        expect(Number(all.line_revenue_sum), where).toBeCloseTo(20411515.04, 2);
+        expect(Number(all.line_revenue_sum), where).toBeCloseTo(Number(all.amount_sum), 2);
+
+        const items = await rowsOf('the top 10 items', top10);
+        expect(items, where).toHaveLength(10);
+        expect(String(items[0].item), where).toBe('Server Hardware');
+        expect(Number(items[0].line_revenue_sum), where).toBeCloseTo(1155157.35, 2);
+        expect(items.map((row) => String(row.item)), where).not.toContain('Consulting Day');
+
+        const biggest = await rowsOf('the 5 biggest lines', lines);
+        expect(biggest, where).toHaveLength(5);
+        expect(Number(biggest[0].line_revenue), where).toBeCloseTo(Number(biggest[0].unit_price) * Number(biggest[0].qty), 2);
+
+        const [parts] = await rowsOf('the division', divided);
+        expect(Number(parts.count), where).toBe(8500);
+        expect(Number(parts.per_point_count), `${where}: the lines without a discount have no value`).toBe(2543);
+      };
+      await check((_key, sql) => askOnCanvas(page, connectionCode, sql), 'on the canvas');
+
+      const dashboard = await publishedFrom(page, ['the sums', 'the top 10 items', 'the 5 biggest lines', 'the division']);
+      await dashboard.open({ tabulator: 4 });
+      await check((key) => dashboard.rowsOf(key), 'published');
+    });
+  });
+
+  // ── D35 — A question about the group, not the row ──────────────────────────
+  // The stages of more than 150 deals: Proposal has 148 and is out. And of those, the ones of more than ten million.
+  test('(explore-data) D35 — a question about the group, not the row: the stages of more than 150 deals', async () => {
+    await onSampleCopy('D35 — a condition on an aggregate', 'AggregateCondition', async (connectionCode) => {
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'over 150 deals', table: 'cube_demo.crm_deals' },
+        {
+          kind: 'visualQuery',
+          query: {
+            summarize: [{ aggregation: 'COUNT', field: '*', only: { is: '>', than: '150' } }], groupBy: ['stage'], sort: [{ column: 'count', direction: 'DESC' }],
+          },
+        },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 6, h: 4 } },
+      ], 'D35');
+      const over150 = await glanceAtFinetune(page);
+      expect(over150.replace(/\s+/g, ' ')).toMatch(/GROUP BY .* HAVING COUNT\(\*\) > 150 .*ORDER BY /);
+
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'and over 10 million', table: 'cube_demo.crm_deals' },
+        {
+          kind: 'visualQuery',
+          query: {
+            summarize: [
+              { aggregation: 'COUNT', field: '*', only: { is: '>', than: '150' } },
+              { aggregation: 'SUM', field: 'amount', only: { is: '>', than: '10000000' } },
+            ],
+            groupBy: ['stage'],
+          },
+        },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 6, y: 0, w: 6, h: 4 } },
+      ], 'D35');
+      const both = await glanceAtFinetune(page);
+      expect(both).toContain('HAVING COUNT(*) > 150');
+      expect(both).toContain('AND CAST(SUM("amount") AS DECIMAL(31,4)) > 10000000');
+
+      const check = async (rowsOf: (key: string, sql: string) => Promise<Row[]>, where: string) => {
+        const stages = await rowsOf('over 150 deals', over150);
+        expect(stages.map((row) => [row.stage, Number(row.count)]), where).toEqual([['Closed Won', 402], ['Closed Lost', 244], ['Negotiation', 189]]);
+        const [one, ...others] = await rowsOf('and over 10 million', both);
+        expect(others, where).toHaveLength(0);
+        expect(one.stage, where).toBe('Closed Won');
+        expect(Number(one.amount_sum), where).toBeCloseTo(11971500, 2);
+      };
+      await check((_key, sql) => askOnCanvas(page, connectionCode, sql), 'on the canvas');
+
+      const dashboard = await publishedFrom(page, ['over 150 deals', 'and over 10 million']);
+      await dashboard.open({ tabulator: 2 });
+      await check((key) => dashboard.rowsOf(key), 'published');
+    });
+  });
+
+  // ── D36 — Closed Won, or any big deal ──────────────────────────────────────
+  // The same two filters twice: a deal that passes any of them is one of 474, a deal that passes both is one of 27.
+  test('(explore-data) D36 — Closed Won, or any big deal: matching ANY filter', async () => {
+    await onSampleCopy('D36 — match any filter', 'MatchAnyFilter', async (connectionCode) => {
+      const wonOrBig = [{ column: 'stage', operator: 'equals', value: 'Closed Won' }, { column: 'amount', operator: 'greater_than', value: '80000' }];
+
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'won or big', table: 'cube_demo.crm_deals' },
+        {
+          kind: 'visualQuery',
+          query: {
+            filters: wonOrBig, matchAny: true, summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: ['stage'], sort: [{ column: 'count', direction: 'DESC' }],
+          },
+        },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 6, h: 4 } },
+      ], 'D36');
+      const any = await glanceAtFinetune(page);
+      expect(any).toContain('WHERE ("stage" = \'Closed Won\'');
+      expect(any).toContain('OR "amount" > 80000)');
+
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'won and big', table: 'cube_demo.crm_deals' },
+        { kind: 'visualQuery', query: { filters: wonOrBig, summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: ['stage'] } },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 6, y: 0, w: 6, h: 4 } },
+      ], 'D36');
+      const all = await glanceAtFinetune(page);
+      expect(all).toContain('AND "amount" > 80000');
+      expect(all).not.toContain('OR "amount"');
+
+      const check = async (rowsOf: (key: string, sql: string) => Promise<Row[]>, where: string) => {
+        const wonOr = await rowsOf('won or big', any);
+        expect(wonOr.slice(0, 3).map((row) => [row.stage, Number(row.count)]), where).toEqual([['Closed Won', 402], ['Closed Lost', 22], ['Proposal', 20]]);
+        expect(wonOr.reduce((sum, row) => sum + Number(row.count), 0), where).toBe(474);
+        const wonAnd = await rowsOf('won and big', all);
+        expect(wonAnd.map((row) => [row.stage, Number(row.count)]), where).toEqual([['Closed Won', 27]]);
+      };
+      await check((_key, sql) => askOnCanvas(page, connectionCode, sql), 'on the canvas');
+
+      const dashboard = await publishedFrom(page, ['won or big', 'won and big']);
+      await dashboard.open({ tabulator: 2 });
+      await check((key) => dashboard.rowsOf(key), 'published');
+    });
+  });
+
+  // ── D37 — Which stages are there ───────────────────────────────────────────
+  // Grouped, with nothing to summarize: each value once. Sorted, the values stand in a question of their own, because not every database sorts a
+  // SELECT DISTINCT by something it does not select.
+  test('(explore-data) D37 — which stages are there: grouping with nothing to summarize', async () => {
+    await onSampleCopy('D37 — the distinct combinations', 'DistinctCombinations', async (connectionCode) => {
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'from A to Z', table: 'cube_demo.crm_deals' },
+        { kind: 'visualQuery', query: { groupBy: ['stage'], sort: [{ column: 'stage', direction: 'ASC' }] } },
+        { kind: 'place', grid: { x: 0, y: 0, w: 6, h: 4 } },
+      ], 'D37');
+      const sorted = await glanceAtFinetune(page);
+      expect(sorted).toContain('SELECT DISTINCT "stage"');
+      expect(sorted).toContain(') distinct_rows');
+      expect(sorted).toContain('ORDER BY CASE WHEN "stage" IS NULL THEN 1 ELSE 0 END, "stage" ASC');
+      expect(sorted).not.toContain('GROUP BY');
+
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'as they come', table: 'cube_demo.crm_deals' },
+        { kind: 'visualQuery', query: { groupBy: ['stage'] } },
+        { kind: 'place', grid: { x: 6, y: 0, w: 6, h: 4 } },
+      ], 'D37');
+      const plain = await glanceAtFinetune(page);
+      expect(plain).toContain('SELECT DISTINCT "stage"');
+      expect(plain).not.toContain('distinct_rows');
+
+      const stages = ['Closed Lost', 'Closed Won', 'Negotiation', 'Proposal', 'Prospecting', 'Qualification'];
+      const check = async (rowsOf: (key: string, sql: string) => Promise<Row[]>, where: string) => {
+        expect((await rowsOf('from A to Z', sorted)).map((row) => row.stage), where).toEqual(stages);
+        expect((await rowsOf('as they come', plain)).map((row) => String(row.stage)).sort(), where).toEqual(stages);
+      };
+      await check((_key, sql) => askOnCanvas(page, connectionCode, sql), 'on the canvas');
+
+      const dashboard = await publishedFrom(page, ['from A to Z', 'as they come']);
+      await dashboard.open({ tabulator: 2 });
+      await check((key) => dashboard.rowsOf(key), 'published');
+    });
+  });
+
+  // ── D38 — How the money splits between the stages ──────────────────────────
+  // The amount of each stage, and its share of the whole beside it.
+  test('(explore-data) D38 — how the money splits between the stages: a % of total', async () => {
+    await onSampleCopy('D38 — the share of the whole', 'ShareOfTheWhole', async (connectionCode) => {
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'the money and its share', table: 'cube_demo.crm_deals' },
+        {
+          kind: 'visualQuery',
+          query: {
+            summarize: [{ aggregation: 'SUM', field: 'amount' }, { aggregation: 'SUM', field: 'amount', as: 'share' }], groupBy: ['stage'],
+            sort: [{ column: 'amount_sum', direction: 'DESC' }],
+          },
+        },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 6, h: 4 } },
+      ], 'D38');
+      const share = await glanceAtFinetune(page);
+      expect(share).toContain('NULLIF(SUM(CAST(SUM("amount") AS DECIMAL(31,4))) OVER (), 0)');
+      expect(share).toContain('AS "amount_sum"');
+      expect(share).toContain('AS "amount_sum_pct"');
+      expect(share.split('ORDER BY')[1], 'sorted by the money').not.toContain('OVER ()');
+
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'the money', table: 'cube_demo.crm_deals' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'SUM', field: 'amount' }], groupBy: ['stage'] } },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 6, y: 0, w: 6, h: 4 } },
+      ], 'D38');
+      const plain = await glanceAtFinetune(page);
+      expect(plain).toContain('AS "amount_sum"');
+      expect(plain).not.toContain('OVER ()');
+
+      const check = async (rowsOf: (key: string, sql: string) => Promise<Row[]>, where: string) => {
+        const shares = await rowsOf('the money and its share', share);
+        expect(shares.map((row) => row.stage), where).toEqual(['Closed Won', 'Closed Lost', 'Proposal', 'Negotiation', 'Qualification', 'Prospecting']);
+        const percents = shares.map((row) => Math.round(Number(row.amount_sum_pct) * 100) / 100);
+        expect(percents, where).toEqual([29.12, 21.98, 14.28, 14.16, 13.55, 6.91]);
+        expect(Math.round(percents.reduce((sum, percent) => sum + percent, 0)), where).toBe(100);
+        expect(Number(shares[0].amount_sum), where).toBe(11_971_500);
+        const money = await rowsOf('the money', plain);
+        expect(money, where).toHaveLength(6);
+        expect(Object.keys(money[0]), where).not.toContain('amount_sum_pct');
+      };
+      await check((_key, sql) => askOnCanvas(page, connectionCode, sql), 'on the canvas');
+
+      const dashboard = await publishedFrom(page, ['the money and its share', 'the money']);
+      await dashboard.open({ tabulator: 2 });
+      await check((key) => dashboard.rowsOf(key), 'published');
+    });
+  });
+
+  // ── D39 — The deals closed so far ──────────────────────────────────────────
+  // The deals of each month and, beside them, all of them up to that month. 554 deals have no closing day yet: they come last.
+  test('(explore-data) D39 — the deals closed so far: a running total over the months', async () => {
+    await onSampleCopy('D39 — the deals so far', 'TheDealsSoFar', async (connectionCode) => {
+      const byMonth = [{ column: 'close_date', by: 'month' }] as const;
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'the deals so far', table: 'cube_demo.crm_deals' },
+        {
+          kind: 'visualQuery',
+          query: {
+            summarize: [{ aggregation: 'COUNT', field: '*' }, { aggregation: 'COUNT', field: '*', as: 'runningTotal' }], groupBy: [...byMonth],
+            sort: [{ column: 'close_date', direction: 'ASC' }],
+          },
+        },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 0, y: 0, w: 6, h: 4 } },
+      ], 'D39');
+      const running = await glanceAtFinetune(page);
+      expect(running).toContain('SUM(COUNT(*)) OVER (ORDER BY CASE WHEN ');
+      expect(running).toContain('ROWS UNBOUNDED PRECEDING) AS "count_running"');
+      expect(running).toContain('COUNT(*) AS "count"');
+      expect(running.split('ORDER BY').pop(), 'sorted by the month').not.toContain('OVER (');
+
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'the deals', table: 'cube_demo.crm_deals' },
+        {
+          kind: 'visualQuery',
+          query: { summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: [...byMonth], sort: [{ column: 'close_date', direction: 'ASC' }] },
+        },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 6, y: 0, w: 6, h: 4 } },
+      ], 'D39');
+      const plain = await glanceAtFinetune(page);
+      expect(plain).toContain('COUNT(*) AS "count"');
+      expect(plain).not.toContain('OVER (');
+
+      const check = async (rowsOf: (key: string, sql: string) => Promise<Row[]>, where: string) => {
+        const months = await rowsOf('the deals so far', running);
+        expect(months, where).toHaveLength(22);
+        let soFar = 0;
+        for (const row of months) expect(Number(row.count_running), `${where}, ${row.close_date}`).toBe(soFar += Number(row.count));
+        expect([String(months[0].close_date), Number(months[0].count)], where).toEqual(['2025-01', 1]);
+        const [lastMonth, open] = months.slice(-2);
+        expect([String(lastMonth.close_date), Number(lastMonth.count_running)], where).toEqual(['2026-09', 646]);
+        expect(open.close_date === null || open.close_date === '', where).toBe(true);
+        expect([Number(open.count), Number(open.count_running)], where).toEqual([554, 1200]);
+        const alone = await rowsOf('the deals', plain);
+        expect(alone, where).toHaveLength(22);
+        expect(Object.keys(alone[0]), where).not.toContain('count_running');
+      };
+      await check((_key, sql) => askOnCanvas(page, connectionCode, sql), 'on the canvas');
+
+      const dashboard = await publishedFrom(page, ['the deals so far', 'the deals']);
+      await dashboard.open({ tabulator: 2 });
+      await check((key) => dashboard.rowsOf(key), 'published');
+    });
+  });
+
+  // ── D40 — What the server knows about whoever looks ────────────────────────
+  // A filter of a question can take its value from a filter of the dashboard, which its reader answers, or from what the server knows about them:
+  // who they are, what day it is. The names are the server's own list. Only the name stands in the SQL; the value comes in when it runs.
+  // The support desk has 15 agents, none of them the one signed in, and 3,000 tickets:
+  //   • every agent but me is 15: a value that never arrived would be NULL, and `<>` would then find nobody;
+  //   • me is 0: it is a filter, not something that lets everything through;
+  //   • opened by today is all 3,000, and the day is a day: by 30 June 2025 of the data as shipped it is 712.
+  test('(explore-data) D40 — the bind chip offers the values the server sets', async () => {
+    await onSampleCopy('D40 — the values the server sets', 'BuiltinsInTheChip', async (connectionCode) => {
+      const known = await knownByTheServer(page);
+      expect(Object.keys(known))
+        .toEqual(expect.arrayContaining(['dp_user_id', 'dp_user_email', 'dp_user_groups', 'dp_user_role', 'dp_tenant_id', 'dp_today', 'dp_now']));
+      // Not every account has an email. Its name is offered either way.
+      const me = known.dp_user_email;
+      const count = { aggregation: 'COUNT', field: '*' } as const;
+
+      await runSteps(page, [
+        { kind: 'filters', filters: [{ label: 'Team', asks: 'text', startsWith: 'Tier 1', required: false }] },
+        { kind: 'pickTable', key: 'everybody but me', table: 'cube_demo.support_agents' },
+        { kind: 'visualQuery', query: { filters: [{ column: 'email', operator: 'not_equals' }], summarize: [count] } },
+      ], 'D40');
+      // The filters of the dashboard first, then what the server knows, all of it and in its order.
+      expect(await optionsUnder(page, '#inputFilterValue-0-with', 'A filter of this dashboard')).toEqual(['filter:team']);
+      expect(await optionsUnder(page, '#inputFilterValue-0-with', 'Set by the server')).toEqual(Object.keys(known).map((name) => `filter:${name}`));
+      await bindVisualFilterToParam(page, 0, 'dp_user_email');
+      await runSteps(page, [{ kind: 'visualizeAs', widget: 'tabulator' }, { kind: 'place', grid: { x: 0, y: 0, w: 4, h: 4 } }], 'D40');
+      const everybodyElse = await glanceAtFinetune(page);
+      expect(everybodyElse).toContain('"email" <> ${dp_user_email}');
+      expect(everybodyElse).not.toContain("'${dp_user_email}'");
+      if (me) expect(everybodyElse).not.toContain(me);
+
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'me', table: 'cube_demo.support_agents' },
+        { kind: 'visualQuery', query: { filters: [{ column: 'email', operator: 'equals', value: '${dp_user_email}' }], summarize: [count] } },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 4, y: 0, w: 4, h: 4 } },
+      ], 'D40');
+      const myself = await glanceAtFinetune(page);
+      expect(myself).toContain('"email" = ${dp_user_email}');
+      if (me) expect(myself).not.toContain(me);
+
+      await runSteps(page, [
+        { kind: 'pickTable', key: 'opened by today', table: 'cube_demo.support_tickets' },
+        { kind: 'visualQuery', query: { filters: [{ column: 'opened_date', operator: 'less_or_equal', value: '${dp_today}' }], summarize: [count] } },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+        { kind: 'place', grid: { x: 8, y: 0, w: 4, h: 4 } },
+      ], 'D40');
+      const byToday = await glanceAtFinetune(page);
+      expect(byToday).toContain('${dp_today');
+      expect(byToday).not.toContain(known.dp_today);
+
+      const onCanvas = async (sql: string, params: Record<string, string>, types = {}): Promise<number> =>
+        Number((await askOnCanvas(page, connectionCode, sql, params, types))[0].count);
+      expect(await onCanvas(everybodyElse, { dp_user_email: me })).toBe(15);
+      expect(await onCanvas(myself, { dp_user_email: me })).toBe(0);
+      expect(await onCanvas(byToday, { dp_today: known.dp_today }, { dp_today: 'date' })).toBe(3000);
+      const june = shiftedDay('2025-06-30', await demoShiftDays(page, connectionCode));
+      expect(await onCanvas(byToday, { dp_today: june }, { dp_today: 'date' })).toBe(712);
+
+      // Published, nobody hands it anything: the server fills the values in for whoever opens it.
+      const dashboard = await publishedFrom(page, ['everybody but me', 'me', 'opened by today']);
+      await dashboard.open({ tabulator: 3 });
+      for (const [key, expected] of [['everybody but me', 15], ['me', 0], ['opened by today', 3000]] as const) {
+        const [row] = await dashboard.rowsOf(key);
+        expect(Number(row.count), key).toBe(expected);
+      }
+    });
+  });
+
+  // ── D41 — A cube that follows whoever looks ────────────────────────────────
+  // D40 with a cube: its field follows what the server knows. Nobody answers it, nobody sees it among the filters and nobody can send it. The cube
+  // of the support desk ships with DataPallas: 2,959 of its tickets are some agent's, and none is the signed-in person's.
+  //   • as an answer (SQL): the name stands in the SQL and the value comes in when it runs;
+  //   • as the cube itself: the same 2,959 for whoever asks it, whatever they send along.
+  test('(explore-data) D41 — a cube tile that follows whoever is looking', async () => {
+    await page.goto(DATA_CANVAS_URL);
+    await setShowSamples(page, true);
+    await withFreshCanvas(page, 'D41 — the tickets that are mine', async (canvasId) => {
+      const known = await knownByTheServer(page);
+      const me = known.dp_user_id;
+      expect(me.length).toBeGreaterThan(0);
+      /** The SQL the server made of a cube's fields, once the canvas has saved it. */
+      const savedSql = async (index: number): Promise<string> => {
+        let sql = '';
+        await expect.poll(async () => {
+          const saved = await (await page.request.get(`${SERVER_URL}/api/canvases/${canvasId}`)).json();
+          return sql = String(JSON.parse(saved.state).widgets[index]?.dataSource?.generatedSql ?? '');
+        }, { timeout: 30_000, intervals: [500] }).toContain('${dp_user_id}');
+        return sql;
+      };
+
+      await runSteps(page, [
+        { kind: 'filters', filters: [{ label: 'Team', asks: 'text', startsWith: 'Tier 1', required: false }] },
+        { kind: 'pickCube', key: 'every ticket but mine', cubeId: 'support-desk' },
+        {
+          kind: 'cubeFields',
+          cube: { dimensions: [], measures: ['Tickets'], follows: [{ member: 'Agent', operator: 'not_equals', filter: 'dp_user_id' }] },
+        },
+        { kind: 'place', grid: { x: 0, y: 0, w: 6, h: 3 } },
+      ], 'D41');
+      // The filters of the dashboard first, then what the server knows, all of it and in its order.
+      const own = await page.locator('#selectCubeBindParam-0 > option').evaluateAll((all) => all.map((one) => (one as HTMLOptionElement).value).filter(Boolean));
+      expect(own).toEqual(['team']);
+      expect(await optionsUnder(page, '#selectCubeBindParam-0', 'Set by the server')).toEqual(Object.keys(known));
+      const everybodyElse = await savedSql(0);
+      expect(everybodyElse).not.toContain("'${dp_user_id}'");
+      expect(everybodyElse).not.toContain(me);
+
+      await runSteps(page, [
+        { kind: 'pickCube', key: 'my tickets', cubeId: 'support-desk' },
+        { kind: 'cubeFields', cube: { dimensions: [], measures: ['Tickets'], follows: [{ member: 'Agent', operator: 'equals', filter: 'dp_user_id' }] } },
+        { kind: 'place', grid: { x: 6, y: 0, w: 6, h: 3 } },
+      ], 'D41');
+      expect(await savedSql(1)).not.toContain(me);
+
+      await runSteps(page, [
+        { kind: 'pickCube', key: 'the desk', cubeId: 'support-desk' },
+        {
+          kind: 'cubeFields',
+          cube: { dimensions: ['Team'], measures: ['Tickets'], follows: [{ member: 'Agent', operator: 'not_equals', filter: 'dp_user_id' }] },
+        },
+        { kind: 'visualizeAs', widget: 'tabulator' },
+      ], 'D41');
+      await showTheCubeItself(page);
+      await runSteps(page, [{ kind: 'place', grid: { x: 0, y: 3, w: 12, h: 8 } }], 'D41');
+
+      const dashboard = await publishedFrom(page, ['every ticket but mine', 'my tickets', 'the desk']);
+      await page.goto(dashboard.url);
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('[id^="widgetCube-"]')).toHaveCount(1, { timeout: 20_000 });
+      // What nobody answers is no filter anybody sees: the bar has the dashboard's own, and the cube no chip.
+      await expect(page.locator('#team')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('#dp_user_id')).toHaveCount(0);
+      await expect(page.locator('#chipDashFilter-Agent')).toHaveCount(0, { timeout: 30_000 });
+
+      const [others] = await dashboard.rowsOf('every ticket but mine');
+      expect(Number(others.Tickets)).toBe(2959);
+      const [mine] = await dashboard.rowsOf('my tickets');
+      expect(Number(mine.Tickets)).toBe(0);
+
+      const ask = (more: Row) =>
+        askLiveCube(page, dashboard.reportId, dashboard.componentIds['the desk'], 'query', { dimensions: ['Team'], measures: ['Tickets'], filters: [], ...more });
+      const tickets = async (more: Row): Promise<number> => {
+        const answer = await ask(more);
+        expect(answer.status, answer.text).toBe(200);
+        return (answer.json().data as Row[]).reduce((sum, row) => sum + Number(row.Tickets), 0);
+      };
+      expect(await tickets({}), 'the cube itself follows the same').toBe(2959);
+      // Sent in a request, the server's own name is refused by its name, and what a field follows is what was published, not what is sent.
+      const sent = await ask({ params: { dp_user_id: 'Chiara Muller' } });
+      expect(sent.status).toBe(400);
+      expect(sent.text).toContain("'dp_user_id'");
+      expect(await tickets({ paramBindings: [{ param: 'team', member: 'Agent', operator: 'equals' }], params: { team: 'Chiara Muller' } })).toBe(2959);
+      // What the viewer picks comes on top of it, never instead of it.
+      const oneTeam = await tickets({ filters: [{ member: 'Team', operator: 'equals', values: ['Tier 1'] }] });
+      expect(oneTeam).toBeGreaterThan(0);
+      expect(oneTeam).toBeLessThan(2959);
+    }, 'rbt-sample-northwind-duckdb-4f2');
+  });
 });

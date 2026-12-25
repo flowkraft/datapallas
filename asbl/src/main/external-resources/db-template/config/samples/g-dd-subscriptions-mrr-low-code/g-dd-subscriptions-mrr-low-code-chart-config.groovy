@@ -1,15 +1,14 @@
 chart('chart_dd15-chart-waterfall-mrr-movement') {
   type 'waterfall'
-  currency 'EUR'
   data {
-    labelField 'movement'
     datasets {
       dataset {
         field 'mrr_delta'
-        label 'MRR movement'
       }
     }
+    labelField 'movement'
   }
+  currency 'EUR'
 }
 
 
@@ -18,7 +17,7 @@ chart('chart_dd15-chart-churn-reasons') {
   data {
     datasets {
       dataset {
-        field 'subscription_id_count'
+        field 'count'
         label 'Subscribers'
       }
     }
@@ -29,15 +28,14 @@ chart('chart_dd15-chart-churn-reasons') {
 
 chart('chart_dd15-chart-mrr-by-plan') {
   type 'area'
-  currency 'EUR'
   data {
-    labelField 'month'
     datasets {
       dataset {
         field 'mrr'
-        label 'MRR'
       }
     }
+    labelField 'month'
     seriesField 'plan'
   }
+  currency 'EUR'
 }

@@ -41,17 +41,15 @@ import {
   asQuery,
   declaredParams,
   demoOf,
-  loadCanvas,
   loadChecks,
   loadTwinCanvas,
-  paramsItDeclares,
   rebuiltWidgetsOf,
   shownReportId,
   widgetOf,
   widgetsOf,
   type Demo,
 } from '../../helpers/dashboard-demos/demo-catalog';
-import { normalizeCanvas, stateOf } from '../../helpers/dashboard-demos/canvas-parity';
+import { stateOf } from '../../helpers/dashboard-demos/canvas-parity';
 import {
   askData,
   assertClaims,
@@ -111,33 +109,13 @@ const adminFetch: AdminFetch = (url, init = {}) =>
 /**
  * The dashboard a card shows (owner decision 21): the demo itself, or, where the index names a
  * "(low-code)" twin, that twin - under the demo's own number, checks and stories, which the twin spec
- * proves it answers. A twin's widget built otherwise than its original's (a Visual query, a cube)
- * names its own columns, so it is read under the original's, read off the original's first row at
- * the defaults, as the twin spec reads them. That one call carries the installation key: the card's
- * link opens only what the card shows.
+ * proves it answers. A twin's widget that asks otherwise than its original's names its own columns, so
+ * it is read under the original's (`rebuiltWidgetsOf`).
  */
-async function shownOnCard(demo: Demo): Promise<Demo> {
+function shownOnCard(demo: Demo): Demo {
   const reportId = shownReportId(demo);
   if (reportId === demo.reportId) return demo;
-  const twin = loadTwinCanvas(reportId);
-  if (!twin) throw new Error(`${demo.id}: the Gallery shows ${reportId}, which ships no canvas`);
-  const widgets = rebuiltWidgetsOf(demo.id, stateOf(twin));
-  const shipped = widgetsOf(demo.id);
-  const theirs = normalizeCanvas(loadCanvas(demo.id)).widgets;
-  const ours = normalizeCanvas(twin).widgets;
-  const query = asQuery(paramsItDeclares(demo.id, loadChecks(demo.id).defaults));
-  for (const [i, widget] of widgets.entries()) {
-    if (!theirs[i]?.dataSource) continue;
-    if (JSON.stringify(theirs[i].dataSource) === JSON.stringify(ours[i]?.dataSource)) continue;
-    const answer = await adminFetch(`${BASE_URL}/api/reports/${demo.reportId}/data?componentId=`
-      + encodeURIComponent(shipped[i].componentId) + (query ? `&${query}` : ''));
-    expect(answer.status, `${demo.id}/${shipped[i].key} answers its own data call`).toBe(200);
-    const body = await answer.json();
-    const rows = (body.data ?? []) as Array<Record<string, unknown>>;
-    if (rows.length === 0) throw new Error(`${demo.id}/${shipped[i].key} answers no row, so its columns are unknown`);
-    widget.columns = Object.keys(rows[0]);
-  }
-  return { ...demo, reportId, rebuilt: widgets };
+  return { ...demo, reportId, rebuilt: rebuiltWidgetsOf(demo.id, stateOf(loadTwinCanvas(reportId))) };
 }
 
 /** A share link for one report, for the tests about what a link opens. */
@@ -377,7 +355,7 @@ test.describe('Dashboard Demos — the gallery of 25 dashboards', () => {
       test.setTimeout(20 * 60_000);
 
       // The dashboard its card shows: the demo, or its "(low-code)" twin (owner decision 21).
-      const demo = await shownOnCard(listed);
+      const demo = shownOnCard(listed);
       const checks = loadChecks(demo.id);
 
       // 1. The card loads when it is scrolled to, and shows this demo's own numbers.
@@ -391,7 +369,7 @@ test.describe('Dashboard Demos — the gallery of 25 dashboards', () => {
       const stories = expectStoriesAndChecksAgree(demo.id);
       if (stories.length > 0) await assertStoriesAreOffered(card, demo);
       const below = DEMOS.find((other) => other.nn === demo.nn + 1);
-      const neighbour = below && stories.length > 0 ? await shownOnCard(below) : null;
+      const neighbour = below && stories.length > 0 ? shownOnCard(below) : null;
       // The card below may be in the next area, and an area opens only by closing the one that is open:
       // it is read by opening its area, and this demo's own is opened again after (a no-op in the same area).
       const readNeighbour = async (): Promise<Record<string, string>> => {
@@ -486,8 +464,8 @@ test.describe('Dashboard Demos — the gallery of 25 dashboards', () => {
     });
     try {
       await fresh.goto(galleryUrl(shareToken), { timeout: 120_000, waitUntil: 'networkidle' });
-      const first = await shownOnCard(DEMOS[0]);
-      const last = await shownOnCard(DEMOS[DEMOS.length - 1]);
+      const first = shownOnCard(DEMOS[0]);
+      const last = shownOnCard(DEMOS[DEMOS.length - 1]);
 
       await expect.poll(() => asked.includes(first.reportId), { timeout: 60_000 })
         .toBe(true);
