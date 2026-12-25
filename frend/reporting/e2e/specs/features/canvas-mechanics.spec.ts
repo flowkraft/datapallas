@@ -1553,8 +1553,11 @@ test.describe('Canvas mechanics', () => {
         // + readers see the filters in the order of this list: the channel is taken by its grip and put first.
         await openFilters(page);
         await moveFilter(page, channel, region);
-        await expect.poll(() => page.locator('#formReportParameters label').allInnerTexts().then((all) => all.map((words) => words.trim().split(/\s/)[0])))
-          .toEqual(['Channel', 'Region', 'Since']);
+        const asRead = async () => {
+          const places = await Promise.all([region, channel, since].map(async (id) => ({ id, box: (await page.locator(`#${id}`).boundingBox())! })));
+          return places.sort((a, b) => (Math.abs(a.box.y - b.box.y) > 20 ? a.box.y - b.box.y : a.box.x - b.box.x)).map((p) => p.id);
+        };
+        await expect.poll(asRead).toEqual([channel, region, since]);
 
         // Remove Since: it leaves the bar and the stored state.
         await page.locator(`#btnRemoveParam-${since}`).click();
@@ -8892,7 +8895,17 @@ test('(canvas mechanics) M117 A wide table: hide all, find a few, put them in or
     await openDataTab(page);
     await page.locator('#btnAllColumns').click();
     await waitForAnswer(page);
-    await expect.poll(async () => (await m117Heads(page, few)).length, { timeout: 30_000 }).toBe(Object.keys(pOrders[0]).length);
+    const all = Object.keys(pOrders[0]);
+    await expect.poll(async () => (await m117Heads(page, few)).length, { timeout: 30_000 }).toBe(all.length);
+
+    // + once the orders are counted the columns are one quiet line, and a click on it shows their names to look one up.
+    await addAggregation(page, 0, 'COUNT', 'order_id');
+    const line = page.locator('#btnShowColumns');
+    await expect(line).toHaveText(`${all.length} columns`);
+    await line.click();
+    await expect(page.locator('#columnNames')).toContainText('total_amount');
+    await line.click();
+    await expect(page.locator('#columnNames')).toHaveCount(0);
   });
 });
 
@@ -9115,10 +9128,7 @@ test('(canvas mechanics) M121 A note written with its buttons, in the Canvas and
       const tile = page.locator(`[id="widget-${note}"]`);
       await reads(tile);
       // + its tile has grown with it: the last line stands inside, with nothing to scroll.
-      await expect.poll(async () => {
-        const [last, all] = [await tile.locator('a').boundingBox(), await tile.boundingBox()];
-        return !!last && !!all && last.y + last.height < all.y + all.height;
-      }).toBe(true);
+      await expect.poll(async () => tile.evaluate((el) => el.querySelector('a')!.getBoundingClientRect().bottom < el.getBoundingClientRect().bottom)).toBe(true);
 
       const published = await publishDashboard(page);
       reportId = published.reportId;

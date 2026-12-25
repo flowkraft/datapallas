@@ -270,8 +270,8 @@ export async function addSlicer(page: Page, table: string, field: string): Promi
   const id = await getLastWidgetId(page);
   // The slicer reads a table, like any other widget: the same picker, the same query builder.
   // It starts with the table most widgets of the canvas read.
-  const isThere = page.locator(`#btnPickTableOrCube [title="${table}"]`);
-  if ((await isThere.count()) === 0) await pickVisualTable(page, table);
+  const startsWith = (await page.locator('#btnPickTableOrCube').innerText()).trim();
+  if (startsWith !== table.split('.').pop()) await pickVisualTable(page, table);
   const pick = page.locator('#selectSlicerField');
   await pick.waitFor({ state: 'visible', timeout: 10_000 });
   // The field list is the table's columns, and they arrive with the schema.
