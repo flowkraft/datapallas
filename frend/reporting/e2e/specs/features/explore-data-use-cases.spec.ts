@@ -27,7 +27,7 @@ import { setShowSamples, withFreshCanvas } from '../../helpers/dashboard-demos/c
 import type { VisualFilter } from '../../helpers/dashboard-demos/recipe';
 import { runSteps } from '../../helpers/dashboard-demos/recipe-runner';
 import { assertDashboardRendersCorrectly } from '../../helpers/dashboard-test-helper';
-import { bindVisualFilterToParam, demoShiftDays, glanceAtFinetune, shiftedDay, toConnectionCode } from '../../helpers/explore-data-test-helper';
+import { bindVisualFilterToParam, demoShiftDays, glanceAtFinetune, offeredIn, shiftedDay, toConnectionCode } from '../../helpers/explore-data-test-helper';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const test = electronBeforeAfterAllTest as any;
@@ -2238,7 +2238,7 @@ GROUP BY e.LastName, c.CategoryName`,
         { kind: 'visualizeAs', widget: 'tabulator' },
         { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 5 } },
       ], 'D28');
-      expect(await optionsOf(page, '#selectSortCol-0'), 'what it can be sorted by').toEqual(['stage', 'deal_id_count']);
+      expect(Object.values(await offeredIn(page, 'selectSortCol-0')).flat(), 'what it can be sorted by').toEqual(['stage', 'deal_id_count']);
 
       const dashboard = await publishedFrom(page, ['biggest stages']);
       await dashboard.open({ tabulator: 1 });
@@ -2841,8 +2841,9 @@ GROUP BY e.LastName, c.CategoryName`,
         { kind: 'visualQuery', query: { filters: [{ column: 'email', operator: 'not_equals' }], summarize: [count] } },
       ], 'D40');
       // The filters of the dashboard first, then what the server knows, all of it and in its order.
-      expect(await optionsUnder(page, '#inputFilterValue-0-with', 'A filter of this dashboard')).toEqual(['filter:team']);
-      expect(await optionsUnder(page, '#inputFilterValue-0-with', 'Set by the server')).toEqual(Object.keys(known).map((name) => `filter:${name}`));
+      const offered = await offeredIn(page, 'inputFilterValue-0-with');
+      expect(offered['A filter of this dashboard']).toEqual(['filter:team']);
+      expect(offered['Set by the server for whoever looks']).toEqual(Object.keys(known).map((name) => `filter:${name}`));
       await bindVisualFilterToParam(page, 0, 'dp_user_email');
       await runSteps(page, [{ kind: 'visualizeAs', widget: 'tabulator' }, { kind: 'place', grid: { x: 0, y: 0, w: 4, h: 4 } }], 'D40');
       const everybodyElse = await glanceAtFinetune(page);

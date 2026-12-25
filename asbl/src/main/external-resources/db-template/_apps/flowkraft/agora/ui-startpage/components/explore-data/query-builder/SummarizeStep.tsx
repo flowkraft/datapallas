@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useContext, useState } from "react";
 import type { ColumnSchema, TableSchema } from "@/lib/explore-data/types";
 import type { TableRef } from "@/lib/explore-data/table-ref";
 import type { VisualQuery } from "@/lib/stores/canvas-store";
@@ -10,9 +10,11 @@ import {
 } from "@/lib/explore-data/question-steps";
 import { useColumnValues } from "@/lib/explore-data/use-column-values";
 import { ConditionRow } from "./ConditionRow";
-import { asOptions, LINK, List, Row, Step, TypedValue } from "./step-parts";
+import { ColumnBox } from "./ColumnPicker";
+import { LinkingContext } from "./linking";
+import { LINK, List, Row, Step, TypedValue } from "./step-parts";
 
-const ALL_ROWS = { value: "*", label: "all rows" };
+const ALL_ROWS = { id: "rows", options: [{ value: "*", label: "all rows" }] };
 
 interface SummarizeStepProps {
   connectionId: string | null;
@@ -63,7 +65,8 @@ function MeasureRow({ i, measure, isGrouped, isOverTime: overTime, connectionId,
   const [first, others] = isSummed ? [fields.filter(isUsual), fields.filter((c) => !isUsual(c))] : [fields, []];
 
   const isListed = where !== undefined && kindOf(own.find((c) => c.columnName === where.column)) === "text";
-  const values = useColumnValues(connectionId, source, isListed ? [where.column] : []);
+  const linking = useContext(LinkingContext);
+  const values = useColumnValues(connectionId, isListed ? { [where.column]: linking?.placeOf(where.column) ?? { table: source, column: where.column } } : {});
 
   const conditionRow = where && (
     <div className="space-y-0.5">
@@ -107,8 +110,8 @@ function MeasureRow({ i, measure, isGrouped, isOverTime: overTime, connectionId,
       {!isPercent && (
         <>
           <span className="shrink-0 text-xs text-base-content/60">of</span>
-          <List id={`selectAggField-${i}`} label="Which column" value={measure.field} options={[...(aggregation === "COUNT" ? [ALL_ROWS] : []), ...asOptions(first)]} others={asOptions(others)}
-            onChange={(field) => onChange({ ...measure, field })} />
+          <ColumnBox id={`selectAggField-${i}`} label="Which column" value={measure.field} columns={columns} before={aggregation === "COUNT" ? [ALL_ROWS] : []} own={first} others={others}
+            linked={(c) => fieldsOf(aggregation, [c]).length > 0} onPick={(c) => onChange({ ...measure, field: c.columnName })} onInstead={(field) => onChange({ ...measure, field })} />
         </>
       )}
       {hasMore && !isMoreUsed && (

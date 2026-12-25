@@ -8,14 +8,14 @@ import type { ContractControl, PanelContract, Trap } from "./form";
 type Step = ContractControl[];
 
 const FROM: Step = [{ id: "btnPickTableOrCube", label: "Table or cube", why: "What the question reads, and the way to another one." }];
-const SEVERAL_TABLES: Step = [{ id: "btnHintUseCube", label: "Use a cube", why: "Somebody who misses a column of another table learns here where it is." }];
-/** What the table holds, by name, and the way to the columns of several tables. All states below read the orders, which have 18. */
+/** What the table holds, by name. All states below but the first read the orders, which have 18, and lists of columns that go on in the tables they
+ *  are linked with. */
 const ITS_COLUMNS: Step = [
   { id: "btnShowColumns", label: "18 columns", why: "What the table holds, for whoever forgot a name. Closed: the lists of the steps have the columns too." },
-  ...SEVERAL_TABLES,
 ];
+/** The products are linked with no other table. */
 const COLUMNS: Step = [
-  ...SEVERAL_TABLES,
+  { id: "btnHintUseCube", label: "Use a cube", why: "Somebody who misses a column of another table learns here where it is." },
   { id: "btnOneColumn", label: "Only one", why: "With this many columns, two that are wanted are picked faster than nine others are left out." },
   { id: "btnColumn-*", label: "Raw data", why: "A list of rows shows the columns that are wanted: a click leaves one out, or brings it back." },
 ];
@@ -29,7 +29,7 @@ const ONE_NUMBER: Step = [
   { id: "btnRemoveAgg-*", label: "Summarize", why: "Takes the number away again." },
 ];
 const OFFERED: ContractControl = { id: "btnGroupBy-*", label: "Group by", why: "Per what: the columns that suit, one click each." };
-const OTHER_COLUMNS: ContractControl = { id: "btnMoreGroupBy", label: "Group by", why: "All the other columns, for whoever wants one of those." };
+const OTHER_COLUMNS: ContractControl = { id: "btnMoreGroupBy", label: "Group by", why: "All the other columns, those of linked tables too, for whoever wants one of those." };
 const GROUPED: ContractControl = { id: "btnRemoveGroupBy-*", label: "Group by", why: "What it is grouped by now, and how that goes away." };
 const PART_OF_THE_DATE: ContractControl = { id: "selectTimeBucket-*", label: "Which part of the date", why: "By month or by week: the Canvas picks what suits the range." };
 const GROUP: Step = [OFFERED, OTHER_COLUMNS];

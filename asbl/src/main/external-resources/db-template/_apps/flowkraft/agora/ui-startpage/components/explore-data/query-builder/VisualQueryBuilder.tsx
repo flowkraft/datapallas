@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { asDerivedWrite, tableOf, useCanvasStore, type DataSource, type Trial, type VisualQuery, type WidgetType } from "@/lib/stores/canvas-store";
 import type { CubeInfo } from "@/lib/rb-api";
-import { ask, askAsBefore, askCube, askTable, goneOf, guess, takeOut } from "@/lib/explore-data/question-clicks";
+import { askAsBefore, askCube, askTable, goneOf, takeOut, type Change } from "@/lib/explore-data/question-clicks";
 import { runWhatWasTyped } from "@/lib/explore-data/question-run";
 import { ANSWER_TABLE, hasClicksBefore, runsByItself, tablesInUse, visualSideOf, type VisualSide } from "@/lib/explore-data/question-sides";
 import { columnsFor, partOf, saysGone, stepsOf, stepsUsed, type Step } from "@/lib/explore-data/question-steps";
@@ -28,6 +28,7 @@ import { ColumnNames, DataStep, type Source } from "./DataStep";
 import { FilterStep } from "./FilterStep";
 import { GroupByStep } from "./GroupByStep";
 import { LimitStep } from "./LimitStep";
+import { LinkingContext, useLinking } from "./linking";
 import { SortStep } from "./SortStep";
 import { LINK } from "./step-parts";
 import { SummarizeStep } from "./SummarizeStep";
@@ -62,10 +63,11 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
   }, [toAsk, connectionId]);
   // SQL that was typed and never ran is run by whoever looks what it says here.
   useEffect(() => { void runWhatWasTyped(widgetId); }, [widgetId]);
+  const query = "query" in side ? side.query : null;
+  const { linking, ask, guess } = useLinking(widgetId, { connectionId, connectionType, schema, query });
   if (!widget) return null;
 
   const { type, dataSource } = widget;
-  const query = "query" in side ? side.query : null;
   const table = query && tableOf({ connectionId, schema: { connectionId: connectionId ?? "", info: schema } }, { mode: "visual", visualQuery: query });
   const source: Source = side.kind === "script" ? { kind: "own", label: OWN.script }
     : side.kind === "unread" || query?.table === ANSWER_TABLE ? { kind: "own", label: OWN.sql }
@@ -76,10 +78,10 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
   // A list of rows shows the columns that are clicked. A question that groups or sums, and any other widget, shows what it asks;
   // one that was a list with some columns left out can have them back.
   const isList = query?.groupBy.length === 0 && query.summarize.length === 0 && (type === "tabulator" || type === "detail" || query.columns !== undefined);
-  const all = table?.columns.map((c) => c.columnName) ?? [];
+  const all = table?.columns.filter((c) => !c.linked).map((c) => c.columnName) ?? [];
   const chosen = isList ? chosenColumns(type, widget.displayConfig, query.columns ?? all) : null;
   const choose = (columns: string[] | undefined) => {
-    ask(widgetId, { columns });
+    ask({ columns });
     // What was hidden is left out or asked for now: one word says which columns there are.
     if (chosen!.length < (query!.columns ?? all).length) {
       const { widgets, updateWidgetDisplayConfig } = useCanvasStore.getState();
@@ -89,12 +91,14 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
   };
 
   return (
+    <LinkingContext.Provider value={linking}>
     <div id="widgetQuestion" className="space-y-3">
       <Note widgetId={widgetId} side={side} dataSource={dataSource} trial={trial} cubes={cubes} />
       <DataStep schema={schema} cubes={cubes} source={source} onPickTable={(t) => askTable(widgetId, t, schema)}
         inUse={() => tablesInUse(useCanvasStore.getState().widgets.filter((w) => w.id !== widgetId), schema, connectionType)}
         onPickCube={type === "slicer" ? undefined : (cubeId) => askCube(widgetId, cubeId)}>
-        {(joins) => (query && table && type !== "slicer" ? <ColumnNames key={source?.kind === "table" ? source.key : ""} table={table} chosen={chosen ?? undefined} onChoose={chosen ? choose : undefined} joins={joins} />
+        {(joins) => (query && table && type !== "slicer" ? <ColumnNames key={source?.kind === "table" ? source.key : ""} table={linking?.table ?? table} chosen={chosen ?? undefined}
+            linked={table.columns.filter((c) => c.linked && chosen?.includes(c.columnName))} onChoose={chosen ? choose : undefined} joins={joins} />
           : side.kind === "script" && widget.columns ? <ColumnNames table={asTable(widget.columns)} /> : null)}
       </DataStep>
       {isGone && <Line id="tableIsGone" isProblem>This table is not there any more. Pick another one.</Line>}
@@ -105,17 +109,18 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
       )}
       {query?.kind === "cube" && query.cubeId && <CubeQuestion key={query.cubeId} widgetId={widgetId} query={query} connectionId={connectionId} bindings={bindings} />}
       {query && table && (
-        <Steps key={source?.kind === "table" ? source.key : ""} type={type} isFromData={isPickedFromData(widget.displayConfig, "type")} isRowByRow={drawsRows(type, widget.displayConfig)} {...{ widgetId, connectionId, table, query, bindings }}
+        <Steps key={source?.kind === "table" ? source.key : ""} type={type} isFromData={isPickedFromData(widget.displayConfig, "type")} isRowByRow={drawsRows(type, widget.displayConfig)} {...{ connectionId, table, query, bindings, ask, guess }}
           hasMedian={hasMedian(dialectFor(connectionType))} />
       )}
     </div>
+    </LinkingContext.Provider>
   );
 }
 
 const asTable = (columns: ColumnSchema[]): TableSchema => ({ tableName: "", tableType: "VIEW", columns, primaryKeyColumns: [] });
 
-function Steps({ widgetId, type, isFromData, connectionId, table, query, isRowByRow, hasMedian: canMedian, bindings }: {
-  widgetId: string; type: WidgetType; isFromData: boolean; connectionId: string | null; table: TableSchema; query: VisualQuery; isRowByRow: boolean; hasMedian: boolean; bindings: DashboardBindings;
+function Steps({ type, isFromData, connectionId, table, query, isRowByRow, hasMedian: canMedian, bindings, ask, guess }: {
+  ask: (change: Change) => void; guess: (change: Change) => void; type: WidgetType; isFromData: boolean; connectionId: string | null; table: TableSchema; query: VisualQuery; isRowByRow: boolean; hasMedian: boolean; bindings: DashboardBindings;
 }) {
   const { first, more } = stepsOf(type, isFromData);
   // The second part of a date stands under Group by, and is no column to filter or to sum.
@@ -129,17 +134,17 @@ function Steps({ widgetId, type, isFromData, connectionId, table, query, isRowBy
   const drawn = (step: Step) => {
     switch (step) {
       case "filter":
-        return <FilterStep key={step} {...{ connectionId, table, columns, bindings }} source={from} filters={query.filters} switches={bindings.switches} onChange={(filters) => ask(widgetId, { filters })} />;
+        return <FilterStep key={step} {...{ connectionId, table, columns, bindings }} source={from} filters={query.filters} switches={bindings.switches} onChange={(filters) => ask({ filters })} />;
       case "summarize":
-        return <SummarizeStep key={step} {...{ connectionId, table, columns, query }} source={from} hasMedian={canMedian} onChange={(summarize) => ask(widgetId, { summarize })} />;
+        return <SummarizeStep key={step} {...{ connectionId, table, columns, query }} source={from} hasMedian={canMedian} onChange={(summarize) => ask({ summarize })} />;
       case "group":
-        return <GroupByStep key={step} {...{ connectionId, type, table, columns, query }} source={from} onChange={(change) => ask(widgetId, change)} onGuess={(change) => guess(widgetId, change)} />;
+        return <GroupByStep key={step} {...{ connectionId, type, table, columns, query }} source={from} onChange={ask} onGuess={guess} />;
       case "sort":
-        return <SortStep key={step} {...{ query, table }} columns={all} onChange={(sort) => ask(widgetId, { sort })} />;
+        return <SortStep key={step} {...{ query, table }} columns={all} onChange={(sort) => ask({ sort })} />;
       case "limit":
-        return <LimitStep key={step} query={query} automatic={automatic} counts={bindings.counts} onChange={(change) => ask(widgetId, change)} />;
+        return <LimitStep key={step} query={query} automatic={automatic} counts={bindings.counts} onChange={ask} />;
       case "compute":
-        return <ComputeStep key={step} table={table} computed={query.computed ?? []} parts={parts} onChange={(computed) => ask(widgetId, { computed })} />;
+        return <ComputeStep key={step} table={table} computed={query.computed ?? []} parts={parts} onChange={(computed) => ask({ computed })} />;
     }
   };
   const [rest, used] = [more.filter(isOffered), stepsUsed(more, query)];

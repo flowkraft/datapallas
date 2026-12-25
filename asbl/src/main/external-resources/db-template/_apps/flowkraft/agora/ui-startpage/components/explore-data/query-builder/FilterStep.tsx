@@ -1,11 +1,13 @@
 "use client";
 
+import { useContext } from "react";
 import type { ColumnSchema, TableSchema } from "@/lib/explore-data/types";
 import type { TableRef } from "@/lib/explore-data/table-ref";
 import { kindOf, nextFilter, type Filter } from "@/lib/explore-data/question-steps";
 import { useColumnValues } from "@/lib/explore-data/use-column-values";
 import type { Bindings } from "@/lib/explore-data/use-bindings";
 import { ConditionRow } from "./ConditionRow";
+import { LinkingContext } from "./linking";
 import { List, Step, type Option } from "./step-parts";
 
 interface FilterStepProps {
@@ -24,7 +26,8 @@ interface FilterStepProps {
 
 export function FilterStep({ connectionId, table, source, columns, filters, bindings, switches, onChange }: FilterStepProps) {
   const isOwn = (name: string) => table.columns.some((c) => c.columnName === name && kindOf(c) === "text");
-  const values = useColumnValues(connectionId, source, filters.map((f) => f.column).filter(isOwn));
+  const linking = useContext(LinkingContext);
+  const values = useColumnValues(connectionId, Object.fromEntries(filters.map((f) => f.column).filter(isOwn).map((name) => [name, linking?.placeOf(name) ?? { table: source, column: name }])));
   const update = (i: number, next: Filter) => onChange(filters.map((f, at) => (at === i ? next : f)));
   return (
     <Step label="Filter" add="Keep only some rows" addId="btnAddFilter" onAdd={() => onChange([...filters, nextFilter(filters, columns, table)])}>

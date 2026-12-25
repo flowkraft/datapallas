@@ -492,6 +492,45 @@ export async function clickWidgetHeader(page: Page, widgetType: WidgetType): Pro
 
 // ── Summarize / Visual-query helpers ─────────────────────────────────────────
 
+/** Opens the list of columns behind the control `opener` (an id). Every step has the same one. */
+async function openColumns(page: Page, opener: string): Promise<Locator> {
+  await page.locator(`[id="${opener}"]`).click();
+  const list = page.locator('#pickColumn');
+  await list.waitFor({ state: 'visible', timeout: 5_000 });
+  return list;
+}
+
+/**
+ * Picks a column in the list behind `opener`, the id of a box or a button: `country_code` of the table itself, `customer.country_code` of a table
+ * it is linked with. What is not in sight is searched for, as a person does.
+ */
+export async function pickColumn(page: Page, opener: string, column: string): Promise<void> {
+  const list = await openColumns(page, opener);
+  const item = page.locator(`[id="itemColumn-${column}"]`);
+  if (!(await item.isVisible())) await list.locator('input').fill(column.split('.').pop()!);
+  await item.click();
+  await list.waitFor({ state: 'detached', timeout: 15_000 });
+}
+
+/** Picks what that list has beside the columns: `*` for all rows, `(a number)`, `filter:country` for a filter of the dashboard. */
+export async function pickInstead(page: Page, opener: string, value: string): Promise<void> {
+  const list = await openColumns(page, opener);
+  await page.locator(`[id="itemInstead-${value}"]`).click();
+  await list.waitFor({ state: 'detached', timeout: 5_000 });
+}
+
+/** What the list behind `opener` shows as it opens, under each of its headings; a list with one group has no heading: ''. */
+export async function offeredIn(page: Page, opener: string): Promise<Record<string, string[]>> {
+  const list = await openColumns(page, opener);
+  const groups = await list.locator('[cmdk-group]').evaluateAll((all) => all.map((group) => [
+    group.querySelector('[cmdk-group-heading]')?.textContent ?? '',
+    Array.from(group.querySelectorAll('[id^="itemColumn-"], [id^="itemInstead-"]')).map((item) => item.id.replace(/^item(Column|Instead)-/, '')),
+  ] as const));
+  await page.keyboard.press('Escape');
+  await list.waitFor({ state: 'detached', timeout: 5_000 });
+  return Object.fromEntries(groups.map(([heading, items]) => [heading, [...items]]));
+}
+
 /**
  * Gives a value to a condition in whatever its box is: a list to pick from, values to tick, a calendar, or a box to type in.
  * The values of a column with few of them come a moment after the column is picked, and the box becomes their list.
@@ -522,13 +561,15 @@ export async function addAggregation(
 export async function changeAggregation(page: Page, index: number, func: string, field: string): Promise<void> {
   await openDataTab(page);
   await page.locator(`#selectAggFunc-${index}`).selectOption(func);
-  await page.locator(`#selectAggField-${index}`).selectOption(field);
+  if (field === '*') await pickInstead(page, `selectAggField-${index}`, '*');
+  else await pickColumn(page, `selectAggField-${index}`, field);
   await page.waitForTimeout(300);
 }
 
 /**
- * Groups by a column: the ones that suit the widget are in sight, the others behind "… more". A date that is grouped by one of its parts
- * already is taken once more, for another part. Gives the name the panel has for it, which the second part of a date gets from the Canvas.
+ * Groups by a column: the ones that suit the widget are in sight, the others behind "… more", and there those of linked tables too
+ * (`customer.country_code`). A date that is grouped by one of its parts already is taken once more, for another part. Gives the name the panel
+ * has for it: the second part of a date and a column of a linked table get theirs from the Canvas.
  */
 export async function addGroupBy(page: Page, col: string): Promise<string> {
   await openDataTab(page);
@@ -536,8 +577,8 @@ export async function addGroupBy(page: Page, col: string): Promise<string> {
   const names = () => page.locator('[id^="btnRemoveGroupBy-"]').evaluateAll((rows) => rows.map((row) => row.id.slice('btnRemoveGroupBy-'.length)));
   const before = await names();
   const chip = page.locator(`[id="btnGroupBy-${col}"]`);
-  if (!(await chip.isVisible())) await page.locator('#btnMoreGroupBy').click();
-  await chip.click();
+  if (await chip.isVisible()) await chip.click();
+  else await pickColumn(page, 'btnMoreGroupBy', col);
   await page.waitForTimeout(300);
   // Of a date the Canvas asks the data how many years or days there are, and groups by the part that fits.
   await page.locator('[id^="selectTimeBucket-"][aria-busy="true"]').waitFor({ state: 'detached', timeout: 15_000 });
@@ -569,7 +610,7 @@ export async function addVisualSort(
 ): Promise<void> {
   await openDataTab(page);
   await (await reach(page, '#btnAddSort')).click();
-  await page.locator(`#selectSortCol-${index}`).selectOption(column);
+  await pickColumn(page, `selectSortCol-${index}`, column);
   await page.locator(`#selectSortDir-${index}`).selectOption(direction);
   await page.waitForTimeout(300);
 }
@@ -597,7 +638,7 @@ export async function setAggregationCondition(
 export async function aggregateOnlyWhere(page: Page, index: number, column: string, operator: string, value?: string): Promise<void> {
   await openAggregation(page, index);
   await page.locator(`#btnAggWhere-${index}`).click();
-  await page.locator(`#selectAggWhereCol-${index}`).selectOption(column);
+  await pickColumn(page, `selectAggWhereCol-${index}`, column);
   await page.locator(`#selectAggWhereOp-${index}`).selectOption(operator);
   if (value !== undefined) await setConditionValue(page, `inputAggWhereValue-${index}`, value);
   await page.waitForTimeout(300);
@@ -611,9 +652,9 @@ export async function addPercentageOfRows(page: Page, index: number, column: str
   await openDataTab(page);
   await (await reach(page, '#btnAddAggregation')).click();
   await page.locator(`#selectAggFunc-${index}`).selectOption('PERCENT');
-  await page.locator(`#selectAggWhereCol-${index}`).selectOption(column);
+  await pickColumn(page, `selectAggWhereCol-${index}`, column);
   await page.locator(`#selectAggWhereOp-${index}`).selectOption(operator);
-  if (typeof value === 'object') await page.locator(`#inputAggWhereValue-${index}-with`).selectOption(`column:${value.column}`);
+  if (typeof value === 'object') await pickColumn(page, `inputAggWhereValue-${index}-with`, value.column);
   else if (value !== undefined) await setConditionValue(page, `inputAggWhereValue-${index}`, value);
   await page.waitForTimeout(300);
 }
@@ -677,12 +718,11 @@ export async function addComputedColumn(
   await page.locator(`#selectComputedOp-${index}`).selectOption(operator);
   for (const [suffix, value] of [['Left', left], ['Right', right]] as const) {
     if (/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(value.trim())) {
-      // The sentinel of the "a number" option, which clears the side and opens
-      // the number box beside the dropdown (`ComputeStep.tsx`).
-      await page.locator(`#selectComputed${suffix}-${index}`).selectOption('(a number)');
+      // "a number" stands below the columns: it clears the side and opens the box for the number.
+      await pickInstead(page, `selectComputed${suffix}-${index}`, '(a number)');
       await page.locator(`#inputComputed${suffix}-${index}`).fill(value);
     } else {
-      await page.locator(`#selectComputed${suffix}-${index}`).selectOption(value);
+      await pickColumn(page, `selectComputed${suffix}-${index}`, value);
     }
   }
   await page.waitForTimeout(300);
@@ -709,7 +749,7 @@ export async function addVisualFilter(
 ): Promise<void> {
   await openDataTab(page);
   await (await reach(page, '#btnAddFilter')).click();
-  await page.locator(`#selectFilterCol-${index}`).selectOption(column);
+  await pickColumn(page, `selectFilterCol-${index}`, column);
   await page.locator(`#selectFilterOp-${index}`).selectOption(operator);
   if (value !== undefined) await setConditionValue(page, `inputFilterValue-${index}`, value);
   await page.waitForTimeout(300);
@@ -719,7 +759,7 @@ export async function addVisualFilter(
 export async function conditionColumns(page: Page): Promise<string[]> {
   await openDataTab(page);
   await reach(page, '#btnAddFilter');
-  return page.locator('select[id^="selectFilterCol-"]').evaluateAll((lists) => lists.map((list) => (list as HTMLSelectElement).value));
+  return page.locator('[id^="selectFilterCol-"]').evaluateAll((boxes) => boxes.map((box) => (box as HTMLButtonElement).value));
 }
 
 /** Lets the filter row at `index` take its value from a filter of the dashboard, with the small button beside the value.
@@ -733,9 +773,9 @@ export async function bindVisualFilterToParam(
   box: 'value' | 'valueTo' = 'value',
 ): Promise<void> {
   await openDataTab(page);
-  const id = `#inputFilterValue${box === 'value' ? '' : 'To'}-${index}`;
-  if ((await page.locator(`${id}-against [title="The value of \${${paramId}}"], ${id}-against[title="The value of \${${paramId}}"]`).count()) > 0) return;
-  await page.locator(`${id}-with`).selectOption(`filter:${paramId}`);
+  const id = `inputFilterValue${box === 'value' ? '' : 'To'}-${index}`;
+  if ((await page.locator(`[title="The value of \${${paramId}}"]`, { has: page.locator(`#${id}-against`) }).count()) > 0) return;
+  await pickInstead(page, `${id}-with`, `filter:${paramId}`);
   await page.waitForTimeout(300);
 }
 
@@ -755,7 +795,7 @@ export async function setVisualLimit(page: Page, n: number | string): Promise<vo
   const input = await openLimit(page);
   const filter = /^\$\{(\w+)\}$/.exec(String(n))?.[1];
   if (filter) {
-    await page.locator('#inputLimit-with').selectOption(`filter:${filter}`);
+    await pickInstead(page, 'inputLimit-with', `filter:${filter}`);
     await page.waitForTimeout(300);
     return;
   }

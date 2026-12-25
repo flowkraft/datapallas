@@ -3,14 +3,16 @@
 // One condition: a column, how it is compared, and with what. The value is picked from the column's own values where there are few of
 // them, a day from the calendar, a number is checked as it is typed. Instead of a value a condition can take a filter of the dashboard or
 // another column: the small button beside the value offers them, where there are any.
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import type { ColumnSchema } from "@/lib/explore-data/types";
 import { isParamRef, paramRefOf } from "@/lib/explore-data/sql-builder";
 import type { Bindings } from "@/lib/explore-data/use-bindings";
 import { asList, COLUMN_COMPARISON_OPS, listedValues, NO_VALUE_OPS, PARAM_BINDABLE_OPS, RELATIVE_DATE_N_OPS } from "@/lib/explore-data/filter-operators";
 import { changed, comparableWith, kindOf, operatorsFor, takingFilter, thatFit, type Bindable, type Filter } from "@/lib/explore-data/question-steps";
 import { IconXMark } from "@/components/shared/Icons";
-import { asOptions, FIELD, List, Row, TypedValue, type Option } from "./step-parts";
+import { ColumnBox, ColumnPicker, nameOf } from "./ColumnPicker";
+import { LinkingContext } from "./linking";
+import { FIELD, List, Row, TypedValue, type Option } from "./step-parts";
 
 export type Condition = Pick<Filter, "column" | "operator" | "value" | "valueTo" | "valueColumn">;
 
@@ -34,15 +36,18 @@ export function ConditionRow<C extends Condition>({ ids, condition, columns, val
   onRemove?: () => void;
 }) {
   const { column, operator, value } = condition;
-  const change = (patch: Partial<Condition>) => onChange(changed(condition, patch as Partial<C>, columns));
-  const others = comparesColumns && COLUMN_COMPARISON_OPS.has(operator) ? comparableWith(column, columns) : [];
+  // One that was just picked from a linked table is not among them yet.
+  const change = (patch: Partial<Condition>, picked?: ColumnSchema) => onChange(changed(condition, patch as Partial<C>, picked ? [...columns, picked] : columns));
   const kind = kindOf(columns.find((c) => c.columnName === column));
+  const isCompared = comparesColumns && COLUMN_COMPARISON_OPS.has(operator);
+  const others = isCompared ? comparableWith(column, columns) : [];
   const bound = bindings && PARAM_BINDABLE_OPS.has(operator) ? { filters: thatFit(bindings.filters, kind), server: thatFit(bindings.server, kind) } : undefined;
 
   const boxFor = (part: "value" | "valueTo", label: string) => {
     const id = ids[part], now = condition[part] ?? "";
     return (
-      <Against id={id} column={part === "value" ? condition.valueColumn : undefined} others={part === "value" ? others : []} bindings={bound} value={now}
+      <Against id={id} column={part === "value" ? columnNamed(columns, condition.valueColumn) : undefined} others={part === "value" ? others : []}
+        linked={part === "value" && isCompared ? (c) => c.columnName !== column && kindOf(c) === kind : null} bindings={bound} value={now}
         onColumn={(c) => change({ valueColumn: c, value: c ? "" : value })} onFree={() => change({ [part]: "" })} onFilter={(f) => onChange(takingFilter(condition, part, f, columns))}>
         <ValueBox id={id} label={label} kind={kind} operator={operator} value={now} values={values} onChange={(v) => change({ [part]: v })} />
       </Against>
@@ -61,23 +66,29 @@ export function ConditionRow<C extends Condition>({ ids, condition, columns, val
         {below}
       </>
     )}>
-      <List id={ids.column} label="Column" value={column} options={asOptions(columns)} onChange={(c) => change({ column: c })} />
+      <ColumnBox id={ids.column} label="Column" value={column} columns={columns} own={columns} onPick={(c) => change({ column: c.columnName }, c)} />
       <List id={ids.operator} label="How it is compared" value={operator} options={operatorsFor(columns.find((c) => c.columnName === column))}
         onChange={(o) => change({ operator: o })} className="max-w-[45%]" />
     </Row>
   );
 }
 
+/** The column of this name, also one the table does not have any more. */
+const columnNamed = (columns: ColumnSchema[], name: string | undefined): ColumnSchema | undefined =>
+  (name ? columns.find((c) => c.columnName === name) ?? { columnName: name, typeName: "", isNullable: true } : undefined);
+
 /** The value, or what stands instead of it, and the button that changes the one for the other. */
-export function Against({ id, value, column, others = [], bindings, onFilter, onFree, onColumn, children }: {
-  id: string; value: string; column?: string; others?: ColumnSchema[]; bindings: Bindings | undefined;
+export function Against({ id, value, column, others = [], linked = null, bindings, onFilter, onFree, onColumn, children }: {
+  id: string; value: string; column?: ColumnSchema; others?: ColumnSchema[];
+  /** Which columns of linked tables it can be compared with. */
+  linked?: ((column: ColumnSchema) => boolean) | null;
+  bindings: Bindings | undefined;
   onFilter: (filter: Bindable) => void; onFree: () => void; onColumn?: (column: string | undefined) => void; children: ReactNode;
 }) {
+  const hasLinked = (useContext(LinkingContext)?.near.length ?? 0) > 0 && linked !== null;
   const offers = [...(bindings?.filters ?? []), ...(bindings?.server ?? [])];
   const isBound = isParamRef(value);
-  const name = isBound ? offers.find((o) => paramRefOf(o.value) === value)?.label ?? value : column;
-  const group = (label: string, options: Option[], as: string) => options.length > 0
-    && <optgroup label={label}>{options.map((o) => <option key={o.value} value={`${as}:${o.value}`}>{o.label}</option>)}</optgroup>;
+  const name = isBound ? offers.find((o) => paramRefOf(o.value) === value)?.label ?? value : column && nameOf(column);
   return (
     <span className="flex min-w-0 flex-1 items-start gap-1">
       {name === undefined ? children : (
@@ -90,23 +101,17 @@ export function Against({ id, value, column, others = [], bindings, onFilter, on
           </button>
         </span>
       )}
-      {name === undefined && (offers.length > 0 || others.length > 0) && (
-        <span className="relative shrink-0 rounded p-1 text-base-content/50 hover:bg-base-200 hover:text-base-content focus-within:outline-2 focus-within:outline-primary/60">
-          {/* Heroicon: link */}
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true" className="h-3.5 w-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244" /></svg>
-          <select id={`${id}-with`} value="" title="Take the value from a filter or a column" aria-label="Take the value from a filter or a column"
-            onChange={(e) => {
-              const [as, ...rest] = e.target.value.split(":"), picked = rest.join(":");
-              if (as === "column") onColumn?.(picked);
-              else if (as) onFilter(offers.find((o) => o.value === picked)!);
-            }}
-            className="absolute inset-0 w-full cursor-pointer opacity-0">
-            <option value="">a value</option>
-            {group("A filter of this dashboard", bindings?.filters ?? [], "filter")}
-            {group("Another column", asOptions(others), "column")}
-            {group("Set by the server for whoever looks", bindings?.server ?? [], "filter")}
-          </select>
-        </span>
+      {name === undefined && (offers.length > 0 || others.length > 0 || hasLinked) && (
+        <ColumnPicker ask={offers.length > 0 ? "Search filters and columns" : "Search columns"} own={others} linked={linked}
+          before={[{ id: "filter", heading: "A filter of this dashboard", options: bindings?.filters ?? [] }]}
+          after={[{ id: "server", heading: "Set by the server for whoever looks", options: bindings?.server ?? [] }]}
+          onPick={(c) => onColumn?.(c.columnName)} onInstead={(picked) => onFilter(offers.find((o) => o.value === picked)!)}>
+          <button id={`${id}-with`} type="button" title="Take the value from a filter or a column" aria-label="Take the value from a filter or a column"
+            className="shrink-0 rounded p-1 text-base-content/50 hover:bg-base-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary/60">
+            {/* Heroicon: link */}
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true" className="h-3.5 w-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244" /></svg>
+          </button>
+        </ColumnPicker>
       )}
     </span>
   );

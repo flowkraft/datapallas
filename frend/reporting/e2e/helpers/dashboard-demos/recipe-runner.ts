@@ -14,7 +14,7 @@ import type { Page } from '@playwright/test';
 import { addDashboardFilters } from '../dashboard-filters-helper';
 import {
   addAggregation, addComputedColumn, addCubeToCanvas, addFormula, addGroupBy, addPercentageOfRows, addTableToCanvas, addUIElement, addVisualFilter, addVisualSort,
-  addWidgetFromQuery, askCube, bindCubeMember, bindVisualFilterToParam, changeAggregation, conditionColumns, duplicateWidget, glanceAtFinetune, glanceAtVisual, matchAnyFilter, publishDashboard, runGroovyScript,
+  addWidgetFromQuery, askCube, bindCubeMember, bindVisualFilterToParam, changeAggregation, conditionColumns, duplicateWidget, glanceAtFinetune, glanceAtVisual, matchAnyFilter, pickColumn, publishDashboard, runGroovyScript,
   runSqlQuery, setAggregationCondition, setConditionValue, setTimeBucket, setVisualLimit, showAggregationAs, showColumns, switchToWidget, unbindCubeMember, waitForAnswer,
 } from '../explore-data-test-helper';
 import { placeWidget } from '../widget-place-helper';
@@ -140,7 +140,7 @@ const OF_THE_DASHBOARD = /^\$\{(\w+)\}$/;
 
 async function addFilter(page: Page, index: number, { column, operator, value, valueTo, than, onlyWhile }: VisualFilter): Promise<void> {
   await addVisualFilter(page, index, column, operator);
-  if (than !== undefined) await page.locator(`#inputFilterValue-${index}-with`).selectOption(`column:${than}`);
+  if (than !== undefined) await pickColumn(page, `inputFilterValue-${index}-with`, than);
   for (const [box, wanted] of [['value', value], ['valueTo', valueTo]] as const) {
     if (wanted === undefined) continue;
     const filter = OF_THE_DASHBOARD.exec(wanted)?.[1];

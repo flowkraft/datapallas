@@ -48,6 +48,12 @@ export function nameOfLink({ from, table }: Link): string {
 /** The whole way in words: "Customer › City". */
 export const titleOfWay = (links: readonly Link[]): string => links.map((link) => nameForReader(nameOfLink(link))).join(" › ");
 
+/** The tables a table is linked with, for a line of text: "Customer, Employee and Shipper". Of many, the first three. */
+export function saidOfTables(titles: readonly string[]): string {
+  const said = titles.length > 3 ? [...titles.slice(0, 3), "others"] : titles;
+  return said.length > 1 ? `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}` : said[0] ?? "";
+}
+
 /** A column of a linked table as people read it: never "country" alone, always whose it is. */
 export const saidOfLinked = ({ title, column }: { title: string; column: string }): string => `${title}: ${column}`;
 

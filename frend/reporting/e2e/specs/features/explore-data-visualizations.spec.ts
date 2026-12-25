@@ -564,7 +564,7 @@ test.describe('Data Canvas Visualizations', () => {
     // The visual query: as it is put together, and as it must be after every look at another mode.
     const isIntact = async () => {
       await expect(page.locator('#selectAggFunc-0')).toHaveValue('SUM');
-      await expect(page.locator('#selectAggField-0')).toHaveValue('Freight');
+      await expect(page.locator('#selectAggField-0')).toHaveAttribute('value', 'Freight');
       await expect(page.locator('#btnRemoveGroupBy-ShipCountry')).toBeVisible();
     };
     await isIntact();

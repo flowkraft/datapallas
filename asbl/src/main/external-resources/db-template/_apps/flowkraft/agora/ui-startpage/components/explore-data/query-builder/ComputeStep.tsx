@@ -1,14 +1,17 @@
 "use client";
 
 import type { ColumnSchema, TableSchema } from "@/lib/explore-data/types";
-import { ARITHMETIC_OPS, isFormulaColumn, type ComputedColumn } from "@/lib/explore-data/computed-columns";
+import { ARITHMETIC_OPS, asFormulaName, isFormulaColumn, type ComputedColumn } from "@/lib/explore-data/computed-columns";
 import { FORMULA_FUNCTIONS, parseFormula } from "@/lib/explore-data/formula";
 import { columnKindsOf } from "@/lib/explore-data/sql-builder";
 import { freshName, kindOf, nextComputed } from "@/lib/explore-data/question-steps";
-import { asOptions, LINK, List, Row, Step, TypedValue } from "./step-parts";
+import { ColumnBox, ColumnPicker } from "./ColumnPicker";
+import { LINK, List, Row, Step, TypedValue } from "./step-parts";
 
 /** The choice "a number I type" among the columns. The parentheses are part of no column's name. */
 const A_NUMBER = "(a number)";
+const TYPED = { id: "typed", options: [{ value: A_NUMBER, label: "a number" }] };
+const isNumber = (column: ColumnSchema) => kindOf(column) === "number";
 
 const FORMULA_HELP = [
   "Columns by name ([two words] in brackets), numbers, 'texts';",
@@ -48,7 +51,7 @@ export function ComputeStep({ table, computed, parts, onChange }: ComputeStepPro
 function CalculatedRow({ i, column, columns, others, onChange, onRemove }: {
   i: number; column: ComputedColumn; columns: ColumnSchema[]; others: string[]; onChange: (patch: Partial<ComputedColumn>) => void; onRemove: () => void;
 }) {
-  const numbers = columns.filter((c) => kindOf(c) === "number");
+  const numbers = columns.filter(isNumber);
   const formula = isFormulaColumn(column) ? column.formula! : null;
   const read = formula?.trim() ? parseFormula(formula, columnKindsOf(columns)) : null;
   const name = (
@@ -61,8 +64,8 @@ function CalculatedRow({ i, column, columns, others, onChange, onRemove }: {
     const isColumn = numbers.some((c) => c.columnName === value);
     return (
       <span className="flex min-w-0 flex-1 items-start gap-1">
-        <List id={`selectComputed${id}-${i}`} label={part === "left" ? "This" : "And this"} value={isColumn ? value : A_NUMBER} options={[...asOptions(numbers), { value: A_NUMBER, label: "a number" }]}
-          onChange={(v) => onChange({ [part]: v === A_NUMBER ? "1" : v })} />
+        <ColumnBox id={`selectComputed${id}-${i}`} label={part === "left" ? "This" : "And this"} value={isColumn ? value : A_NUMBER} columns={numbers} own={numbers} linked={isNumber} after={[TYPED]}
+          onPick={(c) => onChange({ [part]: c.columnName })} onInstead={() => onChange({ [part]: "1" })} />
         {!isColumn && <TypedValue id={`inputComputed${id}-${i}`} label="The number" value={value} type="number" onChange={(v) => onChange({ [part]: v })} />}
       </span>
     );
@@ -76,7 +79,12 @@ function CalculatedRow({ i, column, columns, others, onChange, onRemove }: {
       </div>
     ) : (
       <div title={FORMULA_HELP}>
-        <TypedValue id={`inputComputedFormula-${i}`} label="Formula" value={formula} isCode placeholder="IF(status = 'returned', total_amount, 0)" onChange={(f) => onChange({ formula: f })} />
+        <div className="flex items-center gap-1">
+          <TypedValue id={`inputComputedFormula-${i}`} label="Formula" value={formula} isCode placeholder="IF(status = 'returned', total_amount, 0)" onChange={(f) => onChange({ formula: f })} />
+          <ColumnPicker ask="Search columns" own={columns} onPick={(c) => onChange({ formula: `${formula.trimEnd()} ${asFormulaName(c.columnName)}`.trimStart() })}>
+            <button id={`btnFormulaColumn-${i}`} type="button" title="Add a column to the formula" className={`shrink-0 ${LINK}`}>column</button>
+          </ColumnPicker>
+        </div>
         {/* Why it is not in the question yet. */}
         {read && !read.ok && <p id={`computedFormulaError-${i}`} role="status" className="text-[11px] text-error">{read.error}</p>}
       </div>

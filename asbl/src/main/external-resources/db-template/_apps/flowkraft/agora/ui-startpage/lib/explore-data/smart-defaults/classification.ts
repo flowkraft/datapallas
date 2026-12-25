@@ -118,6 +118,21 @@ export function isIdColumn(columnName: string, table?: TableSchema): boolean {
   return false;
 }
 
+/** `CompanyName`, `job_title`: whether the words of a column end in the name of something. */
+export const saysName = (columnName: string): boolean => ["name", "title"].includes(wordsOf(columnName).pop() ?? "");
+
+/** "cities" → "city", `cust_orders` → "order": what one row of a table is called. */
+export const oneRowOf = (table: TableSchema): string => (wordsOf(table.tableName).pop() ?? "").replace(/ies$/, "y").replace(/s$/, "");
+
+/** The column a person reads instead of the number of a row: the name of a customer, the title of a book. The plain name first, then the one
+ *  that is called like the table, then the family name of a person (their "title" is a job), then the first one that says a name. */
+export function nameOfRow(table: TableSchema): ColumnSchema | undefined {
+  const names = table.columns.filter((c) => saysName(c.columnName) && !c.linked && !isNumeric(c) && !table.primaryKeyColumns?.includes(c.columnName));
+  const called = (...words: string[]) => names.find((c) => wordsOf(c.columnName).join(" ") === words.join(" "));
+  const one = oneRowOf(table);
+  return called("name") ?? called("full", "name") ?? called("display", "name") ?? called(one, "name") ?? called("last", "name") ?? called("title") ?? called(one, "title") ?? names[0];
+}
+
 export function isPK(col: ColumnSchema, table?: TableSchema): boolean {
   return !!table?.primaryKeyColumns?.includes(col.columnName);
 }

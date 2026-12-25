@@ -28,6 +28,7 @@ import {
   getLastWidgetId,
   glanceAtFinetune,
   goToVisualTab,
+  pickColumn,
   runGroovyScript,
   runSqlQuery,
   setTimeBucket,
@@ -339,9 +340,11 @@ interface RoundTrip {
 
 const total = (page: Page) => addAggregation(page, 0, 'SUM', 'total_amount');
 
-/** The boxes and lists of the clicks have these values. */
+/** The boxes and lists of the clicks have these values; the box of a column has the name of the picked one. */
 const has = (values: Record<string, string>): Does => async (page) => {
-  for (const [id, value] of Object.entries(values)) await expect(page.locator(`[id="${id}"]`), id).toHaveValue(value);
+  for (const [id, value] of Object.entries(values)) {
+    await expect.poll(() => page.locator(`[id="${id}"]`).evaluate((box) => (box as HTMLInputElement | HTMLSelectElement | HTMLButtonElement).value), id).toBe(value);
+  }
 };
 const isGroupedBy = (...columns: string[]): Does => (page) =>
   expect.poll(() => page.locator('[id^="btnRemoveGroupBy-"]').evaluateAll((rows) => rows.map((row) => row.id.slice('btnRemoveGroupBy-'.length)))).toEqual(columns);
@@ -415,7 +418,7 @@ export const ROUND_TRIPS: Record<string, RoundTrip> = {
       await addGroupBy(page, 'country_code');
     },
     written: { what: 'the calculated column adds instead', sql: (asked) => asked.replace(/(total_amount"?) - /g, '$1 + '), found: has({ 'selectComputedOp-0': '+' }) },
-    clicked: { what: 'it adds the tax', does: (page) => page.locator('#selectComputedRight-0').selectOption('tax_amount'), found: /total_amount"? \+ "?tax_amount/ },
+    clicked: { what: 'it adds the tax', does: (page) => pickColumn(page, 'selectComputedRight-0', 'tax_amount'), found: /total_amount"? \+ "?tax_amount/ },
   },
   sankey: {
     asked: async (page) => { await total(page); await addGroupBy(page, 'channel'); await addGroupBy(page, 'status'); },

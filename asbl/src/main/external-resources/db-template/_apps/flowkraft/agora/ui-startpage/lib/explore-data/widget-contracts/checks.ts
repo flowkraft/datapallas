@@ -32,9 +32,9 @@ export function controlsOnScreen([areaId, moreOptionsId]: [string, string]): See
   if (!area) return [];
   const words = (e: Element | null | undefined) => (e?.textContent ?? "").replace(/\s+/g, " ").trim();
   const nameOf = (e: Element): string => {
-    // One setting made of buttons has a name of its own; a part of the panel is named by its heading, and its settings by themselves.
+    // One setting made of buttons has a name of its own, and so has a list that opens with a button; a part of the panel is named by its heading, and its settings by themselves.
     const group = e.closest("[role=group][aria-label]");
-    const named = e.matches("button") && group && area.contains(group) ? group : e;
+    const named = e.matches("button:not([role=combobox])") && group && area.contains(group) ? group : e;
     const by = named.getAttribute("aria-labelledby");
     if (by) return words(document.getElementById(by));
     const own = named.getAttribute("aria-label");

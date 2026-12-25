@@ -9,7 +9,7 @@ import type { ParamChoice, ParamMeta } from "@/lib/stores/canvas-store";
 import { nameForReader } from "./column-titles";
 import { periodOf, dayInWords, USUAL_PERIODS } from "./filter-days";
 import { isMeasure, kindOf } from "./question-steps";
-import { isIdColumn } from "./smart-defaults/classification";
+import { isIdColumn, nameOfRow, oneRowOf, saysName } from "./smart-defaults/classification";
 import { quoteIdent, quoteTableRef, type SqlDialect, type TableRef } from "./sql-dialects";
 import { refForTable, tableKey } from "./table-ref";
 import type { ColumnSchema, SchemaInfo, TableSchema } from "./types";
@@ -152,20 +152,15 @@ export const writeList = (choices: readonly ParamChoice[]): string =>
 
 /* ---- a filter on a column ---- */
 
-const isName = (column: string) => /(^|_)(name|title)$/i.test(column) || /[a-z](Name|Title)$/.test(column);
-
-/** "cities" → "city": what one row of a table is called. */
-const oneOf = (table: string) => table.replace(/([a-z])([A-Z])/g, "$1_$2").split("_").pop()!.toLowerCase().replace(/ies$/, "y").replace(/s$/, "");
-
 /** The column whose words stand for the values of this one: the country for its code, and for the key of the table itself the name of
  *  the row. A key of another table has none here: the name next to it is somebody else's. */
 function wordsFor({ columnName }: ColumnSchema, table: TableSchema): string | undefined {
-  if (isName(columnName) || !isIdColumn(columnName, table)) return undefined;
+  if (saysName(columnName) || !isIdColumn(columnName, table)) return undefined;
   const stem = columnName.replace(/_?(id|code|key)$/i, "").toLowerCase();
   const others = table.columns.map((c) => c.columnName).filter((c) => c !== columnName);
   const same = others.find((c) => c.toLowerCase() === stem) ?? others.find((c) => c.toLowerCase().replace(/_/g, "") === `${stem.replace(/_/g, "")}name`);
-  const isItsKey = table.primaryKeyColumns?.includes(columnName) || !stem || oneOf(table.tableName).startsWith(stem);
-  return same ?? (isItsKey ? others.find(isName) : undefined);
+  const isItsKey = table.primaryKeyColumns?.includes(columnName) || !stem || oneRowOf(table).startsWith(stem);
+  return same ?? (isItsKey ? nameOfRow(table)?.columnName : undefined);
 }
 
 /** The table whose rows a key stands for: the customers for the `customer_id` of an order, so that readers pick a name and not a number.

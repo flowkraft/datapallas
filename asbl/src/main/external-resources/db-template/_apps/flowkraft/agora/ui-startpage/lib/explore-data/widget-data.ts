@@ -164,7 +164,8 @@ export function expectedColumns(table: TableSchema, query: VisualQuery | undefin
   const own = (names: string[]) => names.flatMap((name) => { const c = named(source, name); return c ? [{ ...c, columnName: columnShownAs(query, c.columnName) }] : []; });
   if (query.summarize.length === 0 && query.groupBy.length === 0) {
     const [columns, computed] = [source.slice(0, table.columns.length), source.slice(table.columns.length)];
-    return query.columns || query.names ? [...own(query.columns ?? columns.map((c) => c.columnName)), ...computed] : source;
+    // One of a linked table that only a condition uses is in the question, not in its answer.
+    return [...own(query.columns ?? columns.filter((c) => !c.linked).map((c) => c.columnName)), ...computed];
   }
   const groups = own(query.groupBy);
   const sums = query.summarize.map((sum) => columnOfSum(aggregateColumnName(query, sum), sum, source));

@@ -78,8 +78,6 @@ export function List({ id, label, value, options, others, othersLabel = "Other c
   );
 }
 
-export const asOptions = (columns: readonly { columnName: string }[]): Option[] => columns.map((c) => ({ value: c.columnName, label: c.columnName }));
-
 /** A value typed by hand: a text, a number, or a day from the calendar. */
 export function TypedValue({ id, label, value, type = "text", rules, unit, placeholder, isCode, wrong, onChange }: {
   id: string; label: string; value: string; type?: "text" | "number" | "date"; rules?: NumberRules; unit?: string; placeholder?: string; isCode?: boolean;

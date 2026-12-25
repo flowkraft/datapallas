@@ -2,7 +2,8 @@
 // three sample databases, and no wrong one. A wrong link puts somebody else's name beside an order; a link to a table that has the value
 // twice counts the order twice.
 import { nameOfLink } from "@/lib/explore-data/link-names";
-import { linkedColumn, withLinkedColumns, type LinkedColumn } from "@/lib/explore-data/linked-columns";
+import { isProven, whyNot } from "@/lib/explore-data/link-proof";
+import { linkedColumn, withLinkedColumns, type Link, type LinkedColumn } from "@/lib/explore-data/linked-columns";
 import { linksOf, waysFrom, type LinkRules, type ToldLink } from "@/lib/explore-data/linked-tables";
 import type { ComputedColumn } from "@/lib/explore-data/computed-columns";
 import { columnsFor, fieldsOf, nextMeasure, withAggregation, type Measure } from "@/lib/explore-data/question-steps";
@@ -243,7 +244,10 @@ describe("LINKED TABLES — the ways to them", () => {
   });
   it("a way with one link that must be asked for must be asked for", () => {
     const viewed = shop("lines (line_id): line_id INTEGER, order_id INTEGER\norders () VIEW: order_id INTEGER, customer_id INTEGER\ncustomers (customer_id): customer_id INTEGER, name VARCHAR");
-    expect(waysFrom(tableNamed(viewed, "lines"), viewed, KEYS).map((w) => [w.name, w.mustAsk])).toEqual([["order", true], ["customer", true]]);
+    expect(waysFrom(tableNamed(viewed, "lines"), viewed, KEYS).map((w) => [w.name, w.toAsk.map((l) => l.table)]))
+      .withContext("the key of the customers is a promise, that of the orders is none").toEqual([["order", ["orders"]], ["customer", ["orders"]]]);
+    const loose = shop("lines (line_id): line_id INTEGER, order_id INTEGER\norders () VIEW: order_id INTEGER, customer_id INTEGER\ncustomers () VIEW: customer_id INTEGER, name VARCHAR");
+    expect(waysFrom(tableNamed(loose, "lines"), loose, KEYS).map((w) => w.toAsk.map((l) => l.table))).withContext("each of them").toEqual([["orders"], ["orders", "customers"]]);
   });
   it("a table without a link has none", () => expect(ways(DASH_DEMO, "geo_cities")).toEqual([]));
 });
@@ -330,6 +334,20 @@ describe("LINKED TABLES — has a column a value twice?", () => {
         void hasValueTwice("twice-5", "lines", ["order_id"]);
         expect([asked.length, saidValueTwice("twice-5", "lines", ["order_id"])]).toEqual([2, false]);
       } finally { jasmine.clock().uninstall(); }
+    });
+    it("a way can be used once the database has said of each link on it that nothing is there twice; else a sentence says why not", async () => {
+      const link = (table: string, key: string): Link => ({ from: [key], table, key: [key] });
+      const order = link("v_orders", "order_id"), owner = link("v_owners", "owner_id"), both = { toAsk: [order, owner] };
+      expect([isProven("proof-1", { toAsk: [] }), isProven(null, { toAsk: [] }), isProven("proof-1", both), isProven(null, both)]).withContext("a key of the database needs no question").toEqual([true, true, null, null]);
+      answers(rows([]));
+      expect(await whyNot("proof-1", { toAsk: [order] }, "lines")).toBe("");
+      expect([isProven("proof-1", { toAsk: [order] }), isProven("proof-1", both)]).toEqual([true, null]);
+      answers(rows([{ owner_id: 7 }]));
+      expect(await whyNot("proof-1", both, "lines")).toBe("Several rows of v_owners have the same owner_id, so its columns cannot stand beside one row of lines.");
+      expect([isProven("proof-1", both), isProven("proof-1", { toAsk: [order] })]).toEqual([false, true]);
+      answers(() => Promise.reject(new Error("gone")));
+      expect(await whyNot("proof-2", { toAsk: [order] }, "lines")).toBe("The database did not say yet whether each order_id is only once in v_orders. Try it again in a moment.");
+      expect(isProven("proof-2", { toAsk: [order] })).withContext("no answer is no promise").toBeNull();
     });
   });
 });

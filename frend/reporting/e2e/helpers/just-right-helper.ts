@@ -526,6 +526,14 @@ async function change(page: Page, controls: Locator, id: string): Promise<string
     await first.selectOption(other);
     return `"${other}" picked`;
   }
+  if ((await first.getAttribute('role')) === 'combobox') {
+    await first.click();
+    const other = page.locator('#pickColumn [cmdk-item]:not([aria-current]) [id^="itemColumn-"]').last();
+    if ((await other.count()) === 0) return undefined;
+    const picked = (await other.getAttribute('id'))!.slice('itemColumn-'.length);
+    await other.click();
+    return `"${picked}" picked`;
+  }
   if (kind === 'button') {
     // Buttons of a kind stand beside each other, one of them on.
     const other = await controls.evaluateAll((all) => {
@@ -583,9 +591,9 @@ const OPENS: Array<{ id: string; what: string; isFine: (page: Page, found: Locat
   opensAndCloses('btnEditColumn-*', '#panelColumnSettings', 'the settings of the column do not open and close', (page) => page.locator('#btnCloseColumnSettings').click()),
   opensAndCloses('btnSlicerUseFilterBar', '#dlgFilterBarConfig', 'the filters do not open and close', (page) => page.locator('#btnDoneFilters').click()),
   opensAndCloses('btnPickTableOrCube', '[id^="itemPickTable-"]', 'the tables do not open and close', withEscape),
-  opensAndCloses('btnHintUseCube', '[id^="itemPickCube-"]', 'the cubes do not open and close', withEscape),
   opensAndCloses('btnShowColumns', '#columnNames', 'the names of the columns do not open and close', withTheSameButton),
-  opensAndCloses('btnMoreGroupBy', '#btnMoreGroupBy[aria-expanded="true"]', 'the other columns do not open and close', withTheSameButton),
+  opensAndCloses('btnHintUseCube', '[id^="itemPickCube-"]', 'the cubes do not open and close', withEscape),
+  opensAndCloses('btnMoreGroupBy', '#pickColumn', 'the other columns do not open and close', withEscape),
   opensAndCloses('btnAggMore-*', '[id^="btnAggWhere-"]', 'what else can be said of a number does not open and close', withTheSameButton),
   {
     id: 'btnCloseColumnSettings', what: 'there is no way back to the widget',

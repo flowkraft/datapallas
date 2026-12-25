@@ -7,7 +7,7 @@ import { generateCubeSql, getConnectionType } from "@/lib/rb-api";
 import type { ColumnSettingsMap } from "./column-settings";
 import { seedCubeColumnSettings, selectionWithBindings } from "./cube-selection";
 import { changedByClicks, tablesInUse, visualSideOf } from "./question-sides";
-import { goneFrom, withChange, withoutGone } from "./question-steps";
+import { goneFrom, withChange, withLinkedInUse, withoutGone } from "./question-steps";
 import { slicerFieldOf } from "./slicer-filters";
 import { buildSql, extractParamTypes } from "./sql-builder";
 import { refForTable, tableKey } from "./table-ref";
@@ -35,7 +35,7 @@ export function ask(widgetId: string, change: Change): void {
   const patch = typeof change === "function" ? change(now) : change;
   if (!patch) return;
   const asClicks = (visualQuery: VisualQuery): DataSource => ({ mode: "visual", visualQuery });
-  const query = withChange(now, patch, tableOf(canvas, asClicks({ ...now, ...patch }))?.columns ?? []);
+  const query = withLinkedInUse(withChange(now, patch, tableOf(canvas, asClicks({ ...now, ...patch }))?.columns ?? []));
   write(widget, query, buildSql(query, howToWrite(canvas, widget, asClicks(query))));
 }
 

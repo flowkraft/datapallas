@@ -71,9 +71,11 @@ import {
   glanceAtVisual,
   goToVisualTab,
   matchAnyFilter,
+  offeredIn,
   openDataTab,
   openDisplayTab,
   openMoreOptions,
+  pickColumn,
   pickVisualCube,
   pickVisualTable,
   publishDashboard,
@@ -1525,10 +1527,9 @@ test.describe('Canvas mechanics', () => {
         // − a condition of a question offers it first, and what the server knows of whoever looks in a group of its own.
         await addTableToCanvas(page, 'dash_demo.orders');
         await addVisualFilter(page, 0, 'channel', 'equals');
-        const offered = (heading: string) => page.locator(`#inputFilterValue-0-with optgroup[label^="${heading}"] option`)
-          .evaluateAll((els) => els.map((e) => (e as HTMLOptionElement).value));
+        const offered = async (heading: string) => (await offeredIn(page, 'inputFilterValue-0-with'))[heading];
         expect(await offered('A filter of this dashboard')).toEqual([`filter:${region}`]);
-        expect(await offered('Set by the server')).toContain('filter:dp_user_email');
+        expect(await offered('Set by the server for whoever looks')).toContain('filter:dp_user_email');
 
         // + a filter made from a column offers what is in it, one that asks for a day is a calendar; both join the offer.
         const [channel, since] = await addDashboardFilters(page, [B_CHANNEL_FILTER, { label: 'Since', asks: 'day' }]);
@@ -2682,7 +2683,7 @@ test('(canvas mechanics) M26 The SQL of the clicks', async () => {
 
     // − a look at it changes nothing: the clicks are as they were, and so is the SQL.
     await expect(page.locator('[id="btnRemoveGroupBy-channel"]')).toBeVisible();
-    await expect(page.locator('#selectAggField-0')).toHaveValue('total_amount');
+    await expect(page.locator('#selectAggField-0')).toHaveAttribute('value', 'total_amount');
     expect(await glanceAtFinetune(page)).toBe(sql);
   });
 });
@@ -3717,7 +3718,7 @@ test('(canvas mechanics) M46 Remove aggregation, filter and computed rows', asyn
       orders.filter((r) => r.channel === 'web' && r.status === 'completed').length, 'both filters narrow the count');
     await page.locator('#btnRemoveFilter-0').click();
     await expect(page.locator('#selectFilterCol-1'), 'one filter row is left').toHaveCount(0);
-    await expect(page.locator('#selectFilterCol-0'), 'the second filter moved up').toHaveValue('status');
+    await expect(page.locator('#selectFilterCol-0'), 'the second filter moved up').toHaveAttribute('value', 'status');
     await waitForAnswer(page);
     await g4ScalarIs(page, flt, orders.filter((r) => r.status === 'completed').length, 'only the status filter narrows the count');
 
@@ -5181,8 +5182,13 @@ test('(canvas mechanics) M67 Several tables? A cube carries the joins and the bu
     const carriers = [...new Set(orders.map((o) => o.carrier))];
     const segments = [...new Set(orders.map((o) => segmentOf.get(o.customer_id) ?? ''))];
 
-    // + a widget on one table says where another table comes from, and the line opens the picker.
+    // − the orders are linked with other tables: the columns of those stand in every list, and nobody is sent to a cube for them.
     const id = await eNewVisualWidget(page, 'orders');
+    await expect(page.locator('#btnAddLinkedColumn'), 'the way to the columns of linked tables').toContainText('Customer');
+    await expect(page.locator('#hintUseCube')).toHaveCount(0);
+    // + a table that is linked with none says where several tables come together, and the line opens the picker.
+    await pickVisualTable(page, 'dash_demo.geo_cities');
+    await expect(page.locator('#btnAddLinkedColumn')).toHaveCount(0);
     await expect(page.locator('#hintUseCube'), 'the Visual tab names the cube as the join layer').toContainText('Several tables?');
     await page.locator('#btnHintUseCube').click();
     await page.locator('[id="itemPickCube-dd-delivery"]').click();
@@ -5465,7 +5471,7 @@ test('(canvas mechanics) M72 A filter compares two columns, and two filter rows 
     // + delivered_ts after promised_date: the value of the filter is another column, compared as whole days.
     const id = await eNewVisualWidget(page, 'orders');
     await addVisualFilter(page, 0, 'delivered_ts', 'greater_than');
-    await page.locator('#inputFilterValue-0-with').selectOption('column:promised_date');
+    await pickColumn(page, 'inputFilterValue-0-with', 'promised_date');
     await expect(page.locator('#inputFilterValue-0-against')).toHaveText('promised_date');
     await addAggregation(page, 0, 'COUNT', '*');
     await waitForAnswer(page);
@@ -8653,9 +8659,9 @@ test('(canvas mechanics) M113 A new widget follows the filters that are there al
 
       // + the orders follow both without a word: the channel is their own, and a country code means the same in every table.
       const kpi = await eNewVisualWidget(page, 'orders');
-      await expect(page.locator('#selectFilterCol-0')).toHaveValue('channel');
+      await expect(page.locator('#selectFilterCol-0')).toHaveAttribute('value', 'channel');
       await expect(page.locator('#inputFilterValue-0-against')).toHaveText('Channel');
-      await expect(page.locator('#selectFilterCol-1')).toHaveValue('country_code');
+      await expect(page.locator('#selectFilterCol-1')).toHaveAttribute('value', 'country_code');
       await expect(page.locator('#inputFilterValue-1-against')).toHaveText('Country');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await waitForAnswer(page);
@@ -8665,7 +8671,7 @@ test('(canvas mechanics) M113 A new widget follows the filters that are there al
       // − what the author takes away stays away: the second number counts every channel.
       const all = await eNewVisualWidget(page, 'orders');
       await page.locator('#btnRemoveFilter-0').click();
-      await expect(page.locator('#selectFilterCol-0')).toHaveValue('country_code');
+      await expect(page.locator('#selectFilterCol-0')).toHaveAttribute('value', 'country_code');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await waitForAnswer(page);
       await switchToWidget(page, 'value');
@@ -9046,7 +9052,7 @@ test('(canvas mechanics) M120 A filter takes in the widget that was left out, mo
     await g4ScalarIs(page, second, named, 'in the other widget too');
     await selectWidget(page, second);
     await openDataTab(page);
-    await expect(page.locator('#selectFilterCol-0')).toHaveValue('name');
+    await expect(page.locator('#selectFilterCol-0')).toHaveAttribute('value', 'name');
     await expect.poll(async () => (await m65Params(page, canvasId)).days_to_pay?.type, { timeout: 30_000 }).toBe('integer');
 
     // + the number of a customer, found in the orders, is asked for by the name: that is in the table of the customers.

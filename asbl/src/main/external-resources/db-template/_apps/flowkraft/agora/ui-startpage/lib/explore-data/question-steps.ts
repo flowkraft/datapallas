@@ -111,14 +111,19 @@ export function groupColumns(free: ColumnSchema[], table: TableSchema, type: Wid
 export const stepFor = ({ min, max }: { min: number; max: number }): number | null =>
   (max <= min || (Number.isInteger(min) && Number.isInteger(max) && max - min <= 20) ? null : nicerBinWidth(min, max));
 
-/** The columns a list of rows shows, after this one was clicked: out, or back in at its place. The last one stays. */
+/** The columns a list of rows shows, after this one was clicked: out, or back in at its place. The last one stays. `all`: the table's own; what
+ *  a linked table lends stands behind them. */
 export function withColumn(chosen: string[] | undefined, all: string[], clicked: string): string[] | undefined {
-  const now = chosen ?? all;
-  if (now.includes(clicked)) return now.length > 1 ? now.filter((c) => c !== clicked) : chosen;
+  const now = chosen ?? all, isOwn = (c: string) => all.includes(c);
+  const isEvery = (columns: string[]) => columns.length === all.length && columns.every((c, i) => c === all[i]);
+  if (now.includes(clicked)) {
+    const left = now.filter((c) => c !== clicked);
+    return left.length === 0 ? chosen : isEvery(left) ? undefined : left;
+  }
   // In the order of the table, unless a person put them in another one.
-  const isOrdered = now.every((c, i) => i === 0 || all.indexOf(c) > all.indexOf(now[i - 1]));
-  const next = isOrdered ? all.filter((c) => c === clicked || now.includes(c)) : [...now, clicked];
-  return isOrdered && next.length === all.length ? undefined : next;
+  const own = now.filter(isOwn), isOrdered = now.slice(0, own.length).every((c, i) => isOwn(c) && (i === 0 || all.indexOf(c) > all.indexOf(now[i - 1])));
+  const next = isOrdered && isOwn(clicked) ? [...all.filter((c) => c === clicked || now.includes(c)), ...now.slice(own.length)] : [...now, clicked];
+  return isEvery(next) ? undefined : next;
 }
 
 /* ---- two parts of one date ---- */
@@ -371,17 +376,31 @@ function withNames(query: VisualQuery, names: Map<string, string | null>): Visua
 /** The columns of the table a calculated column is worked out from; a formula is read by the database. */
 const operandsOf = (query: VisualQuery, c: ComputedColumn): string[] => (isFormulaColumn(c) ? [partOf(query, c)].filter((name) => name !== null) : [c.left, c.right].filter((o) => o?.trim() && !isNumberOperand(o)));
 
-/** The columns the question names and its table does not have: they were renamed or dropped since it was asked. */
-export function goneFrom(query: VisualQuery, table: ColumnSchema[]): string[] {
-  const computed = query.computed ?? [], isList = query.groupBy.length === 0 && query.summarize.length === 0;
-  const there = new Set([...table.map((c) => c.columnName), ...computed.map((c) => c.name)].map((name) => name.toLowerCase()));
+/** Every column the question names, but for those that only stand in a formula. */
+function namesIn(query: VisualQuery): string[] {
+  const isList = query.groupBy.length === 0 && query.summarize.length === 0;
   const named = [
     ...(query.columns ?? []), ...query.filters.flatMap((f) => [f.column, f.valueColumn]), ...query.groupBy,
-    ...query.summarize.flatMap((m) => [m.field, m.where?.column, m.where?.valueColumn]), ...computed.flatMap((c) => operandsOf(query, c)),
+    ...query.summarize.flatMap((m) => [m.field, m.where?.column, m.where?.valueColumn]), ...(query.computed ?? []).flatMap((c) => operandsOf(query, c)),
     // A question that sums is sorted by its sums too.
     ...(isList ? query.sort.map((s) => s.column) : []),
   ];
-  return [...new Set(named.filter((name): name is string => Boolean(name) && name !== "*" && !there.has(name!.toLowerCase())))];
+  return [...new Set(named.filter((name): name is string => Boolean(name) && name !== "*"))];
+}
+
+/** The columns the question names and its table does not have: they were renamed or dropped since it was asked. */
+export function goneFrom(query: VisualQuery, table: ColumnSchema[]): string[] {
+  const there = new Set([...table.map((c) => c.columnName), ...(query.computed ?? []).map((c) => c.name)].map((name) => name.toLowerCase()));
+  return namesIn(query).filter((name) => !there.has(name.toLowerCase()));
+}
+
+/** The question with only those columns of linked tables that it still says somewhere. */
+export function withLinkedInUse(query: VisualQuery): VisualQuery {
+  const { linked, ...rest } = query, calculated = (query.computed ?? []).map((c) => c.name);
+  if (!linked) return query;
+  const names = namesIn(query), formulas = (query.computed ?? []).filter(isFormulaColumn).map((c) => c.formula!.toLowerCase());
+  const used = linked.filter(({ name }) => !calculated.includes(name) && (names.includes(name) || formulas.some((text) => text.includes(name.toLowerCase()))));
+  return used.length === linked.length ? query : used.length > 0 ? { ...rest, linked: used } : rest;
 }
 
 /** What is gone, in words. */

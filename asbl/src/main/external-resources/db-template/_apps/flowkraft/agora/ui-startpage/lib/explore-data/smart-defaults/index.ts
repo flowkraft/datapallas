@@ -33,6 +33,7 @@ export {
   isImageURL,
   isAvatarURL,
   isName,
+  nameOfRow,
   isTitle,
   isDescription,
   isComment,

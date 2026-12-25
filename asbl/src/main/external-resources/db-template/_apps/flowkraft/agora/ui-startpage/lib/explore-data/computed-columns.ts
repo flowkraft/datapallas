@@ -139,6 +139,9 @@ export function sameDateAs(one: ComputedColumn | undefined, columns: FormulaColu
 
 const PART_NAMES: Record<string, string> = { "day-of-week": "weekday", "month-of-year": "month", "quarter-of-year": "quarter", "hour-of-day": "hour" };
 
+/** A column as a formula names it: in brackets when its name is not one word. */
+export const asFormulaName = (column: string): string => (/^[A-Za-z_]\w*$/.test(column) ? column : `[${column}]`);
+
 /** A date once more, for a second part of it. Its name says which part: `order_ts` by hour is `order_hour`. */
 export function secondPartOf(date: string, bucket: TimeBucket, taken: string[]): ComputedColumn {
   const part = PART_NAMES[bucket] ?? bucket;
@@ -146,7 +149,7 @@ export function secondPartOf(date: string, bucket: TimeBucket, taken: string[]):
   const name = /[A-Z]/.test(date) ? `${stem}${part[0].toUpperCase()}${part.slice(1)}` : `${stem}_${part}`;
   let free = name;
   for (let n = 2; taken.some((t) => t.toLowerCase() === free.toLowerCase()); n++) free = `${name}_${n}`;
-  return { name: free, left: "", operator: "", right: "", formula: /^[A-Za-z_]\w*$/.test(date) ? date : `[${date}]` };
+  return { name: free, left: "", operator: "", right: "", formula: asFormulaName(date) };
 }
 
 /** The type name a computed column whose formula gives a text is described with. */

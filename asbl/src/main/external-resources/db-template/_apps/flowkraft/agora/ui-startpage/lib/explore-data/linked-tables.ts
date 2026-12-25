@@ -44,7 +44,8 @@ export interface Way {
   name: string;
   /** The whole way in words: "Customer › City". */
   title: string;
-  mustAsk: boolean;
+  /** The links on it whose key nobody promises to be there only once: ask the database before the way is used. */
+  toAsk: Link[];
 }
 
 /** How well the name of a table fits what a key stands for: the words it has more, 0 for the very same. -1: it does not. */
@@ -98,10 +99,27 @@ const found = (from: string[], table: TableSchema, key: string[], schema: Schema
   return { link: { from, table: name, ...(tableSchema ? { tableSchema } : {}), key }, table, mustAsk };
 };
 
+/** The tables of a schema by the words of their key, and by the last word of their name: a database can have thousands, and each column of
+ *  each table on the way asks for its own. */
+interface Index { byKey: Map<string, TableSchema[]>; byName: Map<string, TableSchema[]> }
+const INDEXES = new WeakMap<SchemaInfo, Index>();
+function indexOf(schema: SchemaInfo): Index {
+  const before = INDEXES.get(schema);
+  if (before) return before;
+  const index: Index = { byKey: new Map(), byName: new Map() };
+  const put = (map: Map<string, TableSchema[]>, word: string, table: TableSchema) => { const there = map.get(word); if (there) there.push(table); else map.set(word, [table]); };
+  for (const table of schema.tables) {
+    if (table.primaryKeyColumns.length === 1) put(index.byKey, wordsOf(table.primaryKeyColumns[0]).join(" "), table);
+    put(index.byName, tableWords(table.tableName).at(-1) ?? "", table);
+  }
+  INDEXES.set(schema, index);
+  return index;
+}
+
 /** The table a column leads to by its name, and by which key. */
 function byName(column: ColumnSchema, table: TableSchema, schema: SchemaInfo, { keysAreUnique }: LinkRules): FoundLink | undefined {
   const words = wordsOf(column.columnName);
-  const near = schema.tables.filter((t) => (t.schemaName ?? null) === (table.schemaName ?? null));
+  const { byKey, byName: byTableName } = indexOf(schema);
   const ownKeys = keysAreUnique ? table.primaryKeyColumns : [];
   // Its own key says who it is, and not whom it belongs to.
   if (ownKeys.length === 1 && ownKeys[0] === column.columnName) return undefined;
@@ -109,7 +127,9 @@ function byName(column: ColumnSchema, table: TableSchema, schema: SchemaInfo, { 
     const said = words.slice(role), stem = stemOf(said);
     if ((role > 0 && (!stem || said.length < 2)) || (said.length === 1 && BARE.has(said[0]))) break;
     const isKind = (c: ColumnSchema | undefined): c is ColumnSchema => !!c && c !== column && kindOf(c) === kindOf(column);
-    const candidates = near.filter((t) => role > 0 || t !== table).flatMap((t) => {
+    const named = new Set([...(byKey.get(said.join(" ")) ?? []), ...(stem ? byTableName.get(stem[stem.length - 1]) ?? [] : [])]);
+    const near = [...named].filter((t) => (t.schemaName ?? null) === (table.schemaName ?? null) && (role > 0 || t !== table));
+    const candidates = near.flatMap((t) => {
       const key = keysAreUnique && t.primaryKeyColumns.length === 1 ? columnNamed(t, t.primaryKeyColumns[0]) : undefined;
       if (isKind(key) && isSame(wordsOf(key.columnName), said)) return [{ table: t, key, mustAsk: false }];
       const fits = !!stem && extraWords(t, stem) >= 0;
@@ -158,14 +178,14 @@ export function waysFrom(table: TableSchema, schema: SchemaInfo, rules: LinkRule
   const known = new Map<TableSchema, FoundLink[]>();
   const linksFrom = (t: TableSchema) => { if (!known.has(t)) known.set(t, linksOf(t, schema, rules)); return known.get(t)!; };
   const ways: Omit<Way, "name">[] = [];
-  let ends: { links: Link[]; passed: TableSchema[]; mustAsk: boolean }[] = [{ links: [], passed: [table], mustAsk: false }];
+  let ends: { links: Link[]; passed: TableSchema[]; toAsk: Link[] }[] = [{ links: [], passed: [table], toAsk: [] }];
   for (let far = 0; far < most && ends.length > 0; far++) {
-    ends = ends.flatMap(({ links, passed, mustAsk }) => {
+    ends = ends.flatMap(({ links, passed, toAsk }) => {
       const last = passed[passed.length - 1], isBack = passed[passed.length - 2] === last;
       return linksFrom(last).filter((l) => (l.table === last ? !isBack : !passed.includes(l.table)))
-        .map((l) => ({ links: [...links, l.link], passed: [...passed, l.table], mustAsk: mustAsk || l.mustAsk }));
+        .map((l) => ({ links: [...links, l.link], passed: [...passed, l.table], toAsk: l.mustAsk ? [...toAsk, l.link] : toAsk }));
     });
-    ways.push(...ends.map(({ links, passed, mustAsk }) => ({ links, table: passed[passed.length - 1], title: titleOfWay(links), mustAsk })));
+    ways.push(...ends.map(({ links, passed, toAsk }) => ({ links, table: passed[passed.length - 1], title: titleOfWay(links), toAsk })));
   }
   const names = shortNames(ways.map((w) => w.links));
   return ways.map((w, i) => ({ ...w, name: names[i] }));

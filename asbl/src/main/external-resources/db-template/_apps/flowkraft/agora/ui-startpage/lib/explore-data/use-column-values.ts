@@ -30,19 +30,20 @@ function ask(connectionId: string, table: TableRef, column: string): Promise<voi
   return answer;
 }
 
-/** The values of these columns, to pick from. Of a column that is still being read there is nothing yet. */
-export function useColumnValues(connectionId: string | null, table: TableRef, columns: string[]): Record<string, Known | undefined> {
+/** The values of these columns, to pick from, by the names they are given here: a column of a linked table is read in that one. Of a column that
+ *  is still being read there is nothing yet. */
+export function useColumnValues(connectionId: string | null, columns: Record<string, { table: TableRef; column: string }>): Record<string, Known | undefined> {
   const [, seen] = useReducer((n: number) => n + 1, 0);
-  const isFresh = (column: string) => { const known = connectionId && KNOWN.get(keyOf(connectionId, table, column)); return known && Date.now() - known.at < FRESH_MS; };
-  const missing = connectionId && table.name ? [...new Set(columns)].filter((c) => !isFresh(c)) : [];
-  const key = missing.length > 0 ? [table.sql ?? tableKey(table), ...missing].join("\u0000") : "";
+  const known = ({ table, column }: { table: TableRef; column: string }) => (connectionId ? KNOWN.get(keyOf(connectionId, table, column)) : undefined);
+  const missing = Object.values(columns).filter((one) => { const now = known(one); return connectionId && one.table.name && !(now && Date.now() - now.at < FRESH_MS); });
+  const key = missing.map(({ table, column }) => keyOf("", table, column)).join("\u0001");
   useEffect(() => {
     if (!key || !connectionId) return;
     let isHere = true;
-    for (const column of missing) void ask(connectionId, table, column).then(() => { if (isHere) seen(); });
+    for (const { table, column } of missing) void ask(connectionId, table, column).then(() => { if (isHere) seen(); });
     return () => { isHere = false; };
-    // `key` says which columns of which table.
+    // `key` says which columns of which tables.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connectionId, key]);
-  return Object.fromEntries(columns.map((c) => [c, connectionId ? KNOWN.get(keyOf(connectionId, table, c))?.values : undefined]));
+  return Object.fromEntries(Object.entries(columns).map(([name, one]) => [name, known(one)?.values]));
 }
