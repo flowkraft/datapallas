@@ -461,7 +461,8 @@ export async function setPivot(page: Page, pivot: PivotSettings): Promise<void> 
   if (pivot.subtotals !== undefined) await (await reach(page, '#chkPivotSubtotals')).setChecked(pivot.subtotals);
   if (pivot.rowOrder !== undefined) await pickOption(await reach(page, '#selectPivotRowOrder'), pivot.rowOrder);
   if (pivot.colOrder !== undefined) await pickOption(await reach(page, '#selectPivotColOrder'), pivot.colOrder);
-  if (pivot.heat) await press(await reach(page, `#btnPivotHeat-${pivot.heat}`));
+  // A cell is compared with all the others until somebody asks for its row or its column.
+  if (pivot.heat && pivot.heat !== 'heatmap') await press(await reach(page, `#btnPivotHeat-${pivot.heat}`));
   if (pivot.fieldList !== undefined) await (await reach(page, '#chkPivotFieldList')).setChecked(pivot.fieldList);
 }
 
