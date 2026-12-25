@@ -457,6 +457,12 @@ function namesOfChart(facts: WidgetFacts): string[] {
   return dims.length === 2 && dates.length === 0 && colors.length === 1 && colors[0] === dims[0] ? dims.reverse() : dims;
 }
 
+/** The kind of chart that shows best what is drawn: a person who left one number of several has bars, not a line over them. */
+export function bestChartFor(config: Settings, facts: WidgetFacts): ChartKind {
+  const best = bestChart(facts);
+  return best === "combo" && personsOwn(config, "chartY") !== undefined && seriesOf(chartOf(config)).length === 1 ? "bar" : best;
+}
+
 const settleChart: Settle = (config, facts, picker) => {
   // What another type left in `dslConfig` says nothing about a chart.
   if (!isChartDsl(dslOf(config))) delete config.dslConfig;
@@ -467,7 +473,7 @@ const settleChart: Settle = (config, facts, picker) => {
   const actual = actualNumbers(facts);
 
   const ownType = personsOwn(config, "chartType") as ChartKind | undefined;
-  const type = ownType ?? bestChart(facts);
+  const type = ownType ?? bestChartFor(config, facts);
   map = withType(map, type);
   mark(config, "chartType", ownType === undefined);
 
@@ -823,6 +829,21 @@ export function withoutColumns(config: Settings): Settings {
     delete next.dslConfig;
   } else if (typeof dsl.field === "string") {
     next.dslConfig = withoutValues(dsl);
+  }
+  return next;
+}
+
+/** The settings without what the data gave them, for a widget nobody knows the columns of any more. What a person set waits for the rows. */
+export function withoutPicks(config: Settings): Settings {
+  const next: Settings = { ...config };
+  for (const part of Object.keys(config).filter((key) => key.startsWith(MARK) && config[key] === true).map(partOf)) {
+    if (part !== "type" && !DSL_PARTS[part]) write(next, part, undefined, false);
+  }
+  const dsl = dslOf(config);
+  if (isPivotDsl(dsl) && isPickedFromData(config, "pivotLayout")) {
+    next.dslConfig = ["rows", "cols", "values"].reduce(without, dsl);
+  } else if (isChartDsl(dsl) && ["chartX", "chartSeries", "chartY", "chartNames"].every((part) => personsOwn(config, part) === undefined)) {
+    next.dslConfig = without(dsl, "data");
   }
   return next;
 }

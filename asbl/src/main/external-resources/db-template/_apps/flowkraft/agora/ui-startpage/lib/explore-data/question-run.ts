@@ -55,7 +55,7 @@ async function tryText(widgetId: string, own: OwnText): Promise<string | null> {
       setTrial(widgetId, null);
       canvas.updateWidgetDataSource(widgetId, dataSource);
       if (listed && listed !== slicerFieldOf(now)) canvas.updateWidgetDisplayConfig(widgetId, listing(now.displayConfig, listed));
-      canvas.setWidgetQueryResult(widgetId, result);
+      canvas.setWidgetQueryResult(widgetId, result, true);
       // The widget has the rows of its question, and asks nothing again, unless a slicer narrows them.
       const next = requestOf(useCanvasStore.getState(), widgetOf(widgetId)!);
       const isAnswered = next?.exec.sql === asked.exec.sql && next.exec.filterSnapshot === asked.exec.filterSnapshot;

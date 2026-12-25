@@ -95,7 +95,7 @@ export function FinetuneEditor({ widgetId, language, onAiHelp }: { widgetId: str
       </div>
 
       {error ? (
-        <pre id="queryErrorLine" role="alert" className="max-h-48 overflow-auto whitespace-pre rounded-md border border-error/20 bg-error/10 p-2 font-mono text-[11px] text-error">{error}</pre>
+        <pre id="queryErrorLine" role="alert" className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md [overflow-wrap:anywhere] border border-error/20 bg-error/10 p-2 font-mono text-[11px] text-error">{error}</pre>
       ) : (
         <Says>
           {isRunning ? "Running…"

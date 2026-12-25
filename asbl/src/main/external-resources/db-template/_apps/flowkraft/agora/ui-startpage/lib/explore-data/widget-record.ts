@@ -9,7 +9,7 @@ import { bestType } from "./smart-defaults";
 import { placeOfNew } from "./tile-places";
 import { factsOf, isAggregated, questionOf, readTable, readWidgetData, visualQueryOf } from "./widget-data";
 import {
-  changesOwnSettings, chosen, columnsNotInData, drawsData, isPickedFromData, isTile, ownSettings, settingsForType, settle, withoutColumns, withPersonsChanges,
+  changesOwnSettings, chosen, columnsNotInData, drawsData, isPickedFromData, isTile, ownSettings, settingsForType, settle, withoutColumns, withoutPicks, withPersonsChanges,
 } from "./widget-settings";
 
 const TYPE = "type";
@@ -97,6 +97,13 @@ export function settled(widget: Widget, result: QueryResult | null, table: Table
     next = ofType(next, bestType(facts));
   }
   return { ...next, displayConfig: settle(next.type, next.displayConfig, facts, widget.columns, dashboard) };
+}
+
+/** The widget with the first answer to a text a person wrote. No row says which columns that text has: the ones of the answer before it are
+ *  not its columns. A slicer lists those of its table. */
+export function answered(widget: Widget, result: QueryResult): Widget {
+  if (result.data.length > 0 || widget.type === "slicer") return widget;
+  return { ...widget, columns: null, shape: null, displayConfig: withoutPicks(widget.displayConfig) };
 }
 
 /** True when a widget asks another table or cube than before, or its first one. A person's own SQL about the same table, and clicks on

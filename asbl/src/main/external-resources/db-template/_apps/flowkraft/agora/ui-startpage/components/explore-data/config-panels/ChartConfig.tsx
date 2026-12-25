@@ -10,9 +10,9 @@ import {
 import type { ColumnSettingsMap } from "@/lib/explore-data/column-settings";
 import { titleOfColumn } from "@/lib/explore-data/column-settings";
 import { addsUp, formatOfColumn, type NumberFormat } from "@/lib/explore-data/number-format";
-import { bestChart, colorColumns, datesOf, namesOfBoxes, whatChartLacks, whatNumberLacks, type ChartKind } from "@/lib/explore-data/smart-defaults";
+import { colorColumns, datesOf, namesOfBoxes, whatChartLacks, whatNumberLacks, type ChartKind } from "@/lib/explore-data/smart-defaults";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
-import { hasSettings, isPickedFromData, pickedAgain, TOP_N, withNone } from "@/lib/explore-data/widget-settings";
+import { bestChartFor, hasSettings, isPickedFromData, pickedAgain, TOP_N, withNone } from "@/lib/explore-data/widget-settings";
 import { CHART_ICONS } from "./chart-icons";
 import { FromDashboard } from "./FromDashboard";
 import { AmountSetting, NumberFormatSetting, type Numbers } from "./NumberFormatSetting";
@@ -114,7 +114,7 @@ export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
   const writeNone = (part: string, next: ChartMap) => onChange(withNone({ ...config, dslConfig: next }, part));
 
   const type = map.type ?? "bar";
-  const best = bestChart(facts);
+  const best = bestChartFor(config, facts);
   const choices = CHART_TYPES.map(({ type: value, label }) => ({ value, label, Icon: CHART_ICONS[value], needs: whatChartLacks(value, facts) ?? undefined, best: value === best }));
   const grid = <ChoiceGrid id="btnChartType" label="Chart type" value={type} choices={choices} columns={6} onPick={(next) => write(withType(map, next as ChartKind))} />;
   const title = <TitleSetting config={config} onChange={onChange} />;

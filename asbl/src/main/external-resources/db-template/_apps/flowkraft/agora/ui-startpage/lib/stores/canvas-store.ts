@@ -6,7 +6,7 @@ import type { AggregateCondition, AggregateWhere } from "@/lib/explore-data/aggr
 import { dialectFor, type TableRef } from "@/lib/explore-data/sql-dialects";
 import type { DataShape } from "@/lib/explore-data/widget-data";
 import { questionOf, visualQueryOf } from "@/lib/explore-data/widget-data";
-import { asked, forgetFormer, inItsPlace, pickedType, placeFor, setByPerson, settled, TYPE_FROM_DATA } from "@/lib/explore-data/widget-record";
+import { answered, asked, forgetFormer, inItsPlace, pickedType, placeFor, setByPerson, settled, TYPE_FROM_DATA } from "@/lib/explore-data/widget-record";
 import { drawsData } from "@/lib/explore-data/widget-settings";
 import { rememberDashboard } from "@/lib/explore-data/dashboard-settings";
 import { writeLike } from "@/lib/explore-data/number-format";
@@ -481,8 +481,9 @@ interface CanvasActions {
    *  `result` visible so consumers don't flicker to empty during refetch. */
   setWidgetQueryLoading: (widgetId: string) => void;
   /** Store a successful QueryResult. Overwrites previous result/error and clears loading. Called by useWidgetData (the
-   *  single fetcher). In the same write the widget gets the columns of the answer and the settings that go with them. */
-  setWidgetQueryResult: (widgetId: string, result: QueryResult) => void;
+   *  single fetcher). In the same write the widget gets the columns of the answer and the settings that go with them.
+   *  `isToNewText`: the first answer to the SQL or script a person wrote. */
+  setWidgetQueryResult: (widgetId: string, result: QueryResult, isToNewText?: boolean) => void;
   /** Store a fetch error. Clears previous result + loading. */
   setWidgetQueryError: (widgetId: string, error: string) => void;
   /** Flip loading → false without touching result/error. Called from
@@ -810,12 +811,12 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     });
   },
 
-  setWidgetQueryResult: (widgetId, result) => {
+  setWidgetQueryResult: (widgetId, result, isToNewText = false) => {
     const { queryResults } = get();
     // One write, so nobody ever sees the new rows with the old settings. It follows from the edit that asked for the rows and
     // is not an edit of its own (see isDerivedWrite).
     asDerivedWrite(() => set({
-      widgets: withWidget(get(), widgetId, (w) => settledNow(get(), w, result)),
+      widgets: withWidget(get(), widgetId, (w) => settledNow(get(), isToNewText ? answered(w, result) : w, result)),
       queryResults: {
         ...queryResults,
         [widgetId]: { result, error: null, loading: false, ms: queryTookMs(queryResults[widgetId]) },

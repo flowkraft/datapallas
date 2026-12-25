@@ -3,7 +3,7 @@
 
 import type { DataSource, Widget, WidgetType } from "@/lib/stores/canvas-store";
 import type { ColumnSchema, QueryResult, TableSchema } from "@/lib/explore-data/types";
-import { asked, inItsPlace, pickedType, placeFor, setByPerson, settled, TYPE_FROM_DATA } from "@/lib/explore-data/widget-record";
+import { answered, asked, inItsPlace, pickedType, placeFor, setByPerson, settled, TYPE_FROM_DATA } from "@/lib/explore-data/widget-record";
 
 const column = (columnName: string, typeName: string): ColumnSchema => ({ columnName, typeName, isNullable: true });
 const SALES: TableSchema = {
@@ -125,5 +125,56 @@ describe("WR-7 — where a new widget stands", () => {
     const moved = { ...pickedType(made, "chart", null, null), gridPosition: { x: 6, y: 2, w: 6, h: 4 } };
     expect(as(moved, "value")).toEqual({ x: 6, y: 2, w: 3, h: 2 });
     expect(inItsPlace([made, first], made, pickedType(made, "value", null, null)).gridPosition).toEqual({ x: 0, y: 2, w: 3, h: 2 });
+  });
+});
+
+describe("WIDGET — SQL that finds nothing says nothing about its columns", () => {
+  const SQL: DataSource = { mode: "sql", sql: "SELECT channel, SUM(net) OVER () AS net FROM sales WHERE 1 = 0" };
+  const first = (w: Widget, result: QueryResult) => settled(answered({ ...w, dataSource: SQL }, result), result, null);
+  const chart = pickedType(with_(widget("tabulator", null), ask("sales", ["region"], "amount"), BY_REGION), "chart", BY_REGION, SALES);
+
+  it("the columns and the title of the answer before it go", () => {
+    expect(chart.displayConfig.widgetTitle).toBe("Amount by region");
+    const w = first(chart, answer());
+    expect([w.type, w.columns, w.shape]).toEqual(["chart", null, null]);
+    expect(w.displayConfig.widgetTitle).toBeUndefined();
+    expect((w.displayConfig.dslConfig as { data?: unknown }).data).toBeUndefined();
+  });
+  it("what a person set waits for the rows, and is there again with them", () => {
+    let w = setByPerson(chart, { ...chart.displayConfig, widgetTitle: "Where we sell" }, BY_REGION);
+    w = setByPerson(w, { ...w.displayConfig, dslConfig: { ...(w.displayConfig.dslConfig as object), goal: 100 } }, BY_REGION);
+    w = first(w, answer());
+    expect(w.displayConfig.widgetTitle).toBe("Where we sell");
+    w = first(w, BY_REGION);
+    const dsl = w.displayConfig.dslConfig as { goal?: number; data?: { labelField?: string } };
+    expect([dsl.goal, dsl.data?.labelField]).toEqual([100, "region"]);
+  });
+  it("a tile lets go of the number it showed, and keeps the one a person picked", () => {
+    const tile = with_(widget("value", null, {}), ask("sales", [], "amount"), TOTAL);
+    expect(tile.displayConfig.field).toBe("amount_sum");
+    expect(first(tile, answer()).displayConfig.field).toBeUndefined();
+    const picked = setByPerson({ ...tile, displayConfig: { ...tile.displayConfig, field: undefined } }, { ...tile.displayConfig, field: "amount_sum" }, TOTAL);
+    expect(first(picked, answer()).displayConfig.field).toBe("amount_sum");
+  });
+  it("an answer with rows, and a slicer, keep what they know until it is settled", () => {
+    expect(answered(chart, BY_REGION)).toBe(chart);
+    const slicer = widget("slicer", ask("sales"), {});
+    expect(answered(slicer, answer())).toBe(slicer);
+  });
+});
+
+describe("WIDGET — the kind of a chart follows the numbers a person left in it", () => {
+  const TWO = answer({ region: "North", net: 910000, orders: 212 }, { region: "South", net: 640000, orders: 180 });
+  const kind = (w: Widget) => (w.displayConfig.dslConfig as { type?: string }).type;
+  const withNumbers = (w: Widget, ...fields: string[]) => {
+    const dsl = w.displayConfig.dslConfig as { data: object };
+    return setByPerson(w, { ...w.displayConfig, dslConfig: { ...dsl, data: { ...dsl.data, datasets: fields.map((field) => ({ field })) } } }, TWO);
+  };
+  it("a line over bars for two numbers of another size, bars for the one that is left, and back", () => {
+    const both = settled({ ...widget("chart", { mode: "sql", sql: "SELECT 1" }, {}) }, TWO, null);
+    expect(kind(both)).toBe("combo");
+    const one = withNumbers(both, "net");
+    expect(kind(one)).toBe("bar");
+    expect(kind(withNumbers(one, "net", "orders"))).toBe("combo");
   });
 });
