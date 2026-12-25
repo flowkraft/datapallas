@@ -28,7 +28,7 @@
   import { onMount, onDestroy, tick, createEventDispatcher } from 'svelte';
   import { reportQuery } from '../shared/report-query';
   import { NO_VALUE } from '../shared/kpi-format';
-  import { writeDate } from '../shared/cell-format';
+  import { writeDate, writeName } from '../shared/cell-format';
   import { formatOfColumn, inDashboard, writeNumber, type NumberFormat } from '../shared/number-format';
   import { followDashboard, type DashboardValues } from '../shared/dashboard-values';
   import { numberSettings } from '../shared/number-settings';
@@ -113,9 +113,9 @@
   function written(value: unknown, as: NumberFormat, name: string, all: DashboardValues): string {
     if (value === null || value === undefined || value === '') return '';
     if (as.format === 'date') return (as.prefix ?? '') + writeDate(value) + (as.suffix ?? '');
-    // Text without a format stays text: "007" is no 7.
+    // Text without a format stays text: "007" is no 7. A name is written for a reader, as on every other widget.
     const own = as.format ? as : { ...as, ...(typeof value === 'number' ? formatOfColumn(name, [value]) : { format: 'raw' }) };
-    return writeNumber(value, inDashboard(own, name, [value], all));
+    return writeNumber(as.format || typeof value !== 'string' ? value : writeName(name, value), inDashboard(own, name, [value], all));
   }
 
   async function fetchAndDisplay() {

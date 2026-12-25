@@ -55,7 +55,7 @@ describe('a chart whose settings say how', () => {
     const config = chart('pie', [{ data: [0.25] }], {}, ['web']);
     applyNumberFormat(config, { format: 'percent' });
     assert.equal(config.options.scales, undefined);
-    assert.equal(says(config, 0, 0.25, { label: 'web', parsed: 0.25 }), 'web: 25%');
+    assert.equal(says(config, 0, 0.25, { label: 'web', parsed: 0.25 }), 'Web: 25%');
   });
 
   test('the other settings count without a format too: money by its name, without its cents', () => {

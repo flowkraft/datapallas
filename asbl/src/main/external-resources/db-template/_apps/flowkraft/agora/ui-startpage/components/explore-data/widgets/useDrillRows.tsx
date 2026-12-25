@@ -7,6 +7,7 @@ import { executeQuery } from "@/lib/rb-api";
 import { extractParamTypes } from "@/lib/explore-data/sql-builder";
 import { nameForReader } from "@/lib/explore-data/column-titles";
 import { clicksFilterOf, slicerParamValues } from "@/lib/explore-data/slicer-filters";
+import { writeName } from "@/lib/explore-data/cell-format";
 import { DRILL_ROWS_LIMIT, drillValuesOf } from "@/lib/explore-data/drill-rows";
 
 /** What the rows panel shows: the same five things the cube's drill panel shows. */
@@ -20,7 +21,7 @@ export interface DrillRows {
 
 /** "Channel Web · Country code DE" - the group clicked, said in words. */
 function headingOf(fields: readonly string[], clicked: Record<string, unknown>): string {
-  return "Rows: " + fields.map((field) => `${nameForReader(field)} ${String(clicked[field])}`).join(" · ");
+  return "Rows: " + fields.map((field) => `${nameForReader(field)} ${writeName(field, clicked[field])}`).join(" · ");
 }
 
 /**

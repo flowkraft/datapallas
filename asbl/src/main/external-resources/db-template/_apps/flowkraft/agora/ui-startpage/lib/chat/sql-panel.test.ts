@@ -75,6 +75,7 @@ test("result table: the database's own column names, a dot is part of a name", (
   const t = resultTable([{ "COUNT(o.id)": 3, city: "Paris" }]);
   assert.deepEqual(t.columns, [{ title: "COUNT(o.id)", field: "COUNT(o.id)" }, { title: "city", field: "city" }]);
   assert.equal(t.options.nestedFieldSeparator, false);
+  assert.deepEqual(resultTable([{ channel: "mobile_app" }]).columns, [{ title: "channel", field: "channel", format: "raw" }], "a value to copy into the next query");
   assert.deepEqual(resultTable([]).columns, []);
 });
 

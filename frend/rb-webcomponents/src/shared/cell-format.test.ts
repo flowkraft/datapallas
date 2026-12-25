@@ -4,9 +4,35 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { cellFormatOf, evenDecimals, formatOfCells, hasTotal, isWrittenAsNumber, namesTime, writeCell, writeCellText, writeDate, writeDuration } from './cell-format.ts';
+import { cellFormatOf, evenDecimals, formatOfCells, hasTotal, isWrittenAsNumber, namesTime, readableName, writeCell, writeCellText, writeDate, writeDuration, writeName, writerOfPicks } from './cell-format.ts';
 
 const holds = (name: string, ...values: unknown[]) => formatOfCells(name, values).format;
+
+describe('names a database keeps its way', () => {
+  test('are written for a reader, each on its own: a filter that leaves one of them changes nothing', () => {
+    assert.deepEqual(['mobile_app', 'web', 'no_longer_needed', 'q1_2026'].map(readableName), ['Mobile app', 'Web', 'No longer needed', 'Q1 2026']);
+  });
+
+  test('any other text is as somebody wrote it', () => {
+    const own = ['Smart Home', 'iPhone', 'kg', 'de', 'web shop', 'order_ID', 'a3f9e1', '007', ''];
+    assert.deepEqual(own.map(readableName), own);
+    assert.equal(readableName(null), '');
+  });
+
+  test('a code, a login or the name of a table stays: it is looked up as it stands', () => {
+    for (const column of ['sku', 'product_key', 'login', 'created_by', 'UserName', 'table_name', 'currency']) assert.equal(writeName(column, 'some_name'), 'some_name', column);
+    for (const column of ['channel', 'user_type', 'name', 'ShipMethod', undefined]) assert.equal(writeName(column, 'some_name'), 'Some name', column);
+  });
+
+  test('in a cell and in a list to pick from', () => {
+    const how = formatOfCells('channel', ['web', 'Mobile', null]);
+    assert.deepEqual(how, { format: 'words' });
+    assert.equal(writeCell('sales_rep', how, 'channel'), 'Sales rep');
+    assert.equal(writeCell('sales_rep', cellFormatOf('channel', ['sales_rep'], { format: 'raw' }), 'channel'), 'sales_rep', 'as in the data, when somebody says so');
+    assert.equal(writerOfPicks('channel', ['web'])('web'), 'Web');
+    assert.equal(writerOfPicks('sku', ['abc'])('abc'), 'abc');
+  });
+});
 
 describe('what a column holds', () => {
   test('its numbers by their name', () => {

@@ -14,7 +14,8 @@
 import { formatOfColumn, inDashboard, numberIn, writeNumber, type DashboardNumbers, type NumberFormat } from './number-format.ts';
 import { numberFormatOf, numbersSaid, setNumberFormat } from './number-settings.ts';
 import { stackPercentOn } from './stack-percent.ts';
-import { LONG_NUMBER, readableLabelWriter, tickWriter } from './chart-axes.ts';
+import { writeName } from './cell-format.ts';
+import { LONG_NUMBER, seriesName, tickWriter } from './chart-axes.ts';
 import { amountsOf, areShares, isSlices, shareOf, writeShare } from './chart-parts.ts';
 import { isTrendLine } from './chart-points.ts';
 
@@ -98,18 +99,17 @@ export function applyNumberFormat(config: any, asked: NumberFormat = {}, dashboa
 
   // The tooltip of a pie names the slice, and says how much of all it is.
   const isPie = isSlices(config.type);
-  const name = readableLabelWriter(isPie ? config.data.labels : datasets.map((ds) => ds?.label)) ?? ((v: unknown) => String(v ?? ''));
   const plugins = (options.plugins = { ...(options.plugins || {}) });
   const tooltip = (plugins.tooltip = { ...(plugins.tooltip || {}) });
   // A series with nothing at this place is not in it.
   tooltip.filter ??= (item: any) => item?.raw !== null && item?.raw !== undefined;
   tooltip.callbacks = { ...(tooltip.callbacks || {}) };
   tooltip.callbacks.label ??= (item: any) => {
-    const label = isPie ? item?.label : item?.dataset?.label;
+    const label = isPie ? writeName(config.data.rbLabelField, item?.label) : seriesName(item?.dataset);
     const share = isPie && !areShares(item?.chart, item?.dataset) ? shareOf(item?.chart, item?.dataset, item?.dataIndex) : undefined;
     const value = valueOfItem(item, isRow);
     const text = numberIn(value) === null ? String(item?.formattedValue ?? value ?? '') : writeNumber(value, numberFormatOf(item?.dataset));
-    return `${label ? `${name(label)}: ` : ''}${text}${share === undefined ? '' : ` (${writeShare(share, true)})`}`;
+    return `${label ? `${label}: ` : ''}${text}${share === undefined ? '' : ` (${writeShare(share, true)})`}`;
   };
   config.options = options;
 }

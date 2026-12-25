@@ -10,7 +10,8 @@
  * Pure, so `npm test` asks it directly - see chart-legend.test.ts.
  */
 
-import { readableLabelWriter } from './chart-axes.ts';
+import { writeName } from './cell-format.ts';
+import { seriesName } from './chart-axes.ts';
 import { isSlices } from './chart-parts.ts';
 
 /**
@@ -24,18 +25,17 @@ export function legendShown(type: string, seriesCount: number, declared: unknown
 }
 
 /**
- * A legend's item maker that writes the items' names as the chart's axis writes its labels
- * (chart-axes `readableLabelWriter`): `sales_rep` reads "Sales rep", and beside it `web` reads
- * "Web", on a pie's legend as on a chart split by a column. Only the text changes: the item keeps
- * what a click on it toggles.
+ * A legend's item maker that writes the items' names as the chart's axis writes its labels:
+ * `sales_rep` reads "Sales rep", on a pie's legend as on a chart split by a column. Only the text
+ * changes: the item keeps what a click on it toggles.
  *
  * @param generate the legend's own item maker (Chart.js's, for the chart's type)
  */
 export function readableLegend(generate: (chart: any) => any[]): (chart: any) => any[] {
   const wrapped = function (this: any, chart: any) {
-    const items = generate.call(this, chart) || [];
-    const write = readableLabelWriter(items.map((item: any) => item?.text));
-    return write ? items.map((item: any) => ({ ...item, text: write(item.text) })) : items;
+    // The items of a pie are its slices, those of any other chart its series.
+    const nameOf = ({ text, datasetIndex }: any) => (datasetIndex === undefined ? writeName(chart?.data?.rbLabelField, text) : seriesName(chart?.data?.datasets?.[datasetIndex], text));
+    return (generate.call(this, chart) || []).map((item: any) => ({ ...item, text: nameOf(item) }));
   };
   return wrapped;
 }

@@ -18,7 +18,7 @@
  * Pure, so `npm test` asks it directly - see chart-axes.test.ts.
  */
 
-import { writeDate } from './cell-format.ts';
+import { readableName, writeDate, writeName } from './cell-format.ts';
 import { numberIn, writeTick, type NumberFormat } from './number-format.ts';
 import { stepOf } from './time-line.ts';
 
@@ -51,35 +51,15 @@ export function tickWriter(how: NumberFormat): (value: unknown, index?: number, 
   };
 }
 
-/** A value as the database keeps it: lower-case words joined by `_` (`paid_social`, `sales_rep`). */
-const SNAKE_VALUE_RX = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/;
-
-/** `paid_social` as a reader writes it: `Paid social`. Anything else as it is. */
-export function readableValue(label: unknown): string {
+/** The name of a series for a reader: a value of the column that splits the chart, else the title somebody gave it or the column it is of. */
+export function seriesName(dataset: any, label: unknown = dataset?.label): string {
+  if (dataset?.splitBy) return writeName(dataset.splitBy, label);
   const text = String(label ?? '');
-  if (!SNAKE_VALUE_RX.test(text)) return text;
-  const words = text.replace(/_/g, ' ');
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-/** One lower-case word, as the database keeps a value (`web`, `marketplace`). */
-const LOWER_WORD_RX = /^[a-z][a-z0-9]*$/;
-
-/**
- * @returns how to write labels some of which are kept the database's way (`paid_social`), or null
- *          when none is (they are written as they are). Beside them, a value of one lower-case word
- *          is written with its capital too, so one axis does not read "web" beside "Sales rep".
- */
-export function readableLabelWriter(labels: unknown[] | undefined): ((label: unknown) => string) | null {
-  if (!Array.isArray(labels) || !labels.some((label) => SNAKE_VALUE_RX.test(String(label ?? '')))) return null;
-  return (label: unknown) => {
-    const text = String(label ?? '');
-    return LOWER_WORD_RX.test(text) ? text.charAt(0).toUpperCase() + text.slice(1) : readableValue(text);
-  };
+  return text.includes('_') ? readableName(text) : text;
 }
 
 /**
- * Write a built chart's labels for a reader, in place: date buckets as their buckets, values kept
+ * Write a built chart's labels for a reader, in place: date buckets as their buckets, names kept
  * the database's way in words (`paid_social` reads `Paid social`): the category axis's ticks and the
  * tooltip's title. The names beside a tooltip's numbers are written with them (chart-number-format.ts).
  * A tick or title callback the configuration already has is left to it. The labels themselves are not
@@ -182,8 +162,8 @@ function writeCategoryAxis(config: any): void {
   // The bar for the total stands behind the months and is none of them.
   const names = (config.data?.labels as unknown[] | undefined)?.filter((_, i) => i !== config.data.rbTotalIndex);
   const dates = dateLabelWriter(names);
-  const write = dates ?? readableLabelWriter(names);
-  if (!write) return;
+  const write = dates ?? ((label: unknown) => writeName(config.data?.rbLabelField, label));
+  if (!dates && !names?.some((name) => write(name) !== name)) return;
   const options = (config.options = { ...(config.options || {}) });
   const axis = options.indexAxis === 'y' ? 'y' : 'x';
   const scales = (options.scales = { ...(options.scales || {}) });

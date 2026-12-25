@@ -4,7 +4,8 @@
  *
  * Pure, so `npm test` asks it directly - see chart-points.test.ts.
  */
-import { tickWriter } from './chart-axes.ts';
+import { writeName } from './cell-format.ts';
+import { seriesName, tickWriter } from './chart-axes.ts';
 import { nameForReader } from './column-titles.ts';
 import { formatOfColumn, inDashboard, numberIn, writeNumber, type DashboardNumbers, type NumberFormat } from './number-format.ts';
 import { numberFormatOf, numbersSaid } from './number-settings.ts';
@@ -83,7 +84,7 @@ export function asPoints(type: string, { data, options }: Dict, columns: PointCo
   const label = (item: any) => {
     const p: Point = item.raw;
     return [
-      ...(item.dataset.splitBy ? [`${nameForReader(item.dataset.splitBy)}: ${item.dataset.label}`] : []),
+      ...(item.dataset.splitBy ? [`${nameForReader(item.dataset.splitBy)}: ${seriesName(item.dataset)}`] : []),
       `${item.dataset.rbTitle ?? item.dataset.label}: ${writeNumber(p.y, numberFormatOf(item.dataset))}`,
       `${options.scales?.x?.title?.text || nameForReader(columns.x)}: ${writeNumber(p.x, across)}`,
       ...(columns.size ? [`${nameForReader(columns.size)}: ${writeNumber(p.size, bySize)}`] : []),
@@ -102,7 +103,7 @@ export function asPoints(type: string, { data, options }: Dict, columns: PointCo
         filter: (_item: any, i: number) => i === 0,
         displayColors: datasets.length > 1,
         ...tooltip,
-        callbacks: { title: (items: any[]) => items[0]?.raw?.name ?? '', label, ...tooltip.callbacks },
+        callbacks: { title: (items: any[]) => writeName(columns.name, items[0]?.raw?.name), label, ...tooltip.callbacks },
       } },
       // Two axes of numbers: each says which one it has.
       scales: {

@@ -44,7 +44,30 @@ const namesMoment = (name: string): boolean =>
 const sinceEpoch = (n: number): number | undefined =>
   (!Number.isInteger(n) || n < 5e8 ? undefined : n < 4.1e9 ? n * 1000 : n >= 5e11 && n < 4.1e12 ? n : undefined);
 
-/** What a column holds, read off its name and its values. A column of plain text is written as the data has it. */
+/** Text that is looked up as it stands: a code, a login, the name of a table. */
+const LOOKED_UP = new Set([
+  'id', 'ids', 'key', 'keys', 'code', 'codes', 'sku', 'slug', 'tag', 'token', 'user', 'username', 'login', 'by', 'file', 'filename', 'path',
+  'domain', 'host', 'table', 'column', 'field', 'schema', 'currency', 'unit', 'uom',
+]);
+/** A name as a database keeps it: one word in lower case, or several joined by `_`. */
+const KEPT_NAME = /^[a-z][a-z0-9]*(_[a-z0-9]+)+$|^[a-z]{3,}$/;
+
+/** `mobile_app` and `web` for a reader: Mobile app and Web. Any other text is already as somebody wrote it. */
+export function readableName(value: unknown): string {
+  const text = String(value ?? '');
+  if (!KEPT_NAME.test(text)) return text;
+  const words = text.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** A name in the column `column`, for a reader: on an axis, in a list, in a cell. What is clicked and asked for stays as the data has it. */
+export function writeName(column: string | undefined, value: unknown): string {
+  const words = wordsOf(column ?? '').filter((word, i, all) => i !== all.length - 1 || word !== 'name');
+  return LOOKED_UP.has(words[words.length - 1]) ? String(value ?? '') : readableName(value);
+}
+
+/** What a column holds, read off its name and its values. A name the database keeps its way is written for a reader (`words`), any other
+ *  text as the data has it (`raw`). */
 export function formatOfCells(name: string, values: unknown[], label?: unknown): CellFormat {
   const held = values.filter((v) => v !== null && v !== undefined && v !== '');
   if (held.length === 0) return { format: 'raw' };
@@ -65,7 +88,7 @@ export function formatOfCells(name: string, values: unknown[], label?: unknown):
   if (IMAGE_NAME.test(name) || held.every((v) => WEB_ADDRESS.test(v as string) && IMAGE_FILE.test(v as string))) return { format: 'image' };
   if (held.every((v) => WEB_ADDRESS.test(v as string))) return { format: 'url' };
   if (held.every((v) => EMAIL.test(v as string))) return { format: 'email' };
-  return { format: 'raw' };
+  return { format: held.some((v) => writeName(name, v) !== v) ? 'words' : 'raw' };
 }
 
 /** The units a query counts a part of a date in: such a column is a number that stands for a day, an hour or a month. */
@@ -240,16 +263,17 @@ export function writeCellText(value: unknown, how: CellFormat, name = ''): strin
     case 'coordinate': return Number.isFinite(Number(value)) ? `${Number(value).toFixed(5)}°` : text;
     case 'boolean': return writeBoolean(value);
     case 'country': return countryOf(text);
+    case 'words': return writeName(name, value);
     case 'url': case 'email': case 'image': return text;
     default: return typeof value === 'object' ? JSON.stringify(value) : writeNumber(value, how);
   }
 }
 
-/** How the values of a column are written in a list to pick from: a day as a day, a yes or no in words, all else as the data has it. */
+/** How the values of a column are written in a list to pick from: a day as a day, a yes or no in words, a name for a reader. */
 export function writerOfPicks(name: string, values: unknown[]): (value: unknown) => string {
   const how = formatOfCells(name, values);
   if (how.format === 'boolean') return writeBoolean;
-  if (how.format !== 'date') return String;
+  if (how.format !== 'date') return (value) => writeName(name, value);
   const isDays = values.every((value) => { const at = dateIn(value); return at.getHours() + at.getMinutes() + at.getSeconds() === 0; });
   return (value) => writeDate(value, how.dateUnit ?? (isDays ? 'day' : 'minute'));
 }

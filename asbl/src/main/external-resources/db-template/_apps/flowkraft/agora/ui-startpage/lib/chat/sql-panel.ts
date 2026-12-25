@@ -6,6 +6,7 @@
  * as it is.
  */
 import type { SchemaInfo } from "../explore-data/types";
+import { formatOfCells } from "../explore-data/cell-format";
 import { refForTable } from "../explore-data/table-ref";
 
 /** What Run sends: one statement, and where it stands among the editor's statements. */
@@ -136,16 +137,17 @@ export function completionNames(schema: SchemaInfo | null): Record<string, strin
 /**
  * What <rb-tabulator> is given for one result: a column per field, titled exactly as the database
  * named it (the component's automatic columns would reword the titles), and Tabulator told that a dot
- * in a name is part of the name: `COUNT(o.id)` is one column, not a path into an object. Paging and the
- * height are the component's own defaults (50 rows a page).
+ * in a name is part of the name: `COUNT(o.id)` is one column, not a path into an object. A name such as
+ * `mobile_app` stays as the data has it: it goes back into the next query. Paging and the height are the
+ * component's own defaults (50 rows a page).
  */
 export function resultTable(rows: Record<string, unknown>[]): {
-  columns: { title: string; field: string }[];
+  columns: { title: string; field: string; format?: string }[];
   options: Record<string, unknown>;
 } {
   const fields = rows.length > 0 ? Object.keys(rows[0]) : [];
   return {
-    columns: fields.map((field) => ({ title: field, field })),
+    columns: fields.map((field) => ({ title: field, field, ...(formatOfCells(field, rows.map((row) => row[field])).format === "words" ? { format: "raw" } : {}) })),
     options: { layout: "fitDataStretch", nestedFieldSeparator: false },
   };
 }

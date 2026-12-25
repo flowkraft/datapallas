@@ -25,27 +25,27 @@ describe('one value', () => {
   test('says what it is, what the columns are, and writes money as money', () => {
     assert.deepEqual(linesOf(draw({ ...byBoth, values: ['total_amount_sum'], currency: 'EUR' })), [
       ['Total amount', 'Status', 'Totals'],
-      ['Channel', 'completed', 'returned'],
-      ['store', '€500.00', '', '€500.00'],
-      ['web', '€300.50', '€40.00', '€340.50'],
+      ['Channel', 'Completed', 'Returned'],
+      ['Store', '€500.00', '', '€500.00'],
+      ['Web', '€300.50', '€40.00', '€340.50'],
       ['Totals', '€800.50', '€40.00', '€840.50'],
     ]);
   });
 
   test('without columns stands beside the names, with one total under it', () => {
     const data = [{ channel: 'web', orders: 3 }, { channel: 'store', orders: 2 }];
-    assert.deepEqual(linesOf(draw({ data, rows: ['channel'], values: ['orders'] })), [['Channel', 'Orders'], ['store', '2'], ['web', '3'], ['Totals', '5']]);
+    assert.deepEqual(linesOf(draw({ data, rows: ['channel'], values: ['orders'] })), [['Channel', 'Orders'], ['Store', '2'], ['Web', '3'], ['Totals', '5']]);
   });
 
   test('without rows stands on a line of its own', () => {
     const data = [{ channel: 'web', orders: 3 }, { channel: 'store', orders: 2 }];
-    assert.deepEqual(linesOf(draw({ data, cols: ['channel'], values: ['orders'] })), [['', 'Channel', 'Totals'], ['store', 'web'], ['Orders', '2', '3', '5']]);
+    assert.deepEqual(linesOf(draw({ data, cols: ['channel'], values: ['orders'] })), [['', 'Channel', 'Totals'], ['Store', 'Web'], ['Orders', '2', '3', '5']]);
   });
 
   test('keeps the title and the format somebody gave it', () => {
     const lines = linesOf(draw({ ...byBoth, values: ['total_amount_sum'],
       columnTitles: { total_amount_sum: 'Revenue', status: 'State' }, columnFormats: { total_amount_sum: { format: 'number', decimals: 0 } } }));
-    assert.deepEqual(lines.slice(0, 1).concat(lines.slice(3, 4)), [['Revenue', 'State', 'Totals'], ['web', '301', '40', '341']]);
+    assert.deepEqual(lines.slice(0, 1).concat(lines.slice(3, 4)), [['Revenue', 'State', 'Totals'], ['Web', '301', '40', '341']]);
   });
 
   test('writes all its cells alike: with one fraction every one has decimals, and whole ones have none', () => {
@@ -60,10 +60,10 @@ describe('several values', () => {
   test('stand side by side under each name, and only what adds up has a total', () => {
     assert.deepEqual(linesOf(draw({ ...byBoth, values: ['order_id_count', 'total_amount_avg'] })), [
       ['', 'Status', 'Totals'],
-      ['completed', 'returned'],
+      ['Completed', 'Returned'],
       ['Channel', 'Order count', 'Average total amount', 'Order count', 'Average total amount', 'Order count'],
-      ['store', '2', '250.00', '', '', '2'],
-      ['web', '3', '100.17', '1', '40.00', '4'],
+      ['Store', '2', '250.00', '', '', '2'],
+      ['Web', '3', '100.17', '1', '40.00', '4'],
       ['Totals', '5', '', '1', '', '6'],
     ]);
   });
@@ -118,14 +118,14 @@ describe('a cell', () => {
 
   test('counts the rows when there is no value, or a word that lacks one', () => {
     for (const aggregation of [undefined, 'count', 'sum']) {
-      assert.deepEqual(linesOf(draw({ data: answer, rows: ['channel'], aggregation })), [['Channel', 'Count'], ['store', '1'], ['web', '2'], ['Totals', '3']]);
+      assert.deepEqual(linesOf(draw({ data: answer, rows: ['channel'], aggregation })), [['Channel', 'Count'], ['Store', '1'], ['Web', '2'], ['Totals', '3']]);
     }
   });
 
   test('holds the latest date, and the text of its row', () => {
     const data = [{ channel: 'web', order_ts_max: '2026-05-02', best: 'Tea' }, { channel: 'store', order_ts_max: '2026-06-01', best: 'Milk' }];
     assert.deepEqual(linesOf(draw({ data, rows: ['channel'], values: ['order_ts_max', 'best'] })).slice(1), [
-      ['store', 'Jun 1, 2026', 'Milk'], ['web', 'May 2, 2026', 'Tea'], ['Totals', 'Jun 1, 2026', '']]);
+      ['Store', 'Jun 1, 2026', 'Milk'], ['Web', 'May 2, 2026', 'Tea'], ['Totals', 'Jun 1, 2026', '']]);
   });
 });
 
@@ -157,12 +157,12 @@ describe('rows inside each other', () => {
   const nested = { data, rows: ['channel', 'device'], values: ['n'] };
 
   test('keep their group in one piece when they are put in order by value', () => {
-    assert.deepEqual(linesOf(draw({ ...nested, rowOrder: 'value_z_to_a' })).slice(1), [['web', 'laptop', '9'], ['phone', '1'], ['store', 'till', '6'], ['Totals', '16']]);
+    assert.deepEqual(linesOf(draw({ ...nested, rowOrder: 'value_z_to_a' })).slice(1), [['Web', 'Laptop', '9'], ['Phone', '1'], ['Store', 'Till', '6'], ['Totals', '16']]);
   });
 
   test('say what each group comes to, and not of a group of one', () => {
     assert.deepEqual(linesOf(draw({ ...nested, rowOrder: 'value_z_to_a' }, { showSubtotals: true })).slice(1), [
-      ['web', 'laptop', '9'], ['phone', '1'], ['web total', '10'], ['store', 'till', '6'], ['Totals', '16']]);
+      ['Web', 'Laptop', '9'], ['Phone', '1'], ['Web total', '10'], ['Store', 'Till', '6'], ['Totals', '16']]);
   });
 
   test('a name is written once for all its rows', () => {
@@ -177,7 +177,7 @@ describe('totals', () => {
 
   test('of a count the server made are its counts added up', () => {
     const data = [{ channel: 'web', aggregated_value: 20 }, { channel: 'store', aggregated_value: 5 }];
-    assert.deepEqual(linesOf(draw({ data, rows: ['channel'], aggregation: 'count', isWorkedOut: true })), [['Channel', 'Count'], ['store', '5'], ['web', '20'], ['Totals', '25']]);
+    assert.deepEqual(linesOf(draw({ data, rows: ['channel'], aggregation: 'count', isWorkedOut: true })), [['Channel', 'Count'], ['Store', '5'], ['Web', '20'], ['Totals', '25']]);
   });
 });
 

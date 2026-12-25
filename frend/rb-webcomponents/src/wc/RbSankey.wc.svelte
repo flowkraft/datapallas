@@ -19,7 +19,7 @@
 <script lang="ts">
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from "svelte";
   import { sankey as d3Sankey, sankeyLinkHorizontal, sankeyJustify } from "d3-sankey";
-  import { readableLabelWriter } from '../shared/chart-axes';
+  import { readableName } from '../shared/cell-format';
   import { colorAt, PALETTES, paletteOf } from '../shared/chart-colors';
   import { nameForReader } from '../shared/column-titles';
   import { inDashboard, numberIn, writeNumber } from '../shared/number-format';
@@ -134,8 +134,7 @@
       const graph = layout({ nodes: nodes.map(() => ({})), links: flows.map(({ from, to, value }) => ({ source: from, target: to, value })) });
 
       // A name the database keeps its way (`sales_rep`) is written as the charts write it ("Sales rep"); a click still names it as stored.
-      const readable = readableLabelWriter(nodes.map((n) => n.name)) ?? ((name: unknown) => String(name ?? ""));
-      const called = ({ name, label }: FlowNode) => (name === undefined ? label : readable(name));
+      const called = ({ name, label }: FlowNode) => (name === undefined ? label : readableName(name));
       const numberName = options.label || (field ? nameForReader(field) : "Rows");
       const written = (value: number) => writeNumber(value, how);
       const share = (part: number, all: number) => writeNumber(part / all, { format: "percent", decimals: part / all < 0.1 ? 1 : 0 });

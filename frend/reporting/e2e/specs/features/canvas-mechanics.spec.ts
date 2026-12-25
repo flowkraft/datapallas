@@ -1085,6 +1085,9 @@ async function pPublishedNumberIs(page: Page, componentId: string, want: number,
     .toBe(String(want));
 }
 
+/** A value of the data as a dashboard writes it: `mobile_app` is "Mobile app", `web` is "Web". */
+const asWritten = (value: string): string => `${value.charAt(0).toUpperCase()}${value.slice(1).replace(/_/g, ' ')}`;
+
 /** The cells a published table shows, row by row, in its own column order. An answer of no rows at
  *  all is one of the answers worth asserting, which is why this does not wait for rows. */
 async function pPublishedCells(page: Page, componentId: string): Promise<string[][]> {
@@ -4398,7 +4401,7 @@ test('(canvas mechanics) M57 The same slicers on the published dashboard, and a 
       await pPublishedNumberIs(page, pubKpi, pCount((r) => r.channel === 'web'),
         'the published KPI counts the web orders');
       await pWaitCells(page, pubTable,
-        (cells) => cells.length === pDevicesOf('web').length && cells.every((row) => row[0] === 'web'),
+        (cells) => cells.length === pDevicesOf('web').length && cells.every((row) => row[0] === asWritten('web')),
         'and the published query keeps its web rows only');
       await expect(page.locator('#selectionBar'), 'the chips bar says what is picked').toBeVisible();
       await expect(page.locator(`[id="btnRemoveSelection-channel-web"]`), 'one chip, for that one pick')
@@ -4409,7 +4412,7 @@ test('(canvas mechanics) M57 The same slicers on the published dashboard, and a 
       const webMobile = (r: Record<string, string>) => r.channel === 'web' && r.device === 'mobile';
       await pPublishedNumberIs(page, pubKpi, pCount(webMobile), 'the KPI counts the web orders on a phone');
       await pWaitCells(page, pubTable,
-        (cells) => cells.length === 1 && cells[0][0] === 'web' && cells[0][1] === 'mobile'
+        (cells) => cells.length === 1 && cells[0][0] === asWritten('web') && cells[0][1] === asWritten('mobile')
           && bDigits(cells[0][2]) === String(pCount(webMobile)),
         'and the query is down to that one pair');
 
@@ -4447,7 +4450,7 @@ test('(canvas mechanics) M57 The same slicers on the published dashboard, and a 
 
       // The lock is what the reader starts from: the one channel it fixed.
       const lockedRows = (cells: string[][]) =>
-        cells.length > 0 && cells.every((row) => row[0] === B_CHANNEL);
+        cells.length > 0 && cells.every((row) => row[0] === asWritten(B_CHANNEL));
       await pWaitCells(reader, pubTable, lockedRows, 'the locked link answers for its own channel only');
 
       // + a slicer pick of the locked value changes nothing: it narrows to what is already there.
@@ -4468,8 +4471,8 @@ test('(canvas mechanics) M57 The same slicers on the published dashboard, and a 
       await reader.locator('#btnClearSelections').click();
       await pClick(reader, pubDeviceSlicer, pDevicesOf(B_CHANNEL)[0]);
       await pWaitCells(reader, pubTable,
-        (cells) => cells.length === 1 && cells[0][0] === B_CHANNEL
-          && cells[0][1] === pDevicesOf(B_CHANNEL)[0],
+        (cells) => cells.length === 1 && cells[0][0] === asWritten(B_CHANNEL)
+          && cells[0][1] === asWritten(pDevicesOf(B_CHANNEL)[0]),
         'the one pair the lock and the pick leave');
     });
   } finally {
@@ -4570,7 +4573,7 @@ test('(canvas mechanics) M58 Clicks that filter the dashboard, in the Canvas and
       await pClickBar(pubChartEl(), 'web');
       await pPublishedNumberIs(page, pubKpi, pCount(web), 'the published KPI counts the web orders');
       await pWaitCells(page, pubTable,
-        (cells) => cells.length === pDevicesOf('web').length && cells.every((row) => row[0] === 'web'),
+        (cells) => cells.length === pDevicesOf('web').length && cells.every((row) => row[0] === asWritten('web')),
         'and the published query keeps its web rows only');
       await expect(page.locator('#selectionBar'), 'the chips bar says what was clicked').toBeVisible();
       await expect(page.locator('[id="btnRemoveSelection-channel-web"]'), 'one chip here too')
@@ -8310,7 +8313,7 @@ test('(canvas mechanics) M108 A table row and a map region filter the dashboard,
       await setClicksFilter(page, 'map', true);
 
       // + a click on the table's web row selects web: the KPI counts the web orders.
-      const canvasCell = page.locator(`[id^="tabCell-${table}-"][id$="-channel"]`, { hasText: /^\s*web\s*$/ }).first();
+      const canvasCell = page.locator(`[id^="tabCell-${table}-"][id$="-channel"]`, { hasText: /^\s*Web\s*$/ }).first();
       await expect(canvasCell, 'the table draws a web row').toBeVisible({ timeout: 30_000 });
       await canvasCell.click();
       await g4ScalarIs(page, kpi, webCount, 'a table row: the web orders');
@@ -8354,7 +8357,7 @@ test('(canvas mechanics) M108 A table row and a map region filter the dashboard,
       await pWaitCells(page, pubTable, (cells) => cells.length === pChannels.length, 'the published table has a row per channel');
 
       // + the web row: the web orders.
-      const pubCell = page.locator(`[id^="tabCell-${pubTable}-"][id$="-channel"]`, { hasText: /^\s*web\s*$/ }).first();
+      const pubCell = page.locator(`[id^="tabCell-${pubTable}-"][id$="-channel"]`, { hasText: /^\s*Web\s*$/ }).first();
       await expect(pubCell, 'the published table draws a web row').toBeVisible({ timeout: 30_000 });
       await pubCell.click();
       await pPublishedNumberIs(page, pubKpi, webCount, 'published, a table row: the web orders');
@@ -8366,7 +8369,7 @@ test('(canvas mechanics) M108 A table row and a map region filter the dashboard,
       await expect(page.locator(`[id="btnRemoveSelection-country_code-${COUNTRY}"]`), 'its chip').toBeVisible();
       await pWaitCells(page, pubTable,
         (cells) => cells.length === Object.keys(countryPerChannel).length
-          && cells.every((row) => bDigits(row[1] ?? '') === String(countryPerChannel[row[0]])),
+          && cells.every((row) => bDigits(row[1] ?? '') === String(countryPerChannel[Object.keys(countryPerChannel).find((channel) => asWritten(channel) === row[0]) ?? ''])),
         `the published table counts the orders of ${COUNTRY} per channel`);
 
       // + one chip off: the country's orders; the country's chip stays.

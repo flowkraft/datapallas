@@ -6,7 +6,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { applyBubbleRoom, applyDateLabels, applyShareStackMax, dateLabelWriter, readableValue, shortenLabel, stacksAreShares } from './chart-axes.ts';
+import { applyBubbleRoom, applyDateLabels, applyShareStackMax, dateLabelWriter, seriesName, shortenLabel, stacksAreShares } from './chart-axes.ts';
 
 describe('date buckets on a category axis', () => {
   test('months are written as the month', () => {
@@ -80,18 +80,13 @@ describe('a built chart writes its date labels as buckets', () => {
   });
 });
 
-describe('values kept the database\'s way, written for a reader', () => {
-  test('words joined by _ read as words', () => {
-    assert.equal(readableValue('paid_social'), 'Paid social');
-    assert.equal(readableValue('sales_rep'), 'Sales rep');
-    assert.equal(readableValue('no_longer_needed'), 'No longer needed');
-  });
-
-  test('anything else is left as it is', () => {
-    assert.equal(readableValue('web'), 'web');
-    assert.equal(readableValue('Smart Home'), 'Smart Home');
-    assert.equal(readableValue('order_ID'), 'order_ID');
-    assert.equal(readableValue(null), '');
+describe('names kept the database\'s way, written for a reader', () => {
+  test('a series is named by the value it stands for, a title stays as somebody wrote it', () => {
+    assert.equal(seriesName({ label: 'web', splitBy: 'channel' }), 'Web');
+    assert.equal(seriesName({ label: 'jsmith', splitBy: 'created_by' }), 'jsmith');
+    assert.equal(seriesName({ label: 'orders' }), 'orders');
+    assert.equal(seriesName({ label: 'total_amount' }), 'Total amount');
+    assert.equal(seriesName(undefined), '');
   });
 
   test('on the axis and in the tooltip; the labels a click filters by stay', () => {
@@ -100,16 +95,18 @@ describe('values kept the database\'s way, written for a reader', () => {
     assert.deepEqual(config.data.labels, ['paid_social', 'web']);
     const callback = config.options.scales.x.ticks.callback;
     assert.equal(callback.call({ getLabelForValue: (v: number) => config.data.labels[v] }, 0, 0), 'Paid social');
-    // beside a stored value, one lower-case word gets its capital too: "Web" beside "Paid social"
     assert.equal(config.options.plugins.tooltip.callbacks.title([{ label: 'web' }]), 'Web');
     // not dates: the axis keeps Chart.js's own rotation
     assert.equal(config.options.scales.x.ticks.maxRotation, undefined);
   });
 
   test('a chart with no such value is left alone', () => {
-    const config: any = { type: 'bar', data: { labels: ['web', 'Smart Home'], datasets: [] }, options: {} };
+    const config: any = { type: 'bar', data: { labels: ['TV', 'Smart Home'], datasets: [] }, options: {} };
     applyDateLabels(config);
     assert.equal(config.options.scales, undefined);
+    const logins: any = { type: 'bar', data: { labels: ['jsmith'], rbLabelField: 'login', datasets: [] }, options: {} };
+    applyDateLabels(logins);
+    assert.equal(logins.options.scales, undefined, 'nor one of names that are looked up as they stand');
   });
 });
 

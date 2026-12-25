@@ -196,7 +196,7 @@ function settleFormat(config: Settings, facts: WidgetFacts, dashboard: Dashboard
   const isNumber = facts.numbers.some((c) => c.columnName === field);
   const said = saidOf(config, field);
   // The answer of a query can be one text or one date.
-  const named: CellFormat = isNumber ? formatOfColumn(field, values) : { format: formatOfCells(field, values).format === "date" ? "date" : "raw" };
+  const named: CellFormat = isNumber ? formatOfColumn(field, values) : { format: formatOfCells(field, values).format === "date" ? "date" : undefined };
 
   const settleOne = (part: string, suggested: unknown) => {
     const own = personsOwn(config, part);

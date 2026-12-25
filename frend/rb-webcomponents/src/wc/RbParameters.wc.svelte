@@ -9,6 +9,7 @@
   // Which control each declared type is filled in with lives in its own module, so `npm test`
   // can ask it directly - see src/shared/parameter-controls.test.ts.
   import { controlTypeOf, isTicked, meansAll, selectValueOf } from '../shared/parameter-controls';
+  import { writeName } from '../shared/cell-format';
   import { pickParamsOf, refreshDataWidgets } from '../shared/slicer-selections';
   import { forgetConfigs, rbClient } from '../shared/rb-client';
   import { changedFilterIds, cleanOptionLabel } from '../shared/story-summary';
@@ -372,7 +373,8 @@
   // Shape 3 is what an SQL text's rows become when the SELECT returns 2+ columns: the server
   // (published mode) and FilterBar.tsx (canvas mode) answer the SQL before this list is drawn. Lets
   // the reader see a friendly `name` while the IN-list bind receives the raw `id`. Choices still
-  // given as SQL text (not answered yet) offer nothing.
+  // given as SQL text (not answered yet) offer nothing. A value that has no other label is written for
+  // a reader, `mobile_app` as "Mobile app", the way the widgets below write it.
   function loadOptions(p: ParamMeta): { label: string; value: any }[] {
     const opts = p.choices;
     if (!opts) return [];
@@ -381,11 +383,8 @@
         if (Array.isArray(o) && o.length >= 2 && typeof o[0] !== 'object') {
           return { value: o[0], label: String(o[1]) };
         }
-        if (typeof o === 'object' && o !== null && 'label' in o && 'value' in o) {
-          return o;
-        }
-        return { label: String(o), value: o };
-      });
+        return typeof o === 'object' && o !== null && 'label' in o && 'value' in o ? o : { label: String(o), value: o };
+      }).map(o => (typeof o.value === 'string' && o.label === o.value ? { ...o, label: writeName(p.id, o.value) } : o));
     }
     return [];
   }

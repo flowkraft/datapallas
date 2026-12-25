@@ -101,7 +101,7 @@ export const VALUE_STATES: WidgetState[] = [
     name: "Value: one text",
     widget: "value",
     question: { sql: "SELECT channel AS busiest_channel FROM dash_demo.orders GROUP BY channel ORDER BY COUNT(*) DESC, channel LIMIT 1" },
-    settings: { field: "busiest_channel", format: "raw" },
+    settings: { field: "busiest_channel" },
     shows: "The channel with the most orders, as large as a number would be.",
     widgetSays: ["Busiest channel"],
     visible: [TITLE],

@@ -7,9 +7,9 @@
 
 import { PivotData, aggregators as knownAggregators, aggregationLabel } from './pivot-data.ts';
 import type { HeatmapMode, PivotDataProps } from './pivot-types.ts';
-import { cellFormatOf, evenDecimals, formatOfCells, inCurrency, writeCell, writeCellText, type CellFormat } from '../../shared/cell-format.ts';
+import { cellFormatOf, evenDecimals, formatOfCells, inCurrency, writeCell, writeCellText, writeName, type CellFormat } from '../../shared/cell-format.ts';
 import { inDashboard, writeNumber, type DashboardNumbers } from '../../shared/number-format.ts';
-import { dateLabelWriter, readableLabelWriter } from '../../shared/chart-axes.ts';
+import { dateLabelWriter } from '../../shared/chart-axes.ts';
 import { nameForReader, titleOfSummary } from '../../shared/column-titles.ts';
 import { NO_NAME, hasTrueTotal, isOnePerCell, keysOf, summaryOf, tooMuch } from '../../shared/pivot-fields.ts';
 import { paintedCellStyle } from '../../shared/readable-text.ts';
@@ -130,8 +130,7 @@ function nameWriter(field: string, keys: unknown[], said: CellFormat | undefined
   const written = dateLabelWriter(held)
     ?? (guess.format === 'date' ? (key: unknown) => writeCellText(key, { format: 'date', dateUnit: 'minute' }, field) : null)
     ?? (guess.format === 'boolean' ? (key: unknown) => writeCellText(key, guess, field) : null)
-    ?? readableLabelWriter(held)
-    ?? String;
+    ?? ((key: unknown) => writeName(field, key));
   return (key) => (key === null ? none : escapeHtml(written(key)));
 }
 

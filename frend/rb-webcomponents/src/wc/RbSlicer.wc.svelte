@@ -373,7 +373,7 @@
   }
 
   $: filteredValues = searchQuery
-    ? allValues.filter(v => written(v.value).toLowerCase().includes(searchQuery.toLowerCase()))
+    ? allValues.filter(v => [written(v.value), v.value].some(text => text.toLowerCase().includes(searchQuery.toLowerCase())))
     : allValues;
 
   /** The values that stand first: those picked when the slicer opened, or picked elsewhere. */

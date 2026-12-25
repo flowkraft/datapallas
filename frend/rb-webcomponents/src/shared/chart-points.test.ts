@@ -63,7 +63,7 @@ describe('a point', () => {
     assert.match(data.datasets[0].backgroundColor, /^rgba\(0, 0, 170, 0\./, 'one sees the points under it');
     assert.equal(options.plugins.legend.display, true);
     assert.equal(options.scales.y.title.text, 'Units sold');
-    assert.equal(options.plugins.tooltip.callbacks.label({ raw: data.datasets[0].data[0], dataset: data.datasets[0] })[0], 'Kind: home');
+    assert.equal(options.plugins.tooltip.callbacks.label({ raw: data.datasets[0].data[0], dataset: data.datasets[0] })[0], 'Kind: Home');
   });
 });
 

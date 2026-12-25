@@ -32,6 +32,6 @@ describe('the rows behind a click', () => {
   });
 
   test('the panel says which group it shows', () => {
-    assert.equal(drillHeadingOf(['channel', 'country'], { channel: 'Web', country: 'DE' }), 'Rows: Channel Web · Country DE');
+    assert.equal(drillHeadingOf(['channel', 'country'], { channel: 'mobile_app', country: 'DE' }), 'Rows: Channel Mobile app · Country DE');
   });
 });

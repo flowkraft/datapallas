@@ -173,7 +173,7 @@ export const JOURNEYS: Story[] = [
         await isJustRight(page, 'slicer-few-values', slicer);
       });
     },
-    reads: ['Total amount', '$66,080,882', 'Total amount per month', 'marketplace', 'web'],
+    reads: ['Total amount', '$66,080,882', 'Total amount per month', 'Marketplace', 'Web'],
     reader: async (page, step) => {
       const total = page.locator('[id^="widgetValue-"]');
       const web = page.locator('[id^="slicerValue-"][id$="-web"]');
@@ -240,7 +240,7 @@ export const CODE_JOURNEYS: Story[] = [
       await addSlicer(page, ORDERS, 'channel');
     },
     wrong: "slicer {\n  field 'channel'\n  maxValues 0\n}", says: 'Line 3: maxValues takes a whole number from 1 up, not 0.',
-    right: "slicer {\n  field 'channel'\n  maxValues 2\n}", reads: ['marketplace', 'mobile_app'],
+    right: "slicer {\n  field 'channel'\n  maxValues 2\n}", reads: ['Marketplace', 'Mobile app'],
   }),
 ];
 

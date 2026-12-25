@@ -71,7 +71,7 @@ describe("NUMBER FORMAT — what a tile starts with", () => {
     expect(change("value", short, { compact: false }, facts).decimals).toBe(0);
   });
   it("a text and a date have no number format", () => {
-    expect(how(settle("value", {}, one("best_city", "Bern")))).toEqual({ format: "raw", currency: undefined, decimals: undefined, compact: undefined });
+    expect(how(settle("value", {}, one("best_city", "Bern")))).toEqual({ format: undefined, currency: undefined, decimals: undefined, compact: undefined });
     expect(settle("value", {}, one("last_order", "2026-05-15T12:00:00.000+00:00")).format).toBe("date");
   });
   it("what the cube or a table says of the column comes first", () => {
