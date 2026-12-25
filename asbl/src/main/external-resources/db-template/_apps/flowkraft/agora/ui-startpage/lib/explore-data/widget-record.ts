@@ -6,9 +6,10 @@ import type { DashboardNumbers } from "./number-format";
 import { tableKey } from "./table-ref";
 import type { QueryResult, TableSchema } from "./types";
 import { bestType } from "./smart-defaults";
+import { placeOfNew } from "./tile-places";
 import { factsOf, isAggregated, questionOf, readTable, readWidgetData, visualQueryOf } from "./widget-data";
 import {
-  changesOwnSettings, chosen, columnsNotInData, drawsData, isPickedFromData, ownSettings, settingsForType, settle, withoutColumns, withPersonsChanges,
+  changesOwnSettings, chosen, columnsNotInData, drawsData, isPickedFromData, isTile, ownSettings, settingsForType, settle, withoutColumns, withPersonsChanges,
 } from "./widget-settings";
 
 const TYPE = "type";
@@ -30,11 +31,28 @@ export const WIDGET_SIZES: Record<WidgetType, { w: number; h: number }> = {
   trend: { w: 3, h: 2 },
   progress: { w: 4, h: 2 },
   detail: { w: 4, h: 4 },
-  text: { w: 6, h: 2 },
+  // A heading over what follows it, or a line of explanation.
+  text: { w: 12, h: 1 },
   divider: { w: 12, h: 1 },
   iframe: { w: 6, h: 4 },
   "slicer": { w: 3, h: 4 },
 };
+
+/** Where a new widget of this type stands: below the others, and one with a single number beside the widget made before it, while there is
+ *  room. A heading, a slicer or a web page stands for itself. */
+export function placeFor(type: WidgetType, others: readonly Widget[]): Widget["gridPosition"] {
+  const last = others[others.length - 1];
+  return placeOfNew(WIDGET_SIZES[type], others.map((w) => w.gridPosition), GRID_COLUMNS, isTile(type) && last && drawsData(last.type) ? last.gridPosition : undefined);
+}
+
+/** A widget that became another type. The one made last takes the place a new one of that type has, for as long as nobody gave it a place
+ *  or a size of its own. */
+export function inItsPlace(widgets: readonly Widget[], before: Widget, after: Widget): Widget {
+  if (before.type === after.type || widgets[widgets.length - 1]?.id !== before.id) return after;
+  const others = widgets.slice(0, -1), put = placeFor(before.type, others), { x, y, w, h } = before.gridPosition;
+  const isWherePut = x === put.x && y === put.y && w === put.w && h === put.h;
+  return isWherePut ? { ...after, gridPosition: placeFor(after.type, others) } : after;
+}
 
 /** What a widget had as another type, for the day a person goes back to it. */
 const FORMER = new Map<string, Partial<Record<WidgetType, WidgetDisplayConfig>>>();

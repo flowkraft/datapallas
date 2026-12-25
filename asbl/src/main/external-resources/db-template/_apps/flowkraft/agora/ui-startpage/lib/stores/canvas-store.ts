@@ -6,7 +6,7 @@ import type { AggregateCondition, AggregateWhere } from "@/lib/explore-data/aggr
 import { dialectFor, type TableRef } from "@/lib/explore-data/sql-dialects";
 import type { DataShape } from "@/lib/explore-data/widget-data";
 import { questionOf, visualQueryOf } from "@/lib/explore-data/widget-data";
-import { asked, forgetFormer, pickedType, setByPerson, settled, WIDGET_SIZES, TYPE_FROM_DATA } from "@/lib/explore-data/widget-record";
+import { asked, forgetFormer, inItsPlace, pickedType, placeFor, setByPerson, settled, TYPE_FROM_DATA } from "@/lib/explore-data/widget-record";
 import { drawsData } from "@/lib/explore-data/widget-settings";
 import { rememberDashboard } from "@/lib/explore-data/dashboard-settings";
 import { writeLike } from "@/lib/explore-data/number-format";
@@ -618,8 +618,8 @@ function settledNow(state: CanvasState, widget: Widget, result = resultOf(state,
   return settled(read, result, tableAsked(state, read), state.dashboardSettings);
 }
 
-const withWidget = (state: CanvasState, id: string, change: (widget: Widget) => Widget) =>
-  state.widgets.map((w) => (w.id === id ? change(w) : w));
+const withWidget = ({ widgets }: CanvasState, id: string, change: (widget: Widget) => Widget) =>
+  widgets.map((w) => (w.id === id ? inItsPlace(widgets, w, change(w)) : w));
 
 /** The canvas with these filters, each with the value it has now (`valuesFor`). */
 export function withFilters({ parametersConfig, filterValues, filterVersion }: CanvasState, next: ParametersConfig): Partial<CanvasState> {
@@ -659,20 +659,11 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
 
   addWidget: (type) => {
     const id = `w-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const defaults = WIDGET_SIZES[type];
     const widgets = get().widgets;
-
-    // Find the lowest available y position
-    let maxY = 0;
-    for (const w of widgets) {
-      const bottom = w.gridPosition.y + w.gridPosition.h;
-      if (bottom > maxY) maxY = bottom;
-    }
-
     const widget: Widget = {
       id,
       type,
-      gridPosition: { x: 0, y: maxY, ...defaults },
+      gridPosition: placeFor(type, widgets),
       dataSource: null,
       displayConfig: {},
       columns: null,
@@ -687,17 +678,11 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
   // Data Table — start with raw rows; the user switches via "Visualize as".
   addWidgetFromTable: (tableName, tableSchema) => {
     const id = `w-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const defaults = WIDGET_SIZES.tabulator;
     const widgets = get().widgets;
-    let maxY = 0;
-    for (const w of widgets) {
-      const bottom = w.gridPosition.y + w.gridPosition.h;
-      if (bottom > maxY) maxY = bottom;
-    }
     const widget: Widget = {
       id,
       type: "tabulator",
-      gridPosition: { x: 0, y: maxY, ...defaults },
+      gridPosition: placeFor("tabulator", widgets),
       dataSource: {
         mode: "visual",
         visualQuery: {
@@ -717,7 +702,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
       columns: null,
       shape: null,
     };
-    const settled = settledNow(get(), widget);
+    const settled = inItsPlace([...widgets, widget], widget, settledNow(get(), widget));
     set({ widgets: [...widgets, settled], ...adding(settled) });
     return id;
   },
@@ -726,17 +711,11 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
   // (cubes are usually crosstab-shaped); user can change via "Visualize as".
   addWidgetFromCube: (cubeId) => {
     const id = `w-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const defaults = WIDGET_SIZES.pivot;
     const widgets = get().widgets;
-    let maxY = 0;
-    for (const w of widgets) {
-      const bottom = w.gridPosition.y + w.gridPosition.h;
-      if (bottom > maxY) maxY = bottom;
-    }
     const widget: Widget = {
       id,
       type: "pivot",
-      gridPosition: { x: 0, y: maxY, ...defaults },
+      gridPosition: placeFor("pivot", widgets),
       dataSource: {
         mode: "visual",
         visualQuery: {

@@ -242,16 +242,11 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
         ) : type === "text" ? (
           textContent ? (
             // Its headings in the font of the published page, not in the one of the Agora's own headings.
-            <div className="p-3 h-full overflow-auto prose prose-sm max-w-none [&_:is(h1,h2,h3)]:font-sans! [&_:is(h1,h2,h3)]:tracking-normal!">
+            <div className="px-3 py-1 h-full overflow-auto prose prose-sm max-w-none [&_:is(h1,h2,h3)]:font-sans! [&_:is(h1,h2,h3)]:tracking-normal!">
               <ReactMarkdown remarkPlugins={[remarkGfm]}>{textContent}</ReactMarkdown>
             </div>
           ) : (
-            <div className="flex items-center justify-center h-full p-2">
-              <div className="text-center">
-                <Icon className={`w-8 h-8 mx-auto mb-1.5 ${meta.color} opacity-20`} />
-                <p id={`txtTextEmptyHint-${widgetId}`} className="text-[11px] text-base-content/60">Write its text in the panel on the right</p>
-              </div>
-            </div>
+            <p id={`txtTextEmptyHint-${widgetId}`} className="flex h-full items-center justify-center p-2 text-[11px] text-base-content/60">Write its text in the panel on the right</p>
           )
         ) : type === "iframe" ? (
           frameUrl ? (

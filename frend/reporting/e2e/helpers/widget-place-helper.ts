@@ -4,7 +4,7 @@
 // the right place, and where the place is out of sight the wheel is turned while the button is held. The window stays as it is, and so does
 // the canvas behind the screen: nothing is written past the mouse.
 //
-// A new widget comes below all the others. So a dashboard is built the way it is read, each widget put in its place before the next is
+// A new widget comes below all the others, and one with a single number beside the one before it while there is room. So a dashboard is built the way it is read, each widget put in its place before the next is
 // added; then nothing that stands already has to move again.
 // ═══════════════════════════════════════════════════════════════════════════════
 

@@ -3,7 +3,7 @@
 
 import type { DataSource, Widget, WidgetType } from "@/lib/stores/canvas-store";
 import type { ColumnSchema, QueryResult, TableSchema } from "@/lib/explore-data/types";
-import { asked, pickedType, setByPerson, settled, TYPE_FROM_DATA } from "@/lib/explore-data/widget-record";
+import { asked, inItsPlace, pickedType, placeFor, setByPerson, settled, TYPE_FROM_DATA } from "@/lib/explore-data/widget-record";
 
 const column = (columnName: string, typeName: string): ColumnSchema => ({ columnName, typeName, isNullable: true });
 const SALES: TableSchema = {
@@ -86,5 +86,44 @@ describe("WIDGET — nothing of the one before is left", () => {
     const chart = with_(widget("tabulator", null), ask("sales", ["region"], "amount"), BY_REGION);
     const saved = JSON.parse(JSON.stringify(chart)) as Widget;
     expect(settled(saved, BY_REGION, SALES)).toEqual(chart);
+  });
+});
+
+describe("WR-7 — where a new widget stands", () => {
+  type Tile = [type: WidgetType, x: number, y: number, w: number, h: number];
+  const standing = (...tiles: Tile[]) => tiles.map(([type, x, y, w, h]) => ({ ...widget(type, null), gridPosition: { x, y, w, h } }));
+  const at = (type: WidgetType, ...others: Tile[]) => { const { x, y } = placeFor(type, standing(...others)); return `${x},${y}`; };
+
+  it("one number stands beside the widget before it, and the next row begins when this one is full", () => {
+    expect(at("value")).toBe("0,0");
+    expect(at("value", ["value", 0, 0, 3, 2])).toBe("3,0");
+    expect(at("trend", ["gauge", 0, 0, 3, 3], ["value", 3, 0, 3, 2])).toBe("6,0");
+    expect(at("value", ["value", 0, 0, 3, 2], ["value", 3, 0, 3, 2], ["value", 6, 0, 3, 2], ["value", 9, 0, 3, 2])).toBe("0,2");
+    expect(at("progress", ["value", 0, 0, 3, 2], ["value", 3, 0, 3, 2], ["value", 6, 0, 3, 2])).withContext("four columns, three are free").toBe("0,2");
+    expect(at("value", ["chart", 0, 0, 6, 4])).toBe("6,0");
+  });
+  it("it moves no other widget, slides into no hole, and leaves a heading and a slicer alone", () => {
+    expect(at("gauge", ["chart", 0, 2, 12, 4], ["value", 0, 0, 3, 2])).withContext("the chart is in the way").toBe("0,6");
+    expect(at("value", ["value", 0, 0, 3, 2], ["chart", 0, 2, 6, 4])).withContext("nothing holds it up there").toBe("0,6");
+    expect(at("value", ["text", 0, 0, 6, 2])).toBe("0,2");
+    expect(at("value", ["text", 0, 0, 12, 1], ["value", 0, 1, 3, 2])).toBe("3,1");
+    expect(at("value", ["slicer", 0, 0, 3, 4])).toBe("0,4");
+  });
+  it("anything larger gets a row of its own", () => {
+    expect([at("chart", ["value", 0, 0, 3, 2]), at("tabulator", ["chart", 0, 0, 6, 4]), at("text", ["value", 0, 0, 3, 2])]).toEqual(["0,2", "0,4", "0,2"]);
+  });
+
+  const [first, made] = standing(["value", 0, 0, 3, 2], ["tabulator", 0, 2, 12, 4]);
+  const as = (w: Widget, type: WidgetType) => inItsPlace([first, w], w, pickedType(w, type, null, null)).gridPosition;
+  it("a new table that becomes a number goes there, and back below when it becomes a chart", () => {
+    const number = { ...pickedType(made, "value", null, null), gridPosition: as(made, "value") };
+    expect(number.gridPosition).toEqual({ x: 3, y: 0, w: 3, h: 2 });
+    expect(as(number, "chart")).toEqual({ x: 0, y: 2, w: 6, h: 4 });
+  });
+  it("one that a person moved or sized, or that others came after, stays where it is", () => {
+    expect(as({ ...made, gridPosition: { x: 0, y: 2, w: 12, h: 6 } }, "value")).toEqual({ x: 0, y: 2, w: 12, h: 6 });
+    const moved = { ...pickedType(made, "chart", null, null), gridPosition: { x: 6, y: 2, w: 6, h: 4 } };
+    expect(as(moved, "value")).toEqual({ x: 6, y: 2, w: 3, h: 2 });
+    expect(inItsPlace([made, first], made, pickedType(made, "value", null, null)).gridPosition).toEqual({ x: 0, y: 2, w: 3, h: 2 });
   });
 });
