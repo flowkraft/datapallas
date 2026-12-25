@@ -8,11 +8,12 @@ import { HAVING_OPS, isPercentOfRows } from "@/lib/explore-data/aggregations";
 import {
   aggregationsFor, fieldsOf, isOverTime, isMeasure, kindOf, nextMeasure, readingOf, readingsOf, rowsToTake, withAggregation, withReading, type Measure, type Reading,
 } from "@/lib/explore-data/question-steps";
+import { aggregateColumnName } from "@/lib/explore-data/sql-builder";
 import { useColumnValues } from "@/lib/explore-data/use-column-values";
 import { ConditionRow } from "./ConditionRow";
-import { ColumnBox } from "./ColumnPicker";
+import { ColumnBox, nameOf } from "./ColumnPicker";
 import { LinkingContext } from "./linking";
-import { LINK, List, Row, Step, TypedValue } from "./step-parts";
+import { LINK, List, NotDrawn, Row, Step, TypedValue } from "./step-parts";
 
 const ALL_ROWS = { id: "rows", options: [{ value: "*", label: "all rows" }] };
 
@@ -25,11 +26,18 @@ interface SummarizeStepProps {
   query: VisualQuery;
   /** This database has a median. */
   hasMedian: boolean;
+  /** The numbers that the widget does not draw. */
+  notDrawn: readonly Measure[];
   onChange: (summarize: Measure[]) => void;
 }
 
-export function SummarizeStep({ connectionId, table, source, columns, query, hasMedian, onChange }: SummarizeStepProps) {
+export function SummarizeStep({ connectionId, table, source, columns, query, hasMedian, notDrawn, onChange }: SummarizeStepProps) {
   const { summarize } = query;
+  /** Its column, as it was clicked. What reads no column, or one that is read twice, goes by its name in the answer. */
+  const said = (measure: Measure) => {
+    const column = summarize.filter((m) => m.field === measure.field).length === 1 ? columns.find((c) => c.columnName === measure.field) : undefined;
+    return column ? nameOf(column) : aggregateColumnName(query, measure);
+  };
   const isGrouped = query.groupBy.length > 0;
   return (
     <Step label="Summarize" add="Count, sum, average or %" addId="btnAddAggregation" onAdd={() => onChange([...summarize, nextMeasure(summarize, columns, table)])}>
@@ -40,11 +48,12 @@ export function SummarizeStep({ connectionId, table, source, columns, query, has
           onChange={(next) => onChange(summarize.map((m, at) => (at === i ? next : m)))} onRemove={() => onChange(summarize.filter((_, at) => at !== i))}
         />
       ))}
+      <NotDrawn id="numbersNotDrawn" names={notDrawn.map(said)} />
     </Step>
   );
 }
 
-function MeasureRow({ i, measure, isGrouped, isOverTime: overTime, connectionId, table, source, columns, hasMedian, onChange, onRemove }: Omit<SummarizeStepProps, "query" | "onChange"> & {
+function MeasureRow({ i, measure, isGrouped, isOverTime: overTime, connectionId, table, source, columns, hasMedian, onChange, onRemove }: Omit<SummarizeStepProps, "query" | "notDrawn" | "onChange"> & {
   i: number; measure: Measure; isGrouped: boolean; isOverTime: boolean; onChange: (measure: Measure) => void; onRemove: () => void;
 }) {
   const { having } = measure, own = table.columns;

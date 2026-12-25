@@ -108,7 +108,8 @@ function numberWriter(ask: PivotTableAsk, pivot: PivotData, word: string, field:
     return (value) => (value === null || value === undefined ? '' : own.format(value));
   }
   const each = (keys: string[][]) => (keys.length > 0 ? keys : [[]]);
-  const cells = each(pivot.getRowKeys()).flatMap((row) => each(pivot.getColKeys()).map((col) => pivot.getAggregator(row, col).value()));
+  // In any order: only the first value says in which one they stand.
+  const cells = each(pivot.rowKeys).flatMap((row) => each(pivot.colKeys).map((col) => pivot.getAggregator(row, col).value()));
   const said = ask.columnFormats?.[field];
   let how = inCurrency(cellFormatOf(field, cells, said, ask.columnTitles?.[field]), ask.currency);
   // Cells that happen to hold a 0 and a 1 are amounts here and no yes and no, and the average of years is no year.

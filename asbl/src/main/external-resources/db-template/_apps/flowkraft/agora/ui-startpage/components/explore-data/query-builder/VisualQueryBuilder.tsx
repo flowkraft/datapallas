@@ -22,7 +22,7 @@ import { useLasting } from "@/lib/explore-data/use-lasting";
 import { useSlicerPlan } from "@/lib/explore-data/use-slicer-plan";
 import type { FarPick } from "@/lib/explore-data/slicer-filters";
 import { howToRead } from "@/lib/explore-data/widget-request";
-import { groupsNotDrawn, isPickedFromData } from "@/lib/explore-data/widget-settings";
+import { groupsNotDrawn, isPickedFromData, numbersNotDrawn } from "@/lib/explore-data/widget-settings";
 import { MoreOptions } from "../config-panels/parts";
 import { ComputeStep } from "./ComputeStep";
 import { CubeQuestion } from "./CubeQuestion";
@@ -121,7 +121,7 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
       )}
       {query?.kind === "cube" && query.cubeId && <CubeQuestion key={query.cubeId} widgetId={widgetId} query={query} connectionId={connectionId} bindings={bindings} />}
       {query && table && (
-        <Steps key={source?.kind === "table" ? source.key : ""} type={type} isFromData={isPickedFromData(widget.displayConfig, "type")} isRowByRow={drawsRows(type, widget.displayConfig)} notDrawn={groupsNotDrawn(type, widget.displayConfig, query)} {...{ connectionId, table, query, far, bindings, ask, group, asked }}
+        <Steps key={source?.kind === "table" ? source.key : ""} type={type} isFromData={isPickedFromData(widget.displayConfig, "type")} isRowByRow={drawsRows(type, widget.displayConfig)} notDrawn={{ groups: groupsNotDrawn(type, widget.displayConfig, query), numbers: numbersNotDrawn(type, widget.displayConfig, query, widget.columns) }} {...{ connectionId, table, query, far, bindings, ask, group, asked }}
           hasMedian={hasMedian(dialectFor(connectionType))} />
       )}
     </div>
@@ -133,7 +133,7 @@ const asTable = (columns: ColumnSchema[]): TableSchema => ({ tableName: "", tabl
 
 function Steps({ notDrawn, type, isFromData, connectionId, table, query, far, isRowByRow, hasMedian: canMedian, bindings, ask, group, asked }: {
   group: (column: ColumnSchema, table: TableSchema) => void; asked?: string;
-  notDrawn: readonly string[];
+  notDrawn: { groups: readonly string[]; numbers: VisualQuery["summarize"] };
   /** What is picked on other tables and can narrow it. */
   far: readonly FarPick[];
   ask: (change: Change) => void; type: WidgetType; isFromData: boolean; connectionId: string | null; table: TableSchema; query: VisualQuery; isRowByRow: boolean; hasMedian: boolean; bindings: DashboardBindings;
@@ -156,9 +156,9 @@ function Steps({ notDrawn, type, isFromData, connectionId, table, query, far, is
           </FilterStep>
         );
       case "summarize":
-        return <SummarizeStep key={step} {...{ connectionId, table, columns, query }} source={from} hasMedian={canMedian} onChange={(summarize) => ask({ summarize })} />;
+        return <SummarizeStep key={step} {...{ connectionId, table, columns, query }} source={from} hasMedian={canMedian} notDrawn={notDrawn.numbers} onChange={(summarize) => ask({ summarize })} />;
       case "group":
-        return <GroupByStep key={step} {...{ connectionId, type, table, columns, query, asked, notDrawn }} onChange={ask} onAdd={(column) => group(column, table)} />;
+        return <GroupByStep key={step} {...{ connectionId, type, table, columns, query, asked }} notDrawn={notDrawn.groups} onChange={ask} onAdd={(column) => group(column, table)} />;
       case "sort":
         return <SortStep key={step} {...{ query, table }} columns={all} onChange={(sort) => ask({ sort })} />;
       case "limit":

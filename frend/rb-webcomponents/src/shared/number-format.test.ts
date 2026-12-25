@@ -91,6 +91,21 @@ describe('what is no number', () => {
   test('what stands around it is written as typed', () => reads(72, { prefix: '~', suffix: ' kg' }, '~72 kg'));
 });
 
+test('a thousand numbers are written with the writers made for the first one: making one takes longer than writing hundreds', () => {
+  const { NumberFormat } = Intl, { toLocaleString } = Number.prototype;
+  let made = 0;
+  Intl.NumberFormat = new Proxy(NumberFormat, { construct: (real, how) => { made += 1; return new real(...how); } });
+  Number.prototype.toLocaleString = function (...how) { made += 1; return toLocaleString.apply(this, how as []); };
+  try {
+    for (let n = 0; n < 1000; n++) {
+      writeNumber(n * 1.5, { format: 'currency', currency: 'CHF' });
+      writeNumber(n * 1.5, { format: 'percent', decimals: 4 });
+      writeNumber(n * 1.5, { decimals: 4 });
+    }
+  } finally { Intl.NumberFormat = NumberFormat; Number.prototype.toLocaleString = toLocaleString; }
+  assert.equal(made, 4, 'francs, how many decimals they have, percentages, and plain numbers');
+});
+
 describe('the ticks of an axis', () => {
   test('have the decimals they need and no more', () => {
     assert.equal(writeTick(20000, { format: 'currency', currency: 'EUR' }), '€20,000');
@@ -177,6 +192,8 @@ describe('the page is written like a language', () => {
     reads(1234.5, {}, '1.234,5');
     reads(1234.5, { format: 'currency', currency: 'EUR' }, '1.234,50 €');
     assert.equal(writeTick(0.5, { format: 'percent' }), '50\u00a0%');
+    writeLike('en-US');
+    reads(1234.5, { format: 'currency', currency: 'EUR' }, '€1,234.50');
   }));
 
   test('and as the reader does when nobody knows the language', () => {

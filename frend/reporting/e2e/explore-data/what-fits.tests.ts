@@ -8,7 +8,7 @@ import { factsOf, type WidgetFacts } from "@/lib/explore-data/widget-data";
 import {
   bestChart, bestType, CHART_KINDS, DATA_TYPES, drawsRows, misfitOf, namesOfBoxes, needsQuestion, numbersFor, whatChartLacks, whatItLacks,
 } from "@/lib/explore-data/smart-defaults";
-import { groupsNotDrawn, hasSettings, pickedAgain, problemOf, settingsForType, settle } from "@/lib/explore-data/widget-settings";
+import { groupsNotDrawn, hasSettings, numbersNotDrawn, pickedAgain, problemOf, settingsForType, settle } from "@/lib/explore-data/widget-settings";
 import { answer, asked, bySql, fitting, fittingCharts, opened, rowsFor } from "./helpers/data-of";
 import * as northwind from "./fixtures/northwind.fixture";
 import type { VisualizeAs } from "./fixtures/northwind.fixture";
@@ -368,6 +368,33 @@ describe("WHAT FITS — no drawing shows only a part of its numbers without a wo
       expect(said(type, config)).withContext(JSON.stringify([type, config])).toEqual([]);
     }
     expect(said("chart", at("region", "kind"), { groupBy: ["region", "category"] })).toEqual([]);
+  });
+  it("the numbers that are not drawn are named there too, and one that has another use is not", () => {
+    const query: VisualQuery = { table: "sales", filters: [], summarize: sums("amount", "cost", "quantity"), groupBy: ["region"], sort: [] };
+    const answered = ["region", "amount_sum", "cost_sum", "quantity_sum"].map((name) => column(name, "DOUBLE"));
+    const said = (type: WidgetType, config: WidgetDisplayConfig, more: Partial<VisualQuery> = {}, columns: ColumnSchema[] | null = answered) =>
+      numbersNotDrawn(type, config, { ...query, ...more }, columns).map((measure) => measure.field);
+    const at = (type: string, fields: string[], more: object = {}, data: object = {}) =>
+      ({ dslConfig: { type, ...more, data: { labelField: "region", datasets: fields.map((field) => ({ field })), ...data } } }) as unknown as WidgetDisplayConfig;
+    // A widget with one number, and a chart with room for one: a pie, and bars that a second name colors.
+    for (const [type, config] of [["value", { field: "amount_sum" }], ["trend", { field: "amount_sum", dateField: "region" }], ["map", { mapType: "region", regionField: "region", field: "amount_sum" }],
+      ["sankey", { field: "amount_sum" }], ["gauge", { field: "amount_sum" }], ["progress", { field: "amount_sum" }], ["chart", at("pie", ["amount_sum", "cost_sum"])],
+      ["chart", at("bar", ["amount_sum", "cost_sum"], {}, { seriesField: "category" })], ["chart", at("bar", ["amount_sum"])]] as [WidgetType, WidgetDisplayConfig][]) {
+      expect(said(type, config)).withContext(JSON.stringify([type, config])).toEqual(["cost", "quantity"]);
+    }
+    // A goal, an end of a scale, the size of a point, the order of the rows, and which groups stay.
+    expect(said("chart", at("bar", ["amount_sum"], { goalField: "cost_sum" }))).toEqual(["quantity"]);
+    expect(said("gauge", { field: "amount_sum", maxField: "cost_sum" })).toEqual(["quantity"]);
+    expect(said("progress", { field: "amount_sum", goalField: "cost_sum" })).toEqual(["quantity"]);
+    expect(said("chart", at("bubble", ["amount_sum"], { bubbleSizeField: "cost_sum" }, { labelField: "quantity_sum" }))).toEqual([]);
+    expect(said("value", { field: "amount_sum" }, { sort: [{ column: "cost_sum", direction: "DESC" }] })).toEqual(["quantity"]);
+    expect(said("value", { field: "amount_sum" }, { summarize: [...sums("amount"), { ...sums("cost")[0], having: { operator: ">", value: "5" } }] })).toEqual([]);
+    // While the answer is on its way nothing is said, and nothing of what shows every number, or has none to draw.
+    expect(said("value", { field: "amount_sum" }, {}, answered.slice(0, 2))).toEqual([]);
+    for (const [type, config] of [["tabulator", {}], ["pivot", {}], ["html", {}], ["map", { mapType: "pin", field: "amount_sum" }], ["value", {}], ["value", { field: "gone" }],
+      ["chart", { dslConfig: { type: "bar", data: { datasets: [{ data: [1, 2] }] } } }], ["chart", at("line", ["amount_sum", "cost_sum", "quantity_sum"])]] as [WidgetType, WidgetDisplayConfig][]) {
+      expect(said(type, config)).withContext(JSON.stringify([type, config])).toEqual([]);
+    }
   });
   it("two numbers have no color for a second name: each bar would stand there several times", () => {
     const rows = [["N", "a"], ["N", "b"], ["S", "a"], ["S", "b"], ["W", "a"], ["W", "b"]].map(([region, category], i) => ({ region, category, amount_sum: i, cost_sum: i }));

@@ -152,6 +152,37 @@ describe("WIDGET SETTINGS — a person's choice stays, the rest follows the data
     expect(lines(settle("chart", chosen, byMonth))).toEqual(["quantity_sum"]);
     expect(isPickedFromData(chosen, "chartX")).withContext("the X axis was not touched").toBeTrue();
   });
+  it("a number that is added joins the ones the person chose, where there is room for it", () => {
+    const by = (groupBy: string[], fields: string[], times: number[] = [1, 1, 1]) => facts(ask({ groupBy, summarize: fields.map((field) => sum(field)) }),
+      answer(...["North", "South"].flatMap((region) => (groupBy.includes("category") ? ["A", "B"] : ["A"]).map((category, i) => ({
+        region, ...(groupBy.includes("category") ? { category } : {}), ...Object.fromEntries(fields.map((field, at) => [`${field}_sum`, (10 + i) * times[at]])),
+      })))));
+    const set = (type: string, fields: string[], data: object = {}): WidgetDisplayConfig => ({ dslConfig: { type, data: { labelField: "region", ...data, datasets: fields.map((field) => ({ field, borderColor: "#f00" })) } } });
+    const one = by(["region"], ["amount"]), two = by(["region"], ["amount", "discount"]), three = by(["region"], ["amount", "discount", "quantity"]);
+    const start = settle("chart", set("bar", ["amount_sum"]), one, one.columns), after = settle("chart", start, two, one.columns);
+    expect(chart(after).data!.datasets).toEqual([{ field: "amount_sum", borderColor: "#f00" }, { field: "discount_sum" }]);
+    expect(isPickedFromData(after, "chartY")).withContext("they are the person's still").toBeFalse();
+    expect(settle("chart", after, two, two.columns)).withContext("asked again").toBe(after);
+    expect(lines(settle("chart", after, one, two.columns))).withContext("and out again").toEqual(["amount_sum"]);
+
+    // One they took out of the chart stays out, whenever the question is asked again and whatever joins next.
+    const without = settle("chart", set("bar", ["amount_sum"]), two, two.columns);
+    expect(lines(without)).toEqual(["amount_sum"]);
+    expect(lines(settle("chart", without, three, two.columns))).toEqual(["amount_sum", "quantity_sum"]);
+    expect(lines(settle("chart", set("bar", ["amount_sum"]), two))).withContext("a canvas that is opened").toEqual(["amount_sum"]);
+
+    // No room: the colors stand for another name, and a pie has one number.
+    const colored = by(["region", "category"], ["amount"]), coloredTwo = by(["region", "category"], ["amount", "discount"]);
+    for (const [type, data, before, now] of [["bar", { seriesField: "category" }, colored, coloredTwo], ["pie", {}, one, two]] as [string, object, WidgetFacts, WidgetFacts][]) {
+      expect(lines(settle("chart", settle("chart", set(type, ["amount_sum"], data), before, before.columns), now, before.columns))).withContext(type).toEqual(["amount_sum"]);
+    }
+
+    // A number of quite another size has an axis of its own, as in a new chart, and the kind the data picks goes along.
+    const far = by(["region"], ["amount", "discount"], [1000, 1]), picked = settle("chart", { ...set("bar", ["amount_sum"]), _auto_chartType: true }, by(["region"], ["amount"], [1000]), one.columns);
+    const joined = settle("chart", picked, far, one.columns), anew = settle("chart", {}, far);
+    expect([chart(joined).type, (chart(joined).data!.datasets as { yAxisID?: string }[]).map((d) => d.yAxisID)]).toEqual([chart(anew).type, (chart(anew).data!.datasets as { yAxisID?: string }[]).map((d) => d.yAxisID)]);
+    expect(chart(joined).type).toBe("combo");
+  });
   it("a name given to a line does not freeze the lines, and it is kept", () => {
     const start = settle("chart", {}, byRegion);
     const dsl = chart(start);

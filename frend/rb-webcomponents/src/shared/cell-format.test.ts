@@ -126,6 +126,15 @@ describe('a cell', () => {
   });
 });
 
+/** The writers of dates are kept, in the time zone they were made in: a page read somewhere else is another page. */
+async function inNewYork(check: (page: typeof import('./cell-format.ts')) => void) {
+  const was = process.env.TZ;
+  process.env.TZ = 'America/New_York';
+  try {
+    check(await import(`./cell-format.ts?page=${Math.random()}`));
+  } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
+}
+
 describe('a date', () => {
   test('is as fine as asked, and its day without asking', () => {
     assert.equal(writeDate('2026-05-15T00:00:00'), 'May 15, 2026');
@@ -135,30 +144,33 @@ describe('a date', () => {
     assert.equal(writeDate('soon'), 'soon');
   });
 
-  test('a day without a time is that day in every time zone', () => {
-    const was = process.env.TZ;
-    process.env.TZ = 'America/New_York';
-    try {
-      assert.equal(writeDate('2026-05-15'), 'May 15, 2026');
-      assert.equal(writeDate('2026-05-15T00:00:00.000+00:00'), 'May 15, 2026');
-      assert.equal(writeDate('2026-05', 'month'), 'May 2026');
-      assert.equal(writeDate('2026', 'year'), '2026');
-    } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
-  });
+  test('a day without a time is that day in every time zone', () => inNewYork(({ writeDate }) => {
+    assert.equal(writeDate('2026-05-15'), 'May 15, 2026');
+    assert.equal(writeDate('2026-05-15T00:00:00.000+00:00'), 'May 15, 2026');
+    assert.equal(writeDate('2026-05', 'month'), 'May 2026');
+    assert.equal(writeDate('2026', 'year'), '2026');
+  }));
 
-  test('kept as a number since 1970, in milliseconds or in seconds, is one where its column says so', () => {
-    const was = process.env.TZ;
-    process.env.TZ = 'America/New_York';
+  test('kept as a number since 1970, in milliseconds or in seconds, is one where its column says so', () => inNewYork(({ formatOfCells, writeDate }) => {
+    assert.deepEqual(formatOfCells('OrderDate', [1718150400000, null, 1670198400000]), { format: 'date' });
+    assert.deepEqual(formatOfCells('created_at', [1718150400]), { format: 'date' });
+    assert.equal(writeDate(1718150400000), 'Jun 12, 2024');
+    assert.equal(writeDate(1718150400), 'Jun 12, 2024');
+    assert.equal(writeDate(1718204400000, 'minute'), 'Jun 12, 2024, 11:00');
+    assert.equal(formatOfCells('views', [1718150400000]).format, 'number', 'a number that no name calls a date');
+    assert.equal(formatOfCells('order_date', [20240612]).format, 'number', 'nor a day written as one number');
+  }));
+
+  test('a thousand of them are written with one writer', () => inNewYork(({ writeDate }) => {
+    const { DateTimeFormat } = Intl, { toLocaleDateString } = Date.prototype;
+    let made = 0;
+    Intl.DateTimeFormat = new Proxy(DateTimeFormat, { construct: (real, how) => { made += 1; return new real(...how); } });
+    Date.prototype.toLocaleDateString = function (...how) { made += 1; return toLocaleDateString.apply(this, how as []); };
     try {
-      assert.deepEqual(formatOfCells('OrderDate', [1718150400000, null, 1670198400000]), { format: 'date' });
-      assert.deepEqual(formatOfCells('created_at', [1718150400]), { format: 'date' });
-      assert.equal(writeDate(1718150400000), 'Jun 12, 2024');
-      assert.equal(writeDate(1718150400), 'Jun 12, 2024');
-      assert.equal(writeDate(1718204400000, 'minute'), 'Jun 12, 2024, 11:00');
-      assert.equal(formatOfCells('views', [1718150400000]).format, 'number', 'a number that no name calls a date');
-      assert.equal(formatOfCells('order_date', [20240612]).format, 'number', 'nor a day written as one number');
-    } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
-  });
+      for (let day = 0; day < 1000; day++) writeDate(new Date(2026, 0, day));
+    } finally { Intl.DateTimeFormat = DateTimeFormat; Date.prototype.toLocaleDateString = toLocaleDateString; }
+    assert.equal(made, 1);
+  }));
 
   test('its parts have names', () => {
     assert.deepEqual([0, 1, 7].map((n) => writeDate(n, 'day-of-week')), ['Sunday', 'Monday', 'Sunday']);

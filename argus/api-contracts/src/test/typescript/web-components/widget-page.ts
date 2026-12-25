@@ -99,6 +99,19 @@ export class WidgetPage {
     return element;
   }
 
+  /** How many times a widget fills a part of itself while a page does something to it. */
+  async timesFilled(widget: object, part: string, act: () => void): Promise<number> {
+    let times = 0;
+    const shown = [...this.window.document.querySelectorAll('*')].find((element) => element === widget)?.shadowRoot?.querySelector(part);
+    if (!shown) throw new Error(`The widget shows no ${part}`);
+    const watch = new this.window.MutationObserver((changes) => { times += changes.filter((change) => change.addedNodes.length > 0).length; });
+    watch.observe(shown, { childList: true });
+    act();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    watch.disconnect();
+    return times;
+  }
+
   /** Calls one of a widget's public methods, as a host page's script does. */
   async call(widget: object, method: string, ...args: unknown[]): Promise<unknown> {
     const called: unknown = Reflect.get(widget, method);

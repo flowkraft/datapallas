@@ -32,6 +32,15 @@ test('a sum over nothing is nothing, and not 0', () => {
   assert.deepEqual([pivot.getAggregator(['Oslo'], []).value(), pivot.getAggregator(['Rome'], []).value()], [null, 0]);
 });
 
+test('put in order by value, each total is worked out once, however many it is compared with', () => {
+  let asked = 0;
+  const counted = () => () => ({ n: 0, push(row: Record<string, number>) { this.n += row.n; }, value() { asked += 1; return this.n; }, format: String });
+  const data = Array.from({ length: 1000 }, (_, i) => ({ channel: `c${i % 4}`, order: i, n: (i * 7919) % 1000 }));
+  const keys = new PivotData({ data, rows: ['channel', 'order'], values: ['n'], aggregation: 'counted', aggregators: { counted }, rowOrder: 'value_z_to_a' }).getRowKeys();
+  assert.equal(asked, 2 * 1000, 'the order and its channel, for each of the rows');
+  assert.deepEqual([keys[0], keys[999]].map(([channel, order]) => [channel, data[Number(order)].n]), [['c1', 999], ['c0', 0]]);
+});
+
 describe('the order of the names', () => {
   const rowsOf = (data: Record<string, unknown>[], rows: string[], rowOrder?: 'as_in_data' | 'key_z_to_a') =>
     new PivotData({ data, rows, aggregation: 'count', rowOrder }).getRowKeys().map((key) => key.join(' '));

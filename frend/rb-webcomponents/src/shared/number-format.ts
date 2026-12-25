@@ -47,6 +47,19 @@ export function writeLike(tag: string | undefined): void {
 
 export const writtenLike = (): string | undefined => language;
 
+/** Making one of the browser's own writers takes far longer than writing with it, and a table writes thousands of cells: each is made
+ *  once, for its settings and the language of the page. */
+export function keptWriter<How, Writer>(make: (language: string | undefined, how: How) => Writer): (how: How) => Writer {
+  const kept = new Map<string, Writer>();
+  return (how) => {
+    const key = JSON.stringify([language, how]);
+    const writer = kept.get(key) ?? make(language, how);
+    kept.set(key, writer);
+    return writer;
+  };
+}
+const numberWriter = keptWriter((like, how: Intl.NumberFormatOptions) => new Intl.NumberFormat(like, how));
+
 const WRAPPED_NUMBER = /^(-?)\s*(?:[A-Z]{3}\s|[^\w\s.+-])?\s*([-+]?(?:\d[\d,]*)?\.?\d+(?:[eE][+-]?\d+)?)\s*(?:[A-Z]{3}|[^\w\s.+-])?$/;
 
 /** The number in a cell, whatever box the driver put it in (`"1234.50"`, `"$1,234.50"`), or null when it is something else. */
@@ -97,26 +110,26 @@ function written(value: number, how: NumberFormat, isTick: boolean): string {
   const n = !isTiny && Number(shown.toFixed(most)) === 0 ? 0 : value;
   const options: Intl.NumberFormatOptions = { ...digits, ...(isShort ? { notation: 'compact' } : {}) };
 
-  if (isShare) return (how.format === 'percent100' ? n / 100 : n).toLocaleString(language, { ...options, style: 'percent' });
-  if (!isMoney || !how.currency) return n.toLocaleString(language, options);
+  if (isShare) return numberWriter({ ...options, style: 'percent' }).format(how.format === 'percent100' ? n / 100 : n);
+  if (!isMoney || !how.currency) return numberWriter(options).format(n);
   try {
-    return n.toLocaleString(language, { ...options, style: 'currency', currency: how.currency });
+    return numberWriter({ ...options, style: 'currency', currency: how.currency }).format(n);
   } catch {
-    return `${how.currency} ${n.toLocaleString(language, options)}`; // not a code anybody knows
+    return `${how.currency} ${numberWriter(options).format(n)}`; // not a code anybody knows
   }
 }
 
 const isWhole = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0;
 
 /** Two for most, none for the yen. */
-function centsOf(currency: string | undefined): number {
+const centsOf = keptWriter((_, currency: string | undefined): number => {
   if (!currency) return 2;
   try {
     return new Intl.NumberFormat(undefined, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
   } catch {
     return 2;
   }
-}
+});
 
 /** The decimals a number has, six at most: a computer's 0.30000000000000004 has one. */
 function decimalsIn(n: number): number {

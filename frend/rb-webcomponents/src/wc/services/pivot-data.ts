@@ -554,14 +554,15 @@ export class PivotData {
     const groups = byValue ? attrs.map((_, i) => (i === attrs.length - 1 ? this : side === 'rows'
       ? this.within(i + 1)
       : new PivotData({ ...this.props, rows: [], cols: attrs.slice(0, i + 1) }))) : [];
-    const worth = (level: number, key: string[]) => {
+    // Worked out once for each key: sorting compares each with many others.
+    const worths = new Map(byValue ? keys.map((key) => [key, attrs.map((_, level) => {
       const group = key.slice(0, level + 1);
       return groups[level].getAggregator(side === 'rows' ? group : [], side === 'rows' ? [] : group).value();
-    };
+    })]) : []);
     return (a, b) => {
       for (let i = 0; i < attrs.length; i++) {
         if (a[i] === b[i]) continue;
-        const values = byValue ? lastOfAll(worth(i, a), worth(i, b), naturalSort, direction) : 0;
+        const values = byValue ? lastOfAll(worths.get(a)![i], worths.get(b)![i], naturalSort, direction) : 0;
         const compared = values || lastOfAll(a[i], b[i], sorters[i], byValue ? 1 : direction);
         if (compared !== 0) return compared;
       }

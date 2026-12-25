@@ -12,7 +12,7 @@
   import { followDashboard, type DashboardValues } from '../shared/dashboard-values';
   import { writeNumber } from '../shared/number-format';
   import { PivotData, aggregators as defaultAggregators, aggregationLabel, getSort, sortAs } from './services/pivot-data';
-  import { pivotTableHTML, pivotTableOf, pivotTableTSV } from './services/pivot-table';
+  import { pivotTableHTML, pivotTableOf, pivotTableTSV, type PivotTable } from './services/pivot-table';
   import { getChartConfigForRenderer, renderers, pivotTypes } from './services/pivot-renderers';
   import type {
     PivotTableProps,
@@ -253,10 +253,11 @@
   // order they are written (it cannot see an assignment made inside a function). Written after the
   // pivot, a new set of rows was only taken up one update later, and the pivot stayed on the old ones.
   $: if (data) {
-    materializeInput(data);
+    materializeInput(data, derivedAttributes);
   }
 
-  $: table = pivotTableOf({
+  /** What the pivot is made of. */
+  $: ask = {
     data: materializedInput,
     aggregators: mergedAggregators,
     aggregation,
@@ -273,7 +274,13 @@
     currency,
     dashboard,
     isWorkedOut: usedEngine !== 'browser' && !!reportId && serverMetadata !== null,
-  });
+  };
+  /** The pivot itself, made when it is drawn or asked for: a host sets its properties one by one, and each would make it anew. */
+  let made: { of: unknown; table: PivotTable } | undefined;
+  function tableNow(): PivotTable {
+    if (made?.of !== ask) made = { of: ask, table: pivotTableOf(ask) };
+    return made.table;
+  }
 
   // ============================================================================
   // Server-side Processing (Auto-Detect or Explicit Engine)
@@ -444,12 +451,20 @@
       }
       loading = false;
     }
-
-    materializeInput(data);
   });
 
+  /** Only when something of the drawing changed, or the box it stands in (`fieldList`, `horizUnused`), and once for all that is set together. */
+  $: wanted = { ask, type, rowTotals, colTotals, subtotals, fieldList, horizUnused };
+  let drawn: unknown;
+  let willDraw = false;
   afterUpdate(() => {
-    renderOutput();
+    if (willDraw || wanted === drawn) return;
+    willDraw = true;
+    queueMicrotask(() => {
+      willDraw = false;
+      drawn = wanted;
+      renderOutput();
+    });
   });
 
   onDestroy(() => {
@@ -486,7 +501,7 @@
   // Data Materialization
   // ============================================================================
   
-  function materializeInput(nextData: any) {
+  function materializeInput(nextData: any, derivedAttributes: Record<string, (record: Record<string, any>) => any>) {
     const newAttrValues: Record<string, Record<string, number>> = {};
     const newMaterializedInput: Record<string, any>[] = [];
     let recordsProcessed = 0;
@@ -530,7 +545,7 @@
     try {
       if (isTableRenderer) {
         destroyChart();
-        outputContainer.innerHTML = pivotTableHTML(table, {
+        outputContainer.innerHTML = pivotTableHTML(tableNow(), {
           heatmapMode: rendererInfo.heatmapMode,
           showRowTotals: rowTotals,
           showColTotals: colTotals,
@@ -566,7 +581,8 @@
       if (!chartCanvas) return;
     }
 
-    const config = getChartConfigForRenderer(type, table.values[0].pivot, table.values[0].title);
+    const [value] = tableNow().values;
+    const config = getChartConfigForRenderer(type, value.pivot, value.title);
     
     try {
       const mod = await import('chart.js/auto');
@@ -858,12 +874,12 @@
   // ============================================================================
   
   export function exportTSV(): string {
-    return pivotTableTSV(table);
+    return pivotTableTSV(tableNow());
   }
 
   /** The rows, columns and cells of its first value. */
   export function getPivotData(): PivotData {
-    return table.values[0].pivot;
+    return tableNow().values[0].pivot;
   }
 
   export function getState(): PivotTableState {
@@ -891,8 +907,6 @@
       const dataResult: any = await client().data(reportId, mergedParams);
       // Backend returns { data: [...] }, extract the array
       data = Array.isArray(dataResult) ? dataResult : (dataResult?.data || []);
-
-      materializeInput(data);
       dispatch('dataFetched', {
         data,
         executionTimeMs: dataResult?.executionTimeMs || 0,

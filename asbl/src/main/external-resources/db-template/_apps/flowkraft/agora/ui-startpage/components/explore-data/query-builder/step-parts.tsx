@@ -64,6 +64,13 @@ export function Row({ children, removeId, remove, onRemove, below }: {
   );
 }
 
+/** What was added to the question and stands nowhere in the drawing: whoever put it there would look for it. */
+export function NotDrawn({ id, names }: { id: string; names: readonly string[] }) {
+  if (names.length === 0) return null;
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return <p id={id} className="text-[11px] text-base-content/60">{list} {names.length > 1 ? "are" : "is"} not drawn here.</p>;
+}
+
 export interface Option { value: string; label: string }
 
 export function List({ id, label, value, options, others, othersLabel = "Other columns", isBusy, onChange, className = "flex-1" }: {

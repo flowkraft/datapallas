@@ -21,7 +21,7 @@ import {
   withSeriesKey, withType, xOf,
 } from "./chart-settings";
 import { cellFormatOf, formatOfCells, hasTotal, type CellFormat } from "./cell-format";
-import { columnShownAs } from "./sql-builder";
+import { aggregateColumnName, columnShownAs } from "./sql-builder";
 import { inText, titleOfColumn, type ColumnSettingsMap } from "./column-settings";
 import { listsOf, pivotOf, withPivotKey, type PivotDslOptions } from "./dsl-sync/pivot-mapping";
 import { gaugeEnds, type GaugeBand } from "./gauge-scale";
@@ -510,7 +510,7 @@ export function bestChartFor(config: Settings, facts: WidgetFacts): ChartKind {
   return best === "bar" && isLying ? "row" : best;
 }
 
-const settleChart: Settle = (config, facts, picker) => {
+const settleChart: Settle = (config, facts, picker, dashboard) => {
   // What another type left in `dslConfig` says nothing about a chart.
   if (!isChartDsl(dslOf(config))) delete config.dslConfig;
   let map = chartOf(config);
@@ -560,6 +560,14 @@ const settleChart: Settle = (config, facts, picker) => {
   const canSplit = isNamed(type) && y.length <= 1 && !isNamedByX;
   const split = picker.has(ownSeries) && ownSeries !== x.value ? { value: ownSeries as string, fromData: false }
     : { value: canSplit ? names.find((n) => n !== x.value) : undefined, fromData: true };
+
+  // A number added to the question joins the ones the person chose where there is room for it; one they took out of the chart stays out.
+  const hasRoom = kept.length > 0 && next === undefined && split.value === undefined && isNamed(type) && !isCoded;
+  const joining = hasRoom ? actual.filter((n) => picker.isNew(n) && n !== x.value && n !== map.goalField && !y.some((d) => d.field === n)) : [];
+  if (joining.length > 0) {
+    config.dslConfig = withSeries(had, [...y, ...joining.map((field) => ({ field }))]);
+    return settleChart(config, facts, picker, dashboard);
+  }
 
   // A goal in a column of its own is a line across the chart, and no bar beside the others.
   const ownGoal = personsOwn(config, "chartGoal") as string | undefined;
@@ -963,6 +971,29 @@ export function groupsNotDrawn(type: WidgetType, config: Settings, query: Visual
   const isDrawn = (group: string) => drawn!.includes(columnShownAs(query, group));
   // Nothing of it is drawn: that is a widget which waits for its data, or one that says what it lacks.
   return drawn && query.groupBy.some(isDrawn) ? query.groupBy.filter((group) => !isDrawn(group)) : [];
+}
+
+/** The numbers a type draws; undefined for one that shows every column of the data, and for a chart with its numbers written in code. */
+function numbersDrawn(type: WidgetType, config: Settings): unknown[] | undefined {
+  switch (type) {
+    case "chart": {
+      const map = chartOf(config), numbers = numbersOf(map), hasOne = hasParts(map.type) || splitOf(map) !== undefined;
+      return numbers.length > 0 ? [...(hasOne ? numbers.slice(0, 1) : numbers), xOf(map), map.goalField, map.bubbleSizeField] : undefined;
+    }
+    case "map": return config.mapType === "pin" ? undefined : [config.field];
+    case "value": case "gauge": case "progress": case "trend": case "sankey": return [config.field, config.maxField, config.goalField];
+    default: return undefined;
+  }
+}
+
+/** The numbers of a question that its answer (`columns`) has and the widget does not draw. One that puts the rows in order, or says which
+ *  groups stay, has its use. */
+export function numbersNotDrawn(type: WidgetType, config: Settings, query: VisualQuery, columns: ColumnSchema[] | null): VisualQuery["summarize"] {
+  const drawn = query.kind === "cube" ? undefined : numbersDrawn(type, config), called = query.summarize.map((measure) => aggregateColumnName(query, measure));
+  // Nothing of it is drawn: as with the groups.
+  if (!drawn || !called.some((name) => drawn.includes(name))) return [];
+  const used = [...drawn, ...query.sort.map((s) => s.column)], there = namesOf(columns ?? []);
+  return query.summarize.filter(({ having }, i) => having === undefined && there.includes(called[i]) && !used.includes(called[i]));
 }
 
 /** Why a widget draws nothing, in words for the person who builds it. */

@@ -9,7 +9,7 @@ import { isTemporal } from "@/lib/explore-data/smart-defaults";
 import { ColumnPicker, nameOf } from "./ColumnPicker";
 import { LinkingContext, namesOfLinked } from "./linking";
 import { ShowName } from "./ShowName";
-import { FIELD, LINK, List, Row, Step, TypedValue, type Option } from "./step-parts";
+import { FIELD, LINK, List, NotDrawn, Row, Step, TypedValue, type Option } from "./step-parts";
 
 const LINE: Option[] = [
   { value: "day", label: "by day" }, { value: "week", label: "by week" }, { value: "month", label: "by month" }, { value: "quarter", label: "by quarter" },
@@ -19,8 +19,6 @@ const PARTS: Option[] = [
   { value: "day-of-week", label: "by day of the week" }, { value: "month-of-year", label: "by month of the year" },
   { value: "quarter-of-year", label: "by quarter of the year" }, { value: "hour-of-day", label: "by hour of the day" },
 ];
-
-const listOf = (names: string[]) => (names.length < 2 ? names.join() : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 interface GroupByStepProps {
   connectionId: string | null;
@@ -93,11 +91,7 @@ export function GroupByStep({ connectionId, type, table, columns, query, onChang
           </Row>
         );
       })}
-      {notDrawn.length > 0 && (
-        <p id="groupsNotDrawn" className="text-[11px] text-base-content/60">
-          {listOf(notDrawn.map((name) => { const column = own(dateOf(name) ?? name); return column ? nameOf(column) : name; }))} {notDrawn.length > 1 ? "are" : "is"} not drawn here.
-        </p>
-      )}
+      <NotDrawn id="groupsNotDrawn" names={notDrawn.map((name) => { const column = own(dateOf(name) ?? name); return column ? nameOf(column) : name; })} />
       <div className="flex flex-wrap items-center gap-1">
         {first.map((c) => (
           <button key={c.columnName} id={`btnGroupBy-${c.columnName}`} type="button" title={`Group by ${nameOf(c)}`} onClick={() => add(c)}
