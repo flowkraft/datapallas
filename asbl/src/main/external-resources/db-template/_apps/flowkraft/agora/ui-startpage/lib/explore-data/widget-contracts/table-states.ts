@@ -16,14 +16,13 @@ const TOTALS: ContractControl = { id: "chkTableTotals", label: "Totals", why: "T
 
 const PAGES: ContractControl = { id: "inputTabulatorPageSize", label: "Rows per page", why: "All rows scroll in the tile. Some readers would rather turn pages." };
 const SEARCH: ContractControl = { id: "chkTableSearch", label: "Search in each column", why: "A reader of a long list looks for one row of it." };
-const THEME: ContractControl = { id: "selectTabulatorTheme", label: "Theme", why: "The table looks as the dashboard does. Another look is a matter of taste." };
 const FILTER: ContractControl = { id: "chkTableClicksFilter", label: "Clicks filter the dashboard", why: "Useful when other widgets show the same thing: only the owner knows." };
 export const AROUND_THE_TILE: ContractControl[] = [
   { id: "inputWidgetSubtitle", label: "Subtitle", why: "Room for the period or the source, under the title." },
   { id: "inputNoDataMessage", label: "When there is no data, say", why: "An empty tile can say why it is empty in the owner's own words." },
 ];
 /** What waits under "More options" while nobody knows yet how many rows there are. */
-export const MORE_BEFORE_THE_ROWS = [SEARCH, THEME, FILTER, ...AROUND_THE_TILE];
+export const MORE_BEFORE_THE_ROWS = [SEARCH, FILTER, ...AROUND_THE_TILE];
 const MORE = [PAGES, ...MORE_BEFORE_THE_ROWS];
 
 const CHOSEN_IN_DATA: LeftOut = { what: "Which columns are shown", why: "They are clicked in the Data tab, where the table names them. Two places for one choice would each hide what the other shows." };
@@ -32,6 +31,7 @@ const LEFT_OUT: LeftOut[] = [
   { what: "Whether columns can be moved", why: "On the Canvas they always can. A reader who moves one on the published page moves it for themselves only.", code: "options { movableColumns }" },
   { what: "The order of the rows", why: "A click on a header sorts, and the question remembers it.", code: "options { initialSort }" },
   { what: "Row numbers", why: "The one thing they answer, how many rows there are, is answered by a count.", code: "options { rowHeader }" },
+  { what: "Theme", why: "The table looks as the dashboard does, light or dark. A look of its own would stay white on a dark page.", code: "options { theme }" },
 ];
 
 export const TABLE_STATES: WidgetState[] = [
@@ -97,7 +97,7 @@ export const TABLE_STATES: WidgetState[] = [
     shows: "Its one row, and nothing around it that is for many.",
     widgetSays: ["Orders", "24,000", "Last order"],
     visible: [...OWN_COLUMNS, TITLE, whichCurrency("Table")],
-    moreOptions: [THEME, FILTER, ...AROUND_THE_TILE],
+    moreOptions: [FILTER, ...AROUND_THE_TILE],
     leftOut: LEFT_OUT.slice(0, 2),
     traps: [
       { what: "Totals", why: "The total of one row is that row.", control: "chkTableTotals" },
@@ -114,7 +114,7 @@ export const TABLE_STATES: WidgetState[] = [
     shows: "That there is no row to show, and why.",
     widgetSays: ["No rows to show", "The table “warehouses” is empty."],
     visible: [...COLUMNS, TITLE],
-    moreOptions: [SEARCH, THEME, FILTER, ...AROUND_THE_TILE],
+    moreOptions: [SEARCH, FILTER, ...AROUND_THE_TILE],
     leftOut: LEFT_OUT,
     traps: [{ what: "Totals", why: "There is nothing to add up.", control: "chkTableTotals" }],
   },

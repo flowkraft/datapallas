@@ -149,7 +149,7 @@ export async function setTrendConfig(page: Page, trend: TrendSettings): Promise<
   if (trend.value !== undefined) await pickColumn(page, '#selectTrendValue', trend.value, 'field');
   if (trend.date !== undefined) await pickColumn(page, '#selectTrendDate', trend.date, 'dateField');
   await setNumberFormat(page, 'Trend', trend);
-  if (trend.higherIsWorse !== undefined) await page.locator('#chkTrendHigherIsWorse').setChecked(trend.higherIsWorse);
+  if (trend.higherIsWorse !== undefined) await (await reach(page, '#chkTrendHigherIsWorse')).setChecked(trend.higherIsWorse);
 }
 
 export interface ProgressSettings extends NumberFormat { field?: string; goal?: number }
@@ -261,9 +261,9 @@ export async function setChart(page: Page, chart: ChartSettings): Promise<void> 
   if (chart.numbers) await setChartNumbers(page, chart.numbers);
   if (chart.bubbleSize !== undefined) await pickColumn(page, '#selectChartBubbleSize', chart.bubbleSize, 'dslConfig.bubbleSizeField');
 
-  if (chart.order !== undefined) await pickOption(page.locator('#selectChartOrder'), chart.order);
+  if (chart.order !== undefined) await pickOption(await reach(page, '#selectChartOrder'), chart.order);
   if (chart.top !== undefined) {
-    const box = page.locator('#inputChartTopN');
+    const box = await reach(page, '#inputChartTopN');
     // The box shows in gray the top the Canvas has cut the chart at by itself.
     if ((await box.getAttribute('placeholder')) !== String(chart.top)) await type(box, String(chart.top));
   }
@@ -274,7 +274,7 @@ export async function setChart(page: Page, chart: ChartSettings): Promise<void> 
   if (chart.written !== undefined) {
     const buttons = page.locator(`#btnChartLabels-${chart.written}`);
     if (await buttons.isVisible()) await press(buttons);
-    else await page.locator('#chkChartLabels').setChecked(chart.written !== 'none');
+    else await (await reach(page, '#chkChartLabels')).setChecked(chart.written !== 'none');
   }
   for (const [i, { name }] of (chart.numbers ?? []).entries()) if (name !== undefined) await type(await reach(page, `#inputChartSeriesLabel-${i}`), name);
   if (chart.xTitle !== undefined) await type(await reach(page, '#inputChartXTitle'), chart.xTitle);
@@ -376,8 +376,6 @@ export interface TableSettings {
   currency?: string;
   /** `'all'`: every row, without pages. */
   pageSize?: number | 'all';
-  /** '' follows the dashboard; `light`, `midnight`, `simple`, `modern`. */
-  theme?: string;
   totals?: boolean;
   search?: boolean;
 }
@@ -388,7 +386,6 @@ export async function setTabulatorOptions(page: Page, table: TableSettings): Pro
   if (table.totals !== undefined) await page.locator('#chkTableTotals').setChecked(table.totals);
   if (table.pageSize !== undefined) await type(await reach(page, '#inputTabulatorPageSize'), table.pageSize === 'all' ? '' : String(table.pageSize));
   if (table.search !== undefined) await (await reach(page, '#chkTableSearch')).setChecked(table.search);
-  if (table.theme !== undefined) await pickOption(await reach(page, '#selectTabulatorTheme'), table.theme);
 }
 
 /** Hides columns of what a widget's own SQL or script answers, with the eye beside each. (A list of rows chooses its columns on the Data tab.) */

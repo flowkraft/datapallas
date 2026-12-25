@@ -36,7 +36,6 @@ export const SETTINGS_CHAIN: SettingNames[] = [
   { label: "Totals", control: "chkTableTotals", option: "rb-tabulator totals", dsl: "totals", backend: "TabulatorOptions.totals" },
   { label: "Rows per page", control: "inputTabulatorPageSize", option: "rb-tabulator options.paginationSize", dsl: "options { paginationSize }", backend: "TabulatorOptions.options" },
   { label: "Search in each column", control: "chkTableSearch", option: "rb-tabulator options.columnDefaults.headerFilter", dsl: "options { columnDefaults { headerFilter } }", backend: "TabulatorOptions.options" },
-  { label: "Theme", control: "selectTabulatorTheme", option: "rb-tabulator options.theme", dsl: "options { theme }", backend: "TabulatorOptions.options" },
   { label: "Title", control: "txtColumnTitle", option: "a column's title; rb-detail columnTitle; rb-pivot-table columnTitles", dsl: "autoColumnsDefinitions [ title ]; columnTitles of a pivot", backend: "columnSettings.columnTitle" },
   { label: "Highlight", control: "selectColumnHighlight", option: "a column's highlight.kind", dsl: "autoColumnsDefinitions [ highlight: [ kind, value, color ] ]", backend: "columnSettings.highlight" },
   { label: "Total", control: "btnColumnTotal-*", option: "a column's total", dsl: "autoColumnsDefinitions [ total: 'sum' | 'avg' | 'none' ]", backend: "columnSettings.total" },

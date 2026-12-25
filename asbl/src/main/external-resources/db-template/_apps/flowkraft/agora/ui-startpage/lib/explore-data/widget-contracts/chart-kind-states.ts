@@ -1,7 +1,7 @@
 // The states of the charts that are no bars and no lines: the parts of a whole (pie, donut), steps (waterfall, funnel), points
 // (scatter, bubble) and boxes. What they share with a bar chart is the same control in the same place.
 import {
-  AXIS_ENDS, by, COLORS, CURRENCY, DECIMALS, END, FORMAT, LEFT_OUT, LEGEND, names, OF_MONEY, ORDER, ORDERS, REVENUE, SHORT, TITLE, TOP, TYPE, X_TITLE, Y_TITLE,
+  AXIS_ENDS, by, COLORS, CURRENCY, DECIMALS, END, FORMAT, LEFT_OUT, LEGEND, nameOf, OF_MONEY, ORDER, ORDERS, REVENUE, SHORT, TITLE, TOP, TYPE, X_TITLE, Y_TITLE,
 } from "./chart-controls";
 import { IN_DOLLARS } from "./dashboard-controls";
 import type { ContractControl, LeftOut, WidgetState } from "./form";
@@ -14,7 +14,7 @@ const PIE_ORDER: ContractControl = { ...ORDER, why: "The largest first is the ea
 const NUMBER: LeftOut = { what: "Slices, Number", why: "There is one name and one number, and nothing to choose. They come with the second name or number.", code: "data.labelField, datasets[].field" };
 const NO_RINGS: LeftOut = { what: "Colors by, + Another number", why: "A pie shows the parts of one number. Two rings are read by nobody.", code: "datasets[]" };
 const THREE_D: LeftOut = { what: "Thickness of the ring, start angle, a slice pulled out", why: "Taste, and rare. The best ring is the one nobody thinks about.", code: "options.cutout, options.rotation" };
-const POINT_NAMES: ContractControl = { id: "chkChartLabels", label: "Write the names on the chart", why: "A point alone is anonymous. Its name is in the tooltip; written on the chart it is there for a report too." };
+const POINT_NAMES: ContractControl = { id: "chkChartLabels", label: "Write the names on the chart", why: "A point alone is anonymous. Its name is in the tooltip, and where the points are few it stands on the chart by itself." };
 const BY_KIND = (why: string): ContractControl => ({ id: "selectChartXAxis-1", label: "Colors by", why });
 const TREND: ContractControl = { id: "chkChartTrend", label: "A line for the trend", why: "Do the two go together? The line says it at a glance." };
 const NO_AXIS: LeftOut = { what: "Axis titles, minimum and maximum", why: "There is no axis.", code: "" };
@@ -29,8 +29,8 @@ export const CHART_KIND_STATES: WidgetState[] = [
     settings: { dslConfig: { type: "pie", data: by("channel", "total_amount_sum"), sort: "largest" } },
     shows: "One slice per channel, the largest first, each with its share on it. The legend names them.",
     widgetSays: ["Total amount by channel"],
-    visible: [TYPE, TITLE, PIE_ORDER, PIE_LABELS],
-    moreOptions: [TIP_FORMAT, LEGEND, ...END, ...OF_MONEY],
+    visible: [TYPE, TITLE, PIE_LABELS],
+    moreOptions: [TIP_FORMAT, PIE_ORDER, LEGEND, ...END, ...OF_MONEY],
     leftOut: [NUMBER, { what: "Show the top", why: "The few names there are fit all.", code: "topN" }, NO_RINGS, NO_AXIS, THREE_D],
     traps: [{ what: "Goal", why: "A line across a pie means nothing.", control: "inputChartGoal" }, { what: "Stacked", why: "A pie is a whole already.", control: "btnChartStacked-*" }],
   },
@@ -42,8 +42,8 @@ export const CHART_KIND_STATES: WidgetState[] = [
     settings: { dslConfig: { type: "doughnut", data: by("subcategory", "count"), sort: "largest", topN: 7 } },
     shows: "The seven largest, and all the others as one grey slice: the ring is still the whole.",
     widgetSays: ["Count by subcategory"],
-    visible: [TYPE, TITLE, PIE_ORDER, { ...TOP, why: "More slices than this are thin ones nobody tells apart. The rest is always there, as Other." }, PIE_LABELS],
-    moreOptions: [TIP_FORMAT, LEGEND, ...END, COLORS],
+    visible: [TYPE, TITLE, PIE_LABELS],
+    moreOptions: [TIP_FORMAT, PIE_ORDER, { ...TOP, why: "More slices than this are thin ones nobody tells apart. The rest is always there, as Other." }, LEGEND, ...END, COLORS],
     leftOut: [NUMBER, { what: "Add up the rest as Other", why: "A pie without the rest is no whole, so it always has it.", code: "others false" }, NO_RINGS, NO_AXIS, THREE_D],
     traps: [{ what: "Add up the rest as Other", why: "Switched off, the shares would be those of nothing.", control: "chkChartOthers" }],
   },
@@ -69,9 +69,9 @@ export const CHART_KIND_STATES: WidgetState[] = [
     settings: { dslConfig: { type: "waterfall", data: by("step", "amount") } },
     shows: "Each step starts where the last one ended, up in green and down in red, and the last bar is what is left.",
     widgetSays: ["Amount by step"],
-    visible: [TYPE, TITLE, { ...ORDER, why: "The steps come in the order of the question. The order is the story here, so it can be changed." }, FORMAT,
-      { id: "chkChartLabels", label: "Write the numbers on the chart", why: "On from the start: a step in the air is hard to read off the axis." }],
-    moreOptions: [X_TITLE, Y_TITLE, ...AXIS_ENDS, { id: "chkChartTotal", label: "A bar for the total at the end", why: "Some questions have the total as their last row already: then one of the two goes." }, ...END, CURRENCY, DECIMALS, SHORT],
+    visible: [TYPE, TITLE, FORMAT],
+    moreOptions: [{ ...ORDER, why: "The steps come in the order of the question, and that is the story. Another one is rare." },
+      { id: "chkChartLabels", label: "Write the numbers on the chart", why: "On from the start: a step in the air is hard to read off the axis. A clean picture is a matter of taste." }, X_TITLE, Y_TITLE, ...AXIS_ENDS, { id: "chkChartTotal", label: "A bar for the total at the end", why: "Some questions have the total as their last row already: then one of the two goes." }, ...END, CURRENCY, DECIMALS, SHORT],
     leftOut: [{ what: "X axis, Y axis", why: "There is one name and one number, and nothing to choose.", code: "data.labelField, datasets[].field" },
       { what: "Colors", why: "Green and red say up and down. Other colors would say nothing." }, { what: "The name of the total", why: "\"Total\" is right for most, and another word is one line of code.", code: "total \"Gross profit\"" }, ...LEFT_OUT.slice(0, 2)],
     traps: [{ what: "Colors", why: "A set of colors has no up and down.", control: "btnChartPalette-*" }, { what: "Goal", why: "No single step has to reach it.", control: "inputChartGoal" }],
@@ -84,8 +84,8 @@ export const CHART_KIND_STATES: WidgetState[] = [
     settings: { dslConfig: { type: "funnel", data: by("step", "sessions") } },
     shows: "The steps from top to bottom in the order of the question, each with its number and how much of the first one is left. The tooltip says how much of the step before.",
     widgetSays: ["Sessions by step"],
-    visible: [TYPE, TITLE, { ...ORDER, why: "The steps come in the order of the question. When it has none, the largest is on top." }, FUNNEL_LABELS, FORMAT],
-    moreOptions: [...END, SHORT, COLORS],
+    visible: [TYPE, TITLE, FUNNEL_LABELS, FORMAT],
+    moreOptions: [{ ...ORDER, why: "The steps come in the order of the question. When it has none, the largest is on top." }, ...END, SHORT, COLORS],
     leftOut: [{ what: "Steps, Number", why: "There is one name and one number, and nothing to choose.", code: "data.labelField, datasets[].field" }, NO_AXIS,
       { what: "Smallest first", why: "What is left gets less at each step." }, { what: "Legend", why: "Each step has its name beside it." }],
     traps: [{ what: "Axis titles", why: "The steps stand in the middle: there is no axis to name.", control: "inputChartXTitle" }],
@@ -100,8 +100,8 @@ export const CHART_KIND_STATES: WidgetState[] = [
     shows: "One point per product, at its two numbers. Both axes say which one they have, and a point says its name.",
     widgetSays: ["List price against unit cost"],
     visible: [TYPE, { id: "selectChartXAxis-0", label: "X axis", why: "Which two numbers are held against each other is the whole question." }, { id: "selectChartYAxis-0", label: "Y axis", why: "Which two numbers are held against each other is the whole question." },
-      BY_KIND("Do they go together in the same way for every kind? One color for each shows it."), TITLE, FORMAT, POINT_NAMES],
-    moreOptions: [...names("List price"), X_TITLE, Y_TITLE, ...AXIS_ENDS, TREND, ...END.slice(1), ...OF_MONEY],
+      BY_KIND("Do they go together in the same way for every kind? One color for each shows it."), TITLE, FORMAT],
+    moreOptions: [POINT_NAMES, nameOf("List price"), X_TITLE, Y_TITLE, ...AXIS_ENDS, TREND, ...END.slice(1), ...OF_MONEY],
     leftOut: [{ what: "Order, Show the top", why: "A point stands where its numbers say." }, { what: "Clicks filter the dashboard", why: "A point is one row, and a dashboard filtered to one row says nothing.", code: "clicksFilter" },
       { what: "Shape and size of the points", why: "Taste, and rare. Another number as the size is a bubble chart.", code: "datasets[].pointStyle, pointRadius" }],
     traps: [{ what: "Order", why: "Points have none.", control: "selectChartOrder" }, { what: "Goal", why: "Rare on a scatter, and a line in the way of the trend.", control: "inputChartGoal" }],
@@ -117,8 +117,8 @@ export const CHART_KIND_STATES: WidgetState[] = [
     widgetSays: ["Average rating against average price"],
     visible: [TYPE, { id: "selectChartXAxis-0", label: "X axis", why: "Which number goes where is the whole question." }, { id: "selectChartYAxis-0", label: "Y axis", why: "Which number goes where is the whole question." },
       { id: "selectChartBubbleSize", label: "Bubble size", why: "The third number, and what makes it a bubble chart." }, BY_KIND("One color for each name, when the names are few."),
-      TITLE, FORMAT, POINT_NAMES],
-    moreOptions: [...names("Average rating"), X_TITLE, Y_TITLE, ...AXIS_ENDS, TREND, ...END.slice(1), ...OF_MONEY],
+      TITLE, FORMAT],
+    moreOptions: [POINT_NAMES, nameOf("Average rating"), X_TITLE, Y_TITLE, ...AXIS_ENDS, TREND, ...END.slice(1), ...OF_MONEY],
     leftOut: [{ what: "The smallest and the largest bubble", why: "The largest is as large as it can be without hiding the others, and the smallest can still be pointed at." }, { what: "Order, Show the top", why: "A bubble stands where its numbers say." }],
     traps: [{ what: "Order", why: "Bubbles have none.", control: "selectChartOrder" }],
   },
@@ -132,8 +132,8 @@ export const CHART_KIND_STATES: WidgetState[] = [
     shows: "One box per category with half of its products in it, the line at the one in the middle, and a point for each that is far away from all others.",
     widgetSays: ["List price by category"],
     visible: [TYPE, { id: "selectChartXAxis-0", label: "X axis", why: "Which name has the boxes: only those with rows enough for one are there." }, { id: "selectChartYAxis-0", label: "Y axis", why: "The number the boxes are made of." },
-      TITLE, { ...ORDER, why: "By the middle of each box, or by name." }, TOP, FORMAT],
-    moreOptions: [...names("List price"), X_TITLE, Y_TITLE, ...AXIS_ENDS, ...END, ...OF_MONEY],
+      TITLE, FORMAT],
+    moreOptions: [{ ...ORDER, why: "By the middle of each box, or by name." }, TOP, nameOf("List price"), X_TITLE, Y_TITLE, ...AXIS_ENDS, ...END, ...OF_MONEY],
     leftOut: [{ what: "How far the whiskers go", why: "As far as one and a half times the height of the box, as nearly everywhere. What is further away is a point.", code: "options.coef" },
       { what: "Write the numbers on the chart", why: "Five numbers at each box are a table. The tooltip has them." }, { what: "Boxes of five numbers worked out before", why: "Rare. The single rows are what a person has.", code: "datasets[].data" }],
     traps: [{ what: "Write the numbers on the chart", why: "There is no one number of a box.", control: "chkChartLabels" }],
