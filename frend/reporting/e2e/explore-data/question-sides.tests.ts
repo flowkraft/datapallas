@@ -142,6 +142,7 @@ describe("STEPS — every click makes a question that can be answered", () => {
   it("what a type needs comes first", () => {
     expect([stepsOf("value").first, stepsOf("trend").first, stepsOf("detail").first, stepsOf("slicer").first]).toEqual([["filter", "summarize"], ["filter", "summarize", "group"], ["filter", "sort"], []]);
     expect(stepsOf("value").more).withContext("the others stand under More options").toContain("group");
+    expect(stepsOf("pivot").first).withContext("a pivot draws nothing before it is summarized, and its tile sends a person here for that").toEqual(["filter", "summarize", "group"]);
     expect(stepsOf("value", true).first).withContext("a count nobody grouped yet can still be grouped").toEqual(["filter", "summarize", "group"]);
     expect([stepsOf("map", true).first, stepsOf("chart", true).first, stepsOf("tabulator", true).first]).withContext("the Canvas made it a map: the steps stay where they were")
       .toEqual(Array(3).fill(["filter", "summarize", "group", "sort", "limit"]));

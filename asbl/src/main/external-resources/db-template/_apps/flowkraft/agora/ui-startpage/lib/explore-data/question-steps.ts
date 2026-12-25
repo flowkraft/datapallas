@@ -34,8 +34,8 @@ const NEEDS: Partial<Record<WidgetType, Step[]>> = {
   trend: ["filter", "summarize", "group"],
   // One row, and which one.
   detail: ["filter", "sort"],
-  // It groups, sums and sorts by itself.
-  pivot: ["filter"],
+  // A number where groups meet. Which row comes first is said by Row order and Column order, under Display.
+  pivot: ["filter", "summarize", "group"],
   map: ["filter", "summarize", "group"], sankey: ["filter", "summarize", "group"],
   // The values of one column.
   slicer: [],
