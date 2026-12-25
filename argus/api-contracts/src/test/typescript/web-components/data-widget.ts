@@ -23,6 +23,8 @@ export interface DataWidget {
   tag: string;
   /** A shipped frend-only sample report, and the component of it the widget shows. */
   reportId: string;
+  /** Puts it on the started server, when it is no shipped one. */
+  publish?: () => Promise<void>;
   componentId?: string;
   attributes?: Record<string, string>;
   /** The requests to the server it sends on its own, as `METHOD /path`. */
@@ -89,7 +91,7 @@ function attributesOf(widget: DataWidget, reportId: string, embedToken: string):
 const events = (widget: DataWidget) => [widget.fetched?.event, widget.failed].filter((name) => name !== undefined);
 
 export function describeDataWidget(widget: DataWidget): void {
-  describe(`${widget.tag} on the shipped sample ${widget.reportId}, against the started server`, () => {
+  describe(`${widget.tag} on the ${widget.publish ? 'dashboard' : 'shipped sample'} ${widget.reportId}, against the started server`, () => {
     let embedToken = '';
     const pages: WidgetPage[] = [];
     const page = () => {
@@ -99,6 +101,7 @@ export function describeDataWidget(widget: DataWidget): void {
     };
 
     before(async () => {
+      await widget.publish?.();
       embedToken = await embedTokenFor(widget.reportId);
     });
 

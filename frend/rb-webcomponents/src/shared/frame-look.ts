@@ -23,5 +23,7 @@ export function lookOf(element: Element, chartColors: readonly string[]): string
   const rules = (all: Record<string, string>) => Object.entries(all).filter(([, value]) => isPlain(value)).map(([name, value]) => `${name}:${value}`).join(';');
   // The frame is drawn on what is behind it only while both have the same scheme: another one gets a ground of its own from the browser.
   return `:root{${rules({ 'color-scheme': style.colorScheme, ...names })}}`
-    + `html,body{height:100%}body{${rules({ margin: '0', background: 'transparent', color: style.color, 'font-family': style.fontFamily, 'font-size': style.fontSize, 'line-height': '1.5' })}}`;
+    + `html,body{height:100%}body{${rules({ margin: '0', background: 'transparent', color: style.color, 'font-family': style.fontFamily, 'font-size': style.fontSize, 'line-height': '1.5' })}}`
+    // A dashboard is printed black on white, whatever its theme; a bar that is only a ground keeps it.
+    + '@media print{:root{--color-base-content:#000;print-color-adjust:exact}body{color:#000}}';
 }

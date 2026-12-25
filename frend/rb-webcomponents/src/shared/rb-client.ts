@@ -74,6 +74,8 @@ export function failureIn(answer: unknown): string | null {
   const rows = rowsOf(answer);
   const said = rows.length === 1 && Object.keys(rows[0]).length === 1 ? rows[0].ERROR_MESSAGE : undefined;
   if (typeof said !== 'string') return null;
+  // The data was read. What somebody wrote around it does not work.
+  if (said.startsWith('The HTML of this widget ')) return said;
   // The file the dashboard keeps its questions in means nothing to who reads the dashboard: the reason does.
   const why = said.split('\n')[0].replace(/^Failed to fetch data using script '[^']*': /, '');
   return `The data could not be read. ${why}`;

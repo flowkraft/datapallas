@@ -51,7 +51,7 @@ public class ScriptAssembler {
     /** Widget types that produce rows and therefore need a script block. */
     private static final Set<String> DATA_TYPES = Set.of(
             "chart", "tabulator", "pivot", "value", "map",
-            "sankey", "gauge", "trend", "progress", "detail",
+            "sankey", "gauge", "trend", "progress", "detail", "html",
             // A slicer produces rows too: the values of its field, which is what it lists for
             // the reader to pick from. Its block runs the very query the canvas ran for it
             // (`slicerValuesSql`), so the published slicer lists the values the author saw.

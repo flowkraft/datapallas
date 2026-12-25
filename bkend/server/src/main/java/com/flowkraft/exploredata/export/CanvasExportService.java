@@ -11,6 +11,8 @@ import com.flowkraft.cubes.DashboardParameters;
 import com.flowkraft.embed.ReservedParameterNameException;
 import com.flowkraft.embed.UserVariables;
 import com.flowkraft.iam.limits.LimitsService;
+import com.flowkraft.queries.WidgetHtml;
+import com.flowkraft.reporting.services.ReportingService;
 import com.flowkraft.reports.ReportsService;
 import com.sourcekraft.documentburster.common.settings.model.DocumentBursterSettings;
 import com.sourcekraft.documentburster.common.settings.model.ReportingSettings;
@@ -258,6 +260,21 @@ public class CanvasExportService {
         }
     }
 
+    /** A widget with its own HTML has some, and Freemarker can read it. What the rows make of it is only known with them. */
+    static void assertHtmlIsRight(List<Map<String, Object>> widgets) {
+        for (Map<String, Object> widget : widgets) {
+            if (!"html".equals(widget.get("type")) || LiveCubeWidgets.isLive(widget)) continue;
+            String html = DashboardFileGenerator.htmlOf(widget), name = DashboardFileGenerator.nameOf(widget);
+            String says = html.isEmpty() ? name.substring(0, 1).toUpperCase() + name.substring(1) + " has no HTML yet." : null;
+            try {
+                if (says == null) WidgetHtml.mustBeReadable(html);
+            } catch (WidgetHtml.Mistake mistake) {
+                says = "The HTML of " + name + " does not work: " + mistake.getMessage();
+            }
+            if (says != null) throw new CanvasExportException(says, Objects.toString(widget.get("id"), null), CanvasExportException.At.code);
+        }
+    }
+
     /**
      * What is wrong with code, by the columns of the last answer somebody saw. Where the question was changed since, it names the
      * others itself: a column that stands in it is not said to be missing.
@@ -359,6 +376,7 @@ public class CanvasExportService {
         ScriptAssembler.AssembledScript assembled = ScriptAssembler.assemble(widgets, parametersList);
 
         assertCodeIsRight(widgets);
+        assertHtmlIsRight(widgets);
 
         // ── Step 2: Delete existing report (clean-sweep + idempotent) ─────────
         try { reportsService.deleteConfiguration(reportId); } catch (Exception ignored) {}
@@ -402,6 +420,9 @@ public class CanvasExportService {
         // The live cubes of this dashboard, beside its settings.xml - where CubeWidgets looks for
         // them. A canvas that shows no cube writes no file, as with every other sidecar.
         writeIfPresent(configDir,   reportId + CubeWidgets.SUFFIX,                files.cubeWidgetsJson());
+        // Your own HTML: a file for each, as its author wrote it.
+        for (Map.Entry<String, String> own : files.ownHtml().entrySet())
+            writeIfPresent(configDir, ReportingService.htmlFileOf(reportId, own.getKey()), own.getValue());
 
         // ── Step 7: Update exportedReportCode in DB (best-effort) ─────────────
         try {

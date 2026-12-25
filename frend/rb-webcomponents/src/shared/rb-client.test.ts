@@ -293,6 +293,7 @@ describe('the rows of a data answer', () => {
   test('a failure handed over as a row is a failure, a table of messages is not', async () => {
     assert.equal(failureIn({ data: [{ ERROR_MESSAGE: 'Catalog Error: no table t\nLINE 1' }] }), 'The data could not be read. Catalog Error: no table t');
     assert.equal(failureIn({ data: [{ ERROR_MESSAGE: "Failed to fetch data using script 'sales-script.groovy': Conversion Error: 'five'" }] }), "The data could not be read. Conversion Error: 'five'");
+    assert.equal(failureIn({ data: [{ ERROR_MESSAGE: 'The HTML of this widget does not work. Line 2: The rows have no column "x".' }] }), 'The HTML of this widget does not work. Line 2: The rows have no column "x".');
     assert.equal(failureIn({ data: [{ id: 1, ERROR_MESSAGE: 'x' }] }), null);
     assert.equal(failureIn({ data: [] }), null);
     answers = [{ status: 200, body: { data: [{ ERROR_MESSAGE: 'too many rows' }] } }];

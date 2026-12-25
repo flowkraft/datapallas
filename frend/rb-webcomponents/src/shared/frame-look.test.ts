@@ -22,6 +22,7 @@ test('the frame has the text, the ground, the font and the scheme of the place i
     const look = lookOf(element, ['#111111', '#222222']);
     assert.match(look, /^:root\{color-scheme:dark;--color-base-100:rgb\(10, 20, 30\);--color-base-content:rgb\(200, 200, 200\);--color-primary:oklch\(65% 0\.2 250\);--color-1:#111111;--color-2:#222222;--color-3:#0c0c0c;/);
     assert.match(look, /body\{margin:0;background:transparent;color:rgb\(200, 200, 200\);font-family:Inter, sans-serif;font-size:14px/);
+    assert.match(look, /@media print\{:root\{--color-base-content:#000;print-color-adjust:exact\}body\{color:#000\}\}$/, 'on paper it is black on white, with its bars');
     assert.doesNotMatch(look, /--color-error/, 'a color the page does not have is not named');
   });
 });

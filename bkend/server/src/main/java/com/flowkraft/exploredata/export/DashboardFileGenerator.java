@@ -66,7 +66,9 @@ public class DashboardFileGenerator {
         String trendConfigJson,
         String progressConfigJson,
         String detailConfigJson,
-        String cubeWidgetsJson
+        String cubeWidgetsJson,
+        /** The HTML of the widgets that draw themselves with their own, by their component id. */
+        Map<String, String> ownHtml
     ) {}
 
     public static GeneratedFiles generate(
@@ -119,7 +121,9 @@ public class DashboardFileGenerator {
             generateDetailConfig(byType(widgets, "detail")),
             // The live cubes this dashboard declares - the file the runtime reads its cube, its
             // cube name and its connection from, and never from a request.
-            LiveCubeWidgets.json(widgets, DashboardFileGenerator::componentId, connectionId)
+            LiveCubeWidgets.json(widgets, DashboardFileGenerator::componentId, connectionId),
+            byType(widgets, "html").stream().filter(w -> !LiveCubeWidgets.isLive(w))
+                .collect(Collectors.toMap(DashboardFileGenerator::componentId, DashboardFileGenerator::htmlOf, (one, same) -> one, LinkedHashMap::new))
         );
     }
 
@@ -366,7 +370,7 @@ public class DashboardFileGenerator {
 
     /** The widgets a title and a subtitle can sit over (#23): every one but a text, a line and a slicer, which names its column itself. */
     private static final Set<String> HEADED_TYPES = Set.of(
-        "chart", "tabulator", "pivot", "value", "map", "sankey", "gauge", "trend", "progress", "detail", "iframe");
+        "chart", "tabulator", "pivot", "value", "map", "sankey", "gauge", "trend", "progress", "detail", "html", "iframe");
 
     /** One number and its name: they write their title themselves, and a subtitle stands under the number. */
     private static final Set<String> TILE_TYPES = Set.of("value", "gauge", "trend", "progress");
@@ -493,6 +497,10 @@ public class DashboardFileGenerator {
                 String.format("    <div class=\"grid-item kpi-card\" style=\"%s\">\n      <rb-progress %s></rb-progress>\n    </div>", style, attrs);
             case "detail" ->
                 String.format("    <div class=\"grid-item\" style=\"%s\">\n      <rb-detail %s%s></rb-detail>\n    </div>", style, attrs, rowLimitAttr(w));
+            // Drawn to the room its heading leaves it. The style stands here, so that a page without one is the page it always was.
+            case "html" ->
+                String.format("    <div class=\"grid-item\" style=\"%s display: flex; flex-direction: column;\">\n" +
+                    "      <rb-html %s%s style=\"flex: 1 1 auto; min-height: 0;\"></rb-html>\n    </div>", chartStyle, attrs, rowLimitAttr(w));
             case "text" -> {
                 Map<String, Object> dc = displayConfig(w);
                 String markdown = strOr(dc, "textContent", "");
@@ -556,6 +564,11 @@ public class DashboardFileGenerator {
         };
     }
 
+    /** What a person wrote for a widget that draws itself with their own HTML; "" when nothing is written. */
+    static String htmlOf(Map<String, Object> widget) {
+        return strOr(displayConfig(widget), "html", "");
+    }
+
     /** What a person knows a widget by: its title, else what it is and what it is about ({@code nameOfWidget} in {@code publish-check.ts}). */
     static String nameOf(Map<String, Object> widget) {
         String title = tileTitle(widget);
@@ -568,6 +581,7 @@ public class DashboardFileGenerator {
             case "tabulator" -> "table";
             case "iframe" -> "web page";
             case "text" -> "text block";
+            case "html" -> "HTML widget";
             default -> type;
         } + (table.isEmpty() || table.equals("your_sql") ? "" : " about " + table);
     }

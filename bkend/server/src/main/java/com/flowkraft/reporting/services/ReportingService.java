@@ -746,8 +746,8 @@ public class ReportingService {
 	 */
 	void fillHtml(Path settings, String componentId, Map<String, String> parameters, ReportDataResult result) throws Exception {
 
-		// A name of a widget and nothing else: never a path.
-		if (!componentId.matches("[A-Za-z0-9_-]+") || result.data == null || ERROR.equals(result.reportColumnNames))
+		// A name of a widget and nothing else: never a path. Without rows the dashboard shows the widget's words for that, as the Canvas does.
+		if (!componentId.matches("[A-Za-z0-9_-]+") || result.data == null || result.data.isEmpty() || ERROR.equals(result.reportColumnNames))
 			return;
 		Path folder = settings.toAbsolutePath().getParent();
 		Path html = folder.resolve(htmlFileOf(folder.getFileName().toString(), componentId));

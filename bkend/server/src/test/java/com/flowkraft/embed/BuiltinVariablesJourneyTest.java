@@ -203,7 +203,7 @@ class BuiltinVariablesJourneyTest {
 							""));
 
 			// A dashboard whose widget draws itself with the HTML it was published with.
-			writeDashboard(HTML_DASHBOARD, "SELECT id, owner FROM af_deals\nWHERE owner = ${dp_user_id}");
+			writeDashboard(HTML_DASHBOARD, "SELECT id, owner FROM af_deals\nWHERE id = 6 OR owner = ${dp_user_id}");
 			Path htmlDashboard = root.resolve("config/reports/" + HTML_DASHBOARD);
 			Files.writeString(htmlDashboard.resolve(ReportingService.htmlFileOf(HTML_DASHBOARD, "tabulator_a")),
 					"<#list rows as r><i>${r.id}</i></#list> ${params.region!'everywhere'}");
@@ -390,12 +390,12 @@ class BuiltinVariablesJourneyTest {
 		Session viewer = new Session(VIEWER, PASSWORD);
 		String data = "/api/reports/" + HTML_DASHBOARD + "/data?componentId=tabulator_a";
 
-		assertEquals("<i>1</i><i>2</i><i>3</i> everywhere", json(anna.get(data)).path("renderedHtml").asText(), "Anna's own rows");
-		assertEquals("<i>4</i><i>5</i> &lt;b&gt;EMEA",
+		assertEquals("<i>1</i><i>2</i><i>3</i><i>6</i> everywhere", json(anna.get(data)).path("renderedHtml").asText(), "Anna's own rows, and the one everybody sees");
+		assertEquals("<i>4</i><i>5</i><i>6</i> &lt;b&gt;EMEA",
 				json(boris.get(data + "&region=<b>EMEA")).path("renderedHtml").asText(), "Boris's, and a filter's value is text");
 
 		JsonNode published = json(viewer.get(data));
-		assertEquals(" everywhere", published.path("renderedHtml").asText(), "no deal is the viewer's");
+		assertEquals("<i>6</i> everywhere", published.path("renderedHtml").asText(), "no other deal is the viewer's");
 		assertEquals("{\"region\":null}", published.path("params").toString(), "what the scripts in it get");
 		for (String sent : List.of("html", "renderedHtml", "widgetHtml", "template", "params")) {
 			JsonNode answer = json(viewer.get(data + "&" + sent + "=<script>mine</script>"));

@@ -104,8 +104,10 @@
     if (testMode) qs.set("testMode", "true");
     if (componentId) qs.set("componentId", componentId);
     const result: any = await client().data(reportId, qs);
-    [data, params, renderedHtml] = [result?.data ?? [], result?.params ?? {}, result?.renderedHtml ?? null];
-    if (renderedHtml === null && data.length > 0) throw new Error("This widget has no HTML.");
+    const rows = result?.data ?? [];
+    if (rows.length > 0 && result.renderedHtml == null) throw new Error("This widget has no HTML.");
+    // Without rows there is nothing to draw, and its tile says so.
+    [data, params, renderedHtml] = [rows, result?.params ?? {}, result?.renderedHtml ?? ""];
     dispatch("dataFetched", { data, totalRows: result?.totalRows ?? data.length });
   }
 

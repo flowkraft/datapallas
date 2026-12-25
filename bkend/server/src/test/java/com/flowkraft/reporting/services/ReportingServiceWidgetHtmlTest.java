@@ -105,6 +105,17 @@ class ReportingServiceWidgetHtmlTest {
 	}
 
 	@Test
+	void withoutRowsThereIsNothingToFillAndNoMistake() throws Exception {
+		Files.writeString(settings.resolveSibling("orders-html_w1-widget.html"), "${rows[0].customer}");
+		ReportDataResult none = new ReportDataResult();
+		none.data = new ArrayList<>();
+		none.reportColumnNames = new ArrayList<>(List.of("customer"));
+		service.fillHtml(settings, "html_w1", Map.of(), none);
+		assertEquals("[]", none.data.toString());
+		assertNull(none.renderedHtml);
+	}
+
+	@Test
 	void whatWentWrongWithTheRowsIsSaidFirst() throws Exception {
 		Files.writeString(settings.resolveSibling("orders-html_w1-widget.html"), "${rows[0].customer}");
 		ReportDataResult failed = new ReportDataResult();

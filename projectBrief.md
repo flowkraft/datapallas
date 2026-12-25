@@ -30,7 +30,7 @@ Components
 
 3. frend
 - frend/reporting: main Angular UI webapp (also compiled as an Electron desktop app).
-- frend/rb-webcomponents: Svelte project that builds the embeddable web components used by DataPallas: rb-tabulator (data tables, wraps https://tabulator.info), rb-chart, rb-pivot-table, rb-report, rb-parameters, rb-slicer, rb-cube-renderer, rb-detail, rb-gauge, rb-map, rb-progress, rb-sankey, rb-trend and rb-value.
+- frend/rb-webcomponents: Svelte project that builds the embeddable web components used by DataPallas: rb-tabulator (data tables, wraps https://tabulator.info), rb-chart, rb-pivot-table, rb-report, rb-parameters, rb-slicer, rb-cube-renderer, rb-detail, rb-gauge, rb-html (HTML a person wrote for the rows, in a locked frame), rb-map, rb-progress, rb-sankey, rb-trend and rb-value.
 - UI communication: Angular app talks to bkend/server over REST and WebSocket.
 - Dual deployment: almost the same source is built and deployed both as an Electron desktop app and as a normal Web App.
 - E2E tests: frend/reporting/e2e contains an exhaustive set of 100+ Playwright end-to-end tests that validate main use cases; the same tests run against both the Electron app and the Web App.

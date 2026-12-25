@@ -158,13 +158,15 @@ final class DashboardDemosExporter {
 	 * tree holds neither.
 	 */
 	static Map<String, String> publish(Demo demo) throws Exception {
+		return publish(demo.reportId(), demo.canvas());
+	}
+
+	/** The same for a canvas of a test. */
+	static Map<String, String> publish(String reportId, Map<String, Object> canvas) throws Exception {
 		installation();
 
-		String reportId = demo.reportId();
-		Map<String, Object> canvas = demo.canvas();
-
 		Map<String, Object> created = canvases.createCanvas(new LinkedHashMap<>(Map.of(
-				"name", Objects.toString(canvas.get("name"), demo.id()),
+				"name", Objects.toString(canvas.get("name"), reportId),
 				"description", Objects.toString(canvas.get("description"), ""),
 				"connectionId", Objects.toString(canvas.get("connection_id"), ""))));
 		String canvasId = Objects.toString(created.get("id"), "");

@@ -62,7 +62,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
     const res = await saveDashboardToDataPallas(canvas.id);
     const { widgetId, at, error = "" } = res;
     const refused = canvas.widgets.find((w) => w.id === widgetId);
-    setResult(refused ? { ...res, at: { widgetId: refused.id, at: at === "code" ? at : refused.dataSource?.mode ?? "data", says: error } } : { ...res, at: undefined });
+    setResult(refused ? { ...res, at: { widgetId: refused.id, at: at === "code" ? (refused.type === "html" ? "display" : at) : refused.dataSource?.mode ?? "data", says: error } } : { ...res, at: undefined });
     setSaving(false);
     if (res.success) {
       canvas.setExportedReportCode(res.reportId);
