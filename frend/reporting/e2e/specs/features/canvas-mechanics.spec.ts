@@ -1664,7 +1664,7 @@ test.describe('Canvas mechanics', () => {
       await page.goto(CANVAS_LIST_URL);
       await page.waitForLoadState('networkidle');
       await expect(card).toContainText(name);
-      await expect(card).toContainText('1 component');
+      await expect(card).toContainText('1 widget');
 
       // + Cancel, Escape and a click on the backdrop each close the dialog and keep the canvas.
       await openDelete();
@@ -7358,7 +7358,7 @@ test('(canvas mechanics) M100 A date range chosen in the filter form, and its hi
       await openFilters(page);
       const code = page.locator('#filterDslEditorInput');
       if (await code.isVisible()) await page.locator('#btnFilterDslToggle').click();
-      await expect(page.locator('#paramRangeHint-period'), 'the form says what a range needs').toContainText('ends in From (or _from)');
+      await expect(page.locator('#paramRangeHint-period'), 'the form says what a range needs').toContainText('pick “Dates, from – to”');
       await page.locator('#btnRemoveParam-period').click();
       await expect(page.locator('#paramRangeHint-period'), 'the hint goes with its filter').toHaveCount(0);
 
