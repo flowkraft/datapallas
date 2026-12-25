@@ -19,6 +19,8 @@ const COLUMNS = 12;
 const ROW = 80;
 /** Between two widgets, and around them all. */
 const GAP = 12;
+/** So near its edge the canvas scrolls by itself while a widget is held there: the wheel is turned further in. */
+const EDGE = 60;
 
 /** How many pixels a column takes, gap included: the settings panel beside the canvas leaves it more room or less. */
 async function columnOf(page: Page): Promise<number> {
@@ -95,7 +97,7 @@ async function drag(page: Page, from: { x: number; y: number }, right: number, d
   const shown = (await area.boundingBox())!;
   const scrolled = () => area.evaluate((e) => e.scrollTop);
   const x = from.x + right;
-  const y = Math.min(Math.max(from.y + down, shown.y + 30), shown.y + shown.height - 30);
+  const y = Math.min(Math.max(from.y + down, shown.y + EDGE), shown.y + shown.height - EDGE);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   const start = await scrolled();

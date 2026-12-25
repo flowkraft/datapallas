@@ -94,9 +94,14 @@ export function Canvas() {
     // The last tile made smaller makes the canvas shorter: scrolled to its end, it would slide away under the hand.
     if (gridRef.current) gridRef.current.style.minHeight = `${gridRef.current.offsetHeight}px`;
   };
+  // Held at the edge, a tile makes the canvas scroll. The canvas ends below its last row, not below the tile: it would run away for ever.
+  const lift = (before: Layout, tile: LayoutItem | null) => {
+    hold(before, tile);
+    if (gridRef.current) gridRef.current.style.overflowY = "clip";
+  };
   const letGo = () => {
     heldRef.current = null;
-    if (gridRef.current) gridRef.current.style.minHeight = "";
+    if (gridRef.current) gridRef.current.style.minHeight = gridRef.current.style.overflowY = "";
   };
   const compactor: Compactor = useMemo(() => ({
     ...verticalCompactor,
@@ -173,7 +178,7 @@ export function Canvas() {
             enabled: editMode,
           }}
           compactor={compactor}
-          onDragStart={hold}
+          onDragStart={lift}
           onDragStop={letGo}
           onResizeStart={hold}
           onResizeStop={letGo}
