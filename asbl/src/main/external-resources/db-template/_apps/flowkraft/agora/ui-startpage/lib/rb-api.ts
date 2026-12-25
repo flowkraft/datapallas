@@ -655,7 +655,7 @@ export interface PublishResult {
  * Publishes a canvas as a DataPallas dashboard (`POST /api/canvases/{canvasId}/export`).
  *
  * No request body is sent: the server reads everything it needs (name, connectionId, widgets,
- * filterDsl, exportedReportCode) from the canvas the client auto-saves, and derives the dashboard's
+ * filters, exportedReportCode) from the canvas the client auto-saves, and derives the dashboard's
  * id itself. The answer carries that id, so the client can update its exportedReportCode.
  */
 export async function saveDashboardToDataPallas(canvasId: string): Promise<PublishResult> {

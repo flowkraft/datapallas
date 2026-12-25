@@ -31,7 +31,7 @@ This is a **checklist, not a template**. A step the decision does not need is le
 
 ## 3 · Which widget for which answer
 
-By what the answer is, and for a category by its cardinality (`column-roles.md`, section 3). These are my words for the answer, not the canvas's labels; which widgets and chart types the canvas has today, what each needs, and the limits it applies itself are in its source (`lib/stores/` and `lib/explore-data/smart-defaults/` in `/datapallas/_apps/flowkraft/agora/ui-startpage/`). Where the two differ, I go by the source.
+By what the answer is, and for a category by its cardinality (`column-roles.md`, section 3). These are my words for the answer, not the canvas's labels; which widgets and chart types the canvas has today, what each needs, and the limits it applies itself are in its source (`lib/stores/` and `lib/explore-data/` in `/datapallas/_apps/flowkraft/agora/ui-startpage/`). Where the two differ, I go by the source.
 
 | The answer is | Widget |
 |---|---|

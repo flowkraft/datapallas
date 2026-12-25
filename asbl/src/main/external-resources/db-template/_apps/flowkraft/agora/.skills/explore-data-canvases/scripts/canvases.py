@@ -100,7 +100,7 @@ def changes(path):
     return out
 
 
-# What /cubes/{id}/sql reads of a cube widget's selection (the page's own call: generateCubeSql in lib/explore-data/rb-api.ts).
+# What /cubes/{id}/sql reads of a cube widget's selection (the page's own call: generateCubeSql in lib/rb-api.ts).
 SELECTION_KEYS = (("dimensions", []), ("measures", []), ("segments", []), ("granularities", {}), ("filters", []), ("order", []),
                   ("limit", None))
 

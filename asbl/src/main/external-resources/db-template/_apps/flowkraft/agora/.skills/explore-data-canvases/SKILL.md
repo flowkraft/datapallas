@@ -62,7 +62,9 @@ the nearest one and change what differs, instead of writing one from memory.
 **Traps the types do not show:**
 - **Some settings are read by the component that draws, whose code is not here** (most of a chart's `dslConfig.options`).
   The names and values the panel writes are the real ones, also where no file in `widgets/` speaks of them.
-- **A percent is a fraction:** 0.73 reads 73%. A gauge's `min`, `max` and bands are then fractions too, as in the demos.
+- **A percentage is a fraction (0.73) or counted to a hundred (73),** as the query makes it, and the number format says
+  which. The wrong one reads 0.73% or 7,300%. A gauge's `min`, `max` and bands are in the same measure as its number.
+- **What all widgets share is said once, in the dashboard's settings.** A widget gets its own only where it is to differ.
 - **A setting that names a column names one of the result,** and a summarized column has a name of its own there: a
   demo's visual query beside its settings shows how it is made.
 - **A cube widget runs the SQL it holds** (`dataSource.generatedSql`), not its `cubeSelection`: after I set or change

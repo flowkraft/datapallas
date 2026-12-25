@@ -27,10 +27,13 @@ export function ColumnFinder({ schema, inUse, ask, onPick, children, below }: {
   const [isOpen, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const words = search.toLowerCase().split(/[\s.]+/).filter(Boolean);
+  const isNamed = (c: ColumnSchema) => words.some((w) => c.columnName.toLowerCase().includes(w));
   const all = (schema?.tables ?? []).map((table) => ({ table, key: tableKey(refForTable(table, schema!)) }))
-    .sort((a, b) => Number(inUse.includes(b.key)) - Number(inUse.includes(a.key)))
     .map(({ table, key }) => ({ table, key, columns: table.columns.filter((c) => words.every((w) => `${key}.${c.columnName}`.toLowerCase().includes(w))) }))
-    .filter(({ columns }) => columns.length > 0);
+    .filter(({ columns }) => columns.length > 0)
+    // "count" is looked for in "country" before all of "crm_accounts".
+    .map((one) => ({ ...one, columns: [...one.columns].sort((a, b) => Number(isNamed(b)) - Number(isNamed(a))) }))
+    .sort((a, b) => Number(isNamed(b.columns[0])) - Number(isNamed(a.columns[0])) || Number(inUse.includes(b.key)) - Number(inUse.includes(a.key)));
   const shown = all.reduce<typeof all>((list, one) => {
     const room = DRAWN - list.reduce((n, t) => n + t.columns.length, 0);
     return room > 0 ? [...list, { ...one, columns: one.columns.slice(0, room) }] : list;
