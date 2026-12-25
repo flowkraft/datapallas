@@ -560,6 +560,9 @@ export function quoteTableRef(ref: TableRef | string, dialect: SqlDialect = DEFA
   return r.schema ? `${quoteIdent(r.schema, dialect)}.${name}` : name;
 }
 
+/** Whether a primary key of this database has no value twice. ClickHouse's sorts the table and says nothing about the values. */
+export const keysAreUnique = (dialect: SqlDialect = DEFAULT_DIALECT): boolean => dialect !== "clickhouse";
+
 /**
  * Apply a row limit to a finished SELECT.
  *

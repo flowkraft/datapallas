@@ -6,7 +6,7 @@
 // during a canvas edit session don't re-run `COUNT(DISTINCT)` or `MIN/MAX`.
 
 import { executeQuery, getConnectionType } from "@/lib/rb-api";
-import { quoteIdent, dialectFor, datetimeExpr, type SqlDialect } from "../sql-dialects";
+import { quoteIdent, dialectFor, datetimeExpr, limitClause, type SqlDialect } from "../sql-dialects";
 import { rowsFrom } from "../sql-text";
 import { tableKey, type TableRef } from "../table-ref";
 import { isCountry, isState, isTemporalByName, type CardinalityMap } from "./classification";
@@ -184,6 +184,34 @@ export async function probeNumericRange(
   } catch {
     return null;
   }
+}
+
+/** One value (or one pair, for a key of two columns) that stands on more than one row, and no more than one: no row back, and
+ *  each value stands once. Empty values are left out: they are linked with nothing. */
+export function valueTwiceSql(table: TableRef | string, key: readonly string[], dialect: SqlDialect): string {
+  const columns = key.map((c) => quoteIdent(c, dialect));
+  const { head, from } = rowsFrom(table, dialect);
+  const sql = `SELECT ${columns.join(", ")} FROM ${from} WHERE ${columns.map((c) => `${c} IS NOT NULL`).join(" AND ")}`
+    + ` GROUP BY ${columns.join(", ")} HAVING COUNT(*) > 1`;
+  return head + limitClause(sql, 1, dialect);
+}
+
+/** How long a list of columns waits for this answer. A big table may take longer: the answer is kept for the next time it opens. */
+const VALUE_TWICE_PATIENCE_MS = 10 * 1000;
+const VALUE_TWICE_CACHE: Map<string, { at: number; answer: Promise<boolean | null> }> = new Map();
+
+/** Whether a value stands twice in this key, asked once in five minutes. Null when the database did not say, or not in time. */
+export async function hasValueTwice(connectionId: string, table: TableRef | string, key: readonly string[]): Promise<boolean | null> {
+  const at = `${cacheKey(connectionId, table)}\u0000${key.join("\u0000")}`;
+  let entry = VALUE_TWICE_CACHE.get(at);
+  if (!entry || Date.now() - entry.at >= CARDINALITY_TTL_MS) {
+    const sql = valueTwiceSql(table, key, dialectFor(getConnectionType(connectionId)));
+    entry = { at: Date.now(), answer: executeQuery(connectionId, sql).then((r) => r.data.length > 0, () => null) };
+    VALUE_TWICE_CACHE.set(at, entry);
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const tooLong = new Promise<null>((done) => { timer = setTimeout(() => done(null), VALUE_TWICE_PATIENCE_MS); });
+  return Promise.race([entry.answer, tooLong]).finally(() => clearTimeout(timer));
 }
 
 // ────────────────────────────────────────────────────────────────────────────

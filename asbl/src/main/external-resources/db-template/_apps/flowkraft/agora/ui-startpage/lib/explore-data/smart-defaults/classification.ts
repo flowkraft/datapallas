@@ -106,7 +106,10 @@ export function isIdColumn(columnName: string, table?: TableSchema): boolean {
   // The percentage of the orders with a promotion code is no code.
   if (countsToHundred(columnName)) return false;
   if (["id", "code", "key"].includes(wordsOf(columnName).pop() ?? "")) return true;
-  if (table?.primaryKeyColumns?.includes(columnName)) return true;
+  // One column of a key of several says which row only with the others beside it: the region of a target is a name like any other. A
+  // number there, `line_no`, still counts nothing. A date is a date, also as a key.
+  const key = table?.primaryKeyColumns ?? [], own = table?.columns.find((c) => c.columnName === columnName);
+  if (key.includes(columnName) && own && !isTemporal(own) && (key.length === 1 || isNumeric(own))) return true;
   // FK hint from the JDBC `getImportedKeys` DTO — catches cases where the FK
   // name doesn't match the `/id|code|key$/i` pattern (e.g., `ShipVia` in Orders
   // is an int FK to Shippers but has no `*_id` suffix).

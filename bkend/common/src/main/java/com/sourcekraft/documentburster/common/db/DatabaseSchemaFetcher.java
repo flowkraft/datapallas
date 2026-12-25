@@ -8,6 +8,8 @@ import java.sql.DatabaseMetaData;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -479,27 +481,32 @@ public class DatabaseSchemaFetcher {
                 // Column metadata (types, nullability, remarks, defaults) is crucial for LLMs.
                 fetchColumnsForTable(metaData, catalog, tableSchemaPattern, tableName, tableSchema);
 
-                // Fetch Primary Keys (usually only relevant for TABLE type)
+                // Fetch Primary Keys (a view has none)
                 // PKs help LLMs identify unique records.
-                if ("TABLE".equalsIgnoreCase(tableType)) {
+                if (isTable(tableType)) {
                     fetchPrimaryKeysForTable(metaData, catalog, tableSchemaPattern, tableName, tableSchema);
                 }
 
-                // Fetch Foreign Keys (usually only relevant for TABLE type)
+                // Fetch Foreign Keys (a view has none)
                 // FKs define relationships, essential for LLMs to generate JOINs.
-                if ("TABLE".equalsIgnoreCase(tableType)) {
+                if (isTable(tableType)) {
                     fetchForeignKeysForTable(metaData, catalog, tableSchemaPattern, tableName, tableSchema);
                 }
 
-                // Fetch Indexes (usually only relevant for TABLE type)
+                // Fetch Indexes (a view has none)
                 // Indexes provide uniqueness info and optimization hints for LLMs.
-                if ("TABLE".equalsIgnoreCase(tableType)) {
+                if (isTable(tableType)) {
                     fetchIndexesForTable(metaData, catalog, tableSchemaPattern, tableName, tableSchema);
                 }
 
                 schemaInfo.tables.add(tableSchema);
             }
         }
+    }
+
+    /** A table and not a view. DuckDB calls it "BASE TABLE", as the SQL standard does. */
+    private static boolean isTable(String tableType) {
+        return "TABLE".equalsIgnoreCase(tableType) || "BASE TABLE".equalsIgnoreCase(tableType);
     }
 
     /**
@@ -723,7 +730,7 @@ public class DatabaseSchemaFetcher {
      * Fetches primary key information for a table.
      * Uses {@link DatabaseMetaData#getPrimaryKeys(String, String, String)} to find
      * PK columns.
-     * Populates the {@code primaryKeyColumns} list in the {@link TableSchema}.
+     * Populates the {@code primaryKeyColumns} list in the {@link TableSchema}, in the order of the key.
      *
      * @param metaData      The DatabaseMetaData instance.
      * @param catalog       The catalog name (may be null).
@@ -735,15 +742,15 @@ public class DatabaseSchemaFetcher {
     private void fetchPrimaryKeysForTable(DatabaseMetaData metaData, String catalog, String schemaPattern,
             String tableName, TableSchema tableSchema) throws SQLException {
         log.debug("Fetching primary keys for table: {}", tableName);
+        // JDBC answers the columns by their names; KEY_SEQ says their places in the key.
+        Map<String, Integer> places = new LinkedHashMap<>();
         try (ResultSet pkResultSet = metaData.getPrimaryKeys(catalog, schemaPattern, tableName)) {
             while (pkResultSet.next()) {
-                String pkColumnName = pkResultSet.getString("COLUMN_NAME");
-                // String pkName = pkResultSet.getString("PK_NAME"); // Can get PK constraint
-                // name if needed
-                tableSchema.primaryKeyColumns.add(pkColumnName);
-                log.trace("  Added primary key column: {}", pkColumnName);
+                places.put(pkResultSet.getString("COLUMN_NAME"), pkResultSet.getInt("KEY_SEQ"));
             }
         }
+        places.entrySet().stream().sorted(Map.Entry.comparingByValue()).forEach(place -> tableSchema.primaryKeyColumns.add(place.getKey()));
+        log.trace("  Primary key columns: {}", tableSchema.primaryKeyColumns);
     }
 
     /**
@@ -772,11 +779,12 @@ public class DatabaseSchemaFetcher {
                 ForeignKeySchema fkSchema = new ForeignKeySchema();
                 fkSchema.fkName = fkResultSet.getString("FK_NAME"); // Foreign key constraint name
                 fkSchema.fkColumnName = fkResultSet.getString("FKCOLUMN_NAME"); // Column in *this* table
+                fkSchema.pkTableSchema = schemaOfTarget(fkResultSet);
                 fkSchema.pkTableName = fkResultSet.getString("PKTABLE_NAME"); // Referenced PK table
                 fkSchema.pkColumnName = fkResultSet.getString("PKCOLUMN_NAME"); // Referenced PK column
+                fkSchema.keySeq = fkResultSet.getInt("KEY_SEQ"); // Its place in a key of several columns
                 // Can also get update/delete rules: fkResultSet.getShort("UPDATE_RULE"),
                 // fkResultSet.getShort("DELETE_RULE")
-                // Can get sequence number for multi-column FKs: fkResultSet.getShort("KEY_SEQ")
                 tableSchema.foreignKeys.add(fkSchema);
                 log.trace("  Added foreign key: {} ({}) -> {}({})",
                         fkSchema.fkName, fkSchema.fkColumnName, fkSchema.pkTableName, fkSchema.pkColumnName);
@@ -784,6 +792,15 @@ public class DatabaseSchemaFetcher {
         }
         // To get FKs that reference *this* table's PK, use
         // metaData.getExportedKeys(...)
+    }
+
+    /** Where the referenced table is: its schema, or its database where a database is the schema (MySQL, MariaDB) and it is another one. */
+    private static String schemaOfTarget(ResultSet importedKey) throws SQLException {
+        String schema = importedKey.getString("PKTABLE_SCHEM");
+        if (StringUtils.isNotBlank(schema))
+            return schema;
+        String database = importedKey.getString("PKTABLE_CAT");
+        return StringUtils.isBlank(database) || database.equals(importedKey.getString("FKTABLE_CAT")) ? null : database;
     }
 
     /**

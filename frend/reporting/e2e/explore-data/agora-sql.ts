@@ -15,6 +15,7 @@ import {
   cardinalitySql,
   dateRangeSql,
   numericRangeSql,
+  valueTwiceSql,
 } from "@/lib/explore-data/smart-defaults/probes";
 import type { SqlDialect, SqlLiteralKind, TableRef } from "@/lib/explore-data/sql-dialects";
 import type { VisualQuery } from "@/lib/stores/canvas-store";
@@ -33,7 +34,7 @@ export const VENDOR_KEYS: SqlDialect[] = [
 ];
 
 export interface AgoraProbe {
-  kind: "dateRange" | "numericRange" | "cardinality";
+  kind: "dateRange" | "numericRange" | "cardinality" | "valueTwice";
   table: TableRef | string;
   column?: string;
   columns?: string[];
@@ -141,6 +142,8 @@ export function buildAgoraCaseSql(one: AgoraCase, vendor: SqlDialect): string {
         return numericRangeSql(probe.table, required(probe.column, one.id, "column"), vendor);
       case "cardinality":
         return cardinalitySql(probe.table, required(probe.columns, one.id, "columns"), vendor);
+      case "valueTwice":
+        return valueTwiceSql(probe.table, required(probe.columns, one.id, "columns"), vendor);
       default:
         throw new Error(`${one.id}: no probe of kind '${probe.kind}'`);
     }

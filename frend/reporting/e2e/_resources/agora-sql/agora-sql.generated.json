@@ -208,6 +208,28 @@
     "oracle": "SELECT COUNT(DISTINCT \"stage\") AS \"stage\" FROM \"cube_demo\".\"crm_deals\"",
     "db2": "SELECT COUNT(DISTINCT \"stage\") AS \"stage\" FROM \"cube_demo\".\"crm_deals\""
   },
+  "a14-probe-value-twice": {
+    "sqlite": "SELECT \"order_id\" FROM \"cube_demo\".\"shop_order_lines\" WHERE \"order_id\" IS NOT NULL GROUP BY \"order_id\" HAVING COUNT(*) > 1\nLIMIT 1",
+    "duckdb": "SELECT \"order_id\" FROM \"cube_demo\".\"shop_order_lines\" WHERE \"order_id\" IS NOT NULL GROUP BY \"order_id\" HAVING COUNT(*) > 1\nLIMIT 1",
+    "postgres": "SELECT \"order_id\" FROM \"cube_demo\".\"shop_order_lines\" WHERE \"order_id\" IS NOT NULL GROUP BY \"order_id\" HAVING COUNT(*) > 1\nFETCH FIRST 1 ROWS ONLY",
+    "mysql": "SELECT `order_id` FROM `cube_demo`.`shop_order_lines` WHERE `order_id` IS NOT NULL GROUP BY `order_id` HAVING COUNT(*) > 1\nLIMIT 1",
+    "mariadb": "SELECT `order_id` FROM `cube_demo`.`shop_order_lines` WHERE `order_id` IS NOT NULL GROUP BY `order_id` HAVING COUNT(*) > 1\nLIMIT 1",
+    "clickhouse": "SELECT \"order_id\" FROM \"cube_demo\".\"shop_order_lines\" WHERE \"order_id\" IS NOT NULL GROUP BY \"order_id\" HAVING COUNT(*) > 1\nLIMIT 1",
+    "sqlserver": "SELECT TOP 1 [order_id] FROM [cube_demo].[shop_order_lines] WHERE [order_id] IS NOT NULL GROUP BY [order_id] HAVING COUNT(*) > 1",
+    "oracle": "SELECT \"order_id\" FROM \"cube_demo\".\"shop_order_lines\" WHERE \"order_id\" IS NOT NULL GROUP BY \"order_id\" HAVING COUNT(*) > 1\nFETCH FIRST 1 ROWS ONLY",
+    "db2": "SELECT \"order_id\" FROM \"cube_demo\".\"shop_order_lines\" WHERE \"order_id\" IS NOT NULL GROUP BY \"order_id\" HAVING COUNT(*) > 1\nFETCH FIRST 1 ROWS ONLY"
+  },
+  "a14-probe-pair-never-twice": {
+    "sqlite": "SELECT \"order_id\", \"line_no\" FROM \"cube_demo\".\"shop_order_lines\" WHERE \"order_id\" IS NOT NULL AND \"line_no\" IS NOT NULL GROUP BY \"order_id\", \"line_no\" HAVING COUNT(*) > 1\nLIMIT 1",
+    "duckdb": "SELECT \"order_id\", \"line_no\" FROM \"cube_demo\".\"shop_order_lines\" WHERE \"order_id\" IS NOT NULL AND \"line_no\" IS NOT NULL GROUP BY \"order_id\", \"line_no\" HAVING COUNT(*) > 1\nLIMIT 1",
+    "postgres": "SELECT \"order_id\", \"line_no\" FROM \"cube_demo\".\"shop_order_lines\" WHERE \"order_id\" IS NOT NULL AND \"line_no\" IS NOT NULL GROUP BY \"order_id\", \"line_no\" HAVING COUNT(*) > 1\nFETCH FIRST 1 ROWS ONLY",
+    "mysql": "SELECT `order_id`, `line_no` FROM `cube_demo`.`shop_order_lines` WHERE `order_id` IS NOT NULL AND `line_no` IS NOT NULL GROUP BY `order_id`, `line_no` HAVING COUNT(*) > 1\nLIMIT 1",
+    "mariadb": "SELECT `order_id`, `line_no` FROM `cube_demo`.`shop_order_lines` WHERE `order_id` IS NOT NULL AND `line_no` IS NOT NULL GROUP BY `order_id`, `line_no` HAVING COUNT(*) > 1\nLIMIT 1",
+    "clickhouse": "SELECT \"order_id\", \"line_no\" FROM \"cube_demo\".\"shop_order_lines\" WHERE \"order_id\" IS NOT NULL AND \"line_no\" IS NOT NULL GROUP BY \"order_id\", \"line_no\" HAVING COUNT(*) > 1\nLIMIT 1",
+    "sqlserver": "SELECT TOP 1 [order_id], [line_no] FROM [cube_demo].[shop_order_lines] WHERE [order_id] IS NOT NULL AND [line_no] IS NOT NULL GROUP BY [order_id], [line_no] HAVING COUNT(*) > 1",
+    "oracle": "SELECT \"order_id\", \"line_no\" FROM \"cube_demo\".\"shop_order_lines\" WHERE \"order_id\" IS NOT NULL AND \"line_no\" IS NOT NULL GROUP BY \"order_id\", \"line_no\" HAVING COUNT(*) > 1\nFETCH FIRST 1 ROWS ONLY",
+    "db2": "SELECT \"order_id\", \"line_no\" FROM \"cube_demo\".\"shop_order_lines\" WHERE \"order_id\" IS NOT NULL AND \"line_no\" IS NOT NULL GROUP BY \"order_id\", \"line_no\" HAVING COUNT(*) > 1\nFETCH FIRST 1 ROWS ONLY"
+  },
   "a15-deals-won-and-big": {
     "sqlite": "SELECT COUNT(*) AS \"count\"\nFROM \"cube_demo\".\"crm_deals\"\nWHERE \"stage\" = 'Closed Won'\n  AND \"amount\" >= 13000",
     "duckdb": "SELECT COUNT(*) AS \"count\"\nFROM \"cube_demo\".\"crm_deals\"\nWHERE \"stage\" = 'Closed Won'\n  AND \"amount\" >= 13000",

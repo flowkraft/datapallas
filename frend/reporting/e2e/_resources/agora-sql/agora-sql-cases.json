@@ -324,6 +324,22 @@
       "rows": [[6]]
     },
     {
+      "id": "a14-probe-value-twice",
+      "group": "A",
+      "proves": "whether a column has a value twice, which decides if a table can be linked by it: an order has more than one line, and one row back is enough to know. WHICH order comes back is not defined",
+      "probe": { "kind": "valueTwice", "table": { "schema": "cube_demo", "name": "shop_order_lines" }, "columns": ["order_id"] },
+      "columns": ["order_id"],
+      "rowCount": 1
+    },
+    {
+      "id": "a14-probe-pair-never-twice",
+      "group": "A",
+      "proves": "the same question of a key of two columns: an order has each line number once, so no row comes back",
+      "probe": { "kind": "valueTwice", "table": { "schema": "cube_demo", "name": "shop_order_lines" }, "columns": ["order_id", "line_no"] },
+      "columns": ["order_id", "line_no"],
+      "rows": []
+    },
+    {
       "id": "a15-deals-won-and-big",
       "group": "A",
       "proves": "two filters joined with AND: 402 deals are Closed Won and 858 are at or above 13000.00, and only 274 are both, so an OR or a dropped filter is caught",

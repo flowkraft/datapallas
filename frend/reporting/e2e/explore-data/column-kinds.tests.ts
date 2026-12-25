@@ -6,8 +6,10 @@ import {
   isTemporalLike, splitDimsAndMeasures,
 } from "@/lib/explore-data/smart-defaults";
 import { formatOfCells } from "@/lib/explore-data/cell-format";
+import { groupColumns, isMeasure } from "@/lib/explore-data/question-steps";
 import type { ColumnSchema } from "@/lib/explore-data/types";
 import { categoriesSchema, customersSchema, orderDetailsSchema, ordersSchema, productsSchema, warehouseLocationsColumns } from "./fixtures/northwind.fixture";
+import { CUBE_DEMO, DASH_DEMO, tableNamed, withoutKeys } from "./fixtures/sample-schemas";
 
 describe("Column classification", () => {
   it("'Discontinued' is classified as boolean", () => {
@@ -62,6 +64,28 @@ describe("ShipVia is correctly detected as an ID column (FK without '_id' suffix
 
   it("isIdColumn('ShipCountry', ordersSchema) returns false — not an ID or FK", () => {
     expect(isIdColumn("ShipCountry", ordersSchema)).toBe(false);
+  });
+});
+
+describe("A key of several columns", () => {
+  const targets = tableNamed(DASH_DEMO, "sales_targets"), lines = tableNamed(DASH_DEMO, "order_lines");
+  it("the month and the region of a target are a date and a name like any other", () => {
+    expect(["month", "region"].filter((c) => isIdColumn(c, targets))).toEqual([]);
+    expect(groupColumns(targets.columns, targets, "chart", 0).first.map((c) => c.columnName)).toEqual(["month", "region"]);
+  });
+  it("the number of a line is nothing to add up", () => {
+    expect(isMeasure(lines.columns.find((c) => c.columnName === "line_no")!, lines)).toBeFalse();
+    expect(isMeasure(lines.columns.find((c) => c.columnName === "qty")!, lines)).toBeTrue();
+  });
+  it("a text alone is the key of its row, and a date stays a date", () => {
+    const of = (columnName: string, typeName: string) => isIdColumn(columnName, { tableName: "t", tableType: "TABLE", primaryKeyColumns: [columnName], columns: [{ columnName, typeName, isNullable: false }] });
+    expect([of("ticker", "VARCHAR"), of("day", "DATE")]).toEqual([true, false]);
+  });
+  it("what a table is grouped by first is the same whether its database says the keys or not", () => {
+    for (const schema of [DASH_DEMO, CUBE_DEMO]) {
+      const first = (s: typeof schema) => s.tables.map((t) => [t.tableName, ...groupColumns(t.columns, t, "chart", 0).first.map((c) => c.columnName)].join(" "));
+      expect(first(schema)).toEqual(first(withoutKeys(schema)));
+    }
   });
 });
 

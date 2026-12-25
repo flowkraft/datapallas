@@ -2,6 +2,8 @@
 // three sample databases, and no wrong one. A wrong link puts somebody else's name beside an order; a link to a table that has the value
 // twice counts the order twice.
 import { linksOf, nameOfLink, waysFrom, type LinkRules, type ToldLink } from "@/lib/explore-data/linked-tables";
+import { hasValueTwice, valueTwiceSql } from "@/lib/explore-data/smart-defaults/probes";
+import { keysAreUnique } from "@/lib/explore-data/sql-dialects";
 import type { ForeignKeySchema, SchemaInfo } from "@/lib/explore-data/types";
 import { CUBE_DEMO, DASH_DEMO, NORTHWIND, NORTHWIND_DUCKDB, tableNamed, tablesOf, withoutKeys } from "./fixtures/sample-schemas";
 
@@ -255,5 +257,60 @@ describe("LINKED TABLES — what a link is called", () => {
     expect(called("cust_id", "customers")).toBe("customer");
     expect(called("ref", "geo_cities")).toBe("ref");
     expect(nameOfLink({ from: ["order_id", "line_no"], table: "order_lines", key: ["order_id", "line_no"] })).toBe("order_line");
+  });
+});
+
+describe("LINKED TABLES — has a column a value twice?", () => {
+  const lines = { schema: "shop", name: "order_lines" };
+  it("the database looks for one value that stands twice, and gives no more than one row", () => {
+    expect(valueTwiceSql(lines, ["order_id"], "duckdb")).toBe('SELECT "order_id" FROM "shop"."order_lines" WHERE "order_id" IS NOT NULL GROUP BY "order_id" HAVING COUNT(*) > 1\nLIMIT 1');
+    expect(valueTwiceSql("lines", ["order_id"], "sqlserver")).toBe("SELECT TOP 1 [order_id] FROM [lines] WHERE [order_id] IS NOT NULL GROUP BY [order_id] HAVING COUNT(*) > 1");
+    expect(valueTwiceSql("lines", ["order_id"], "oracle")).toMatch(/\nFETCH FIRST 1 ROWS ONLY$/);
+  });
+  it("a pair is one key: neither of the two has to stand once by itself", () => expect(valueTwiceSql("lines", ["order_id", "line_no"], "sqlite"))
+    .toBe('SELECT "order_id", "line_no" FROM "lines" WHERE "order_id" IS NOT NULL AND "line_no" IS NOT NULL GROUP BY "order_id", "line_no" HAVING COUNT(*) > 1\nLIMIT 1'));
+  it("ClickHouse alone does not keep the values of its primary key apart", () => {
+    expect((["sqlite", "duckdb", "postgres", "mysql", "mariadb", "clickhouse", "sqlserver", "oracle", "db2"] as const).filter((d) => !keysAreUnique(d))).toEqual(["clickhouse"]);
+  });
+
+  describe("asked", () => {
+    const real = globalThis.fetch;
+    let asked: string[];
+    const answers = (says: () => Promise<unknown>) => { globalThis.fetch = ((_: string, init: { body: string }) => { asked.push(JSON.parse(init.body).sql); return says(); }) as unknown as typeof fetch; };
+    const rows = (data: unknown[]) => () => Promise.resolve({ ok: true, json: async () => ({ data }) });
+    beforeEach(() => { asked = []; });
+    afterEach(() => { globalThis.fetch = real; });
+
+    it("a row back is a value that stands twice, and none is a key; each is asked once", async () => {
+      answers(rows([{ order_id: 7 }]));
+      expect(await hasValueTwice("twice-1", "lines", ["order_id"])).toBeTrue();
+      expect(await hasValueTwice("twice-1", "lines", ["order_id"])).toBeTrue();
+      expect(asked.length).toBe(1);
+      answers(rows([]));
+      expect(await hasValueTwice("twice-1", "lines", ["order_id", "line_no"])).withContext("another key of the same table").toBeFalse();
+      expect(await hasValueTwice("twice-2", "lines", ["order_id"])).withContext("the same table of another connection").toBeFalse();
+      expect(asked.length).toBe(3);
+    });
+    it("no answer is no answer: neither a yes nor a no", async () => {
+      answers(() => Promise.resolve({ ok: false, status: 500, text: async () => "no such table", json: async () => ({}) }));
+      expect(await hasValueTwice("twice-3", "lines", ["order_id"])).toBeNull();
+    });
+    it("the list does not wait for a slow database longer than ten seconds, and has the answer the next time", async () => {
+      let answer = (_: unknown) => {};
+      answers(() => new Promise((done) => { answer = done; }));
+      const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+      jasmine.clock().install();
+      try {
+        let says: boolean | null | undefined;
+        void hasValueTwice("twice-4", "lines", ["order_id"]).then((v) => { says = v; });
+        jasmine.clock().tick(9_000); await settle();
+        expect(says).toBeUndefined();
+        jasmine.clock().tick(1_000); await settle();
+        expect(says).toBeNull();
+      } finally { jasmine.clock().uninstall(); }
+      answer({ ok: true, json: async () => ({ data: [] }) });
+      expect(await hasValueTwice("twice-4", "lines", ["order_id"])).toBeFalse();
+      expect(asked.length).toBe(1);
+    });
   });
 });
