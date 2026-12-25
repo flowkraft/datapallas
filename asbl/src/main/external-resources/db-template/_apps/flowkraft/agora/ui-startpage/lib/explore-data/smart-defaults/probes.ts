@@ -198,21 +198,29 @@ export function valueTwiceSql(table: TableRef | string, key: readonly string[], 
 
 /** How long a list of columns waits for this answer. A big table may take longer: the answer is kept for the next time it opens. */
 const VALUE_TWICE_PATIENCE_MS = 10 * 1000;
-const VALUE_TWICE_CACHE: Map<string, { at: number; answer: Promise<boolean | null> }> = new Map();
+const VALUE_TWICE_CACHE: Map<string, { at: number; answer: Promise<boolean | null>; said?: boolean | null }> = new Map();
+const valueTwiceKey = (connectionId: string, table: TableRef | string, key: readonly string[]) => `${cacheKey(connectionId, table)}\u0000${key.join("\u0000")}`;
 
 /** Whether a value stands twice in this key, asked once in five minutes. Null when the database did not say, or not in time. */
 export async function hasValueTwice(connectionId: string, table: TableRef | string, key: readonly string[]): Promise<boolean | null> {
-  const at = `${cacheKey(connectionId, table)}\u0000${key.join("\u0000")}`;
+  const at = valueTwiceKey(connectionId, table, key);
   let entry = VALUE_TWICE_CACHE.get(at);
   if (!entry || Date.now() - entry.at >= CARDINALITY_TTL_MS) {
     const sql = valueTwiceSql(table, key, dialectFor(getConnectionType(connectionId)));
-    entry = { at: Date.now(), answer: executeQuery(connectionId, sql).then((r) => r.data.length > 0, () => null) };
+    // What it said last stays known until it says something new.
+    const asked: { at: number; answer: Promise<boolean | null>; said?: boolean | null } = { at: Date.now(), answer: executeQuery(connectionId, sql).then((r) => r.data.length > 0, () => null), said: entry?.said };
+    void asked.answer.then((twice) => { asked.said = twice ?? asked.said; });
+    entry = asked;
     VALUE_TWICE_CACHE.set(at, entry);
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
   const tooLong = new Promise<null>((done) => { timer = setTimeout(() => done(null), VALUE_TWICE_PATIENCE_MS); });
   return Promise.race([entry.answer, tooLong]).finally(() => clearTimeout(timer));
 }
+
+/** The same without asking: what the database has said of this key already; null when nobody asked, or it did not say. */
+export const saidValueTwice = (connectionId: string, table: TableRef | string, key: readonly string[]): boolean | null =>
+  VALUE_TWICE_CACHE.get(valueTwiceKey(connectionId, table, key))?.said ?? null;
 
 // ────────────────────────────────────────────────────────────────────────────
 // What the values of a column say it is: each value is held against the pattern of

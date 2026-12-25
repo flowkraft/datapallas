@@ -11,6 +11,7 @@
 import type { DataSource, VisualQuery } from "@/lib/stores/canvas-store";
 import { scriptOf, sqlOfScript } from "./question-script";
 import { dialectFor } from "./sql-dialects";
+import type { KeyToAsk } from "./sql-joins";
 import { readSql, type ReadContext } from "./sql-reader";
 import { asRowsOf, sameText, tablesRead } from "./sql-text";
 import { asTableRef, findTable, refForTable, tableKey } from "./table-ref";
@@ -26,10 +27,11 @@ export const ANSWER_TABLE = "your_sql";
 export type VisualSide =
   /** A question by clicks. `notes`: what comes back a little different once something is changed here, for SQL a person wrote. */
   | { kind: "question"; query: VisualQuery; notes: string[] }
-  /** SQL that clicks cannot say, and why: its answer can be filtered, grouped and sorted like a table. */
-  | { kind: "answer"; query: VisualQuery; why: string }
+  /** SQL that clicks cannot say, and why: its answer can be filtered, grouped and sorted like a table. `ask`: clicks could say it, if the
+   *  database says that each of these keys is there only once. */
+  | { kind: "answer"; query: VisualQuery; why: string; ask?: KeyToAsk[] }
   /** The same, while its columns are not known: it has not answered any row. */
-  | { kind: "unread"; why: string }
+  | { kind: "unread"; why: string; ask?: KeyToAsk[] }
   | { kind: "script" }
   | { kind: "nothing" };
 
@@ -117,7 +119,8 @@ export function visualSideOf(ds: DataSource | null | undefined, columns: ColumnS
   if (ctx.listsValues) return { kind: "unread", why: "it lists the values in its own way" };
   const reading = readSql(sql, { ...ctx, before: clicksBefore(ds), answered: columns?.map((c) => c.columnName) });
   if (reading.reads === true) return { kind: "question", query: reading.query, notes: reading.notes };
-  return columns?.length ? { kind: "answer", query: answerOf(sql, columns, ctx.connectionType), why: reading.why } : { kind: "unread", why: reading.why };
+  const { why, ask } = reading;
+  return columns?.length ? { kind: "answer", query: answerOf(sql, columns, ctx.connectionType), why, ask } : { kind: "unread", why, ask };
 }
 
 /** The rows of this SQL, asked like the rows of a table, and in the order it puts them in. */

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { asDerivedWrite, tableOf, useCanvasStore, type DataSource, type Trial, type VisualQuery, type WidgetType } from "@/lib/stores/canvas-store";
 import type { CubeInfo } from "@/lib/rb-api";
 import { ask, askAsBefore, askCube, askTable, goneOf, guess, takeOut } from "@/lib/explore-data/question-clicks";
@@ -8,6 +8,7 @@ import { runWhatWasTyped } from "@/lib/explore-data/question-run";
 import { ANSWER_TABLE, hasClicksBefore, runsByItself, tablesInUse, visualSideOf, type VisualSide } from "@/lib/explore-data/question-sides";
 import { columnsFor, partOf, saysGone, stepsOf, stepsUsed, type Step } from "@/lib/explore-data/question-steps";
 import { drawsRows } from "@/lib/explore-data/smart-defaults";
+import { hasValueTwice } from "@/lib/explore-data/smart-defaults/probes";
 import { chosenColumns, withHidden } from "@/lib/explore-data/shown-columns";
 import { rowLimitOf } from "@/lib/explore-data/sql-builder";
 import { dialectFor, hasMedian } from "@/lib/explore-data/sql-dialects";
@@ -43,12 +44,22 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
   const { today } = useDataToday(connectionId);
   const bindings = useBindings();
   const cubes = useCubes(connectionId) ?? [];
+  const [keysSaid, setKeysSaid] = useState(0);
   const side = useMemo<VisualSide>(
     () => (widget ? visualSideOf(widget.dataSource, widget.columns, howToRead(useCanvasStore.getState(), widget)) : { kind: "nothing" }),
     // What `howToRead` takes from the canvas.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [widget, schema, connectionType, parametersConfig, today],
+    [widget, schema, connectionType, parametersConfig, today, keysSaid],
   );
+  // SQL with a join is shown as clicks once the database has said that no row is there twice for it, where its keys do not tell.
+  const toAsk = "ask" in side ? side.ask : undefined;
+  useEffect(() => {
+    if (!toAsk || !connectionId) return;
+    let isOpen = true;
+    void Promise.all(toAsk.map(({ table, key }) => hasValueTwice(connectionId, table, key)))
+      .then((said) => { if (isOpen && said.some((isTwice) => isTwice !== null)) setKeysSaid((n) => n + 1); });
+    return () => { isOpen = false; };
+  }, [toAsk, connectionId]);
   // SQL that was typed and never ran is run by whoever looks what it says here.
   useEffect(() => { void runWhatWasTyped(widgetId); }, [widgetId]);
   if (!widget) return null;

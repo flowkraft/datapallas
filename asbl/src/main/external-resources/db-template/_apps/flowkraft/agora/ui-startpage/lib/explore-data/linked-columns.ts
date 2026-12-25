@@ -50,7 +50,8 @@ export function linkedColumn(way: Link[], short: string, column: string, taken: 
   return { name, column, way };
 }
 
-const wayKey = (way: readonly Link[]): string => JSON.stringify(way.map((l) => [l.from, l.tableSchema ?? null, l.table, l.key]));
+/** A key of two columns is the same one in either order. */
+const wayKey = (way: readonly Link[]): string => JSON.stringify(way.map((l) => [l.tableSchema ?? null, l.table, l.key.map((key, i) => [key, l.from[i]]).sort()]));
 export const isSameWay = (a: readonly Link[], b: readonly Link[]): boolean => wayKey(a) === wayKey(b);
 
 /** The columns a question takes from linked tables, described as its own are. One whose table or column is gone from the database is left out,
@@ -96,9 +97,12 @@ export const NO_JOINS: Joins = { lines: () => "", at: (column) => column };
  */
 export function joinsOf(own: string, linked: readonly LinkedColumn[]): Joins {
   const ways = new Map<string, Link[]>();
-  for (const { way } of linked) for (let n = 1; n <= way.length; n++) ways.set(wayKey(way.slice(0, n)), way.slice(0, n));
-  // Near ones first: each table stands after the one it is joined to, and `city` is the order's before it is the customer's.
-  const steps = [...ways.values()].sort((a, b) => a.length - b.length), names = shortNames(steps, [own]);
+  for (const { way } of linked) for (let n = 1; n <= way.length; n++) if (!ways.has(wayKey(way.slice(0, n)))) ways.set(wayKey(way.slice(0, n)), way.slice(0, n));
+  // Near ones first: each table stands after the one it is joined to, and `city` is the order's before it is the customer's. What lies
+  // behind the first of them comes first: the reader finds the same order in the text (`sql-joins.ts`).
+  const steps: Link[][] = [], behind = (way: Link[]) => [...ways.values()].filter((w) => w.length === way.length + 1 && isSameWay(w.slice(0, way.length), way));
+  for (let next = behind([]); next.length > 0; next = next.flatMap(behind)) steps.push(...next);
+  const names = shortNames(steps, [own]);
   const short = new Map(steps.map((way, i) => [wayKey(way), names[i]]));
   const nameOf = (way: Link[]) => (way.length === 0 ? own : short.get(wayKey(way))!);
   const columns = new Map(linked.map((one) => [one.name, { table: nameOf(one.way), column: one.column }]));

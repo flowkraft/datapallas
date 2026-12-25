@@ -16,6 +16,7 @@ import {
 } from "./slicer-filters";
 import { wrongSumIn } from "./repeated-numbers";
 import { drawsRows } from "./smart-defaults";
+import { saidValueTwice } from "./smart-defaults/probes";
 import { buildDistinctValuesSql, buildSql, columnKindsOf, extractParamTypes, sqlForDataSource, type BuildSqlOptions } from "./sql-builder";
 import { dialectFor } from "./sql-dialects";
 import type { ReadContext } from "./sql-reader";
@@ -45,7 +46,11 @@ export function howToWrite(canvas: Canvas, widget: Widget, dataSource = widget.d
 export function howToRead(canvas: Canvas, widget: Widget): Omit<ReadContext, "before" | "answered"> & { listsValues: boolean } {
   const { connectionType, paramTypes, today, drawsRows: isDrawnByRow } = howToWrite(canvas, widget);
   const schema = canvas.schema?.connectionId === canvas.connectionId ? canvas.schema.info : null;
-  return { schema: schema ?? NO_TABLES, connectionType, paramTypes, today, drawsRows: isDrawnByRow, listsValues: widget.type === "slicer" };
+  const standsOnce: ReadContext["standsOnce"] = (table, key) => {
+    const isTwice = canvas.connectionId ? saidValueTwice(canvas.connectionId, table, key) : null;
+    return isTwice === null ? null : !isTwice;
+  };
+  return { schema: schema ?? NO_TABLES, connectionType, paramTypes, today, drawsRows: isDrawnByRow, standsOnce, listsValues: widget.type === "slicer" };
 }
 
 /** What the slicers of this canvas do to this widget. */

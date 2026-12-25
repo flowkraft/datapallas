@@ -16,8 +16,11 @@ import { FORMULA_FUNCTIONS, parseFormula } from "./formula";
 import { isRelativeDateOp } from "./relative-dates";
 import { aggregateColumnName, buildSql, columnKindsOf, nextDay, rowLimitOf, type BuildSqlOptions } from "./sql-builder";
 import { bucketExpr, dateExpr, dialectFor, medianExpr, type SqlLiteralKind } from "./sql-dialects";
+import { withLinkedColumns } from "./linked-columns";
+import { wrongSumIn } from "./repeated-numbers";
+import { KeyNotKnown, tableNamed, withoutJoins, type JoinContext, type KeyToAsk, type WithoutJoins } from "./sql-joins";
 import { asRowsOf, parseExpr, parseSelect, partsOf, sameText, spelled, SqlNotRead, type Expr, type OrderKey, type Select } from "./sql-text";
-import { findTable, refForTable } from "./table-ref";
+import { refForTable } from "./table-ref";
 import type { SchemaInfo, TableSchema } from "./types";
 
 type Filter = VisualQuery["filters"][number];
@@ -33,6 +36,8 @@ export interface ReadContext {
   before?: VisualQuery | null;
   /** The names the answer's columns came back with, where the SQL has run: a sum without a name of its own gets its name from the database. */
   answered?: string[];
+  /** What the database has said of a key that a join goes to (`saidValueTwice`). */
+  standsOnce?: JoinContext["standsOnce"];
 }
 
 export type SqlReading =
@@ -43,8 +48,8 @@ export type SqlReading =
     /** What comes back a little different once the question is asked by clicks. */
     notes: string[];
   }
-  /** Why it cannot be shown as clicks, to follow "This SQL cannot be shown as clicks: ". */
-  | { reads: false; why: string };
+  /** Why it cannot be shown as clicks, to follow "This SQL cannot be shown as clicks: ". `ask`: it could, if each of these is there once. */
+  | { reads: false; why: string; ask?: KeyToAsk[] };
 
 const BUCKETS: TimeBucket[] = ["day", "week", "month", "quarter", "year", "day-of-week", "hour-of-day", "month-of-year", "quarter-of-year"];
 const AGGREGATES = ["COUNT", "SUM", "AVG", "MIN", "MAX", "MEDIAN"];
@@ -123,7 +128,7 @@ export function readSql(sql: string, ctx: ReadContext): SqlReading {
     if (first.sameText || !countsFromToday(first.query)) return first;
     return read(sql, ctx, withoutToday(ctx.before!));
   } catch (e) {
-    if (e instanceof SqlNotRead) return { reads: false, why: e.message };
+    if (e instanceof SqlNotRead) return { reads: false, why: e.message, ...(e instanceof KeyNotKnown ? { ask: e.ask } : {}) };
     throw e;
   }
 }
@@ -154,30 +159,34 @@ function read(sql: string, ctx: ReadContext, before: VisualQuery | null | undefi
   const isAnswerBefore = (inner: string) => answerBefore !== null && sameText(inner, answerBefore.body);
   // The builder sorts a question by its month from outside: SELECT * FROM (the question) ORDER BY. It is one question.
   let sortedOutside = false;
-  if (s.from && s.from.k === "sub" && !isAnswerBefore(s.from.sql) && s.items.length === 1 && s.items[0].expr.k === "star" && !s.distinct && !s.where && !s.having && s.groupBy.length === 0) {
+  if (s.from && s.from.k === "sub" && s.joins.length === 0 && !isAnswerBefore(s.from.sql) && s.items.length === 1 && s.items[0].expr.k === "star" && !s.distinct && !s.where && !s.having && s.groupBy.length === 0) {
     const outer = s;
     text = s.from.sql;
     s = parseSelect(text, dialect);
     if (s.limit !== undefined || (s.orderBy.length > 0 && outer.orderBy.length > 0)) throw new SqlNotRead("it reads from a query inside it");
     sortedOutside = outer.orderBy.length > 0;
-    s = { ...s, orderBy: sortedOutside ? outer.orderBy : s.orderBy, limit: outer.limit };
+    s = { ...s, orderBy: sortedOutside ? outer.orderBy : s.orderBy, limit: outer.limit, emptyWithoutPartner: outer.emptyWithoutPartner };
   }
   if (!s.from) throw new SqlNotRead("it reads no table");
-  let table: TableSchema, tableSchema: string | undefined, from: VisualQuery["from"];
-  if (s.from.k === "sub") {
+  const answered = ctx.answered && ctx.answered.length === s.items.length && !s.items.some((i) => i.expr.k === "star") ? ctx.answered : [];
+  let own: TableSchema, tableSchema: string | undefined, from: VisualQuery["from"], joins: WithoutJoins | null = null;
+  if (s.joins.length > 0) {
+    joins = withoutJoins(s, { schema: ctx.schema, dialect, before, standsOnce: ctx.standsOnce, answered });
+    s = joins.select;
+    own = joins.table;
+    tableSchema = refForTable(own, ctx.schema).schema;
+    if (joins.hasZeros) note("a row without a partner comes back empty, and not with a 0");
+  } else if (s.from.k === "sub") {
     if (!isAnswerBefore(s.from.sql)) throw new SqlNotRead("it reads from a query inside it");
     from = before!.from!;
-    table = { tableName: before!.table, tableType: "VIEW", columns: from.columns, primaryKeyColumns: [] };
+    own = { tableName: before!.table, tableType: "VIEW", columns: from.columns, primaryKeyColumns: [] };
   } else {
-    const parts = s.from.parts, name = parts[parts.length - 1], schema = parts.length > 1 ? parts[parts.length - 2] : undefined;
-    const lower = (x?: string | null) => (x || "").toLowerCase();
-    const found = findTable(ctx.schema, { name, schema })
-      || ctx.schema.tables.filter((t) => lower(t.tableName) === lower(name) && (!schema || lower(t.schemaName) === lower(schema)))
-        .sort((a, b) => Number(b.schemaName === ctx.schema.defaultSchema) - Number(a.schemaName === ctx.schema.defaultSchema))[0];
-    if (!found) throw new SqlNotRead(`${parts.join(".")} is not in the list of tables`);
-    table = found;
-    tableSchema = refForTable(found, ctx.schema).schema;
+    own = tableNamed(s.from, ctx.schema);
+    tableSchema = refForTable(own, ctx.schema).schema;
   }
+  const isSameTable = Boolean(before && before.table === own.tableName && (before.tableSchema || undefined) === tableSchema);
+  // From here on the columns of linked tables stand beside its own.
+  const table = joins ? withLinkedColumns(own, joins.linked(), ctx.schema) : own;
 
   const kinds = columnKindsOf(table.columns) as Map<string, SqlLiteralKind>;
   const columnNamed = (name: string): string | undefined =>
@@ -185,7 +194,6 @@ function read(sql: string, ctx: ReadContext, before: VisualQuery | null | undefi
   const same = (e: Expr) => spelled(e, (name) => columnNamed(name) || name.toLowerCase());
   const isTime = (column: string) => kinds.get(column) === "date" || kinds.get(column) === "timestamp";
   const ref = { name: table.tableName, schema: tableSchema };
-  const isSameTable = Boolean(before && before.table === table.tableName && (before.tableSchema || undefined) === tableSchema);
 
   /* ---- asking the builder ---- */
 
@@ -546,7 +554,8 @@ function read(sql: string, ctx: ReadContext, before: VisualQuery | null | undefi
         continue;
       }
       const term = terms[i];
-      if (term.k === "op" && term.op === "=" && isNumber(term.args[0], 1) && isNumber(term.args[1], 1)) { i++; continue; }
+      // WHERE 1 = 1 AND ..., WHERE TRUE AND ...: what people write so that each condition can start with AND.
+      if ((term.k === "word" && term.v === "TRUE") || (term.k === "op" && term.op === "=" && isNumber(term.args[0], 1) && isNumber(term.args[1], 1))) { i++; continue; }
       const span = terms[i + 1] ? spanOf(term, terms[i + 1]) : null;
       if (span) { filters.push(span); i += 2; continue; }
       const one = filterIn(term);
@@ -747,7 +756,6 @@ function read(sql: string, ctx: ReadContext, before: VisualQuery | null | undefi
   const query: VisualQuery = { kind: "table", table: table.tableName, tableSchema, filters: [], summarize: [], groupBy: [], sort: [] };
   if (from) query.from = from;
   const names: Record<string, string> = {};
-  const answered = ctx.answered && ctx.answered.length === s.items.length && !s.items.some((i) => i.expr.k === "star") ? ctx.answered : [];
   const nameAt = (i: number): string | undefined => s.items[i].name || answered[i];
   /** The name each shown part has in the Sort step. */
   const sorts: string[] = [];
@@ -815,12 +823,16 @@ function read(sql: string, ctx: ReadContext, before: VisualQuery | null | undefi
     });
     if (!hasAll && listed.length === 0) throw new SqlNotRead("it lists no column of the table");
     if (!hasAll && s.items.some((item, i) => item.expr.k === "column" && i > 0 && s.items[i - 1].expr.k !== "column")) note("columns that are worked out come last");
-    const isWhole = hasAll || (Object.keys(names).length === 0 && listed.length === table.columns.length && table.columns.every((c, i) => c.columnName === listed[i]));
+    const isWhole = hasAll || (Object.keys(names).length === 0 && listed.length === own.columns.length && own.columns.every((c, i) => c.columnName === listed[i]));
     if (!isWhole) query.columns = listed;
     mayWorkOut = false;
   }
   if (Object.keys(names).length > 0) query.names = names;
   if (s.where) query.filters = conditions(s.where);
+  if (joins) {
+    query.filters = [...query.filters, ...joins.leavingOut(query.filters)];
+    if (joins.linked().length > 0) query.linked = joins.linked();
+  }
   if (computed.length > 0) query.computed = computed;
 
   /** The number of the question that this sum is, however it is shown (rounded, as a share). */
@@ -864,7 +876,7 @@ function read(sql: string, ctx: ReadContext, before: VisualQuery | null | undefi
     const e = key.by;
     if (e.k === "number") return sorts[e.v - 1] || null;
     if (e.k === "column") {
-      const i = s.items.findIndex((_, k) => (nameAt(k) || "").toLowerCase() === e.name.toLowerCase());
+      const i = e.of === undefined ? s.items.findIndex((_, k) => (nameAt(k) || "").toLowerCase() === e.name.toLowerCase()) : -1;
       if (i >= 0) return sorts[i] || null;
       const column = columnNamed(e.name) || computed.map((one) => one.name).find((n) => n === e.name);
       if (column && (!isGrouped || query.groupBy.includes(column))) return column;
@@ -898,6 +910,8 @@ function read(sql: string, ctx: ReadContext, before: VisualQuery | null | undefi
     if (s.limit === undefined) { if (usual !== 0) query.limit = 0; }
     else if (!(before && before.limit === undefined && !before.limitParam && usual === s.limit)) query.limit = s.limit;
   }
+  const isWrong = wrongSumIn(query, kinds);
+  if (isWrong) throw new SqlNotRead(isWrong[0].toLowerCase() + isWrong.slice(1).replace(/\.$/, ""));
   return { reads: true, query, notes, sameText: sameText(buildSql(query, { ...options, drawsRows: ctx.drawsRows }), sql) };
 }
 

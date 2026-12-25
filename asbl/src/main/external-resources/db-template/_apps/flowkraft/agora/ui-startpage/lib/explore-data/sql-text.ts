@@ -108,8 +108,12 @@ export type SelectItem = Place & { expr: Expr; name?: string };
 export type Source =
   | { k: "table"; parts: string[]; as?: string }
   | { k: "sub"; sql: string; as?: string };
+/** Another table beside those before it. `LEFT` keeps the rows it has no partner for, and `INNER` leaves them out. */
+export type Join = { how: "LEFT" | "INNER"; to: Source; on?: Expr; using?: string[] };
 export type Select = {
-  distinct: boolean; items: SelectItem[]; from: Source | null;
+  distinct: boolean; items: SelectItem[]; from: Source | null; joins: Join[];
+  /** ClickHouse: a row without a partner has empty values (`join_use_nulls`), and not a 0 or a text without a letter. */
+  emptyWithoutPartner?: boolean;
   where?: Expr; groupBy: Expr[]; groupByAll: boolean; having?: Expr; orderBy: OrderKey[];
   /** How many rows at most: a number, or the filter's name it waits for. */
   limit?: number | { param: string };
@@ -122,6 +126,12 @@ const RESERVED = ["FROM", "WHERE", "GROUP", "HAVING", "ORDER", "LIMIT", "OFFSET"
   "COLLATE", "AT", "SETTINGS", "FORMAT", "PREWHERE", "ARRAY", "SAMPLE", "TABLESAMPLE", "PIVOT", "UNPIVOT", "LATERAL"];
 /** What stands between two tables, or after the first. */
 const JOINS = ["JOIN", "INNER", "LEFT", "RIGHT", "FULL", "CROSS", "NATURAL", "LATERAL", "ARRAY", "OUTER", "ASOF", "SEMI", "ANTI"];
+/** The same, in words that are a name everywhere else. */
+const JOIN_WAYS = ["ANY", "ALL", "GLOBAL", "PASTE", "POSITIONAL", "STRAIGHT_JOIN"];
+const WHY_NOT: Record<string, string> = {
+  RIGHT: "it keeps the rows of a second table that belong to nothing (RIGHT JOIN)", FULL: "it keeps the rows of both tables that belong to nothing (FULL JOIN)",
+  CROSS: "it puts each row of a table beside every row of another (CROSS JOIN)", NATURAL: "it does not say which columns link two tables (NATURAL JOIN)",
+};
 const SETS = ["UNION", "EXCEPT", "INTERSECT", "MINUS"];
 const COMPARE = ["=", "==", "<>", "!=", "<", "<=", ">", ">="];
 
@@ -129,9 +139,11 @@ class Parser {
   private p = 0;
   private readonly tokens: Token[];
   private readonly sql: string;
+  private readonly dialect: SqlDialect;
 
   constructor(sql: string, dialect: SqlDialect) {
     this.sql = sql;
+    this.dialect = dialect;
     this.tokens = tokensOf(sql, dialect);
     while (this.tokens.length && this.isOp(";", this.tokens.length - 1)) this.tokens.pop();
   }
@@ -164,8 +176,8 @@ class Parser {
     if (this.isWord("TOP")) { this.p++; const open = this.takeOp("("); limit = this.howMany(); if (open) this.needOp(")"); if (this.isWord("PERCENT") || this.isWord("WITH")) throw new SqlNotRead("it takes a part of the rows (TOP ... PERCENT)"); }
     const items: SelectItem[] = [];
     do { items.push(this.item()); } while (this.takeOp(","));
-    const out: Select = { distinct, items, from: null, groupBy: [], groupByAll: false, orderBy: [], limit };
-    if (this.takeWord("FROM")) out.from = this.source();
+    const out: Select = { distinct, items, from: null, joins: [], groupBy: [], groupByAll: false, orderBy: [], limit };
+    if (this.takeWord("FROM")) { out.from = this.source(); out.joins = this.joins(); }
     if (this.takeWord("WHERE")) out.where = this.expr();
     if (this.takeWord("GROUP")) {
       this.needWord("BY");
@@ -195,6 +207,12 @@ class Parser {
       if (this.isWord("PERCENT")) throw new SqlNotRead("it takes a part of the rows (PERCENT)");
       if (!this.takeWord("ROWS")) this.needWord("ROW");
       this.needWord("ONLY");
+    }
+    if (this.dialect === "clickhouse" && this.takeWord("SETTINGS")) {
+      const [name, is, on] = [this.peek(), this.peek(1), this.peek(2)];
+      if (name?.v !== "join_use_nulls" || is?.v !== "=" || on?.v !== "1") throw new SqlNotRead("it changes how the database works (SETTINGS)");
+      this.p += 3;
+      out.emptyWithoutPartner = true;
     }
     if (!this.done()) throw this.lost("the end");
     return out;
@@ -230,11 +248,39 @@ class Parser {
   }
 
   /** A name written straight after, without AS. */
-  private alias(): string | undefined {
+  private alias(but: readonly string[] = JOINS): string | undefined {
     const t = this.peek();
-    if (!t || (t.t !== "name" && !(t.t === "word" && !RESERVED.includes(t.v.toUpperCase()) && !JOINS.includes(t.v.toUpperCase())))) return undefined;
+    if (!t || (t.t !== "name" && !(t.t === "word" && !RESERVED.includes(t.v.toUpperCase()) && !but.includes(t.v.toUpperCase())))) return undefined;
     this.p++;
     return t.v;
+  }
+
+  private joins(): Join[] {
+    const out: Join[] = [];
+    for (;;) {
+      if (this.isOp(",")) throw new SqlNotRead("it names several tables with a comma, and not with JOIN ... ON");
+      const t = this.peek(), word = t && t.t === "word" ? t.v.toUpperCase() : "";
+      if (!JOINS.includes(word) && !JOIN_WAYS.includes(word)) return out;
+      const how = word === "LEFT" ? "LEFT" : "INNER";
+      if (word === "LEFT") { this.p++; this.takeWord("OUTER"); } else if (word === "INNER") this.p++;
+      if (!this.takeWord("JOIN")) {
+        const said = this.peek()?.v.toUpperCase() ?? "";
+        throw WHY_NOT[said] ? new SqlNotRead(WHY_NOT[said]) : [...JOINS, ...JOIN_WAYS].includes(said) ? new SqlNotRead(`it joins tables in a special way (${said})`) : this.lost("JOIN");
+      }
+      const to = this.source();
+      if (this.takeWord("ON")) { out.push({ how, to, on: this.expr() }); continue; }
+      this.needWord("USING");
+      this.needOp("(");
+      const using: string[] = [];
+      do {
+        const name = this.peek();
+        if (!name || (name.t !== "word" && name.t !== "name")) throw this.lost("a column");
+        this.p++;
+        using.push(name.v);
+      } while (this.takeOp(","));
+      this.needOp(")");
+      out.push({ how, to, using });
+    }
   }
 
   private source(): Source {
@@ -257,9 +303,9 @@ class Parser {
       if (this.isOp("(")) throw new SqlNotRead(`it reads its rows from a function (${parts.join(".")})`);
       out = { k: "table", parts };
     }
-    out.as = this.takeWord("AS") ? this.alias() : this.alias();
+    this.takeWord("AS");
+    out.as = this.alias([...JOINS, ...JOIN_WAYS]);
     const t = this.peek();
-    if (this.isOp(",") || (t && t.t === "word" && JOINS.includes(t.v.toUpperCase()))) throw new SqlNotRead("it reads several tables together (JOIN)");
     if (t && t.t === "word" && ["PIVOT", "UNPIVOT", "SAMPLE", "TABLESAMPLE", "FINAL"].includes(t.v.toUpperCase())) throw new SqlNotRead(`it uses ${t.v.toUpperCase()}`);
     return out;
   }

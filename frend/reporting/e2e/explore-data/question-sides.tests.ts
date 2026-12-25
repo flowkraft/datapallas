@@ -6,9 +6,10 @@ import type { DataSource, VisualQuery, WidgetType } from "@/lib/stores/canvas-st
 import { whatIsWrong } from "@/lib/explore-data/question-error";
 import { scriptOf, sqlOfScript } from "@/lib/explore-data/question-script";
 import {
-  changedByClicks, editorText, hasClicksBefore, runsByItself, sqlOf, tablesOf, toRun, typed, visualSideOf, withText, writtenAs, type VisualSide,
+  askedInClicks, changedByClicks, editorText, hasClicksBefore, runsByItself, sqlOf, tablesOf, toRun, typed, visualSideOf, withText, writtenAs, type VisualSide,
 } from "@/lib/explore-data/question-sides";
 import { changed, columnsFor, datesToSplit, goneFrom, groupColumns, kindsOfType, needsOrder, nextFilter, nextMeasure, nextSort, partOf, readingsOf, stepsOf, stepsUsed, takingFilter, thatFit, withAggregation, withChange, withColumn, withoutGone, withPart, withSecondPart } from "@/lib/explore-data/question-steps";
+import { withLinkedColumns } from "@/lib/explore-data/linked-columns";
 import { buildSql, columnKindsOf } from "@/lib/explore-data/sql-builder";
 import { chosenColumns } from "@/lib/explore-data/shown-columns";
 import type { ColumnSchema, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
@@ -19,6 +20,8 @@ const ORDERS: TableSchema = {
   columns: [column("order_id", "BIGINT"), column("order_ts", "TIMESTAMP"), column("channel", "VARCHAR"), column("status", "VARCHAR"), column("total_amount", "DECIMAL(12,2)"), column("is_gift", "BOOLEAN")],
 };
 const CUSTOMERS: TableSchema = { ...ORDERS, tableName: "customers", columns: [column("customer_id", "BIGINT"), column("segment", "VARCHAR")] };
+/** The same two tables with what links them. */
+const LINKED = { defaultSchema: "main", tables: [{ ...ORDERS, columns: [...ORDERS.columns, column("customer_id", "BIGINT")] }, { ...CUSTOMERS, primaryKeyColumns: ["customer_id"] }], notes: null } as unknown as SchemaInfo;
 const SCHEMA = { defaultSchema: "main", tables: [ORDERS, CUSTOMERS], notes: null } as unknown as SchemaInfo;
 const CTX = { schema: SCHEMA, connectionType: "duckdb", today: "2026-09-30" };
 const question = (more: Partial<VisualQuery> = {}): VisualQuery =>
@@ -72,6 +75,28 @@ describe("SIDES — what a person writes is the question once it works", () => {
     const again = visualSideOf(changedByClicks(ds, { ...side.query, limit: 3 }, filtered), ANSWER, CTX);
     expect(again.kind === "question" && again.query.from?.sql).toContain("JOIN shop.customers");
     expect(kindOf(visualSideOf(ds, null, CTX))).withContext("before it has answered").toBe("unread");
+  });
+  it("a join typed by hand shows as clicks, and the next click asks the same rows by a linked table", () => {
+    const ctx = { ...CTX, schema: LINKED }, sql = "SELECT c.segment AS segment, SUM(o.total_amount) AS total FROM shop.orders o JOIN shop.customers c ON c.customer_id = o.customer_id GROUP BY c.segment";
+    const ds = withText(typed(byClicks(), "sql", sql), "sql", sql, ctx, ["segment", "total"]), side = visualSideOf(ds, ANSWER, ctx);
+    if (side.kind !== "question") return fail(side);
+    expect([ds.mode, side.query.table, side.query.groupBy, side.notes]).toEqual(["sql", "orders", ["segment"], []]);
+    const writes = (query: VisualQuery) => buildSql(query, { connectionType: "duckdb", columnKinds: columnKindsOf(withLinkedColumns(LINKED.tables[0], query.linked, LINKED).columns) });
+    const next = { ...side.query, limit: 5 }, clicked = changedByClicks(ds, next, writes(next));
+    expect(clicked.kept?.text).toBe(sql);
+    // Finetune shows a join a person can read, and what it says is these clicks again.
+    expect(editorText(clicked, "sql")).toContain('FROM "shop"."orders"\nLEFT JOIN "shop"."customers" "customer" ON "orders"."customer_id" = "customer"."customer_id"\nWHERE "customer"."customer_id" IS NOT NULL\n');
+    const typedAgain = clicked.generatedSql!.replace("LIMIT 5", "LIMIT 7"), again = withText(typed(clicked, "sql", typedAgain), "sql", typedAgain, ctx);
+    expect([again.mode, again.visualQuery]).toEqual(["visual", { ...next, limit: 7 }]);
+    expect(askedInClicks(ds, ["segment", "total"], ctx)?.linked?.map((one) => one.name)).toEqual(["segment", "customer_customer_id"]);
+  });
+  it("a join to a table without a key waits for the database, and says what to ask", () => {
+    const views = { ...LINKED, tables: LINKED.tables.map((t) => ({ ...t, primaryKeyColumns: [] })) }, ds: DataSource = { mode: "sql", sql: "SELECT COUNT(*) AS n FROM shop.orders o JOIN shop.customers c USING (customer_id)" };
+    const ask = [{ table: { name: "customers", schema: "shop" }, key: ["customer_id"] }];
+    for (const [columns, kind] of [[[column("n", "BIGINT")], "answer"], [null, "unread"]] as const) {
+      expect(visualSideOf(ds, columns ? [...columns] : null, { ...CTX, schema: views })).toEqual(jasmine.objectContaining({ kind, ask, why: jasmine.stringMatching(/only once in customers/) }) as never);
+    }
+    expect(kindOf(visualSideOf(ds, null, { ...CTX, schema: views, standsOnce: () => true }))).toBe("question");
   });
   it("half a query stays half a query: the widget keeps the one that worked, and the other language does not wipe it out", () => {
     const half = typed(byClicks(), "sql", "SELECT channel, SUM("), both = typed(half, "script", "[1, 2]");

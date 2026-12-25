@@ -157,7 +157,7 @@ describe("REQUEST — SQL that asks what clicks could ask is drawn as if clicks 
     }
   });
   it("SQL that does more is known by its rows alone, and a click takes over from it", () => {
-    const joined = settledWith("tabulator", { mode: "sql", sql: "SELECT o.channel, 1 AS n FROM orders o JOIN orders p ON p.order_id = o.order_id" }, [{ channel: "web", n: 1 }]);
+    const joined = settledWith("tabulator", { mode: "sql", sql: "SELECT o.channel, 1 AS n FROM orders o JOIN orders p ON p.channel = o.channel" }, [{ channel: "web", n: 1 }]);
     expect(joined.asks).toBeUndefined();
     const listed = settledWith("tabulator", { mode: "sql", sql: "SELECT channel FROM orders" }, [{ channel: "web" }]);
     expect(listed.asks?.columns).toEqual(["channel"]);

@@ -7,7 +7,7 @@ import { linksOf, waysFrom, type LinkRules, type ToldLink } from "@/lib/explore-
 import type { ComputedColumn } from "@/lib/explore-data/computed-columns";
 import { columnsFor, fieldsOf, nextMeasure, withAggregation, type Measure } from "@/lib/explore-data/question-steps";
 import { wrongSumIn } from "@/lib/explore-data/repeated-numbers";
-import { hasValueTwice, valueTwiceSql } from "@/lib/explore-data/smart-defaults/probes";
+import { hasValueTwice, saidValueTwice, valueTwiceSql } from "@/lib/explore-data/smart-defaults/probes";
 import { keysAreUnique } from "@/lib/explore-data/sql-dialects";
 import type { ForeignKeySchema, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
 import type { VisualQuery } from "@/lib/stores/canvas-store";
@@ -300,6 +300,7 @@ describe("LINKED TABLES — has a column a value twice?", () => {
     it("no answer is no answer: neither a yes nor a no", async () => {
       answers(() => Promise.resolve({ ok: false, status: 500, text: async () => "no such table", json: async () => ({}) }));
       expect(await hasValueTwice("twice-3", "lines", ["order_id"])).toBeNull();
+      expect(saidValueTwice("twice-3", "lines", ["order_id"])).toBeNull();
     });
     it("the list does not wait for a slow database longer than ten seconds, and has the answer the next time", async () => {
       let answer = (_: unknown) => {};
@@ -317,6 +318,18 @@ describe("LINKED TABLES — has a column a value twice?", () => {
       answer({ ok: true, json: async () => ({ data: [] }) });
       expect(await hasValueTwice("twice-4", "lines", ["order_id"])).toBeFalse();
       expect(asked.length).toBe(1);
+    });
+    it("what was said is known without asking again, and stays known while the database is asked once more", async () => {
+      expect(saidValueTwice("twice-5", "lines", ["order_id"])).withContext("nobody asked").toBeNull();
+      answers(rows([]));
+      await hasValueTwice("twice-5", "lines", ["order_id"]);
+      expect([saidValueTwice("twice-5", "lines", ["order_id"]), saidValueTwice("twice-5", "lines", ["line_no"]), saidValueTwice("twice-6", "lines", ["order_id"])]).toEqual([false, null, null]);
+      jasmine.clock().install().mockDate(new Date(Date.now() + 6 * 60 * 1000));
+      try {
+        answers(() => new Promise(() => {}));
+        void hasValueTwice("twice-5", "lines", ["order_id"]);
+        expect([asked.length, saidValueTwice("twice-5", "lines", ["order_id"])]).toEqual([2, false]);
+      } finally { jasmine.clock().uninstall(); }
     });
   });
 });
