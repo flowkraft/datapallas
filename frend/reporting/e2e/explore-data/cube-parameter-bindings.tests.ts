@@ -163,6 +163,8 @@ describe('Cube parameter bindings', () => {
       expect(cubeBindableMembers(null, '')).toEqual([]);
       // A member with no name is not one anybody can bind to.
       expect(cubeBindableMembers({ dimensions: [{ name: 'Country' }, {}] }, '').length).toBe(1);
+      // The word of the tree above, where the file has one: "Ordered" there is not "OrderedAt" here.
+      expect(cubeBindableMembers({ dimensions: [{ name: 'OrderedAt', label: 'Ordered', type: 'time' }, { name: 'Country', label: 'Country' }] }, '').map((m) => m.label)).toEqual(['Ordered', undefined]);
     });
 
     it('narrows the comparisons by what the member is', () => {

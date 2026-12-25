@@ -28,7 +28,7 @@ export function CubeBindStep({ members, bindings, offers, onChange }: {
   const operatorsFor = (name: string) => { const m = members.find((one) => one.name === name); return cubeBindableOpsFor(m?.type, Boolean(m?.measure)); };
   const change = (i: number, next: (binding: CubeParamBinding) => CubeParamBinding) => onChange((now) => now.map((b, at) => (at === i ? next(b) : b)));
   const update = (i: number, patch: Partial<CubeParamBinding>) => change(i, (b) => fittingBinding({ ...b, ...patch }, members, params));
-  const names = membersThatFit(members, params).map((m) => ({ value: m.name, label: m.name }));
+  const names = membersThatFit(members, params).map((m) => ({ value: m.name, label: m.label ?? m.name }));
 
   return (
     <Step label="Dashboard filters" add="Let a filter of the dashboard narrow this cube" addId="btnAddCubeBind"

@@ -68,6 +68,8 @@ export function cubeDimensionNames(config: unknown, cubeName: string): string[] 
  *  a measure - which makes its filter a HAVING rather than a WHERE. */
 export interface CubeBindableMember {
   name: string;
+  /** What the cube calls it on the screen, where that is another word. */
+  label?: string;
   /** The cube's own type word (`string`, `number`, `time`, `boolean`, `geo`); '' when it says none. */
   type: string;
   measure: boolean;
@@ -99,10 +101,11 @@ function columnOfField(sql: unknown, table: unknown): CubeBindableMember["column
 export function cubeBindableMembers(config: unknown, cubeName: string): CubeBindableMember[] {
   const cube = cubeInFile(config, cubeName);
   const read = (declared: unknown, measure: boolean): CubeBindableMember[] =>
-    ((declared as { name?: string; type?: string; sql?: string }[] | undefined) ?? [])
+    ((declared as { name?: string; label?: string; type?: string; sql?: string }[] | undefined) ?? [])
       .map((member) => {
         const column = measure ? undefined : columnOfField(member?.sql, cube?.table);
-        return { name: String(member?.name ?? ""), type: String(member?.type ?? ""), measure, ...(column ? { column } : {}) };
+        const name = String(member?.name ?? ""), label = String(member?.label ?? "").trim();
+        return { name, ...(label && label !== name ? { label } : {}), type: String(member?.type ?? ""), measure, ...(column ? { column } : {}) };
       })
       .filter((member) => member.name !== "");
   return [...read(cube?.dimensions, false), ...read(cube?.measures, true)];
@@ -123,7 +126,7 @@ function kindOfMember(member: CubeBindableMember | undefined): Kind {
 const lastDays = (filters: Bindable[]) => new Set(filters.map((f) => f.to));
 const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
 const isAbout = (filter: Bindable, member: CubeBindableMember) =>
-  [plain(filter.label), plain(filter.to ? filter.value.replace(/_from$/, "") : filter.value)].includes(plain(member.name));
+  [plain(filter.label), plain(filter.to ? filter.value.replace(/_from$/, "") : filter.value)].some((word) => word === plain(member.name) || word === plain(member.label ?? member.name));
 
 /** The fields that can narrow this question: every dimension, and of the measures the ones it asks for (their filter is a HAVING). */
 export const narrowedBy = (members: CubeBindableMember[], asked: Pick<CubeSelection, "measures"> | undefined) =>
