@@ -31,8 +31,7 @@ export function HtmlConfig({ config, onChange }: { config: WidgetDisplayConfig; 
         meanwhile={isAnEarlierOneSeen ? "The last drawing that worked stays until then." : ""} />
       <AskAi html={html} mistake={problem ? saidOf(problem) : ""} params={drawing?.filled?.params} />
       <p className="text-[11px] leading-snug text-base-content/60">
-        <code>rows</code> is the data of this widget, <code>params</code> the filters of the dashboard. A script in it finds both, too. It can send them to another
-        address: use HTML of people you trust with them.
+        <code>rows</code> is the data of this widget, <code>params</code> the filters of the dashboard.
       </p>
       <TitleSetting config={config} onChange={onChange} />
       <MoreSettings config={config} onChange={onChange} isNamedByData />
