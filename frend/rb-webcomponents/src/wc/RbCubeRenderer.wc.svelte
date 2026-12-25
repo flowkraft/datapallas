@@ -2633,7 +2633,7 @@
       drillTruncated = !!answer?.truncated;
       const members = drillDownOf(measure);
       drillColumns = columnsOf(members.filter((name) => !measureByName(name)),
-        members.filter((name) => !!measureByName(name)), null);
+        members.filter((name) => !!measureByName(name)), null, numbers);
     } catch (e: any) {
       drillError = String(e?.message || e || 'The rows behind this number could not be read.');
       dispatch('error', { message: drillError, code: Number(e?.code ?? 0) });

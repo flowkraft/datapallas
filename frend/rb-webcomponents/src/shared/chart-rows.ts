@@ -216,7 +216,7 @@ function rowsAsDrawn(settings: DataSettings, rows: Row[]): DrawnRows {
   const type = settings.type ?? '';
   if (POINTS.has(type)) return { labels: [], ...pointsOf(settings, rows, (lines) => lines.map((_, i) => i).sort(byName(lines))) };
   const names = settings.labelField || namesColumn(rows[0]);
-  const said = settings.datasets?.length ? settings.datasets : numberColumns(rows, names).map((field) => ({ field }));
+  const said = settings.datasets?.length ? settings.datasets : numberColumns(rows, names).map((field): { field?: string; label?: string } => ({ field }));
   const [isBox, hasParts] = [type === 'boxplot', ONE_PER_NAME.has(type) && said[0]?.field !== undefined];
   // The parts are those of one number, and no color tells them apart but their own.
   const series = hasParts ? said.slice(0, 1) : said;

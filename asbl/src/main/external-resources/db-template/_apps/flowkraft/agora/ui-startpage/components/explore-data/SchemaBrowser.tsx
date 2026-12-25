@@ -318,7 +318,6 @@ export function SchemaBrowser({
                 {cubesOpen && (
                   <div className="space-y-0.5">
                     {filteredCubes.map((cube) => {
-                      const cubeKey = `cube:${cube.id}`;
                       if (isPicker) {
                         const checked = selectedCubes.has(cube.id);
                         return (

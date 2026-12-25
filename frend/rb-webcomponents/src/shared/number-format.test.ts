@@ -6,7 +6,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { currencyOfName, formatOfColumn, inDashboard, kindOfName, namesBadNews, namesGoal, namesLimit, numberIn, writeLike, writeNumber, writeTick, writtenLike } from './number-format.ts';
+import { currencyOfName, formatOfColumn, inDashboard, kindOfName, namesBadNews, namesGoal, namesLimit, numberIn, writeLike, writeNumber, writeTick, writtenLike, type NumberFormat } from './number-format.ts';
 
 const reads = (value: unknown, how: object | undefined, text: string) =>
   assert.equal(writeNumber(value, how as any).replace(/\u00a0/g, ' '), text, JSON.stringify([value, how]));
@@ -197,7 +197,7 @@ describe('on a dashboard', () => {
   });
 
   test('a column that names its currency is in that one', () => {
-    assert.equal(inDashboard({ format: 'currency' }, 'price_usd', [1], all).currency, 'USD');
+    assert.equal(inDashboard<NumberFormat>({ format: 'currency' }, 'price_usd', [1], all).currency, 'USD');
   });
 
   test('a count has no decimals, a share no currency and no short form', () => {

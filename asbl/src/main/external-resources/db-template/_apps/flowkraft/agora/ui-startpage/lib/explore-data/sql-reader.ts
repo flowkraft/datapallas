@@ -670,7 +670,7 @@ function read(sql: string, ctx: ReadContext, before: VisualQuery | null | undefi
     }
     if (!AGGREGATES.includes(fn) || !arg || (e.args.length > 1 && fn !== "MEDIAN")) return null;
     if (e.distinct) { if (fn !== "COUNT") return null; fn = "COUNT DISTINCT"; }
-    let where = e.where;
+    const where = e.where;
     if (fn === "AVG" || fn === "MEDIAN" || fn === "SUM") arg = bare(arg);
     if (fn === "MEDIAN" && arg.k === "cast") arg = arg.arg;
     const spelling = same(arg), known = [...computed, ...madeBefore].find((one) => writes(one) === spelling);

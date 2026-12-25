@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { EditorView, keymap } from "@codemirror/view";
-import { Prec, type Extension } from "@codemirror/state";
+import { Prec } from "@codemirror/state";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import { getDataToday } from "@/lib/rb-api";
 import { bringBack, runEditor, runWhatWasTyped } from "@/lib/explore-data/question-run";

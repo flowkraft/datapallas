@@ -726,7 +726,8 @@ export function withPersonsChanges(before: Settings, after: Settings): Settings 
   for (const key of Object.keys(after)) {
     if (!key.startsWith(MARK)) continue;
     const part = key.slice(MARK.length);
-    if (after[key] === true && !same(valueOf(before, part), valueOf(after, part))) delete next[key];
+    // One that came with the change itself says that this is what the data suggests.
+    if (after[key] === true && before[key] === true && !same(valueOf(before, part), valueOf(after, part))) delete next[key];
   }
   return next;
 }
