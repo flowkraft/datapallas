@@ -5,10 +5,12 @@
  *
  * Pure: no React, no store.
  */
-import type { DataSource, ParamMeta, ParametersConfig, VisualQuery, Widget } from "@/lib/stores/canvas-store";
+import type { CubeParamBinding, DataSource, ParamMeta, ParametersConfig, VisualQuery, Widget } from "@/lib/stores/canvas-store";
+import { filtersFor, fittingBinding, type CubeBindableMember } from "./cube-selection";
 import { NEXT_DAY_SUFFIX, paramNameOf } from "./date-parameters";
 import { choicesOf, entriesOf, type FilterEntry } from "./filter-kinds";
 import { sqlOf } from "./question-sides";
+import { kindsOfType } from "./question-steps";
 import { paramRefOf } from "./sql-builder";
 import { isIdColumn } from "./smart-defaults/classification";
 import type { SqlDialect } from "./sql-dialects";
@@ -31,30 +33,55 @@ function doesRead(ds: DataSource | null | undefined, name: string): boolean {
 /** The widgets whose question reads one of these filters. */
 export const widgetsReading = (names: string[], widgets: readonly Widget[]): Widget[] => widgets.filter((w) => names.some((name) => doesRead(w.dataSource, name)));
 
+/** One value is compared, several are looked up. */
+const comparedBy = (param: ParamMeta) => (param.control === "multiselect" ? "in" : "equals");
+
 /** The condition that makes a question on this column follow the filter. */
 function conditionOn(column: string, { param, to }: FilterEntry): VisualQuery["filters"][number] {
   const value = paramRefOf(param.id);
   if (to) return { column, operator: "between", value, valueTo: paramRefOf(to.id) };
-  return { column, operator: param.control === "multiselect" ? "in" : "equals", value };
+  return { column, operator: comparedBy(param), value };
 }
 
 /** The column a filter is about, and every table that has it. */
 export interface FilterColumn { column: string; tables: string[] }
 
-/** The questions by clicks that read such a table, and do not follow the filter: each with the condition that makes it. */
-export function widgetsToFilter(entry: FilterEntry, { column, tables }: FilterColumn, widgets: readonly Widget[]): { widgetId: string; condition: VisualQuery["filters"][number] }[] {
+/** A cube follows the filter by the field that shows its column. null: it has none, or none that can be compared with it. */
+function bindingOn({ column, tables }: FilterColumn, { param, to }: FilterEntry, fields: readonly CubeBindableMember[], defaultSchema: string | null | undefined): CubeParamBinding | null {
+  const plain = (name: string) => name.toLowerCase();
+  const names = new Set(tables.flatMap((t) => (t.includes(".") || !defaultSchema ? [t] : [t, `${defaultSchema}.${t}`])).map(plain));
+  const field = fields.find((f) => f.column && names.has(plain(f.column.table)) && plain(f.column.column) === plain(column));
+  const filter = { value: param.id, label: param.label ?? param.id, kinds: kindsOfType(param.type), to: to?.id };
+  return field && filtersFor(field, [filter]).length > 0 ? fittingBinding({ member: field.name, param: param.id, operator: to ? undefined : comparedBy(param) }, [...fields], [filter, ...(to ? [{ ...filter, value: to.id, to: undefined }] : [])]) : null;
+}
+
+/** What makes a question follow a filter: a condition, or for a cube a field bound to it. */
+export type Follows = { widgetId: string } & ({ condition: VisualQuery["filters"][number] } | { binding: CubeParamBinding });
+
+/** The questions by clicks about such a column that do not follow the filter: each with what makes it. `fieldsOf`: what is known of a cube. */
+export function widgetsToFilter(entry: FilterEntry, on: FilterColumn, widgets: readonly Widget[], fieldsOf?: (query: VisualQuery) => readonly CubeBindableMember[], defaultSchema?: string | null): Follows[] {
   const names = [entry.param.id, ...(entry.to ? [entry.to.id] : [])];
-  return widgets.filter(({ type, dataSource: ds }) => {
+  return widgets.flatMap(({ id, type, dataSource: ds }): Follows[] => {
     const query = ds?.mode === "visual" ? ds.visualQuery : undefined;
-    return type !== "slicer" && query && query.kind !== "cube" && !query.from && query.table && tables.includes(tableKey(refForQuery(query))) && !names.some((n) => doesRead(ds, n));
-  }).map(({ id }) => ({ widgetId: id, condition: conditionOn(column, entry) }));
+    if (type === "slicer" || !query || names.some((n) => doesRead(ds, n))) return [];
+    if (query.kind === "cube") {
+      // One that asks nothing yet follows with its first field.
+      const binding = query.cubeSelection ? bindingOn(on, entry, fieldsOf?.(query) ?? [], defaultSchema) : null;
+      return binding ? [{ widgetId: id, binding }] : [];
+    }
+    return !query.from && query.table && on.tables.includes(tableKey(refForQuery(query))) ? [{ widgetId: id, condition: conditionOn(on.column, entry) }] : [];
+  });
 }
 
 /** The conditions on this filter, once it is a list of several (looked up) or one value again (compared). */
 const AS_MANY: Record<string, string> = { equals: "in", not_equals: "not_in" }, AS_ONE: Record<string, string> = { in: "equals", not_in: "not_equals" };
-export const withCondition = (query: VisualQuery, name: string, isMany: boolean): Partial<VisualQuery> => ({
-  filters: query.filters.map((f) => (paramNameOf(f.value) === name ? { ...f, operator: (isMany ? AS_MANY : AS_ONE)[f.operator] ?? f.operator } : f)),
-});
+export function withCondition(query: VisualQuery, name: string, isMany: boolean): Partial<VisualQuery> {
+  const as = (operator: string) => (isMany ? AS_MANY : AS_ONE)[operator] ?? operator;
+  const filters = query.filters.map((f) => (paramNameOf(f.value) === name ? { ...f, operator: as(f.operator) } : f));
+  // A field of a cube that says no operator is looked up in a list, of one or of many.
+  const paramBindings = cubeBindingsOf(query).map((b) => (b.param === name && b.operator ? { ...b, operator: as(b.operator) } : b));
+  return { filters, ...(paramBindings.length > 0 ? { cubeSelection: { ...query.cubeSelection!, paramBindings } } : {}) };
+}
 
 /** The conditions on this filter once it is about another column: a question on a table that has the new one compares that. */
 export const withColumn = (query: VisualQuery, name: string, before: FilterColumn, now: FilterColumn): Partial<VisualQuery> =>
@@ -87,6 +114,13 @@ export const conditionsFor = (table: string, { parameters, columns }: Parameters
   entriesOf(parameters).flatMap((entry) => {
     const on = columnOf(entry, columns, schema, dialect);
     return on?.tables.includes(table) ? [conditionOn(on.column, entry)] : [];
+  });
+
+/** What a new question to this cube follows: every filter about a column one of its fields shows. */
+export const bindingsFor = (fields: readonly CubeBindableMember[], { parameters, columns }: ParametersConfig, schema: SchemaInfo | null | undefined, dialect: SqlDialect): CubeParamBinding[] =>
+  entriesOf(parameters).flatMap((entry) => {
+    const on = columnOf(entry, columns, schema, dialect);
+    return (on && bindingOn(on, entry, fields, schema?.defaultSchema)) ?? [];
   });
 
 /** A number is not compared with a day, nor a text with a number. */

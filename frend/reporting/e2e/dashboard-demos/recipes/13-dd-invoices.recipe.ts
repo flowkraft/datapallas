@@ -64,7 +64,7 @@ The four numbers are the position: the first two always read the data's own mont
 
     // Open amount
     { kind: 'pickCube', key: 'w-dd13-kpi-open-amount', cubeId: 'dd-finance' },
-    { kind: 'cubeFields', cube: { dimensions: [], measures: ['OpenAmount'] } },
+    { kind: 'cubeFields', cube: { dimensions: [], measures: ['OpenAmount'], without: ['Status', 'IssuedAt'] } },
     { kind: 'displayConfig', widget: 'value', config: { title: 'Open amount' } },
     { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 2 } },
 
@@ -90,10 +90,6 @@ The four numbers are the position: the first two always read the data's own mont
         dimensions: ['IssuedAt', 'Status'],
         measures: ['Billed'],
         granularities: { IssuedAt: 'month' },
-        follows: [
-          { member: 'IssuedAt', operator: 'between', filter: 'issuedFrom', filterTo: 'issuedTo' },
-          { member: 'Status', operator: 'in', filter: 'status' },
-        ],
       },
     },
     { kind: 'displayConfig', widget: 'chart', config: { type: 'bar', stacked: 'on' } },
@@ -124,10 +120,6 @@ The four numbers are the position: the first two always read the data's own mont
         dimensions: ['Customer'],
         measures: ['Billed'],
         limit: 10,
-        follows: [
-          { member: 'IssuedAt', operator: 'between', filter: 'issuedFrom', filterTo: 'issuedTo' },
-          { member: 'Status', operator: 'in', filter: 'status' },
-        ],
       },
     },
     { kind: 'displayConfig', widget: 'chart', config: { title: 'Top 10 customers by billed amount', type: 'row' } },

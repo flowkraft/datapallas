@@ -84,7 +84,7 @@ export async function selectConnection(
 // ── Canvas lifecycle helpers ──────────────────────────────────────────────────
 
 /** Navigate to the canvas list, create a fresh canvas, and optionally rename it. It starts as somebody's first one does: a new canvas has
- *  the currency, the formats and the colors its author chose last, and those of the test before are nobody's choice here.
+ *  the connection, the currency, the formats and the colors its author chose last, and those of the test before are nobody's choice here.
  *  Does NOT select a connection — call selectConnection() afterwards. */
 export async function createFreshCanvas(
   page: Page,
@@ -95,7 +95,7 @@ export async function createFreshCanvas(
   await page.goto(canvasUrl);
   await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
   await page.locator('#btnNewCanvas').waitFor({ state: 'visible', timeout: 15_000 });
-  await page.evaluate(() => localStorage.removeItem('rb-last-dashboard'));
+  await page.evaluate(() => ['rb-last-dashboard', 'rb-last-connection'].forEach((key) => localStorage.removeItem(key)));
   await page.locator('#btnNewCanvas').click();
   await page.waitForURL(/\/explore-data\/[^/]+$/, { timeout: 15_000 });
   await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
@@ -109,13 +109,11 @@ export async function createFreshCanvas(
   }
 }
 
-/** Click a table in SchemaBrowser and confirm "Yes" to add it to the canvas.
+/** Click a table in SchemaBrowser: the canvas gets a widget that shows it.
  *  Uses attribute selector so table names with spaces (e.g. "Order Details") work. */
 export async function addTableToCanvas(page: Page, tableName: string): Promise<void> {
   await page.locator(`[id="btnTable-${tableName}"]`).waitFor({ state: 'visible', timeout: 10_000 });
   await page.locator(`[id="btnTable-${tableName}"]`).click();
-  await page.locator(`[id="btnConfirmAdd-${tableName}"]`).waitFor({ state: 'visible', timeout: 5_000 });
-  await page.locator(`[id="btnConfirmAdd-${tableName}"]`).click();
   await panelIsThere(page);
 }
 
@@ -125,15 +123,12 @@ async function panelIsThere(page: Page): Promise<void> {
   await waitForAnswer(page);
 }
 
-/** Click a cube in SchemaBrowser and confirm "Yes" to add it as a cube-backed
- *  widget. The new widget defaults to the `pivot` type and renders the
+/** Click a cube in SchemaBrowser: the canvas gets a cube-backed widget. The new widget defaults to the `pivot` type and renders the
  *  rb-cube-renderer in the query-builder panel; use selectCubeFields next
  *  to pick dimensions/measures, then optionally switchToWidget to change type. */
 export async function addCubeToCanvas(page: Page, cubeId: string): Promise<void> {
   await page.locator(`[id="btnCube-${cubeId}"]`).waitFor({ state: 'visible', timeout: 10_000 });
   await page.locator(`[id="btnCube-${cubeId}"]`).click();
-  await page.locator(`[id="btnConfirmAddCube-${cubeId}"]`).waitFor({ state: 'visible', timeout: 5_000 });
-  await page.locator(`[id="btnConfirmAddCube-${cubeId}"]`).click();
   await panelIsThere(page);
   await page.locator('#cubeQueryBuilderRenderer').waitFor({ state: 'visible', timeout: 15_000 });
 }
@@ -889,16 +884,26 @@ export async function publishDashboard(
 }
 
 
-/**
- * Bind one member of the selected cube widget to a dashboard filter (the "Dashboard filter" rows
- * under the cube picker). `index` is the row's position; `paramTo` is the upper end of a `between`.
- */
-export async function bindCubeMember(
-  page: Page,
-  index: number,
-  binding: { member: string; operator: string; param: string; paramTo?: string },
-): Promise<void> {
+/** The fields of the selected cube widget that follow a filter of the dashboard, in the order of their rows. */
+export async function boundCubeMembers(page: Page): Promise<string[]> {
   await openDataTab(page);
+  return page.locator('[id^="selectCubeBindMember-"]').evaluateAll((lists) => lists.map((list) => (list as HTMLSelectElement).value));
+}
+
+/** Lets the selected cube widget show everything again, whatever the filter on this field says. */
+export async function unbindCubeMember(page: Page, member: string): Promise<void> {
+  const at = (await boundCubeMembers(page)).indexOf(member);
+  if (at < 0) throw new Error(`the cube widget follows no filter on ${member}`);
+  await page.locator(`#btnRemoveCubeBind-${at}`).click();
+  await waitForAnswer(page);
+}
+
+/**
+ * Lets one more field of the selected cube widget follow a filter of the dashboard (the rows of "Dashboard filters"): a filter that is not
+ * made from the column of a field, because one that is narrows the cube by itself. `paramTo` is the filter of the last day of a period.
+ */
+export async function bindCubeMember(page: Page, binding: { member: string; operator: string; param: string; paramTo?: string }): Promise<void> {
+  const index = (await boundCubeMembers(page)).length;
   await page.locator('#btnAddCubeBind').click();
   await page.locator(`#selectCubeBindMember-${index}`).selectOption(binding.member);
   await page.locator(`#selectCubeBindOp-${index}`).selectOption(binding.operator);

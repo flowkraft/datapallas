@@ -21,7 +21,7 @@
 //
 // WHAT COMES BY ITSELF IS NOT SAID
 //
-// A widget on a table follows the filters of the dashboard made from its columns, and writes its amounts in the dashboard's currency: a
+// A widget follows the filters of the dashboard made from the columns it reads, on a table and on a cube, and writes its amounts in the dashboard's currency: a
 // recipe names a condition or a currency only where a person has to do something about it.
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -81,9 +81,12 @@ export interface VisualQuestion {
   columns?: string[];
 }
 
-/** A question asked of a cube, and the filters of the dashboard its fields follow. */
+/** A question asked of a cube. */
 export interface CubeAsk extends CubeQuestion {
+  /** The fields that follow a filter of the dashboard no field of the cube is the column of: a person says which. */
   follows?: Array<{ member: string; operator: string; filter: string; filterTo?: string }>;
+  /** The fields that no longer follow the filter made from their column. */
+  without?: string[];
 }
 
 /** The words over a widget. */

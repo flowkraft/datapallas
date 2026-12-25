@@ -62,6 +62,7 @@ import {
   askCube,
   bindCubeMember,
   bindVisualFilterToParam,
+  boundCubeMembers,
   createFreshCanvas,
   duplicateWidget,
   editorLines,
@@ -88,6 +89,7 @@ import {
   showAggregationAs,
   showColumns,
   switchToWidget,
+  unbindCubeMember,
   visualizeAs,
   waitForAnswer,
   waitForWidgetData,
@@ -1282,6 +1284,14 @@ test.describe('Canvas mechanics', () => {
         await page.waitForTimeout(1_800);
       }
       expect(await aStoredChartType(page, canvasId)).toBe('doughnut');
+
+      // − Opened again, the canvas begins as it was left: there is nothing to undo, and the keys of Undo do not empty it.
+      await page.reload();
+      await expect.poll(() => aWidgetCount(page), { timeout: 30_000 }).toBe(1);
+      await expect(page.locator('#btnCanvasUndo')).toBeDisabled();
+      await page.keyboard.press('Control+z');
+      await page.waitForTimeout(1_800);
+      expect([await aWidgetCount(page), await aStoredChartType(page, canvasId)]).toEqual([1, 'doughnut']);
     });
   });
 
@@ -2215,14 +2225,8 @@ test('(canvas mechanics) M16 Detect columns; add a cube from the schema browser'
     await expect(page.locator('#btnDetectColumns')).toHaveCount(0);
     await openDataTab(page);
 
-    // − "No" on the add prompt adds nothing.
+    // + a click on a cube adds a widget on it, and picking its fields gives it data.
     const before = await dWidgetCount(page);
-    await page.locator('[id="btnCube-dd-sales"]').click();
-    await page.locator('[id="btnCancelAddCube-dd-sales"]').click();
-    await expect(page.locator('[id="btnConfirmAddCube-dd-sales"]')).toHaveCount(0);
-    expect(await dWidgetCount(page), 'declining adds no widget').toBe(before);
-
-    // + "Yes" adds a widget on the cube, and picking its fields gives it data.
     await addCubeToCanvas(page, 'dd-sales');
     expect(await dWidgetCount(page), 'the cube adds one widget').toBe(before + 1);
     await askCube(page, { dimensions: ['Channel'], measures: ['Revenue'] });
@@ -2282,11 +2286,18 @@ test('(canvas mechanics) M17 Schema browser', async () => {
       ).toHaveAttribute('title', `${column.columnName} (${column.typeName})`);
     }
 
-    // − Cancel on the add prompt adds no widget.
-    await page.locator('[id="btnTable-dash_demo.orders"]').click();
-    await page.locator('[id="btnCancelAdd-dash_demo.orders"]').click();
-    await expect(page.locator('[id="btnConfirmAdd-dash_demo.orders"]')).toHaveCount(0);
-    expect(await dWidgetCount(page), 'cancelling adds no widget').toBe(0);
+    // + a table of another schema says which one it is, and the search finds it by that name too.
+    await expect(page.locator('[id="btnTable-dash_demo.orders"]')).toContainText('dash_demo');
+    await page.locator('#txtSchemaSearch').fill('dash_demo.');
+    await expect.poll(() => dListedTableIds(page), { timeout: 15_000 }).toEqual(everyTable.filter((id) => id.startsWith('btnTable-dash_demo.')));
+    await page.locator('#btnClearSchemaSearch').click();
+
+    // − who clicks a table twice gets one widget, and one Undo takes it back.
+    await page.locator('[id="btnTable-dash_demo.orders"]').dblclick();
+    await waitForAnswer(page);
+    expect(await dWidgetCount(page), 'one widget').toBe(1);
+    await page.locator('#btnCanvasUndo').click();
+    await expect.poll(() => dWidgetCount(page), { timeout: 10_000 }).toBe(0);
 
     // − a connection whose tables cannot be read says so, and reads them when it can.
     const SCHEMA = /\/connections\/[^/]+\/schema$/;
@@ -3812,7 +3823,7 @@ test('(canvas mechanics) M48 A number grouped in steps, and the width of the ste
   });
 });
 
-test('(canvas mechanics) M49 Pick a table or a cube, and bind a cube to a dashboard filter', async () => {
+test('(canvas mechanics) M49 Pick a table or a cube, and a cube follows the filter of the dashboard', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M49 Pick and bind', async () => {
     const orders = frozenRows('orders');
@@ -3832,17 +3843,24 @@ test('(canvas mechanics) M49 Pick a table or a cube, and bind a cube to a dashbo
     // + the picker moves the widget to a cube.
     await pickVisualCube(page, 'dd-sales');
     await expect(page.locator('#btnPickTableOrCube'), 'the picker names the cube').toContainText('Demo Sales');
+    // + the dashboard has a filter made from the column behind the cube's Channel: the cube follows it by itself.
     await askCube(page, { dimensions: ['Channel'], measures: ['Revenue'] });
-    await g4RowsWhere(page, id, (r) => r.length === channels, 'the cube answers a row per channel');
+    await g4RowsWhere(page, id, (r) => r.length === 1, 'only the web channel');
+    expect(await boundCubeMembers(page), 'the panel says which field follows it').toEqual(['Channel']);
 
-    // + a bound member narrows the cube to the dashboard filter's value.
-    await bindCubeMember(page, 0, { member: 'Channel', operator: 'equals', param: 'channel' });
-    await g4RowsWhere(page, id, (r) => r.length === 1, 'only the web channel is left');
+    // − this widget need not follow it: every channel is in.
+    await unbindCubeMember(page, 'Channel');
+    expect(await boundCubeMembers(page), 'the row is gone').toEqual([]);
+    await g4RowsWhere(page, id, (r) => r.length === channels, 'a row per channel');
 
-    // − removing the binding lets every channel back in.
-    await page.locator('#btnRemoveCubeBind-0').click();
-    await expect(page.locator('#selectCubeBindMember-0'), 'the binding row is gone').toHaveCount(0);
-    await g4RowsWhere(page, id, (r) => r.length === channels, 'every channel again');
+    // + and it can again, told by hand.
+    await bindCubeMember(page, { member: 'Channel', operator: 'equals', param: 'channel' });
+    await g4RowsWhere(page, id, (r) => r.length === 1, 'only the web channel again');
+
+    // + a filter made afterwards narrows the cube as it narrows the widgets on tables.
+    const before = Number((await eWidgetRows(page, id))[0].Revenue);
+    await addDashboardFilters(page, [{ label: 'Country', column: 'dash_demo.geo_cities.country', startsWith: 'Germany' }]);
+    await g4RowsWhere(page, id, (r) => r.length === 1 && Number(r[0].Revenue) < before, 'the web orders of one country');
 
     // − a table is not a cube: picking one again names the table.
     await pickVisualTable(page, 'dash_demo.orders');

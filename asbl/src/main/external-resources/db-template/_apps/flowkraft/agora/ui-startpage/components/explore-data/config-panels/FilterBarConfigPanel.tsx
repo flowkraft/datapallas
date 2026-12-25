@@ -8,12 +8,14 @@ import {
   asKind, entriesOf, filterOfKind, filterOnColumn, freeId, idOfLabel, kindOfFilter, rangeToIdOf, replaced, FILTER_KINDS, type FilterEntry, type FilterKind,
 } from "@/lib/explore-data/filter-kinds";
 import { columnIn, columnOf, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition, filtersAfter, withoutFilter, type FilterColumn } from "@/lib/explore-data/filter-uses";
-import { ask, askOfCube } from "@/lib/explore-data/question-clicks";
+import { cubeBindableMembers } from "@/lib/explore-data/cube-selection";
+import { ask, askOfCube, NO_FIELDS } from "@/lib/explore-data/question-clicks";
 import { tablesOf } from "@/lib/explore-data/question-sides";
 import { dialectFor } from "@/lib/explore-data/sql-dialects";
 import { refForTable, tableKey } from "@/lib/explore-data/table-ref";
 import { useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
 import { useConnectionType } from "@/lib/explore-data/use-connection-type";
+import { useCubeFiles } from "@/lib/explore-data/use-cubes";
 import { drawsData } from "@/lib/explore-data/widget-settings";
 import { parseDsl, serializeDsl, type CodeProblem } from "@/lib/rb-api";
 import { CodeEditor, CodeToggle } from "./CodeEditor";
@@ -59,6 +61,11 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
   const schema = useConnectionSchema();
   const { connectionType } = useConnectionType(connectionId);
   const dialect = dialectFor(connectionType);
+
+  // What the fields of the cubes in use show: a filter about one of those columns narrows the cube too.
+  const cubeFiles = useCubeFiles(open ? widgets.flatMap((w) => w.dataSource?.visualQuery?.cubeId ?? []) : []);
+  const fieldsOf = ({ cubeId = "", cubeName }: VisualQuery) => cubeBindableMembers(cubeFiles[cubeId]?.config ?? null, cubeName || cubeFiles[cubeId]?.name || "");
+  const toFilter = (entry: FilterEntry, column: FilterColumn) => widgetsToFilter(entry, column, widgets, fieldsOf, schema?.defaultSchema);
 
   const params = parametersConfig?.parameters ?? [];
   const entries = entriesOf(params);
@@ -143,12 +150,17 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
 
   /* What a person does to a filter is one step, with what follows from it in the questions that read it. */
 
+  /** What follows from it in one question. The server writes the SQL of a cube, so that one is there a moment later. */
+  const askAfter = (id: string, { kind, cubeId }: VisualQuery, as: (now: VisualQuery) => Partial<VisualQuery>) => {
+    if (kind === "cube") void askOfCube(id, (now) => ({ ...now, ...as(now) }), cubeFiles[cubeId ?? ""]?.config, false);
+    else ask(id, as);
+  };
+
   /** The questions by clicks that read these filters go on without them. SQL and scripts are a person's own words: they say what they miss. */
   const forget = (names: string[]) => asDerivedWrite(() => {
     for (const { id, dataSource } of widgetsReading(names, widgets)) {
       if (dataSource?.mode !== "visual" || !dataSource.visualQuery) continue;
-      if (dataSource.visualQuery.kind === "cube") void askOfCube(id, (now) => ({ ...now, ...withoutFilter(now, names) }));
-      else ask(id, (now) => withoutFilter(now, names));
+      askAfter(id, dataSource.visualQuery, (now) => withoutFilter(now, names));
     }
   });
 
@@ -156,7 +168,7 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
     const parameters = replaced(params, entry, by), name = entry.param.id;
     write(parameters);
     const inQuestions = (as: (now: VisualQuery) => Partial<VisualQuery>) => asDerivedWrite(() => {
-      for (const { id, dataSource } of widgetsReading([name], widgets)) if (dataSource?.mode === "visual" && dataSource.visualQuery?.kind !== "cube") ask(id, as);
+      for (const { id, dataSource } of widgetsReading([name], widgets)) if (dataSource?.mode === "visual" && dataSource.visualQuery) askAfter(id, dataSource.visualQuery, as);
     });
     // One value is compared, several are looked up.
     const isMany = by[0].control === "multiselect";
@@ -209,7 +221,11 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
 
   /** The questions on this column ask for what the filter says. */
   const follow = (entry: FilterEntry, column: FilterColumn) => asDerivedWrite(() => {
-    for (const { widgetId, condition } of widgetsToFilter(entry, column, widgets)) ask(widgetId, (now) => ({ filters: [...now.filters, condition] }));
+    for (const next of toFilter(entry, column)) {
+      const query = widgets.find((w) => w.id === next.widgetId)!.dataSource!.visualQuery!;
+      askAfter(next.widgetId, query, (now) => ("condition" in next ? { filters: [...now.filters, next.condition] }
+        : { cubeSelection: { ...(now.cubeSelection ?? NO_FIELDS), paramBindings: [...(now.cubeSelection?.paramBindings ?? []), next.binding] } }));
+    }
   });
 
   const remove = (entry: FilterEntry) => {
@@ -224,7 +240,7 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
     const many = widgetsReading(namesOf(entry), withData).length;
     const column = columnOf(entry, parametersConfig?.columns, schema, dialect);
     const says = many === 0 ? "It filters no widget yet: a condition in a widget's Data tab can take its value from it." : `It filters ${many === withData.length ? (many === 1 ? "the widget" : `all ${many} widgets`) : `${many} of ${withData.length} widgets`}.`;
-    return { says, more: column ? widgetsToFilter(entry, column, widgets).length : 0, onMore: () => { if (column) follow(entry, column); } };
+    return { says, more: column ? toFilter(entry, column).length : 0, onMore: () => { if (column) follow(entry, column); } };
   };
   const tablesInUse = [...new Set(widgets.flatMap((w) => tablesOf(w.dataSource, schema, connectionType)))];
 

@@ -21,8 +21,9 @@ export function CubeBindStep({ members, bindings, offers, onChange }: {
   onChange: (edit: (now: CubeParamBinding[]) => CubeParamBinding[]) => void;
 }) {
   const params = [...offers.filters, ...offers.server];
-  // No filter on this dashboard, and nothing bound: there is nothing to say.
-  if (params.length === 0 && bindings.length === 0) return null;
+  // No filter on this dashboard, and nothing bound: there is nothing to say. What the server sets comes with the first filter: a cube
+  // that shows everybody their own rows says so in its own file, for all its dashboards.
+  if (offers.filters.length === 0 && bindings.length === 0) return null;
 
   const operatorsFor = (name: string) => { const m = members.find((one) => one.name === name); return cubeBindableOpsFor(m?.type, Boolean(m?.measure)); };
   const change = (i: number, next: (binding: CubeParamBinding) => CubeParamBinding) => onChange((now) => now.map((b, at) => (at === i ? next(b) : b)));

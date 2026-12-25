@@ -31,33 +31,13 @@ The money in stock, the size of today's ordering job and the money stuck, then w
 
     // Stock value
     { kind: 'pickCube', key: 'w-dd19-kpi-stock-value', cubeId: 'dd-inventory' },
-    {
-      kind: 'cubeFields',
-      cube: {
-        dimensions: [],
-        measures: ['StockValue'],
-        follows: [
-          { member: 'Warehouse', operator: 'equals', filter: 'warehouse' },
-          { member: 'Category', operator: 'in', filter: 'category' },
-        ],
-      },
-    },
+    { kind: 'cubeFields', cube: { dimensions: [], measures: ['StockValue'] } },
     { kind: 'displayConfig', widget: 'value', config: { title: 'Stock value' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 2 } },
 
     // SKUs below reorder level
     { kind: 'pickCube', key: 'w-dd19-kpi-skus-below-reorder', cubeId: 'dd-inventory' },
-    {
-      kind: 'cubeFields',
-      cube: {
-        dimensions: [],
-        measures: ['BelowReorder'],
-        follows: [
-          { member: 'Warehouse', operator: 'equals', filter: 'warehouse' },
-          { member: 'Category', operator: 'in', filter: 'category' },
-        ],
-      },
-    },
+    { kind: 'cubeFields', cube: { dimensions: [], measures: ['BelowReorder'] } },
     { kind: 'displayConfig', widget: 'value', config: { title: 'SKUs below reorder level' } },
     { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 2 } },
 

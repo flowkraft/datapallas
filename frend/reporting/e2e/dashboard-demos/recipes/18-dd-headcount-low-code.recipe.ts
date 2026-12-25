@@ -41,10 +41,7 @@ The size and the flow first: how many people there are, how many joined this yea
       cube: {
         dimensions: [],
         measures: ['Headcount'],
-        follows: [
-          { member: 'Department', operator: 'equals', filter: 'department' },
-          { member: 'Country', operator: 'equals', filter: 'country' },
-        ],
+        follows: [{ member: 'Country', operator: 'equals', filter: 'country' }],
       },
     },
     { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 2 } },

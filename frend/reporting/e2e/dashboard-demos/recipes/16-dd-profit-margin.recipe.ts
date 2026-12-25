@@ -36,10 +36,7 @@ The board pack, in reading order: what the margin is, what it left and how much 
       cube: {
         dimensions: [],
         measures: ['MarginPct'],
-        follows: [
-          { member: 'OrderedAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' },
-          { member: 'Category', operator: 'equals', filter: 'category' },
-        ],
+        follows: [{ member: 'OrderedAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' }],
       },
     },
     { kind: 'displayConfig', widget: 'value', config: { title: 'Gross margin %' } },
@@ -52,10 +49,7 @@ The board pack, in reading order: what the margin is, what it left and how much 
       cube: {
         dimensions: [],
         measures: ['GrossProfit'],
-        follows: [
-          { member: 'OrderedAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' },
-          { member: 'Category', operator: 'equals', filter: 'category' },
-        ],
+        follows: [{ member: 'OrderedAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' }],
       },
     },
     { kind: 'displayConfig', widget: 'value', config: { title: 'Gross profit' } },
@@ -134,10 +128,7 @@ ORDER BY ord`,
         dimensions: ['Category', 'OrderedAt'],
         measures: ['MarginPct'],
         granularities: { OrderedAt: 'quarter' },
-        follows: [
-          { member: 'OrderedAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' },
-          { member: 'Category', operator: 'equals', filter: 'category' },
-        ],
+        follows: [{ member: 'OrderedAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' }],
       },
     },
     { kind: 'visualizeAs', widget: 'pivot' },

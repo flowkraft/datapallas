@@ -4,12 +4,13 @@ import { dayInWords, periodOf, readDay, startValue, USUAL_DAYS, USUAL_PERIODS, w
 import {
   asKind, choicesOf, columnChoicesSql, entriesOf, filterInWords, filterOfKind, filterOnColumn, FILTER_KINDS, idOfLabel, kindOfFilter, readList, startsWith, writeList,
 } from "@/lib/explore-data/filter-kinds";
-import { columnIn, columnOf, conditionsFor, filtersAfter, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition, withoutFilter } from "@/lib/explore-data/filter-uses";
+import { cubeBindableMembers } from "@/lib/explore-data/cube-selection";
+import { bindingsFor, columnIn, columnOf, conditionsFor, filtersAfter, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition, withoutFilter } from "@/lib/explore-data/filter-uses";
 import { askTable } from "@/lib/explore-data/question-clicks";
 import { shownValue, startText, valuesFor } from "@/lib/explore-data/filter-values";
 import { dialectFor } from "@/lib/explore-data/sql-dialects";
 import type { SchemaInfo } from "@/lib/explore-data/types";
-import { useCanvasStore, type ParamMeta, type ParametersConfig, type VisualQuery, type Widget } from "@/lib/stores/canvas-store";
+import { useCanvasStore, type CubeSelection, type ParamMeta, type ParametersConfig, type VisualQuery, type Widget } from "@/lib/stores/canvas-store";
 
 const TODAY = "2026-08-15";
 const table = (tableName: string, columns: Record<string, string>, primaryKeyColumns: string[] = []) => ({
@@ -138,6 +139,7 @@ describe("FILTERS — the value a filter has on the canvas", () => {
   it("is what it starts with, as the text a query is sent", () => {
     expect([startText({ type: "boolean" }), startText({ type: "string" }), startText({ type: "integer", defaultValue: 0 }), startText({ type: "string", defaultValue: ["a", "b,c"] })]).toEqual(["false", "", "0", "a,b\\,c"]);
     expect([shownValue({ type: "date" }, "{dataToday}", TODAY), shownValue({ type: "datetime" }, "{dataToday}", TODAY)]).toEqual([TODAY, `${TODAY}T00:00`]);
+    expect(shownValue({ type: "date" }, "{dataToday:minus 11 months, startOf month}", undefined)).withContext("until the day is known").toBe("");
   });
   it("what is picked stays while another filter is worked on, and under its new name", () => {
     const picked = { channel: "web" };
@@ -167,8 +169,38 @@ describe("FILTERS — the widgets that follow a filter", () => {
   it("a new filter is asked by every question by clicks on its table, and by no other", () => {
     const where = columnIn("shop.orders", "channel", SCHEMA);
     expect(widgetsToFilter({ param: channel }, where, [free, other, sql])).toEqual([{ widgetId: "free", condition: { column: "channel", operator: "equals", value: "${channel}" } }]);
-    expect(widgetsToFilter(period, columnIn("shop.orders", "order_ts", SCHEMA), [free])[0].condition).toEqual({ column: "order_ts", operator: "between", value: "${order_date_from}", valueTo: "${order_date_to}" });
-    expect(widgetsToFilter({ param: { ...channel, control: "multiselect" } }, where, [free])[0].condition.operator).toBe("in");
+    expect(widgetsToFilter(period, columnIn("shop.orders", "order_ts", SCHEMA), [free])).toEqual([{ widgetId: "free", condition: { column: "order_ts", operator: "between", value: "${order_date_from}", valueTo: "${order_date_to}" } }]);
+    expect(widgetsToFilter({ param: { ...channel, control: "multiselect" } }, where, [free])).toEqual([{ widgetId: "free", condition: { column: "channel", operator: "in", value: "${channel}" } }]);
+  });
+  const FIELDS = cubeBindableMembers({
+    table: "shop.order_lines",
+    dimensions: [
+      { name: "OrderedAt", type: "time", sql: "shop.orders.order_ts" }, { name: "Channel", type: "string", sql: "shop.orders.channel" }, { name: "OrderId", type: "number", sql: "${table}.order_id" },
+      { name: "Buyer", type: "string", sql: '"Customers"."Name"' }, { name: "Shouted", type: "string", sql: "upper(shop.orders.channel)" },
+    ],
+    measures: [{ name: "Revenue", type: "sum", sql: "${table}.amount" }],
+  }, "");
+  const cube = (id: string, more: Partial<CubeSelection> = {}) => byClicks(id, query([], {
+    kind: "cube", cubeId: "sales", table: "", groupBy: [], cubeSelection: { dimensions: ["Channel"], measures: ["Revenue"], segments: [], filters: [], granularities: {}, order: [], limit: null, ...more },
+  }));
+  it("a cube knows the column behind a field that is one", () => {
+    expect(FIELDS.map((f) => f.column && `${f.column.table}|${f.column.column}`)).toEqual(["shop.orders|order_ts", "shop.orders|channel", "shop.order_lines|order_id", "Customers|Name", undefined, undefined]);
+    expect(cubeBindableMembers({ table: '"Orders"', dimensions: [{ name: "Country", sql: '"Country"' }] }, "")[0].column).toEqual({ table: "Orders", column: "Country" });
+  });
+  it("a question to a cube follows a filter by the field that shows its column, once, and one that asks nothing yet with its first field", () => {
+    const where = columnIn("shop.orders", "channel", SCHEMA), days = columnIn("shop.orders", "order_ts", SCHEMA);
+    const bound = cube("bound", { paramBindings: [{ member: "Channel", param: "channel" }] }), empty = byClicks("empty", query([], { kind: "cube", cubeId: "sales", table: "" }));
+    expect(widgetsToFilter({ param: channel }, where, [cube("cube"), bound, empty], () => FIELDS)).toEqual([{ widgetId: "cube", binding: { member: "Channel", param: "channel", operator: "equals", paramTo: undefined } }]);
+    expect(widgetsToFilter({ param: { ...channel, control: "multiselect" } }, where, [cube("cube")], () => FIELDS)).toEqual([{ widgetId: "cube", binding: { member: "Channel", param: "channel", operator: "in", paramTo: undefined } }]);
+    expect(widgetsToFilter(period, days, [cube("cube")], () => FIELDS)).toEqual([{ widgetId: "cube", binding: { member: "OrderedAt", param: "order_date_from", operator: "between", paramTo: "order_date_to" } }]);
+    expect(widgetsToFilter({ param: channel }, columnIn("shop.customers", "segment", SCHEMA), [cube("cube")], () => FIELDS)).withContext("no field shows it").toEqual([]);
+    expect(widgetsToFilter({ param: channel }, where, [cube("cube")])).withContext("a cube nobody has read").toEqual([]);
+    const both = { parameters: [channel, ...on("order_ts")], columns: { order_date_from: { table: "shop.orders", column: "order_ts" } } };
+    expect(bindingsFor(FIELDS, both, SCHEMA, DUCK).map((b) => [b.member, b.param, b.paramTo])).toEqual([["Channel", "channel", undefined], ["OrderedAt", "order_date_from", "order_date_to"]]);
+  });
+  it("a table of the default schema is the same with and without its name", () => {
+    const plain = { param: { ...channel, id: "country" } }, on = { column: "Country", tables: ["Orders"] };
+    for (const table of ["Orders", "main.Orders"]) expect(widgetsToFilter(plain, on, [cube("cube")], () => [{ name: "Land", type: "string", measure: false, column: { table, column: "Country" } }], "main").length).withContext(table).toBe(1);
   });
   it("a customer filters the orders too: they say whose they are by the same name", () => {
     expect(columnIn("shop.customers", "customer_id", SCHEMA).tables).toEqual(["shop.customers", "shop.orders"]);
@@ -232,6 +264,9 @@ describe("FILTERS — the widgets that follow a filter", () => {
     const many = withCondition(follows, "channel", true).filters!;
     expect([many[0].operator, many[1].operator]).toEqual(["in", "equals"]);
     expect(withCondition({ ...follows, filters: many }, "channel", false).filters).toEqual(follows.filters);
+    const operators = (q: Partial<VisualQuery>) => q.cubeSelection?.paramBindings?.map((b) => b.operator);
+    const bound = cube("cube", { paramBindings: [{ member: "Channel", param: "channel", operator: "equals" }, { member: "OrderId", param: "order", operator: "equals" }] });
+    expect(operators(withCondition(bound.dataSource!.visualQuery!, "channel", true))).toEqual(["in", "equals"]);
   });
   it("about another column of its table, it is compared with that one; a table without it keeps its question", () => {
     const [was, now] = ["channel", "status"].map((c) => columnIn("shop.orders", c, SCHEMA));

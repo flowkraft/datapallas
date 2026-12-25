@@ -71,6 +71,21 @@ export interface CubeBindableMember {
   /** The cube's own type word (`string`, `number`, `time`, `boolean`, `geo`); '' when it says none. */
   type: string;
   measure: boolean;
+  /** The column a field shows as it is, and its table as the cube names it. None for one that is worked out. */
+  column?: { table: string; column: string };
+}
+
+const NAME = /"[^"]+"|`[^`]+`|\[[^\]]+\]|[A-Za-z_]\w*/.source;
+const COLUMN = new RegExp(`^(\\$\\{table\\}\\.)?(${NAME})(\\.(${NAME}))*$`);
+const namesIn = (sql: string) => (sql.match(new RegExp(NAME, "g")) ?? []).map((name) => name.replace(/^["`[]|["`\]]$/g, ""));
+
+/** The column behind a field that is nothing but a column: `${table}.channel`, `sales.orders.order_ts`, `"Country"`. */
+function columnOfField(sql: unknown, table: unknown): CubeBindableMember["column"] {
+  const text = String(sql ?? "").trim();
+  if (!COLUMN.test(text)) return undefined;
+  const names = namesIn(text.replace("${table}.", "")), column = names.pop()!;
+  const of = names.length > 0 ? names : namesIn(String(table ?? ""));
+  return of.length > 0 ? { table: of.join("."), column } : undefined;
 }
 
 /**
@@ -84,12 +99,11 @@ export interface CubeBindableMember {
 export function cubeBindableMembers(config: unknown, cubeName: string): CubeBindableMember[] {
   const cube = cubeInFile(config, cubeName);
   const read = (declared: unknown, measure: boolean): CubeBindableMember[] =>
-    ((declared as { name?: string; type?: string }[] | undefined) ?? [])
-      .map((member) => ({
-        name: String(member?.name ?? ""),
-        type: String(member?.type ?? ""),
-        measure,
-      }))
+    ((declared as { name?: string; type?: string; sql?: string }[] | undefined) ?? [])
+      .map((member) => {
+        const column = measure ? undefined : columnOfField(member?.sql, cube?.table);
+        return { name: String(member?.name ?? ""), type: String(member?.type ?? ""), measure, ...(column ? { column } : {}) };
+      })
       .filter((member) => member.name !== "");
   return [...read(cube?.dimensions, false), ...read(cube?.measures, true)];
 }

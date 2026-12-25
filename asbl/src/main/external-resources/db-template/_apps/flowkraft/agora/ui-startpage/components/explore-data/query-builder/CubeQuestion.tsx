@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { asDerivedWrite, useCanvasStore, type CubeParamBinding, type VisualQuery } from "@/lib/stores/canvas-store";
-import { fetchCube, fetchCubeFilterOptions, parseCubeDsl } from "@/lib/rb-api";
+import { fetchCubeFilterOptions } from "@/lib/rb-api";
 import { cubeBindableMembers, narrowedBy } from "@/lib/explore-data/cube-selection";
 import { askOfCube, NO_FIELDS } from "@/lib/explore-data/question-clicks";
 import type { DashboardBindings } from "@/lib/explore-data/use-bindings";
 import { useCubeTree } from "@/lib/explore-data/use-cube-tree";
+import { readCubeFile } from "@/lib/explore-data/use-cubes";
 import { SwitchSetting } from "../config-panels/parts";
 import { useRbElementReady } from "../widgets/useRbElementReady";
 import { CubeBindStep } from "./CubeBindStep";
@@ -36,10 +37,9 @@ export function CubeQuestion({ widgetId, query, connectionId, bindings: offers }
     let isHere = true;
     (async () => {
       try {
-        const saved = await fetchCube(cubeId);
         // The whole file: the tree's own list shows its cubes, and the name says which one it starts on.
-        const config = await parseCubeDsl(saved.dslCode);
-        if (isHere) setRead({ cubeId, config, name: saved.cubeName || "", error: null });
+        const file = await readCubeFile(cubeId);
+        if (isHere) setRead({ cubeId, ...file, error: null });
       } catch (e) {
         if (isHere) setRead({ cubeId, config: null, name: "", error: e instanceof Error ? e.message : String(e) });
       }

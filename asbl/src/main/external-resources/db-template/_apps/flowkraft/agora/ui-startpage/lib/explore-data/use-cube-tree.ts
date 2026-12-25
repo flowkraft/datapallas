@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { useCanvasStore } from "@/lib/stores/canvas-store";
+import { followedByCube, useCanvasStore } from "@/lib/stores/canvas-store";
 import { cubeBindableMembers, narrowedBy, selectionOfEvent } from "./cube-selection";
 import { askOfCube, NO_FIELDS, ticksOf } from "./question-clicks";
 
@@ -32,9 +32,10 @@ export function useCubeTree(widgetId: string, tree: RefObject<HTMLElement | null
       shown.current = ticksOf(now?.selection);
       if (!now) return;
       const why = await askOfCube(widgetId, (q) => {
-        // A measure that is not asked for any more takes its condition along.
-        const fields = config ? narrowedBy(cubeBindableMembers(config, now.cubeName || name), now.selection).map((m) => m.name) : undefined;
-        const paramBindings = q.cubeSelection?.paramBindings?.filter((b) => !fields || fields.includes(b.member));
+        const fields = config ? narrowedBy(cubeBindableMembers(config, now.cubeName || name), now.selection) : undefined;
+        // A new question follows the filters of the dashboard. A measure that is not asked for any more takes its condition along.
+        const paramBindings = q.cubeSelection ? q.cubeSelection.paramBindings?.filter((b) => !fields || fields.some((f) => f.name === b.member))
+          : followedByCube(useCanvasStore.getState(), fields ?? []);
         return { ...q, cubeName: now.cubeName || name, cubeSelection: { ...now.selection, ...(paramBindings?.length ? { paramBindings } : {}) } };
       }, config);
       setRefused(why === null ? null : { cubeId, why });

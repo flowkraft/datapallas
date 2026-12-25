@@ -128,6 +128,7 @@ function cubeInWords(cube: CubeAsk): string {
   const parts = [`tick ${listed([...cube.measures, ...by, ...(cube.segments ?? [])].map((name) => `**${name}**`))}`];
   if (cube.order) parts.push(`sort by ${cube.order.member}`);
   if (cube.limit !== undefined) parts.push(`stop after ${cube.limit} rows`);
+  if (cube.without?.length) parts.push(`under **Dashboard filters**, take away ${listed(cube.without)}`);
   if (cube.follows?.length) {
     parts.push(`under **Dashboard filters**, let ${listed(cube.follows.map(({ member, filter, filterTo }) => `${filter}${filterTo ? ` and ${filterTo}` : ''} narrow ${member}`))}`);
   }

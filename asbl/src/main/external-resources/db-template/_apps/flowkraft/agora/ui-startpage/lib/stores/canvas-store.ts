@@ -14,7 +14,8 @@ import { clearWidgetExecCache, forgetWidgetExec } from "@/lib/explore-data/widge
 import { queryTookMs } from "@/lib/explore-data/canvas-door";
 import { startPicksOf } from "@/lib/explore-data/slicer-filters";
 import { startTexts, valuesFor } from "@/lib/explore-data/filter-values";
-import { conditionsFor } from "@/lib/explore-data/filter-uses";
+import type { CubeBindableMember } from "@/lib/explore-data/cube-selection";
+import { bindingsFor, conditionsFor } from "@/lib/explore-data/filter-uses";
 import { askedInClicks, type Side } from "@/lib/explore-data/question-sides";
 import { rowLimitOf } from "@/lib/explore-data/sql-builder";
 import { howToRead } from "@/lib/explore-data/widget-request";
@@ -628,11 +629,14 @@ export function withFilters({ parametersConfig, filterValues, filterVersion }: C
   return { parametersConfig: next, ...(values === filterValues ? {} : { filterValues: values, filterVersion: filterVersion + 1 }) };
 }
 
+type Asked = Pick<CanvasState, "connectionId" | "schema" | "parametersConfig">;
+const factsFor = ({ connectionId, schema }: Asked) => [schema?.connectionId === connectionId ? schema.info : null, dialectFor(getConnectionType(connectionId))] as const;
+
 /** What a new question on this table is asked: what the dashboard's filters say of its columns. */
-export function followed({ connectionId, schema, parametersConfig }: Pick<CanvasState, "connectionId" | "schema" | "parametersConfig">, table: TableRef): VisualQuery["filters"] {
-  const info = schema?.connectionId === connectionId ? schema.info : null;
-  return conditionsFor(tableKey(table), parametersConfig, info, dialectFor(getConnectionType(connectionId)));
-}
+export const followed = (canvas: Asked, table: TableRef): VisualQuery["filters"] => conditionsFor(tableKey(table), canvas.parametersConfig, ...factsFor(canvas));
+
+/** The same for a new question to a cube. */
+export const followedByCube = (canvas: Asked, fields: CubeBindableMember[]): CubeParamBinding[] => bindingsFor(fields, canvas.parametersConfig, ...factsFor(canvas));
 
 export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => ({
   ...DEFAULT_STATE,
@@ -715,8 +719,8 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     const widgets = get().widgets;
     const widget: Widget = {
       id,
-      type: "pivot",
-      gridPosition: placeFor("pivot", widgets),
+      type: "value",
+      gridPosition: placeFor("value", widgets),
       dataSource: {
         mode: "visual",
         visualQuery: {
@@ -729,7 +733,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
           sort: [],
         },
       },
-      // It starts as a pivot.
+      // It starts as one number: the first field people tick. The next one makes it a chart or a table.
       displayConfig: TYPE_FROM_DATA,
       columns: null,
       shape: null,

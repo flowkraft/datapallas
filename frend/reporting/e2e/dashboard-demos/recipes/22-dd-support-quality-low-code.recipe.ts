@@ -35,10 +35,6 @@ Quality over time first - CSAT month by month, the SLA against its target from \
         dimensions: ['OpenedAt'],
         measures: ['AvgCsat'],
         granularities: { OpenedAt: 'month' },
-        follows: [
-          { member: 'Team', operator: 'equals', filter: 'team' },
-          { member: 'OpenedAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' },
-        ],
       },
     },
     { kind: 'visualizeAs', widget: 'trend' },
@@ -104,10 +100,6 @@ ORDER BY t.channel, resolution_hours`,
       cube: {
         dimensions: ['Channel'],
         measures: ['AvgCsat'],
-        follows: [
-          { member: 'Team', operator: 'equals', filter: 'team' },
-          { member: 'OpenedAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' },
-        ],
       },
     },
     {

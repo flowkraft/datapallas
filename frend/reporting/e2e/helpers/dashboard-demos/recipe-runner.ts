@@ -15,7 +15,7 @@ import { addDashboardFilters } from '../dashboard-filters-helper';
 import {
   addAggregation, addComputedColumn, addCubeToCanvas, addFormula, addGroupBy, addPercentageOfRows, addTableToCanvas, addUIElement, addVisualFilter, addVisualSort,
   addWidgetFromQuery, askCube, bindCubeMember, bindVisualFilterToParam, changeAggregation, conditionColumns, duplicateWidget, glanceAtFinetune, glanceAtVisual, matchAnyFilter, publishDashboard, runGroovyScript,
-  runSqlQuery, setAggregationCondition, setConditionValue, setTimeBucket, setVisualLimit, showAggregationAs, showColumns, switchToWidget, waitForAnswer,
+  runSqlQuery, setAggregationCondition, setConditionValue, setTimeBucket, setVisualLimit, showAggregationAs, showColumns, switchToWidget, unbindCubeMember, waitForAnswer,
 } from '../explore-data-test-helper';
 import { placeWidget } from '../widget-place-helper';
 import {
@@ -152,8 +152,9 @@ async function addFilter(page: Page, index: number, { column, operator, value, v
 
 async function askTheCube(page: Page, cube: CubeAsk): Promise<void> {
   await askCube(page, cube);
-  for (const [i, { member, operator, filter, filterTo }] of (cube.follows ?? []).entries()) {
-    await bindCubeMember(page, i, { member, operator, param: filter, paramTo: filterTo });
+  for (const member of cube.without ?? []) await unbindCubeMember(page, member);
+  for (const { member, operator, filter, filterTo } of cube.follows ?? []) {
+    await bindCubeMember(page, { member, operator, param: filter, paramTo: filterTo });
   }
 }
 

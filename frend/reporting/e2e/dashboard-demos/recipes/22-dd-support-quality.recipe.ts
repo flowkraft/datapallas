@@ -104,10 +104,6 @@ ORDER BY t.channel, resolution_hours`,
       cube: {
         dimensions: ['Channel'],
         measures: ['AvgCsat'],
-        follows: [
-          { member: 'Team', operator: 'equals', filter: 'team' },
-          { member: 'OpenedAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' },
-        ],
       },
     },
     {

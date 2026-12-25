@@ -105,9 +105,9 @@ const asText = (query: VisualQuery | undefined) => JSON.stringify([query?.cubeId
 /**
  * Other fields, filters or an order of the cube. The widget has the new question once the server has written its SQL, and keeps the one
  * before when the cube cannot answer: then what the server said comes back. `cubeConfig`: the cube as it is read, for the names and
- * formats of its fields.
+ * formats of its fields. `isStep`: false when it follows from something else the person did, and is undone with that.
  */
-export async function askOfCube(widgetId: string, edit: (now: VisualQuery) => VisualQuery, cubeConfig?: unknown): Promise<string | null> {
+export async function askOfCube(widgetId: string, edit: (now: VisualQuery) => VisualQuery, cubeConfig?: unknown, isStep = true): Promise<string | null> {
   const stored = cubeQuestionOf(widgetId);
   if (!stored) return null;
   const waiting = WAITING.get(widgetId), on = asText(stored);
@@ -123,7 +123,7 @@ export async function askOfCube(widgetId: string, edit: (now: VisualQuery) => Vi
     const sql = await generateCubeSql(cubeId!, connectionId ?? "", asked, cubeName);
     if (!isNewest()) return null;
     // Reading a saved selection back into the tree asks the same again: the cube may have changed, the person has not.
-    if (asText(next) === on) asDerivedWrite(() => storeCube(widgetId, next, sql)); else storeCube(widgetId, next, sql);
+    if (!isStep || asText(next) === on) asDerivedWrite(() => storeCube(widgetId, next, sql)); else storeCube(widgetId, next, sql);
     seedNames(widgetId, next, cubeConfig);
     return null;
   } catch (e) {

@@ -37,8 +37,8 @@ export const SHARED_STATES: WidgetState[] = [
   },
   {
     id: "any-cube-without-fields",
-    name: "Any widget: a cube just dropped",
-    widget: "pivot",
+    name: "Any widget: a cube just added",
+    widget: "value",
     isShared: true,
     question: { cube: "dd-sales", dimensions: [], measures: [] },
     settings: {},

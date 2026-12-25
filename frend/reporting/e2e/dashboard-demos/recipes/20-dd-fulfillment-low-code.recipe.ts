@@ -35,10 +35,7 @@ Are we on time and which way it is going, then whether it is one carrier and how
       cube: {
         dimensions: [],
         measures: ['OnTimePct'],
-        follows: [
-          { member: 'DeliveredAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' },
-          { member: 'Carrier', operator: 'in', filter: 'carrier' },
-        ],
+        follows: [{ member: 'DeliveredAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' }],
       },
     },
     { kind: 'visualizeAs', widget: 'gauge' },
@@ -67,10 +64,7 @@ Are we on time and which way it is going, then whether it is one carrier and how
       cube: {
         dimensions: [],
         measures: ['Late'],
-        follows: [
-          { member: 'DeliveredAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' },
-          { member: 'Carrier', operator: 'in', filter: 'carrier' },
-        ],
+        follows: [{ member: 'DeliveredAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' }],
       },
     },
     { kind: 'displayConfig', widget: 'value', config: { title: 'Late orders' } },
@@ -84,10 +78,7 @@ Are we on time and which way it is going, then whether it is one carrier and how
         dimensions: ['DeliveredAt'],
         measures: ['OnTimePct'],
         granularities: { DeliveredAt: 'week' },
-        follows: [
-          { member: 'DeliveredAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' },
-          { member: 'Carrier', operator: 'in', filter: 'carrier' },
-        ],
+        follows: [{ member: 'DeliveredAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' }],
       },
     },
     { kind: 'visualizeAs', widget: 'trend' },
