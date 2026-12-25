@@ -16,7 +16,7 @@ import {
   misfitOf, namesOfBoxes, needsQuestion, placeNumbers, whatItLacks, whatNumberLacks, type Misfit,
 } from "./smart-defaults";
 import {
-  actualNumbers, axisEndOf, axisTitleOf, canSort, canStack, type ChartMap, type ChartSeries, endsOfNumbers, hasParts, innerTitleOf, isInOrder, isNamed, isPie, isPoints,
+  actualNumbers, axisEndOf, axisTitleOf, canSort, canStack, type ChartMap, type ChartSeries, endsOfNumbers, hasParts, innerTitleOf, inTitle, isInOrder, isNamed, isPie, isPoints,
   numbersOf, onAnotherScale, optionAt, rightOf, saidAbout, seriesOf, stackingOf, titleOfChart, titleOfNumbers, withAxisEnd, withAxisTitle, withColumns, withKey, withoutSaid, withRight, withSeries,
   withSeriesKey, withType, xOf,
 } from "./chart-settings";
@@ -425,7 +425,7 @@ const settleMap: Settle = (config, facts, picker, dashboard) => {
   const field = config.field as string | undefined;
   const number = titled(config, facts, field) || "Rows";
   // "Ship country code" is a name for a database: a map is by ship country.
-  const by = inText(titled(config, facts, place.value)).replace(/ (code|name|iso ?\d?)$/i, "");
+  const by = inTitle(titled(config, facts, place.value), facts).replace(/ (code|name|iso ?\d?)$/i, "");
   const isNamed = type === "grid" || place.value === undefined || needsQuestion("map", config, facts);
   settleTitle(config, facts, field === undefined && !isRegion ? (facts.isAggregated === false ? facts.tableTitle : undefined) : isNamed ? (isRegion ? undefined : number) : `${number} by ${by}`);
 };

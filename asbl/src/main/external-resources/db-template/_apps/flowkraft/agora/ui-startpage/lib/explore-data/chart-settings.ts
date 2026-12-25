@@ -293,6 +293,13 @@ const PER: Partial<Record<TimeBucket, string>> = {
 /** Several names in one sentence: "a, b and c". */
 const listed = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]);
 
+/** One row of a table called by a plural: "warehouse" of "Warehouses". Nothing for a name that is none, as "Inventory". */
+const oneOf = (table: string | undefined): string | undefined =>
+  table && /[^sui]s$/i.test(table) ? inText(table).replace(/ies$/, "y").replace(/(ss|[tp]us|x|ch|sh)es$/, "$1").replace(/([^su])s$/, "$1") : undefined;
+
+/** What the numbers are by, in a title. The column "name" of the warehouses: "Capacity by warehouse" says more than "by name". */
+export const inTitle = (name: string, facts: WidgetFacts): string => (name === "Name" && oneOf(facts.tableTitle)) || inText(name);
+
 /** Numbers by names, as a person would say it: "Revenue per month", "Orders by channel and status", "Revenue, cost and 2 more". */
 export function titleOfNumbers(numbers: string[], names: string[], facts: WidgetFacts, nameOf: (column: string) => string): string {
   if (numbers.length === 0) return "";
@@ -301,8 +308,8 @@ export function titleOfNumbers(numbers: string[], names: string[], facts: Widget
   if (x === undefined) return said;
   const bucket = facts.buckets[x] ?? (Object.keys(PER).find((b) => b === x.toLowerCase()) as TimeBucket | undefined);
   const along = (bucket && PER[bucket]) ?? (facts.shape.dims.some((d) => d.name === x && d.kind === "temporal") ? "over time" : undefined);
-  const rest = others.map((name) => inText(nameOf(name)));
-  if (!along) return `${said} by ${listed([inText(nameOf(x)), ...rest])}`;
+  const rest = others.map((name) => inTitle(nameOf(name), facts));
+  if (!along) return `${said} by ${listed([inTitle(nameOf(x), facts), ...rest])}`;
   return rest.length > 0 ? `${said} ${along} ${along.startsWith("by ") ? "and" : "by"} ${listed(rest)}` : `${said} ${along}`;
 }
 

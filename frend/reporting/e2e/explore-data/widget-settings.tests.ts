@@ -513,6 +513,15 @@ describe("WIDGET SETTINGS — the other types", () => {
     expect(settle("tabulator", {}, facts(bySql, answer({ region: "North", amount: 2 }), null)).widgetTitle).withContext("nobody can tell").toBeUndefined();
     expect(settle("tabulator", { widgetTitle: "What we sold" }, listed).widgetTitle).toBe("What we sold");
   });
+  it("the names of the rows are called after their table: a product, not a name", () => {
+    const byName = (table: string) => facts(ask({ table, groupBy: ["name"], summarize: [sum("amount")] }), answer({ name: "Bern", amount_sum: 2 }, { name: "Basel", amount_sum: 5 }));
+    const title = (table: string) => settle("chart", {}, byName(table)).widgetTitle;
+    expect(["products", "categories", "statuses", "addresses", "sales_reps", "inventory"].map(title))
+      .toEqual(["product", "category", "status", "address", "sales rep", "name"].map((one) => `Amount by ${one}`));
+    expect(settle("chart", { columnSettings: { name: { columnTitle: "Town" } } }, byName("shops")).widgetTitle).withContext("a person's own word").toBe("Amount by town");
+    const placed = facts(ask({ table: "warehouses" }), answer({ name: "Bern", latitude: 47.1, longitude: 7.5, capacity: 20 }, { name: "Basel", latitude: 47.5, longitude: 7.6, capacity: 30 }), null);
+    expect(settle("map", {}, placed).widgetTitle).toBe("Capacity by warehouse");
+  });
   it("a count says of what, where the name of its table does", () => {
     const counted = (more: Partial<VisualQuery>, row: Record<string, unknown>) => facts(ask({ table: "orders", summarize: [sum("*", "count")], ...more }), answer(row, { ...row, region: "South" }));
     const [all, by] = [counted({}, { count: 3 }), counted({ groupBy: ["region"] }, { region: "North", count: 3 })];

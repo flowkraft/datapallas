@@ -89,13 +89,14 @@ const OFFERED = 5;
 export const hasEnoughGroups = (type: WidgetType, chosen: number): boolean => chosen >= (ENOUGH[type] ?? Infinity);
 
 /** The columns still free to group by: first the ones that suit the type (a date for a trend, a place for a map), then the others.
- *  Once there is a group, numbers of rows and customers are no longer put forward for want of something better. */
+ *  Where nothing suits, a chart is offered what there is, but a trend without a date or a map without a country is not; nor is anything
+ *  once there is a group. */
 export function groupColumns(free: ColumnSchema[], table: TableSchema, type: WidgetType, chosen: number): { first: ColumnSchema[]; others: ColumnSchema[] } {
   if (hasEnoughGroups(type, chosen)) return { first: [], others: free };
   const isGroup = (c: ColumnSchema) => ["category-low", "boolean", ...(type === "sankey" ? [] : ["temporal"])].includes(classifyColumn(c, table));
   const suits = (c: ColumnSchema) => (type === "trend" ? kindOf(c) === "date" : isPlace(c) || (type !== "map" && isGroup(c)));
   const suited = free.filter(suits);
-  const first = (suited.length > 0 || chosen > 0 ? suited : free).slice(0, OFFERED);
+  const first = (suited.length > 0 || chosen > 0 || type === "trend" || type === "map" ? suited : free).slice(0, OFFERED);
   return { first, others: free.filter((c) => !first.includes(c)) };
 }
 

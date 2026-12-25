@@ -217,6 +217,7 @@ describe("STEPS — every click makes a question that can be answered", () => {
     // With nothing better left, the numbers of rows and customers are offered for a first group only.
     const left = all.filter((c) => /_id$|note/.test(c.columnName)), names = (chosen: number) => groupColumns(left, table, "chart", chosen).first.map((c) => c.columnName);
     expect([names(0), names(1)]).toEqual([left.map((c) => c.columnName), []]);
+    for (const type of ["trend", "map"] as const) expect(groupColumns(left, table, type, 0).first).withContext(type).toEqual([]);
   });
   it("a date is grouped by a second part of it: the hours of a weekday, the months of a year", () => {
     const weekdays = question({ groupBy: ["order_ts"], groupByBuckets: { order_ts: "day-of-week" } }), [, date] = ORDERS.columns;
