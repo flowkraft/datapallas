@@ -159,6 +159,10 @@ const MONEY = new Set([
   'gmv', 'cogs', 'budget', 'freight', 'turnover', 'subtotal',
 ]);
 const SHARE = new Set(['pct', 'percent', 'percentage', 'rate', 'share', '%']);
+/** A share as well, where the number is a fraction: 0.93 of the quota, a churn of 0.02, 0.12 more than last year. */
+const FRACTION = new Set([
+  'ratio', 'attainment', 'achievement', 'churn', 'retention', 'conversion', 'utilization', 'utilisation', 'occupancy', 'uptime', 'growth', 'vs',
+]);
 const COUNT = new Set([
   'count', 'number', 'qty', 'quantity', 'units', 'orders', 'tickets', 'deals', 'customers', 'sessions', 'days', 'hours', 'minutes',
 ]);
@@ -268,21 +272,26 @@ export function currencyOfName(name: string): string | undefined {
   return undefined;
 }
 
+/** Is it measured against a goal: `pct_of_target`, `quota_attainment`? Then it can well be more than all of it. */
+const isAgainstGoal = (words: string[]): boolean =>
+  words.some((w) => w === 'attainment' || w === 'achievement') || (words.some((w) => SHARE.has(w)) && words.some((w) => GOALS.has(w)));
+
 /**
  * The format a column of numbers is written in when nobody chose one: what its name says, and what its values make of it. A
- * share between -1 and 1 is a fraction (0.34 is 34%), any other is already counted to a hundred, as is one whose name says so. A discount or a margin that
- * never leaves that range is a share too. `label` is what the author calls it: `Profit margin (%)` is no money.
+ * share between -1 and 1 is a fraction (0.34 is 34%), up to 2 where it is measured against a goal; any other is already counted to
+ * a hundred, as is one whose name says so. A discount or a margin that never leaves that range is a share too. `label` is what the author calls it: `Profit margin (%)` is no money.
  */
 export function formatOfColumn(name: string, values: unknown[], label?: unknown): NumberFormat {
   if (countsToHundred(name)) return { format: 'percent100' };
   const numbers = values.map(numberIn).filter((n): n is number => n !== null);
-  const isFraction = numbers.length > 0 && numbers.every((n) => Math.abs(n) <= 1);
-  const hasDecimals = numbers.some((n) => !Number.isInteger(n));
   const all = wordsOf(name);
+  const most = isAgainstGoal(all) ? 2 : 1;
+  const isFraction = numbers.length > 0 && numbers.every((n) => Math.abs(n) <= most);
+  const hasDecimals = numbers.some((n) => !Number.isInteger(n));
   const kind = typeof label === 'string' && kindOfName(label) === 'share' ? 'share' : kindOfName(name);
   const isShare = kind === 'share'
     || (kind === 'currency' && isFraction && hasDecimals && all.some((w) => ['discount', 'margin', 'markup', 'tax'].includes(w)))
-    || (kind === '' && isFraction && hasDecimals && all.includes('ratio'));
+    || (kind === '' && isFraction && hasDecimals && all.some((w) => FRACTION.has(w)));
   if (isShare) return { format: isFraction ? 'percent' : 'percent100' };
   // `last_year` with cents in it is no year.
   if (kind === 'raw' && !(hasDecimals && all[all.length - 1] === 'year')) return { format: 'raw' };

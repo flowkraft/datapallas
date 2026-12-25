@@ -172,8 +172,8 @@ function settleNumber(
   config: Settings, facts: WidgetFacts, picker: ColumnPicker, { columns = facts.numbers, ...how }: { suggested?: string; columns?: ColumnSchema[] } = {},
 ): void {
   const { value, fromData } = picker.pick(personsOwn(config, "field"), namesOf(columns), how);
-  // The decimals that fitted one number say nothing about another one.
-  if (value !== config.field && isPickedFromData(config, "decimals")) write(config, "decimals", undefined, false);
+  // What fitted one number says nothing about another one.
+  if (value !== config.field) for (const part of ["format", "decimals"]) if (isPickedFromData(config, part)) write(config, part, undefined, false);
   write(config, "field", value, fromData);
 }
 
@@ -187,8 +187,9 @@ function saidOf(config: Settings, field: string | undefined): CellFormat {
  * How the one number of a widget is written: what the person set, else what is said of its column, else what the column's name
  * and values say, else what the dashboard does. Nobody needs the cents of a large number that stands alone: from 1,000 on it is
  * written without decimals, unless the dashboard says how many. Nobody says whose money it is but a person, a cube or a name.
+ * `isFilled`: it fills an arc or a bar, where a fraction is a part of the whole, whatever it is called.
  */
-function settleFormat(config: Settings, facts: WidgetFacts, dashboard: DashboardNumbers): void {
+function settleFormat(config: Settings, facts: WidgetFacts, dashboard: DashboardNumbers, isFilled = false): void {
   const field = config.field as string | undefined;
   if (field === undefined) return;
   const values = facts.rows.map((r) => r[field]);
@@ -201,12 +202,15 @@ function settleFormat(config: Settings, facts: WidgetFacts, dashboard: Dashboard
     const own = personsOwn(config, part);
     write(config, part, own ?? suggested, own === undefined);
   };
-  settleOne("format", said.format ?? named.format);
+  const numbers = values.map(numberIn).filter((n): n is number => n !== null);
+  // A percentage stays one when a filter leaves none of it, all of it, or a little more.
+  const isShare = named.format === "number" && numbers.length > 0 && (isPickedFromData(config, "format") && config.format === "percent"
+    ? numbers.every((n) => Math.abs(n) <= 2) : isFilled && numbers.every((n) => n > 0 && n < 1));
+  settleOne("format", said.format ?? (isShare ? "percent" : named.format));
   const isMoney = config.format === "currency";
   settleOne("currency", isMoney ? said.currency ?? named.currency ?? currencyOfName(field) : undefined);
   settleOne("compact", said.compact);
 
-  const numbers = values.map(numberIn).filter((n): n is number => n !== null);
   const isShort = config.compact ?? dashboard.compact;
   const isLong = !isShort && dashboard.decimals === undefined && (isMoney || (config.format === "number" && numbers.some((n) => !Number.isInteger(n))));
   // Once without decimals it stays so for the smaller numbers a filter leaves.
@@ -270,7 +274,7 @@ function settleDirection(config: Settings): void {
 const settleGauge: Settle = (config, facts, picker, dashboard) => {
   const before = config.field;
   settleNumber(config, facts, picker, { columns: actualFirst(facts) });
-  settleFormat(config, facts, dashboard);
+  settleFormat(config, facts, dashboard, true);
   settleDirection(config);
   settleLimit(config, facts, picker, "max", namesLimit);
   const isFromColumn = config.maxField !== undefined;
@@ -300,7 +304,7 @@ const evenBands = (bands: GaugeBand[]): GaugeBand[] => bands.map(({ to: _to, ...
 
 const settleProgress: Settle = (config, facts, picker, dashboard) => {
   settleNumber(config, facts, picker, { columns: actualFirst(facts) });
-  settleFormat(config, facts, dashboard);
+  settleFormat(config, facts, dashboard, true);
   settleLimit(config, facts, picker, "goal", namesGoal);
   // All of a share is 100%. For any other number the goal is the person's to say.
   const all = config.goalField !== undefined ? undefined : config.format === "percent" ? 1 : config.format === "percent100" ? 100 : undefined;
@@ -345,7 +349,9 @@ function titleOfRows(config: Settings, facts: WidgetFacts, numbers = namesOf(fac
   if (facts.isAggregated === false) return facts.tableTitle;
   if (!facts.isAggregated || names.length > 3) return undefined;
   const nameOf = (column: string) => titled(config, facts, column), dates = datesOf(facts);
-  const timeFirst = [...names].sort((a, b) => Number(dates.includes(b)) - Number(dates.includes(a)));
+  // One row is one moment: nothing is seen over time in it.
+  const told = facts.rowCount === 1 ? names.filter((n) => !dates.includes(n) || facts.buckets[n]) : names;
+  const timeFirst = [...told].sort((a, b) => Number(dates.includes(b)) - Number(dates.includes(a)));
   return titleOfNumbers(numbers.map((name, i) => (i === 0 ? nameOf(name) : inText(nameOf(name)))), timeFirst, facts, nameOf);
 }
 
@@ -420,7 +426,7 @@ const settleMap: Settle = (config, facts, picker, dashboard) => {
   // "Ship country code" is a name for a database: a map is by ship country.
   const by = inText(titled(config, facts, place.value)).replace(/ (code|name|iso ?\d?)$/i, "");
   const isNamed = type === "grid" || place.value === undefined || needsQuestion("map", config, facts);
-  settleTitle(config, facts, field === undefined && !isRegion ? undefined : isNamed ? (isRegion ? undefined : number) : `${number} by ${by}`);
+  settleTitle(config, facts, field === undefined && !isRegion ? (facts.isAggregated === false ? facts.tableTitle : undefined) : isNamed ? (isRegion ? undefined : number) : `${number} by ${by}`);
 };
 
 /** The columns of money that names no currency: what a table, a record or a pivot is asked its currency for. */
@@ -709,7 +715,7 @@ export function withPersonsChanges(before: Settings, after: Settings): Settings 
   // set for a price is none for a quantity.
   if (before.field !== after.field) {
     forget(["min", "max", "goal", "higherIsWorse"]);
-    forget(picked(["currency", "decimals"]));
+    forget(picked(["format", "currency", "decimals"]));
     if (Array.isArray(next.bands) && same(before.bands, after.bands)) next.bands = evenBands(next.bands as GaugeBand[]);
     if (kindOfName(String(before.field ?? "")) !== kindOfName(String(after.field ?? ""))) forget(["format", "decimals", "compact", "prefix", "suffix"]);
   }

@@ -424,6 +424,17 @@ describe("WIDGET SETTINGS — gauge and progress", () => {
     expect(person("progress", whole, { format: "number" }, of("conversion_rate", 40)).goal).withContext("40 of what?").toBeUndefined();
     expect(person("progress", whole, { goal: 60 }, of("conversion_rate", 40)).goal).toBe(60);
   });
+  it("a fraction that fills an arc or a bar is a part of the whole, and stays one through a filter", () => {
+    const start = settle("gauge", {}, of("not_overdue", 0.83));
+    expect([start.format, ...ends(start)]).toEqual(["percent", 0, 1]);
+    expect([settle("progress", {}, of("attained", 0.94)).format, settle("progress", {}, of("attained", 0.94)).goal]).toEqual(["percent", 1]);
+    for (const none of [0, 1, 1.04]) expect(settle("gauge", start, of("not_overdue", none)).format).withContext(`${none} of it`).toBe("percent");
+    expect(settle("gauge", start, of("not_overdue", 12)).format).toBe("number");
+    expect(settle("value", {}, of("not_overdue", 0.83)).format).withContext("a value alone fills nothing").toBe("number");
+    expect(person("gauge", start, { format: "number" }, of("not_overdue", 0.83)).format).toBe("number");
+    const two = facts(bySql, answer({ part: 0.5, visits: 1.5 }), null);
+    expect(person("gauge", settle("gauge", {}, two), { field: "visits" }, two).format).withContext("another number").toBe("number");
+  });
   it("the goal is the column whose name says so, and a goal of nothing is said", () => {
     const f = both(30, { sales_target: 80 });
     expect(bestType(f)).toBe("progress");
@@ -447,6 +458,7 @@ describe("WIDGET SETTINGS — the other types", () => {
     expect(settle("progress", {}, of("conversion_rate")).format).toBe("percent");
     expect(settle("value", {}, of("revenue")).format).toBe("currency");
     expect(settle("value", {}, of("visitors")).format).toBe("number");
+    expect(["churn_last_month", "quota_attainment", "vs_last_year"].map((name) => settle("value", {}, of(name)).format)).withContext("no name says percent").toEqual(Array(3).fill("percent"));
   });
   it("the answer of a query that is one text is shown as it is", () => {
     expect(settle("value", {}, facts(bySql, answer({ best_city: "Bern" }), null)).field).toBe("best_city");
@@ -494,6 +506,10 @@ describe("WIDGET SETTINGS — the other types", () => {
     expect(settle("tabulator", {}, facts(ask({ table: "tbl_order_lines" }), answer({ order_id: 1 }))).widgetTitle).toBe("Order lines");
     expect(["tabulator", "pivot"].map((type) => settle(type as WidgetType, {}, byRegionAndCategory).widgetTitle)).toEqual(["Amount by region and category", "Amount by category and region"]);
     expect(settle("tabulator", {}, byMonth).widgetTitle).toBe("Amount and quantity per month");
+    const daily = (...days: string[]) => facts(ask({ groupBy: ["order_date"], summarize: [sum("amount")] }), answer(...days.map((order_date) => ({ order_date, amount_sum: 2 }))));
+    expect([daily("2026-01-01", "2026-01-02"), daily("2026-01-01")].map((f) => settle("tabulator", {}, f).widgetTitle)).withContext("one row is one moment").toEqual(["Amount over time", "Amount"]);
+    const shops = facts(ask({ table: "shops" }), answer({ name: "Bern", latitude: 47.1, longitude: 7.5 }, { name: "Basel", latitude: 47.5, longitude: 7.6 }), null);
+    expect(settle("map", {}, shops).widgetTitle).withContext("points of no number are the rows of their table").toBe("Shops");
     expect(settle("tabulator", {}, facts(bySql, answer({ region: "North", amount: 2 }), null)).widgetTitle).withContext("nobody can tell").toBeUndefined();
     expect(settle("tabulator", { widgetTitle: "What we sold" }, listed).widgetTitle).toBe("What we sold");
   });

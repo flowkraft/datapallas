@@ -51,7 +51,6 @@ export function GaugeConfig({ config, facts, onChange }: GaugeConfigProps) {
         <AmountSetting id="inputGaugeMax" label="Maximum" format={format} value={own("max")} automatic={max}
           above={{ value: own("min"), name: "the minimum" }} onChange={(v) => set({ max: v })} />
       )}
-      <NumberFormatSetting {...numbers} />
       <ButtonsSetting id="btnGaugeBands" label="Colored ranges" value={String(bands.length)} options={HOW_MANY}
         onChange={(n) => set({ bands: n === "0" ? undefined : Array.from({ length: Number(n) }, () => ({})) })} />
       {bands.slice(0, -1).map((band, i) => (
@@ -67,6 +66,7 @@ export function GaugeConfig({ config, facts, onChange }: GaugeConfigProps) {
       {bands.length > 0 && (
         <SwitchSetting id="chkGaugeHigherIsWorse" label="Higher is worse" value={config.higherIsWorse === true} onChange={(v) => set({ higherIsWorse: v })} />
       )}
+      <NumberFormatSetting {...numbers} />
       <MoreSettings config={config} onChange={onChange} parts={AROUND} changed={saidHere(numbers.how)} fromDashboard={<FromDashboard numbers={numbers} />}>
         <AroundTheNumber name="Gauge" how={config} onChange={set} />
       </MoreSettings>

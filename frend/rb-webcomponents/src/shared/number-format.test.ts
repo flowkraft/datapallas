@@ -139,6 +139,12 @@ describe('the format of a column nobody formatted', () => {
     assert.deepEqual(formatOfColumn('last_year', [528582.39]), { format: 'number' });
     assert.deepEqual(formatOfColumn('quantity', [2253]), { format: 'number' });
     assert.deepEqual(formatOfColumn('current_ratio', [1.8]), { format: 'number' });
+    assert.deepEqual(formatOfColumn('churn_last_month', [0.0123]), { format: 'percent' });
+    assert.deepEqual(formatOfColumn('churned_customers', [12]), { format: 'number' });
+    // Of a goal there can be more than all.
+    assert.deepEqual(formatOfColumn('pct_of_target', [0.98, 1.04]), { format: 'percent' });
+    assert.deepEqual(formatOfColumn('quota_attainment', [1.2]), { format: 'percent' });
+    assert.deepEqual(formatOfColumn('pct_of_target', [98.2, 104.1]), { format: 'percent100' });
     assert.deepEqual(formatOfColumn('total', [14]), { format: 'number' });
     assert.deepEqual(formatOfColumn('total', [14.25]), { format: 'currency' });
   });
