@@ -412,7 +412,7 @@ class ConnectionLimitsEnforcementTest {
 		// A blank DSL: the sandbox lets it straight through, so what refuses here can only be the
 		// connection check. `options: 'SELECT ...'` in a real one is what the check exists for.
 		assertThrows(ConnectionNotAllowedException.class,
-				() -> dsl.parse("reportparameters", new DslParseRequest("", BLOCKED)));
+				() -> dsl.parse("reportparameters", new DslParseRequest("", BLOCKED, null)));
 
 		verify(reporting, never()).resolveParameterSqlOptions(any(), anyString());
 	}
@@ -421,7 +421,7 @@ class ConnectionLimitsEnforcementTest {
 	void aParametersDslOnAnAllowedConnectionStillResolvesItsOptions() throws Exception {
 		ReportingService reporting = mock(ReportingService.class);
 
-		dslController(reporting).parse("reportparameters", new DslParseRequest("", ALLOWED));
+		dslController(reporting).parse("reportparameters", new DslParseRequest("", ALLOWED, null));
 
 		verify(reporting, times(1)).resolveParameterSqlOptions(any(), anyString());
 	}
@@ -430,7 +430,7 @@ class ConnectionLimitsEnforcementTest {
 	void aWidgetDslWithNoConnectionAtAllIsParsedAsBefore() throws Exception {
 		ReportingService reporting = mock(ReportingService.class);
 
-		dslController(reporting).parse("chart", new DslParseRequest("", null));
+		dslController(reporting).parse("chart", new DslParseRequest("", null, null));
 
 		verify(reporting, never()).resolveParameterSqlOptions(any(), anyString());
 	}

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useCanvasStore, type Widget } from "@/lib/stores/canvas-store";
 import { fetchDslExample } from "@/lib/explore-data/ai-prompt-builder";
-import { bringCodeBack, codeText, leaveCode, readCode, settingsInCode, typeCode, writeCode } from "@/lib/explore-data/code-view";
+import { bringCodeBack, codeText, leaveCode, readCode, readSoon, settingsInCode, typeCode, writeCode } from "@/lib/explore-data/code-view";
 import { LINK } from "../query-builder/step-parts";
 import { WIDGET_NAMES } from "../widget-names";
 import { CodeEditor, CodeToggle } from "./CodeEditor";
@@ -46,6 +46,7 @@ export function DslCustomizer({ widget, sampleData }: { widget: Widget; sampleDa
 
   // A canvas opened again holds a text nobody has read; whoever goes away has theirs read at once.
   useEffect(() => { void readCode(id); }, [id]);
+  useEffect(() => { if (draft !== undefined) readSoon(id); }, [id, draft]);
   useEffect(() => {
     if (!isOpen) return;
     OPEN.add(id);

@@ -2,7 +2,7 @@
 // click, and when the canvas is published. The server reads the text for real in `DslCheckTest`; here it reads JSON: what does not parse is
 // refused, and a word `wrong` in it is a mistake.
 import { useCanvasStore, type Widget, type WidgetType } from "@/lib/stores/canvas-store";
-import { bringCodeBack, codeText, leaveCode, readCode, saidOf, settingsInCode, typeCode, writeCode } from "@/lib/explore-data/code-view";
+import { bringCodeBack, codeText, leaveCode, readCode, readSoon, saidOf, settingsInCode, typeCode, writeCode } from "@/lib/explore-data/code-view";
 import { whatKeepsFromPublishing } from "@/lib/explore-data/publish-check";
 import { answer } from "./helpers/data-of";
 
@@ -76,6 +76,16 @@ describe("CODE VIEW — the settings of a widget as text", () => {
     await writeCode("w"); expect(shown()).toContain("warm");
     bringCodeBack("w"); await readCode("w");
     expect([shown(), said().length, set()]).toEqual(['{"type":"line"', 1, jasmine.objectContaining({ palette: "warm" })]);
+  });
+
+  it("a wrong text that Undo brings back is read again, once nothing more comes", async () => {
+    load(); await writeCode("w"); await type('{"type":"line"');
+    store().updateWidgetDisplayConfig("w", { ...now().displayConfig, dslConfig: { type: "pie" } }); await writeCode("w");
+    expect(said()).toEqual([]);
+    jasmine.clock().install();
+    try { store().setWidgetCode("w", { draft: '{"type":"line"' }); asked = []; readSoon("w"); readSoon("w"); jasmine.clock().tick(1000); } finally { jasmine.clock().uninstall(); }
+    await readCode("w");
+    expect([asked.length, said()]).toEqual([1, ["Line 1: The { of this line is never closed: a } is missing."]]);
   });
 
   it("an editor left empty has its code again; while it is empty nothing is said", async () => {

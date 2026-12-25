@@ -51,6 +51,7 @@ class DslCheckTest {
 		chart     | chart { / indexAxis 'y' / }                                | 2: indexAxis is not a word of chart { }. indexAxis stands in options { indexAxis … }.
 		chart     | chart { / data { type 'bar' } / }                          | 2: type is not a word of data { }. type stands right in chart { }.
 		chart     | chart { / title 'Orders' / }                               | 2: title is not a word of chart { }: write options { plugins { title { display true; text '…' } } }.
+		chart     | chart { / data { datasets { series { field 'revenue' } } } / } | 2: series is not a word of datasets { }. It takes dataset.
 		tabulator | tabulator { / paginationSize 10 / }                        | 2: paginationSize is not a word of tabulator { }. paginationSize stands in options { paginationSize … }.
 		tabulator | tabulator { / columns { column { field 'country'; title 'Country' } } / } | 2: title is not a word of column { }: write label '…'.
 		# a value it does not take
@@ -188,6 +189,17 @@ class DslCheckTest {
 		assertEquals(List.of(), WidgetCode.problemsToPublish("tabulator", table, COLUMNS));
 		assertEquals(List.of(), WidgetCode.problemsToPublish("pivot", "pivotTable('p') {\n  rows 'country'\n  columnTitles {\n    gone 'Gone'\n  }\n}", COLUMNS));
 		assertEquals(1, WidgetCode.problemsToPublish("pivot", "pivotTable('p') {\n  rows 'gone'\n}", COLUMNS).size());
+	}
+
+	@Test
+	@DisplayName("a block is read as its words, also under a word this language does not have")
+	void aBlockIsReadAsItsWords() {
+		assertEquals(Map.of("options", Map.of("legend", Map.of("display", true, "labels", Map.of("padding", 4)))),
+				WidgetCode.read("chart", "chart { legend { display true; labels { padding 4 } } }", COLUMNS).options());
+		assertEquals(Map.of("data", Map.of("datasets", List.of(Map.of("field", "revenue", "datalabels", Map.of("display", true))))),
+				WidgetCode.read("chart", "chart { data { datasets { dataset { field 'revenue'; datalabels { display true } } } } }", COLUMNS).options());
+		assertEquals(Map.of("columns", List.of(Map.of("field", "revenue", "formatterParams", Map.of("min", 0, "max", 9)))),
+				WidgetCode.read("tabulator", "tabulator { columns { column { field 'revenue'; formatterParams { min 0; max 9 } } } }", COLUMNS).options());
 	}
 
 	@Test

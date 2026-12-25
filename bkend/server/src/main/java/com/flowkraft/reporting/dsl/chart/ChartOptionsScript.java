@@ -269,9 +269,16 @@ public abstract class ChartOptionsScript extends Script {
 		}
 	}
 
-	/** What stands after a word: one value, or several as a list ({@code borderDash 6, 4}). */
+	/** What stands after a word: one value, several as a list ({@code borderDash 6, 4}), a block as the map of its words. */
 	private static Object valueOf(Object args) {
 		Object[] all = (Object[]) args;
+		if (all.length == 1 && all[0] instanceof Closure<?> body) {
+			Map<String, Object> words = new LinkedHashMap<>();
+			body.setDelegate(new NestedMapDelegate(words));
+			body.setResolveStrategy(Closure.DELEGATE_FIRST);
+			body.call();
+			return words;
+		}
 		return all.length == 1 ? all[0] : new ArrayList<>(Arrays.asList(all));
 	}
 
@@ -285,16 +292,7 @@ public abstract class ChartOptionsScript extends Script {
 		NestedMapDelegate(Map<String, Object> map) { this.map = map; }
 
 		public Object methodMissing(String name, Object args) {
-			Object value = valueOf(args);
-			if (value instanceof Closure<?> body) {
-				Map<String, Object> subMap = new LinkedHashMap<>();
-				body.setDelegate(new NestedMapDelegate(subMap));
-				body.setResolveStrategy(Closure.DELEGATE_FIRST);
-				body.call();
-				map.put(name, subMap);
-			} else {
-				map.put(name, value);
-			}
+			map.put(name, valueOf(args));
 			return null;
 		}
 	}

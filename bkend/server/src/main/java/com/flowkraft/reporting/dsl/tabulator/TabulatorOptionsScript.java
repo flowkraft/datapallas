@@ -93,8 +93,13 @@ public abstract class TabulatorOptionsScript extends Script {
 		body.call();
 	}
 
-	/** One value, or the values of a varargs call as a list ({@code paginationSizeSelector 10, 25, 50}). */
+	/** One value, the values of a varargs call as a list ({@code paginationSizeSelector 10, 25, 50}), a block as the map of its words. */
 	private static Object valueOf(Object[] args) {
+		if (args.length == 1 && args[0] instanceof Closure<?> body) {
+			Map<String, Object> words = new LinkedHashMap<>();
+			runWith(body, new NestedMapDelegate(words));
+			return words;
+		}
 		return args.length == 1 ? args[0] : new ArrayList<>(Arrays.asList(args));
 	}
 
@@ -140,13 +145,7 @@ public abstract class TabulatorOptionsScript extends Script {
 
 		public Object methodMissing(String name, Object args) {
 			Object[] arr = (Object[]) args;
-			if (arr.length == 1 && arr[0] instanceof Closure<?> body) {
-				Map<String, Object> subMap = new LinkedHashMap<>();
-				runWith(body, new NestedMapDelegate(subMap));
-				map.put(name, subMap);
-			} else if (arr.length > 0) {
-				map.put(name, valueOf(arr));
-			}
+			if (arr.length > 0) map.put(name, valueOf(arr));
 			return null;
 		}
 	}

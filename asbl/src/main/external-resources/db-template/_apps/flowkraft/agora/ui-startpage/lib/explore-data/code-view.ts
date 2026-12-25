@@ -62,6 +62,10 @@ export function typeCode(widgetId: string, text: string): void {
   const read = codeReads[widgetId];
   const isBack = read?.settings === keyOf(settingsInCode(widget)) && read.text === text;
   setWidgetCode(widgetId, { ...widget.code, draft: isBack ? undefined : text });
+}
+
+/** There is another text to read, a typed one or one that Undo brought back: it is read once nothing more comes. */
+export function readSoon(widgetId: string): void {
   clearTimeout(TIMERS.get(widgetId));
   TIMERS.set(widgetId, setTimeout(() => void readCode(widgetId), PAUSE));
 }
