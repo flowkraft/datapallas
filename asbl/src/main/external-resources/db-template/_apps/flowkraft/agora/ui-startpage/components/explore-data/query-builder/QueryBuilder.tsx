@@ -6,6 +6,7 @@ import { visualQueryOf } from "@/lib/explore-data/widget-data";
 import type { Language, Side } from "@/lib/explore-data/question-sides";
 import { useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
 import { useConnectionType } from "@/lib/explore-data/use-connection-type";
+import { refForQuery, tableKey } from "@/lib/explore-data/table-ref";
 import { AiHelpDialog } from "../AiHelpDialog";
 import { ButtonsSetting } from "../config-panels/parts";
 import { VisualQueryBuilder } from "./VisualQueryBuilder";
@@ -58,8 +59,8 @@ export function QueryBuilder({ widgetId }: { widgetId: string }) {
         </>
       ) : schema ? <VisualQueryBuilder key={widgetId} widgetId={widgetId} schema={schema} />
         : <Says>The tables of this connection could not be read. Is its database running? SQL can be written in Finetune.</Says>}
-      <AiHelpDialog open={asksAi} onClose={() => setAsksAi(false)} mode={side === "script" ? "script" : "sql"} kind={query?.kind === "cube" ? "cube" : "table"}
-        connectionType={connectionType ?? ""} tableName={query?.table || undefined} cubeId={query?.cubeId} schema={schema ?? undefined} />
+      <AiHelpDialog key={widgetId} open={asksAi} onClose={() => setAsksAi(false)} mode={side === "script" ? "script" : "sql"} kind={query?.kind === "cube" ? "cube" : "table"}
+        connectionType={connectionType ?? ""} tableName={query?.table && !query.from ? tableKey(refForQuery(query)) : undefined} cubeId={query?.cubeId} schema={schema ?? undefined} />
     </div>
   );
 }

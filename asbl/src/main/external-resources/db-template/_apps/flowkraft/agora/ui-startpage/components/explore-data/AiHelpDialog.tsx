@@ -35,8 +35,8 @@ export function AiHelpDialog({
   const [copied, setCopied] = useState(false);
   const [copilotUrl, setCopilotUrl] = useState("https://www.google.com/aimode");
 
-  // ── "Pick more tables" state ──
-  const [additionalTableNames, setAdditionalTableNames] = useState<string[]>([]);
+  // The tables picked for the prompt, beside the one of the widget.
+  const [pickedTables, setPickedTables] = useState<string[]>([]);
   const [showTablePicker, setShowTablePicker] = useState(false);
 
   useEffect(() => {
@@ -54,7 +54,7 @@ export function AiHelpDialog({
   }, [mode]);
 
   // Build the context label showing all selected tables
-  const allTableNames = [tableName, ...additionalTableNames].filter(Boolean) as string[];
+  const allTableNames = [tableName, ...pickedTables].filter(Boolean) as string[];
   const modeLabel = mode === "sql" ? "SQL" : "Script";
 
   // Context label: show all table names, with truncation + tooltip if >2
@@ -63,7 +63,7 @@ export function AiHelpDialog({
   if (kind === "cube") {
     contextDisplay = cubeId || "cube";
   } else if (allTableNames.length === 0) {
-    contextDisplay = "table";
+    contextDisplay = "no table yet";
   } else if (allTableNames.length <= 2) {
     contextDisplay = allTableNames.join(", ");
   } else {
@@ -81,9 +81,8 @@ export function AiHelpDialog({
         requirement,
         connectionType,
         schema,
-        tableName,
+        tableNames: [tableName, ...pickedTables].filter((t): t is string => !!t),
         cubeId,
-        additionalTableNames,
       });
       setPrompt(result);
     } catch (e) {
@@ -91,7 +90,7 @@ export function AiHelpDialog({
     } finally {
       setBuilding(false);
     }
-  }, [mode, kind, requirement, connectionType, schema, tableName, cubeId, additionalTableNames]);
+  }, [mode, kind, requirement, connectionType, schema, tableName, cubeId, pickedTables]);
 
   // Auto-rebuild prompt when requirement or tables change (Phase 2 only)
   useEffect(() => {
@@ -107,9 +106,8 @@ export function AiHelpDialog({
         requirement,
         connectionType,
         schema,
-        tableName,
+        tableNames: allTableNames,
         cubeId,
-        additionalTableNames,
       })
         .then((result) => setPrompt(result))
         .catch((e) => setError(e instanceof Error ? e.message : "Failed to build prompt"))
@@ -118,7 +116,7 @@ export function AiHelpDialog({
 
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requirement, additionalTableNames]);
+  }, [requirement, pickedTables]);
 
   const handleCopy = useCallback(async () => {
     await navigator.clipboard.writeText(prompt);
@@ -168,17 +166,17 @@ export function AiHelpDialog({
               {modeLabel} from {kind}
             </span>
           </p>
-          {/* "Pick more tables" — only for table kind (SQL from table / Script from table) */}
+          {/* Only for a question about tables: a cube says its own. */}
           {kind === "table" && (
             <button
               id="btnAiHelpPickTables"
               type="button"
               onClick={() => setShowTablePicker(true)}
               className="flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border border-base-300 bg-base-100 hover:bg-base-200 text-base-content transition-colors shrink-0"
-              title="Pick additional tables to include in the AI prompt context"
+              title="The tables, with their columns, are written into the prompt"
             >
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3 h-3"><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" /><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v6m3-3H9" /></svg>
-              Pick more tables
+              {allTableNames.length === 0 ? "Pick tables" : "Pick more tables"}
             </button>
           )}
         </div>
@@ -283,7 +281,7 @@ export function AiHelpDialog({
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50">
           <div className="w-full max-w-sm bg-base-100 border border-base-300 rounded-xl shadow-xl max-h-[75vh] flex flex-col overflow-hidden">
             <div className="flex items-center justify-between p-3 border-b border-base-300 shrink-0">
-              <span className="font-semibold text-sm text-base-content">Pick Tables</span>
+              <span className="font-semibold text-sm text-base-content">Tables for the prompt</span>
               <button
                 id="btnCloseAiHelpTablePicker"
                 onClick={() => setShowTablePicker(false)}
@@ -297,12 +295,12 @@ export function AiHelpDialog({
               preselectedTableNames={allTableNames}
               preselectedCubeIds={cubeId ? [cubeId] : []}
               onPick={({ tableNames }) => {
-                // Remove the primary tableName from additional — it's always included
-                setAdditionalTableNames(tableNames.filter((n) => n !== tableName));
+                // The table of the widget is always included.
+                setPickedTables(tableNames.filter((n) => n !== tableName));
                 setShowTablePicker(false);
               }}
               onClose={() => setShowTablePicker(false)}
-              pickButtonLabel="Pick Tables"
+              pickButtonLabel="Use these tables"
             />
           </div>
         </div>

@@ -2532,7 +2532,7 @@ test('(canvas mechanics) M24 AI help prompt builders', async () => {
     const sqlBefore = await page.locator('#sqlEditorInput').innerText();
     await page.locator('#btnAiHelpSql').click();
     const sqlPrompt = await eBuildAiPrompt(page, 'Revenue by channel for completed orders');
-    expect(sqlPrompt).toMatch(/"tableName":\s*"(dash_demo\.)?orders"/);
+    expect(sqlPrompt).toMatch(/"tableName":\s*"dash_demo\.orders"/);
     expect(sqlPrompt).toContain('"name": "total_amount"');
     expect(sqlPrompt).toContain('DuckDB');
     await page.locator('#btnAiHelpPickTables').click();
@@ -2540,7 +2540,7 @@ test('(canvas mechanics) M24 AI help prompt builders', async () => {
     await page.locator('#btnPickTables').click();
     await expect
       .poll(() => page.locator('#txtAiHelpPrompt').inputValue(), { timeout: 30_000 })
-      .toMatch(/"tableName":\s*"(dash_demo\.)?customers"/);
+      .toMatch(/"tableName":\s*"dash_demo\.customers"/);
     await page.locator('#btnCopyToClipboard').click();
     expect(await eClipboardText(page)).toBe(await page.locator('#txtAiHelpPrompt').inputValue());
 
@@ -2553,7 +2553,7 @@ test('(canvas mechanics) M24 AI help prompt builders', async () => {
     await eOpenFinetune(page, 'script');
     await page.locator('#btnAiHelpScript').click();
     const scriptPrompt = await eBuildAiPrompt(page, 'Rows of orders as a list of maps');
-    expect(scriptPrompt).toMatch(/"tableName":\s*"(dash_demo\.)?orders"/);
+    expect(scriptPrompt).toMatch(/"tableName":\s*"dash_demo\.orders"/);
     await page.locator('#btnDismissAiHelp').click();
     await expect(page.locator('#txtAiRequirement')).toHaveCount(0);
 
@@ -2582,6 +2582,25 @@ test('(canvas mechanics) M24 AI help prompt builders', async () => {
     await page.locator('#btnCloseDslHelp').click();
     await expect(page.locator('#txtDslRequirement')).toHaveCount(0);
     await page.locator('#btnDoneFilters').click();
+
+    // Started from "Write SQL or a script" the widget has no table: the ones a person picks are what the AI gets, for both languages.
+    await addWidgetFromQuery(page);
+    for (const language of ['sql', 'script'] as const) {
+      await eOpenFinetune(page, language);
+      await page.locator(language === 'sql' ? '#btnAiHelpSql' : '#btnAiHelpScript').click();
+      await expect(page.locator('#btnAiHelpPickTables')).toHaveText(language === 'sql' ? 'Pick tables' : 'Pick more tables');
+      expect(await eBuildAiPrompt(page, 'Revenue by customer')).not.toContain('[INSERT');
+      if (language === 'sql') {
+        await page.locator('#btnAiHelpPickTables').click();
+        await page.locator('[id="chkPickTable-dash_demo.orders"]').check();
+        await page.locator('[id="chkPickTable-dash_demo.customers"]').check();
+        await page.locator('#btnPickTables').click();
+      }
+      for (const part of [/"tableName":\s*"dash_demo\.orders"/, /"tableName":\s*"dash_demo\.customers"/, /"name": "total_amount"/]) {
+        await expect(page.locator('#txtAiHelpPrompt')).toHaveValue(part, { timeout: 30_000 });
+      }
+      await page.locator('#btnCloseAiHelp').click();
+    }
   });
 });
 
@@ -3440,7 +3459,7 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       await page.locator('#btnToggleCubesGroup').click();
       await expect(cubeButtons, 'opened again it lists them all').toHaveCount(cubeCount);
 
-      // The same schema browser is the AI prompt's table picker: SQL widget -> AI help -> Pick more tables.
+      // The same schema browser is the AI prompt's table picker: SQL widget -> AI help -> Pick tables.
       await addTableToCanvas(page, 'dash_demo.orders');
       await eOpenFinetune(page, 'sql');
       await page.locator('#btnAiHelpSql').click();

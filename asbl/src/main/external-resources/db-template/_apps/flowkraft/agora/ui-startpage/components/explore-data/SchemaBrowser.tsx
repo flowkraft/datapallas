@@ -27,6 +27,7 @@ interface SchemaBrowserProps {
 
   // ── ai-prompt mode extras ──
   /** Table names that should be pre-checked (ai-prompt mode). */
+  /** By `tableKey`: two schemas can have a table of the same name. */
   preselectedTableNames?: string[];
   /** Cube IDs that should be pre-checked (ai-prompt mode). */
   preselectedCubeIds?: string[];
@@ -430,13 +431,13 @@ export function SchemaBrowser({
                         table={table}
                         expanded={expandedTables.has(key)}
                         onToggleExpand={() => toggleExpand(key)}
-                        onPickTable={isPicker ? () => toggleTableCheck(table.tableName) : () => {
+                        onPickTable={isPicker ? () => toggleTableCheck(key) : () => {
                           const pendingKey = `table:${key}`;
                           if (pendingAdd === pendingKey) setPendingAdd(null);
                           else setPendingAdd(pendingKey);
                         }}
                         mode={mode}
-                        checked={isPicker ? selectedTables.has(table.tableName) : undefined}
+                        checked={isPicker ? selectedTables.has(key) : undefined}
                         isPending={!isPicker && pendingAdd === `table:${key}`}
                         onConfirmAdd={() => { addWidgetFromTable(table.tableName, ref.schema); setPendingAdd(null); }}
                         onCancelAdd={() => setPendingAdd(null)}

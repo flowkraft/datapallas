@@ -1880,15 +1880,16 @@ describe("the AI prompt names the database the SQL must run on", () => {
   };
 
   const SCHEMA = {
-    tables: [{
-      tableName: "crm_deals",
-      columns: [{ columnName: "deal_id", typeName: "INTEGER", isNullable: false }],
-    }],
+    tables: [
+      { tableName: "crm_deals", columns: [{ columnName: "deal_id", typeName: "INTEGER", isNullable: false }] },
+      { tableName: "crm_people", columns: [{ columnName: "full_name", typeName: "VARCHAR" }] },
+      { tableName: "crm_people", schemaName: "archive", columns: [{ columnName: "old_name", typeName: "VARCHAR" }] },
+    ],
   };
 
   /** The template and the cube come from the server; here they are stubbed, so
    *  the spec is about what the builder fills in and nothing else. */
-  async function promptFor(type: string, mode: "sql" | "script", kind: "table" | "cube") {
+  async function promptFor(type: string, mode: "sql" | "script", kind: "table" | "cube", picked?: string[]) {
     const globals = globalThis as { fetch?: unknown };
     const real = globals.fetch;
     globals.fetch = async (url: unknown) => ({
@@ -1904,7 +1905,7 @@ describe("the AI prompt names the database the SQL must run on", () => {
         requirement: "how many deals are still open",
         connectionType: type,
         schema: SCHEMA as never,
-        tableName: "crm_deals",
+        tableNames: picked ?? ["crm_deals"],
         cubeId: "c1",
       });
     } finally {
@@ -1921,6 +1922,20 @@ describe("the AI prompt names the database the SQL must run on", () => {
           expect(prompt).withContext(`${type} ${mode}/${kind}`).not.toContain("[DATABASE_VENDOR]");
         }
       }
+    });
+  }
+
+  for (const mode of ["sql", "script"] as const) {
+    it(`${mode}: the tables a person picks are in it when the widget has none of its own, and without any it says so`, async () => {
+      const both = await promptFor("duckdb", mode, "table", ["crm_deals", "crm_people"]);
+      for (const name of ["crm_deals", "deal_id", "crm_people", "full_name"]) expect(both).toContain(`"${name}"`);
+      expect(both).not.toContain("old_name");
+      const archived = await promptFor("duckdb", mode, "table", ["archive.crm_people"]);
+      expect(archived).withContext("of two tables with one name, the picked one, as a query names it").toContain('"tableName": "archive.crm_people"');
+      expect([archived.includes("old_name"), archived.includes("full_name")]).toEqual([true, false]);
+      const none = await promptFor("duckdb", mode, "table", []);
+      for (const prompt of [both, none]) expect(prompt.replace("[INSERT THE RELEVANT CUBE DSL HERE]", "")).not.toContain("[INSERT");
+      expect(none).toContain("No table was picked");
     });
   }
 

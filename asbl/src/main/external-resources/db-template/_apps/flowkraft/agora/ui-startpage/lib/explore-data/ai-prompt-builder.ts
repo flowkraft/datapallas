@@ -13,7 +13,7 @@
  */
 
 import { fetchAiPromptText, fetchCube } from "@/lib/rb-api";
-import { findTable } from "./table-ref";
+import { refForTable, tableKey } from "./table-ref";
 import type { SchemaInfo, ColumnSchema } from "./types";
 
 export type AiMode = "sql" | "script";
@@ -34,39 +34,16 @@ function fetchTemplate(promptId: string): Promise<string> {
 
 // ── Schema formatting ─────────────────────────────────────────────────────────
 
-function formatSchemaForTable(schema: SchemaInfo, tableName: string): string {
-  const table = findTable(schema, tableName);
-  if (!table) return `-- Table "${tableName}" not found in schema`;
-  return JSON.stringify(
-    [
-      {
-        tableName: table.tableName,
-        columns: table.columns.map((c) => ({
-          name: c.columnName,
-          dataType: c.typeName,
-          ...(c.isNullable === false ? { isNullable: false } : {}),
-        })),
-      },
-    ],
-    null,
-    2
-  );
-}
-
-/** Format multiple tables' schema as JSON — same structure as formatSchemaForTable but for N tables. */
-function formatSchemaForTables(schema: SchemaInfo, tableNames: string[]): string {
-  const tables = tableNames
-    .map((name) => findTable(schema, name))
-    .filter(Boolean);
-  if (tables.length === 0) return "-- No tables found in schema";
+/** The tables with their columns, as JSON, each named as a query has to name it: `sales.orders` outside of the default schema. An AI that
+ *  gets none is told so: it should ask, and not guess. */
+function describeTables(schema: SchemaInfo | undefined, tableNames: string[]): string {
+  const known = new Map((schema?.tables ?? []).map((table) => [tableKey(refForTable(table, schema!)), table]));
+  const tables = tableNames.flatMap((name) => (known.has(name) ? [{ name, columns: known.get(name)!.columns }] : []));
+  if (tables.length === 0) return "No table was picked. Ask for the tables and their columns before you write anything.";
   return JSON.stringify(
     tables.map((table) => ({
-      tableName: table!.tableName,
-      columns: table!.columns.map((c) => ({
-        name: c.columnName,
-        dataType: c.typeName,
-        ...(c.isNullable === false ? { isNullable: false } : {}),
-      })),
+      tableName: table.name,
+      columns: table.columns.map((c) => ({ name: c.columnName, dataType: c.typeName, ...(c.isNullable === false ? { isNullable: false } : {}) })),
     })),
     null,
     2
@@ -119,9 +96,8 @@ export interface BuildPromptOptions {
   requirement: string;       // user's natural language description
   connectionType: string;    // DB vendor, e.g. "sqlite", "postgresql"
   schema?: SchemaInfo;       // needed when kind === "table"
-  tableName?: string;        // needed when kind === "table"
+  tableNames?: string[];     // kind "table": the widget's own one, and those picked for the prompt, by `tableKey`
   cubeId?: string;           // needed when kind === "cube"
-  additionalTableNames?: string[]; // extra tables selected via "Pick more tables"
 }
 
 // ── DSL builder ───────────────────────────────────────────────────────────────
@@ -190,7 +166,7 @@ export async function buildDslAiPrompt(opts: BuildDslPromptOptions): Promise<str
 // ── SQL/Script builder ────────────────────────────────────────────────────────
 
 export async function buildAiPrompt(opts: BuildPromptOptions): Promise<string> {
-  const { mode, kind, requirement, connectionType, schema, tableName, cubeId, additionalTableNames } = opts;
+  const { mode, kind, requirement, connectionType, schema, tableNames = [], cubeId } = opts;
 
   const promptId = PROMPT_IDS[mode][kind];
   let template = await fetchTemplate(promptId);
@@ -198,22 +174,18 @@ export async function buildAiPrompt(opts: BuildPromptOptions): Promise<string> {
   // 1. Fill in the user's requirement (inside <REQUIREMENT>...</REQUIREMENT>)
   template = template.replace(
     /\[INSERT USER'S NATURAL LANGUAGE QUESTION OR INSTRUCTION FOR THE SQL QUERY HERE\]/g,
-    requirement
+    () => requirement
   );
 
   // 2. Fill in DB vendor
   template = template.replace(/\[DATABASE_VENDOR\]/g, vendorNameFor(connectionType));
 
   // 3. Fill in schema or cube DSL
-  if (kind === "table" && schema && tableName) {
-    const allTableNames = [tableName, ...(additionalTableNames || [])].filter(Boolean);
-    const schemaStr = allTableNames.length > 1
-      ? formatSchemaForTables(schema, allTableNames)
-      : formatSchemaForTable(schema, tableName);
-    template = template.replace(/\[INSERT THE RELEVANT DATABASE SCHEMA HERE\]/g, schemaStr);
+  if (kind === "table") {
+    template = template.replace(/\[INSERT THE RELEVANT DATABASE SCHEMA HERE\]/g, () => describeTables(schema, tableNames));
   } else if (kind === "cube" && cubeId) {
     const cube = await fetchCube(cubeId);
-    template = template.replace(/\[INSERT THE RELEVANT CUBE DSL HERE\]/g, cube.dslCode);
+    template = template.replace(/\[INSERT THE RELEVANT CUBE DSL HERE\]/g, () => cube.dslCode);
   }
 
   return template;
