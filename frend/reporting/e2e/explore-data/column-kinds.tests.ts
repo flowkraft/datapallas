@@ -25,6 +25,12 @@ describe("Column classification", () => {
     const kind = classifyColumn(categoryNameCol, categoriesSchema, { CategoryName: 8 });
     expect(kind).toBe("category-low");
   });
+
+  it("a column where every row has its own is nothing to group by, until its values say otherwise", () => {
+    const text = (columnName: string): ColumnSchema => ({ columnName, typeName: "VARCHAR", isNullable: true });
+    expect(["invoice_no", "InvoiceNumber", "contact_email", "Phone"].map((name) => classifyColumn(text(name)))).toEqual(Array(4).fill("category-high"));
+    expect([classifyColumn(text("status")), classifyColumn(text("invoice_no"), undefined, { invoice_no: 8 })]).toEqual(["category-low", "category-low"]);
+  });
 });
 
 describe("Columns that name things and columns of numbers", () => {

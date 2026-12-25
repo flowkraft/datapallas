@@ -366,6 +366,9 @@ export function isText(col: ColumnSchema): boolean {
 // Coarse classification (cardinality-aware)
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** The last word of a name whose rows each have their own: `invoice_no`, `phone_number`, `email`. Nobody groups by one. */
+const OWN_OF_A_ROW = new Set(["no", "nr", "num", "number", "ref", "reference", "sku", "ean", "barcode", "iban", "uuid", "guid", "hash", "email", "mail", "phone", "fax", "url", "website", "street", "address"]);
+
 /**
  * Classify one column. When `cardinality` is provided, it's used to split
  * category-low (< CATEGORY_LOW_MAX) from category-high. Exactly-2-distinct
@@ -392,6 +395,8 @@ export function classifyColumn(
     if (n < CATEGORY_LOW_MAX) return "category-low";
     return "category-high";
   }
+
+  if (OWN_OF_A_ROW.has(wordsOf(col.columnName).pop() ?? "")) return "category-high";
 
   // No cardinality yet → optimistic default (category-low).
   // Top-N bar clipping in ChartWidget prevents the worst outcomes.

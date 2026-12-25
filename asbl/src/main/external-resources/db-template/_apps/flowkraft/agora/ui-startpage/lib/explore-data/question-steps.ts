@@ -12,6 +12,7 @@ import {
 import {
   BOOLEAN_OPS, COLUMN_COMPARISON_OPS, DATE_OPS, NO_VALUE_OPS, NUMBER_OPS, PARAM_BINDABLE_OPS, RELATIVE_DATE_N_OPS, STRING_OPS, type OperatorDef,
 } from "./filter-operators";
+import { wordsOf } from "./number-format";
 import { classifyColumn, isIdColumn, isPlace, nicerBinWidth } from "./smart-defaults";
 import { aggregateColumnName, columnClassOf, columnKindsOf, isParamRef, paramRefOf, sortableColumns } from "./sql-builder";
 import { computedColumnSchemas, isFormulaColumn, isNumberOperand, sameAs, secondPartOf, type ComputedColumn } from "./computed-columns";
@@ -70,6 +71,14 @@ const named = (columns: ColumnSchema[], name: string) => columns.find((c) => c.c
 
 /** True for a number that is a number, and not the number of an order or a customer: nobody adds those up. */
 export const isMeasure = (column: ColumnSchema, table?: TableSchema): boolean => kindOf(column) === "number" && !isIdColumn(column.columnName, table);
+
+const PARTS = new Set(["sub", "discount", "tax", "taxes", "vat", "fee", "fees", "shipping", "freight"]);
+/** The numbers of a table, the one people mean first: what a row comes to in all, `total_amount`, before the parts it is made of. */
+function measuresOf(columns: ColumnSchema[], table?: TableSchema): ColumnSchema[] {
+  const isTotal = ({ columnName }: ColumnSchema) => wordsOf(columnName).includes("total") && !wordsOf(columnName).some((word) => PARTS.has(word));
+  const numbers = columns.filter((c) => isMeasure(c, table));
+  return [...numbers.filter(isTotal), ...numbers.filter((c) => !isTotal(c))];
+}
 
 /** How many groups a type can do with; the others take as many as a person likes. */
 const ENOUGH: Partial<Record<WidgetType, number>> = { trend: 1, map: 1, sankey: 2 };
@@ -227,7 +236,7 @@ export function withAggregation(measure: Measure, aggregation: string, columns: 
   if (aggregation === "PERCENT") return withReading({ ...measure, aggregation, field: "*", where: measure.where ?? rowsToTake(table?.columns ?? columns, table) }, "plain");
   const fields = fieldsOf(aggregation, columns);
   const isFit = measure.field === "*" ? aggregation === "COUNT" : fields.some((c) => c.columnName === measure.field);
-  const field = isFit ? measure.field : (fields.find((c) => isMeasure(c, table)) ?? fields[0])?.columnName ?? "*";
+  const field = isFit ? measure.field : (measuresOf(fields, table)[0] ?? fields[0])?.columnName ?? "*";
   const next = { ...measure, aggregation, field };
   return readingsOf(next, true, true).some((r) => r.value === readingOf(next)) ? next : withReading(next, "plain");
 }
@@ -236,7 +245,7 @@ export function withAggregation(measure: Measure, aggregation: string, columns: 
 export function nextMeasure(measures: Measure[], columns: ColumnSchema[], table?: TableSchema): Measure {
   const isThere = (aggregation: string, field: string) => measures.some((m) => m.aggregation.toUpperCase() === aggregation && m.field === field);
   if (!isThere("COUNT", "*")) return { aggregation: "COUNT", field: "*" };
-  const numbers = columns.filter((c) => isMeasure(c, table));
+  const numbers = measuresOf(columns, table);
   const free = numbers.find((c) => !isThere("SUM", c.columnName)) ?? numbers.find((c) => !isThere("AVG", c.columnName));
   if (free) return { aggregation: isThere("SUM", free.columnName) ? "AVG" : "SUM", field: free.columnName };
   const other = columns.find((c) => !isThere("COUNT DISTINCT", c.columnName));
