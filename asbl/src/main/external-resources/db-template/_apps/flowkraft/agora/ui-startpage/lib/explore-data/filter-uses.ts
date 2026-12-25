@@ -5,12 +5,13 @@
  *
  * Pure: no React, no store.
  */
-import type { DataSource, ParamMeta, VisualQuery, Widget } from "@/lib/stores/canvas-store";
+import type { DataSource, ParamMeta, ParametersConfig, VisualQuery, Widget } from "@/lib/stores/canvas-store";
 import { NEXT_DAY_SUFFIX, paramNameOf } from "./date-parameters";
-import type { Choices, FilterEntry } from "./filter-kinds";
+import { choicesOf, entriesOf, type FilterEntry } from "./filter-kinds";
 import { sqlOf } from "./question-sides";
 import { paramRefOf } from "./sql-builder";
 import { isIdColumn } from "./smart-defaults/classification";
+import type { SqlDialect } from "./sql-dialects";
 import { refForQuery, refForTable, tableKey } from "./table-ref";
 import type { SchemaInfo } from "./types";
 
@@ -62,9 +63,41 @@ export function columnIn(table: string, column: string, schema: SchemaInfo | nul
   return { column, tables: [table, ...others.filter((t) => t !== table)] };
 }
 
-/** The column a filter is about: the one its choices come from. */
-export const columnOf = (choices: Choices, schema: SchemaInfo | null | undefined): FilterColumn | null =>
-  (choices.from === "column" ? columnIn(tableKey(choices.pick.table), choices.pick.column, schema) : null);
+type Columns = NonNullable<ParametersConfig["columns"]>;
+
+/** The column its choices come from, else the one it was made from. */
+function placeOf(param: ParamMeta, columns: Columns | undefined, schema: SchemaInfo | null | undefined, dialect: SqlDialect): Columns[string] | undefined {
+  const choices = choicesOf(param.choices, schema, dialect);
+  return choices.from === "column" ? { table: tableKey(choices.pick.table), column: choices.pick.column } : columns?.[param.id];
+}
+
+/** The column a filter is about, when there is one. */
+export function columnOf({ param }: FilterEntry, columns: Columns | undefined, schema: SchemaInfo | null | undefined, dialect: SqlDialect): FilterColumn | null {
+  const on = placeOf(param, columns, schema, dialect);
+  return on ? columnIn(on.table, on.column, schema) : null;
+}
+
+/** What a new question on this table is asked: every filter about a column of it. */
+export const conditionsFor = (table: string, { parameters, columns }: ParametersConfig, schema: SchemaInfo | null | undefined, dialect: SqlDialect): VisualQuery["filters"] =>
+  entriesOf(parameters).flatMap((entry) => {
+    const on = columnOf(entry, columns, schema, dialect);
+    return on?.tables.includes(table) ? [conditionOn(on.column, entry)] : [];
+  });
+
+/** A number is not compared with a day, nor a text with a number. */
+const SORT: Record<string, string> = { integer: "number", decimal: "number", date: "day", datetime: "day" };
+const sortOf = (type: string) => SORT[type] ?? type;
+
+/** Other filters, each still about its column for as long as it asks for something of the same sort. `names`: the new name of each that
+ *  got one. */
+export function filtersAfter({ parameters: before, columns }: ParametersConfig, parameters: ParamMeta[], names: Record<string, string>, schema: SchemaInfo | null | undefined, dialect: SqlDialect): ParametersConfig {
+  const kept = entriesOf(parameters).flatMap(({ param }) => {
+    const was = before.find((p) => (names[p.id] ?? p.id) === param.id);
+    const on = placeOf(param, undefined, schema, dialect) ?? (was && sortOf(was.type) === sortOf(param.type) ? placeOf(was, columns, schema, dialect) : undefined);
+    return on ? [[param.id, on] as const] : [];
+  });
+  return { parameters, ...(kept.length > 0 ? { columns: Object.fromEntries(kept) } : {}) };
+}
 
 /** The question by clicks once these filters are gone: what they decided is not asked any more. A condition a checkbox switched is what it
  *  was with the box empty. */

@@ -1,8 +1,9 @@
 import { create } from "zustand";
 import type { ColumnSchema, QueryResult, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
-import { findTable, refForQuery } from "@/lib/explore-data/table-ref";
+import { findTable, refForQuery, tableKey } from "@/lib/explore-data/table-ref";
 import type { ComputedColumn } from "@/lib/explore-data/computed-columns";
 import type { AggregateCondition, AggregateWhere } from "@/lib/explore-data/aggregations";
+import { dialectFor, type TableRef } from "@/lib/explore-data/sql-dialects";
 import type { DataShape } from "@/lib/explore-data/widget-data";
 import { questionOf, visualQueryOf } from "@/lib/explore-data/widget-data";
 import { asked, forgetFormer, pickedType, setByPerson, settled, WIDGET_SIZES, TYPE_FROM_DATA } from "@/lib/explore-data/widget-record";
@@ -13,6 +14,7 @@ import { clearWidgetExecCache, forgetWidgetExec } from "@/lib/explore-data/widge
 import { queryTookMs } from "@/lib/explore-data/canvas-door";
 import { startPicksOf } from "@/lib/explore-data/slicer-filters";
 import { startTexts, valuesFor } from "@/lib/explore-data/filter-values";
+import { conditionsFor } from "@/lib/explore-data/filter-uses";
 import { askedInClicks, type Side } from "@/lib/explore-data/question-sides";
 import { rowLimitOf } from "@/lib/explore-data/sql-builder";
 import { howToRead } from "@/lib/explore-data/widget-request";
@@ -306,6 +308,9 @@ export interface ParamMeta {
 
 export interface ParametersConfig {
   parameters: ParamMeta[];
+  /** The column a filter was made from, by the filter's name: what a new question on that table is asked by. The Canvas's own: no word of the
+   *  parameters DSL, and nothing the published dashboard needs. */
+  columns?: Record<string, { table: string; column: string }>;
 }
 
 /** The settings that are the whole dashboard's rather than one widget's, edited in the dashboard
@@ -622,6 +627,12 @@ export function withFilters({ parametersConfig, filterValues, filterVersion }: C
   return { parametersConfig: next, ...(values === filterValues ? {} : { filterValues: values, filterVersion: filterVersion + 1 }) };
 }
 
+/** What a new question on this table is asked: what the dashboard's filters say of its columns. */
+export function followed({ connectionId, schema, parametersConfig }: Pick<CanvasState, "connectionId" | "schema" | "parametersConfig">, table: TableRef): VisualQuery["filters"] {
+  const info = schema?.connectionId === connectionId ? schema.info : null;
+  return conditionsFor(tableKey(table), parametersConfig, info, dialectFor(getConnectionType(connectionId)));
+}
+
 export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => ({
   ...DEFAULT_STATE,
 
@@ -695,7 +706,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
           // Spread so a default-schema table has no `tableSchema` key at all and
           // serializes byte-for-byte as it did before schemas were reported.
           ...(tableSchema ? { tableSchema } : {}),
-          filters: [],
+          filters: followed(get(), { name: tableName, schema: tableSchema }),
           summarize: [],
           groupBy: [],
           sort: [],

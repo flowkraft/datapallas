@@ -2,7 +2,7 @@
  * The clicks of the Data tab. Each one changes the question as the widget asks it at that moment, not as a screen drew it: an answer that
  * comes late (the SQL of a cube, what the dates of a column span) finds what the person did meanwhile, and keeps it.
  */
-import { asDerivedWrite, tableOf, useCanvasStore, type CanvasState, type CubeSelection, type DataSource, type VisualQuery, type Widget } from "@/lib/stores/canvas-store";
+import { asDerivedWrite, followed, tableOf, useCanvasStore, type CanvasState, type CubeSelection, type DataSource, type VisualQuery, type Widget } from "@/lib/stores/canvas-store";
 import { generateCubeSql } from "@/lib/rb-api";
 import type { ColumnSettingsMap } from "./column-settings";
 import { seedCubeColumnSettings, selectionWithBindings } from "./cube-selection";
@@ -60,12 +60,12 @@ export function goneOf(canvas: Pick<CanvasState, "connectionId" | "schema">, wid
 /** Takes what the table does not have any more out of the question. */
 export const takeOut = (widgetId: string, gone: string[]): void => ask(widgetId, (now) => withoutGone(now, gone));
 
-/** Another table: its rows, and nothing of the question to the one before. */
+/** Another table: its rows, as the dashboard's filters want them, and nothing of the question to the one before. */
 export function askTable(widgetId: string, table: TableSchema, schema: SchemaInfo): void {
-  const { name, schema: tableSchema } = refForTable(table, schema);
+  const ref = refForTable(table, schema), { name, schema: tableSchema } = ref;
   const canvas = useCanvasStore.getState(), widget = widgetOf(widgetId);
   if (!widget) return;
-  const query: VisualQuery = { ...NOTHING, kind: "table", table: name, ...(tableSchema ? { tableSchema } : {}) };
+  const query: VisualQuery = { ...NOTHING, kind: "table", table: name, ...(tableSchema ? { tableSchema } : {}), filters: followed(canvas, ref) };
   write(widget, query, buildSql(query, howToWrite(canvas, widget, { mode: "visual", visualQuery: query })));
 }
 

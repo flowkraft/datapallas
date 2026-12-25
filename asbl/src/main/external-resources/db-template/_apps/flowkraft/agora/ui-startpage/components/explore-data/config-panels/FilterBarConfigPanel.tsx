@@ -5,9 +5,9 @@ import { useEscape } from "@/lib/hooks/use-escape";
 import { asDerivedWrite, useCanvasStore, type ParamChoice, type ParamMeta } from "@/lib/stores/canvas-store";
 import { fetchDslExample } from "@/lib/explore-data/ai-prompt-builder";
 import {
-  asKind, choicesOf, entriesOf, filterOfKind, filterOnColumn, freeId, idOfLabel, kindOfFilter, rangeToIdOf, replaced, FILTER_KINDS, type FilterEntry, type FilterKind,
+  asKind, entriesOf, filterOfKind, filterOnColumn, freeId, idOfLabel, kindOfFilter, rangeToIdOf, replaced, FILTER_KINDS, type FilterEntry, type FilterKind,
 } from "@/lib/explore-data/filter-kinds";
-import { columnIn, columnOf, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withCondition, withoutFilter, type FilterColumn } from "@/lib/explore-data/filter-uses";
+import { columnIn, columnOf, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withCondition, filtersAfter, withoutFilter, type FilterColumn } from "@/lib/explore-data/filter-uses";
 import { ask, askOfCube } from "@/lib/explore-data/question-clicks";
 import { tablesOf } from "@/lib/explore-data/question-sides";
 import { dialectFor } from "@/lib/explore-data/sql-dialects";
@@ -62,6 +62,8 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
 
   const params = parametersConfig?.parameters ?? [];
   const entries = entriesOf(params);
+  /** The filters from now on. `names`: the new name of each that got one. */
+  const write = (parameters: ParamMeta[], names: Record<string, string> = {}) => setParametersConfig(filtersAfter(parametersConfig, parameters, names, schema, dialect));
 
   /** The filter that is open, by its place: its name changes while its label is typed. */
   const [openAt, setOpenAt] = useState<number | null>(null);
@@ -119,7 +121,7 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
     setDslProblems(problems);
     if (problems.length > 0) return false;
     textStandsFor.current = JSON.stringify(parameters);
-    setParametersConfig({ parameters });
+    write(parameters);
     return true;
   };
 
@@ -145,7 +147,7 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
   });
 
   const change = (entry: FilterEntry, by: ParamMeta[]) => {
-    setParametersConfig({ parameters: replaced(params, entry, by) });
+    write(replaced(params, entry, by));
     // One value is compared, several are looked up.
     const isMany = by[0].control === "multiselect";
     if (isMany !== (entry.param.control === "multiselect")) asDerivedWrite(() => {
@@ -157,7 +159,7 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
     if (kind === kindOfFilter(entry)) return;
     const others = params.filter((p) => p !== entry.param && p !== entry.to);
     const by = asKind(entry, kind).map((p) => ({ ...p, id: others.some((o) => o.id === p.id) ? freeId(p.id, others) : p.id }));
-    setParametersConfig({ parameters: replaced(params, entry, by) });
+    write(replaced(params, entry, by), { [entry.param.id]: by[0].id });
     forget(namesOf(entry).filter((name) => !by.some((p) => p.id === name)));
   };
 
@@ -170,7 +172,7 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
     if (params.some((p) => !from.includes(p.id) && now.some((n) => n.toLowerCase() === p.id.toLowerCase()))) return false;
     const names = Object.fromEntries(from.map((name, i) => [name, now[i]]));
     const readers = widgetsReading(from, widgets);
-    setParametersConfig({ parameters: renamedChoices(params, names).map((p) => (names[p.id] ? { ...p, id: names[p.id] } : p)) });
+    write(renamedChoices(params, names).map((p) => (names[p.id] ? { ...p, id: names[p.id] } : p)), names);
     asDerivedWrite(() => { for (const w of readers) updateWidgetDataSource(w.id, renamedIn(w.dataSource!, names)); });
     return true;
   };
@@ -183,11 +185,13 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
     const isAuto = (base === follows || new RegExp(`^${follows}_\\d+$`).test(base)) && widgetsReading(namesOf(entry), widgets).length === 0;
     const id = isAuto ? freeId(idOfLabel(label), others) : base;
     const named = !isAuto ? [param, ...(to ? [to] : [])] : to ? [{ ...param, id: `${id}_from` }, { ...to, id: `${id}_to` }] : [{ ...param, id }];
-    setParametersConfig({ parameters: replaced(params, entry, [{ ...named[0], label }, ...named.slice(1)]) });
+    write(replaced(params, entry, [{ ...named[0], label }, ...named.slice(1)]), { [param.id]: named[0].id });
   };
 
   const add = (added: ParamMeta[], column?: FilterColumn) => {
-    setParametersConfig({ parameters: [...params, ...added] });
+    const { parameters, columns } = filtersAfter(parametersConfig, [...params, ...added], {}, schema, dialect);
+    const own = column && { [added[0].id]: { table: column.tables[0], column: column.column } };
+    setParametersConfig({ parameters, ...(columns || own ? { columns: { ...columns, ...own } } : {}) });
     setOpenAt(entries.length);
     if (column) follow({ param: added[0], to: added[1] }, column);
   };
@@ -198,7 +202,7 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
   });
 
   const remove = (entry: FilterEntry) => {
-    setParametersConfig({ parameters: replaced(params, entry, []) });
+    write(replaced(params, entry, []));
     forget(namesOf(entry));
     setOpenAt(null);
   };
@@ -207,7 +211,7 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
   const usesOf = (entry: FilterEntry) => {
     if (withData.length === 0) return null;
     const many = widgetsReading(namesOf(entry), withData).length;
-    const column = columnOf(choicesOf(entry.param.choices, schema, dialect), schema);
+    const column = columnOf(entry, parametersConfig?.columns, schema, dialect);
     const says = many === 0 ? "It filters no widget yet: a condition in a widget's Data tab can take its value from it." : `It filters ${many === withData.length ? (many === 1 ? "the widget" : `all ${many} widgets`) : `${many} of ${withData.length} widgets`}.`;
     return { says, more: column ? widgetsToFilter(entry, column, widgets).length : 0, onMore: () => { if (column) follow(entry, column); } };
   };

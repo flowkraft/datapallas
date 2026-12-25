@@ -31,7 +31,7 @@ import { valuesFor } from "@/lib/explore-data/filter-values";
 function canvasIntoStore(canvasId: string, canvas: Record<string, unknown>, isAgain = false) {
   const keepSelected = isAgain ? useCanvasStore.getState().selectedWidgetId : null;
   const state = JSON.parse((canvas.state as string) || "{}");
-  const parametersConfig = (state.parametersConfig as ParametersConfig | undefined) ?? { parameters: [] };
+  const parametersConfig: ParametersConfig = { parameters: [], ...(state.parametersConfig as ParametersConfig | undefined) };
   const widgets = state.widgets || [];
   const { filterValues, parametersConfig: before, loadCanvas } = useCanvasStore.getState();
   loadCanvas({
@@ -42,7 +42,7 @@ function canvasIntoStore(canvasId: string, canvas: Record<string, unknown>, isAg
     widgets,
     parametersConfig,
     dashboardSettings: (state.dashboardSettings as DashboardSettings | undefined) ?? {},
-    ...(isAgain ? { filterValues: valuesFor(parametersConfig.parameters ?? [], before?.parameters ?? [], filterValues) } : {}),
+    ...(isAgain ? { filterValues: valuesFor(parametersConfig.parameters, before?.parameters ?? [], filterValues) } : {}),
     selectedWidgetId: keepSelected && widgets.some((w: { id?: string }) => w.id === keepSelected) ? keepSelected : null,
     exportedReportCode: (canvas.exportedReportCode as string) || null,
   });

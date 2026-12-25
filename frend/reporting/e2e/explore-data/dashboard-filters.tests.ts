@@ -4,11 +4,12 @@ import { dayInWords, periodOf, readDay, startValue, USUAL_DAYS, USUAL_PERIODS, w
 import {
   asKind, choicesOf, columnChoicesSql, entriesOf, filterInWords, filterOfKind, filterOnColumn, FILTER_KINDS, idOfLabel, kindOfFilter, readList, writeList,
 } from "@/lib/explore-data/filter-kinds";
-import { columnIn, columnOf, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withCondition, withoutFilter } from "@/lib/explore-data/filter-uses";
+import { columnIn, columnOf, conditionsFor, filtersAfter, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withCondition, withoutFilter } from "@/lib/explore-data/filter-uses";
+import { askTable } from "@/lib/explore-data/question-clicks";
 import { shownValue, startText, valuesFor } from "@/lib/explore-data/filter-values";
 import { dialectFor } from "@/lib/explore-data/sql-dialects";
 import type { SchemaInfo } from "@/lib/explore-data/types";
-import { useCanvasStore, type ParamMeta, type VisualQuery, type Widget } from "@/lib/stores/canvas-store";
+import { useCanvasStore, type ParamMeta, type ParametersConfig, type VisualQuery, type Widget } from "@/lib/stores/canvas-store";
 
 const TODAY = "2026-08-15";
 const table = (tableName: string, columns: Record<string, string>, primaryKeyColumns: string[] = []) => ({
@@ -162,8 +163,42 @@ describe("FILTERS — the widgets that follow a filter", () => {
   });
   it("a customer filters the orders too: they say whose they are by the same name", () => {
     expect(columnIn("shop.customers", "customer_id", SCHEMA).tables).toEqual(["shop.customers", "shop.orders"]);
-    expect(columnOf(choicesOf(channel.choices, SCHEMA, DUCK), SCHEMA)).toEqual({ column: "channel", tables: ["shop.orders"] });
-    expect(columnOf({ from: "own", list: [] }, SCHEMA)).toBeNull();
+    expect(columnOf({ param: channel }, undefined, SCHEMA, DUCK)).toEqual({ column: "channel", tables: ["shop.orders"] });
+    expect(columnOf({ param: { ...channel, choices: [{ value: "web", label: "Web" }] } }, undefined, SCHEMA, DUCK)).toBeNull();
+  });
+  const ORDER_DATE = { table: "shop.orders", column: "order_ts" }, days = on("order_ts");
+  const asked = (table: string, config: ParametersConfig) => conditionsFor(table, config, SCHEMA, DUCK);
+  it("a new question is asked by the filters about its table, whatever they ask for, and by no other", () => {
+    const both = { parameters: [channel, ...days], columns: { [days[0].id]: ORDER_DATE } };
+    expect(asked("shop.orders", both)).toEqual([
+      { column: "channel", operator: "equals", value: "${channel}" }, { column: "order_ts", operator: "between", value: "${order_date_from}", valueTo: "${order_date_to}" }]);
+    expect(asked("shop.customers", both)).toEqual([]);
+    expect(asked("shop.orders", { parameters: [...days, { id: "note", type: "string" }] })).toEqual([]);
+    const [customer] = filterOnColumn(columnOfTable(CUSTOMERS, "customer_id"), CUSTOMERS, SCHEMA, DUCK, []);
+    expect(asked("shop.orders", { parameters: [customer] }).map((c) => c.column)).toEqual(["customer_id"]);
+  });
+  it("a widget made from a table, and one that gets another table, start with them", () => {
+    const before = useCanvasStore.getState();
+    before.loadCanvas({ id: "c", name: "", description: "", connectionId: "", widgets: [], parametersConfig: { parameters: days, columns: { [days[0].id]: ORDER_DATE } }, dashboardSettings: {}, exportedReportCode: null });
+    useCanvasStore.setState({ schema: { connectionId: "", info: SCHEMA } });
+    const columnsAsked = () => useCanvasStore.getState().widgets.map((w) => w.dataSource?.visualQuery?.filters.map((c) => c.column));
+    const id = useCanvasStore.getState().addWidgetFromTable("orders", "shop");
+    useCanvasStore.getState().addWidgetFromTable("customers", "shop");
+    expect(columnsAsked()).toEqual([["order_ts"], []]);
+    askTable(id, CUSTOMERS, SCHEMA);
+    expect(columnsAsked()).toEqual([[], []]);
+    askTable(id, ORDERS, SCHEMA);
+    expect(columnsAsked()).toEqual([["order_ts"], []]);
+    useCanvasStore.setState(before, true);
+  });
+  it("a filter stays about its column under another name and with choices of one's own, and not once it asks for something else", () => {
+    const before: ParametersConfig = { parameters: [channel, ...days], columns: { order_date_from: ORDER_DATE } };
+    const after = (parameters: ParamMeta[], names: Record<string, string> = {}) => filtersAfter(before, parameters, names, SCHEMA, DUCK).columns;
+    const CHANNEL = { table: "shop.orders", column: "channel" };
+    expect(after([{ ...channel, id: "sold_by", choices: [{ value: "web", label: "Web shop" }] }], { channel: "sold_by" })).toEqual({ sold_by: CHANNEL });
+    expect(after([{ id: "order_date", type: "date" }], { order_date_from: "order_date" })).toEqual({ order_date: ORDER_DATE });
+    expect(after([{ id: "order_date", type: "decimal" }], { order_date_from: "order_date" })).toBeUndefined();
+    expect(after([])).toBeUndefined();
   });
   const follows = query([{ column: "channel", operator: "equals", value: "${channel}" }, { column: "is_paid", operator: "equals", value: "true", switchParam: "only_paid" }], { limitParam: "top" });
   const reading = byClicks("reading", follows);
