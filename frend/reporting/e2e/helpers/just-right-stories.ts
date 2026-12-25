@@ -23,7 +23,6 @@ import {
   aggregateOnlyWhere,
   changeAggregation,
   openDataTab,
-  openMoreOptions,
   editorLines,
   enterTextIntoEditor,
   getLastWidgetId,
@@ -472,7 +471,6 @@ export async function roundTrip(page: Page, type: string, step: Step): Promise<v
   await step(`Visual says it in clicks, and there: ${clicked.what}`, async () => {
     await goToVisualTab(page);
     await expect(page.locator(`#btnVisualizeAs-${type}`), 'the kind of widget stays').toHaveAttribute('aria-pressed', 'true');
-    await openMoreOptions(page);
     await written.found(page);
     await clicked.does(page);
     await waitForAnswer(page);

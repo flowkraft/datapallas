@@ -13,8 +13,8 @@ const DRAWS: Partial<Record<WidgetType, string>> = {
   chart: "A chart draws a number per group: orders per month, sales per country.",
   trend: "A trend follows one number over time: orders per month.",
   map: "This map colors each place by a number: orders per country.",
-  pivot: "A pivot puts a number where two groups meet: orders by channel, for each status.",
-  sankey: "A sankey shows how much goes from one group to another: orders from each channel to each status.",
+  pivot: "A pivot puts a number where two groups meet: orders by channel and status, sales by country and month.",
+  sankey: "A sankey shows how much goes from one group to another: visits from each country to each page.",
 };
 const COUNTS = "It shows one number: how many rows there are, or a sum or an average.";
 

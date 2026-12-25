@@ -3,7 +3,7 @@
 
 import { useCanvasStore, type DataSource, type ExploreSelection, type VisualQuery, type Widget, type WidgetType } from "@/lib/stores/canvas-store";
 import { fetchConnections } from "@/lib/rb-api";
-import { askOfCube, NO_FIELDS } from "@/lib/explore-data/question-clicks";
+import { addSlicer, askOfCube, NO_FIELDS } from "@/lib/explore-data/question-clicks";
 import { chartDrawnWith } from "@/lib/explore-data/dsl-sync/chart-mapping";
 import { problemOf } from "@/lib/explore-data/widget-settings";
 import { factsOf, questionOf } from "@/lib/explore-data/widget-data";
@@ -183,5 +183,18 @@ describe("REQUEST — slicers", () => {
     expect(startValuesOf(start)).toEqual(["web"]);
     expect(startPicksOf([start, slicer("status")])).toEqual([picked("channel", "web")]);
     expect(startValuesOf(slicer("channel", { defaultValue: ["web", "app"], control: "select" }))).toEqual(["web"]);
+  });
+  it("a new one starts with the table most of the widgets read, and with none where nothing is read yet", () => {
+    const before = useCanvasStore.getState(), info = { defaultSchema: "main", tables: [ORDERS, { ...ORDERS, tableName: "visits" }], notes: null } as unknown as SchemaInfo;
+    const starts = (...read: string[]) => {
+      const widgets = read.map((name, i) => widget("chart", { mode: "sql", sql: `SELECT COUNT(*) AS n FROM ${name}` }, { id: `w${i}` }));
+      useCanvasStore.setState({ connectionId: "sample", schema: { connectionId: "sample", info }, widgets, queryResults: {} });
+      addSlicer();
+      const made = useCanvasStore.getState().widgets[read.length];
+      return [made.type, made.dataSource?.visualQuery?.table];
+    };
+    expect(starts("visits", ORDERS.tableName, "visits")).toEqual(["slicer", "visits"]);
+    expect(starts()).toEqual(["slicer", undefined]);
+    useCanvasStore.setState(before, true);
   });
 });

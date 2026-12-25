@@ -10,7 +10,7 @@ import {
 import { columnIn, columnOf, renamedBetween, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition, filtersAfter, withoutFilter, type FilterColumn } from "@/lib/explore-data/filter-uses";
 import { cubeBindableMembers } from "@/lib/explore-data/cube-selection";
 import { ask, askOfCube, NO_FIELDS } from "@/lib/explore-data/question-clicks";
-import { tablesOf } from "@/lib/explore-data/question-sides";
+import { tablesInUse } from "@/lib/explore-data/question-sides";
 import { dialectFor } from "@/lib/explore-data/sql-dialects";
 import { refForTable, tableKey } from "@/lib/explore-data/table-ref";
 import { useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
@@ -278,9 +278,7 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
     const says = many === 0 ? "It filters no widget yet: a condition in a widget's Data tab can take its value from it." : `It filters ${many === withData.length ? (many === 1 ? "the widget" : `all ${many} widgets`) : `${many} of ${withData.length} widgets`}.`;
     return { says, more: column ? toFilter(entry, column).length : 0, onMore: () => { if (column) follow(entry, column); } };
   };
-  const reads = new Map<string, number>();
-  widgets.flatMap((w) => tablesOf(w.dataSource, schema, connectionType)).forEach((table) => reads.set(table, (reads.get(table) ?? 0) + 1));
-  const tablesInUse = [...reads.keys()].sort((a, b) => reads.get(b)! - reads.get(a)!);
+  const readTables = tablesInUse(widgets, schema, connectionType);
 
   if (!open) return null;
 
@@ -317,7 +315,7 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
               <SortableList id="filterList" items={entries.map((entry) => entry.param.id)} onMove={reorder}>
                 {entries.map((entry, i) => (
                   <FilterRow
-                    key={lineOf(i)} entry={entry} params={params} schema={schema} dialect={dialect} tablesInUse={tablesInUse} today={today}
+                    key={lineOf(i)} entry={entry} params={params} schema={schema} dialect={dialect} tablesInUse={readTables} today={today}
                     drawn={drawn[entry.param.id]?.choices ?? []} problem={drawn[entry.param.id]?.problem}
                     isOpen={openAt === i} canMove={entries.length > 1} onToggle={() => setOpenAt(openAt === i ? null : i)}
                     onChange={(by) => change(entry, by)} onKind={(kind) => changeKind(entry, kind)} onLabel={(label) => relabel(entry, label)}
@@ -325,7 +323,7 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
                   />
                 ))}
               </SortableList>
-              <ColumnFinder schema={schema} inUse={tablesInUse} ask="What do readers filter by?"
+              <ColumnFinder schema={schema} inUse={readTables} ask="What do readers filter by?"
                 onPick={(column, table) => add(filterOnColumn(column, table, schema!, dialect, params), columnIn(tableKey(refForTable(table, schema!)), column.columnName, schema))}
                 below={(close) => (
                   <div className="flex flex-wrap items-center gap-1 text-[11px] text-base-content/60">

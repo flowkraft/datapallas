@@ -6,6 +6,7 @@ import type { CubeInfo } from "@/lib/rb-api";
 import { isMeasure, withColumn } from "@/lib/explore-data/question-steps";
 import { refForTable, tableKey } from "@/lib/explore-data/table-ref";
 import { getColumnIcon, getColumnIconLabel } from "@/lib/explore-data/column-icons";
+import { defaultFilter } from "cmdk";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { IconXMark } from "@/components/shared/Icons";
@@ -36,15 +37,17 @@ interface DataStepProps {
   schema: SchemaInfo;
   cubes?: CubeInfo[];
   source: Source;
+  /** The tables the other widgets of the canvas read, by their key: asked when the list opens. */
+  inUse: () => string[];
   onPickTable: (table: TableSchema) => void;
   onPickCube?: (cubeId: string) => void;
   /** The columns of the table, with the way to those of several tables below them. */
   children?: (joins: ReactNode) => ReactNode;
 }
 
-/** The box with the table or the cube, and the list behind it: the one in use first, with a check mark, then all the others. For whoever
- *  asked for a cube the cubes come first. */
-export function DataStep({ schema, cubes = [], source, onPickTable, onPickCube, children }: DataStepProps) {
+/** The box with the table or the cube, and the list behind it: the one of this widget first, with a check mark, those of the other widgets of
+ *  the canvas, then all the others. For whoever asked for a cube the cubes come first. */
+export function DataStep({ schema, cubes = [], source, inUse, onPickTable, onPickCube, children }: DataStepProps) {
   const [isOpen, setOpen] = useState(false);
   const [at, setAt] = useState("");
   const [isForCubes, setForCubes] = useState(false);
@@ -72,7 +75,14 @@ export function DataStep({ schema, cubes = [], source, onPickTable, onPickCube, 
       {item.kind === "table" && <span className="shrink-0 text-[11px] text-base-content/60">{many(item.table.columns.length, "column")}</span>}
     </CommandItem>
   );
-  const isOther = (item: Item) => !isNow(item);
+  const used = isOpen ? inUse().map((key) => tableItems.find((item) => item.key === key)).filter((item) => item !== undefined && !isNow(item)) as typeof tableItems : [];
+  const isOther = (item: Item) => !isNow(item) && !used.some((one) => one.key === item.key && item.kind === "table");
+  // A name typed in full is meant, and of two tables with one name the one of this widget, then the one the canvas reads most.
+  const rank = (value: string, search: string, words?: string[]) => {
+    const fits = defaultFilter(value, search, words), place = [now, ...used].findIndex((item) => item && value === `${item.kind}:${item.key}`);
+    const isNamed = words?.[0]?.toLowerCase() === search.trim().toLowerCase();
+    return fits && fits + (isNamed ? 4 : 0) + (place < 0 ? 0 : 1 + 1 / (place + 1));
+  };
   const open = (is: boolean, forCubes = false) => {
     if (is) setForCubes(forCubes); // as it closes it stays as it was
     setAt(is && forCubes ? `cube:${cubeItems[0].key}` : is && now ? `${now.kind}:${now.key}` : "");
@@ -107,12 +117,12 @@ export function DataStep({ schema, cubes = [], source, onPickTable, onPickCube, 
           </button>
         </PopoverTrigger>
         <PopoverContent className="w-[min(26rem,calc(100vw-2rem))] p-0" align="end">
-          <Command value={at} onValueChange={setAt}>
+          <Command value={at} onValueChange={setAt} filter={rank}>
             <CommandInput placeholder={cubeItems.length > 0 ? "Search tables and cubes" : "Search tables"} />
             <CommandList>
               <CommandEmpty>Nothing of this name.</CommandEmpty>
               {isForCubes && others.cubes}
-              {now && !isForCubes && <CommandGroup heading="In use">{row(now)}</CommandGroup>}
+              {!isForCubes && (now || used.length > 0) && <CommandGroup heading="In use">{now && row(now)}{used.map(row)}</CommandGroup>}
               {others.tables}
               {!isForCubes && others.cubes}
             </CommandList>

@@ -262,14 +262,16 @@ export async function addUIElement(
 
 /**
  * A slicer on one field of a table, added the way a person adds one: UI Elements, then the
- * table in the Data tab and the field in the Display tab. Returns the slicer widget's id, which is
+ * table, when it is not there already, and the field. Returns the slicer widget's id, which is
  * also what its own ids carry (`slicer-<id>`, `slicerValue-<id>-<value>`).
  */
 export async function addSlicer(page: Page, table: string, field: string): Promise<string> {
   await addUIElement(page, 'slicer');
   const id = await getLastWidgetId(page);
   // The slicer reads a table, like any other widget: the same picker, the same query builder.
-  await pickVisualTable(page, table);
+  // It starts with the table most widgets of the canvas read.
+  const isThere = page.locator(`#btnPickTableOrCube [title="${table}"]`);
+  if ((await isThere.count()) === 0) await pickVisualTable(page, table);
   const pick = page.locator('#selectSlicerField');
   await pick.waitFor({ state: 'visible', timeout: 10_000 });
   // The field list is the table's columns, and they arrive with the schema.

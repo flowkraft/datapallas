@@ -11,6 +11,7 @@ const _ListFilter = ({ className }: { className?: string }) => <svg xmlns="http:
 import { asDerivedWrite, useCanvasStore } from "@/lib/stores/canvas-store";
 import type { WidgetType } from "@/lib/stores/canvas-store";
 import { fetchConnections, type CubeInfo } from "@/lib/rb-api";
+import { addSlicer } from "@/lib/explore-data/question-clicks";
 import { readTables, useConnectionSchema } from "@/lib/explore-data/use-connection-schema";
 import { readCubes, useCubes } from "@/lib/explore-data/use-cubes";
 import type { ConnectionInfo, TableSchema } from "@/lib/explore-data/types";
@@ -208,8 +209,8 @@ export function SchemaBrowser({
             [
               { type: "text",    icon: _TypeIcon,  description: "Notes, headings, captions" },
               { type: "divider", icon: _MinusIcon, description: "Visual separator" },
-              { type: "iframe",  icon: _FrameIcon, description: "Another page inside the dashboard" },
-              { type: "slicer", icon: _ListFilter, description: "Picks values; filters every widget on its table" },
+              { type: "iframe",  icon: _FrameIcon, description: "A page inside the dashboard" },
+              { type: "slicer", icon: _ListFilter, description: "Readers pick what they see" },
             ] as { type: WidgetType; icon: React.ElementType; description: string }[]
           ).map((item) => {
             const Icon = item.icon;
@@ -218,7 +219,7 @@ export function SchemaBrowser({
                 key={item.type}
                 id={`btnAddElement-${item.type}`}
                 type="button"
-                onClick={() => addWidget(item.type)}
+                onClick={() => (item.type === "slicer" ? addSlicer() : addWidget(item.type))}
                 className="w-full flex items-center gap-3 px-3 py-2 rounded-md text-left hover:bg-base-200 transition-colors"
               >
                 <Icon className="w-4 h-4 text-base-content/60 shrink-0" />

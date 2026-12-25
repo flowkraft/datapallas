@@ -5,7 +5,7 @@ import { asDerivedWrite, tableOf, useCanvasStore, type DataSource, type Trial, t
 import type { CubeInfo } from "@/lib/rb-api";
 import { ask, askAsBefore, askCube, askTable, goneOf, guess, takeOut } from "@/lib/explore-data/question-clicks";
 import { runWhatWasTyped } from "@/lib/explore-data/question-run";
-import { ANSWER_TABLE, hasClicksBefore, runsByItself, visualSideOf, type VisualSide } from "@/lib/explore-data/question-sides";
+import { ANSWER_TABLE, hasClicksBefore, runsByItself, tablesInUse, visualSideOf, type VisualSide } from "@/lib/explore-data/question-sides";
 import { columnsFor, partOf, saysGone, stepsOf, stepsUsed, type Step } from "@/lib/explore-data/question-steps";
 import { drawsRows } from "@/lib/explore-data/smart-defaults";
 import { chosenColumns, withHidden } from "@/lib/explore-data/shown-columns";
@@ -81,6 +81,7 @@ export function VisualQueryBuilder({ widgetId, schema }: { widgetId: string; sch
     <div id="widgetQuestion" className="space-y-3">
       <Note widgetId={widgetId} side={side} dataSource={dataSource} trial={trial} cubes={cubes} />
       <DataStep schema={schema} cubes={cubes} source={source} onPickTable={(t) => askTable(widgetId, t, schema)}
+        inUse={() => tablesInUse(useCanvasStore.getState().widgets.filter((w) => w.id !== widgetId), schema, connectionType)}
         onPickCube={type === "slicer" ? undefined : (cubeId) => askCube(widgetId, cubeId)}>
         {(joins) => (query && table && type !== "slicer" ? <ColumnNames key={source?.kind === "table" ? source.key : ""} table={table} chosen={chosen ?? undefined} onChoose={chosen ? choose : undefined} joins={joins} />
           : side.kind === "script" && widget.columns ? <ColumnNames table={asTable(widget.columns)} /> : null)}

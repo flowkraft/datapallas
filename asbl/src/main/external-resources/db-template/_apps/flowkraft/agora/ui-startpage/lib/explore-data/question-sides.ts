@@ -157,3 +157,10 @@ export function tablesOf(ds: DataSource | null | undefined, schema: SchemaInfo |
     .filter((t) => t !== undefined).map((t) => { const ref = refForTable(t, schema); return tableKey(ref.name, ref.schema); });
   return [...new Set(keys)];
 }
+
+/** The tables these widgets read, by their key: the one most of them read comes first. */
+export function tablesInUse(widgets: { dataSource?: DataSource | null }[], schema: SchemaInfo | null | undefined, connectionType?: string | null): string[] {
+  const reads = new Map<string, number>();
+  widgets.flatMap((w) => tablesOf(w.dataSource, schema, connectionType)).forEach((table) => reads.set(table, (reads.get(table) ?? 0) + 1));
+  return [...reads.keys()].sort((a, b) => reads.get(b)! - reads.get(a)!);
+}

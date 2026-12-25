@@ -3,14 +3,14 @@
  * comes late (the SQL of a cube, what the dates of a column span) finds what the person did meanwhile, and keeps it.
  */
 import { asDerivedWrite, followed, tableOf, useCanvasStore, type CanvasState, type CubeSelection, type DataSource, type VisualQuery, type Widget } from "@/lib/stores/canvas-store";
-import { generateCubeSql } from "@/lib/rb-api";
+import { generateCubeSql, getConnectionType } from "@/lib/rb-api";
 import type { ColumnSettingsMap } from "./column-settings";
 import { seedCubeColumnSettings, selectionWithBindings } from "./cube-selection";
-import { changedByClicks, visualSideOf } from "./question-sides";
+import { changedByClicks, tablesInUse, visualSideOf } from "./question-sides";
 import { goneFrom, withChange, withoutGone } from "./question-steps";
 import { slicerFieldOf } from "./slicer-filters";
 import { buildSql, extractParamTypes } from "./sql-builder";
-import { refForTable } from "./table-ref";
+import { refForTable, tableKey } from "./table-ref";
 import type { SchemaInfo, TableSchema } from "./types";
 import { visualQueryOf } from "./widget-data";
 import { howToRead, howToWrite } from "./widget-request";
@@ -67,6 +67,15 @@ export function askTable(widgetId: string, table: TableSchema, schema: SchemaInf
   if (!widget) return;
   const query: VisualQuery = { ...NOTHING, kind: "table", table: name, ...(tableSchema ? { tableSchema } : {}), filters: followed(canvas, ref) };
   write(widget, query, buildSql(query, howToWrite(canvas, widget, { mode: "visual", visualQuery: query })));
+}
+
+/** A new slicer. It filters the widgets that read its table, so it starts with the table most of them read. */
+export function addSlicer(): void {
+  const canvas = useCanvasStore.getState(), schema = canvas.schema?.connectionId === canvas.connectionId ? canvas.schema?.info : null;
+  const [most] = tablesInUse(canvas.widgets, schema, getConnectionType(canvas.connectionId));
+  const table = schema?.tables.find((t) => tableKey(refForTable(t, schema)) === most);
+  const id = canvas.addWidget("slicer");
+  if (schema && table) asDerivedWrite(() => askTable(id, table, schema));
 }
 
 /** Another cube: its fields are to be picked. */
