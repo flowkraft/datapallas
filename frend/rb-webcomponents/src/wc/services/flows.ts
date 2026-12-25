@@ -5,6 +5,7 @@
  *
  * Pure, so `npm test` asks it directly - see flows.test.ts.
  */
+import { readableName } from '../../shared/cell-format.ts';
 import { numberIn, writeNumber, type NumberFormat } from '../../shared/number-format.ts';
 
 type Row = Record<string, unknown>;
@@ -84,7 +85,7 @@ export function flowsOf(rows: Row[], columns: { sourceField: string; targetField
   const drawn = pairs.filter((pair) => pair.value > 0);
   const below = pairs.filter((pair) => pair.value < 0);
   const note = below.length > 0
-    ? `Below zero and not drawn: ${below.slice(0, NAMED).map((p) => `${p.from} → ${p.to} (${writeNumber(p.value, how)})`).join(', ')}${below.length > NAMED ? ` and ${below.length - NAMED} more` : ''}`
+    ? `Below zero and not drawn: ${below.slice(0, NAMED).map((p) => `${readableName(p.from)} → ${readableName(p.to)} (${writeNumber(p.value, how)})`).join(', ')}${below.length > NAMED ? ` and ${below.length - NAMED} more` : ''}`
     : undefined;
 
   const [sources, targets] = [new Set(drawn.map((p) => p.from)), new Set(drawn.map((p) => p.to))];

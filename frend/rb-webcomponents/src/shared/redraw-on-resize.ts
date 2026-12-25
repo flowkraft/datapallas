@@ -9,15 +9,13 @@
  */
 export function redrawOnResize(el: Element, draw: () => void): () => void {
   if (typeof ResizeObserver === 'undefined') return () => {};
-  let last = { width: 0, height: 0 };
-  let seen = false;
+  // The size it was drawn at. The first report can differ already: a note under a sankey takes its line from the drawing.
+  let last = { width: el.clientWidth, height: el.clientHeight };
   let frame = 0;
   const observer = new ResizeObserver((entries) => {
     const box = entries[entries.length - 1]?.contentRect;
     if (!box) return;
     const size = { width: box.width, height: box.height };
-    // The first report is the size the widget was drawn at.
-    if (!seen) { seen = true; last = size; return; }
     if (!resized(last, size)) return;
     last = size;
     if (frame) cancelAnimationFrame(frame);

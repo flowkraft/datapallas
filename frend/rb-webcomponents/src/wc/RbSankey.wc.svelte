@@ -280,11 +280,11 @@
       }
       selfFetchLoading = false;
     }
+    // Drawn again when its box changes size (V35), also by its own note: a line under the drawing, there once it is drawn.
+    stopRedraw = redrawOnResize(container, draw);
     isReady = true;
     await tick();
     drawWhatChanged();
-    // Drawn again when its box changes size (V35).
-    stopRedraw = redrawOnResize(container, draw);
   });
 
   async function fetchRows(params: Record<string, string>) {

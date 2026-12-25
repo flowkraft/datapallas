@@ -85,7 +85,7 @@ export const SANKEY_STATES: WidgetState[] = [
     question: { sql: "SELECT * FROM (VALUES ('web', 'Toys', 900), ('web', 'Books', -300), ('store', 'Toys', 500), ('store', NULL, 40)) AS t(channel, category, revenue)" },
     settings: { sourceField: "channel", targetField: "category", field: "revenue", format: "currency" },
     shows: "What flows, \"(none)\" for the name that is missing, and a line that says which flow is below zero and not drawn.",
-    widgetSays: ["Revenue from channel to category", "(none)", "Below zero and not drawn: web → Books (-300.00)"],
+    widgetSays: ["Revenue from channel to category", "(none)", "Below zero and not drawn: Web → Books (-300.00)"],
     visible: [FROM, TO, TITLE, FORMAT, whichCurrency("Sankey"), NUMBERS, COLORS],
     moreOptions: [...MORE, DECIMALS],
     leftOut: [ONE_NUMBER, ...LEFT_OUT],

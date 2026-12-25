@@ -14,7 +14,7 @@ describe('a widget drawn again when its box changes size', () => {
     assert.equal(resized({ width: 340, height: 300 }, { width: 0, height: 0 }), false);
   });
 
-  test('the first report is the drawn size; a later change draws once a frame; stop ends it', () => {
+  test('a first report of the drawn size draws nothing; a change draws once a frame; stop ends it', () => {
     let report: (entries: Array<{ contentRect: { width: number; height: number } }>) => void = () => {};
     let disconnected = false;
     const g = globalThis as Record<string, unknown>;
@@ -29,7 +29,7 @@ describe('a widget drawn again when its box changes size', () => {
     g.cancelAnimationFrame = (id: number) => { frames[id - 1] = () => {}; };
     try {
       let draws = 0;
-      const stop = redrawOnResize({} as Element, () => { draws++; });
+      const stop = redrawOnResize({ clientWidth: 1316, clientHeight: 300 } as Element, () => { draws++; });
       report([{ contentRect: { width: 1316, height: 300 } }]);
       assert.equal(frames.length, 0, 'the size it was drawn at');
       report([{ contentRect: { width: 600, height: 300 } }]);
@@ -40,6 +40,13 @@ describe('a widget drawn again when its box changes size', () => {
       assert.equal(frames.length, 2, 'a pixel is not worth a drawing');
       stop();
       assert.equal(disconnected, true);
+
+      // A note under the drawing took its line from it before the first report.
+      frames.length = 0;
+      redrawOnResize({ clientWidth: 600, clientHeight: 300 } as Element, () => { draws++; });
+      report([{ contentRect: { width: 600, height: 282 } }]);
+      frames.forEach((f) => f());
+      assert.equal(draws, 2, 'drawn again to the room that is left');
     } finally {
       g.ResizeObserver = saved.ro;
       g.requestAnimationFrame = saved.raf;

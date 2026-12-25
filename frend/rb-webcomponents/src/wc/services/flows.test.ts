@@ -44,7 +44,7 @@ test('more names than there is room for: the largest stay, the others are one', 
 test('what is below zero is said, what is zero needs no word, and a row without a name keeps its number', () => {
   const drawn = flowsOf(rows(['web', 'Toys', 900], ['web', 'Books', -300], ['store', null, 40], ['store', 'Books', 0]), columns, 10, { format: 'currency', currency: 'EUR', decimals: 0 });
   assert.deepEqual(said(drawn), ['web>Toys 900', 'store>(none) 40']);
-  assert.equal(drawn.note, 'Below zero and not drawn: web → Books (-€300)');
+  assert.equal(drawn.note, 'Below zero and not drawn: Web → Books (-€300)');
 });
 
 test('without a number each row counts', () => {
