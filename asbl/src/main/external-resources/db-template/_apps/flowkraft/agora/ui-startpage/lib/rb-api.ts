@@ -231,8 +231,8 @@ export async function resetWorkingCopy(connectionId: string): Promise<WorkingCop
 
 // The data's today, per connection: the day a `{dataToday}` filter default is read against
 // (`CubeDataToday` on the server), so a relative date filter of the Visual tab counts from the same
-// day. Null for a connection whose data has no day of its own. One fetch per connection per page
-// load: the day does not change while the page is open.
+// day: the day demo data was moved to, today for any other. Null when the server does not say. One
+// fetch per connection per page load: the day does not change while the page is open.
 const _dataToday = new Map<string, string | null>();
 const _dataTodayPromises = new Map<string, Promise<void>>();
 

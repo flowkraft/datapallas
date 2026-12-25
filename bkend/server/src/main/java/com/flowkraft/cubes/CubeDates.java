@@ -18,10 +18,10 @@ import com.flowkraft.reporting.dsl.cube.CubeRules;
  * and nothing at all on every other. So a sample's dates say what they mean —
  * {@code {dataToday:startOf quarter}} — and this class resolves them against the data's own today.
  *
- * <p><b>Never the real clock.</b> {@code now()} is the machine's today, not the data's; they are the
- * same only on the day the data was seeded. The today used here comes from {@code demo_info}
- * ({@link CubeDataToday}) at run time and from the pinned day in the tests, which is why the numbers
- * written in the plan and in the checks files stay true.
+ * <p><b>This class reads no clock.</b> The machine's today and the demo data's are the same only on the
+ * day the data was seeded. The today used here comes from {@link CubeDataToday} at run time (the day
+ * the demo data says, and the day it is for data of somebody's own) and from the pinned day in the
+ * tests, which is why the numbers written in the plan and in the checks files stay true.
  *
  * <p><b>The syntax.</b> {@code {dataToday}} is that day; {@code {dataToday:<op>, <op>, …}} applies
  * each operation in turn, left to right:

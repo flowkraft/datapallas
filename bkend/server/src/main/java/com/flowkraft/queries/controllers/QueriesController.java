@@ -86,9 +86,10 @@ public class QueriesController {
 
     /**
      * GET /api/queries/data-today/{connectionId} — the day the data on this connection calls today,
-     * {@code {today: "2026-09-30"}}, or {@code {today: null}} when it holds no demo marker table.
+     * {@code {today: "2026-09-30"}}: the day demo data was moved to, and the day it is for any other.
+     * {@code {today: null}} when the connection does not say.
      */
-    @Operation(summary = "The day the demo data on a connection calls today")
+    @Operation(summary = "The day the data on a connection calls today")
     @GetMapping(value = "/data-today/{connectionId}", consumes = MediaType.ALL_VALUE)
     public Mono<Map<String, Object>> getDataToday(@PathVariable String connectionId) throws Exception {
         java.time.LocalDate today = queriesService.dataTodayOrNull(connectionId);

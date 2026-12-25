@@ -922,9 +922,8 @@ public class ReportingService {
 	/**
 	 * The day a date range's presets count from, for the filter bar to hold (#16): the data's today
 	 * on this connection, so "last 30 days" means the days a {@code {dataToday:minus 29 days}}
-	 * default means. Read only when a parameter asks for a {@code dateRange} control; null on a
-	 * connection whose data has
-	 * no day of its own, where the browser's date stands, as it does for the Visual tab.
+	 * default means. Read only when a parameter asks for a {@code dateRange} control; null when the
+	 * connection does not say, and then the browser's date stands, as it does for the Visual tab.
 	 */
 	String dataTodayForRanges(List<ReportParameter> parameters, String connectionCode) {
 
@@ -938,7 +937,7 @@ public class ReportingService {
 		try {
 			LocalDate dataToday = cubeDataToday.ofDashboards(connectionCode);
 			return dataToday == null ? null : dataToday.toString();
-		} catch (IllegalArgumentException noMarkerTable) {
+		} catch (IllegalArgumentException notSaid) {
 			return null;
 		}
 	}

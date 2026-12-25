@@ -22,9 +22,9 @@
 // "Today" is the data's today when the connection has one - the day a
 // `{dataToday}` filter default is read against (`getDataToday` in rb-api.ts,
 // `CubeDataToday` on the server) - so a relative date filter and a filter
-// default count from the same day. On a connection whose data has no day of its
-// own it is the day on the machine the canvas is open on - the browser's own
-// date, in the browser's own time zone, taken when the SQL is built.
+// default count from the same day. Data that is not a demo's has no day of its
+// own, and its today is the server's. Only when the server does not say is it the
+// day on the machine the canvas is open on, taken when the SQL is built.
 
 /** A half-open span of whole days: `from` is included, `to` is not. */
 export interface DayRange {

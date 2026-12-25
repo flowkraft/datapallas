@@ -8,7 +8,7 @@ import { useDataToday } from "@/lib/explore-data/use-data-today";
 import { readsDaysAsDeclared } from "@/lib/explore-data/cube-selection";
 import { askOfCube } from "@/lib/explore-data/question-clicks";
 import { whatIsWrong } from "@/lib/explore-data/question-error";
-import { extractParamIds, extractParamTypes } from "@/lib/explore-data/sql-builder";
+import { extractParamTypes } from "@/lib/explore-data/sql-builder";
 import { answers } from "@/lib/explore-data/widget-data";
 import { LAST_EXEC, shouldReExecute } from "@/lib/explore-data/widget-exec-cache";
 import { requestOf, withWritten, type WidgetRequest } from "@/lib/explore-data/widget-request";
@@ -28,7 +28,7 @@ function run(widgetId: string, { exec, send }: WidgetRequest): void {
     .catch((e) => {
       if (!isLatest()) return;
       const { parametersConfig, connectionId, widgets } = useCanvasStore.getState();
-      setWidgetQueryError(widgetId, whatIsWrong(e instanceof Error ? e.message : String(e), { language: exec.mode, text: exec.sql }, extractParamIds(parametersConfig?.parameters)));
+      setWidgetQueryError(widgetId, whatIsWrong(e instanceof Error ? e.message : String(e), { language: exec.mode, text: exec.sql }, parametersConfig?.parameters));
       // Clicks make no question that cannot be answered, so the table is not what it was: what is gone from it is said by its name.
       if (connectionId && widgets.find((w) => w.id === widgetId)?.dataSource?.mode === "visual") void readTablesAgain(connectionId);
     });

@@ -1,11 +1,14 @@
 package com.flowkraft.cubes;
 
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 import org.slf4j.Logger;
@@ -14,7 +17,6 @@ import org.springframework.stereotype.Component;
 
 import com.flowkraft.queries.ConnectionFactory;
 import com.sourcekraft.documentburster.common.db.DatabaseConnectionManager;
-import com.sourcekraft.documentburster.common.db.SqlExecutor;
 
 /**
  * The data's today, read from the data (R7).
@@ -31,10 +33,12 @@ import com.sourcekraft.documentburster.common.db.SqlExecutor;
  * numbers can be pinned; on an installation seeded later they are months apart, and a quarter
  * written against {@code data_today} alone would be a quarter with nothing in it.
  *
- * <p><b>Never the machine's clock.</b> A missing or unreadable {@code demo_info} is refused, with a
- * message saying which connection and what to do. Falling back to {@code LocalDate.now()} would be
- * the one failure nobody would notice: the numbers would be right on the day the data was seeded and
- * would drift away from the checks afterwards, a day at a time.
+ * <p><b>Data that is somebody's own has no such row, and its today is today.</b> A dashboard's "last
+ * 30 days" on a company's own database are the last 30 days, so there the day comes from this machine's
+ * clock. Only the demo data ever carries the row, and there it always decides: read from the clock, its
+ * numbers would be right on the day it was installed and drift away from the checks afterwards, a day
+ * at a time. So a row that is there and cannot be read is refused, and so is a connection that does not
+ * answer: nobody is given the clock's day because a question failed.
  *
  * <p><b>ANSI SQL only.</b> {@code SELECT data_today, shift_days FROM <marker>} is the whole
  * statement, and it reads the same on all nine databases.
@@ -48,7 +52,8 @@ public class CubeDataToday {
 	 * The one row, on whichever database the connection is, looked for in each demo's marker table
 	 * in turn: the cubes' {@code cube_demo.demo_info} first, then the dashboards'
 	 * {@code dash_demo.as_of}, which holds the same two columns (A-data, Decision 4). A connection
-	 * carries one of them or neither, so the first that reads is the answer.
+	 * carries one of them, or neither when its data is not a demo's, so the first that reads is the
+	 * answer.
 	 */
 	static final List<String> MARKERS = Collections.unmodifiableList(Arrays.asList(
 			"SELECT data_today, shift_days FROM cube_demo.demo_info",
@@ -65,9 +70,9 @@ public class CubeDataToday {
 	/**
 	 * The day the data on this connection calls today.
 	 *
-	 * @throws IllegalArgumentException when {@code cube_demo.demo_info} cannot be read or holds no
-	 *                                 day — a 400 rather than a 500, because what is wrong is the
-	 *                                 data the cube was pointed at, not the server
+	 * @throws IllegalArgumentException when the connection does not answer, or its marker table holds
+	 *                                 no day — a 400 rather than a 500, because what is wrong is the
+	 *                                 data that was asked, not the server
 	 */
 	public LocalDate of(String connectionId) {
 		return of(connectionId, MARKERS);
@@ -83,39 +88,43 @@ public class CubeDataToday {
 
 	private LocalDate of(String connectionId, List<String> markers) {
 
-		List<Map<String, Object>> rows = null;
-		String lastComplaint = null;
-		try (DatabaseConnectionManager dbManager = ConnectionFactory.newConnectionManager()) {
-			SqlExecutor sqlExec = new SqlExecutor(dbManager);
-			for (String marker : markers) {
-				try {
-					rows = sqlExec.queryOn(connectionId, marker, null, 1);
-				} catch (Exception notThisOne) {
-					// A connection holds one demo's marker table, not both: a table that is not
-					// there is the next one's turn, and only the last complaint is worth repeating.
-					lastComplaint = notThisOne.getMessage();
-					rows = null;
-					continue;
-				}
-				if (rows != null && !rows.isEmpty())
-					break;
-				lastComplaint = "the table is there and has no row in it";
-				rows = null;
-			}
+		try (DatabaseConnectionManager dbManager = ConnectionFactory.newConnectionManager();
+				Connection connection = dbManager.getJdbcConnection(connectionId)) {
+			return of(connection, connectionId, markers);
+		} catch (IllegalArgumentException refused) {
+			throw refused;
 		} catch (Exception cannotConnect) {
 			throw refuse(connectionId, cannotConnect.getMessage());
 		}
+	}
 
-		if (rows == null || rows.isEmpty())
-			throw refuse(connectionId, lastComplaint == null ? "neither marker table could be read"
-					: lastComplaint);
+	/** The same, on a connection that is open. */
+	static LocalDate of(Connection connection, String connectionId, List<String> markers) {
 
-		Map<String, Object> row = rows.get(0);
-		LocalDate generated = day(value(row, "data_today"));
+		boolean isEmpty = false;
+		for (String marker : markers) {
+			try (Statement statement = connection.createStatement(); ResultSet row = statement.executeQuery(marker)) {
+				if (row.next())
+					return dayOf(connectionId, row.getObject(1), row.getObject(2));
+				isEmpty = true;
+			} catch (SQLException notThere) {
+				// A connection holds one demo's marker table, or none: a table that is not there is the
+				// next one's turn.
+				log.debug("No marker on connection '{}' ({}): {}", connectionId, marker, notThere.getMessage());
+			}
+		}
+		if (isEmpty)
+			throw refuse(connectionId, "the table is there and has no row in it");
+		return LocalDate.now();
+	}
+
+	private static LocalDate dayOf(String connectionId, Object dataToday, Object shiftDays) {
+
+		LocalDate generated = day(dataToday);
 		if (generated == null)
-			throw refuse(connectionId, "its data_today is '" + value(row, "data_today") + "'");
+			throw refuse(connectionId, "its data_today is '" + dataToday + "'");
 
-		long shift = shiftDays(connectionId, value(row, "shift_days"));
+		long shift = shiftDays(connectionId, shiftDays);
 		LocalDate today = generated.plusDays(shift);
 
 		log.debug("The data's today on connection '{}' is {} ({} shifted by {} days)", connectionId, today,
@@ -144,20 +153,6 @@ public class CubeDataToday {
 		}
 	}
 
-	/** A column of the row, whatever case the database answers its name in. */
-	private static Object value(Map<String, Object> row, String column) {
-
-		Object exact = row.get(column);
-		if (exact != null)
-			return exact;
-
-		for (Map.Entry<String, Object> held : row.entrySet()) {
-			if (column.equalsIgnoreCase(held.getKey()))
-				return held.getValue();
-		}
-		return null;
-	}
-
 	/** The day a driver answered with, whichever of the four forms it chose. */
 	private static LocalDate day(Object value) {
 
@@ -183,9 +178,7 @@ public class CubeDataToday {
 	}
 
 	private static IllegalArgumentException refuse(String connectionId, String why) {
-		return new IllegalArgumentException("The demo data's today could not be read on connection '"
-				+ connectionId + "': " + why + ". A sample cube's relative dates ({dataToday:…}) come "
-				+ "from cube_demo.demo_info or dash_demo.as_of, never from this machine's clock, so the "
-				+ "connection has to be one the demo data was installed on.");
+		return new IllegalArgumentException("Which day is today for the data on connection '" + connectionId
+				+ "' could not be read: " + why);
 	}
 }

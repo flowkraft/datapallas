@@ -120,7 +120,7 @@ export function FilterBar() {
             return { param: { ...param, choices, ...(uses.length > 0 ? { choicesDependOn: uses } : {}) } };
           } catch (e) {
             const said = e instanceof Error ? e.message : String(e);
-            return { param: { ...param, choices: [] }, problem: whatIsWrong(said, { language: "sql", text: choicesSql }, baseParameters.map((q) => q.id)) };
+            return { param: { ...param, choices: [] }, problem: whatIsWrong(said, { language: "sql", text: choicesSql }, baseParameters) };
           }
         }),
       );

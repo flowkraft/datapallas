@@ -121,7 +121,7 @@ describe("SCRIPT — a query as a script, and back", () => {
 });
 
 describe("ERRORS — what is wrong, in the words of the database and without the wrapping", () => {
-  const sql = (error: string, text = "SELECT 1", filters: string[] = []) => whatIsWrong(error, { language: "sql", text }, filters);
+  const sql = (error: string, text = "SELECT 1", filters: string[] = [], type = "string") => whatIsWrong(error, { language: "sql", text }, filters.map((id) => ({ id, type })));
   it("the line and the place stay, the statement and the classes go", () => {
     expect(sql('Parser Error: syntax error at or near "FORM"\nLINE 1: SELECT * FORM t [statement:"SELECT * FORM t"]')).toBe('Parser Error: syntax error at or near "FORM"\nLINE 1: SELECT * FORM t');
     expect(whatIsWrong("startup failed:\nScript1.groovy: 2: Unexpected input: '}' @ line 2, column 7.\n1 error\n", { language: "script", text: "}" }, [])).toBe("Line 2: Unexpected input: '}' at character 7.");
@@ -131,6 +131,7 @@ describe("ERRORS — what is wrong, in the words of the database and without the
     expect(sql("syntax error at $", "SELECT * FROM t WHERE a = ${customer_id}", ["customer", "year"])).withContext("the ones that are there").toContain("It has ${customer}, ${year}.");
     expect(sql("no column a", "SELECT * FROM t WHERE a = ${country} AND b = ${dp_user}", ["country"])).toBe("no column a");
     expect(sql("no ${to__next_day}", "SELECT * FROM t WHERE d < ${to__next_day}", ["to"])).toContain("the filter “to” is not a Date any more");
+    expect(sql("Connection refused", "SELECT * FROM t WHERE d < ${to__next_day}", ["to"], "date")).withContext("a Date has the day after it, so it is something else").toContain("The database did not answer.");
   });
   it("anything but a query is told what can run here", () => {
     expect(sql("Only a single SELECT/WITH query is allowed in run-sql (it starts with DELETE)", "DELETE FROM t")).toContain("starts with DELETE");

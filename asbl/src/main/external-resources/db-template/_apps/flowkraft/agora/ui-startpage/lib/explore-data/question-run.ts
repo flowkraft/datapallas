@@ -7,7 +7,6 @@ import { ensureConnectionsLoaded, ensureDataTodayLoaded } from "@/lib/rb-api";
 import { editorText, runsByItself, toRun, typed, withText, type Language } from "./question-sides";
 import { whatIsWrong } from "./question-error";
 import { readTablesAgain } from "./use-connection-schema";
-import { extractParamIds } from "./sql-builder";
 import { readWidgetData } from "./widget-data";
 import { forgetWidgetExec, LAST_EXEC } from "./widget-exec-cache";
 import { columnListedBy, howToRead, requestOf } from "./widget-request";
@@ -63,7 +62,7 @@ async function tryText(widgetId: string, own: OwnText): Promise<string | null> {
     });
     return null;
   } catch (e) {
-    const error = whatIsWrong(e instanceof Error ? e.message : String(e), own, extractParamIds(useCanvasStore.getState().parametersConfig?.parameters));
+    const error = whatIsWrong(e instanceof Error ? e.message : String(e), own, useCanvasStore.getState().parametersConfig?.parameters);
     setTrial(widgetId, isStillTyped() ? { ...own, isRunning: false, error } : null);
     return error;
   }
