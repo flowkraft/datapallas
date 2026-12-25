@@ -192,7 +192,7 @@ GROUP BY c.name
 ORDER BY owed DESC
 LIMIT 10`,
     },
-    { kind: 'displayConfig', widget: 'chart', config: { title: 'Top 10 overdue customers', type: 'row' } },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Top 10 overdue customers' } },
     { kind: 'place', grid: { x: 0, y: 8, w: 5, h: 4 } },
 
     // Overdue invoices (SQL: it reads several tables together)

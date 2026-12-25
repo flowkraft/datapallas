@@ -120,7 +120,7 @@ LIMIT 10`,
     {
       kind: 'displayConfig',
       widget: 'chart',
-      config: { title: 'Slow movers by value, no sale in 90 days', type: 'row', numbers: [{ field: 'stuck_value', name: 'Value stuck' }] },
+      config: { title: 'Slow movers by value, no sale in 90 days', numbers: [{ field: 'stuck_value', name: 'Value stuck' }] },
     },
     { kind: 'place', grid: { x: 6, y: 3, w: 6, h: 5 } },
 

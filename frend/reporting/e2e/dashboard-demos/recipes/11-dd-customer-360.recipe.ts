@@ -193,7 +193,7 @@ ORDER BY spend DESC`,
     {
       kind: 'displayConfig',
       widget: 'tabulator',
-      config: { title: 'Support tickets', columns: { opened_ts: { title: 'Opened', format: 'day' }, csat_score: { title: 'CSAT' } } },
+      config: { columns: { opened_ts: { title: 'Opened', format: 'day' }, csat_score: { title: 'CSAT' } } },
     },
     { kind: 'place', grid: { x: 6, y: 9, w: 6, h: 4 } },
 

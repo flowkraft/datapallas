@@ -99,7 +99,7 @@ GROUP BY 1
 ORDER BY gross_margin DESC
 LIMIT \${topN}`,
     },
-    { kind: 'displayConfig', widget: 'chart', config: { title: 'Top by gross margin', type: 'row' } },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Top by gross margin' } },
     { kind: 'place', grid: { x: 0, y: 5, w: 6, h: 4 } },
 
     // Bottom by gross margin (SQL: it reads several tables together)
@@ -117,7 +117,7 @@ GROUP BY 1
 ORDER BY gross_margin ASC
 LIMIT \${topN}`,
     },
-    { kind: 'displayConfig', widget: 'chart', config: { title: 'Bottom by gross margin', type: 'row' } },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Bottom by gross margin' } },
     { kind: 'place', grid: { x: 6, y: 5, w: 6, h: 4 } },
 
     // All products
