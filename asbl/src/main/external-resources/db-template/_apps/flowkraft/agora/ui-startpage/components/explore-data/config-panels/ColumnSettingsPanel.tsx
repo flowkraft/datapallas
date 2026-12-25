@@ -101,7 +101,7 @@ export function ColumnSettingsPanel({ type, field, config, facts, query, onChang
         )}
       </div>
 
-      <TextSetting id="txtColumnTitle" label="Title" value={own.columnTitle ?? ""} placeholder={nameForReader(field)} onChange={(v) => set({ columnTitle: v })} />
+      <TextSetting id="inputColumnTitle" label="Title" value={own.columnTitle ?? ""} placeholder={nameForReader(field)} onChange={(v) => set({ columnTitle: v })} />
       {isNumber ? (
         <NumberFormatSetting {...writing} />
       ) : isDate ? (
@@ -137,8 +137,8 @@ export function ColumnSettingsPanel({ type, field, config, facts, query, onChang
         <MoreOptions changed={[...around, ...(isTable ? ["width"] as const : [])].filter((part) => own[part] !== undefined).length + (isNumber ? saidHere(own) : 0)}>
           {isNumber && (
             <>
-              <TextSetting id="txtColumnPrefix" label="Prefix" value={own.prefix ?? ""} onChange={(v) => set({ prefix: v })} />
-              <TextSetting id="txtColumnSuffix" label="Suffix" value={own.suffix ?? ""} placeholder=" km" onChange={(v) => set({ suffix: v })} />
+              <TextSetting id="inputColumnPrefix" label="Prefix" value={own.prefix ?? ""} onChange={(v) => set({ prefix: v })} />
+              <TextSetting id="inputColumnSuffix" label="Suffix" value={own.suffix ?? ""} placeholder=" km" onChange={(v) => set({ suffix: v })} />
             </>
           )}
           {isTable && <NumberSetting id="inputColumnWidth" label="Width" unit="px" value={own.width} rules={{ whole: true, atLeast: 40, atMost: 1000 }} onChange={(width) => set({ width })} />}

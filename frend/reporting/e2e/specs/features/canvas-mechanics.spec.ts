@@ -530,7 +530,7 @@ async function dSetDetailColumn(
   { title, ...how }: { title: string } & NumberFormat,
 ): Promise<void> {
   await openColumnSettings(page, widgetId, field);
-  await page.locator('#txtColumnTitle').fill(title);
+  await page.locator('#inputColumnTitle').fill(title);
   await setNumberFormat(page, 'Column', how);
   await closeColumnSettings(page);
 }
@@ -3261,8 +3261,8 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       // + Prefix and suffix, under "More options".
       await g2Edit(page, widgetId, 'score', async () => {
         await openMoreOptions(page);
-        await page.locator('#txtColumnPrefix').fill('net ');
-        await page.locator('#txtColumnSuffix').fill(' /yr');
+        await page.locator('#inputColumnPrefix').fill('net ');
+        await page.locator('#inputColumnSuffix').fill(' /yr');
       });
       await g2TableShows(page, widgetId, /net €12,346 \/yr/, 'prefix and suffix');
 
@@ -3416,7 +3416,7 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       // + a record's column takes the same settings as a table's: a suffix on the score, and no decimals.
       await g2Edit(page, detailId, 'score', async () => {
         await openMoreOptions(page);
-        await page.locator('#txtColumnSuffix').fill(' pts');
+        await page.locator('#inputColumnSuffix').fill(' pts');
         await page.locator('#inputColumnDecimals').fill('0');
       });
       await expect(detail).toContainText('12,346 pts');

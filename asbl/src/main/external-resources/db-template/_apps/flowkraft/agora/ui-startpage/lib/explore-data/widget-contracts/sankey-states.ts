@@ -21,7 +21,7 @@ const LEFT_OUT: LeftOut[] = [
   { what: "The space between the names, the width of the bars", why: "They fit by themselves, and nobody comes to a dashboard for that.", code: "nodePadding, nodeWidth" },
   { what: "Colors by where a flow ends", why: "A flow has the color of where it starts, and the pointer says both ends." },
 ];
-const NO_LOOP = { what: "The same column on both sides", why: "Nothing flows from a column into itself: picked twice, the two change places.", control: "selectSankeyValue" };
+const NO_LOOP = { what: "The same column on both sides", why: "Nothing flows from a column into itself: picked twice, the two change places.", control: "selectSankeyField" };
 const VISITS = { sourceField: "source", targetField: "target", field: "visits", format: "number" };
 
 export const SANKEY_STATES: WidgetState[] = [

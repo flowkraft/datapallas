@@ -20,8 +20,8 @@ const ROW_TOTALS: ContractControl = { id: "chkPivotRowTotals", label: "Row total
 const COL_TOTALS: ContractControl = { id: "chkPivotColTotals", label: "Column totals", why: "Each column summed at its foot, where a table has its totals too." };
 
 const SUBTOTALS: ContractControl = { id: "chkPivotSubtotals", label: "Subtotals", why: "With two names down the rows, the sum of each group of the first one." };
-const SORT_ROWS: ContractControl = { id: "selectPivotRowOrder", label: "Sort rows", why: "The largest first answers most questions. A list a reader looks something up in goes by name." };
-const SORT_COLS: ContractControl = { id: "selectPivotColOrder", label: "Sort columns", why: "The same for what stands side by side." };
+const ROW_ORDER: ContractControl = { id: "selectPivotRowOrder", label: "Row order", why: "The largest first answers most questions. A list a reader looks something up in goes by name." };
+const COL_ORDER: ContractControl = { id: "selectPivotColOrder", label: "Column order", why: "The same for what stands side by side." };
 const HEAT_WITHIN: ContractControl = { id: "btnPivotHeat-*", label: "Heat within", why: "With one very large row every other one is pale. Each row on its own shows its own high and low." };
 const REARRANGE: ContractControl = { id: "chkPivotFieldList", label: "Readers can rearrange it", why: "A reader who explores may move the fields on the published page. Most only read." };
 
@@ -60,7 +60,7 @@ export const PIVOT_STATES: WidgetState[] = [
     shows: "Channels down, statuses across, the largest first, and the totals of both that add up to all orders.",
     widgetSays: ["Channel", "Web", "Totals", "$66,080,882.34"],
     visible: [...FIELDS, TITLE, HEAT, ROW_TOTALS, COL_TOTALS],
-    moreOptions: [SORT_ROWS, SORT_COLS, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
+    moreOptions: [ROW_ORDER, COL_ORDER, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
     leftOut: LEFT_OUT,
     traps: [
       { what: "Summarize by", why: "Each cell is one number of the answer: there is nothing left to summarize.", control: "selectPivotAggregation" },
@@ -77,11 +77,11 @@ export const PIVOT_STATES: WidgetState[] = [
     shows: "A line for each channel with its orders and their amount, and the totals below.",
     widgetSays: ["Channel", "24,000", "$66,080,882.34"],
     visible: [...FIELDS, TITLE, HEAT, COL_TOTALS],
-    moreOptions: [SORT_ROWS, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
+    moreOptions: [ROW_ORDER, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
     leftOut: LEFT_OUT,
     traps: [
       { what: "Row totals", why: "Nothing stands side by side that could be added up: orders and dollars make no sum.", control: "chkPivotRowTotals" },
-      { what: "Sort columns", why: "There is one column for each number.", control: "selectPivotColOrder" },
+      { what: "Column order", why: "There is one column for each number.", control: "selectPivotColOrder" },
     ],
   },
   {
@@ -94,7 +94,7 @@ export const PIVOT_STATES: WidgetState[] = [
     shows: "Both numbers in each cell, the totals of the amounts, and none for the averages: averages do not add up.",
     widgetSays: ["Total amount", "Average total amount", "$66,080,882.34"],
     visible: [...FIELDS, TITLE, HEAT, ROW_TOTALS, COL_TOTALS],
-    moreOptions: [SORT_ROWS, SORT_COLS, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
+    moreOptions: [ROW_ORDER, COL_ORDER, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
     leftOut: LEFT_OUT,
     traps: [{ what: "A total of averages", why: "$38,298.32 is the sum of twelve averages, a number that means nothing.", widgetNeverSays: "38,298" }],
   },
@@ -108,7 +108,7 @@ export const PIVOT_STATES: WidgetState[] = [
     shows: "The months under each other in the order of the calendar, the channels across.",
     widgetSays: ["Order time", "Marketplace", "$"],
     visible: [...FIELDS, TITLE, HEAT, ROW_TOTALS, COL_TOTALS],
-    moreOptions: [SORT_ROWS, SORT_COLS, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
+    moreOptions: [ROW_ORDER, COL_ORDER, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
     leftOut: LEFT_OUT,
     traps: [{ what: "The date of the database", why: "A month is a month, and not midnight of its first day.", widgetNeverSays: "00:00" }],
   },
@@ -124,7 +124,7 @@ export const PIVOT_STATES: WidgetState[] = [
     shows: "The channels of each status under it, the years beside each other, and a line that sums each status.",
     widgetSays: ["Status", "Channel", "2025", "$66,080,882.34"],
     visible: [...FIELDS, TITLE, HEAT, ROW_TOTALS, COL_TOTALS],
-    moreOptions: [SUBTOTALS, SORT_ROWS, SORT_COLS, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
+    moreOptions: [SUBTOTALS, ROW_ORDER, COL_ORDER, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
     leftOut: [{ what: "Subtotals of the columns", why: "Two names across are wide enough without a sum after each group. They are better read down the rows." }, ...LEFT_OUT],
     traps: [{ what: "Summarize by", why: "Each cell is one number of the answer.", control: "selectPivotAggregation" }],
   },
@@ -137,7 +137,7 @@ export const PIVOT_STATES: WidgetState[] = [
     shows: "Where the many orders are, seen as color, with the numbers still there to read.",
     widgetSays: ["Country code", "24,000"],
     visible: [...FIELDS, TITLE, HEAT, ROW_TOTALS, COL_TOTALS],
-    moreOptions: [SORT_ROWS, SORT_COLS, HEAT_WITHIN, REARRANGE, ...AROUND_THE_TILE],
+    moreOptions: [ROW_ORDER, COL_ORDER, HEAT_WITHIN, REARRANGE, ...AROUND_THE_TILE],
     leftOut: [{ what: "The colors of the heat", why: "One scale that reads on a light and on a dark page, the same as in a table." }, ...LEFT_OUT],
     traps: [{ what: "Currency", why: "Orders are counted, there is no money here.", control: "selectPivotCurrency" }],
   },
@@ -151,7 +151,7 @@ export const PIVOT_STATES: WidgetState[] = [
     shows: "The amount of each channel over all its statuses, still true: amounts add up.",
     widgetSays: ["Channel", "$36,379,909.08", "$66,080,882.34"],
     visible: [...SOME_LEFT_OUT, TITLE, HEAT, COL_TOTALS],
-    moreOptions: [SORT_ROWS, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
+    moreOptions: [ROW_ORDER, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
     leftOut: LEFT_OUT,
     traps: [
       { what: "Row totals", why: "Nothing stands side by side that could be added up.", control: "chkPivotRowTotals" },
@@ -168,7 +168,7 @@ export const PIVOT_STATES: WidgetState[] = [
     shows: "That averages do not add up, so there is no true number to show, and a button that puts the status back.",
     widgetSays: ["does not add up", "Add “Status”"],
     visible: [...SOME_LEFT_OUT, TITLE, HEAT],
-    moreOptions: [SORT_ROWS, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
+    moreOptions: [ROW_ORDER, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
     leftOut: LEFT_OUT,
     traps: [{ what: "Column totals", why: "An average has no total.", control: "chkPivotColTotals" }],
   },
@@ -181,7 +181,7 @@ export const PIVOT_STATES: WidgetState[] = [
     shows: "The orders of Germany, summed by the pivot itself, and what else it could do with them.",
     widgetSays: ["Channel", "Totals"],
     visible: [...FIELDS, TITLE, whichCurrency("Pivot"), { id: "selectPivotAggregation", label: "Summarize by", why: "Many orders meet in one cell. Automatic adds up what adds up; an average or a count is one choice away." }, HEAT, ROW_TOTALS, COL_TOTALS],
-    moreOptions: [SORT_ROWS, SORT_COLS, REARRANGE, ...AROUND_THE_TILE],
+    moreOptions: [ROW_ORDER, COL_ORDER, REARRANGE, ...AROUND_THE_TILE],
     leftOut: LEFT_OUT.filter((l) => l.code !== "aggregation"),
     traps: [{ what: "The names of the database", why: "A reader of the dashboard should not meet a name with a \"_\" in it.", widgetNeverSays: "total_amount" }],
   },
@@ -195,7 +195,7 @@ export const PIVOT_STATES: WidgetState[] = [
     shows: "That thousands of customers cannot stand side by side, and a button that puts them in the rows.",
     widgetSays: ["too many to stand side by side", "in the rows"],
     visible: [...FIELDS, TITLE, HEAT, ROW_TOTALS, COL_TOTALS],
-    moreOptions: [SORT_ROWS, SORT_COLS, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
+    moreOptions: [ROW_ORDER, COL_ORDER, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
     leftOut: LEFT_OUT,
     traps: [{ what: "Subtotals", why: "One name stands down the rows: it has no groups to sum.", control: "chkPivotSubtotals" }],
   },
@@ -237,7 +237,7 @@ export const PIVOT_STATES: WidgetState[] = [
     shows: "The two dimensions against each other, the revenue with its totals, and the margin without: a share does not add up.",
     widgetSays: ["Channel", "Revenue", "Totals", "€"],
     visible: [...FIELDS, TITLE, HEAT, ROW_TOTALS, COL_TOTALS],
-    moreOptions: [SORT_ROWS, SORT_COLS, REARRANGE, ...AROUND_THE_TILE],
+    moreOptions: [ROW_ORDER, COL_ORDER, REARRANGE, ...AROUND_THE_TILE],
     leftOut: [{ what: "Currency", why: "The cube says it. For one of its numbers it is in the settings of that field." }, ...LEFT_OUT],
     traps: [
       { what: "Currency", why: "Asking again what the cube has said would make a second answer possible.", control: "selectPivotCurrency" },
@@ -290,7 +290,7 @@ export const PIVOT_STATES: WidgetState[] = [
     shows: "That there is no row to show, instead of an empty frame.",
     widgetSays: ["No rows to show"],
     visible: [...FIELDS, TITLE, HEAT, ROW_TOTALS, COL_TOTALS],
-    moreOptions: [SORT_ROWS, SORT_COLS, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
+    moreOptions: [ROW_ORDER, COL_ORDER, REARRANGE, ...AROUND_THE_TILE, CURRENCY],
     leftOut: LEFT_OUT,
     traps: [{ what: "Summarize by", why: "Without a row nobody can tell whether numbers meet in a cell.", control: "selectPivotAggregation" }],
   },

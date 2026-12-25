@@ -33,7 +33,7 @@ export function SankeyConfig({ config, facts, onChange }: SankeyConfigProps) {
     <div id="configPanel-sankey" className="space-y-1.5">
       <ColumnSetting id="selectSankeySource" label="From" value={source} columns={ends} others={others} onChange={(v) => pick("sourceField", v)} />
       <ColumnSetting id="selectSankeyTarget" label="To" value={target} columns={ends} others={others} onChange={(v) => pick("targetField", v)} />
-      <ColumnSetting id="selectSankeyValue" label="Value" value={field} columns={columns} onChange={(v) => set({ field: v })} />
+      <ColumnSetting id="selectSankeyField" label="Value" value={field} columns={columns} onChange={(v) => set({ field: v })} />
       <TitleSetting config={config} onChange={onChange} />
       {numbers && <NumberFormatSetting {...numbers} />}
       <SwatchesSetting id="btnSankeyPalette" label="Colors" value={(config.palette as string | undefined) ?? "default"} sets={PALETTES}

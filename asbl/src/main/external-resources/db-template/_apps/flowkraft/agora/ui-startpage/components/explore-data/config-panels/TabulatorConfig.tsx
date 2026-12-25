@@ -63,7 +63,7 @@ export function TabulatorConfig({ config, facts, onChange }: TabulatorConfigProp
       <MoreSettings config={config} onChange={onChange} changed={[hasPages, hasSearch, table.clicksFilter, table.currency].filter(Boolean).length}
         fromDashboard={money && <FromDashboard numbers={money} hasMoneyOnly />}>
         {(hasPages || (facts.rowCount ?? 0) > FEW_ROWS) && (
-          <NumberSetting id="inputTabulatorPageSize" label="Rows per page" value={hasPages ? options.paginationSize : undefined} placeholder={hasPages ? "as many as fit" : "all"} rules={{ whole: true, atLeast: 1, atMost: 1000 }} onChange={setPageSize} />
+          <NumberSetting id="inputTablePageSize" label="Rows per page" value={hasPages ? options.paginationSize : undefined} placeholder={hasPages ? "as many as fit" : "all"} rules={{ whole: true, atLeast: 1, atMost: 1000 }} onChange={setPageSize} />
         )}
         {(hasSearch || !isOneRow) && <SwitchSetting id="chkTableSearch" label="Search in each column" value={hasSearch} onChange={setSearch} />}
         <SwitchSetting id="chkTableClicksFilter" label="Clicks filter the dashboard" value={table.clicksFilter === true} onChange={(on) => set(withTableKey(table, "clicksFilter", on || undefined))} />

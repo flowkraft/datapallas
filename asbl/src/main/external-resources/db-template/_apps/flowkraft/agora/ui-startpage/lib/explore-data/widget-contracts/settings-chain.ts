@@ -20,6 +20,9 @@ export const SETTINGS_CHAIN: SettingNames[] = [
   { label: "When there is no data, say", control: "inputNoDataMessage", option: "none: the Canvas and the page write it", dsl: "none: it belongs to the widget", backend: "displayConfig.noDataMessage" },
   { label: "Text", control: "txtWidgetTextContent", option: "none: the Canvas and the page write it", dsl: "none: it belongs to the widget", backend: "displayConfig.textContent" },
   { label: "Address", control: "txtIframeUrl", option: "none: the Canvas and the page write it", dsl: "none: it belongs to the widget", backend: "displayConfig.iframeUrl" },
+  { label: "Show the title", control: "chkWidgetTitle", option: "none: the Canvas and the page write it", dsl: "none: it belongs to the widget", backend: "displayConfig.widgetTitle" },
+  // The one number of a tile, a map or a flow: `selectGaugeField`, rb-gauge field.
+  { label: "Value", control: "selectValueField", option: "rb-value field", dsl: "field", backend: "ValueOptions.field" },
   // The same four in every widget that writes numbers and in a column of a table: `selectGaugeFormat`, rb-gauge format. Without a word
   // of its own a widget takes the last three, and a chart its colors, from the dashboard: `selectDashboardCurrency`, the attributes
   // data-currency, data-decimals, data-compact and data-palette around the widgets, `dashboardSettings` in the backend.
@@ -34,9 +37,9 @@ export const SETTINGS_CHAIN: SettingNames[] = [
   { label: "Columns", control: "btnToggleColumn-*", option: "rb-tabulator, rb-detail hiddenColumns", dsl: "hiddenColumns", backend: "TabulatorOptions.hiddenColumns, DetailOptions.hiddenColumns" },
   { label: "Columns", control: "dragColumn-*", option: "rb-tabulator, rb-detail columnOrder", dsl: "columnOrder", backend: "TabulatorOptions.columnOrder, DetailOptions.columnOrder" },
   { label: "Totals", control: "chkTableTotals", option: "rb-tabulator totals", dsl: "totals", backend: "TabulatorOptions.totals" },
-  { label: "Rows per page", control: "inputTabulatorPageSize", option: "rb-tabulator options.paginationSize", dsl: "options { paginationSize }", backend: "TabulatorOptions.options" },
+  { label: "Rows per page", control: "inputTablePageSize", option: "rb-tabulator options.paginationSize", dsl: "options { paginationSize }", backend: "TabulatorOptions.options" },
   { label: "Search in each column", control: "chkTableSearch", option: "rb-tabulator options.columnDefaults.headerFilter", dsl: "options { columnDefaults { headerFilter } }", backend: "TabulatorOptions.options" },
-  { label: "Title", control: "txtColumnTitle", option: "a column's title; rb-detail columnTitle; rb-pivot-table columnTitles", dsl: "autoColumnsDefinitions [ title ]; columnTitles of a pivot", backend: "columnSettings.columnTitle" },
+  { label: "Title", control: "inputColumnTitle", option: "a column's title; rb-detail columnTitle; rb-pivot-table columnTitles", dsl: "autoColumnsDefinitions [ title ]; columnTitles of a pivot", backend: "columnSettings.columnTitle" },
   { label: "Highlight", control: "selectColumnHighlight", option: "a column's highlight.kind", dsl: "autoColumnsDefinitions [ highlight: [ kind, value, color ] ]", backend: "columnSettings.highlight" },
   { label: "Total", control: "btnColumnTotal-*", option: "a column's total", dsl: "autoColumnsDefinitions [ total: 'sum' | 'avg' | 'none' ]", backend: "columnSettings.total" },
   { label: "Width", control: "inputColumnWidth", option: "a column's width", dsl: "autoColumnsDefinitions [ width ]", backend: "columnSettings.width" },
@@ -48,8 +51,8 @@ export const SETTINGS_CHAIN: SettingNames[] = [
   { label: "Row totals", control: "chkPivotRowTotals", option: "rb-pivot-table rowTotals", dsl: "rowTotals", backend: "PivotTableOptions.rowTotals" },
   { label: "Column totals", control: "chkPivotColTotals", option: "rb-pivot-table colTotals", dsl: "colTotals", backend: "PivotTableOptions.colTotals" },
   { label: "Subtotals", control: "chkPivotSubtotals", option: "rb-pivot-table subtotals", dsl: "subtotals", backend: "PivotTableOptions.subtotals" },
-  { label: "Sort rows", control: "selectPivotRowOrder", option: "rb-pivot-table rowOrder", dsl: "rowOrder", backend: "PivotTableOptions.rowOrder" },
-  { label: "Sort columns", control: "selectPivotColOrder", option: "rb-pivot-table colOrder", dsl: "colOrder", backend: "PivotTableOptions.colOrder" },
+  { label: "Row order", control: "selectPivotRowOrder", option: "rb-pivot-table rowOrder", dsl: "rowOrder", backend: "PivotTableOptions.rowOrder" },
+  { label: "Column order", control: "selectPivotColOrder", option: "rb-pivot-table colOrder", dsl: "colOrder", backend: "PivotTableOptions.colOrder" },
   { label: "Readers can rearrange it", control: "chkPivotFieldList", option: "rb-pivot-table fieldList", dsl: "fieldList", backend: "PivotTableOptions.fieldList" },
   { label: "Minimum", control: "inputGaugeMin", option: "rb-gauge min", dsl: "min", backend: "GaugeOptions.min" },
   { label: "Maximum", control: "inputGaugeMax", option: "rb-gauge max", dsl: "max", backend: "GaugeOptions.max" },
@@ -59,6 +62,12 @@ export const SETTINGS_CHAIN: SettingNames[] = [
   { label: "Higher is worse", control: "chkTrendHigherIsWorse", option: "rb-trend higherIsWorse", dsl: "higherIsWorse", backend: "TrendOptions.higherIsWorse" },
   { label: "Goal", control: "inputProgressGoal", option: "rb-progress goal", dsl: "goal", backend: "ProgressOptions.goal" },
   { label: "Goal from", control: "selectProgressGoalField", option: "rb-progress goalField", dsl: "goalField", backend: "ProgressOptions.goalField" },
+  { label: "Chart type", control: "btnChartType-*", option: "rb-chart type", dsl: "type", backend: "ChartOptions.type" },
+  { label: "X axis", control: "selectChartXAxis-0", option: "rb-chart data.labelField", dsl: "data { labelField }", backend: "ChartOptions.labelField" },
+  { label: "Colors by", control: "selectChartXAxis-1", option: "rb-chart data.seriesField", dsl: "data { seriesField }", backend: "ChartOptions.seriesField" },
+  { label: "Y axis", control: "selectChartYAxis-0", option: "rb-chart data.datasets[].field", dsl: "data { datasets { field } }", backend: "ChartOptions.datasets" },
+  { label: "Drawn as", control: "btnChartSeriesType-0-*", option: "rb-chart data.datasets[].type", dsl: "data { datasets { type } }", backend: "ChartOptions.datasets" },
+  { label: "On its own axis, right", control: "chkChartSeriesRightAxis-1", option: "rb-chart data.datasets[].yAxisID", dsl: "data { datasets { yAxisID 'y1' } }", backend: "ChartOptions.datasets" },
   { label: "Colors", control: "btnChartPalette-*", option: "rb-chart palette", dsl: "palette", backend: "ChartOptions.settings.palette" },
   // Everything a chart has beside Chart.js's own options goes through one map in the backend, under the same word.
   { label: "Order", control: "selectChartOrder", option: "rb-chart sort", dsl: "sort", backend: "ChartOptions.settings.sort" },
@@ -78,7 +87,7 @@ export const SETTINGS_CHAIN: SettingNames[] = [
   { label: "Legend", control: "selectChartLegend", option: "rb-chart options.plugins.legend", dsl: "options { plugins { legend { position } } }", backend: "ChartOptions.options" },
   // Of a map and a flow.
   { label: "Show", control: "btnMapType-*", option: "rb-map mapType", dsl: "none: it belongs to the widget", backend: "MapOptions.mapType" },
-  { label: "Place", control: "selectMapDimension", option: "rb-map regionField", dsl: "none: it belongs to the widget", backend: "MapOptions.regionField" },
+  { label: "Place", control: "selectMapPlace", option: "rb-map regionField", dsl: "none: it belongs to the widget", backend: "MapOptions.regionField" },
   { label: "Map of", control: "selectMapRegion", option: "rb-map region", dsl: "none: it belongs to the widget", backend: "MapOptions.region" },
   { label: "Legend", control: "chkMapLegend", option: "rb-map legend", dsl: "none: it belongs to the widget", backend: "MapOptions.legend" },
   { label: "From", control: "selectSankeySource", option: "rb-sankey sourceField", dsl: "none: it belongs to the widget", backend: "SankeyOptions.sourceField" },

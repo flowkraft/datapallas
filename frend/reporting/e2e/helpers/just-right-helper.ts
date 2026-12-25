@@ -679,7 +679,7 @@ const MORE_THAN_A_CLICK: Array<{ id: string; steps?: number; does: (page: Page, 
     },
   },
   { id: 'selectSlicerSort', does: async (_page, found) => { await found.selectOption('desc'); return 'the last name put first'; } },
-  { id: 'selectMapDimension', does: async (_page, found) => { await found.selectOption('country_code'); return 'the country picked'; } },
+  { id: 'selectMapPlace', does: async (_page, found) => { await found.selectOption('country_code'); return 'the country picked'; } },
   // The steps of the question, of a list of products.
   { id: 'btnAddFilter', steps: 6, does: async (page) => { await addVisualFilter(page, 0, 'list_price', 'greater_than', '500'); return 'only the expensive ones asked for'; } },
   { id: 'btnAddAggregation', steps: 6, does: async (page) => { await addAggregation(page, 0, 'AVG', 'list_price'); return 'the average price asked for'; } },
@@ -728,7 +728,7 @@ const SHOWS_ELSEWHERE: Array<{ id: string; what: string; check: (page: Page, wid
     },
   },
   {
-    id: 'selectMapDimension', what: 'the pointer calls a point by another name',
+    id: 'selectMapPlace', what: 'the pointer calls a point by another name',
     check: async (page, widgetId) => {
       const at = await page.evaluate((id) => {
         const map = (document.getElementById(id)!.closest('rb-map') as Element & { getMapInstance(): any }).getMapInstance();

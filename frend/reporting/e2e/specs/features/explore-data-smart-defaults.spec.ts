@@ -547,7 +547,7 @@ async function drawnFrom(page: Page, setting: string): Promise<string | undefine
  *             the empty boxes show
  *   progress→ progressField (as valueField), progressGoal (#inputProgressGoal)
  *   sankey  → sankeySource (#selectSankeySource), sankeyTarget (#selectSankeyTarget),
- *             sankeyValue (named in the title; the list #selectSankeyValue is only there with two or more)
+ *             sankeyValue (named in the title; the list #selectSankeyField is only there with two or more)
  */
 async function assertDefaultConfig(
   page: Page,

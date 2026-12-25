@@ -14,7 +14,7 @@ const TITLE: ContractControl = { id: "inputWidgetTitle", label: "Title", why: "W
 const CURRENCY = FROM_DASHBOARD.currency("Table");
 const TOTALS: ContractControl = { id: "chkTableTotals", label: "Totals", why: "There is a column that adds up, and its sum is the next question." };
 
-const PAGES: ContractControl = { id: "inputTabulatorPageSize", label: "Rows per page", why: "All rows scroll in the tile. Some readers would rather turn pages." };
+const PAGES: ContractControl = { id: "inputTablePageSize", label: "Rows per page", why: "All rows scroll in the tile. Some readers would rather turn pages." };
 const SEARCH: ContractControl = { id: "chkTableSearch", label: "Search in each column", why: "A reader of a long list looks for one row of it." };
 const FILTER: ContractControl = { id: "chkTableClicksFilter", label: "Clicks filter the dashboard", why: "Useful when other widgets show the same thing: only the owner knows." };
 export const AROUND_THE_TILE: ContractControl[] = [
@@ -101,7 +101,7 @@ export const TABLE_STATES: WidgetState[] = [
     leftOut: LEFT_OUT.slice(0, 2),
     traps: [
       { what: "Totals", why: "The total of one row is that row.", control: "chkTableTotals" },
-      { what: "Rows per page", why: "One row has one page.", control: "inputTabulatorPageSize" },
+      { what: "Rows per page", why: "One row has one page.", control: "inputTablePageSize" },
     ],
   },
   {
@@ -151,14 +151,14 @@ export const TABLE_STATES: WidgetState[] = [
 // ── The settings of one column ──────────────────────────────────────────────
 
 const BACK: ContractControl = { id: "btnCloseColumnSettings", label: "Back to all columns", why: "The way out is where the way in was." };
-export const COLUMN_TITLE: ContractControl = { id: "txtColumnTitle", label: "Title", why: "The first thing a person changes: what the column is called. Empty, its name is written as words." };
+export const COLUMN_TITLE: ContractControl = { id: "inputColumnTitle", label: "Title", why: "The first thing a person changes: what the column is called. Empty, its name is written as words." };
 const FORMAT: ContractControl = { id: "selectColumnFormat", label: "Number format", why: "Money should read as money and a share as a percentage. Each choice shows a number of this column." };
 /** The last ones of a column of money. */
 const OF_MONEY = [FROM_DASHBOARD.currency("Column"), FROM_DASHBOARD.decimals("Column"), FROM_DASHBOARD.short("Column")];
 const HIGHLIGHT: ContractControl = { id: "selectColumnHighlight", label: "Highlight", why: "Which rows matter is seen, not read: a color scale, bars, or the numbers above or below one." };
 const AROUND_A_NUMBER: ContractControl[] = [
-  { id: "txtColumnPrefix", label: "Prefix", why: "For a sign no format writes." },
-  { id: "txtColumnSuffix", label: "Suffix", why: "For a unit, as \" km\" or \" days\"." },
+  { id: "inputColumnPrefix", label: "Prefix", why: "For a sign no format writes." },
+  { id: "inputColumnSuffix", label: "Suffix", why: "For a unit, as \" km\" or \" days\"." },
 ];
 const WIDTH: ContractControl = { id: "inputColumnWidth", label: "Width", why: "Dragging the edge of the header does the same. A number makes two columns the same." };
 const COLUMN_LEFT_OUT: LeftOut[] = [

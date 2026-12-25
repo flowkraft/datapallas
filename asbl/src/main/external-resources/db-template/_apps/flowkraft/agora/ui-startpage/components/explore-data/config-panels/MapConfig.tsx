@@ -62,11 +62,11 @@ export function MapConfig({ config, facts, onChange }: MapConfigProps) {
     <div id="configPanel-map" className="space-y-1.5">
       {kinds}
       {mapType !== "grid" && (
-        <ColumnSetting id="selectMapDimension" label="Place" value={place} columns={isRegion ? places : facts.dims} onChange={(v) => set({ regionField: v })} />
+        <ColumnSetting id="selectMapPlace" label="Place" value={place} columns={isRegion ? places : facts.dims} onChange={(v) => set({ regionField: v })} />
       )}
       {!isRegion && <ColumnSetting id="selectMapLatField" label="Latitude" {...coordinate("latitudeField", isLatitude)} />}
       {!isRegion && <ColumnSetting id="selectMapLonField" label="Longitude" {...coordinate("longitudeField", isLongitude)} />}
-      <ColumnSetting id="selectMapMetric" label="Value" value={field} columns={columns} none={isRegion || columns.length === 0 ? undefined : mapType === "pin" ? "None, all the same size" : "How many there are"}
+      <ColumnSetting id="selectMapField" label="Value" value={field} columns={columns} none={isRegion || columns.length === 0 ? undefined : mapType === "pin" ? "None, all the same size" : "How many there are"}
         onChange={(v) => (v ? set({ field: v }) : onChange(withNone(config, "field")))} />
       {title}
       {numbers && <NumberFormatSetting {...numbers} />}

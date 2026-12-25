@@ -723,7 +723,7 @@ test.describe('Data Canvas Visualizations', () => {
     await openDisplayTab(page);
     await expect(page.locator('#configPanel-trend')).toBeVisible({ timeout: 5_000 });
     // One date and one number: both are picked, and nothing to choose.
-    await expect(page.locator('#selectTrendDate, #selectTrendValue'), 'one of each, and nothing to choose').toHaveCount(0);
+    await expect(page.locator('#selectTrendDate, #selectTrendField'), 'one of each, and nothing to choose').toHaveCount(0);
     const trend = page.locator(`[id="widgetViz-${await getLastWidgetId(page)}"]`);
     await expect.poll(() => trend.evaluate((el) => {
       const { dateField, field } = (el as unknown as { options?: { dateField?: string; field?: string } }).options ?? {};
@@ -811,7 +811,7 @@ test.describe('Data Canvas Visualizations', () => {
     expect(await sourceSelect.inputValue()).toBeTruthy();
     expect(await targetSelect.inputValue()).toBeTruthy();
     // The number is total_freight, the only one: the title names it, and nothing to choose.
-    await expect(page.locator('#selectSankeyValue'), 'one number, and nothing to choose').toHaveCount(0);
+    await expect(page.locator('#selectSankeyField'), 'one number, and nothing to choose').toHaveCount(0);
     await expect(page.locator('#inputWidgetTitle')).toHaveAttribute('placeholder', /^Total freight from /);
     console.log('[D-sankey] DONE — sankey mapping fields auto-picked');
   });

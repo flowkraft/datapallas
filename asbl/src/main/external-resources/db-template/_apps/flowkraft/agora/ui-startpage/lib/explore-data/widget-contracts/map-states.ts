@@ -3,7 +3,7 @@ import { FROM_DASHBOARD, IN_DOLLARS, whichCurrency } from "./dashboard-controls"
 import type { ContractControl, LeftOut, WidgetState } from "./form";
 
 const KIND: ContractControl = { id: "btnMapType-*", label: "Show", why: "The data has countries or positions, or both, and each is another map: whole countries, single points, or where most of them are." };
-const VALUE: ContractControl = { id: "selectMapMetric", label: "Value", why: "What makes a point large or a cell dark. Without one all points are the same, and a heat map counts them." };
+const VALUE: ContractControl = { id: "selectMapField", label: "Value", why: "What makes a point large or a cell dark. Without one all points are the same, and a heat map counts them." };
 const TITLE: ContractControl = { id: "inputWidgetTitle", label: "Title", why: "It says what the map shows by itself, and an owner has better words for it." };
 const FORMAT: ContractControl = { id: "selectMapFormat", label: "Number format", why: "The legend and the tooltips are written in it." };
 const [CURRENCY, DECIMALS, SHORT] = [FROM_DASHBOARD.currency("Map"), FROM_DASHBOARD.decimals("Map"), FROM_DASHBOARD.short("Map")];
@@ -104,10 +104,10 @@ export const MAP_STATES: WidgetState[] = [
     settings: { mapType: "pin", regionField: "city", latitudeField: "latitude", longitudeField: "longitude" },
     shows: "A point for each city, all the same size, for there is nothing to measure them by.",
     widgetSays: ["OpenStreetMap"],
-    visible: [KIND, { id: "selectMapDimension", label: "Place", why: "What the pointer calls a point, and what a click filters by: the city, or its country." }, TITLE, COLORS],
+    visible: [KIND, { id: "selectMapPlace", label: "Place", why: "What the pointer calls a point, and what a click filters by: the city, or its country." }, TITLE, COLORS],
     moreOptions: [CLICKS, ...END],
     leftOut: [{ what: "Value, Number format, Legend", why: "There is no number to choose, to write or to explain." }, ...LEFT_OUT],
-    traps: [{ what: "Value", why: "Its only answer would be \"none\".", control: "selectMapMetric" }, { what: "Number format", why: "No number is written.", control: "selectMapFormat" }],
+    traps: [{ what: "Value", why: "Its only answer would be \"none\".", control: "selectMapField" }, { what: "Number format", why: "No number is written.", control: "selectMapFormat" }],
   },
   {
     id: "map-heat",

@@ -24,7 +24,7 @@ export function TrendConfig({ config, facts, onChange }: TrendConfigProps) {
   const isJudgedByHand = config.higherIsWorse !== undefined && !isPickedFromData(config, "higherIsWorse");
   return (
     <div id="configPanel-trend" className="space-y-1.5">
-      <ColumnSetting id="selectTrendValue" label="Value" value={field} columns={facts.numbers} onChange={(v) => set({ field: v })} />
+      <ColumnSetting id="selectTrendField" label="Value" value={field} columns={facts.numbers} onChange={(v) => set({ field: v })} />
       <ColumnSetting id="selectTrendDate" label="Date" value={config.dateField as string | undefined}
         columns={facts.columns.filter((c) => dates.includes(c.columnName))} onChange={(v) => set({ dateField: v })} />
       <TitleSetting config={config} onChange={onChange} placeholder={tileName(config)} />

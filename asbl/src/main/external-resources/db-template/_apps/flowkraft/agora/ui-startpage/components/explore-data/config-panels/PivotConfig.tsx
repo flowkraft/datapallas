@@ -103,8 +103,8 @@ export function PivotConfig({ config, facts, onChange }: PivotConfigProps) {
         {hasRows && (pivot.subtotals || (rows.length > 1 && isSummed)) && (
           <SwitchSetting id="chkPivotSubtotals" label="Subtotals" value={pivot.subtotals === true} onChange={(on) => setKey("subtotals", on || undefined)} />
         )}
-        {hasRows && <ListSetting id="selectPivotRowOrder" label="Sort rows" value={rowOrder} options={ordersOf(facts, rows, rowOrder)} onChange={(v) => setKey("rowOrder", v as PivotOrder)} />}
-        {hasCols && <ListSetting id="selectPivotColOrder" label="Sort columns" value={colOrder} options={ordersOf(facts, cols, colOrder)} onChange={(v) => setKey("colOrder", v as PivotOrder)} />}
+        {hasRows && <ListSetting id="selectPivotRowOrder" label="Row order" value={rowOrder} options={ordersOf(facts, rows, rowOrder)} onChange={(v) => setKey("rowOrder", v as PivotOrder)} />}
+        {hasCols && <ListSetting id="selectPivotColOrder" label="Column order" value={colOrder} options={ordersOf(facts, cols, colOrder)} onChange={(v) => setKey("colOrder", v as PivotOrder)} />}
         {heat && hasRows && hasCols && <ButtonsSetting<Heat> id="btnPivotHeat" label="Heat within" value={heat} options={HEATS} onChange={(v) => setKey("type", v)} />}
         <SwitchSetting id="chkPivotFieldList" label="Readers can rearrange it" value={pivot.fieldList === true} onChange={(on) => setKey("fieldList", on || undefined)} />
       </MoreSettings>

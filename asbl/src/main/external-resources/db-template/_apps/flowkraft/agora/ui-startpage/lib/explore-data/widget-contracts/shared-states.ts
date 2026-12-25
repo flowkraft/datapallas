@@ -62,7 +62,7 @@ export const SHARED_STATES: WidgetState[] = [
     visible: [...COLUMNS, TITLE],
     moreOptions: MORE_BEFORE_THE_ROWS,
     leftOut: [{ what: "Rows per page", why: "Nobody knows yet how many rows there are." }],
-    traps: [{ what: "Rows per page", why: "It would be a guess about rows that are not here.", control: "inputTabulatorPageSize" }],
+    traps: [{ what: "Rows per page", why: "It would be a guess about rows that are not here.", control: "inputTablePageSize" }],
   },
   {
     id: "any-no-answer",

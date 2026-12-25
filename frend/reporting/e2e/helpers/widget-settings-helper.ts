@@ -146,7 +146,7 @@ export interface TrendSettings extends NumberFormat {
 
 export async function setTrendConfig(page: Page, trend: TrendSettings): Promise<void> {
   await openPanelOf(page, 'trend');
-  if (trend.value !== undefined) await pickColumn(page, '#selectTrendValue', trend.value, 'field');
+  if (trend.value !== undefined) await pickColumn(page, '#selectTrendField', trend.value, 'field');
   if (trend.date !== undefined) await pickColumn(page, '#selectTrendDate', trend.date, 'dateField');
   await setNumberFormat(page, 'Trend', trend);
   if (trend.higherIsWorse !== undefined) await (await reach(page, '#chkTrendHigherIsWorse')).setChecked(trend.higherIsWorse);
@@ -339,10 +339,10 @@ export async function setMapConfig(page: Page, map: MapSettings): Promise<void> 
     if (await kind.isVisible()) await press(kind);
     else await pickColumn(page, '#btnMapType', map.type, 'mapType');
   }
-  if (map.regionField !== undefined) await pickColumn(page, '#selectMapDimension', map.regionField, 'regionField');
+  if (map.regionField !== undefined) await pickColumn(page, '#selectMapPlace', map.regionField, 'regionField');
   if (map.latitudeField !== undefined) await pickColumn(page, '#selectMapLatField', map.latitudeField, 'latitudeField');
   if (map.longitudeField !== undefined) await pickColumn(page, '#selectMapLonField', map.longitudeField, 'longitudeField');
-  if (map.field !== undefined) await pickColumn(page, '#selectMapMetric', map.field, 'field');
+  if (map.field !== undefined) await pickColumn(page, '#selectMapField', map.field, 'field');
   await setNumberFormat(page, 'Map', map);
   if (map.region !== undefined) await pickRegion(page, map.region);
 }
@@ -366,7 +366,7 @@ export async function setSankeyConfig(page: Page, flow: SankeySettings): Promise
   await openPanelOf(page, 'sankey');
   if (flow.source !== undefined) await pickColumn(page, '#selectSankeySource', flow.source, 'sourceField');
   if (flow.target !== undefined) await pickColumn(page, '#selectSankeyTarget', flow.target, 'targetField');
-  if (flow.value !== undefined) await pickColumn(page, '#selectSankeyValue', flow.value, 'field');
+  if (flow.value !== undefined) await pickColumn(page, '#selectSankeyField', flow.value, 'field');
   await setNumberFormat(page, 'Sankey', flow);
 }
 
@@ -384,7 +384,7 @@ export async function setTabulatorOptions(page: Page, table: TableSettings): Pro
   await openPanelOf(page, 'tabulator');
   if (table.currency !== undefined) await pickOption(await reach(page, '#selectTableCurrency'), table.currency);
   if (table.totals !== undefined) await page.locator('#chkTableTotals').setChecked(table.totals);
-  if (table.pageSize !== undefined) await type(await reach(page, '#inputTabulatorPageSize'), table.pageSize === 'all' ? '' : String(table.pageSize));
+  if (table.pageSize !== undefined) await type(await reach(page, '#inputTablePageSize'), table.pageSize === 'all' ? '' : String(table.pageSize));
   if (table.search !== undefined) await (await reach(page, '#chkTableSearch')).setChecked(table.search);
 }
 
@@ -420,7 +420,7 @@ export async function setColumn(page: Page, field: string, { title, ...how }: { 
   await openDisplayTab(page);
   await page.locator(`[id="btnEditColumn-${field}"]`).click();
   await page.locator('#panelColumnSettings').waitFor({ state: 'visible', timeout: 5_000 });
-  const box = page.locator('#txtColumnTitle');
+  const box = page.locator('#inputColumnTitle');
   if (title !== undefined && ((await box.inputValue()) || (await box.getAttribute('placeholder'))) !== title) await box.fill(title);
   await setNumberFormat(page, 'Column', how);
   await closeColumnSettings(page);
