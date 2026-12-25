@@ -20,6 +20,7 @@ import { drawsData } from "@/lib/explore-data/widget-settings";
 import { parseDsl, serializeDsl, type CodeProblem } from "@/lib/rb-api";
 import { CodeEditor, CodeToggle } from "./CodeEditor";
 import { ColumnFinder } from "./ColumnFinder";
+import { SortableList } from "./SortableList";
 import { DslHelpDialog } from "./DslHelpDialog";
 import { DslExampleDialog } from "./DslExampleDialog";
 import { FilterRow } from "./FilterRow";
@@ -75,6 +76,10 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
   /** The filter that is open, by its place: its name changes while its label is typed. */
   const [openAt, setOpenAt] = useState<number | null>(null);
   useEffect(() => { if (open) setOpenAt(useCanvasStore.getState().parametersConfig?.parameters?.length === 1 ? 0 : null); }, [open]);
+
+  /** Which line each filter is, once they were moved: it stays the same one in another place and under another name. */
+  const [lines, setLines] = useState<number[]>([]);
+  const lineOf = (i: number) => lines[i] ?? i;
 
   const [dslOpen,        setDslOpen]        = useState(false);
   const [dslText,        setDslText]        = useState<string>("");
@@ -231,10 +236,19 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
     }
   });
 
+  /** Readers see the filters in this order. One that is open stays open. */
+  const reorder = (ids: string[]) => {
+    const inOrder = ids.map((id) => entries.find((entry) => entry.param.id === id)!);
+    write(inOrder.flatMap(({ param, to }) => (to ? [param, to] : [param])));
+    setLines(inOrder.map((entry) => lineOf(entries.indexOf(entry))));
+    if (openAt !== null) setOpenAt(inOrder.indexOf(entries[openAt]));
+  };
+
   const remove = (entry: FilterEntry) => {
     write(replaced(params, entry, []));
     forget(namesOf(entry));
     setOpenAt(null);
+    setLines([]);
   };
 
   const withData = widgets.filter((w) => drawsData(w.type) && w.dataSource);
@@ -281,15 +295,17 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
           <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
 
             <div className="space-y-1.5">
-              {entries.map((entry, i) => (
-                <FilterRow
-                  key={i} entry={entry} params={params} schema={schema} dialect={dialect} tablesInUse={tablesInUse} today={today}
-                  drawn={drawn[entry.param.id]?.choices ?? []} problem={drawn[entry.param.id]?.problem}
-                  isOpen={openAt === i} onToggle={() => setOpenAt(openAt === i ? null : i)}
-                  onChange={(by) => change(entry, by)} onKind={(kind) => changeKind(entry, kind)} onLabel={(label) => relabel(entry, label)}
-                  onRename={(id) => rename(entry, id)} onRemove={() => remove(entry)} uses={openAt === i ? usesOf(entry) : null}
-                />
-              ))}
+              <SortableList id="filterList" items={entries.map((entry) => entry.param.id)} onMove={reorder}>
+                {entries.map((entry, i) => (
+                  <FilterRow
+                    key={lineOf(i)} entry={entry} params={params} schema={schema} dialect={dialect} tablesInUse={tablesInUse} today={today}
+                    drawn={drawn[entry.param.id]?.choices ?? []} problem={drawn[entry.param.id]?.problem}
+                    isOpen={openAt === i} canMove={entries.length > 1} onToggle={() => setOpenAt(openAt === i ? null : i)}
+                    onChange={(by) => change(entry, by)} onKind={(kind) => changeKind(entry, kind)} onLabel={(label) => relabel(entry, label)}
+                    onRename={(id) => rename(entry, id)} onRemove={() => remove(entry)} uses={openAt === i ? usesOf(entry) : null}
+                  />
+                ))}
+              </SortableList>
               <ColumnFinder schema={schema} inUse={tablesInUse} ask="What do readers filter by?"
                 onPick={(column, table) => add(filterOnColumn(column, table, schema!, dialect, params), columnIn(tableKey(refForTable(table, schema!)), column.columnName, schema))}
                 below={(close) => (

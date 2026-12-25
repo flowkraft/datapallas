@@ -53,6 +53,15 @@ export async function closeFilters(page: Page): Promise<void> {
   await expect(page.locator('#dlgFilterBarConfig')).toBeHidden();
 }
 
+/** Takes a filter by its grip, in the dialog that is open, and lets it go on the place of another one. */
+export async function moveFilter(page: Page, id: string, to: string): Promise<void> {
+  const [from, there] = [(await page.locator(`#dragFilter-${id}`).boundingBox())!, (await page.locator(`#dragFilter-${to}`).boundingBox())!];
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(there.x + there.width / 2, there.y + there.height / 2, { steps: 15 });
+  await page.mouse.up();
+}
+
 /** Adds one filter in the dialog that is open. Gives its name in SQL (of a period: of its first day). */
 export async function addFilter(page: Page, filter: DashboardFilter): Promise<string> {
   const { column, asks, choices, shown, pick, required, values } = filter;

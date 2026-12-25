@@ -15,6 +15,7 @@ import {
 import { BOX, ButtonsSetting, ColumnSetting, ListSetting, MoreOptions, Setting, SwitchSetting, TextSetting, useTypedBox } from "./parts";
 import { ColumnFinder } from "./ColumnFinder";
 import { FilterStart } from "./FilterStart";
+import { MoveHandle, SortableLine } from "./SortableList";
 
 export interface FilterRowProps {
   entry: FilterEntry;
@@ -27,6 +28,8 @@ export interface FilterRowProps {
   drawn: ParamChoice[];
   problem?: string;
   isOpen: boolean;
+  /** Readers see the filters in the order they have here. */
+  canMove: boolean;
   onToggle: () => void;
   onChange: (by: ParamMeta[]) => void;
   onKind: (kind: FilterKind) => void;
@@ -39,12 +42,13 @@ export interface FilterRowProps {
 }
 
 export function FilterRow(props: FilterRowProps) {
-  const { entry, schema, dialect, drawn, isOpen, onToggle, onRemove } = props;
+  const { entry, schema, dialect, drawn, isOpen, canMove, onToggle, onRemove } = props;
   const { param } = entry;
   const choices = choicesOf(param.choices, schema, dialect);
   return (
-    <div id={`filterRow-${param.id}`} className="rounded-lg border border-base-300 bg-base-200/20">
-      <div className="flex items-center">
+    <SortableLine item={param.id} canMove={canMove} handleId={`dragFilter-${param.id}`} name={param.label || param.id} id={`filterRow-${param.id}`} className="rounded-lg border border-base-300 bg-base-200/20">
+      <div className={`flex items-center ${canMove ? "pl-1.5" : ""}`}>
+        <MoveHandle />
         <button id={`btnOpenFilter-${param.id}`} type="button" aria-expanded={isOpen} onClick={onToggle}
           className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs focus-visible:outline-2 focus-visible:outline-primary/60">
           {/* Heroicon: chevron-right */}
@@ -59,7 +63,7 @@ export function FilterRow(props: FilterRowProps) {
         </button>
       </div>
       {isOpen && <FilterSettings {...props} choices={choices} />}
-    </div>
+    </SortableLine>
   );
 }
 

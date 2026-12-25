@@ -128,6 +128,7 @@ import {
   addFilter,
   closeFilters,
   type DashboardFilter,
+  moveFilter,
   openFilters,
 } from '../../helpers/dashboard-filters-helper';
 import {
@@ -1546,14 +1547,19 @@ test.describe('Canvas mechanics', () => {
           'literal_count',
         );
 
-        // Remove Since: it leaves the bar and the stored state.
+        // + readers see the filters in the order of this list: the channel is taken by its grip and put first.
         await openFilters(page);
+        await moveFilter(page, channel, region);
+        await expect.poll(() => page.locator('#formReportParameters label').allInnerTexts().then((all) => all.map((words) => words.trim().split(/\s/)[0])))
+          .toEqual(['Channel', 'Region', 'Since']);
+
+        // Remove Since: it leaves the bar and the stored state.
         await page.locator(`#btnRemoveParam-${since}`).click();
         await closeFilters(page);
         await expect(page.locator(`#${since}`), 'the removed filter is off the bar').toHaveCount(0);
         await expect
           .poll(() => bSavedParamIds(page, canvasId), { timeout: 20_000, intervals: [1_000] })
-          .toEqual([region, channel]);
+          .toEqual([channel, region]);
 
         // Publish and meet the dashboard as a reader.
         const published = await publishDashboard(page);
@@ -5272,6 +5278,8 @@ test('(canvas mechanics) M69 A formula column: a condition, days between two dat
     await expect(page.locator('#computedFormulaError-0'), 'the corrected formula reads').toHaveCount(0);
     await addFormula(page, 1, 'days_late', 'DAYS(promised_date, delivered_ts)');
     await expect(page.locator('#computedFormulaError-1')).toHaveCount(0);
+    // The new column is the last one of a wide table, and the table goes to it.
+    await expect(page.locator(`[id="btnColumnSettings-${id}-days_late"]`)).toBeInViewport({ timeout: 30_000 });
     await addAggregation(page, 0, 'SUM', 'returned_money');
     await addAggregation(page, 1, 'MAX', 'days_late');
     await addGroupBy(page, 'channel');
@@ -9101,7 +9109,13 @@ test('(canvas mechanics) M121 A note written with its buttons, in the Canvas and
           return { heading: text('h1'), bold: text('strong'), list: text('li'), link: el.querySelector('a')?.getAttribute('href') };
         }), { timeout: 60_000, intervals: [1_000] }).toEqual({ heading: ['Sales this week'], bold: ['Orders first'], list: ['web', 'shops'], link: 'https://example.com' });
       };
-      await reads(page.locator(`[id="widget-${note}"]`));
+      const tile = page.locator(`[id="widget-${note}"]`);
+      await reads(tile);
+      // + its tile has grown with it: the last line stands inside, with nothing to scroll.
+      await expect.poll(async () => {
+        const [last, all] = [await tile.locator('a').boundingBox(), await tile.boundingBox()];
+        return !!last && !!all && last.y + last.height < all.y + all.height;
+      }).toBe(true);
 
       const published = await publishDashboard(page);
       reportId = published.reportId;
