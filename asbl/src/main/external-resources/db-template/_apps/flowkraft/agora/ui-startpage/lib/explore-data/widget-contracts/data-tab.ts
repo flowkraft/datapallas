@@ -31,29 +31,29 @@ const GROUP: Step = [OFFERED, OTHER_COLUMNS];
 const SORT: Step = [{ id: "btnAddSort", label: "Sort", why: "The largest first, or by name." }];
 const LIMIT: Step = [{ id: "btnAddLimit", label: "Limit", why: "The first ten. Where the Canvas stops by itself is said on the button and under the table." }];
 const CALCULATED: Step = [
-  { id: "btnAddComputed", label: "Calculated columns", why: "One column less another: what the table does not hold. Most questions need none." },
+  { id: "btnAddComputed", label: "Calculated columns", why: "One column times another: what the table does not hold. One question in eight needs it, and a line is all it takes." },
   { id: "btnAddFormula", label: "Calculated columns", why: "The same, for whoever would write it in a spreadsheet." },
 ];
 
 const tab = (inSight: Step[], more: Step[], trap: Trap): PanelContract => ({ visible: inSight.flat(), moreOptions: more.flat(), traps: [trap] });
-const NO_LIST: Trap = { what: "A limit", why: "One number is no list, there is nothing to cut.", control: "btnAddLimit" };
+const NO_LIST: Trap = { what: "An order and a limit", why: "One number is no list: there is nothing to sort or to cut.", control: "btnAddSort" };
 
 /** By the id of the state that shows it. */
 export const DATA_TABS: Record<string, PanelContract> = {
-  "table-raw-rows": tab([FROM, COLUMNS, FILTER, SUMMARIZE, GROUP, SORT, LIMIT], [CALCULATED],
+  "table-raw-rows": tab([FROM, COLUMNS, FILTER, SUMMARIZE, GROUP, SORT, LIMIT, CALCULATED], [],
     { what: "The rows of a number", why: "Nothing is summed up yet: there is no number to say something about.", control: "selectAggFunc-*" }),
-  "bar-one-category-one-number": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [GROUPED, ...GROUP], SORT, LIMIT], [CALCULATED],
+  "bar-one-category-one-number": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [GROUPED, ...GROUP], SORT, LIMIT, CALCULATED], [],
     { what: "The columns as buttons", why: "The chart shows what is grouped and summed up. Leaving a column out would change nothing.", control: "btnColumn-*" }),
-  "trend-over-months": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [PART_OF_THE_DATE, GROUPED, OTHER_COLUMNS]], [SORT, LIMIT, CALCULATED],
+  "trend-over-months": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [PART_OF_THE_DATE, GROUPED, OTHER_COLUMNS], CALCULATED], [SORT, LIMIT],
     { what: "Another name to group by", why: "A trend compares two dates. A second name would draw another widget.", control: "btnGroupBy-*" }),
-  "value-one-number": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, GROUP], [SORT, CALCULATED], NO_LIST),
-  "gauge-one-number": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER], [GROUP, SORT, CALCULATED], NO_LIST),
-  "progress-toward-a-goal": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER], [GROUP, SORT, CALCULATED], NO_LIST),
-  "pivot-two-names": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [GROUPED, ...GROUP]], [SORT, LIMIT, CALCULATED],
+  "value-one-number": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, GROUP, CALCULATED], [], NO_LIST),
+  "gauge-one-number": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, CALCULATED], [GROUP], NO_LIST),
+  "progress-toward-a-goal": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, CALCULATED], [GROUP], NO_LIST),
+  "pivot-two-names": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [GROUPED, ...GROUP], CALCULATED], [SORT, LIMIT],
     { what: "The columns as buttons", why: "A pivot shows a number where groups meet, and no rows of the table.", control: "btnColumn-*" }),
-  "map-countries": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [GROUPED, OTHER_COLUMNS], SORT, LIMIT], [CALCULATED],
+  "map-countries": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [GROUPED, OTHER_COLUMNS], SORT, LIMIT, CALCULATED], [],
     { what: "Another name to group by", why: "A map is colored by one place.", control: "btnGroupBy-*" }),
-  "sankey-of-averages": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [GROUPED, OTHER_COLUMNS]], [SORT, LIMIT, CALCULATED],
+  "sankey-of-averages": tab([FROM, SEVERAL_TABLES, FILTER, ONE_NUMBER, [GROUPED, OTHER_COLUMNS], CALCULATED], [SORT, LIMIT],
     { what: "Another name to group by", why: "A flow goes from one name to another.", control: "btnGroupBy-*" }),
   "slicer-few-values": tab([[{ ...FROM[0], label: "Table" }]], [],
     { what: "The steps of a question", why: "A slicer lists the values of one column, and that column is picked right below.", control: "btnAddFilter" }),

@@ -140,12 +140,13 @@ describe("ERRORS — what is wrong, in the words of the database and without the
 
 describe("STEPS — every click makes a question that can be answered", () => {
   it("what a type needs comes first", () => {
-    expect([stepsOf("value").first, stepsOf("trend").first, stepsOf("detail").first, stepsOf("slicer").first]).toEqual([["filter", "summarize"], ["filter", "summarize", "group"], ["filter", "sort"], []]);
-    expect(stepsOf("value").more).withContext("the others stand under More options").toContain("group");
-    expect(stepsOf("pivot").first).withContext("a pivot draws nothing before it is summarized, and its tile sends a person here for that").toEqual(["filter", "summarize", "group"]);
-    expect(stepsOf("value", true).first).withContext("a count nobody grouped yet can still be grouped").toEqual(["filter", "summarize", "group"]);
-    expect([stepsOf("map", true).first, stepsOf("chart", true).first, stepsOf("tabulator", true).first]).withContext("the Canvas made it a map: the steps stay where they were")
-      .toEqual(Array(3).fill(["filter", "summarize", "group", "sort", "limit"]));
+    expect([stepsOf("value").first, stepsOf("trend").first, stepsOf("detail").first, stepsOf("slicer").first])
+      .toEqual([["filter", "summarize", "compute"], ["filter", "summarize", "group", "compute"], ["filter", "sort", "compute"], []]);
+    expect(stepsOf("value").more).withContext("the others stand under More options").toEqual(["group", "sort", "limit"]);
+    expect(stepsOf("pivot").first).withContext("a pivot draws nothing before it is summarized, and its tile sends a person here for that").toEqual(["filter", "summarize", "group", "compute"]);
+    expect(stepsOf("tabulator")).withContext("a list has every step in sight, and nothing to fold away").toEqual({ first: ["filter", "summarize", "group", "sort", "limit", "compute"], more: [] });
+    expect((["value", "map", "chart", "tabulator"] as const).map((type) => stepsOf(type, true).first)).withContext("the Canvas picked the type: the steps stay where they were")
+      .toEqual(Array(4).fill(["filter", "summarize", "group", "sort", "limit", "compute"]));
   });
   it("a new row starts with the choice most people make, and never with one that fails", () => {
     expect(nextFilter([], ORDERS.columns, ORDERS).column).toBe("channel");

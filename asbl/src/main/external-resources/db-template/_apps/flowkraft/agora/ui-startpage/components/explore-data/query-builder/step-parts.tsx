@@ -13,10 +13,12 @@ export const LINK = "rounded text-[11px] text-base-content/60 underline decorati
   + "focus-visible:outline-2 focus-visible:outline-primary/60";
 const SMALL = "shrink-0 rounded p-1 text-base-content/50 transition-colors focus-visible:outline-2 focus-visible:outline-primary/60";
 
-export function Step({ label, add, addId, onAdd, children }: {
+export function Step({ label, add, addId, onAdd, aside, children }: {
   label: string;
   /** What the plus does, in words. */
   add?: string; addId?: string; onAdd?: () => void;
+  /** Another way to do it, at the end of the line. */
+  aside?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -28,6 +30,7 @@ export function Step({ label, add, addId, onAdd, children }: {
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" aria-hidden="true" className="h-3.5 w-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
           </button>
         )}
+        {aside && <span className="ml-auto font-normal">{aside}</span>}
       </div>
       {children}
     </div>

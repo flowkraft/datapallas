@@ -30,15 +30,17 @@ export function ComputeStep({ table, computed, parts, onChange }: ComputeStepPro
   const taken = [...columns, ...computed.map((c) => ({ columnName: c.name }))].map((c) => c.columnName);
   const update = (i: number, patch: Partial<ComputedColumn>) => onChange(computed.map((c, at) => (at === i ? { ...c, ...patch } : c)));
   return (
-    <Step label="Calculated columns" add="Add a column calculated from others" addId="btnAddComputed" onAdd={() => onChange([...computed, nextComputed(columns, taken, table)])}>
+    <Step label="Calculated columns" add="Add a column calculated from others" addId="btnAddComputed" onAdd={() => onChange([...computed, nextComputed(columns, taken, table)])}
+      aside={(
+        <button id="btnAddFormula" type="button" title={FORMULA_HELP} className={LINK}
+          onClick={() => onChange([...computed, { name: freshName(taken), left: "", operator: "", right: "", formula: "" }])}>
+          Write a formula
+        </button>
+      )}>
       {computed.map((c, i) => !parts.includes(c.name) && (
         <CalculatedRow key={i} i={i} column={c} columns={columns} others={taken.filter((name) => name !== c.name)} onChange={(patch) => update(i, patch)}
           onRemove={() => onChange(computed.filter((_, at) => at !== i))} />
       ))}
-      <button id="btnAddFormula" type="button" title={FORMULA_HELP} className={LINK}
-        onClick={() => onChange([...computed, { name: freshName(taken), left: "", operator: "", right: "", formula: "" }])}>
-        Write a formula
-      </button>
     </Step>
   );
 }

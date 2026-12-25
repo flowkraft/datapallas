@@ -111,8 +111,8 @@ function Steps({ widgetId, type, isFromData, connectionId, table, query, isRowBy
   const all = columnsFor(query, table.columns), columns = all.filter((c) => !parts.includes(c.columnName));
   const from = refForQuery(query);
   const automatic = rowLimitOf({ ...query, limit: undefined, limitParam: undefined }, isRowByRow);
-  // One number has no list to cut.
-  const hasLimit = automatic > 0 || query.limit !== undefined || Boolean(query.limitParam);
+  // One number has no list to sort or to cut.
+  const isOffered = (step: Step) => automatic > 0 || (step !== "sort" && step !== "limit") || stepsUsed([step], query) > 0;
 
   const drawn = (step: Step) => {
     switch (step) {
@@ -125,16 +125,16 @@ function Steps({ widgetId, type, isFromData, connectionId, table, query, isRowBy
       case "sort":
         return <SortStep key={step} {...{ query, table }} columns={all} onChange={(sort) => ask(widgetId, { sort })} />;
       case "limit":
-        return hasLimit && <LimitStep key={step} query={query} automatic={automatic} counts={bindings.counts} onChange={(change) => ask(widgetId, change)} />;
+        return <LimitStep key={step} query={query} automatic={automatic} counts={bindings.counts} onChange={(change) => ask(widgetId, change)} />;
       case "compute":
         return <ComputeStep key={step} table={table} computed={query.computed ?? []} parts={parts} onChange={(computed) => ask(widgetId, { computed })} />;
     }
   };
-  const used = stepsUsed(more, query);
+  const [rest, used] = [more.filter(isOffered), stepsUsed(more, query)];
   return (
     <>
-      {first.map(drawn)}
-      {more.length > 0 && <MoreOptions key={type} changed={used} isOpen={used > 0}><div className="space-y-3">{more.map(drawn)}</div></MoreOptions>}
+      {first.filter(isOffered).map(drawn)}
+      {rest.length > 0 && <MoreOptions key={type} changed={used} isOpen={used > 0}><div className="space-y-3">{rest.map(drawn)}</div></MoreOptions>}
     </>
   );
 }

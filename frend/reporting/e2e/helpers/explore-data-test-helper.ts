@@ -659,7 +659,7 @@ export async function setTimeBucket(
  *  numeric columns or a number, which the "a number" option of the same dropdown
  *  opens a box for - this helper picks whichever the value is. `operator` is the
  *  SQL sign ('+', '-', '*', '/'), not the label the dropdown shows ('\u00d7' for '*').
- *  The step waits under "More options", and a computed column is offered in Filter, Summarize and Sort, so call this BEFORE
+ *  A computed column is offered in Filter, Summarize and Sort, so call this BEFORE
  *  addVisualFilter / addAggregation / addVisualSort name it. */
 export async function addComputedColumn(
   page: Page,

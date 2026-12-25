@@ -26,7 +26,7 @@ export type Step = "filter" | "summarize" | "group" | "sort" | "limit" | "comput
 /* ---- which steps ---- */
 
 const LIST: Step[] = ["filter", "summarize", "group", "sort", "limit"];
-/** What a type is asked with. The other steps stand under More options. */
+/** What a type is asked with, and a column it calculates for that comes last. The other steps stand under More options. */
 const NEEDS: Partial<Record<WidgetType, Step[]>> = {
   // One number: what to count or sum, and of which rows.
   value: ["filter", "summarize"], gauge: ["filter", "summarize"], progress: ["filter", "summarize"],
@@ -40,13 +40,12 @@ const NEEDS: Partial<Record<WidgetType, Step[]>> = {
   // The values of one column.
   slicer: [],
 };
-const ALL: Step[] = [...LIST, "compute"];
 
 /** `isFromData`: nobody picked the type, so it changes with the question while that is still being put together. A list becomes one number,
- *  then a chart or a map, and the steps stay where they were for the next click. One number has nothing to sort or to cut. */
+ *  then a chart or a map, and the steps stay where they were for the next click. */
 export function stepsOf(type: WidgetType, isFromData = false): { first: Step[]; more: Step[] } {
-  const first: Step[] = !isFromData || type === "slicer" ? NEEDS[type] ?? LIST : type === "value" ? ["filter", "summarize", "group"] : LIST;
-  return { first, more: type === "slicer" ? [] : ALL.filter((step) => !first.includes(step)) };
+  const first: Step[] = isFromData && type !== "slicer" ? LIST : NEEDS[type] ?? LIST;
+  return type === "slicer" ? { first, more: [] } : { first: [...first, "compute"], more: LIST.filter((step) => !first.includes(step)) };
 }
 
 /** How many of these steps the question uses. */
