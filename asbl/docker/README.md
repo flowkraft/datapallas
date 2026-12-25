@@ -62,7 +62,7 @@ Keep the folder together, and move it as a whole if you relocate it later.
 
 ## Notes
 
-**StarterPacks and Apps.** `docker-compose.yml` shares your Docker socket with DataPallas so it can start portals, StarterPacks, and other containerized Apps for you, straight from the web UI. If you would rather not use those features, remove that line.
+**StarterPacks and Apps.** `docker-compose.yml` shares your Docker socket with DataPallas so it can start portals, StarterPacks, and other containerized Apps for you, straight from the web UI. If you don't use StarterPacks or Apps, you can remove that line, and DataPallas keeps to its own container and the folders you share with it.
 
 **Upgrading.** `docker-compose.yml` names an exact version, so you upgrade when you choose to. Edit the `image:` line — or uncomment the `latest` line next to it — then `docker compose pull` and `docker compose up -d`. Your folders carry over as they are.
 
