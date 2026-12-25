@@ -80,8 +80,8 @@ const OFFERED = 5;
 /** The columns still free to group by: first the ones that suit the type (a date for a trend, a place for a map), then the others. */
 export function groupColumns(free: ColumnSchema[], table: TableSchema, type: WidgetType, chosen: number): { first: ColumnSchema[]; others: ColumnSchema[] } {
   if (chosen >= (ENOUGH[type] ?? Infinity)) return { first: [], others: free };
-  const suits = (c: ColumnSchema) => (type === "trend" ? kindOf(c) === "date" : type === "map" ? isPlace(c)
-    : ["category-low", "boolean", ...(type === "sankey" ? [] : ["temporal"])].includes(classifyColumn(c, table)));
+  const isGroup = (c: ColumnSchema) => ["category-low", "boolean", ...(type === "sankey" ? [] : ["temporal"])].includes(classifyColumn(c, table));
+  const suits = (c: ColumnSchema) => (type === "trend" ? kindOf(c) === "date" : isPlace(c) || (type !== "map" && isGroup(c)));
   const suited = free.filter(suits);
   const first = (suited.length > 0 ? suited : free).slice(0, OFFERED);
   return { first, others: free.filter((c) => !first.includes(c)) };

@@ -25,6 +25,7 @@ export function filterValueApplies(
 }
 
 type Filter = Pick<ParamMeta, "id" | "type" | "control" | "defaultValue">;
+const isDay = (type: string | undefined) => type === "date" || type === "datetime";
 
 /** What a filter starts with, as the text a query is sent: a list as its values with commas between them (a comma inside one is `\,`),
  *  a yes/no nobody decided as no, "" for nothing. A day counted from today stays the formula: the server reads it. */
@@ -46,7 +47,6 @@ export function valuesFor(next: readonly Filter[], before: readonly Filter[], va
   const then = Object.fromEntries(next.map((p, i) => {
     const renamed = next.length === before.length && !has(before, p.id) && !has(next, before[i].id) ? before[i] : undefined;
     const was = before.find((q) => q.id === p.id) ?? renamed;
-    const isDay = (type: string) => type === "date" || type === "datetime";
     const asksTheSame = was && (was.type === p.type || (isDay(was.type) && isDay(p.type))) && (was.control === "multiselect") === (p.control === "multiselect");
     return [p.id, was && asksTheSame && startText(was) === startText(p) ? asDayOrMoment(p.type, values[was.id] ?? startText(p)) : startText(p)];
   }));
@@ -54,8 +54,11 @@ export function valuesFor(next: readonly Filter[], before: readonly Filter[], va
   return isSame ? values : then;
 }
 
-/** The value of a filter as the bar shows it: a day counted from today as the day it is. */
-export const shownValue = ({ type }: Pick<Filter, "type">, value: string, today: string | undefined): string => asDayOrMoment(type, startValue(value, today));
+/** The value of a filter as the bar shows it: a day counted from today as the day it is, and nothing until it is known which day that is. */
+export function shownValue({ type }: Pick<Filter, "type">, value: string, today: string | undefined): string {
+  const shown = startValue(value, today);
+  return isDay(type) && shown.includes("{dataToday") ? "" : asDayOrMoment(type, shown);
+}
 
 /** The value of a filter when it becomes a day or a moment: a day begins at midnight, and a moment is on its day. */
 export function asDayOrMoment(type: string | undefined, value: string): string {

@@ -234,7 +234,7 @@ export default function DataCanvasListPage() {
       {canvases.length === 0 ? (
         <div className="border border-dashed border-base-300 rounded-xl p-12 text-center">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-12 h-12 mx-auto mb-4 text-base-content/30"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" /></svg>
-          <h3 className="text-lg font-medium text-base-content mb-1">No canvases yet</h3>
+          <h3 className="font-sans! tracking-normal! text-lg font-medium text-base-content mb-1">No canvases yet</h3>
           <p className="text-sm text-base-content/60 mb-4">
             Create your first canvas with New Canvas, above, to start building a dashboard
           </p>
@@ -272,7 +272,7 @@ export default function DataCanvasListPage() {
                       className="font-medium text-sm text-base-content bg-base-100 border border-primary/40 rounded px-1 py-0.5 mr-24 min-w-0 flex-1"
                     />
                   ) : (
-                    <h3 id={`canvasName-${canvas.id}`} className="font-medium text-base-content text-sm truncate pr-24">
+                    <h3 id={`canvasName-${canvas.id}`} className="font-sans! tracking-normal! font-medium text-base-content text-sm truncate pr-24">
                       {canvas.name}
                     </h3>
                   )}
@@ -350,7 +350,7 @@ export default function DataCanvasListPage() {
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4 text-error"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" /></svg>
               </div>
               <div className="flex-1 min-w-0">
-                <h2 id="delete-canvas-title" className="text-sm font-semibold text-base-content">
+                <h2 id="delete-canvas-title" className="font-sans! tracking-normal! text-sm font-semibold text-base-content">
                   Delete canvas?
                 </h2>
                 <p className="text-xs text-base-content/60 mt-1">
@@ -422,7 +422,7 @@ export default function DataCanvasListPage() {
             role="dialog"
             aria-modal="true"
           >
-            <h2 className="text-sm font-semibold text-base-content">New from a demo</h2>
+            <h2 className="font-sans! tracking-normal! text-sm font-semibold text-base-content">New from a demo</h2>
             <p className="text-xs text-base-content/60 mt-1">A copy of the demo&apos;s canvas, yours to change; the demo itself stays as it is.</p>
             {demos.length > 0 && (
               <input

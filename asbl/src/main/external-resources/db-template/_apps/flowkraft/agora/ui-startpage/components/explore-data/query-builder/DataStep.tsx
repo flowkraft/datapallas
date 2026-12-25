@@ -75,7 +75,7 @@ export function DataStep({ schema, cubes = [], source, onPickTable, onPickCube, 
   // One question reads one table: what joins several is a cube.
   const joins = source?.kind === "table" && cubeItems.length > 0 && (
     <span id="hintUseCube">
-      Columns of several tables?{" "}
+      Several tables?{" "}
       <button id="btnHintUseCube" type="button" className={LINK} onClick={() => open(true, `cube:${cubeItems[0].key}`)}>Use a cube</button>
     </span>
   );
@@ -90,7 +90,6 @@ export function DataStep({ schema, cubes = [], source, onPickTable, onPickCube, 
             <span className={`min-w-0 flex-1 truncate ${source ? "" : "text-base-content/60"}`} title={now?.key}>
               {source?.kind === "own" ? source.label : now?.name ?? (source ? source.key : `Pick a ${what.toLowerCase()}`)}
             </span>
-            {now?.kind === "table" && <span className="shrink-0 text-[11px] text-base-content/60">{many(now.table.columns.length, "column")}</span>}
             {/* Heroicon: chevron-up-down */}
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true" className="h-4 w-4 shrink-0 text-base-content/50"><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 15 12 18.75 15.75 15m-7.5-6L12 5.25 15.75 9" /></svg>
           </button>
@@ -117,10 +116,11 @@ const NAMES_FIRST = 20;
 
 /**
  * The columns of the table, by name and kind. Where the widget lists rows a name is a button: it takes the column out of the question,
- * and back in. Elsewhere the names only tell what there is. `joins`: the way to the columns of several tables.
+ * and back in. Elsewhere the names only tell what there is, for who asks. `joins`: the way to the columns of several tables.
  */
 export function ColumnNames({ table, chosen, onChoose, joins }: { table: TableSchema; chosen?: string[]; onChoose?: (columns: string[] | undefined) => void; joins?: ReactNode }) {
   const [showsAll, setShowsAll] = useState(false);
+  const [isOpen, setOpen] = useState(false);
   const all = table.columns.map((c) => c.columnName);
   const isIn = (name: string) => !chosen || chosen.includes(name);
   const isLast = (name: string) => chosen?.length === 1 && chosen[0] === name;
@@ -141,11 +141,21 @@ export function ColumnNames({ table, chosen, onChoose, joins }: { table: TableSc
   if (!onChoose) {
     return (
       <div>
-        <ul id="columnNames" aria-label="Columns of the table" className="flex flex-wrap gap-x-2.5 gap-y-1">
-          {shown.map((c) => <li key={c.columnName} title={says(c)} className={`inline-flex max-w-full items-center gap-1 text-[11px] ${tint(c)}`}>{inside(c)}</li>)}
-          {more && <li>{more}</li>}
-        </ul>
-        {joins && <p className="mt-1 text-[11px] text-base-content/60">{joins}</p>}
+        <p className="flex flex-wrap items-center justify-between gap-x-2 text-[11px] text-base-content/60">
+          <button id="btnShowColumns" type="button" aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}
+            className="flex items-center gap-1 rounded hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary/60">
+            {/* Heroicon: chevron-right */}
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true" className={`h-3 w-3 transition-transform ${isOpen ? "rotate-90" : ""}`}><path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
+            {many(all.length, "column")}
+          </button>
+          {joins}
+        </p>
+        {isOpen && (
+          <ul id="columnNames" aria-label="Columns of the table" className="mt-1 flex flex-wrap gap-x-2.5 gap-y-1">
+            {shown.map((c) => <li key={c.columnName} title={says(c)} className={`inline-flex max-w-full items-center gap-1 text-[11px] ${tint(c)}`}>{inside(c)}</li>)}
+            {more && <li>{more}</li>}
+          </ul>
+        )}
       </div>
     );
   }

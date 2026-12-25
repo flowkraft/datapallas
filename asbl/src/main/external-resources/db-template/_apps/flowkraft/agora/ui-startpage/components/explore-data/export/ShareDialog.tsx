@@ -313,7 +313,7 @@ export function ShareDialog({ open, onClose, reportId }: ShareDialogProps) {
         className="w-full max-w-2xl rounded-xl bg-base-100 p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="mb-1 text-lg font-medium">Share dashboard</h2>
+        <h2 className="font-sans! tracking-normal! mb-1 text-lg font-medium">Share dashboard</h2>
         <p className="mb-4 text-sm text-base-content/60">
           Anyone with a link can open this dashboard without signing in. Links stay valid until you
           revoke them.

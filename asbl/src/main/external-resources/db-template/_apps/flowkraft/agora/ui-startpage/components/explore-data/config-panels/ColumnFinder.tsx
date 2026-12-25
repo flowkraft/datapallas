@@ -5,12 +5,19 @@
 import { useState, type ReactNode } from "react";
 import type { ColumnSchema, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
 import { refForTable, tableKey } from "@/lib/explore-data/table-ref";
+import { classifyColumn, isPlace } from "@/lib/explore-data/smart-defaults";
 import { getColumnIcon, getColumnIconLabel } from "@/lib/explore-data/column-icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 
 /** So many are drawn at once: a database can have ten thousand columns, and nobody reads them. */
 const DRAWN = 60;
+
+/** What people pick from first: a date, then a name with a few values or a country, and the numbers of orders and customers last. */
+function place(column: ColumnSchema, table: TableSchema): number {
+  const kind = classifyColumn(column, table);
+  return kind === "temporal" ? 0 : isPlace(column) || kind === "category-low" || kind === "boolean" ? 1 : kind === "id" ? 3 : 2;
+}
 
 export function ColumnFinder({ schema, inUse, ask, onPick, children, below }: {
   schema: SchemaInfo | null | undefined;
@@ -32,8 +39,9 @@ export function ColumnFinder({ schema, inUse, ask, onPick, children, below }: {
     .map(({ table, key }) => ({ table, key, columns: table.columns.filter((c) => words.every((w) => `${key}.${c.columnName}`.toLowerCase().includes(w))) }))
     .filter(({ columns }) => columns.length > 0)
     // "count" is looked for in "country" before all of "crm_accounts".
-    .map((one) => ({ ...one, columns: [...one.columns].sort((a, b) => Number(isNamed(b)) - Number(isNamed(a))) }))
-    .sort((a, b) => Number(isNamed(b.columns[0])) - Number(isNamed(a.columns[0])) || Number(inUse.includes(b.key)) - Number(inUse.includes(a.key)));
+    .map((one) => ({ ...one, columns: [...one.columns].sort((a, b) => Number(isNamed(b)) - Number(isNamed(a)) || place(a, one.table) - place(b, one.table)) }))
+    .map((one) => ({ ...one, isUsed: inUse.includes(one.key), first: place(one.columns[0], one.table) }))
+    .sort((a, b) => Number(isNamed(b.columns[0])) - Number(isNamed(a.columns[0])) || Number(b.isUsed) - Number(a.isUsed) || (a.isUsed ? Number(a.first > 1) - Number(b.first > 1) : 0));
   const shown = all.reduce<typeof all>((list, one) => {
     const room = DRAWN - list.reduce((n, t) => n + t.columns.length, 0);
     return room > 0 ? [...list, { ...one, columns: one.columns.slice(0, room) }] : list;

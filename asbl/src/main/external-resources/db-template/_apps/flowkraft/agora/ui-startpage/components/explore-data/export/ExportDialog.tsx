@@ -94,7 +94,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
         <div id="dlgExportDialog" role="dialog" aria-modal="true" aria-label="Publish dashboard" className="pointer-events-auto bg-base-100 border border-base-300 rounded-xl shadow-xl w-full max-w-sm flex flex-col" onClick={(e) => e.stopPropagation()}>
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-base-300">
-            <h2 className="text-base font-semibold text-base-content">
+            <h2 className="font-sans! tracking-normal! text-base font-semibold text-base-content">
               Publish dashboard
             </h2>
             <button id="btnCloseExportDialog" onClick={onClose} className="p-1 rounded-md text-base-content/60 hover:bg-base-200">

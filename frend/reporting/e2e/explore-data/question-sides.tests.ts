@@ -2,13 +2,13 @@
 // other is worked out from it, and nothing a person wrote is lost on the way. With the script that says the same as a query
 // (`question-script.ts`), what is said of an error (`question-error.ts`) and the steps of the clicks (`question-steps.ts`).
 
-import type { DataSource, VisualQuery } from "@/lib/stores/canvas-store";
+import type { DataSource, VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
 import { whatIsWrong } from "@/lib/explore-data/question-error";
 import { scriptOf, sqlOfScript } from "@/lib/explore-data/question-script";
 import {
   changedByClicks, editorText, hasClicksBefore, runsByItself, sqlOf, tablesOf, toRun, typed, visualSideOf, withText, writtenAs, type VisualSide,
 } from "@/lib/explore-data/question-sides";
-import { changed, columnsFor, datesToSplit, goneFrom, kindsOfType, needsOrder, nextFilter, nextMeasure, nextSort, partOf, readingsOf, stepsOf, stepsUsed, takingFilter, thatFit, withAggregation, withChange, withColumn, withoutGone, withPart, withSecondPart } from "@/lib/explore-data/question-steps";
+import { changed, columnsFor, datesToSplit, goneFrom, groupColumns, kindsOfType, needsOrder, nextFilter, nextMeasure, nextSort, partOf, readingsOf, stepsOf, stepsUsed, takingFilter, thatFit, withAggregation, withChange, withColumn, withoutGone, withPart, withSecondPart } from "@/lib/explore-data/question-steps";
 import { buildSql, columnKindsOf } from "@/lib/explore-data/sql-builder";
 import { chosenColumns } from "@/lib/explore-data/shown-columns";
 import type { ColumnSchema, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
@@ -201,6 +201,13 @@ describe("STEPS — every click makes a question that can be answered", () => {
   it("a running total without its dates is the plain number again", () => {
     const soFar = question({ summarize: [{ aggregation: "SUM", field: "total_amount", runningTotal: true }], groupBy: ["order_ts"], groupByBuckets: { order_ts: "month" } });
     expect(withChange(soFar, { groupBy: ["channel"], groupByBuckets: {} }, ORDERS.columns).summarize).toEqual([{ aggregation: "SUM", field: "total_amount" }]);
+  });
+  it("five columns are offered to group by: a date, a few values, a country though it is a code; the others are one click away", () => {
+    const more = ["country_code", "city_id", "carrier", "note"].map((name) => column(name, "VARCHAR")), all = [...ORDERS.columns, ...more], table = { ...ORDERS, columns: all };
+    const offered = (type: WidgetType, chosen = 0) => groupColumns(all, table, type, chosen).first.map((c) => c.columnName);
+    expect(offered("chart")).toEqual(["order_ts", "channel", "status", "is_gift", "country_code"]);
+    expect([offered("trend"), offered("map")]).toEqual([["order_ts"], ["country_code"]]);
+    expect([offered("trend", 1), groupColumns(all, table, "trend", 1).others.length]).withContext("one is enough for a trend").toEqual([[], all.length]);
   });
   it("a date is grouped by a second part of it: the hours of a weekday, the months of a year", () => {
     const weekdays = question({ groupBy: ["order_ts"], groupByBuckets: { order_ts: "day-of-week" } }), [, date] = ORDERS.columns;
