@@ -1185,9 +1185,10 @@ FROM (SELECT SUM(od.UnitPrice * od.Quantity) AS order_total
         { kind: 'startQuery', key: 'by month' },
         {
           kind: 'sql',
-          sql: `SELECT STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') AS order_month, SUM(od.UnitPrice * od.Quantity) AS revenue, SUM(o.Freight) AS freight
+          // The lines are added up first: joined line by line, the freight of an order would count once for each of them.
+          sql: `SELECT STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') AS order_month, SUM(l.revenue) AS revenue, SUM(o.Freight) AS freight
 FROM Orders o
-JOIN "Order Details" od ON od.OrderID = o.OrderID
+JOIN (SELECT OrderID, SUM(UnitPrice * Quantity) AS revenue FROM "Order Details" GROUP BY OrderID) l ON l.OrderID = o.OrderID
 WHERE STRFTIME('%Y-%m-%d', o.OrderDate / 1000, 'unixepoch') >= \${dateFrom}
   AND STRFTIME('%Y-%m-%d', o.OrderDate / 1000, 'unixepoch') <= \${dateTo}
 GROUP BY order_month
@@ -1221,6 +1222,9 @@ ORDER BY STRFTIME('%Y', o.OrderDate / 1000, 'unixepoch'), quarter`,
       const months = await dashboard.rowsOf('by month', year2023);
       expect(months.length).toBeGreaterThan(0);
       for (const row of months) expect(String(row.order_month), 'only months of 2023').toMatch(/^2023-/);
+      const ofTheMonths = (column: string) => months.reduce((sum: number, row: Row) => sum + Number(row[column]), 0);
+      expect(ofTheMonths('revenue'), 'the months have the revenue of the tile').toBeCloseTo(Number(revenue), 2);
+      expect(ofTheMonths('freight'), 'the months have the freight of the tile').toBeCloseTo(Number(freight), 2);
       const quarters = await dashboard.rowsOf('by quarter', year2023);
       expect(quarters.map((row) => Number(row.quarter)), 'the four quarters of 2023, in their order').toEqual([1, 2, 3, 4]);
       for (const row of quarters) expect(Number(row.revenue), `quarter ${row.quarter}`).toBeGreaterThan(0);
