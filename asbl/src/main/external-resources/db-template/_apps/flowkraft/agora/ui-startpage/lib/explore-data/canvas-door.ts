@@ -1,7 +1,9 @@
 import type { DataSource, VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
 import type { TurnHooks } from "../hub-window/chatSessions";
 import type { ColumnSchema, QueryResult } from "./types";
+import { saidOf } from "./code-view";
 import { startText } from "./filter-values";
+import { problemIn, type HtmlDrawing } from "./own-html";
 import { factsOf, visualQueryOf, type DataShape } from "./widget-data";
 import { problemOf } from "./widget-settings";
 
@@ -31,6 +33,8 @@ export type CanvasView = {
   id: string; name: string; connectionId: string | null; widgets: WidgetLike[]; selectedWidgetId: string | null;
   /** Each widget's query answer (none: the widget has not asked yet). */
   results?: Record<string, ResultLike | undefined>;
+  /** How the HTML of each widget with its own stands. */
+  htmlDrawings?: Record<string, HtmlDrawing | undefined>;
   /** The filter bar's values: compared with the saved defaults, never said. */
   filterValues?: Record<string, string>;
   /** The canvas's filters (parametersConfig.parameters): their ids and saved defaults. */
@@ -65,7 +69,7 @@ export const queryTookMs = (prev: { loading: boolean; startedAt?: number } | und
 const took = (ms?: number) => (typeof ms !== "number" || ms < 0 ? "" : ms < 100 ? "under 0.1 s" : ms < 10000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 1000)} s`);
 /** What a widget with data shows now: loading, its error, how many rows, how long the answer took, and why it cannot be
  *  drawn, in the words the person reads on it; "" when it has no data or has not asked yet. Never a value of the data. */
-const shownBy = (w: WidgetLike, r?: ResultLike) => {
+const shownBy = (w: WidgetLike, r?: ResultLike, drawing?: HtmlDrawing) => {
   if (!w.dataSource || !r) return "";
   if (r.loading) return "loading";
   const t = took(r.ms);
@@ -73,7 +77,8 @@ const shownBy = (w: WidgetLike, r?: ResultLike) => {
   if (!r.result) return "";
   const facts = factsOf({ columns: w.columns ?? null, shape: w.shape ?? null, dataSource: w.dataSource as DataSource, asks: w.asks }, r.result as QueryResult);
   const whyNot = r.result.data.length > 0 ? problemOf(w.type as WidgetType, w.displayConfig ?? {}, facts)?.says : undefined;
-  return `${plural(r.result.totalRows ?? r.result.data?.length ?? 0, "row")}${t ? ` in ${t}` : ""}${whyNot ? `; it draws nothing and says: ${clip(whyNot, MAX_ERROR)}` : ""}`;
+  const wrong = w.type === "html" ? problemIn(drawing) : null;
+  return `${plural(r.result.totalRows ?? r.result.data?.length ?? 0, "row")}${t ? ` in ${t}` : ""}${whyNot ? `; it draws nothing and says: ${clip(whyNot, MAX_ERROR)}` : ""}${wrong ? `; its HTML does not work: ${clip(saidOf(wrong), MAX_ERROR)}` : ""}`;
 };
 /** The filters as the bar holds them now, without their values: at the saved default, changed on screen, or empty. */
 const filtersSaid = (c: CanvasView) => (c.filters ?? []).map((p) => {
@@ -96,7 +101,7 @@ export function canvasAbout(c: CanvasView): string {
   const at = (w: WidgetLike) => [w.gridPosition?.y ?? 0, w.gridPosition?.x ?? 0];
   const ordered = [...c.widgets].sort((a, b) => at(a)[0] - at(b)[0] || at(a)[1] - at(b)[1]);
   if (ordered.length) lines.push("The widgets, top to bottom, and what each shows now:");
-  for (const w of ordered) { const now = shownBy(w, c.results?.[w.id]); lines.push(`- ${label(w)}${now ? `: ${now}` : ""}${typedIn(w)}`); }
+  for (const w of ordered) { const now = shownBy(w, c.results?.[w.id], c.htmlDrawings?.[w.id]); lines.push(`- ${label(w)}${now ? `: ${now}` : ""}${typedIn(w)}`); }
   const w = c.selectedWidgetId ? c.widgets.find((x) => x.id === c.selectedWidgetId) : undefined;
   if (w) lines.push(`The selected widget: ${label(w)}`);
   return clip(lines.join("\n"), MAX_ABOUT);

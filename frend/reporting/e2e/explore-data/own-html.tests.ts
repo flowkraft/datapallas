@@ -2,10 +2,13 @@
 // (`lib/explore-data/own-html.ts`): asked for after a pause, an older answer never in the place of a newer one, a mistake with its line, and
 // the last good drawing while it is still true. That Freemarker reads what stands here is proved on the server (`WidgetHtmlTest`); here a
 // server answers when it is told to.
+import * as fs from "fs";
+import * as path from "path";
 import type { ColumnSchema, TableSchema } from "@/lib/explore-data/types";
 import { useCanvasStore, type Widget } from "@/lib/stores/canvas-store";
 import { columnOfRow, isSameStart, startHtml } from "@/lib/explore-data/html-start";
 import { fillHtml, frameSaid, problemIn, whatIsWrongInHtml } from "@/lib/explore-data/own-html";
+import { buildAiPrompt, buildDslAiPrompt, fetchDslExample, type OwnHtmlNow } from "@/lib/explore-data/ai-prompt-builder";
 import { whatKeepsFromPublishing } from "@/lib/explore-data/publish-check";
 import { answer, asked, bySql, opened, rowsFor } from "./helpers/data-of";
 
@@ -53,6 +56,57 @@ describe("OWN HTML — the lines it starts with", () => {
     const [full, empty] = [byChannel([{ channel: "web", total_amount_sum: 12.5 }]), byChannel([])].map((facts) => startHtml(facts, ["channel"]));
     expect([full === empty, isSameStart(full, empty), isSameStart(full, startHtml(byChannel([{ channel: "web", total_amount_sum: 1 }]), [])), isSameStart(undefined, empty)]).toEqual([false, true, false, false]);
     expect(isSameStart('${r.a?string["0.#"]}%', "${r.a}")).toBeTrue();
+  });
+});
+
+describe("OWN HTML — the prompt for an AI", () => {
+  const { fetch } = globalThis, PROMPTS = path.join(__dirname, "../../../../bkend/server/src/main/java/com/flowkraft/ai/prompts");
+  /** The prompts as the server has them: the texts of its Java sources, but for what several of them share. */
+  beforeAll(() => {
+    globalThis.fetch = (async (url: string) => {
+      const id = String(url).split("/").pop(), sources = fs.readdirSync(PROMPTS).map((file) => fs.readFileSync(path.join(PROMPTS, file), "utf8"));
+      const source = sources.find((text) => text.includes(`            "${id}",`))!;
+      return { ok: true, json: async () => ({ promptText: [...source.matchAll(/"""\n([\s\S]*?)"""/g)].map(([, text]) => text).join("") }) };
+    }) as never;
+  });
+  afterAll(() => { globalThis.fetch = fetch; });
+
+  const ROWS = [1, 2, 3, 4, 5, 6].map((n) => ({ channel: `channel ${n}`, total_amount: n }));
+  const SCHEMA = { tables: [ORDERS, { ...ORDERS, tableName: "customers", columns: [column("full_name", "VARCHAR")] }] };
+  const FILTERS = [{ id: "country", type: "string", label: "Country", control: "multiselect" }, { id: "day", type: "date" }];
+  const promptFor = (now: Partial<OwnHtmlNow>, tableNames: string[] = []) => buildAiPrompt({
+    mode: "html", kind: "table", requirement: "a bar for each channel, $& and $1", connectionType: "duckdb", schema: SCHEMA as never, tableNames,
+    ownHtml: { columns: [], rows: [], filters: FILTERS, html: "", mistake: "", ...now },
+  });
+
+  it("a widget with data: its columns, five rows, the filters, the HTML so far and what is wrong with it", async () => {
+    const html = "<p>${rows?size} for $5, $& and $'</p>";
+    const prompt = await promptFor({ columns: ORDERS.columns.slice(1, 3), rows: ROWS, params: { country: ["France"], day: null }, html, mistake: "Line 1: This is wrong: $`." });
+    for (const said of ["channel (VARCHAR), total_amount (DECIMAL(12,2))", "It has 6 rows now", '"channel": "channel 5"', "a bar for each channel, $& and $1", html, "\nWhat does not work in it: Line 1: This is wrong: $`.\n", "The widget has its data"]) expect(prompt).toContain(said);
+    expect(JSON.parse(/# The filters of the dashboard\n\n([\s\S]*?)\n\n#/.exec(prompt)![1])).toEqual([
+      { name: "country", label: "Country", type: "string", severalValues: true, valueNow: ["France"] }, { name: "day", type: "date", valueNow: null },
+    ]);
+    for (const notSaid of ["channel 6", "[INSERT", "[DATABASE_VENDOR]", "WIDGET_WITH", "The widget has no data yet", "Run Query"]) expect(prompt).not.toContain(notSaid);
+  });
+
+  it("one without data: the picked tables and their database, and both answers with their places; no table picked is said", async () => {
+    const prompt = await promptFor({ filters: [] }, ["customers"]);
+    for (const said of ["The widget has no data yet", "Database vendor: DuckDB", '"tableName": "customers"', '"full_name"', "The dashboard has no filters.", "NO HTML YET", "Data tab", "Run Query", "Display tab"]) expect(prompt).toContain(said);
+    for (const notSaid of ["order_id", "[INSERT", "[DATABASE_VENDOR]", "WIDGET_WITH", "The widget has its data", "INFORMATION_NOT_AVAILABLE"]) expect(prompt).not.toContain(notSaid);
+    expect(await promptFor({})).toContain("No table was picked. Ask for the tables");
+  });
+
+  it("Show Example shows the one that stands in the prompt", async () => {
+    const example = await fetchDslExample("html");
+    expect([example.includes("<#list rows as r>"), example.includes("<script>"), (await promptFor({})).includes(example)]).toEqual([true, true, true]);
+  });
+
+  it("the prompts for settings as code get the wish as well, and nothing in them is left to fill", async () => {
+    for (const componentType of ["tabulator", "chart", "pivot", "slicer", "filter-bar"]) {
+      const prompt = await buildDslAiPrompt({ componentType, requirement: "in red, for $& only", columns: ORDERS.columns, sampleData: ROWS, currentDsl: "a '$1'" });
+      expect(prompt).withContext(componentType).toContain("<REQUIREMENT>\nin red, for $& only\n</REQUIREMENT>");
+      expect(prompt).withContext(componentType).not.toContain("[INSERT");
+    }
   });
 });
 

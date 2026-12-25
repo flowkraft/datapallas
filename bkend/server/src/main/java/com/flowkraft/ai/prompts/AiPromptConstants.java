@@ -28,6 +28,40 @@ The Groovy data script below also reflects this multi-component pattern — each
 
 For more details and examples read: https://datapallas.com/docs/bi-analytics/performance-real-time#multi-component-reports""";
 
+    // ── The filters of a dashboard in the SQL of a widget ─────────────────────
+    // Shared by: SqlFromNaturalLanguage, SqlFromCubeDsl, WidgetOwnHtml.
+    public static final String DASHBOARD_FILTERS_IN_SQL = """
+**DASHBOARD FILTER PARAMETERS (canvas widget SQL only):**
+
+When the SQL will be used inside a **canvas dashboard widget** and the user's request describes filtering by a runtime user-selected value (e.g. "filter by the chosen shipper", "where the selected region", "parameterised by country"), use a `${paramName}` token instead of a hardcoded literal:
+
+```sql
+-- string filter: wrap token in single quotes
+WHERE "ShipName" = '${shipper}'
+
+-- numeric/date filter: no quotes needed
+WHERE "Year" = ${year}
+
+-- multiple parameters: one condition per line
+WHERE "Region" = '${region}'
+AND "Category" = '${category}'
+
+-- a filter with several values: the bare token between brackets
+WHERE "Country" IN (${country})
+
+-- from one day to another, on a column with a time: the last day counts to its end
+WHERE "OrderDate" >= ${from}
+AND "OrderDate" < ${to__next_day}
+```
+
+Rules for `${paramName}` tokens:
+* The `paramName` must exactly match the FilterBar parameter `id` the user names (e.g. "the shipper parameter" → `${shipper}`, "selected country" → `${country}`).
+* For **string comparisons** surround the token with SQL single quotes: `'${name}'`. For **numeric/date** comparisons use the bare token: `${year}`.
+* Place **each parameterised condition on its own line**. The backend makes each line conditional — if the parameter has no value at runtime the entire line is omitted and all rows are returned; do NOT add `OR 1=1` fallbacks.
+* Use `${paramName}` ONLY when the user explicitly wants a dashboard filter. Use a hardcoded literal when the value is a constant (e.g. `WHERE status = 'active'`).
+* This mechanism is injection-safe on all supported databases (Oracle, SQL Server, PostgreSQL, MySQL, MariaDB, IBM Db2, SQLite, DuckDB, ClickHouse, Supabase) — the backend replaces the token with a JDBC `?` placeholder bound via PreparedStatement. Never use string concatenation or manual quote-escaping.
+""";
+
     // ── Dashboard HTML layout rules ───────────────────────────────────────────
     // Eight CSS/layout rules for HTML dashboard templates.
     // Shared by: DashboardBuildLayout, DashboardBuildStepByStep, DashboardFromCubeDsl.

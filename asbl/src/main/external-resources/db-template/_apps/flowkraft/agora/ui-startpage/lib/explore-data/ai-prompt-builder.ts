@@ -7,23 +7,28 @@
  * the ready-to-copy string.
  *
  * The user pastes this into ChatGPT / Claude / any AI → gets back
- * SQL or Groovy script → pastes it into the editor.
+ * SQL, a Groovy script or the HTML of a widget → pastes it into the editor.
  *
  * No LLM calls are made here — this is purely a prompt builder.
  */
 
 import { fetchAiPromptText, fetchCube } from "@/lib/rb-api";
 import { refForTable, tableKey } from "./table-ref";
+import type { ParamMeta } from "@/lib/stores/canvas-store";
 import type { SchemaInfo, ColumnSchema } from "./types";
 
-export type AiMode = "sql" | "script";
+export type AiMode = "sql" | "script" | "html";
 export type AiKind = "table" | "cube";
 
 // ── Prompt ID selection ───────────────────────────────────────────────────────
 
+/** For a widget's own HTML. Its data is there already, whatever it comes from, or it is asked of tables. */
+const OWN_HTML = "WIDGET_OWN_HTML";
+
 const PROMPT_IDS: Record<AiMode, Record<AiKind, string>> = {
   sql:    { table: "SQL_FROM_NATURAL_LANGUAGE", cube: "SQL_FROM_CUBE_DSL" },
   script: { table: "GROOVY_SCRIPT_INPUT_SOURCE", cube: "GROOVY_SCRIPT_FROM_CUBE_DSL" },
+  html:   { table: OWN_HTML, cube: OWN_HTML },
 };
 
 // ── Template fetching ─────────────────────────────────────────────────────────
@@ -31,6 +36,14 @@ const PROMPT_IDS: Record<AiMode, Record<AiKind, string>> = {
 function fetchTemplate(promptId: string): Promise<string> {
   return fetchAiPromptText(promptId);
 }
+
+/** Writes a text into the template, in place of `[INSERT ... HERE]`. It is written as it is: a `$&` in somebody's HTML or data means nothing. */
+const fill = (template: string, place: RegExp, text: string): string => template.replace(place, () => text);
+
+const WISH = /\[INSERT USER'S NATURAL LANGUAGE [^\]]* HERE\]/g;
+
+/** The rows an AI sees the values of. */
+const exampleRows = (rows: Record<string, unknown>[]): string => (rows.length ? JSON.stringify(rows.slice(0, 5), null, 2) : "INFORMATION_NOT_AVAILABLE");
 
 // ── Schema formatting ─────────────────────────────────────────────────────────
 
@@ -98,6 +111,19 @@ export interface BuildPromptOptions {
   schema?: SchemaInfo;       // needed when kind === "table"
   tableNames?: string[];     // kind "table": the widget's own one, and those picked for the prompt, by `tableKey`
   cubeId?: string;           // needed when kind === "cube"
+  ownHtml?: OwnHtmlNow;      // needed when mode === "html"
+}
+
+/** A widget with its own HTML, as it stands now. Without columns it has no data yet, and the AI is asked for the SQL too. */
+export interface OwnHtmlNow {
+  columns: ColumnSchema[];
+  rows: Record<string, unknown>[];
+  filters: ParamMeta[];
+  /** The values of the filters as a script in the HTML gets them, once the HTML was filled. */
+  params?: Record<string, unknown>;
+  html: string;
+  /** What does not work in the HTML, with its line; "" when it works. */
+  mistake: string;
 }
 
 // ── DSL builder ───────────────────────────────────────────────────────────────
@@ -108,6 +134,7 @@ const DSL_PROMPT_IDS: Record<string, string> = {
   pivot:         "PIVOT_TABLE_DSL_CONFIGURE",
   "slicer": "SLICER_DSL_CONFIGURE",
   "filter-bar":  "REPORT_PARAMS_DSL_CONFIGURE",
+  html:          OWN_HTML,
 };
 
 export interface BuildDslPromptOptions {
@@ -120,7 +147,7 @@ export interface BuildDslPromptOptions {
 
 /**
  * Extract the Groovy DSL example from a fetched prompt template.
- * All *DslConfigure.java files wrap their example in <EXAMPLE_DSL>...</EXAMPLE_DSL>
+ * All *DslConfigure.java files, and WidgetOwnHtml.java, wrap their example in <EXAMPLE_DSL>...</EXAMPLE_DSL>
  * tags, so the "Show Example" dialog stays in lockstep with what the AI sees.
  */
 export function extractExampleDsl(template: string): string {
@@ -143,49 +170,54 @@ export async function buildDslAiPrompt(opts: BuildDslPromptOptions): Promise<str
 
   let template = await fetchTemplate(promptId);
 
-  template = template.replace(
-    /\[INSERT USER'S NATURAL LANGUAGE DESCRIPTION OF THE (?:TABLE|CHART|PIVOT TABLE|SLICER|REPORT) HERE\]/g,
-    requirement
-  );
-  template = template.replace(
-    /\[INSERT COLUMN NAMES HERE\]/g,
-    columns.length ? columns.map((c) => c.columnName).join(", ") : "INFORMATION_NOT_AVAILABLE"
-  );
-  template = template.replace(
-    /\[INSERT SAMPLE DATA HERE\]/g,
-    sampleData.length ? JSON.stringify(sampleData.slice(0, 5), null, 2) : "INFORMATION_NOT_AVAILABLE"
-  );
-  template = template.replace(
-    /\[INSERT SCRIPT HERE\]/g,
-    currentDsl.trim() || "NO DSL CONFIGURED YET"
-  );
-
-  return template;
+  template = fill(template, WISH, requirement);
+  template = fill(template, /\[INSERT COLUMN NAMES HERE\]/g, columns.length ? columns.map((c) => c.columnName).join(", ") : "INFORMATION_NOT_AVAILABLE");
+  template = fill(template, /\[INSERT SAMPLE DATA HERE\]/g, exampleRows(sampleData));
+  return fill(template, /\[INSERT SCRIPT HERE\]/g, currentDsl.trim() || "NO DSL CONFIGURED YET");
 }
 
-// ── SQL/Script builder ────────────────────────────────────────────────────────
+// ── SQL/Script/HTML builder ───────────────────────────────────────────────────
+
+/** Writes what the widget has now into the prompt for its HTML, and leaves out the parts for a widget that is not like it. */
+function withOwnHtml(template: string, { columns, rows, filters, params, html, mistake }: OwnHtmlNow): string {
+  const hasData = columns.length > 0;
+  const part = (text: string, name: string, isKept: boolean) =>
+    text.replace(new RegExp(`<${name}>\\n([\\s\\S]*?)</${name}>\\n`, "g"), (_, inside: string) => (isKept ? inside : ""));
+  const named = columns.map((c) => (c.typeName ? `${c.columnName} (${c.typeName})` : c.columnName)).join(", ");
+  const asked = filters.map(({ id, label, type, control }) => ({
+    name: id, ...(label ? { label } : {}), type, ...(control === "multiselect" ? { severalValues: true } : {}), ...(params && id in params ? { valueNow: params[id] } : {}),
+  }));
+
+  let text = part(part(template, "WIDGET_WITH_DATA", hasData), "WIDGET_WITHOUT_DATA", !hasData);
+  text = fill(text, /\[INSERT COLUMN NAMES HERE\]/g, named);
+  text = fill(text, /\[INSERT THE NUMBER OF ROWS HERE\]/g, String(rows.length));
+  text = fill(text, /\[INSERT SAMPLE DATA HERE\]/g, exampleRows(rows));
+  text = fill(text, /\[INSERT THE FILTERS OF THE DASHBOARD HERE\]/g, asked.length ? JSON.stringify(asked, null, 2) : "The dashboard has no filters.");
+  text = fill(text, /\[INSERT THE HTML OF THE WIDGET HERE\]/g, html.trim() ? html : "NO HTML YET");
+  return fill(text, /\[INSERT THE LAST MISTAKE HERE\]/g, mistake || "nothing is wrong with it");
+}
 
 export async function buildAiPrompt(opts: BuildPromptOptions): Promise<string> {
-  const { mode, kind, requirement, connectionType, schema, tableNames = [], cubeId } = opts;
+  const { mode, kind, requirement, connectionType, schema, tableNames = [], cubeId, ownHtml } = opts;
 
   const promptId = PROMPT_IDS[mode][kind];
   let template = await fetchTemplate(promptId);
 
-  // 1. Fill in the user's requirement (inside <REQUIREMENT>...</REQUIREMENT>)
-  template = template.replace(
-    /\[INSERT USER'S NATURAL LANGUAGE QUESTION OR INSTRUCTION FOR THE SQL QUERY HERE\]/g,
-    () => requirement
-  );
+  // 1. Leave out what is not about this widget, before anybody's own text stands in it
+  if (ownHtml) template = withOwnHtml(template, ownHtml);
 
-  // 2. Fill in DB vendor
-  template = template.replace(/\[DATABASE_VENDOR\]/g, vendorNameFor(connectionType));
+  // 2. Fill in the user's requirement (inside <REQUIREMENT>...</REQUIREMENT>)
+  template = fill(template, WISH, requirement);
 
-  // 3. Fill in schema or cube DSL
+  // 3. Fill in DB vendor
+  template = fill(template, /\[DATABASE_VENDOR\]/g, vendorNameFor(connectionType));
+
+  // 4. Fill in schema or cube DSL
   if (kind === "table") {
-    template = template.replace(/\[INSERT THE RELEVANT DATABASE SCHEMA HERE\]/g, () => describeTables(schema, tableNames));
+    template = fill(template, /\[INSERT THE RELEVANT DATABASE SCHEMA HERE\]/g, describeTables(schema, tableNames));
   } else if (kind === "cube" && cubeId) {
     const cube = await fetchCube(cubeId);
-    template = template.replace(/\[INSERT THE RELEVANT CUBE DSL HERE\]/g, () => cube.dslCode);
+    template = fill(template, /\[INSERT THE RELEVANT CUBE DSL HERE\]/g, cube.dslCode);
   }
 
   return template;

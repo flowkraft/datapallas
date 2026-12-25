@@ -29,6 +29,7 @@ python3 <skill directory>/scripts/canvases.py get <id> --out /tmp/canvas.json   
 python3 <skill directory>/scripts/canvases.py update <id> --from /tmp/canvas.json  # sends name, description, connectionId, state
 python3 <skill directory>/scripts/canvases.py create "Sales by region" --from /tmp/new.json
 python3 <skill directory>/scripts/canvases.py cube-sql <cubeId> --connection <connectionId> --selection /tmp/sel.json  # a cube widget's SQL
+python3 <skill directory>/scripts/canvases.py prompt WIDGET_OWN_HTML              # how a widget's own HTML is written, with an example
 ```
 
 `<skill directory>` is the "Skill directory:" path shown at the end of this skill when it was loaded; `--help` (and
@@ -55,6 +56,12 @@ Before I write a widget or a setting I read, as they are today, in `/datapallas/
   configuration panel and its `config-panels/`), the widget reads them (`widgets/`).
 - `lib/explore-data/`: the rules behind them: what each kind of widget starts with, how the page reads a result's columns
   and picks a widget and a chart (`smart-defaults/`), a column's own title and format.
+
+**Code inside a widget** (its own HTML, the options as code) has rules the types do not hold: which names it finds, what
+an empty value does, what it cannot reach. They stand, with an example that works, in the prompt behind the widget's
+own "Hey AI, Help Me…" button: `prompt <id>` prints it, and `lib/explore-data/ai-prompt-builder.ts` names the ids. It is
+written for an AI outside: I take its rules, and what the button would fill in I find out myself. HTML is for what no
+other kind of widget draws. Whether mine works, the next line I get from the canvas says beside the widget.
 
 And I look at a real widget of the kind I need, in the user's own canvas (`get`) or in a demo's `*.canvas.json`: I copy
 the nearest one and change what differs, instead of writing one from memory.

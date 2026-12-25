@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useEscape } from "@/lib/hooks/use-escape";
 import { asDerivedWrite, linksFor, useCanvasStore, type ParamChoice, type ParamMeta, type VisualQuery } from "@/lib/stores/canvas-store";
-import { fetchDslExample } from "@/lib/explore-data/ai-prompt-builder";
 import {
   asKind, entriesOf, filterOfKind, filterOnColumn, freeId, idOfLabel, kindOfFilter, rangeToIdOf, replaced, FILTER_KINDS, type FilterEntry, type FilterKind,
 } from "@/lib/explore-data/filter-kinds";
@@ -23,7 +22,7 @@ import { CodeEditor, CodeToggle } from "./CodeEditor";
 import { ColumnFinder } from "./ColumnFinder";
 import { SortableList } from "./SortableList";
 import { DslHelpDialog } from "./DslHelpDialog";
-import { DslExampleDialog } from "./DslExampleDialog";
+import { HeyAiButton, ShowExample } from "./HeyAi";
 import { FilterRow } from "./FilterRow";
 
 /**
@@ -89,23 +88,6 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
   const [dslText,        setDslText]        = useState<string>("");
   const [dslProblems,    setDslProblems]    = useState<CodeProblem[]>([]);
   const [aiOpen,         setAiOpen]         = useState(false);
-  const [exampleOpen,    setExampleOpen]    = useState(false);
-  const [example,        setExample]        = useState<string | null>(null);
-  const [loadingExample, setLoadingExample] = useState(false);
-
-  const handleShowExample = useCallback(async () => {
-    if (example !== null) { setExampleOpen(true); return; }
-    setLoadingExample(true);
-    try {
-      const text = await fetchDslExample("filter-bar");
-      setExample(text || "// No example available");
-    } catch (err) {
-      setExample(`// Failed to load example: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setLoadingExample(false);
-      setExampleOpen(true);
-    }
-  }, [example]);
 
   /** What was typed and not read yet, and the parameters the text on screen stands for. */
   const unread = useRef<string | null>(null);
@@ -349,16 +331,7 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
             <div className="pt-2 border-t border-base-300/50 space-y-2">
               <div className="flex items-center justify-between">
                 <CodeToggle id="btnFilterDslToggle" isOpen={dslOpen} onToggle={() => setDslOpen((v) => !v)} isWrong={dslProblems.length > 0}>Customize with DSL (Parameters)</CodeToggle>
-                {dslOpen && (
-                  <button
-                    id="btnShowFilterDslExample"
-                    onClick={handleShowExample}
-                    disabled={loadingExample}
-                    className="text-[10px] text-primary hover:underline disabled:opacity-50"
-                  >
-                    {loadingExample ? "Loading…" : "Show Example"}
-                  </button>
-                )}
+                {dslOpen && <ShowExample id="btnShowFilterDslExample" componentType="filter-bar" />}
               </div>
 
               {dslOpen && (
@@ -368,15 +341,7 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
                       problems={dslProblems} meanwhile="Until this is right, the filters stay as they were." />
                   </div>
 
-                  {/* Heroicon: sparkles */}
-                  <button
-                    id="btnAiHelpFilters"
-                    onClick={() => setAiOpen(true)}
-                    className="flex items-center gap-1.5 px-2 py-1.5 rounded-md text-xs font-medium border border-base-300 bg-base-100 hover:bg-base-200 text-base-content transition-colors w-full justify-center"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3.5 h-3.5 text-violet-500"><path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 1 2.455 2.456ZM16.5 20.25l-.259 1.035a3.375 3.375 0 0 1-2.455 2.456L12.75 24l1.036-.259a3.375 3.375 0 0 0 2.455-2.456l.259-1.035Z" /></svg>
-                    Hey AI, Help Me…
-                  </button>
+                  <HeyAiButton id="btnAiHelpFilters" onClick={() => setAiOpen(true)} />
                 </>
               )}
             </div>
@@ -402,13 +367,6 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
         currentDsl={dslText}
         columns={[]}
         sampleData={[]}
-      />
-
-      <DslExampleDialog
-        open={exampleOpen}
-        onClose={() => setExampleOpen(false)}
-        componentType="filter-bar"
-        example={example ?? ""}
       />
     </>
   );

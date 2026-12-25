@@ -3,7 +3,7 @@
 import { useState, useCallback, useEffect } from "react";
 // lucide-react removed
 import type { SchemaInfo } from "@/lib/explore-data/types";
-import { buildAiPrompt, type AiMode, type AiKind } from "@/lib/explore-data/ai-prompt-builder";
+import { buildAiPrompt, type AiMode, type AiKind, type OwnHtmlNow } from "@/lib/explore-data/ai-prompt-builder";
 import { fetchCopilotUrl } from "@/lib/rb-api";
 import { SchemaBrowser } from "./SchemaBrowser";
 
@@ -16,6 +16,8 @@ export interface AiHelpDialogProps {
   tableName?: string;
   cubeId?: string;
   schema?: SchemaInfo;
+  /** mode "html": the widget as it stands now. */
+  ownHtml?: OwnHtmlNow;
 }
 
 export function AiHelpDialog({
@@ -27,6 +29,7 @@ export function AiHelpDialog({
   tableName,
   cubeId,
   schema,
+  ownHtml,
 }: AiHelpDialogProps) {
   const [requirement, setRequirement] = useState("");
   const [prompt, setPrompt] = useState("");
@@ -55,12 +58,16 @@ export function AiHelpDialog({
 
   // Build the context label showing all selected tables
   const allTableNames = [tableName, ...pickedTables].filter(Boolean) as string[];
-  const modeLabel = mode === "sql" ? "SQL" : "Script";
+  // HTML draws the rows the widget has. Without any it needs a question first, which is asked of tables.
+  const hasRows = !!ownHtml && ownHtml.columns.length > 0;
+  const modeLabel = ownHtml ? (hasRows ? "HTML" : "SQL and HTML") : mode === "sql" ? "SQL" : "Script";
 
   // Context label: show all table names, with truncation + tooltip if >2
   let contextDisplay: string;
   let contextTooltip: string | undefined;
-  if (kind === "cube") {
+  if (hasRows) {
+    contextDisplay = "the data of this widget";
+  } else if (kind === "cube") {
     contextDisplay = cubeId || "cube";
   } else if (allTableNames.length === 0) {
     contextDisplay = "no table yet";
@@ -83,6 +90,7 @@ export function AiHelpDialog({
         schema,
         tableNames: [tableName, ...pickedTables].filter((t): t is string => !!t),
         cubeId,
+        ownHtml,
       });
       setPrompt(result);
     } catch (e) {
@@ -90,12 +98,12 @@ export function AiHelpDialog({
     } finally {
       setBuilding(false);
     }
-  }, [mode, kind, requirement, connectionType, schema, tableName, cubeId, pickedTables]);
+  }, [mode, kind, requirement, connectionType, schema, tableName, cubeId, pickedTables, ownHtml]);
 
-  // Auto-rebuild prompt when requirement or tables change (Phase 2 only)
+  // Auto-rebuild prompt when requirement or tables change (Phase 2 only), and when it is opened again: the HTML and its mistake are others by then
   useEffect(() => {
     // Only auto-build after the user has explicitly built once (Phase 2)
-    if (!prompt || !requirement.trim()) return;
+    if (!open || !prompt || !requirement.trim()) return;
 
     const timer = setTimeout(() => {
       setBuilding(true);
@@ -108,6 +116,7 @@ export function AiHelpDialog({
         schema,
         tableNames: allTableNames,
         cubeId,
+        ownHtml,
       })
         .then((result) => setPrompt(result))
         .catch((e) => setError(e instanceof Error ? e.message : "Failed to build prompt"))
@@ -116,7 +125,7 @@ export function AiHelpDialog({
 
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requirement, pickedTables]);
+  }, [requirement, pickedTables, open]);
 
   const handleCopy = useCallback(async () => {
     await navigator.clipboard.writeText(prompt);
@@ -155,7 +164,7 @@ export function AiHelpDialog({
             >
               {contextDisplay}
             </span>
-            {connectionType && (
+            {connectionType && !hasRows && (
               <>
                 {" · "}
                 <span className="text-base-content font-medium">{connectionType}</span>
@@ -163,11 +172,11 @@ export function AiHelpDialog({
             )}
             {" · "}Mode:{" "}
             <span className="text-base-content font-medium">
-              {modeLabel} from {kind}
+              {ownHtml ? modeLabel : `${modeLabel} from ${kind}`}
             </span>
           </p>
           {/* Only for a question about tables: a cube says its own. */}
-          {kind === "table" && (
+          {kind === "table" && !hasRows && (
             <button
               id="btnAiHelpPickTables"
               type="button"
@@ -189,7 +198,8 @@ export function AiHelpDialog({
               id="txtAiRequirement"
               value={requirement}
               onChange={(e) => setRequirement(e.target.value)}
-              placeholder={`Describe what ${modeLabel.toLowerCase()} you want — e.g. "Show monthly revenue by region, top 10 customers only"`}
+              placeholder={ownHtml ? `Describe what you want to see — e.g. "A timeline: one bar per order, from the day it was ordered to the day it was shipped"`
+                : `Describe what ${modeLabel.toLowerCase()} you want — e.g. "Show monthly revenue by region, top 10 customers only"`}
               rows={3}
               className="w-full text-sm bg-base-100 border border-base-300 rounded-md px-3 py-2 text-base-content placeholder:text-base-content/60 resize-none focus:outline-none focus:ring-1 focus:ring-primary"
             />
@@ -247,7 +257,7 @@ export function AiHelpDialog({
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-2.5 h-2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" /></svg>
               AI Assistant
             </a>
-            {" "}→ get {modeLabel} back → paste into editor
+            {" "}→ get {modeLabel} back → {ownHtml && !hasRows ? "paste the SQL under Data, the HTML under Display" : "paste into editor"}
           </p>
           <div className="flex items-center gap-2 shrink-0">
             {prompt && (

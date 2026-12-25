@@ -204,13 +204,17 @@ class TestTheCanvasesSkillAgainstTheStartedServer:
             canvases.main(["update", made["id"], "--from", str(tmp_path / "changes.json")]),
         ]
         canvases.main(["cube-sql", "no-such-cube", "--connection", "x", "--selection", str(tmp_path / "selection.json")])
+        capsys.readouterr()
+        exit_codes.append(canvases.main(["prompt", "WIDGET_OWN_HTML"]))
+        prompt = capsys.readouterr().out
         urllib.request.urlopen(urllib.request.Request(f"{server['baseUrl']}/api/canvases/{made['id']}",
                                                       headers=installation, method="DELETE"))
         urllib.request.urlopen(urllib.request.Request(f"{server['baseUrl']}/api/iam/tokens/{name}",
                                                       headers=installation, method="DELETE"))
 
         # then
-        assert exit_codes == [0, 0, 0]
+        assert exit_codes == [0, 0, 0, 0]
+        assert "<#list rows as r>" in prompt and "<EXAMPLE_DSL>" in prompt
         called = calls_to(sent, server["baseUrl"])
         assert "POST /api/cubes/no-such-cube/sql" in called
         assert unlisted(called, contract_lines("rest/endpoints.txt")) == [], (

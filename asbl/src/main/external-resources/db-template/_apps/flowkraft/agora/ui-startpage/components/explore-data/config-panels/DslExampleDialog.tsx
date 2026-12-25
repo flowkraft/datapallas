@@ -18,6 +18,7 @@ const EXAMPLE_TITLES: Record<string, string> = {
   "slicer": "Slicer DSL Example",
   "filter-bar":  "Parameters DSL Example",
   number:        "Number (rb-value) — No DSL Needed",
+  html:          "Your Own HTML Example",
 };
 
 export interface DslExampleDialogProps {
@@ -57,7 +58,7 @@ export function DslExampleDialog({ open, onClose, componentType, example }: DslE
           </button>
         </div>
 
-        {/* Code editor — read-only, Groovy DSL */}
+        {/* Code editor — read-only */}
         <div className="flex-1 overflow-hidden p-4">
           <div id="dslExampleContainer" className="border border-base-300 rounded-md overflow-hidden">
             {CodeMirror && (

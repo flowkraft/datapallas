@@ -118,6 +118,20 @@ describe("WHAT ATHENA IS TOLD — the canvas on the screen", () => {
     for (const value of ['1599136', '2024-01']) expect(text).not.toContain(value);
   });
 
+  it('says what is wrong with the HTML of a widget, in the server\'s words, and nothing of HTML that is drawn', () => {
+    const asked = { html: '<p>', rows: [], filters: '' }, filled = { ...asked, text: '<p>', params: {}, said: { stands: 'new' as const } };
+    const text = canvasAbout(canvas({
+      widgets: ['h1', 'h2'].map((id) => ({ id, type: 'html', displayConfig: { html: '<p>' }, dataSource: sql })),
+      results: { h1: answered([{ revenue: 1599136.32 }]), h2: answered([{ revenue: 1599136.32 }]) },
+      htmlDrawings: {
+        h1: { asked, isAsking: false, mistake: { line: 3, word: '', message: 'The rows have no column "revenu".' }, filled },
+        h2: { asked, isAsking: false, mistake: null, filled },
+      },
+    }));
+    expect(line(text, 'h1')).toBe('- h1 (html, its own SQL): 1 row; its HTML does not work: Line 3: The rows have no column "revenu".');
+    expect(line(text, 'h2')).toBe('- h2 (html, its own SQL): 1 row');
+  });
+
   it('the block never grows past 6000 characters', () => {
     const many = Array.from({ length: 200 }, (_, i) => ({ id: `widget-${i}`, type: 'chart', gridPosition: { x: 0, y: i }, displayConfig: { widgetTitle: 'A long title '.repeat(3) }, dataSource: sql }));
     expect(canvasAbout(canvas({ widgets: many })).length).toBeLessThanOrEqual(6001);

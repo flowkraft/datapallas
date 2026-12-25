@@ -61,28 +61,9 @@ GUIDELINES FOR SQL GENERATION:
 * Joins: Use appropriate JOIN clauses (INNER JOIN, LEFT JOIN, etc.) based on the relationships indicated in the schema and the nature of the request.
 * Filtering: Apply WHERE clauses accurately to filter data according to the request.
 
-**DASHBOARD FILTER PARAMETERS (canvas widget SQL only):**
-
-When the SQL will be used inside a **canvas dashboard widget** and the user's request describes filtering by a runtime user-selected value (e.g. "filter by the chosen shipper", "where the selected region", "parameterised by country"), use a `${paramName}` token instead of a hardcoded literal:
-
-```sql
--- string filter: wrap token in single quotes
-WHERE "ShipName" = '${shipper}'
-
--- numeric/date filter: no quotes needed
-WHERE "Year" = ${year}
-
--- multiple parameters: one condition per line
-WHERE "Region" = '${region}'
-AND "Category" = '${category}'
-```
-
-Rules for `${paramName}` tokens:
-* The `paramName` must exactly match the FilterBar parameter `id` the user names (e.g. "the shipper parameter" → `${shipper}`, "selected country" → `${country}`).
-* For **string comparisons** surround the token with SQL single quotes: `'${name}'`. For **numeric/date** comparisons use the bare token: `${year}`.
-* Place **each parameterised condition on its own line**. The backend makes each line conditional — if the parameter has no value at runtime the entire line is omitted and all rows are returned; do NOT add `OR 1=1` fallbacks.
-* Use `${paramName}` ONLY when the user explicitly wants a dashboard filter. Use a hardcoded literal when the value is a constant (e.g. `WHERE status = 'active'`).
-* This mechanism is injection-safe on all supported databases (Oracle, SQL Server, PostgreSQL, MySQL, MariaDB, IBM Db2, SQLite, DuckDB, ClickHouse, Supabase) — the backend replaces the token with a JDBC `?` placeholder bound via PreparedStatement. Never use string concatenation or manual quote-escaping.
+"""
+            + AiPromptConstants.DASHBOARD_FILTERS_IN_SQL
+            + """
 
 * Aggregations: Use aggregate functions (COUNT, SUM, AVG, MIN, MAX) and GROUP BY clauses when the request implies summarization.
 * Ordering: Use ORDER BY to sort results if specified or implied.

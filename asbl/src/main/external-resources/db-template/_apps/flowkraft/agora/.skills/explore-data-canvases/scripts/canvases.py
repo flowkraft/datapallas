@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Read, create and change the Data Canvases of /explore-data through the DataPallas backend's /api/canvases
-(see ../SKILL.md). python3 standard library only. It calls DataPallas through the skills' shared helper
+"""Read, create and change the Data Canvases of /explore-data through the DataPallas backend's /api/canvases, and read
+the prompts of its "Hey AI, Help Me..." buttons (see ../SKILL.md). python3 standard library only. It calls DataPallas through the skills' shared helper
 (.skills/_shared/datapallas_api.py), with the skills' own machine token, which is never printed."""
 import argparse
 import importlib.util
@@ -181,6 +181,8 @@ def main(argv=None):
     q.add_argument("--connection", required=True, help="the canvas's connectionId")
     q.add_argument("--selection", required=True, help="a JSON file: the widget's cubeSelection, or the widget")
     q.add_argument("--cube-name", help="a named cube of the cube's file (visualQuery.cubeName)")
+    p = sub.add_parser("prompt", help="the text behind a \"Hey AI, Help Me...\" button: how that code is written, with an example")
+    p.add_argument("prompt_id", help="as lib/explore-data/ai-prompt-builder.ts names it, such as WIDGET_OWN_HTML")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "list":
@@ -212,13 +214,15 @@ def main(argv=None):
             body = {"connectionId": a.connection, **{k: sel.get(k, empty) for k, empty in SELECTION_KEYS}, "cubeName": a.cube_name}
             answer = call("POST", "/cubes/" + urllib.parse.quote(a.cube_id, safe="") + "/sql", body) or {}
             print(answer.get("sql", ""))
+        elif a.cmd == "prompt":
+            print(call("GET", "/system/ai-prompts/" + urllib.parse.quote(a.prompt_id, safe=""))["promptText"])
         return 0
     except ValueError as e:
         print(f"Not sent: {e}", file=sys.stderr)
         return 2
     except urllib.error.HTTPError as e:
         print(dp.refusal(e, {403: " (refused: the canvases need a report author)",
-                             404: " (no such cube)" if a.cmd == "cube-sql" else " (no such canvas)"}), file=sys.stderr)
+                             404: {"cube-sql": " (no such cube)", "prompt": " (no such prompt)"}.get(a.cmd, " (no such canvas)")}), file=sys.stderr)
         return 1
     except (urllib.error.URLError, OSError) as e:
         print(dp.unreachable(e), file=sys.stderr)

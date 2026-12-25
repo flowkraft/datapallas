@@ -170,28 +170,9 @@ If a dimension/measure SQL contains `${OtherCube.member}`, resolve it by looking
 7. **Apply segments** as WHERE conditions if the user's question semantically matches one.
 8. **Generate vendor-idiomatic SQL** for the specified database vendor (LIMIT vs TOP vs FETCH FIRST, double quotes vs backticks, vendor-specific date/string functions). If no vendor is specified, use standard ANSI SQL.
 
-**DASHBOARD FILTER PARAMETERS (canvas widget SQL only):**
-
-When the SQL will be used inside a **canvas dashboard widget** and the user's request describes filtering by a runtime user-selected value (e.g. "filter by the chosen shipper", "where the selected region", "parameterised by country"), use a `${paramName}` token instead of a hardcoded literal:
-
-```sql
--- string filter: wrap token in single quotes
-WHERE "ShipName" = '${shipper}'
-
--- numeric/date filter: no quotes needed
-WHERE "Year" = ${year}
-
--- multiple parameters: one condition per line
-WHERE "Region" = '${region}'
-AND "Category" = '${category}'
-```
-
-Rules for `${paramName}` tokens:
-* The `paramName` must exactly match the FilterBar parameter `id` the user names (e.g. "the shipper parameter" → `${shipper}`, "selected country" → `${country}`).
-* For **string comparisons** surround the token with SQL single quotes: `'${name}'`. For **numeric/date** comparisons use the bare token: `${year}`.
-* Place **each parameterised condition on its own line**. The backend makes each line conditional — if the parameter has no value at runtime the entire line is omitted and all rows are returned; do NOT add `OR 1=1` fallbacks.
-* Use `${paramName}` ONLY when the user explicitly wants a dashboard filter. Use a hardcoded literal when the value is a constant (e.g. `WHERE status = 'active'`).
-* This mechanism is injection-safe on all supported databases (Oracle, SQL Server, PostgreSQL, MySQL, MariaDB, IBM Db2, SQLite, DuckDB, ClickHouse, Supabase) — the backend replaces the token with a JDBC `?` placeholder bound via PreparedStatement. Never use string concatenation or manual quote-escaping.
+"""
+            + AiPromptConstants.DASHBOARD_FILTERS_IN_SQL
+            + """
 * These `${paramName}` tokens are **intentionally kept in the output SQL** — they are NOT cube DSL placeholders and must not be resolved to table aliases.
 
 **Use ONLY tables, columns, and expressions that are derivable from the provided cubes.** Do not invent columns. If the user asks for a metric or dimension that no cube defines, return an error string prefixed with `Error: `.

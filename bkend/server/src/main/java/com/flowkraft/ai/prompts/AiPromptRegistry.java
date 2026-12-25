@@ -33,6 +33,7 @@ public final class AiPromptRegistry {
             DashboardBuildLayout.create(),
             DashboardBuildStepByStep.create(),
             DashboardFromCubeDsl.create(),
+            WidgetOwnHtml.create(),
             GroovyScriptInputSource.create(),
             GroovyScriptAdditionalTransformation.create(),
             GroovyScriptFromCubeDsl.create(),

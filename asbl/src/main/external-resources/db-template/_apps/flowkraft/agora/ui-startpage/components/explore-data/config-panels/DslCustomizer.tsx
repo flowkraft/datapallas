@@ -1,14 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCanvasStore, type Widget } from "@/lib/stores/canvas-store";
-import { fetchDslExample } from "@/lib/explore-data/ai-prompt-builder";
 import { bringCodeBack, codeText, leaveCode, readCode, readSoon, settingsInCode, typeCode, writeCode } from "@/lib/explore-data/code-view";
 import { LINK } from "../query-builder/step-parts";
 import { WIDGET_NAMES } from "../widget-names";
 import { CodeEditor, CodeToggle } from "./CodeEditor";
 import { DslHelpDialog } from "./DslHelpDialog";
-import { DslExampleDialog } from "./DslExampleDialog";
+import { HeyAiButton, ShowExample } from "./HeyAi";
 
 /** The code views open now: React may take one away and put it back at once. */
 const OPEN = new Set<string>();
@@ -32,9 +31,6 @@ export function DslCustomizer({ widget, sampleData }: { widget: Widget; sampleDa
   const isOpen = useCanvasStore((s) => s.openCodes[id] ?? false);
   const { openCode } = useCanvasStore.getState();
   const [isHelpOpen, setIsHelpOpen] = useState(false);
-  const [isExampleOpen, setIsExampleOpen] = useState(false);
-  const [example, setExample] = useState<string | null>(null);
-  const [isLoadingExample, setIsLoadingExample] = useState(false);
 
   const draft = code?.draft;
   const text = codeText(widget);
@@ -56,30 +52,13 @@ export function DslCustomizer({ widget, sampleData }: { widget: Widget; sampleDa
   const editor = useRef<HTMLDivElement>(null);
   useEffect(() => { if (isOpen) editor.current?.scrollIntoView({ block: "nearest" }); }, [isOpen]);
 
-  const showExample = useCallback(async () => {
-    if (example === null) {
-      setIsLoadingExample(true);
-      try {
-        setExample(await fetchDslExample(type) || "// No example available for this DSL type");
-      } catch (err) {
-        setExample(`// Failed to load example: ${err instanceof Error ? err.message : String(err)}`);
-      }
-      setIsLoadingExample(false);
-    }
-    setIsExampleOpen(true);
-  }, [type, example]);
-
   const name = WIDGET_NAMES[type];
   const problems = (draft?.trim() || draft === undefined) && read ? read.problems : [];
   return (
     <div ref={editor} className="space-y-2">
       <div className="flex items-center justify-between">
         <CodeToggle id="btnDslToggle" isOpen={isOpen} onToggle={() => openCode(id, !isOpen)} isWrong={!!draft?.trim() && problems.length > 0}>{`Customize with DSL (${name})`}</CodeToggle>
-        {isOpen && (
-          <button id="btnShowDslExample" type="button" onClick={showExample} disabled={isLoadingExample} className="text-[10px] text-primary hover:underline disabled:opacity-50">
-            {isLoadingExample ? "Loading…" : "Show Example"}
-          </button>
-        )}
+        {isOpen && <ShowExample id="btnShowDslExample" componentType={type} />}
       </div>
 
       {isOpen && (
@@ -90,17 +69,11 @@ export function DslCustomizer({ widget, sampleData }: { widget: Widget; sampleDa
           {code?.kept !== undefined && (
             <button id="btnBringBackCode" type="button" className={LINK} onClick={() => bringCodeBack(id)}>Bring back the code you wrote</button>
           )}
-          <button id="btnAiHelpDsl" type="button" onClick={() => setIsHelpOpen(true)}
-            className="flex w-full items-center justify-center gap-1.5 rounded-md border border-base-300 bg-base-100 px-2 py-1.5 text-xs font-medium text-base-content transition-colors hover:bg-base-200">
-            {/* Heroicon: sparkles */}
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true" className="w-3.5 h-3.5 text-violet-500"><path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 1 2.455 2.456ZM16.5 20.25l-.259 1.035a3.375 3.375 0 0 1-2.455 2.456L12.75 24l1.036-.259a3.375 3.375 0 0 0 2.455-2.456l.259-1.035Z" /></svg>
-            Hey AI, Help Me…
-          </button>
+          <HeyAiButton id="btnAiHelpDsl" onClick={() => setIsHelpOpen(true)} />
         </div>
       )}
 
       <DslHelpDialog open={isHelpOpen} onClose={() => setIsHelpOpen(false)} componentType={type} currentDsl={text ?? ""} columns={widget.columns ?? []} sampleData={sampleData} />
-      <DslExampleDialog open={isExampleOpen} onClose={() => setIsExampleOpen(false)} componentType={type} example={example ?? ""} />
     </div>
   );
 }
