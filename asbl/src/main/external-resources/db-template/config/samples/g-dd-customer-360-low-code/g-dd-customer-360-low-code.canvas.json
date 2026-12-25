@@ -32,10 +32,10 @@
         "id": "w-dd11-text-title",
         "type": "text",
         "gridPosition": {
-          "x": 0,
-          "y": 0,
           "w": 12,
-          "h": 1
+          "h": 1,
+          "x": 0,
+          "y": 0
         },
         "dataSource": null,
         "displayConfig": {
@@ -48,10 +48,10 @@
         "id": "w-dd11-detail-customer-profile",
         "type": "detail",
         "gridPosition": {
-          "x": 0,
-          "y": 1,
           "w": 4,
-          "h": 4
+          "h": 4,
+          "x": 0,
+          "y": 1
         },
         "dataSource": {
           "mode": "sql",
@@ -654,6 +654,7 @@
         },
         "displayConfig": {
           "_auto_type": true,
+          "widgetTitle": "Last 20 orders",
           "dslConfig": {
             "options": {
               "layout": "fitColumns",
@@ -677,8 +678,7 @@
               "format": "date",
               "dateUnit": "day"
             }
-          },
-          "widgetTitle": "Last 20 orders"
+          }
         },
         "columns": [
           {
@@ -860,6 +860,8 @@
         },
         "displayConfig": {
           "_auto_type": true,
+          "widgetTitle": "Support tickets",
+          "_auto_widgetTitle": true,
           "dslConfig": {
             "options": {
               "layout": "fitColumns",
@@ -875,8 +877,7 @@
             "csat_score": {
               "columnTitle": "CSAT"
             }
-          },
-          "widgetTitle": "Support tickets"
+          }
         },
         "columns": [
           {

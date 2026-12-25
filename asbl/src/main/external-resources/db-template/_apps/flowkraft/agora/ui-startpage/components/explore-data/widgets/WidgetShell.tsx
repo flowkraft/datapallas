@@ -175,7 +175,7 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
       {/* Header bar */}
       <div
         id={`widgetHeader-${widgetId}`}
-        className={`flex items-center justify-between px-3 py-1.5 border-b ${editMode ? "cursor-grab active:cursor-grabbing" : ""} ${
+        className={`flex min-h-[31px] items-center justify-between px-3 py-1.5 border-b ${editMode ? "cursor-grab active:cursor-grabbing" : ""} ${
           showSelected
             ? "border-primary/50 bg-primary/20"
             : "border-base-300/50 bg-base-200/30"

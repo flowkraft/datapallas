@@ -52,10 +52,10 @@
         "id": "w-dd05-text-title",
         "type": "text",
         "gridPosition": {
-          "x": 0,
-          "y": 0,
           "w": 12,
-          "h": 1
+          "h": 1,
+          "x": 0,
+          "y": 0
         },
         "dataSource": null,
         "displayConfig": {
@@ -68,10 +68,10 @@
         "id": "w-dd05-chart-rating-vs-units",
         "type": "chart",
         "gridPosition": {
-          "x": 0,
-          "y": 1,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 0,
+          "y": 1
         },
         "dataSource": {
           "mode": "sql",
@@ -137,10 +137,10 @@
         "id": "w-dd05-chart-discount-vs-return-rate",
         "type": "chart",
         "gridPosition": {
-          "x": 6,
-          "y": 1,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 6,
+          "y": 1
         },
         "dataSource": {
           "mode": "sql",
@@ -216,10 +216,10 @@
         "id": "w-dd05-chart-top-n-by-margin",
         "type": "chart",
         "gridPosition": {
-          "x": 0,
-          "y": 5,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 0,
+          "y": 5
         },
         "dataSource": {
           "mode": "sql",
@@ -231,6 +231,8 @@
           ]
         },
         "displayConfig": {
+          "_auto_type": true,
+          "_auto_chartType": true,
           "_auto_chartX": true,
           "_auto_chartY": true,
           "dslConfig": {
@@ -276,10 +278,10 @@
         "id": "w-dd05-chart-bottom-n-by-margin",
         "type": "chart",
         "gridPosition": {
-          "x": 6,
-          "y": 5,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 6,
+          "y": 5
         },
         "dataSource": {
           "mode": "sql",
@@ -291,6 +293,8 @@
           ]
         },
         "displayConfig": {
+          "_auto_type": true,
+          "_auto_chartType": true,
           "_auto_chartX": true,
           "_auto_chartY": true,
           "dslConfig": {
@@ -381,6 +385,7 @@
         },
         "displayConfig": {
           "_auto_type": true,
+          "widgetTitle": "All products",
           "dslConfig": {
             "options": {
               "layout": "fitColumns",
@@ -389,8 +394,7 @@
               "paginationSize": 25,
               "paginationCounter": "rows"
             }
-          },
-          "widgetTitle": "All products"
+          }
         },
         "columns": [
           {
@@ -506,7 +510,7 @@
           "dims": [
             {
               "name": "sku",
-              "kind": "category-low"
+              "kind": "category-high"
             },
             {
               "name": "name",

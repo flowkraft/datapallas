@@ -48,10 +48,10 @@
         "id": "w-dd19-text-title",
         "type": "text",
         "gridPosition": {
-          "x": 0,
-          "y": 0,
           "w": 12,
-          "h": 1
+          "h": 1,
+          "x": 0,
+          "y": 0
         },
         "dataSource": null,
         "displayConfig": {
@@ -278,6 +278,7 @@
           ]
         },
         "displayConfig": {
+          "_auto_chartType": true,
           "_auto_chartX": true,
           "_auto_chartY": true,
           "dslConfig": {
@@ -324,10 +325,10 @@
         "id": "w-dd19-table-stock-by-sku",
         "type": "tabulator",
         "gridPosition": {
-          "x": 0,
-          "y": 8,
           "w": 12,
-          "h": 4
+          "h": 4,
+          "x": 0,
+          "y": 8
         },
         "dataSource": {
           "mode": "sql",
@@ -396,7 +397,7 @@
           "dims": [
             {
               "name": "sku",
-              "kind": "category-low"
+              "kind": "category-high"
             },
             {
               "name": "product",

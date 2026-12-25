@@ -295,9 +295,12 @@ public class DashboardFileGenerator {
                "      line-height: 1.1;\n" +
                "    }\n" +
                "    /* The figure fills its card and never leaves it: larger in a wide one, smaller for a long number,\n" +
-               "       whose length rb-value says. */\n" +
+               "       whose length rb-value says. A smaller one takes the same room: the names of cards beside each other\n" +
+               "       stand in one line. */\n" +
                "    .rb-dashboard-root .value-figure rb-value {\n" +
-               "      display: block;\n" +
+               "      display: grid;\n" +
+               "      align-content: center;\n" +
+               "      min-height: calc(1.1 * clamp(28px, 10cqw, 48px));\n" +
                "      font-size: 28px;\n" +
                "      font-size: clamp(16px, min(max(28px, 10cqw), 155cqw / var(--rb-value-length, 1)), 48px);\n" +
                "      overflow-wrap: anywhere;\n" +

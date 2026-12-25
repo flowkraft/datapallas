@@ -217,7 +217,7 @@ export function FilterBar() {
             <button
               id="btnConfigureFilters"
               onClick={() => setConfigOpen(true)}
-              className="ml-auto shrink-0 p-1 rounded-md transition-colors text-base-content hover:bg-base-200"
+              className={`ml-auto shrink-0 p-1 rounded-md transition-colors text-base-content hover:bg-base-200 ${hasFilters ? "" : "self-center"}`}
               title="Configure dashboard filters"
             >
               {/* Heroicon: adjustments-vertical */}

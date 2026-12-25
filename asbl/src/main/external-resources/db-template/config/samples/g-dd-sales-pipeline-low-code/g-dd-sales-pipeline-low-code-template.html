@@ -99,9 +99,12 @@
       line-height: 1.1;
     }
     /* The figure fills its card and never leaves it: larger in a wide one, smaller for a long number,
-       whose length rb-value says. */
+       whose length rb-value says. A smaller one takes the same room: the names of cards beside each other
+       stand in one line. */
     .rb-dashboard-root .value-figure rb-value {
-      display: block;
+      display: grid;
+      align-content: center;
+      min-height: calc(1.1 * clamp(28px, 10cqw, 48px));
       font-size: 28px;
       font-size: clamp(16px, min(max(28px, 10cqw), 155cqw / var(--rb-value-length, 1)), 48px);
       overflow-wrap: anywhere;

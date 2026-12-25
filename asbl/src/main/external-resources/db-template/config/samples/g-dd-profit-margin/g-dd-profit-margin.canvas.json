@@ -44,10 +44,10 @@
         "id": "w-dd16-text-title",
         "type": "text",
         "gridPosition": {
-          "x": 0,
-          "y": 0,
           "w": 12,
-          "h": 1
+          "h": 1,
+          "x": 0,
+          "y": 0
         },
         "dataSource": null,
         "displayConfig": {
@@ -87,20 +87,20 @@
               "limit": null,
               "paramBindings": [
                 {
+                  "member": "Category",
+                  "param": "category",
+                  "operator": "equals"
+                },
+                {
                   "member": "OrderedAt",
                   "param": "dateFrom",
                   "operator": "between",
                   "paramTo": "dateTo"
-                },
-                {
-                  "member": "Category",
-                  "param": "category",
-                  "operator": "equals"
                 }
               ]
             }
           },
-          "generatedSql": "SELECT\n  1.0 * ((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4)))) / NULLIF((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))), 0) AS \"MarginPct\"\nFROM dash_demo.order_lines\nLEFT JOIN dash_demo.orders ON dash_demo.order_lines.order_id = dash_demo.orders.order_id\nLEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id\nWHERE dash_demo.orders.order_ts >= ${dateFrom}\n  AND dash_demo.orders.order_ts < ${dateTo__next_day}\n  AND dash_demo.products.category = ${category}",
+          "generatedSql": "SELECT\n  1.0 * ((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4)))) / NULLIF((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))), 0) AS \"MarginPct\"\nFROM dash_demo.order_lines\nLEFT JOIN dash_demo.orders ON dash_demo.order_lines.order_id = dash_demo.orders.order_id\nLEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id\nWHERE dash_demo.products.category = ${category}\n  AND dash_demo.orders.order_ts >= ${dateFrom}\n  AND dash_demo.orders.order_ts < ${dateTo__next_day}",
           "tables": [
             "dash_demo.order_lines",
             "dash_demo.orders",
@@ -168,20 +168,20 @@
               "limit": null,
               "paramBindings": [
                 {
+                  "member": "Category",
+                  "param": "category",
+                  "operator": "equals"
+                },
+                {
                   "member": "OrderedAt",
                   "param": "dateFrom",
                   "operator": "between",
                   "paramTo": "dateTo"
-                },
-                {
-                  "member": "Category",
-                  "param": "category",
-                  "operator": "equals"
                 }
               ]
             }
           },
-          "generatedSql": "SELECT\n  (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4))) AS \"GrossProfit\"\nFROM dash_demo.order_lines\nLEFT JOIN dash_demo.orders ON dash_demo.order_lines.order_id = dash_demo.orders.order_id\nLEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id\nWHERE dash_demo.orders.order_ts >= ${dateFrom}\n  AND dash_demo.orders.order_ts < ${dateTo__next_day}\n  AND dash_demo.products.category = ${category}",
+          "generatedSql": "SELECT\n  (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4))) AS \"GrossProfit\"\nFROM dash_demo.order_lines\nLEFT JOIN dash_demo.orders ON dash_demo.order_lines.order_id = dash_demo.orders.order_id\nLEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id\nWHERE dash_demo.products.category = ${category}\n  AND dash_demo.orders.order_ts >= ${dateFrom}\n  AND dash_demo.orders.order_ts < ${dateTo__next_day}",
           "tables": [
             "dash_demo.order_lines",
             "dash_demo.orders",
@@ -444,20 +444,20 @@
               "limit": null,
               "paramBindings": [
                 {
+                  "member": "Category",
+                  "param": "category",
+                  "operator": "equals"
+                },
+                {
                   "member": "OrderedAt",
                   "param": "dateFrom",
                   "operator": "between",
                   "paramTo": "dateTo"
-                },
-                {
-                  "member": "Category",
-                  "param": "category",
-                  "operator": "equals"
                 }
               ]
             }
           },
-          "generatedSql": "SELECT\n  dash_demo.products.category AS \"Category\",\n  CAST(DATE_TRUNC('quarter', dash_demo.orders.order_ts) AS DATE) AS \"OrderedAt\",\n  1.0 * ((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4)))) / NULLIF((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))), 0) AS \"MarginPct\"\nFROM dash_demo.order_lines\nLEFT JOIN dash_demo.orders ON dash_demo.order_lines.order_id = dash_demo.orders.order_id\nLEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id\nWHERE dash_demo.orders.order_ts >= ${dateFrom}\n  AND dash_demo.orders.order_ts < ${dateTo__next_day}\n  AND dash_demo.products.category = ${category}\nGROUP BY\n  dash_demo.products.category,\n  CAST(DATE_TRUNC('quarter', dash_demo.orders.order_ts) AS DATE)\nORDER BY\n  \"OrderedAt\" ASC,\n  \"Category\" ASC",
+          "generatedSql": "SELECT\n  dash_demo.products.category AS \"Category\",\n  CAST(DATE_TRUNC('quarter', dash_demo.orders.order_ts) AS DATE) AS \"OrderedAt\",\n  1.0 * ((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4)))) / NULLIF((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))), 0) AS \"MarginPct\"\nFROM dash_demo.order_lines\nLEFT JOIN dash_demo.orders ON dash_demo.order_lines.order_id = dash_demo.orders.order_id\nLEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id\nWHERE dash_demo.products.category = ${category}\n  AND dash_demo.orders.order_ts >= ${dateFrom}\n  AND dash_demo.orders.order_ts < ${dateTo__next_day}\nGROUP BY\n  dash_demo.products.category,\n  CAST(DATE_TRUNC('quarter', dash_demo.orders.order_ts) AS DATE)\nORDER BY\n  \"OrderedAt\" ASC,\n  \"Category\" ASC",
           "tables": [
             "dash_demo.order_lines",
             "dash_demo.orders",

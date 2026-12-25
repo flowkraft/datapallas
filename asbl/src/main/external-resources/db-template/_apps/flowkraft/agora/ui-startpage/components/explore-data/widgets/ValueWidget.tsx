@@ -8,9 +8,10 @@ import { useWidgetData } from "./useWidgetData";
 import { WidgetBody } from "./WidgetBody";
 
 /** The figure fills its tile and never leaves it: larger in a wide one, smaller for a long number, whose length `<rb-value>`
- *  says. The published card is written the same (`.value-card` in DashboardFileGenerator.java). */
+ *  says. A smaller one takes the same room, so the titles of tiles beside each other stand in one line. The published card is
+ *  written the same (`.value-figure` in DashboardFileGenerator.java). */
 const FIGURE: CSSProperties = {
-  display: "block", fontSize: "clamp(16px, min(max(28px, 10cqw), 155cqw / var(--rb-value-length, 1)), 48px)", overflowWrap: "anywhere",
+  display: "grid", alignContent: "center", minHeight: "calc(1.25 * clamp(28px, 10cqw, 48px))", fontSize: "clamp(16px, min(max(28px, 10cqw), 155cqw / var(--rb-value-length, 1)), 48px)", overflowWrap: "anywhere",
 };
 
 /** One big number and its name: `<rb-value>` with the settings of the widget. */

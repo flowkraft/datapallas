@@ -49,9 +49,9 @@ SELECT
   CAST(DATE_TRUNC('month', dash_demo.invoices.issue_date) AS DATE) AS "IssuedAt",
   CAST(SUM(dash_demo.invoices.amount + dash_demo.invoices.tax_amount) AS DECIMAL(31,4)) AS "Billed"
 FROM dash_demo.invoices
-WHERE dash_demo.invoices.issue_date >= :issuedFrom
+WHERE dash_demo.invoices.status IN (:status)
+  AND dash_demo.invoices.issue_date >= :issuedFrom
   AND dash_demo.invoices.issue_date < :issuedTo__next_day
-  AND dash_demo.invoices.status IN (:status)
 GROUP BY
   dash_demo.invoices.status,
   CAST(DATE_TRUNC('month', dash_demo.invoices.issue_date) AS DATE)
@@ -96,9 +96,9 @@ SELECT
   CAST(SUM(dash_demo.invoices.amount + dash_demo.invoices.tax_amount) AS DECIMAL(31,4)) AS "Billed"
 FROM dash_demo.invoices
 LEFT JOIN dash_demo.customers ON dash_demo.invoices.customer_id = dash_demo.customers.customer_id
-WHERE dash_demo.invoices.issue_date >= :issuedFrom
+WHERE dash_demo.invoices.status IN (:status)
+  AND dash_demo.invoices.issue_date >= :issuedFrom
   AND dash_demo.invoices.issue_date < :issuedTo__next_day
-  AND dash_demo.invoices.status IN (:status)
 GROUP BY
   dash_demo.customers.name
 ORDER BY

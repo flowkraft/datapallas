@@ -13,9 +13,9 @@ SELECT
 FROM dash_demo.order_lines
 LEFT JOIN dash_demo.orders ON dash_demo.order_lines.order_id = dash_demo.orders.order_id
 LEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id
-WHERE dash_demo.orders.order_ts >= :dateFrom
+WHERE dash_demo.products.category = :category
+  AND dash_demo.orders.order_ts >= :dateFrom
   AND dash_demo.orders.order_ts < :dateTo__next_day
-  AND dash_demo.products.category = :category
 ''')
 }
 
@@ -27,9 +27,9 @@ SELECT
 FROM dash_demo.order_lines
 LEFT JOIN dash_demo.orders ON dash_demo.order_lines.order_id = dash_demo.orders.order_id
 LEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id
-WHERE dash_demo.orders.order_ts >= :dateFrom
+WHERE dash_demo.products.category = :category
+  AND dash_demo.orders.order_ts >= :dateFrom
   AND dash_demo.orders.order_ts < :dateTo__next_day
-  AND dash_demo.products.category = :category
 ''')
 }
 
@@ -98,9 +98,9 @@ SELECT
 FROM dash_demo.order_lines
 LEFT JOIN dash_demo.orders ON dash_demo.order_lines.order_id = dash_demo.orders.order_id
 LEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id
-WHERE dash_demo.orders.order_ts >= :dateFrom
+WHERE dash_demo.products.category = :category
+  AND dash_demo.orders.order_ts >= :dateFrom
   AND dash_demo.orders.order_ts < :dateTo__next_day
-  AND dash_demo.products.category = :category
 GROUP BY
   dash_demo.products.category,
   CAST(DATE_TRUNC('quarter', dash_demo.orders.order_ts) AS DATE)

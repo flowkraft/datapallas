@@ -57,10 +57,10 @@
         "id": "w-dd13-text-title",
         "type": "text",
         "gridPosition": {
-          "x": 0,
-          "y": 0,
           "w": 12,
-          "h": 1
+          "h": 1,
+          "x": 0,
+          "y": 0
         },
         "dataSource": null,
         "displayConfig": {
@@ -73,10 +73,10 @@
         "id": "w-dd13-kpi-billed-this-month",
         "type": "value",
         "gridPosition": {
-          "x": 0,
-          "y": 1,
           "w": 3,
-          "h": 2
+          "h": 2,
+          "x": 0,
+          "y": 1
         },
         "dataSource": {
           "mode": "visual",
@@ -144,10 +144,10 @@
         "id": "w-dd13-kpi-collected-this-month",
         "type": "value",
         "gridPosition": {
-          "x": 3,
-          "y": 1,
           "w": 3,
-          "h": 2
+          "h": 2,
+          "x": 3,
+          "y": 1
         },
         "dataSource": {
           "mode": "visual",
@@ -206,10 +206,10 @@
         "id": "w-dd13-kpi-open-amount",
         "type": "value",
         "gridPosition": {
-          "x": 6,
-          "y": 1,
           "w": 3,
-          "h": 2
+          "h": 2,
+          "x": 6,
+          "y": 1
         },
         "dataSource": {
           "mode": "visual",
@@ -277,10 +277,10 @@
         "id": "w-dd13-kpi-overdue-amount",
         "type": "value",
         "gridPosition": {
-          "x": 9,
-          "y": 1,
           "w": 3,
-          "h": 2
+          "h": 2,
+          "x": 9,
+          "y": 1
         },
         "dataSource": {
           "mode": "visual",
@@ -380,20 +380,20 @@
               "limit": null,
               "paramBindings": [
                 {
+                  "member": "Status",
+                  "param": "status",
+                  "operator": "in"
+                },
+                {
                   "member": "IssuedAt",
                   "param": "issuedFrom",
                   "operator": "between",
                   "paramTo": "issuedTo"
-                },
-                {
-                  "member": "Status",
-                  "param": "status",
-                  "operator": "in"
                 }
               ]
             }
           },
-          "generatedSql": "SELECT\n  dash_demo.invoices.status AS \"Status\",\n  CAST(DATE_TRUNC('month', dash_demo.invoices.issue_date) AS DATE) AS \"IssuedAt\",\n  CAST(SUM(dash_demo.invoices.amount + dash_demo.invoices.tax_amount) AS DECIMAL(31,4)) AS \"Billed\"\nFROM dash_demo.invoices\nWHERE dash_demo.invoices.issue_date >= ${issuedFrom}\n  AND dash_demo.invoices.issue_date < ${issuedTo__next_day}\n  AND dash_demo.invoices.status IN (${status})\nGROUP BY\n  dash_demo.invoices.status,\n  CAST(DATE_TRUNC('month', dash_demo.invoices.issue_date) AS DATE)\nORDER BY\n  \"IssuedAt\" ASC,\n  \"Status\" ASC",
+          "generatedSql": "SELECT\n  dash_demo.invoices.status AS \"Status\",\n  CAST(DATE_TRUNC('month', dash_demo.invoices.issue_date) AS DATE) AS \"IssuedAt\",\n  CAST(SUM(dash_demo.invoices.amount + dash_demo.invoices.tax_amount) AS DECIMAL(31,4)) AS \"Billed\"\nFROM dash_demo.invoices\nWHERE dash_demo.invoices.status IN (${status})\n  AND dash_demo.invoices.issue_date >= ${issuedFrom}\n  AND dash_demo.invoices.issue_date < ${issuedTo__next_day}\nGROUP BY\n  dash_demo.invoices.status,\n  CAST(DATE_TRUNC('month', dash_demo.invoices.issue_date) AS DATE)\nORDER BY\n  \"IssuedAt\" ASC,\n  \"Status\" ASC",
           "tables": [
             "dash_demo.invoices"
           ]
@@ -591,10 +591,10 @@
         "id": "w-dd13-chart-top-10-customers-by-billed",
         "type": "chart",
         "gridPosition": {
-          "x": 0,
-          "y": 7,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 0,
+          "y": 7
         },
         "dataSource": {
           "mode": "visual",
@@ -620,32 +620,34 @@
               "limit": 10,
               "paramBindings": [
                 {
+                  "member": "Status",
+                  "param": "status",
+                  "operator": "in"
+                },
+                {
                   "member": "IssuedAt",
                   "param": "issuedFrom",
                   "operator": "between",
                   "paramTo": "issuedTo"
-                },
-                {
-                  "member": "Status",
-                  "param": "status",
-                  "operator": "in"
                 }
               ]
             }
           },
-          "generatedSql": "SELECT\n  dash_demo.customers.name AS \"Customer\",\n  CAST(SUM(dash_demo.invoices.amount + dash_demo.invoices.tax_amount) AS DECIMAL(31,4)) AS \"Billed\"\nFROM dash_demo.invoices\nLEFT JOIN dash_demo.customers ON dash_demo.invoices.customer_id = dash_demo.customers.customer_id\nWHERE dash_demo.invoices.issue_date >= ${issuedFrom}\n  AND dash_demo.invoices.issue_date < ${issuedTo__next_day}\n  AND dash_demo.invoices.status IN (${status})\nGROUP BY\n  dash_demo.customers.name\nORDER BY\n  \"Billed\" DESC\nLIMIT 10",
+          "generatedSql": "SELECT\n  dash_demo.customers.name AS \"Customer\",\n  CAST(SUM(dash_demo.invoices.amount + dash_demo.invoices.tax_amount) AS DECIMAL(31,4)) AS \"Billed\"\nFROM dash_demo.invoices\nLEFT JOIN dash_demo.customers ON dash_demo.invoices.customer_id = dash_demo.customers.customer_id\nWHERE dash_demo.invoices.status IN (${status})\n  AND dash_demo.invoices.issue_date >= ${issuedFrom}\n  AND dash_demo.invoices.issue_date < ${issuedTo__next_day}\nGROUP BY\n  dash_demo.customers.name\nORDER BY\n  \"Billed\" DESC\nLIMIT 10",
           "tables": [
             "dash_demo.invoices",
             "dash_demo.customers"
           ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "columnSettings": {
             "Billed": {
               "format": "currency",
               "currency": "EUR"
             }
           },
+          "_auto_chartType": true,
           "_auto_chartX": true,
           "_auto_chartY": true,
           "_auto_chartSort": true,
@@ -743,6 +745,8 @@
         },
         "displayConfig": {
           "_auto_type": true,
+          "widgetTitle": "Invoices",
+          "_auto_widgetTitle": true,
           "dslConfig": {
             "options": {
               "layout": "fitColumns",
@@ -765,8 +769,7 @@
             "tax_amount": {
               "columnTitle": "Tax"
             }
-          },
-          "widgetTitle": "Invoices"
+          }
         },
         "columns": [
           {
@@ -918,7 +921,7 @@
           "dims": [
             {
               "name": "invoice_no",
-              "kind": "category-low"
+              "kind": "category-high"
             },
             {
               "name": "source",

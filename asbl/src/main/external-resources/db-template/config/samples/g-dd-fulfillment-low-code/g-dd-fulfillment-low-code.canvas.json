@@ -42,10 +42,10 @@
         "id": "w-dd20-text-title",
         "type": "text",
         "gridPosition": {
-          "x": 0,
-          "y": 0,
           "w": 12,
-          "h": 1
+          "h": 1,
+          "x": 0,
+          "y": 0
         },
         "dataSource": null,
         "displayConfig": {
@@ -58,10 +58,10 @@
         "id": "w-dd20-gauge-on-time-delivery",
         "type": "gauge",
         "gridPosition": {
-          "x": 0,
-          "y": 1,
           "w": 3,
-          "h": 3
+          "h": 3,
+          "x": 0,
+          "y": 1
         },
         "dataSource": {
           "mode": "visual",
@@ -85,20 +85,20 @@
               "limit": null,
               "paramBindings": [
                 {
+                  "member": "Carrier",
+                  "param": "carrier",
+                  "operator": "in"
+                },
+                {
                   "member": "DeliveredAt",
                   "param": "dateFrom",
                   "operator": "between",
                   "paramTo": "dateTo"
-                },
-                {
-                  "member": "Carrier",
-                  "param": "carrier",
-                  "operator": "in"
                 }
               ]
             }
           },
-          "generatedSql": "SELECT\n  1.0 * ((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)) - (COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END))) / NULLIF((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)), 0) AS \"OnTimePct\"\nFROM dash_demo.orders\nWHERE dash_demo.orders.delivered_ts >= ${dateFrom}\n  AND dash_demo.orders.delivered_ts < ${dateTo__next_day}\n  AND dash_demo.orders.carrier IN (${carrier})",
+          "generatedSql": "SELECT\n  1.0 * ((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)) - (COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END))) / NULLIF((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)), 0) AS \"OnTimePct\"\nFROM dash_demo.orders\nWHERE dash_demo.orders.carrier IN (${carrier})\n  AND dash_demo.orders.delivered_ts >= ${dateFrom}\n  AND dash_demo.orders.delivered_ts < ${dateTo__next_day}",
           "tables": [
             "dash_demo.orders"
           ]
@@ -247,20 +247,20 @@
               "limit": null,
               "paramBindings": [
                 {
+                  "member": "Carrier",
+                  "param": "carrier",
+                  "operator": "in"
+                },
+                {
                   "member": "DeliveredAt",
                   "param": "dateFrom",
                   "operator": "between",
                   "paramTo": "dateTo"
-                },
-                {
-                  "member": "Carrier",
-                  "param": "carrier",
-                  "operator": "in"
                 }
               ]
             }
           },
-          "generatedSql": "SELECT\n  COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END) AS \"Late\"\nFROM dash_demo.orders\nWHERE dash_demo.orders.delivered_ts >= ${dateFrom}\n  AND dash_demo.orders.delivered_ts < ${dateTo__next_day}\n  AND dash_demo.orders.carrier IN (${carrier})",
+          "generatedSql": "SELECT\n  COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END) AS \"Late\"\nFROM dash_demo.orders\nWHERE dash_demo.orders.carrier IN (${carrier})\n  AND dash_demo.orders.delivered_ts >= ${dateFrom}\n  AND dash_demo.orders.delivered_ts < ${dateTo__next_day}",
           "tables": [
             "dash_demo.orders"
           ]
@@ -324,20 +324,20 @@
               "limit": null,
               "paramBindings": [
                 {
+                  "member": "Carrier",
+                  "param": "carrier",
+                  "operator": "in"
+                },
+                {
                   "member": "DeliveredAt",
                   "param": "dateFrom",
                   "operator": "between",
                   "paramTo": "dateTo"
-                },
-                {
-                  "member": "Carrier",
-                  "param": "carrier",
-                  "operator": "in"
                 }
               ]
             }
           },
-          "generatedSql": "SELECT\n  CAST(DATE_TRUNC('week', dash_demo.orders.delivered_ts) AS DATE) AS \"DeliveredAt\",\n  1.0 * ((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)) - (COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END))) / NULLIF((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)), 0) AS \"OnTimePct\"\nFROM dash_demo.orders\nWHERE dash_demo.orders.delivered_ts >= ${dateFrom}\n  AND dash_demo.orders.delivered_ts < ${dateTo__next_day}\n  AND dash_demo.orders.carrier IN (${carrier})\nGROUP BY\n  CAST(DATE_TRUNC('week', dash_demo.orders.delivered_ts) AS DATE)\nORDER BY\n  \"DeliveredAt\" ASC",
+          "generatedSql": "SELECT\n  CAST(DATE_TRUNC('week', dash_demo.orders.delivered_ts) AS DATE) AS \"DeliveredAt\",\n  1.0 * ((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)) - (COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END))) / NULLIF((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)), 0) AS \"OnTimePct\"\nFROM dash_demo.orders\nWHERE dash_demo.orders.carrier IN (${carrier})\n  AND dash_demo.orders.delivered_ts >= ${dateFrom}\n  AND dash_demo.orders.delivered_ts < ${dateTo__next_day}\nGROUP BY\n  CAST(DATE_TRUNC('week', dash_demo.orders.delivered_ts) AS DATE)\nORDER BY\n  \"DeliveredAt\" ASC",
           "tables": [
             "dash_demo.orders"
           ]
@@ -391,10 +391,10 @@
         "id": "w-dd20-chart-late-by-carrier",
         "type": "chart",
         "gridPosition": {
-          "x": 0,
-          "y": 4,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 0,
+          "y": 4
         },
         "dataSource": {
           "mode": "visual",
@@ -502,10 +502,10 @@
         "id": "w-dd20-chart-boxplot-delivery-days-by-carrier",
         "type": "chart",
         "gridPosition": {
-          "x": 6,
-          "y": 4,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 6,
+          "y": 4
         },
         "dataSource": {
           "mode": "visual",
