@@ -556,7 +556,8 @@
               "name": "amount"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd17-chart-warehouse-overtime-hours",
@@ -767,7 +768,8 @@
               "name": "from_higher_pay"
             }
           ]
-        }
+        },
+        "isCustom": true
       }
     ]
   }

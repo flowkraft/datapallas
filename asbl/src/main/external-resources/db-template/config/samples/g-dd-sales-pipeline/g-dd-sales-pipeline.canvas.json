@@ -249,7 +249,8 @@
               "name": "quota_attainment"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd07-kpi-next-quarter-cover",
@@ -291,7 +292,8 @@
               "name": "next_quarter_cover"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd07-chart-deals-by-stage",

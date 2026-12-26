@@ -90,7 +90,8 @@
               "name": "revenue"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd01-kpi-revenue-vs-target",
@@ -132,7 +133,8 @@
               "name": "pct_of_target"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd01-kpi-mrr",
@@ -175,7 +177,8 @@
               "name": "mrr"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd01-kpi-dso",
@@ -216,7 +219,8 @@
               "name": "dso_days"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd01-kpi-on-time",
@@ -265,7 +269,8 @@
               "name": "on_time_pct"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd01-kpi-headcount",
@@ -305,7 +310,8 @@
               "name": "headcount"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd01-kpi-gross-margin",
@@ -345,7 +351,8 @@
               "name": "gross_margin_pct"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd01-kpi-sla-met",
@@ -393,7 +400,8 @@
               "name": "sla_met_pct"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd01-chart-revenue-vs-target",
@@ -464,7 +472,8 @@
               "name": "revenue_target"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd01-divider",
@@ -574,7 +583,8 @@
               "name": "Target"
             }
           ]
-        }
+        },
+        "isCustom": true
       }
     ]
   }

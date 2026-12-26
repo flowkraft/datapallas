@@ -900,7 +900,8 @@
               "name": "deliveries"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd20-table-late-orders",
@@ -1001,7 +1002,8 @@
               "name": "days_late"
             }
           ]
-        }
+        },
+        "isCustom": true
       }
     ]
   }

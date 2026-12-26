@@ -332,7 +332,8 @@
               "name": "slow_mover_value"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd19-chart-space-used-by-warehouse",
@@ -548,7 +549,8 @@
               "name": "stuck_value"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd19-table-stock-by-sku",

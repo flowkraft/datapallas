@@ -92,7 +92,8 @@
               "name": "pct_of_target"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd08-progress-na",
@@ -135,7 +136,8 @@
               "name": "pct_of_target"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd08-progress-apac",
@@ -178,7 +180,8 @@
               "name": "pct_of_target"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd08-progress-latam",
@@ -221,7 +224,8 @@
               "name": "pct_of_target"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd08-chart-monthly-revenue-vs-target",
@@ -293,7 +297,8 @@
               "name": "revenue_target"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd08-gauge-ytd-attainment",
@@ -343,7 +348,8 @@
               "name": "pct_of_target"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd08-pivot-variance-by-region-month",
@@ -416,7 +422,8 @@
               "name": "variance_pct"
             }
           ]
-        }
+        },
+        "isCustom": true
       }
     ]
   }

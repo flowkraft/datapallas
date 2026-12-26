@@ -98,7 +98,8 @@
               "name": "estimated_sessions"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd12-gauge-conversion-rate",
@@ -336,7 +337,8 @@
               "name": "pct_of_sessions"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd12-chart-sessions-per-week-by-device",

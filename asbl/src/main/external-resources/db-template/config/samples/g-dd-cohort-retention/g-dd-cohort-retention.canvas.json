@@ -119,7 +119,8 @@
               "name": "retention_pct"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd10-chart-retention-curve",
@@ -191,7 +192,8 @@
               "name": "retention_pct"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd10-value-average-6-month-retention",
@@ -232,7 +234,8 @@
               "name": "retention_pct"
             }
           ]
-        }
+        },
+        "isCustom": true
       }
     ]
   }

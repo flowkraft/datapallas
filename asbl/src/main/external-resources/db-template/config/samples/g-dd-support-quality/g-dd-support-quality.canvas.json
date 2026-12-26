@@ -198,7 +198,8 @@
               "name": "pct_of_target"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd22-kpi-reopened",
@@ -348,7 +349,8 @@
               "name": "resolution_hours"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd22-chart-csat-by-channel",
@@ -551,7 +553,8 @@
               "name": "sla_met_pct"
             }
           ]
-        }
+        },
+        "isCustom": true
       }
     ]
   }

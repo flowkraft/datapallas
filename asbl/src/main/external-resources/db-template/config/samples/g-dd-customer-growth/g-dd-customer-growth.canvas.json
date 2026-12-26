@@ -314,7 +314,8 @@
               "name": "repeat_buyer_pct"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd09-chart-new-customers-per-month-by-channel",
@@ -696,7 +697,8 @@
               "name": "customers"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd09-table-newest-customers",
@@ -789,7 +791,8 @@
               "name": "first_order_value"
             }
           ]
-        }
+        },
+        "isCustom": true
       }
     ]
   }

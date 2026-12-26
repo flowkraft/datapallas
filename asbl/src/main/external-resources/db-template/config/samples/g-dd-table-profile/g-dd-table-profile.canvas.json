@@ -77,7 +77,8 @@
               "name": "row_count"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd23-kpi-columns",
@@ -114,7 +115,8 @@
               "name": "column_count"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd23-kpi-rows-added-last-30-days",
@@ -151,7 +153,8 @@
               "name": "rows_added"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd23-kpi-columns-with-nulls",
@@ -188,7 +191,8 @@
               "name": "columns_with_nulls"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd23-table-column-profile",
@@ -315,7 +319,8 @@
               "name": "distinct_values_approx"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd23-chart-distribution",
@@ -372,7 +377,8 @@
               "name": "rows_in_bucket"
             }
           ]
-        }
+        },
+        "isCustom": true
       }
     ]
   }

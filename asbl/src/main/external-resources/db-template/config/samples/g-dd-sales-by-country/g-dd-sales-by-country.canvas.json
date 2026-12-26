@@ -422,7 +422,8 @@
               "name": "orders"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd03-table-country-growth",
@@ -495,7 +496,8 @@
               "name": "growth_pct"
             }
           ]
-        }
+        },
+        "isCustom": true
       }
     ]
   }

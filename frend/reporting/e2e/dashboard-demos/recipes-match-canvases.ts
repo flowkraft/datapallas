@@ -37,12 +37,23 @@ function runsOf(recipe: Recipe): Step[][] {
   return runs;
 }
 
+/** The steps of the widget a duplicate was made from. */
+const originalOf = (start: Of<'duplicate'>, recipe: Recipe): Step[] | undefined =>
+  runsOf(recipe).find((r) => r.some((s) => s.kind === 'displayConfig' && s.config.title === start.of));
+
+/** Whether a widget was started from "Custom widget", itself or the one it was made from. */
+function isCustom([start]: Step[], recipe: Recipe): boolean {
+  if (start.kind !== 'duplicate') return start.kind === 'startQuery';
+  const original = originalOf(start, recipe);
+  return !!original && isCustom(original, recipe);
+}
+
 /** The question of a widget: the one of the tile it was made from, with what the recipe changes of it. */
 function questionOf(run: Step[], recipe: Recipe): VisualQuestion | undefined {
   const query = run.find((s): s is Of<'visualQuery'> => s.kind === 'visualQuery')?.query;
   const start = run[0];
   if (start.kind !== 'duplicate') return query;
-  const first = runsOf(recipe).find((r) => r.some((s) => s.kind === 'displayConfig' && s.config.title === start.of));
+  const first = originalOf(start, recipe);
   const was = first && questionOf(first, recipe);
   return { ...was, ...query, filters: [...(was?.filters ?? []), ...(query?.filters ?? [])], groupBy: [...(was?.groupBy ?? []), ...(query?.groupBy ?? [])] };
 }
@@ -68,6 +79,7 @@ function saidOf(run: Step[], recipe: Recipe, w: Json): Array<[what: string, reci
   const said: Array<[string, unknown, unknown]> = [
     ['id', 'key' in start ? start.key : '', w.id],
     ['place', step('place')?.grid, w.gridPosition],
+    ['mark of a custom widget', isCustom(run, recipe), !!w.isCustom],
   ];
   if (type) said.push(['type', type, w.type]);
   if (start.kind === 'addElement') said.push(['element', start.element, w.type]);

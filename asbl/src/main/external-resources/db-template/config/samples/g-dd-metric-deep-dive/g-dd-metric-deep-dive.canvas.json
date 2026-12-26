@@ -115,7 +115,8 @@
               "name": "value"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd24-kpi-metric-ytd",
@@ -166,7 +167,8 @@
               "name": "metric_ytd"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd24-kpi-vs-last-year",
@@ -215,7 +217,8 @@
               "name": "vs_last_year"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd24-chart-metric-over-time",
@@ -283,7 +286,8 @@
               "name": "value"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd24-chart-what-it-is-made-of",
@@ -351,7 +355,8 @@
               "name": "value"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd24-chart-by-month-of-year",
@@ -419,7 +424,8 @@
               "name": "value"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd24-chart-by-country-top-10",
@@ -488,7 +494,8 @@
               "name": "value"
             }
           ]
-        }
+        },
+        "isCustom": true
       }
     ]
   }

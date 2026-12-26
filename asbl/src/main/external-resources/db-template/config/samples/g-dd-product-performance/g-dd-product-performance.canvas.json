@@ -131,7 +131,8 @@
               "name": "units"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd05-chart-discount-vs-return-rate",
@@ -210,7 +211,8 @@
               "name": "revenue"
             }
           ]
-        }
+        },
+        "isCustom": true
       },
       {
         "id": "w-dd05-chart-top-n-by-margin",
