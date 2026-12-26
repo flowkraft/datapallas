@@ -1396,11 +1396,8 @@ ORDER BY order_month`,
       const onTheMap = await dashboard.rowsOf('suppliers on the map');
       expect(onTheMap.reduce((sum, row) => sum + Number(row.count), 0), 'every supplier is on the map').toBe(6);
 
-      const directory = await dashboard.rowsOf('directory');
-      expect(directory).toHaveLength(6);
-      for (const row of directory) {
-        for (const column of ['CompanyName', 'ContactName', 'Country', 'Phone']) expect(row[column], column).toBeTruthy();
-      }
+      // Three of the six have no phone: they are in the directory all the same.
+      await expectAsInTheData(dashboard, { directory: 'SELECT Country, Phone, ContactName, CompanyName FROM Suppliers' });
     });
   });
 
