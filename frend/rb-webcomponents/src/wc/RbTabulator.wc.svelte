@@ -644,6 +644,8 @@
       try {
         const answer: any = await client().config(reportId);
         config = configIn(answer);
+        // What opens the rows behind a row (`drill-through.ts`) reads here whether a click filters instead.
+        if (config?.clicksFilter === true) clicksFilter = true;
         if (answer.tabulatorDsl) configDsl = answer.tabulatorDsl;
         dispatch('configLoaded', { configDsl, config: answer });
         await tick();

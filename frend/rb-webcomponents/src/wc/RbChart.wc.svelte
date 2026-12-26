@@ -278,6 +278,8 @@
     // Fetch config (deduplicated across all rb-chart instances with same report-id)
     const config = await client().config(reportId);
     const chartConfig = (componentId && config.namedChartOptions?.[componentId]) || config.chartOptions;
+    // What opens the rows behind a bar (`drill-through.ts`) reads here whether a click filters instead.
+    if (chartConfig?.clicksFilter === true) clicksFilter = true;
     if (config.chartDsl) configDsl = config.chartDsl;
     dispatch('configLoaded', { configDsl, config });
 
