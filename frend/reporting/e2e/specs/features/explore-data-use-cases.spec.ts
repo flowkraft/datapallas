@@ -31,7 +31,8 @@ import type { VisualFilter } from '../../helpers/dashboard-demos/recipe';
 import { runSteps } from '../../helpers/dashboard-demos/recipe-runner';
 import { assertDashboardRendersCorrectly } from '../../helpers/dashboard-test-helper';
 import {
-  bindVisualFilterToParam, demoShiftDays, getLastWidgetId, glanceAtFinetune, offeredIn, pickColumn, shiftedDay, switchToWidget, toConnectionCode, waitForAnswer, writeOwnHtml,
+  bindVisualFilterToParam, demoShiftDays, getLastWidgetId, glanceAtFinetune, offeredIn, pickColumn, pickVisualTable, shiftedDay, switchToWidget, toConnectionCode, waitForAnswer,
+  writeOwnHtml,
 } from '../../helpers/explore-data-test-helper';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -3019,10 +3020,11 @@ ORDER BY country, category, year`,
     await page.goto(DATA_CANVAS_URL);
     await setShowSamples(page, true);
     await withFreshCanvas(page, 'D42 — from the order to the door', async () => {
-      await runSteps(page, [
-        { kind: 'pickTable', key: 'the way of each order', table: 'dash_demo.orders' },
-        { kind: 'visualQuery', query: { filters: [{ column: 'order_id', operator: 'less_or_equal', value: '100012' }] } },
-      ], 'D42');
+      // "Your own HTML" was offered under every widget; for now a custom one alone has it:
+      // await runSteps(page, [{ kind: 'pickTable', key: 'the way of each order', table: 'dash_demo.orders' }], 'D42');
+      await runSteps(page, [{ kind: 'startQuery', key: 'the way of each order' }], 'D42');
+      await pickVisualTable(page, 'dash_demo.orders');
+      await runSteps(page, [{ kind: 'visualQuery', query: { filters: [{ column: 'order_id', operator: 'less_or_equal', value: '100012' }] } }], 'D42');
       await pickColumn(page, 'btnAddLinkedColumn', 'customer.name');
       await waitForAnswer(page);
       await switchToWidget(page, 'html');

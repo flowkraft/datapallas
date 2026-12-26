@@ -429,11 +429,11 @@ export function SchemaBrowser({
           <div className={`sticky bottom-0 z-10 -mx-3 bg-(--left-panel) px-3 pb-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-3 before:bg-linear-to-t before:from-(--left-panel) before:to-transparent ${loadingSchema ? "mt-auto" : ""}`}>
             <div className="mb-1.5 border-t border-base-300" />
             <button id="btnAddFromQuery" type="button" onClick={addWidgetFromQuery} title="A new widget of your own: its data from SQL or a script, shown as any widget or with HTML you write"
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-base-content transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-primary/60">
+              className="flex w-full items-center gap-2 whitespace-nowrap rounded-md py-1.5 pl-2 pr-1 text-left text-xs text-base-content transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-primary/60">
               {/* Heroicon: code-bracket */}
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-sky-500"><path strokeLinecap="round" strokeLinejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5" /></svg>
               <span>Custom widget</span>
-              <span className="ml-auto text-[11px] text-base-content/60">SQL, script, HTML</span>
+              <span className="ml-auto text-[10px] text-base-content/60">SQL, script, HTML</span>
             </button>
           </div>
         )}

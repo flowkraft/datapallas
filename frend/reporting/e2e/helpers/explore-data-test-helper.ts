@@ -423,10 +423,10 @@ export async function switchToWidget(page: Page, widgetType: WidgetType): Promis
   await page.waitForTimeout(1_000);
 }
 
-/** What "Visualize as" offers for the data of the selected widget: the type marked as the best, and all that fit. */
+/** What "Visualize as" offers for the data of the selected widget: the type marked as the best, and all that fit. HTML of one's own fits any data and is not one of them. */
 export async function visualizeAs(page: Page): Promise<{ best: string[]; fits: string[] }> {
   return page.locator('#visualizeAsSection').evaluate((section) => {
-    const buttons = Array.from(section.querySelectorAll('[id^="btnVisualizeAs-"]'));
+    const buttons = Array.from(section.querySelectorAll('[id^="btnVisualizeAs-"]:not(#btnVisualizeAs-html)'));
     const types = (some: Element[]) => some.map((button) => button.id.replace('btnVisualizeAs-', ''));
     return {
       best: types(buttons.filter((button) => (button.textContent ?? '').includes('fits this data best'))),
@@ -598,6 +598,12 @@ export async function pickVisualTable(page: Page, tableName: string): Promise<vo
   await page.locator('#btnPickTableOrCube').click();
   await page.locator(`[id="itemPickTable-${tableName}"]`).click();
   await waitForAnswer(page);
+}
+
+/** A custom widget that asks its rows by clicks: the only kind that offers "Your own HTML". */
+export async function addCustomWidget(page: Page, tableName: string): Promise<void> {
+  await addWidgetFromQuery(page);
+  await pickVisualTable(page, tableName);
 }
 
 /** Picks a cube for the selected widget, from the same list. */

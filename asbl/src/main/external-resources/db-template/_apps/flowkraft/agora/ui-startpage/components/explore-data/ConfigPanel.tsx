@@ -132,6 +132,9 @@ export function ConfigPanel() {
   const isDataWidget = drawsData(selectedWidget.type);
   const TypeConfig = TYPE_CONFIG[selectedWidget.type];
   const isSlicer = selectedWidget.type === "slicer";
+  // "Your own HTML" under every widget, switched off for now:
+  // const offersOwnHtml = true;
+  const offersOwnHtml = !!selectedWidget.isCustom || selectedWidget.type === "html";
 
   const handleDisplayChange = (config: WidgetDisplayConfig) => {
     updateWidgetDisplayConfig(selectedWidget.id, config);
@@ -147,7 +150,7 @@ export function ConfigPanel() {
       <CollapseButton />
       <div className="p-4 space-y-3 overflow-y-auto flex-1">
         {isDataWidget && (
-          <VisualizeAs type={selectedWidget.type} facts={facts} onPick={pickType} />
+          <VisualizeAs type={selectedWidget.type} facts={facts} offersOwnHtml={offersOwnHtml} onPick={pickType} />
         )}
 
         {/* Widget type label (for non-data widgets) */}

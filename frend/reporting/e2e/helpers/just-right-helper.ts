@@ -19,6 +19,7 @@ import {
   addAggregation,
   addComputedColumn,
   addCubeToCanvas,
+  addCustomWidget,
   addFormula,
   addGroupBy,
   addSlicer,
@@ -94,7 +95,9 @@ async function ask(page: Page, { question, widget, settings }: WidgetState): Pro
   } else if (widget === 'slicer') {
     await addSlicer(page, question.table, (settings.dslConfig as { field: string }).field);
   } else {
-    await addTableToCanvas(page, question.table);
+    // "Your own HTML" was offered under every widget; for now a custom one alone has it:
+    // await addTableToCanvas(page, question.table);
+    await (widget === 'html' ? addCustomWidget : addTableToCanvas)(page, question.table);
     for (const [i, { aggregation, field }] of (question.summarize ?? []).entries()) await addAggregation(page, i, aggregation, field);
     for (const column of question.groupBy ?? []) await addGroupBy(page, asListed(column, question.linked));
     for (const [column, part] of Object.entries(question.groupByBuckets ?? {})) await setTimeBucket(page, column, part as Parameters<typeof setTimeBucket>[2]);

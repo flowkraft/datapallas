@@ -253,6 +253,8 @@ export interface Widget {
   asks?: VisualQuery;
   /** What the code view of the widget holds that its settings do not say (`code-view.ts`). */
   code?: WidgetCode;
+  /** Started from "Custom widget": the one that offers "Your own HTML". */
+  isCustom?: true;
 }
 
 export interface WidgetCode {
@@ -772,7 +774,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
   addWidgetFromQuery: () => {
     const id = get().addWidget("tabulator");
     asDerivedWrite(() => set({
-      widgets: withWidget(get(), id, (w) => ({ ...w, dataSource: { mode: "sql" }, displayConfig: TYPE_FROM_DATA })),
+      widgets: withWidget(get(), id, (w) => ({ ...w, isCustom: true, dataSource: { mode: "sql" }, displayConfig: TYPE_FROM_DATA })),
       openSides: { ...get().openSides, [id]: "sql" },
     }));
     return id;

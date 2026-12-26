@@ -49,6 +49,7 @@ import {
   addAggregation,
   addComputedColumn,
   addCubeToCanvas,
+  addCustomWidget,
   addFilterBarParam,
   addFormula,
   addGroupBy,
@@ -9856,9 +9857,12 @@ async function hBarsAre(page: Page, id: string, orders: Array<Record<string, str
     .toEqual(Object.fromEntries(Object.entries(counts).map(([channel, n]) => [channel, [n, Math.round((300 * n) / most)]])));
 }
 
-/** A widget that counts the orders per group, drawn with HTML of one's own. */
+/** A custom widget that counts the orders per group, drawn with HTML of one's own. */
 async function hWidget(page: Page, by: string, html?: string): Promise<string> {
-  const id = await eNewVisualWidget(page, 'orders');
+  // "Your own HTML" was offered under every widget; for now a custom one alone has it:
+  // const id = await eNewVisualWidget(page, 'orders');
+  await addCustomWidget(page, 'dash_demo.orders');
+  const id = await getLastWidgetId(page);
   await addAggregation(page, 0, 'COUNT', '*');
   await addGroupBy(page, by);
   await waitForAnswer(page);
@@ -9870,6 +9874,11 @@ async function hWidget(page: Page, by: string, html?: string): Promise<string> {
 test('(canvas mechanics) M132 A person writes a widget in HTML of their own, from a list of their rows on', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M132 Own HTML, a list', async (canvasId) => {
+    // − a table picked on the left is shown as a table, a chart and so on: HTML is not offered. + A custom widget has it.
+    await eNewVisualWidget(page, 'orders');
+    await expect(page.locator('#btnVisualizeAs-chart')).toBeVisible();
+    await expect(page.locator('#btnVisualizeAs-html')).toHaveCount(0);
+    // await expect(page.locator('#btnVisualizeAs-html')).toBeVisible();
     const id = await hWidget(page, 'customer.segment');
     // + nobody starts on an empty page: the first text lists the rows, and is there to be changed.
     const list = hListOf(pOrders).filter((line) => !line.startsWith('Channel'));
@@ -9888,7 +9897,7 @@ test('(canvas mechanics) M132 A person writes a widget in HTML of their own, fro
     await page.locator('#btnCloseDslExample').click();
     await expect(page.locator('#dslExampleContainer')).toHaveCount(0);
 
-    await kLater(page, canvasId, (where, { id: its }) => hSays(page, its, hListOf(pOrders), where));
+    await kLater(page, canvasId, (where, _table, { id: its }) => hSays(page, its, hListOf(pOrders), where));
   });
 });
 
