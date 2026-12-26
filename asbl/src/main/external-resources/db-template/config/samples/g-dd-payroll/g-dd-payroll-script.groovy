@@ -9,7 +9,7 @@
 component('value_cost_sum_cost') {
     ctx.reportData = query('''
 SELECT CAST(SUM((("payroll_lines"."gross_pay" + "payroll_lines"."employer_taxes") + "payroll_lines"."benefits")) AS DECIMAL(31,4)) AS "cost_sum"
-FROM "dash_demo"."payroll_lines"
+FROM "dash_demo"."payroll_lines" "payroll_lines"
 LEFT JOIN "dash_demo"."employees" "employee" ON "payroll_lines"."employee_id" = "employee"."employee_id"
 LEFT JOIN "dash_demo"."departments" "department" ON "employee"."department_id" = "department"."department_id"
 WHERE "department"."name" IN (:department)
@@ -21,7 +21,7 @@ WHERE "department"."name" IN (:department)
 component('value_gross_pay_avg_pay') {
     ctx.reportData = query('''
 SELECT CAST(AVG(CAST("payroll_lines"."gross_pay" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "gross_pay_avg"
-FROM "dash_demo"."payroll_lines"
+FROM "dash_demo"."payroll_lines" "payroll_lines"
 LEFT JOIN "dash_demo"."employees" "employee" ON "payroll_lines"."employee_id" = "employee"."employee_id"
 LEFT JOIN "dash_demo"."departments" "department" ON "employee"."department_id" = "department"."department_id"
 WHERE "department"."name" IN (:department)
@@ -33,7 +33,7 @@ WHERE "department"."name" IN (:department)
 component('value_overtime_hours_sum_hours') {
     ctx.reportData = query('''
 SELECT CAST(SUM("payroll_lines"."overtime_hours") AS DECIMAL(31,4)) AS "overtime_hours_sum"
-FROM "dash_demo"."payroll_lines"
+FROM "dash_demo"."payroll_lines" "payroll_lines"
 LEFT JOIN "dash_demo"."employees" "employee" ON "payroll_lines"."employee_id" = "employee"."employee_id"
 LEFT JOIN "dash_demo"."departments" "department" ON "employee"."department_id" = "department"."department_id"
 WHERE "department"."name" IN (:department)
@@ -45,7 +45,7 @@ WHERE "department"."name" IN (:department)
 component('chart_dd17-chart-cost-per-month-by-department') {
     ctx.reportData = query('''
 SELECT strftime("payroll_lines"."period_month", '%Y-%m') AS "period_month", "department"."name" AS "department_name", CAST(SUM((("payroll_lines"."gross_pay" + "payroll_lines"."employer_taxes") + "payroll_lines"."benefits")) AS DECIMAL(31,4)) AS "cost_sum"
-FROM "dash_demo"."payroll_lines"
+FROM "dash_demo"."payroll_lines" "payroll_lines"
 LEFT JOIN "dash_demo"."employees" "employee" ON "payroll_lines"."employee_id" = "employee"."employee_id"
 LEFT JOIN "dash_demo"."departments" "department" ON "employee"."department_id" = "department"."department_id"
 WHERE "department"."name" IN (:department)
@@ -92,7 +92,7 @@ ORDER BY ord
 component('chart_dd17-chart-warehouse-overtime-hours') {
     ctx.reportData = query('''
 SELECT strftime("payroll_lines"."period_month", '%Y-%m') AS "period_month", CAST(SUM("payroll_lines"."overtime_hours") AS DECIMAL(31,4)) AS "overtime_hours_sum"
-FROM "dash_demo"."payroll_lines"
+FROM "dash_demo"."payroll_lines" "payroll_lines"
 LEFT JOIN "dash_demo"."employees" "employee" ON "payroll_lines"."employee_id" = "employee"."employee_id"
 LEFT JOIN "dash_demo"."departments" "department" ON "employee"."department_id" = "department"."department_id"
 WHERE "department"."name" = 'Warehouse'

@@ -83,7 +83,7 @@ LIMIT 10000
 component('chart_dd11-chart-spend-by-category') {
     ctx.reportData = query('''
 SELECT "product"."category" AS "product_category", CAST(SUM("order_lines"."line_amount") AS DECIMAL(31,4)) AS "line_amount_sum"
-FROM "dash_demo"."order_lines"
+FROM "dash_demo"."order_lines" "order_lines"
 LEFT JOIN "dash_demo"."orders" "order" ON "order_lines"."order_id" = "order"."order_id"
 LEFT JOIN "dash_demo"."products" "product" ON "order_lines"."product_id" = "product"."product_id"
 WHERE "order"."customer_id" = :customerId
@@ -98,7 +98,7 @@ LIMIT 10000
 component('chart_dd11-chart-spend-by-category__rows') {
     ctx.reportData = query('''
 SELECT "order_lines"."order_id" AS "order_id", "order_lines"."line_no" AS "line_no", "order_lines"."product_id" AS "product_id", "order_lines"."qty" AS "qty", "order_lines"."unit_price" AS "unit_price", "order_lines"."discount_pct" AS "discount_pct", "order_lines"."line_amount" AS "line_amount", "order_lines"."line_cost" AS "line_cost"
-FROM "dash_demo"."order_lines"
+FROM "dash_demo"."order_lines" "order_lines"
 LEFT JOIN "dash_demo"."orders" "order" ON "order_lines"."order_id" = "order"."order_id"
 LEFT JOIN "dash_demo"."products" "product" ON "order_lines"."product_id" = "product"."product_id"
 WHERE "order"."customer_id" = :customerId

@@ -741,8 +741,11 @@ function writeSql(query: VisualQuery, options: BuildSqlOptions, joins: Joins): s
   const select = selectParts.length > 0 ? selectParts.join(", ") : "*";
   // DISTINCT stands right after SELECT, which is also where SQL Server's TOP
   // goes - `limitClause` writes it after the DISTINCT, never before it.
+  // Joined to others, a table with its schema is called by its name once more, as they are: in `FROM "sales"."orders"` Db2 does not find
+  // "orders"."status" (SQLCODE -206).
+  const from = joins !== NO_JOINS && tableRef.schema ? `${rows.from} ${quote(tableRef.name)}` : rows.from;
   let sql = `SELECT ${distinctOnly ? "DISTINCT " : ""}${select}`
-    + `\nFROM ${rows.from}${joins.lines(dialect)}`;
+    + `\nFROM ${from}${joins.lines(dialect)}`;
 
   // WHERE, the query's own filters.
   let hasWhere = false;

@@ -85,7 +85,7 @@ describe("SIDES — what a person writes is the question once it works", () => {
     const next = { ...side.query, limit: 5 }, clicked = changedByClicks(ds, next, writes(next));
     expect(clicked.kept?.text).toBe(sql);
     // Finetune shows a join a person can read, and what it says is these clicks again.
-    expect(editorText(clicked, "sql")).toContain('FROM "shop"."orders"\nLEFT JOIN "shop"."customers" "customer" ON "orders"."customer_id" = "customer"."customer_id"\nWHERE "customer"."customer_id" IS NOT NULL\n');
+    expect(editorText(clicked, "sql")).toContain('FROM "shop"."orders" "orders"\nLEFT JOIN "shop"."customers" "customer" ON "orders"."customer_id" = "customer"."customer_id"\nWHERE "customer"."customer_id" IS NOT NULL\n');
     const typedAgain = clicked.generatedSql!.replace("LIMIT 5", "LIMIT 7"), again = withText(typed(clicked, "sql", typedAgain), "sql", typedAgain, ctx);
     expect([again.mode, again.visualQuery]).toEqual(["visual", { ...next, limit: 7 }]);
     expect(askedInClicks(ds, ["segment", "total"], ctx)?.linked?.map((one) => one.name)).toEqual(["segment", "customer_customer_id"]);

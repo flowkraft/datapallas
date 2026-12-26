@@ -9,7 +9,7 @@
 component('value_stock_value_sum_value') {
     ctx.reportData = query('''
 SELECT CAST(SUM(("stock_levels"."qty_on_hand" * "product"."unit_cost")) AS DECIMAL(31,4)) AS "stock_value_sum"
-FROM "dash_demo"."stock_levels"
+FROM "dash_demo"."stock_levels" "stock_levels"
 LEFT JOIN "dash_demo"."warehouses" "warehouse" ON "stock_levels"."warehouse_id" = "warehouse"."warehouse_id"
 LEFT JOIN "dash_demo"."products" "product" ON "stock_levels"."product_id" = "product"."product_id"
 WHERE "warehouse"."name" = :warehouse
@@ -21,7 +21,7 @@ WHERE "warehouse"."name" = :warehouse
 component('value_count_reorder') {
     ctx.reportData = query('''
 SELECT COUNT(*) AS "count"
-FROM "dash_demo"."stock_levels"
+FROM "dash_demo"."stock_levels" "stock_levels"
 LEFT JOIN "dash_demo"."warehouses" "warehouse" ON "stock_levels"."warehouse_id" = "warehouse"."warehouse_id"
 LEFT JOIN "dash_demo"."products" "product" ON "stock_levels"."product_id" = "product"."product_id"
 WHERE "warehouse"."name" = :warehouse
@@ -48,7 +48,7 @@ WHERE true
 component('chart_dd19-chart-space-used-by-warehouse') {
     ctx.reportData = query('''
 SELECT "warehouse"."name" AS "warehouse_name", CAST(SUM((CAST((100 * "stock_levels"."qty_on_hand") AS DECIMAL(31,4)) / NULLIF("warehouse"."capacity_units", 0))) AS DECIMAL(31,4)) AS "capacity_pct_sum"
-FROM "dash_demo"."stock_levels"
+FROM "dash_demo"."stock_levels" "stock_levels"
 LEFT JOIN "dash_demo"."warehouses" "warehouse" ON "stock_levels"."warehouse_id" = "warehouse"."warehouse_id"
 WHERE "warehouse"."name" = :warehouse
 GROUP BY "warehouse"."name"
@@ -61,7 +61,7 @@ LIMIT 10000
 component('chart_dd19-chart-space-used-by-warehouse__rows') {
     ctx.reportData = query('''
 SELECT "stock_levels"."product_id" AS "product_id", "stock_levels"."warehouse_id" AS "warehouse_id", "stock_levels"."qty_on_hand" AS "qty_on_hand", "stock_levels"."reorder_level" AS "reorder_level", "stock_levels"."reorder_qty" AS "reorder_qty", "stock_levels"."last_received_date" AS "last_received_date", "stock_levels"."last_sold_date" AS "last_sold_date", (CAST((100 * "stock_levels"."qty_on_hand") AS DECIMAL(31,4)) / NULLIF("warehouse"."capacity_units", 0)) AS "capacity_pct"
-FROM "dash_demo"."stock_levels"
+FROM "dash_demo"."stock_levels" "stock_levels"
 LEFT JOIN "dash_demo"."warehouses" "warehouse" ON "stock_levels"."warehouse_id" = "warehouse"."warehouse_id"
 WHERE "warehouse"."name" = :warehouse
   AND "warehouse"."name" = :__drill_warehouse_name
@@ -91,7 +91,7 @@ LIMIT 10
 component('tabulator_stock_levels_sku') {
     ctx.reportData = query('''
 SELECT "product"."sku" AS "product_sku", "product"."name" AS "product_name", "product"."category" AS "product_category", "warehouse"."name" AS "warehouse_name", "stock_levels"."qty_on_hand" AS "qty_on_hand", "stock_levels"."reorder_level" AS "reorder_level", (CASE WHEN (("stock_levels"."reorder_level" - "stock_levels"."qty_on_hand") > "stock_levels"."reorder_qty") THEN ("stock_levels"."reorder_level" - "stock_levels"."qty_on_hand") ELSE "stock_levels"."reorder_qty" END) AS "suggested_order"
-FROM "dash_demo"."stock_levels"
+FROM "dash_demo"."stock_levels" "stock_levels"
 LEFT JOIN "dash_demo"."warehouses" "warehouse" ON "stock_levels"."warehouse_id" = "warehouse"."warehouse_id"
 LEFT JOIN "dash_demo"."products" "product" ON "stock_levels"."product_id" = "product"."product_id"
 WHERE "warehouse"."name" = :warehouse

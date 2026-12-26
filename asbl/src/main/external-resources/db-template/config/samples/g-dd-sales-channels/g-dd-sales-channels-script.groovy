@@ -71,7 +71,7 @@ LIMIT 10000
 component('sankey_order_channel_category') {
     ctx.reportData = query('''
 SELECT "order"."channel" AS "order_channel", "product"."category" AS "product_category", CAST(SUM("order_lines"."line_amount") AS DECIMAL(31,4)) AS "line_amount_sum"
-FROM "dash_demo"."order_lines"
+FROM "dash_demo"."order_lines" "order_lines"
 LEFT JOIN "dash_demo"."orders" "order" ON "order_lines"."order_id" = "order"."order_id"
 LEFT JOIN "dash_demo"."products" "product" ON "order_lines"."product_id" = "product"."product_id"
 WHERE "order"."status" <> 'cancelled'

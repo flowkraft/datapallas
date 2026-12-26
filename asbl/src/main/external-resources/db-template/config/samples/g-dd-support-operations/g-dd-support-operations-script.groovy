@@ -46,7 +46,7 @@ WHERE dash_demo.support_tickets.priority IN (:priority)
 component('gauge_pct_of_rows_not_sla_breached_met') {
     ctx.reportData = query('''
 SELECT CAST(AVG(CAST(CASE WHEN "support_tickets"."sla_breached" = FALSE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "pct_of_rows_not_sla_breached"
-FROM "dash_demo"."support_tickets"
+FROM "dash_demo"."support_tickets" "support_tickets"
 LEFT JOIN "dash_demo"."support_agents" "agent" ON "support_tickets"."agent_id" = "agent"."agent_id"
 WHERE "support_tickets"."priority" IN (:priority)
   AND "agent"."team" = :team
@@ -57,7 +57,7 @@ WHERE "support_tickets"."priority" IN (:priority)
 component('pivot_dd21-pivot-tickets-weekday-hour') {
     ctx.reportData = query('''
 SELECT CAST(dayofweek("support_tickets"."opened_ts") AS INTEGER) AS "opened_ts", CAST(hour("support_tickets"."opened_ts") AS INTEGER) AS "opened_hour", COUNT(*) AS "count"
-FROM "dash_demo"."support_tickets"
+FROM "dash_demo"."support_tickets" "support_tickets"
 LEFT JOIN "dash_demo"."support_agents" "agent" ON "support_tickets"."agent_id" = "agent"."agent_id"
 WHERE "support_tickets"."priority" IN (:priority)
   AND "agent"."team" = :team

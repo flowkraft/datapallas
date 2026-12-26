@@ -40,7 +40,7 @@ WHERE true
 component('value_pct_of_rows_reopened_reopened') {
     ctx.reportData = query('''
 SELECT CAST(AVG(CAST(CASE WHEN "support_tickets"."reopened" = TRUE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "pct_of_rows_reopened"
-FROM "dash_demo"."support_tickets"
+FROM "dash_demo"."support_tickets" "support_tickets"
 LEFT JOIN "dash_demo"."support_agents" "agent" ON "support_tickets"."agent_id" = "agent"."agent_id"
 WHERE "agent"."team" = :team
   AND "support_tickets"."opened_ts" >= :dateFrom AND "support_tickets"."opened_ts" < :dateTo__next_day

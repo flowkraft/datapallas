@@ -260,7 +260,7 @@
             "groupBy": [],
             "sort": []
           },
-          "generatedSql": "SELECT CAST(AVG(CAST(CASE WHEN \"support_tickets\".\"reopened\" = TRUE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"pct_of_rows_reopened\"\nFROM \"dash_demo\".\"support_tickets\"\nLEFT JOIN \"dash_demo\".\"support_agents\" \"agent\" ON \"support_tickets\".\"agent_id\" = \"agent\".\"agent_id\"\nWHERE \"agent\".\"team\" = ${team}\n  AND \"support_tickets\".\"opened_ts\" >= ${dateFrom} AND \"support_tickets\".\"opened_ts\" < ${dateTo__next_day}",
+          "generatedSql": "SELECT CAST(AVG(CAST(CASE WHEN \"support_tickets\".\"reopened\" = TRUE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"pct_of_rows_reopened\"\nFROM \"dash_demo\".\"support_tickets\" \"support_tickets\"\nLEFT JOIN \"dash_demo\".\"support_agents\" \"agent\" ON \"support_tickets\".\"agent_id\" = \"agent\".\"agent_id\"\nWHERE \"agent\".\"team\" = ${team}\n  AND \"support_tickets\".\"opened_ts\" >= ${dateFrom} AND \"support_tickets\".\"opened_ts\" < ${dateTo__next_day}",
           "tables": [
             "dash_demo.support_tickets"
           ]

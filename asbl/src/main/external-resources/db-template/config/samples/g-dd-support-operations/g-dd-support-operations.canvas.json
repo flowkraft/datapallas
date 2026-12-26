@@ -333,7 +333,7 @@
               }
             ]
           },
-          "generatedSql": "SELECT CAST(AVG(CAST(CASE WHEN \"support_tickets\".\"sla_breached\" = FALSE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"pct_of_rows_not_sla_breached\"\nFROM \"dash_demo\".\"support_tickets\"\nLEFT JOIN \"dash_demo\".\"support_agents\" \"agent\" ON \"support_tickets\".\"agent_id\" = \"agent\".\"agent_id\"\nWHERE \"support_tickets\".\"priority\" IN (${priority})\n  AND \"agent\".\"team\" = ${team}",
+          "generatedSql": "SELECT CAST(AVG(CAST(CASE WHEN \"support_tickets\".\"sla_breached\" = FALSE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"pct_of_rows_not_sla_breached\"\nFROM \"dash_demo\".\"support_tickets\" \"support_tickets\"\nLEFT JOIN \"dash_demo\".\"support_agents\" \"agent\" ON \"support_tickets\".\"agent_id\" = \"agent\".\"agent_id\"\nWHERE \"support_tickets\".\"priority\" IN (${priority})\n  AND \"agent\".\"team\" = ${team}",
           "tables": [
             "dash_demo.support_tickets"
           ]
@@ -443,7 +443,7 @@
               }
             ]
           },
-          "generatedSql": "SELECT CAST(dayofweek(\"support_tickets\".\"opened_ts\") AS INTEGER) AS \"opened_ts\", CAST(hour(\"support_tickets\".\"opened_ts\") AS INTEGER) AS \"opened_hour\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"support_tickets\"\nLEFT JOIN \"dash_demo\".\"support_agents\" \"agent\" ON \"support_tickets\".\"agent_id\" = \"agent\".\"agent_id\"\nWHERE \"support_tickets\".\"priority\" IN (${priority})\n  AND \"agent\".\"team\" = ${team}\nGROUP BY CAST(dayofweek(\"support_tickets\".\"opened_ts\") AS INTEGER), CAST(hour(\"support_tickets\".\"opened_ts\") AS INTEGER)\nLIMIT 10000",
+          "generatedSql": "SELECT CAST(dayofweek(\"support_tickets\".\"opened_ts\") AS INTEGER) AS \"opened_ts\", CAST(hour(\"support_tickets\".\"opened_ts\") AS INTEGER) AS \"opened_hour\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"support_tickets\" \"support_tickets\"\nLEFT JOIN \"dash_demo\".\"support_agents\" \"agent\" ON \"support_tickets\".\"agent_id\" = \"agent\".\"agent_id\"\nWHERE \"support_tickets\".\"priority\" IN (${priority})\n  AND \"agent\".\"team\" = ${team}\nGROUP BY CAST(dayofweek(\"support_tickets\".\"opened_ts\") AS INTEGER), CAST(hour(\"support_tickets\".\"opened_ts\") AS INTEGER)\nLIMIT 10000",
           "tables": [
             "dash_demo.support_tickets"
           ]

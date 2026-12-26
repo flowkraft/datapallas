@@ -9,7 +9,7 @@
 component('map_dd03-map-revenue-by-country') {
     ctx.reportData = query('''
 SELECT "city"."country" AS "city_country", CAST(SUM("orders"."total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
-FROM "dash_demo"."orders"
+FROM "dash_demo"."orders" "orders"
 LEFT JOIN "dash_demo"."geo_cities" "city" ON "orders"."city_id" = "city"."city_id"
 WHERE "city"."region" = :region
   AND "city"."country" IN (:countries)
@@ -24,7 +24,7 @@ LIMIT 10000
 component('chart_dd03-chart-average-order-value-by-country') {
     ctx.reportData = query('''
 SELECT "city"."country" AS "city_country", CAST(AVG(CAST("orders"."total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "total_amount_avg"
-FROM "dash_demo"."orders"
+FROM "dash_demo"."orders" "orders"
 LEFT JOIN "dash_demo"."geo_cities" "city" ON "orders"."city_id" = "city"."city_id"
 WHERE "city"."region" = :region
   AND "city"."country" IN (:countries)
@@ -39,7 +39,7 @@ LIMIT 10
 component('chart_dd03-chart-average-order-value-by-country__rows') {
     ctx.reportData = query('''
 SELECT "orders"."order_id" AS "order_id", "orders"."customer_id" AS "customer_id", "orders"."order_ts" AS "order_ts", "orders"."channel" AS "channel", "orders"."device" AS "device", "orders"."status" AS "status", "orders"."country_code" AS "country_code", "orders"."city_id" AS "city_id", "orders"."subtotal" AS "subtotal", "orders"."discount_amount" AS "discount_amount", "orders"."shipping_fee" AS "shipping_fee", "orders"."tax_amount" AS "tax_amount", "orders"."total_amount" AS "total_amount", "orders"."warehouse_id" AS "warehouse_id", "orders"."carrier" AS "carrier", "orders"."shipped_ts" AS "shipped_ts", "orders"."promised_date" AS "promised_date", "orders"."delivered_ts" AS "delivered_ts"
-FROM "dash_demo"."orders"
+FROM "dash_demo"."orders" "orders"
 LEFT JOIN "dash_demo"."geo_cities" "city" ON "orders"."city_id" = "city"."city_id"
 WHERE "city"."region" = :region
   AND "city"."country" IN (:countries)

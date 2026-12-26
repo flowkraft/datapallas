@@ -37,7 +37,7 @@ WHERE dash_demo.products.category = :category
 component('value_discount_sum_given') {
     ctx.reportData = query('''
 SELECT CAST(SUM((CAST((("order_lines"."qty" * "order_lines"."unit_price") * "order_lines"."discount_pct") AS DECIMAL(31,4)) / NULLIF(100, 0))) AS DECIMAL(31,4)) AS "discount_sum"
-FROM "dash_demo"."order_lines"
+FROM "dash_demo"."order_lines" "order_lines"
 LEFT JOIN "dash_demo"."products" "product" ON "order_lines"."product_id" = "product"."product_id"
 LEFT JOIN "dash_demo"."orders" "order" ON "order_lines"."order_id" = "order"."order_id"
 WHERE "product"."category" = :category

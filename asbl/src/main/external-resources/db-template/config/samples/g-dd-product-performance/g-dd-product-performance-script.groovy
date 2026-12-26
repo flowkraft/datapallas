@@ -43,7 +43,7 @@ ORDER BY return_rate_pct DESC
 component('chart_dd05-chart-top-n-by-margin') {
     ctx.reportData = query('''
 SELECT "product"."name" AS "product_name", CAST(SUM(("order_lines"."line_amount" - "order_lines"."line_cost")) AS DECIMAL(31,4)) AS "gross_margin_sum"
-FROM "dash_demo"."order_lines"
+FROM "dash_demo"."order_lines" "order_lines"
 LEFT JOIN "dash_demo"."products" "product" ON "order_lines"."product_id" = "product"."product_id"
 LEFT JOIN "dash_demo"."orders" "order" ON "order_lines"."order_id" = "order"."order_id"
 WHERE "product"."category" = :category
@@ -58,7 +58,7 @@ LIMIT :topN
 component('chart_dd05-chart-top-n-by-margin__rows') {
     ctx.reportData = query('''
 SELECT "order_lines"."order_id" AS "order_id", "order_lines"."line_no" AS "line_no", "order_lines"."product_id" AS "product_id", "order_lines"."qty" AS "qty", "order_lines"."unit_price" AS "unit_price", "order_lines"."discount_pct" AS "discount_pct", "order_lines"."line_amount" AS "line_amount", "order_lines"."line_cost" AS "line_cost", ("order_lines"."line_amount" - "order_lines"."line_cost") AS "gross_margin"
-FROM "dash_demo"."order_lines"
+FROM "dash_demo"."order_lines" "order_lines"
 LEFT JOIN "dash_demo"."products" "product" ON "order_lines"."product_id" = "product"."product_id"
 LEFT JOIN "dash_demo"."orders" "order" ON "order_lines"."order_id" = "order"."order_id"
 WHERE "product"."category" = :category
@@ -72,7 +72,7 @@ LIMIT 500
 component('chart_dd05-chart-bottom-n-by-margin') {
     ctx.reportData = query('''
 SELECT "product"."name" AS "product_name", CAST(SUM(("order_lines"."line_amount" - "order_lines"."line_cost")) AS DECIMAL(31,4)) AS "gross_margin_sum"
-FROM "dash_demo"."order_lines"
+FROM "dash_demo"."order_lines" "order_lines"
 LEFT JOIN "dash_demo"."products" "product" ON "order_lines"."product_id" = "product"."product_id"
 LEFT JOIN "dash_demo"."orders" "order" ON "order_lines"."order_id" = "order"."order_id"
 WHERE "product"."category" = :category
@@ -87,7 +87,7 @@ LIMIT :topN
 component('chart_dd05-chart-bottom-n-by-margin__rows') {
     ctx.reportData = query('''
 SELECT "order_lines"."order_id" AS "order_id", "order_lines"."line_no" AS "line_no", "order_lines"."product_id" AS "product_id", "order_lines"."qty" AS "qty", "order_lines"."unit_price" AS "unit_price", "order_lines"."discount_pct" AS "discount_pct", "order_lines"."line_amount" AS "line_amount", "order_lines"."line_cost" AS "line_cost", ("order_lines"."line_amount" - "order_lines"."line_cost") AS "gross_margin"
-FROM "dash_demo"."order_lines"
+FROM "dash_demo"."order_lines" "order_lines"
 LEFT JOIN "dash_demo"."products" "product" ON "order_lines"."product_id" = "product"."product_id"
 LEFT JOIN "dash_demo"."orders" "order" ON "order_lines"."order_id" = "order"."order_id"
 WHERE "product"."category" = :category

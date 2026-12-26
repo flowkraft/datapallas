@@ -4143,6 +4143,14 @@ describe("ANSI — a column of a linked table", () => {
     }
   });
 
+  it("the table itself has its name after its schema too: Db2 finds its columns by nothing else", () => {
+    const asked: Partial<VisualQuery> = { tableSchema: "sales", linked: [industry], groupBy: ["account_industry"], summarize: [count] };
+    for (const vendor of EVERY_VENDOR) {
+      expect(joinsIn(on(asked, vendor))[0]).withContext(vendor).toBe("FROM sales.crm_deals crm_deals");
+      expect(joinsIn(on({ ...asked, groupBy: ["title"] }, vendor))).withContext(`${vendor}, one table`).toEqual(["FROM sales.crm_deals"]);
+    }
+  });
+
   it("the groups of a linked table add up to the question without it", () => {
     const rowsOf = (id: string) => readAgoraCases().cases.find((one) => one.id === id)!.rows as [string, number, number][];
     const cents = (n: number) => Math.round(n * 100), [[orders, fees]] = rowsOf("j1-the-same-orders-without-the-customer") as unknown as [number, number][];

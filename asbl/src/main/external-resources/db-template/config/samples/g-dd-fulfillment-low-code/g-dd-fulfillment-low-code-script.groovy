@@ -88,7 +88,7 @@ LIMIT 10000
 component('map_dd20-map-late-by-country') {
     ctx.reportData = query('''
 SELECT "city"."country" AS "city_country", CAST(AVG(CAST(CASE WHEN date_diff('day', CAST("orders"."promised_date" AS DATE), CAST("orders"."delivered_ts" AS DATE)) > 0 THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "pct_of_rows_delivered_ts_after_promised_date", COUNT(*) AS "count"
-FROM "dash_demo"."orders"
+FROM "dash_demo"."orders" "orders"
 LEFT JOIN "dash_demo"."geo_cities" "city" ON "orders"."city_id" = "city"."city_id"
 WHERE "orders"."carrier" IN (:carrier)
   AND "orders"."delivered_ts" >= :dateFrom AND "orders"."delivered_ts" < :dateTo__next_day
@@ -103,7 +103,7 @@ LIMIT 10000
 component('tabulator_orders_orders') {
     ctx.reportData = query('''
 SELECT "orders"."order_id" AS "order_id", "orders"."carrier" AS "carrier", "orders"."promised_date" AS "promised_date", "orders"."delivered_ts" AS "delivered_ts", "city"."country" AS "city_country", date_diff('day', CAST("orders"."promised_date" AS DATE), CAST("orders"."delivered_ts" AS DATE)) AS "days_late"
-FROM "dash_demo"."orders"
+FROM "dash_demo"."orders" "orders"
 LEFT JOIN "dash_demo"."geo_cities" "city" ON "orders"."city_id" = "city"."city_id"
 WHERE "orders"."carrier" IN (:carrier)
   AND "orders"."delivered_ts" >= :dateFrom AND "orders"."delivered_ts" < :dateTo__next_day
