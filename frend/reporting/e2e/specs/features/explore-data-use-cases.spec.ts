@@ -1867,6 +1867,8 @@ ORDER BY country, category, year`,
           { kind: 'place', grid: { x: 0, y: 2, w: 12, h: 2 } },
 
           { kind: 'pickTable', key: 'places', table: 'geo_locations' },
+          // The rows of a table are a table first, those with a latitude and a longitude too.
+          { kind: 'visualizeAs', widget: 'map' },
           { kind: 'place', grid: { x: 0, y: 4, w: 12, h: 6 } },
 
           { kind: 'addElement', element: 'divider', key: 'line' },
