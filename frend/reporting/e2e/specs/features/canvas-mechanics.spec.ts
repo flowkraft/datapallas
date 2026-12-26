@@ -10109,6 +10109,7 @@ test('(canvas mechanics) M138 The readers see a widget in HTML of its own, on th
 test('(canvas mechanics) M139 A person gets a prompt for an AI to write their widget, with its data, or with the tables where it has none yet', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M139 Own HTML, the AI', async () => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: AGORA_BASE_URL });
     // + a widget with data: the prompt has the wish, the columns, the first rows, the filters, the text so far and what is wrong in it.
     await addDashboardFilters(page, [B_CHANNEL_FILTER]);
     const broken = H_LIST.replace('r.customer_segment', 'r.custmer_segment');
