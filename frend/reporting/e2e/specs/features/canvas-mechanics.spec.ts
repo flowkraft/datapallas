@@ -8499,14 +8499,13 @@ test('(canvas mechanics) M109 A viewer sorts and pages a published table; Unpubl
       const drawnIds = async (): Promise<string[]> =>
         (await page.locator(`[id^="tabCell-${table}-"][id$="-product_id"]`).allInnerTexts()).map((t) => bDigits(t));
 
-      // + a click on the header sorts by it, cheapest first.
-      await costHeader.click();
-      await expect.poll(async () => cFirstRowCell(page, table, 'unit_cost'),
-        { message: 'one click: the cheapest product first', timeout: 30_000, intervals: [1_000] }).toBeCloseTo(cheapest, 2);
-      // + a second click turns the order round: the dearest first, then the next nine.
-      await costHeader.click();
-      await expect.poll(async () => cFirstRowCell(page, table, 'unit_cost'),
-        { message: 'a second click: the dearest product first', timeout: 30_000, intervals: [1_000] }).toBeCloseTo(dearest, 2);
+      // + a click on the header of a number sorts by it, the dearest first. A second click turns the order round, and a third one back.
+      for (const [click, what, cost] of [['one click', 'dearest', dearest], ['a second click', 'cheapest', cheapest], ['a third click', 'dearest', dearest]] as const) {
+        await costHeader.click();
+        await expect.poll(async () => cFirstRowCell(page, table, 'unit_cost'),
+          { message: `${click}: the ${what} product first`, timeout: 30_000, intervals: [1_000] }).toBeCloseTo(cost, 2);
+      }
+      // + the dearest first, then the next nine.
       await expect.poll(drawnIds, { message: 'page 1 is the ten dearest products', timeout: 30_000, intervals: [1_000] })
         .toEqual(firstPage);
       // − the 11th dearest is not on page 1.
