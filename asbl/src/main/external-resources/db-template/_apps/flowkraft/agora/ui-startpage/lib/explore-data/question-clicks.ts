@@ -206,6 +206,9 @@ export async function askOfCube(widgetId: string, edit: (now: VisualQuery) => Vi
   }
 }
 
+/** Nothing is ticked any more: the widget keeps the question it has, and the answer to the tick before would only tick its fields again. */
+export const askNothing = (widgetId: string): void => { WAITING.delete(widgetId); };
+
 /** `sql` null: the SQL as it is. What else was set on the cube meanwhile stays. */
 function storeCube(widgetId: string, { cubeId, cubeName, cubeSelection }: VisualQuery, sql: string | null): void {
   const widget = widgetOf(widgetId), live = cubeQuestionOf(widgetId);

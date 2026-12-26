@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { followedByCube, useCanvasStore } from "@/lib/stores/canvas-store";
 import { cubeBindableMembers, narrowedBy, selectionOfEvent } from "./cube-selection";
-import { askOfCube, NO_FIELDS, ticksOf } from "./question-clicks";
+import { askNothing, askOfCube, NO_FIELDS, ticksOf } from "./question-clicks";
 
 interface FieldTree extends HTMLElement {
   initialFilters?: unknown[];
@@ -30,7 +30,7 @@ export function useCubeTree(widgetId: string, tree: RefObject<HTMLElement | null
     const onTicked = async (event: Event) => {
       const now = selectionOfEvent(event);
       shown.current = ticksOf(now?.selection);
-      if (!now) return;
+      if (!now) return askNothing(widgetId);
       const why = await askOfCube(widgetId, (q) => {
         const fields = config ? narrowedBy(cubeBindableMembers(config, now.cubeName || name), now.selection) : undefined;
         // A new question follows the filters of the dashboard. A measure that is not asked for any more takes its condition along.

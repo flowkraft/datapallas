@@ -3,7 +3,7 @@
 
 import { useCanvasStore, type DataSource, type ExploreSelection, type VisualQuery, type Widget, type WidgetType } from "@/lib/stores/canvas-store";
 import { fetchConnections } from "@/lib/rb-api";
-import { addSlicer, askOfCube, nameFieldsOf, NO_FIELDS } from "@/lib/explore-data/question-clicks";
+import { addSlicer, askNothing, askOfCube, nameFieldsOf, NO_FIELDS } from "@/lib/explore-data/question-clicks";
 import { chartDrawnWith } from "@/lib/explore-data/dsl-sync/chart-mapping";
 import { problemOf } from "@/lib/explore-data/widget-settings";
 import { firstQuestion } from "@/lib/explore-data/smart-defaults";
@@ -108,6 +108,17 @@ describe("REQUEST — the server writes the SQL of a cube a moment after the cli
     answers[1]();
     await next;
     expect(now().generatedSql).toBe("Brand,Country");
+  });
+  it("the last field is unticked before the answer to the tick before is there: that answer ticks nothing again", async () => {
+    const late = pick("Status");
+    askNothing("cube");
+    answers[0]();
+    await late;
+    expect(now().generatedSql).toBe("Channel");
+    const next = pick("Country");
+    answers[1]();
+    await next;
+    expect(now().generatedSql).toBe("Channel,Country");
   });
   it("a cube widget an agent wrote gets the names and the money of its cube without a click", async () => {
     const file = { currency: "EUR", dimensions: [{ name: "Channel", label: "Sales channel" }], measures: [{ name: "Revenue", label: "Revenue", format: "currency" }] };
