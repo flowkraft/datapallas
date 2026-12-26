@@ -8020,6 +8020,8 @@ test('(canvas mechanics) M105 A map of US states', async () => {
       const whole = await near();
       await page.locator(`[id="btnMapZoomIn-${maps[0]}"]`).click();
       await expect.poll(near, { message: 'one step nearer', timeout: 15_000 }).toBe(whole + 1);
+      // The map moves for a quarter of a second, and takes no other step before it stands still.
+      await expect(pubMap.locator('.leaflet-map-pane')).not.toHaveClass(/leaflet-zoom-anim/);
       await page.locator(`[id="btnMapZoomOut-${maps[0]}"]`).click();
       await expect.poll(near, { message: 'the whole map again', timeout: 15_000 }).toBe(whole);
     });
