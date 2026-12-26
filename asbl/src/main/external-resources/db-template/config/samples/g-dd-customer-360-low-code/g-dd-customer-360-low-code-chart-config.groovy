@@ -23,9 +23,9 @@ chart('chart_dd11-chart-spend-by-category') {
   data {
     datasets {
       dataset {
-        field 'spend'
+        field 'line_amount_sum'
       }
     }
-    labelField 'category'
+    labelField 'product_category'
   }
 }

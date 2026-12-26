@@ -3,12 +3,13 @@ chart('chart_dd17-chart-cost-per-month-by-department') {
   data {
     datasets {
       dataset {
-        field 'total_cost'
+        field 'cost_sum'
       }
     }
-    labelField 'month'
-    seriesField 'department'
+    labelField 'period_month'
+    seriesField 'department_name'
   }
+  sort 'name'
   stacked true
 }
 
@@ -31,9 +32,11 @@ chart('chart_dd17-chart-warehouse-overtime-hours') {
   data {
     datasets {
       dataset {
-        field 'overtime_hours'
+        field 'overtime_hours_sum'
+        label 'Overtime hours'
       }
     }
-    labelField 'month'
+    labelField 'period_month'
   }
+  sort 'name'
 }

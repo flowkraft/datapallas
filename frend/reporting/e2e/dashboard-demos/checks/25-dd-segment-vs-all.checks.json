@@ -59,7 +59,8 @@
       "format": "percent",
       "value": 21.37,
       "sql": "SELECT round(100.0 * count(CASE WHEN o.channel = 'mobile_app' THEN 1 END) / count(*), 2) FROM dash_demo.orders o JOIN dash_demo.geo_cities g ON g.city_id = o.city_id WHERE true AND g.country = 'Poland'",
-      "column": "share_pct",
+      "column": "count",
+      "reading": "share",
       "row": {
         "channel": "mobile_app"
       }
@@ -121,7 +122,8 @@
           "format": "percent",
           "value": 20.96,
           "sql": "SELECT round(100.0 * count(CASE WHEN o.channel = 'mobile_app' THEN 1 END) / count(*), 2) FROM dash_demo.orders o JOIN dash_demo.geo_cities g ON g.city_id = o.city_id WHERE true AND g.country = 'Germany'",
-          "column": "share_pct",
+          "column": "count",
+          "reading": "share",
           "row": {
             "channel": "mobile_app"
           }
@@ -183,7 +185,8 @@
           "format": "percent",
           "value": 25.06,
           "sql": "SELECT round(100.0 * count(CASE WHEN o.channel = 'mobile_app' THEN 1 END) / count(*), 2) FROM dash_demo.orders o JOIN dash_demo.geo_cities g ON g.city_id = o.city_id WHERE true AND g.country = 'Japan'",
-          "column": "share_pct",
+          "column": "count",
+          "reading": "share",
           "row": {
             "channel": "mobile_app"
           }

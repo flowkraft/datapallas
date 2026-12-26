@@ -75,23 +75,23 @@ The mobile app has grown from about 14% to about 28% of orders since 2024 while 
     { kind: 'displayConfig', widget: 'chart', config: { title: 'Channel share of orders per month', type: 'area', stacked: 'percent' } },
     { kind: 'place', grid: { x: 0, y: 5, w: 12, h: 4 } },
 
-    // Revenue from channel to category (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd04-sankey-channel-to-category' },
+    // Revenue from channel to category
+    { kind: 'pickTable', key: 'w-dd04-sankey-channel-to-category', table: 'dash_demo.order_lines' },
     {
-      kind: 'sql',
-      sql: `SELECT o.channel AS channel,
-       p.category AS category,
-       round(sum(l.line_amount), 2) AS revenue
-FROM dash_demo.orders o
-JOIN dash_demo.order_lines l ON l.order_id = o.order_id
-JOIN dash_demo.products p ON p.product_id = l.product_id
-WHERE o.status <> 'cancelled'
-  AND (o.status <> 'returned' OR \${includeReturns})
-GROUP BY 1, 2
-ORDER BY revenue DESC`,
+      kind: 'visualQuery',
+      query: {
+        filters: [
+          { column: 'order.status', operator: 'not_equals', value: 'cancelled' },
+          { column: 'order.status', operator: 'not_equals', value: 'returned', onlyWhile: { filter: 'includeReturns', is: 'off' } },
+        ],
+        summarize: [{ aggregation: 'SUM', field: 'line_amount' }],
+        groupBy: ['order.channel', 'product.category'],
+        sort: [{ column: 'line_amount_sum', direction: 'DESC' }],
+      },
     },
-    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'look', at: 'finetune', sees: ['LEFT JOIN "dash_demo"."orders"', 'LEFT JOIN "dash_demo"."products"'] },
     { kind: 'visualizeAs', widget: 'sankey' },
+    { kind: 'displayConfig', widget: 'sankey', config: { title: 'Revenue from channel to category' } },
     { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 5 } },
 
     { kind: 'publish' },

@@ -1,6 +1,6 @@
 {
-  "value_reopened_rate_reopened" : {
-    "field" : "reopened_rate",
-    "format" : "percent"
+  "value_pct_of_rows_reopened_reopened" : {
+    "field" : "pct_of_rows_reopened",
+    "format" : "percent100"
   }
 }

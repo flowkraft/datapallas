@@ -519,7 +519,7 @@ export async function pickColumn(page: Page, opener: string, column: string): Pr
   await list.waitFor({ state: 'detached', timeout: 15_000 });
 }
 
-/** Picks what that list has beside the columns: `*` for all rows, `(a number)`, `filter:country` for a filter of the dashboard. */
+/** Picks what that list has beside the columns: `*` for all rows, `(a number)`, the id of a filter of the dashboard. */
 export async function pickInstead(page: Page, opener: string, value: string): Promise<void> {
   const list = await openColumns(page, opener);
   await page.locator(`[id="itemInstead-${value}"]`).click();
@@ -735,13 +735,24 @@ export async function addComputedColumn(
   await page.waitForTimeout(300);
 }
 
-/** Adds a column that is worked out with a formula, typed in one line: `IF(purchased, 1, 0)`. The steps after it offer it by its name. */
+/**
+ * Adds a column that is worked out with a formula, typed in one line: `IF(purchased, 1, 0)`. The steps after it offer it by its name. A column of a
+ * linked table stands in braces and is picked from the list beside the formula: `qty * {product.unit_cost}`.
+ */
 export async function addFormula(page: Page, index: number, name: string, formula: string): Promise<void> {
   await openDataTab(page);
   await (await reach(page, '#btnAddFormula')).click();
   await page.locator(`#inputComputedName-${index}`).fill(name);
-  await page.locator(`#inputComputedFormula-${index}`).fill(formula);
-  await page.locator(`#inputComputedFormula-${index}`).press('Tab');
+  const box = page.locator(`#inputComputedFormula-${index}`);
+  // What is typed and what is picked, in turns.
+  const [start, ...rest] = formula.split(/\{([\w.]+)\}/);
+  await box.fill(start);
+  for (let i = 0; i < rest.length; i += 2) {
+    await pickColumn(page, `btnFormulaColumn-${index}`, rest[i]);
+    await box.press('End');
+    await box.pressSequentially(rest[i + 1]);
+  }
+  await box.press('Tab');
   await page.waitForTimeout(300);
 }
 
@@ -782,7 +793,7 @@ export async function bindVisualFilterToParam(
   await openDataTab(page);
   const id = `inputFilterValue${box === 'value' ? '' : 'To'}-${index}`;
   if ((await page.locator(`[title="The value of \${${paramId}}"]`, { has: page.locator(`#${id}-against`) }).count()) > 0) return;
-  await pickInstead(page, `${id}-with`, `filter:${paramId}`);
+  await pickInstead(page, `${id}-with`, paramId);
   await page.waitForTimeout(300);
 }
 
@@ -802,7 +813,7 @@ export async function setVisualLimit(page: Page, n: number | string): Promise<vo
   const input = await openLimit(page);
   const filter = /^\$\{(\w+)\}$/.exec(String(n))?.[1];
   if (filter) {
-    await pickInstead(page, 'inputLimit-with', `filter:${filter}`);
+    await pickInstead(page, 'inputLimit-with', filter);
     await page.waitForTimeout(300);
     return;
   }
@@ -813,7 +824,8 @@ export async function setVisualLimit(page: Page, n: number | string): Promise<vo
 
 /**
  * The columns a widget that lists rows shows, with a click on the name of each in the Data tab: the others are left out one by one, or, where
- * they are most of them, "Only one" leaves them all out and the wanted ones are clicked back in.
+ * they are most of them, "Only one" leaves them all out and the wanted ones are clicked back in. A column of a linked table, `customer.name`, is picked
+ * from the list below the names. It stands after the ones that are there, so what has to come after it is clicked after it.
  */
 export async function showColumns(page: Page, columns: string[]): Promise<void> {
   await openDataTab(page);
@@ -822,11 +834,16 @@ export async function showColumns(page: Page, columns: string[]): Promise<void> 
   const more = page.locator('#btnMoreColumns');
   if ((await more.isVisible()) && (await more.getAttribute('aria-expanded')) === 'false') await more.click();
   const shown = () => names.evaluateAll((buttons) => buttons.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.id.slice('btnColumn-'.length)));
-  const click = (column: string) => page.locator(`[id="btnColumn-${column}"]`).click();
+  const click = (column: string) => (column.includes('.') ? pickColumn(page, 'btnAddLinkedColumn', column) : page.locator(`[id="btnColumn-${column}"]`).click());
   if ((await shown()).filter((c) => !columns.includes(c)).length > columns.length) await page.locator('#btnOneColumn').click();
-  const is = await shown();
-  for (const column of columns) if (!is.includes(column)) await click(column);
-  for (const column of is) if (!columns.includes(column)) await click(column);
+  const nameOf = (column: string) => column.replace(/\./g, '_');
+  const clickIn = async (column: string) => { if (!(await shown()).includes(nameOf(column))) await click(column); };
+  // One has to stand there while the others go.
+  await clickIn(columns[0]);
+  const linked = columns.findIndex((column) => column.includes('.'));
+  const stay = [columns[0], ...(linked < 0 ? columns : columns.slice(0, linked))].map(nameOf);
+  for (const column of await shown()) if (!stay.includes(column)) await click(column);
+  for (const column of columns) await clickIn(column);
   await waitForAnswer(page);
 }
 

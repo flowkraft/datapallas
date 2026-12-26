@@ -167,18 +167,18 @@
 </div>
     </div>
     <div class="grid-item kpi-card" style="grid-column: 1 / span 3; grid-row: 2 / span 3;">
-      <rb-gauge report-id="g-dd-fulfillment-low-code" api-base-url="http://localhost:9090/api" component-id="gauge_ontimepct_delivery"></rb-gauge>
+      <rb-gauge report-id="g-dd-fulfillment-low-code" api-base-url="http://localhost:9090/api" component-id="gauge_pct_of_rows_delivered_ts_until_promised_date_delivery"></rb-gauge>
     </div>
     <div class="grid-item value-card" style="grid-column: 4 / span 3; grid-row: 2 / span 3;">
       <p class="value-label" id="tileTitle-value_days_to_deliver_avg_deliver">Average days to deliver</p>
       <p class="value-figure"><rb-value report-id="g-dd-fulfillment-low-code" api-base-url="http://localhost:9090/api" component-id="value_days_to_deliver_avg_deliver"></rb-value></p>
     </div>
     <div class="grid-item value-card" style="grid-column: 7 / span 3; grid-row: 2 / span 3;">
-      <p class="value-label" id="tileTitle-value_late_orders">Late orders</p>
-      <p class="value-figure"><rb-value report-id="g-dd-fulfillment-low-code" api-base-url="http://localhost:9090/api" component-id="value_late_orders"></rb-value></p>
+      <p class="value-label" id="tileTitle-value_count_orders">Late orders</p>
+      <p class="value-figure"><rb-value report-id="g-dd-fulfillment-low-code" api-base-url="http://localhost:9090/api" component-id="value_count_orders"></rb-value></p>
     </div>
     <div class="grid-item kpi-card" style="grid-column: 10 / span 3; grid-row: 2 / span 3;">
-      <rb-trend report-id="g-dd-fulfillment-low-code" api-base-url="http://localhost:9090/api" component-id="trend_deliveredat_week"></rb-trend>
+      <rb-trend report-id="g-dd-fulfillment-low-code" api-base-url="http://localhost:9090/api" component-id="trend_delivered_ts_week"></rb-trend>
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 1 / span 6; grid-row: 5 / span 4; min-height: 320px;">
       <div class="rb-tile-title" id="tileTitle-chart_dd20-chart-late-by-carrier" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Late % by carrier</div>
@@ -190,11 +190,11 @@
     </div>
     <div class="grid-item rb-map-tile" style="grid-column: 1 / span 5; grid-row: 9 / span 4; min-height: 320px;">
       <div class="rb-tile-title" id="tileTitle-map_dd20-map-late-by-country" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Late deliveries by country, %</div>
-      <rb-map report-id="g-dd-fulfillment-low-code" api-base-url="http://localhost:9090/api" component-id="map_dd20-map-late-by-country"></rb-map>
+      <rb-map report-id="g-dd-fulfillment-low-code" api-base-url="http://localhost:9090/api" component-id="map_dd20-map-late-by-country" row-limit="10000"></rb-map>
     </div>
     <div class="grid-item rb-table-tile" style="grid-column: 6 / span 7; grid-row: 9 / span 4; min-height: 320px;">
-      <div class="rb-tile-title" id="tileTitle-tabulator_dd20-table-late-orders" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Late orders</div>
-      <rb-tabulator fill-height report-id="g-dd-fulfillment-low-code" api-base-url="http://localhost:9090/api" component-id="tabulator_dd20-table-late-orders"></rb-tabulator>
+      <div class="rb-tile-title" id="tileTitle-tabulator_orders_orders" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Late orders</div>
+      <rb-tabulator fill-height report-id="g-dd-fulfillment-low-code" api-base-url="http://localhost:9090/api" component-id="tabulator_orders_orders" row-limit="5000"></rb-tabulator>
     </div>
   </div>
 </div>

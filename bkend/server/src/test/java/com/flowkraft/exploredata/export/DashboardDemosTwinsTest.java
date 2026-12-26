@@ -44,7 +44,7 @@ class DashboardDemosTwinsTest {
 	void theGalleryShowsTheTwinInPlaceOfItsOriginal() throws Exception {
 
 		// Owner decision 21: on the Gallery a reader sees each dashboard once, in its least-code
-		// version; the e2e keeps running all 37.
+		// version; the e2e keeps running both.
 		Map<String, String> twinOf = new LinkedHashMap<>();
 		for (Twin twin : DashboardDemos.twins())
 			twinOf.put(twin.original().id(), twin.twin().reportId());
@@ -90,6 +90,35 @@ class DashboardDemosTwinsTest {
 				wrong.add(mine.id() + " does not ship its original's stories");
 		}
 		assertTrue(wrong.isEmpty(), String.join("\n", wrong));
+	}
+
+	@Test
+	@DisplayName("Every twin shows linked tables by clicks, and has no SQL that only joins tables")
+	void everyTwinShowsLinkedTables() throws Exception {
+
+		// Why a twin is there: its original joins the tables in SQL, the twin does it by clicks.
+		List<String> wrong = new ArrayList<>();
+		for (Twin twin : DashboardDemos.twins()) {
+			int linked = 0;
+			for (Map<String, Object> widget : twin.twin().widgets()) {
+				if (!(widget.get("dataSource") instanceof Map<?, ?> source))
+					continue;
+				if ("visual".equals(source.get("mode")) && source.get("visualQuery") instanceof Map<?, ?> question
+						&& question.get("linked") instanceof List<?> columns && !columns.isEmpty())
+					linked++;
+				if ("sql".equals(source.get("mode")) && onlyJoins(Objects.toString(source.get("sql"), "")))
+					wrong.add(twin.twin().id() + " / " + widget.get("id") + " only joins tables: build it by clicks");
+			}
+			if (linked == 0)
+				wrong.add(twin.twin().id() + " has no tile with a linked table: its original is enough");
+		}
+		assertTrue(wrong.isEmpty(), String.join("\n", wrong));
+	}
+
+	/** SQL that joins tables and asks nothing else that clicks cannot: no query inside it, no window. */
+	private static boolean onlyJoins(String sql) {
+		String upper = sql.toUpperCase();
+		return upper.contains("JOIN ") && upper.split("\\bSELECT\\b", -1).length == 2 && !upper.contains(" OVER ");
 	}
 
 	@Test

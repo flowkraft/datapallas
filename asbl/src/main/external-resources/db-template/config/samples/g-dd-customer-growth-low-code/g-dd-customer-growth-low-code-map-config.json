@@ -1,9 +1,0 @@
-{
-  "map_dd09-map-customers-by-country" : {
-    "field" : "count",
-    "format" : "number",
-    "mapType" : "region",
-    "region" : "world_countries",
-    "regionField" : "country_code"
-  }
-}

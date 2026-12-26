@@ -847,7 +847,7 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT g.country AS country,\n       CASE WHEN count(*) >= 60\n            THEN round(100.0 * count(CASE WHEN o.delivered_ts::DATE > o.promised_date THEN 1 END) / count(*), 2)\n       END AS late_pct\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\nGROUP BY g.country\nORDER BY g.country",
+          "sql": "SELECT g.country AS country,\n       round(100.0 * count(CASE WHEN o.delivered_ts::DATE > o.promised_date THEN 1 END) / count(*), 2) AS late_pct,\n       count(*) AS deliveries\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\nGROUP BY g.country\nHAVING count(*) >= 60\nORDER BY g.country",
           "tables": [
             "dash_demo.orders",
             "dash_demo.geo_cities"
@@ -878,6 +878,11 @@
             "columnName": "late_pct",
             "typeName": "DOUBLE",
             "isNullable": true
+          },
+          {
+            "columnName": "deliveries",
+            "typeName": "DOUBLE",
+            "isNullable": true
           }
         ],
         "shape": {
@@ -890,6 +895,9 @@
           "measures": [
             {
               "name": "late_pct"
+            },
+            {
+              "name": "deliveries"
             }
           ]
         }
@@ -905,7 +913,7 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT o.order_id AS order_id,\n       o.carrier AS carrier,\n       g.country AS country,\n       o.promised_date AS promised_date,\n       o.delivered_ts::DATE AS delivered_date,\n       date_diff('day', o.promised_date, o.delivered_ts::DATE) AS days_late\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\n  AND o.delivered_ts::DATE > o.promised_date\nORDER BY days_late DESC, o.delivered_ts DESC",
+          "sql": "SELECT o.order_id AS order_id,\n       o.carrier AS carrier,\n       o.promised_date AS promised_date,\n       o.delivered_ts AS delivered_ts,\n       g.country AS country,\n       date_diff('day', o.promised_date, o.delivered_ts::DATE) AS days_late\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\n  AND o.delivered_ts::DATE > o.promised_date\nORDER BY days_late DESC, o.delivered_ts DESC",
           "tables": [
             "dash_demo.orders",
             "dash_demo.geo_cities"
@@ -928,8 +936,10 @@
             "promised_date": {
               "columnTitle": "Promised"
             },
-            "delivered_date": {
-              "columnTitle": "Delivered"
+            "delivered_ts": {
+              "columnTitle": "Delivered",
+              "format": "date",
+              "dateUnit": "day"
             }
           },
           "widgetTitle": "Late orders"
@@ -946,20 +956,20 @@
             "isNullable": true
           },
           {
-            "columnName": "country",
-            "typeName": "VARCHAR",
-            "isNullable": true,
-            "semanticHint": "country"
-          },
-          {
             "columnName": "promised_date",
             "typeName": "TIMESTAMP",
             "isNullable": true
           },
           {
-            "columnName": "delivered_date",
+            "columnName": "delivered_ts",
             "typeName": "TIMESTAMP",
             "isNullable": true
+          },
+          {
+            "columnName": "country",
+            "typeName": "VARCHAR",
+            "isNullable": true,
+            "semanticHint": "country"
           },
           {
             "columnName": "days_late",
@@ -974,16 +984,16 @@
               "kind": "category-low"
             },
             {
-              "name": "country",
-              "kind": "category-low"
-            },
-            {
               "name": "promised_date",
               "kind": "temporal"
             },
             {
-              "name": "delivered_date",
+              "name": "delivered_ts",
               "kind": "temporal"
+            },
+            {
+              "name": "country",
+              "kind": "category-low"
             }
           ],
           "measures": [

@@ -498,7 +498,7 @@ export function shows(want: unknown, got: unknown): boolean {
   if (want === null || want === undefined) return got === null || got === undefined;
   if (typeof want === 'string') return got !== null && got !== undefined && String(got) === want;
   if (got === null || got === undefined) return false;
-  return Math.abs(Number(got) - Number(want)) <= 0.005;
+  return Math.abs(Number(got) - Number(want)) <= 0.005 + 1e-9; // half a cent is still that cent, whatever a double's last digit says
 }
 
 /** Rows under other column names, matched by position: the first column is `names[0]`, and so on. */

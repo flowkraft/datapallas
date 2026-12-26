@@ -554,12 +554,96 @@
           "h": 4
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT p.category AS category,\n       round(sum(l.line_amount), 2) AS spend\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND o.customer_id = ${customerId}\nGROUP BY 1\nORDER BY spend DESC",
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "order_lines",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "order_customer_id",
+                "operator": "equals",
+                "value": "${customerId}"
+              },
+              {
+                "column": "order_status",
+                "operator": "not_equals",
+                "value": "cancelled"
+              }
+            ],
+            "linked": [
+              {
+                "name": "order_customer_id",
+                "column": "customer_id",
+                "way": [
+                  {
+                    "from": [
+                      "order_id"
+                    ],
+                    "table": "orders",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "order_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "order_status",
+                "column": "status",
+                "way": [
+                  {
+                    "from": [
+                      "order_id"
+                    ],
+                    "table": "orders",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "order_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "product_category",
+                "column": "category",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "SUM",
+                "field": "line_amount"
+              }
+            ],
+            "groupBy": [
+              "product_category"
+            ],
+            "sort": [
+              {
+                "column": "line_amount_sum",
+                "direction": "DESC"
+              }
+            ]
+          },
+          "generatedSql": "SELECT \"product\".\"category\" AS \"product_category\", CAST(SUM(\"order_lines\".\"line_amount\") AS DECIMAL(31,4)) AS \"line_amount_sum\"\nFROM \"dash_demo\".\"order_lines\"\nLEFT JOIN \"dash_demo\".\"orders\" \"order\" ON \"order_lines\".\"order_id\" = \"order\".\"order_id\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"order_lines\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"order\".\"customer_id\" = ${customerId}\n  AND \"order\".\"status\" <> 'cancelled'\nGROUP BY \"product\".\"category\"\nORDER BY CASE WHEN CAST(SUM(\"order_lines\".\"line_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"order_lines\".\"line_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 10000",
+          "rowsSql": "SELECT \"order_lines\".\"order_id\" AS \"order_id\", \"order_lines\".\"line_no\" AS \"line_no\", \"order_lines\".\"product_id\" AS \"product_id\", \"order_lines\".\"qty\" AS \"qty\", \"order_lines\".\"unit_price\" AS \"unit_price\", \"order_lines\".\"discount_pct\" AS \"discount_pct\", \"order_lines\".\"line_amount\" AS \"line_amount\", \"order_lines\".\"line_cost\" AS \"line_cost\"\nFROM \"dash_demo\".\"order_lines\"\nLEFT JOIN \"dash_demo\".\"orders\" \"order\" ON \"order_lines\".\"order_id\" = \"order\".\"order_id\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"order_lines\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"order\".\"customer_id\" = ${customerId}\n  AND \"order\".\"status\" <> 'cancelled'\n  AND \"product\".\"category\" = ${__drill_product_category}\nLIMIT 500",
+          "rowsFields": [
+            "product_category"
+          ],
           "tables": [
-            "dash_demo.order_lines",
-            "dash_demo.orders",
-            "dash_demo.products"
+            "dash_demo.order_lines"
           ]
         },
         "displayConfig": {
@@ -570,23 +654,34 @@
             "data": {
               "datasets": [
                 {
-                  "field": "spend"
+                  "field": "line_amount_sum"
                 }
               ],
-              "labelField": "category"
+              "labelField": "product_category"
             }
           },
-          "widgetTitle": "Spend by category",
-          "_auto_widgetTitle": true
+          "widgetTitle": "Spend by category"
         },
         "columns": [
           {
-            "columnName": "category",
+            "columnName": "product_category",
+            "dataType": 12,
             "typeName": "VARCHAR",
-            "isNullable": true
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "linked": {
+              "title": "Product",
+              "column": "category"
+            },
+            "repeated": "all"
           },
           {
-            "columnName": "spend",
+            "columnName": "line_amount_sum",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -594,13 +689,13 @@
         "shape": {
           "dims": [
             {
-              "name": "category",
+              "name": "product_category",
               "kind": "category-low"
             }
           ],
           "measures": [
             {
-              "name": "spend"
+              "name": "line_amount_sum"
             }
           ]
         }

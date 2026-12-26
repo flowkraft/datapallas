@@ -1,9 +1,0 @@
-{
-  "trend_month_mrr" : {
-    "field" : "mrr",
-    "format" : "currency",
-    "decimals" : 0,
-    "label" : "MRR per month",
-    "dateField" : "month"
-  }
-}

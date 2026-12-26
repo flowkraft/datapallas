@@ -31,10 +31,11 @@ chart('chart_dd05-chart-top-n-by-margin') {
   data {
     datasets {
       dataset {
-        field 'gross_margin'
+        field 'gross_margin_sum'
+        label 'Gross margin'
       }
     }
-    labelField 'product'
+    labelField 'product_name'
   }
 }
 
@@ -44,9 +45,10 @@ chart('chart_dd05-chart-bottom-n-by-margin') {
   data {
     datasets {
       dataset {
-        field 'gross_margin'
+        field 'gross_margin_sum'
+        label 'Gross margin'
       }
     }
-    labelField 'product'
+    labelField 'product_name'
   }
 }

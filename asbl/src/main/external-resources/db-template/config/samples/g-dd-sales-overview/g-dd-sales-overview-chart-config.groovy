@@ -18,10 +18,11 @@ chart('chart_dd02-chart-revenue-by-category') {
   data {
     datasets {
       dataset {
-        field 'revenue'
+        field 'line_amount_sum'
+        label 'Revenue'
       }
     }
-    labelField 'category'
+    labelField 'product_category'
   }
 }
 

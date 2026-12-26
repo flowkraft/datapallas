@@ -1,11 +1,11 @@
 reportParameters {
   parameter('period') {
     label 'Period'
-    type 'string'
+    type 'date'
     control 'select'
-    choices 'SELECT DISTINCT strftime(period_month, \'%Y-%m\') AS month\nFROM dash_demo.payroll_lines\nORDER BY month DESC'
+    choices 'SELECT DISTINCT CAST(period_month AS VARCHAR) AS value, strftime(period_month, \'%Y-%m\') AS label\nFROM dash_demo.payroll_lines\nORDER BY value DESC'
     required true
-    defaultValue '2026-09'
+    defaultValue '{dataToday:startOf month}'
   }
   parameter('department') {
     label 'Department'

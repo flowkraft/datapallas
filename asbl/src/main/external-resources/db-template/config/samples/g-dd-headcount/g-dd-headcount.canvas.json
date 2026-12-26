@@ -59,25 +59,56 @@
           "h": 2
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT count(*) AS headcount\nFROM dash_demo.employees e\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nJOIN dash_demo.geo_cities g ON g.city_id = e.city_id\nWHERE true\n  AND d.name = ${department}\n  AND g.country = ${country}\n  AND e.hire_date <= (SELECT a.as_of FROM dash_demo.as_of a)\n  AND (e.termination_date IS NULL OR e.termination_date > (SELECT a.as_of FROM dash_demo.as_of a))",
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "cube",
+            "cubeId": "dd-people",
+            "table": "",
+            "filters": [],
+            "summarize": [],
+            "groupBy": [],
+            "sort": [],
+            "cubeSelection": {
+              "dimensions": [],
+              "measures": [
+                "Headcount"
+              ],
+              "segments": [],
+              "filters": [],
+              "granularities": {},
+              "order": [],
+              "limit": null,
+              "paramBindings": [
+                {
+                  "member": "Department",
+                  "param": "department",
+                  "operator": "equals"
+                },
+                {
+                  "member": "Country",
+                  "param": "country",
+                  "operator": "equals"
+                }
+              ]
+            }
+          },
+          "generatedSql": "SELECT\n  COUNT(CASE WHEN (dash_demo.employees.termination_date IS NULL) THEN 1 END) AS \"Headcount\"\nFROM dash_demo.employees\nLEFT JOIN dash_demo.departments ON dash_demo.employees.department_id = dash_demo.departments.department_id\nLEFT JOIN dash_demo.geo_cities ON dash_demo.employees.city_id = dash_demo.geo_cities.city_id\nWHERE dash_demo.departments.name = ${department}\n  AND dash_demo.geo_cities.country = ${country}",
           "tables": [
             "dash_demo.employees",
             "dash_demo.departments",
-            "dash_demo.geo_cities",
-            "dash_demo.as_of"
+            "dash_demo.geo_cities"
           ]
         },
         "displayConfig": {
           "_auto_type": true,
-          "field": "headcount",
+          "field": "Headcount",
           "_auto_field": true,
           "format": "number",
           "_auto_format": true
         },
         "columns": [
           {
-            "columnName": "headcount",
+            "columnName": "Headcount",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -86,7 +117,7 @@
           "dims": [],
           "measures": [
             {
-              "name": "headcount"
+              "name": "Headcount"
             }
           ]
         }

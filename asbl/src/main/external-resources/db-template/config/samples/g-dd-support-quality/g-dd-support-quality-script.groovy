@@ -5,18 +5,21 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: trend_month_csat (type=trend, dataSource=sql) ───
-component('trend_month_csat') {
+// ─── Widget: trend_openedat_csat (type=trend, dataSource=visual) ───
+component('trend_openedat_csat') {
     ctx.reportData = query('''
-SELECT date_trunc('month', t.opened_ts)::DATE AS month,
-       round(avg(t.csat_score), 2) AS avg_csat
-FROM dash_demo.support_tickets t
-WHERE true
-  AND t.opened_ts >= :dateFrom
-  AND t.opened_ts < :dateTo__next_day
-  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = :team)
-GROUP BY month
-ORDER BY month
+SELECT
+  CAST(DATE_TRUNC('month', dash_demo.support_tickets.opened_ts) AS DATE) AS "OpenedAt",
+  CAST(AVG(CAST(dash_demo.support_tickets.csat_score AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "AvgCsat"
+FROM dash_demo.support_tickets
+LEFT JOIN dash_demo.support_agents ON dash_demo.support_tickets.agent_id = dash_demo.support_agents.agent_id
+WHERE dash_demo.support_agents.team = :team
+  AND dash_demo.support_tickets.opened_ts >= :dateFrom
+  AND dash_demo.support_tickets.opened_ts < :dateTo__next_day
+GROUP BY
+  CAST(DATE_TRUNC('month', dash_demo.support_tickets.opened_ts) AS DATE)
+ORDER BY
+  "OpenedAt" ASC
 ''')
 }
 
@@ -33,15 +36,14 @@ WHERE true
 ''')
 }
 
-// ─── Widget: value_reopened_rate_reopened (type=value, dataSource=sql) ───
-component('value_reopened_rate_reopened') {
+// ─── Widget: value_pct_of_rows_reopened_reopened (type=value, dataSource=visual) ───
+component('value_pct_of_rows_reopened_reopened') {
     ctx.reportData = query('''
-SELECT round(count(CASE WHEN t.reopened THEN 1 END) / count(*)::DOUBLE, 4) AS reopened_rate
-FROM dash_demo.support_tickets t
-WHERE true
-  AND t.opened_ts >= :dateFrom
-  AND t.opened_ts < :dateTo__next_day
-  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = :team)
+SELECT CAST(AVG(CAST(CASE WHEN "support_tickets"."reopened" = TRUE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "pct_of_rows_reopened"
+FROM "dash_demo"."support_tickets"
+LEFT JOIN "dash_demo"."support_agents" "agent" ON "support_tickets"."agent_id" = "agent"."agent_id"
+WHERE "agent"."team" = :team
+  AND "support_tickets"."opened_ts" >= :dateFrom AND "support_tickets"."opened_ts" < :dateTo__next_day
 ''')
 }
 

@@ -39,35 +39,61 @@ ORDER BY return_rate_pct DESC
 ''')
 }
 
-// ─── Widget: chart_dd05-chart-top-n-by-margin (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd05-chart-top-n-by-margin (type=chart, dataSource=visual) ───
 component('chart_dd05-chart-top-n-by-margin') {
     ctx.reportData = query('''
-SELECT p.name AS product,
-       round(sum(l.line_amount - l.line_cost), 2) AS gross_margin
-FROM dash_demo.order_lines l
-JOIN dash_demo.orders o ON o.order_id = l.order_id
-JOIN dash_demo.products p ON p.product_id = l.product_id
-WHERE o.status <> 'cancelled'
-  AND p.category = :category
-GROUP BY 1
-ORDER BY gross_margin DESC
+SELECT "product"."name" AS "product_name", CAST(SUM(("order_lines"."line_amount" - "order_lines"."line_cost")) AS DECIMAL(31,4)) AS "gross_margin_sum"
+FROM "dash_demo"."order_lines"
+LEFT JOIN "dash_demo"."products" "product" ON "order_lines"."product_id" = "product"."product_id"
+LEFT JOIN "dash_demo"."orders" "order" ON "order_lines"."order_id" = "order"."order_id"
+WHERE "product"."category" = :category
+  AND "order"."status" <> 'cancelled'
+GROUP BY "product"."name"
+ORDER BY CASE WHEN CAST(SUM(("order_lines"."line_amount" - "order_lines"."line_cost")) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(("order_lines"."line_amount" - "order_lines"."line_cost")) AS DECIMAL(31,4)) DESC
 LIMIT :topN
 ''')
 }
 
-// ─── Widget: chart_dd05-chart-bottom-n-by-margin (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd05-chart-top-n-by-margin__rows (type=chart, dataSource=sql) ───
+component('chart_dd05-chart-top-n-by-margin__rows') {
+    ctx.reportData = query('''
+SELECT "order_lines"."order_id" AS "order_id", "order_lines"."line_no" AS "line_no", "order_lines"."product_id" AS "product_id", "order_lines"."qty" AS "qty", "order_lines"."unit_price" AS "unit_price", "order_lines"."discount_pct" AS "discount_pct", "order_lines"."line_amount" AS "line_amount", "order_lines"."line_cost" AS "line_cost", ("order_lines"."line_amount" - "order_lines"."line_cost") AS "gross_margin"
+FROM "dash_demo"."order_lines"
+LEFT JOIN "dash_demo"."products" "product" ON "order_lines"."product_id" = "product"."product_id"
+LEFT JOIN "dash_demo"."orders" "order" ON "order_lines"."order_id" = "order"."order_id"
+WHERE "product"."category" = :category
+  AND "order"."status" <> 'cancelled'
+  AND "product"."name" = :__drill_product_name
+LIMIT 500
+''')
+}
+
+// ─── Widget: chart_dd05-chart-bottom-n-by-margin (type=chart, dataSource=visual) ───
 component('chart_dd05-chart-bottom-n-by-margin') {
     ctx.reportData = query('''
-SELECT p.name AS product,
-       round(sum(l.line_amount - l.line_cost), 2) AS gross_margin
-FROM dash_demo.order_lines l
-JOIN dash_demo.orders o ON o.order_id = l.order_id
-JOIN dash_demo.products p ON p.product_id = l.product_id
-WHERE o.status <> 'cancelled'
-  AND p.category = :category
-GROUP BY 1
-ORDER BY gross_margin ASC
+SELECT "product"."name" AS "product_name", CAST(SUM(("order_lines"."line_amount" - "order_lines"."line_cost")) AS DECIMAL(31,4)) AS "gross_margin_sum"
+FROM "dash_demo"."order_lines"
+LEFT JOIN "dash_demo"."products" "product" ON "order_lines"."product_id" = "product"."product_id"
+LEFT JOIN "dash_demo"."orders" "order" ON "order_lines"."order_id" = "order"."order_id"
+WHERE "product"."category" = :category
+  AND "order"."status" <> 'cancelled'
+GROUP BY "product"."name"
+ORDER BY CASE WHEN CAST(SUM(("order_lines"."line_amount" - "order_lines"."line_cost")) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(("order_lines"."line_amount" - "order_lines"."line_cost")) AS DECIMAL(31,4)) ASC
 LIMIT :topN
+''')
+}
+
+// ─── Widget: chart_dd05-chart-bottom-n-by-margin__rows (type=chart, dataSource=sql) ───
+component('chart_dd05-chart-bottom-n-by-margin__rows') {
+    ctx.reportData = query('''
+SELECT "order_lines"."order_id" AS "order_id", "order_lines"."line_no" AS "line_no", "order_lines"."product_id" AS "product_id", "order_lines"."qty" AS "qty", "order_lines"."unit_price" AS "unit_price", "order_lines"."discount_pct" AS "discount_pct", "order_lines"."line_amount" AS "line_amount", "order_lines"."line_cost" AS "line_cost", ("order_lines"."line_amount" - "order_lines"."line_cost") AS "gross_margin"
+FROM "dash_demo"."order_lines"
+LEFT JOIN "dash_demo"."products" "product" ON "order_lines"."product_id" = "product"."product_id"
+LEFT JOIN "dash_demo"."orders" "order" ON "order_lines"."order_id" = "order"."order_id"
+WHERE "product"."category" = :category
+  AND "order"."status" <> 'cancelled'
+  AND "product"."name" = :__drill_product_name
+LIMIT 500
 ''')
 }
 

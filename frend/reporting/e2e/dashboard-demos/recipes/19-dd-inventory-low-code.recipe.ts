@@ -29,15 +29,28 @@ The money in stock, the size of today's ordering job and the money stuck, then w
     },
     { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
 
-    // Stock value
-    { kind: 'pickCube', key: 'w-dd19-kpi-stock-value', cubeId: 'dd-inventory' },
-    { kind: 'cubeFields', cube: { dimensions: [], measures: ['StockValue'] } },
+    // Stock value: how many there are, times what the product costs
+    { kind: 'pickTable', key: 'w-dd19-kpi-stock-value', table: 'dash_demo.stock_levels' },
+    {
+      kind: 'visualQuery',
+      query: {
+        computed: [{ name: 'stock_value', left: 'qty_on_hand', by: '*', right: 'product.unit_cost' }],
+        summarize: [{ aggregation: 'SUM', field: 'stock_value' }],
+      },
+    },
+    { kind: 'look', at: 'finetune', sees: ['LEFT JOIN "dash_demo"."products"', 'LEFT JOIN "dash_demo"."warehouses"'] },
     { kind: 'displayConfig', widget: 'value', config: { title: 'Stock value' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 2 } },
 
     // SKUs below reorder level
-    { kind: 'pickCube', key: 'w-dd19-kpi-skus-below-reorder', cubeId: 'dd-inventory' },
-    { kind: 'cubeFields', cube: { dimensions: [], measures: ['BelowReorder'] } },
+    { kind: 'pickTable', key: 'w-dd19-kpi-skus-below-reorder', table: 'dash_demo.stock_levels' },
+    {
+      kind: 'visualQuery',
+      query: {
+        filters: [{ column: 'qty_on_hand', operator: 'less_than', than: 'reorder_level' }],
+        summarize: [{ aggregation: 'COUNT', field: '*' }],
+      },
+    },
     { kind: 'displayConfig', widget: 'value', config: { title: 'SKUs below reorder level' } },
     { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 2 } },
 
@@ -54,29 +67,28 @@ WHERE true
   AND pr.category IN (\${category})
   AND (sl.last_sold_date IS NULL OR sl.last_sold_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY)`,
     },
-    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it asks another query inside it'] },
     { kind: 'displayConfig', widget: 'value', config: { title: 'Slow-mover value, no sale in 90 days' } },
     { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 2 } },
 
-    // Space used by warehouse, % of capacity (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd19-chart-space-used-by-warehouse' },
+    // Space used by warehouse, % of capacity
+    { kind: 'pickTable', key: 'w-dd19-chart-space-used-by-warehouse', table: 'dash_demo.stock_levels' },
     {
-      kind: 'sql',
-      sql: `SELECT w.name AS warehouse,
-       round(100.0 * sum(sl.qty_on_hand) / max(w.capacity_units), 2) AS capacity_pct
-FROM dash_demo.stock_levels sl
-JOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id
-WHERE true
-  AND w.name = \${warehouse}
-GROUP BY w.name
-ORDER BY capacity_pct DESC`,
+      kind: 'visualQuery',
+      query: {
+        computed: [{ name: 'capacity_pct', formula: '100 * qty_on_hand / {warehouse.capacity_units}' }],
+        without: ['product_category'],
+        summarize: [{ aggregation: 'SUM', field: 'capacity_pct' }],
+        groupBy: ['warehouse.name'],
+        sort: [{ column: 'capacity_pct_sum', direction: 'DESC' }],
+      },
     },
     {
       kind: 'displayConfig',
       widget: 'chart',
       config: {
         title: 'Space used by warehouse, % of capacity',
-        numbers: [{ field: 'capacity_pct', name: '% of capacity' }],
+        numbers: [{ field: 'capacity_pct_sum', name: '% of capacity' }],
         axisMax: 100,
       },
     },
@@ -106,26 +118,19 @@ LIMIT 10`,
     },
     { kind: 'place', grid: { x: 6, y: 3, w: 6, h: 5 } },
 
-    // Stock by SKU (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd19-table-stock-by-sku' },
+    // Stock by SKU: each level beside the name of its product and of its warehouse
+    { kind: 'pickTable', key: 'w-dd19-table-stock-by-sku', table: 'dash_demo.stock_levels' },
     {
-      kind: 'sql',
-      sql: `SELECT pr.sku AS sku,
-       pr.name AS product,
-       pr.category AS category,
-       w.name AS warehouse,
-       sl.qty_on_hand AS qty_on_hand,
-       sl.reorder_level AS reorder_level,
-       greatest(sl.reorder_level - sl.qty_on_hand, sl.reorder_qty) AS suggested_order
-FROM dash_demo.stock_levels sl
-JOIN dash_demo.products pr ON pr.product_id = sl.product_id
-JOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id
-WHERE true
-  AND w.name = \${warehouse}
-  AND pr.category IN (\${category})
-  AND (sl.qty_on_hand < sl.reorder_level OR NOT \${belowReorderOnly})
-ORDER BY suggested_order DESC, pr.sku`,
+      kind: 'visualQuery',
+      query: {
+        computed: [{ name: 'suggested_order', formula: 'IF(reorder_level - qty_on_hand > reorder_qty, reorder_level - qty_on_hand, reorder_qty)' }],
+        filters: [{ column: 'qty_on_hand', operator: 'less_than', than: 'reorder_level', onlyWhile: { filter: 'belowReorderOnly', is: 'on' } }],
+        columns: ['product.sku', 'product.name', 'product.category', 'warehouse.name', 'qty_on_hand', 'reorder_level'],
+        sort: [{ column: 'suggested_order', direction: 'DESC' }, { column: 'product.sku', direction: 'ASC' }, { column: 'warehouse.name', direction: 'ASC' }],
+        limit: 5000,
+      },
     },
+    { kind: 'visualizeAs', widget: 'tabulator' },
     {
       kind: 'displayConfig',
       widget: 'tabulator',

@@ -4,7 +4,7 @@
 //   e2e/step-through/start-on-dp-dev.sh    the same for dp-dev: https://dp-dev-tests.bkstg.flowkraft.com/?test=D1
 //
 // `?test=` is any part of a test's title, `&file=` narrows it to a spec file; the guide page of a sample dashboard
-// (`?test=dd-payroll`, `?test=dd-invoices-low-code`) is the test that builds that dashboard. The page shows the test's own browser,
+// (`?test=dd-payroll`, `?test=dd-inventory-low-code`) is the test that builds that dashboard. The page shows the test's own browser,
 // live, under a small toolbar: run it to its end (slowly too, to follow it like a film), pause it and go on, stop it (it is
 // then prepared anew when it is run again; run again without that, it stays prepared), do the line the test is at, do one action of it, take a picture of the screen;
 // and beside any element, a picture of it alone. Its Code tab shows the test's code with the line that comes next, and the

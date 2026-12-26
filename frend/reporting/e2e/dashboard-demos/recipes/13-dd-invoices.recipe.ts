@@ -57,7 +57,11 @@ The four numbers are the position: the first two always read the data's own mont
     { kind: 'pickTable', key: 'w-dd13-kpi-collected-this-month', table: 'dash_demo.invoice_payments' },
     {
       kind: 'visualQuery',
-      query: { filters: [{ column: 'paid_date', operator: 'this_month' }], summarize: [{ aggregation: 'SUM', field: 'amount' }] },
+      query: {
+        without: ['invoice_status', 'invoice_issue_date'],
+        filters: [{ column: 'paid_date', operator: 'this_month' }],
+        summarize: [{ aggregation: 'SUM', field: 'amount' }],
+      },
     },
     { kind: 'displayConfig', widget: 'value', config: { title: 'Collected this month' } },
     { kind: 'place', grid: { x: 3, y: 1, w: 3, h: 2 } },
@@ -69,16 +73,8 @@ The four numbers are the position: the first two always read the data's own mont
     { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 2 } },
 
     // Overdue amount
-    { kind: 'pickTable', key: 'w-dd13-kpi-overdue-amount', table: 'dash_demo.invoices' },
-    {
-      kind: 'visualQuery',
-      query: {
-        without: ['status', 'issue_date'],
-        computed: [{ name: 'billed', formula: 'amount + tax_amount' }],
-        filters: [{ column: 'status', operator: 'equals', value: 'overdue' }],
-        summarize: [{ aggregation: 'SUM', field: 'billed' }],
-      },
-    },
+    { kind: 'pickCube', key: 'w-dd13-kpi-overdue-amount', cubeId: 'dd-finance' },
+    { kind: 'cubeFields', cube: { dimensions: [], measures: ['OverdueAmount'], without: ['Status', 'IssuedAt'] } },
     { kind: 'displayConfig', widget: 'value', config: { title: 'Overdue amount' } },
     { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 2 } },
 

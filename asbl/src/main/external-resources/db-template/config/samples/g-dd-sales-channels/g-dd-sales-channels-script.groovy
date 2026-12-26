@@ -67,19 +67,18 @@ LIMIT 10000
 ''')
 }
 
-// ─── Widget: sankey_channel_category (type=sankey, dataSource=sql) ───
-component('sankey_channel_category') {
+// ─── Widget: sankey_order_channel_category (type=sankey, dataSource=visual) ───
+component('sankey_order_channel_category') {
     ctx.reportData = query('''
-SELECT o.channel AS channel,
-       p.category AS category,
-       round(sum(l.line_amount), 2) AS revenue
-FROM dash_demo.orders o
-JOIN dash_demo.order_lines l ON l.order_id = o.order_id
-JOIN dash_demo.products p ON p.product_id = l.product_id
-WHERE o.status <> 'cancelled'
-  AND (o.status <> 'returned' OR :includeReturns)
-GROUP BY 1, 2
-ORDER BY revenue DESC
+SELECT "order"."channel" AS "order_channel", "product"."category" AS "product_category", CAST(SUM("order_lines"."line_amount") AS DECIMAL(31,4)) AS "line_amount_sum"
+FROM "dash_demo"."order_lines"
+LEFT JOIN "dash_demo"."orders" "order" ON "order_lines"."order_id" = "order"."order_id"
+LEFT JOIN "dash_demo"."products" "product" ON "order_lines"."product_id" = "product"."product_id"
+WHERE "order"."status" <> 'cancelled'
+  AND (:includeReturns = TRUE OR "order"."status" <> 'returned')
+GROUP BY "order"."channel", "product"."category"
+ORDER BY CASE WHEN CAST(SUM("order_lines"."line_amount") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM("order_lines"."line_amount") AS DECIMAL(31,4)) DESC
+LIMIT 10000
 ''')
 }
 

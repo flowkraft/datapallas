@@ -27,21 +27,16 @@ Quality over time first - CSAT month by month, the SLA against its target from \
     },
     { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
 
-    // CSAT per month (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd22-trend-csat' },
+    // CSAT per month
+    { kind: 'pickCube', key: 'w-dd22-trend-csat', cubeId: 'dd-support' },
     {
-      kind: 'sql',
-      sql: `SELECT date_trunc('month', t.opened_ts)::DATE AS month,
-       round(avg(t.csat_score), 2) AS avg_csat
-FROM dash_demo.support_tickets t
-WHERE true
-  AND t.opened_ts >= \${dateFrom}
-  AND t.opened_ts < \${dateTo__next_day}
-  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = \${team})
-GROUP BY month
-ORDER BY month`,
+      kind: 'cubeFields',
+      cube: {
+        dimensions: ['OpenedAt'],
+        measures: ['AvgCsat'],
+        granularities: { OpenedAt: 'month' },
+      },
     },
-    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it asks another query inside it'] },
     { kind: 'visualizeAs', widget: 'trend' },
     { kind: 'displayConfig', widget: 'trend', config: { title: 'CSAT per month' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 3 } },
@@ -58,21 +53,20 @@ WHERE true
   AND t.opened_ts < \${dateTo__next_day}
   AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = \${team})`,
     },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it asks another query inside it'] },
     { kind: 'visualizeAs', widget: 'progress' },
     { kind: 'displayConfig', widget: 'progress', config: { title: 'Team SLA vs target' } },
     { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 3 } },
 
-    // Reopened % (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd22-kpi-reopened' },
+    // Reopened %
+    { kind: 'pickTable', key: 'w-dd22-kpi-reopened', table: 'dash_demo.support_tickets' },
     {
-      kind: 'sql',
-      sql: `SELECT round(count(CASE WHEN t.reopened THEN 1 END) / count(*)::DOUBLE, 4) AS reopened_rate
-FROM dash_demo.support_tickets t
-WHERE true
-  AND t.opened_ts >= \${dateFrom}
-  AND t.opened_ts < \${dateTo__next_day}
-  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = \${team})`,
+      kind: 'visualQuery',
+      query: {
+        summarize: [{ aggregation: 'PERCENT', where: { column: 'reopened', operator: 'equals', value: 'true' } }],
+      },
     },
+    { kind: 'look', at: 'finetune', sees: ['LEFT JOIN "dash_demo"."support_agents"'] },
     { kind: 'displayConfig', widget: 'value', config: { title: 'Reopened %' } },
     { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 3 } },
 

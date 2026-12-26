@@ -39,7 +39,7 @@ chart('chart_dd25-chart-channel-mix-here') {
   data {
     datasets {
       dataset {
-        field 'share_pct'
+        field 'count'
       }
     }
     labelField 'channel'

@@ -8,9 +8,10 @@
 //   D41      a cube that follows whoever is looking
 //   D42      a Gantt chart, in HTML of one's own
 //
-// A test is the story of its dashboard, in the words of `dashboard-demos/recipe.ts`: what is picked, what is asked by clicks, and SQL or a script only
-// where the question is more than clicks can say; its look, its place, a short look at the other side now and then. What the Canvas picks well by
-// itself is not said. Then the published page is opened, and each widget, by the name it has in the story, answers with the right rows.
+// A test is the story of its dashboard, in the words of `dashboard-demos/recipe.ts`: what is picked, what is asked by clicks (a column of another
+// table too: `category.CategoryName`), and SQL or a script only where the question is more than clicks can say; its look, its place, a short look at
+// the other side now and then. What the Canvas picks well by itself is not said. Then the published page is opened, and each widget, by the name it
+// has in the story, answers with the right rows.
 //
 // Every test makes its own canvas and takes it back again, whatever happens.
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -22,7 +23,7 @@ import { Constants } from '../../utils/constants';
 import { FluentTester } from '../../helpers/fluent-tester';
 import { ConnectionsTestHelper } from '../../helpers/areas/connections-test-helper';
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
-import { buildDashboard, publishedFrom, type Row } from '../../helpers/built-dashboard';
+import { buildDashboard, publishedFrom, type BuiltDashboard, type Row } from '../../helpers/built-dashboard';
 import { reseedCubeDemoData, type AdminFetch } from '../../helpers/cube-stories-test-helper';
 import { frozenRows, setShowSamples, withFreshCanvas } from '../../helpers/dashboard-demos/canvas-mechanics-helper';
 import { reseedDashDemoData } from '../../helpers/dashboard-demos-test-helper';
@@ -122,13 +123,32 @@ async function runSeedScript(script: string): Promise<void> {
   expect(accepted.status, 'the seed script was accepted').toBe(200);
 }
 
+/** What the Northwind database itself answers, or null where it does not know the table. */
+async function inTheData(sql: string): Promise<Row[] | null> {
+  const answer = await adminFetch(`${SERVER_URL}/api/queries/run-sql`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ connectionId: NORTHWIND_CODE, sql }),
+  });
+  return answer.ok ? (await answer.json()).data : null;
+}
+
+/**
+ * The widgets a person made by clicks show what the data has: each one's published rows are those of its question in SQL, asked beside the
+ * dashboard, a number to the cent. Which of two equal ones comes first is not said.
+ */
+async function expectAsInTheData(dashboard: BuiltDashboard, asked: Record<string, string>, filters: Record<string, string | number> = {}): Promise<void> {
+  const shown = (cell: unknown) => (cell === null || cell === '' || Number.isNaN(Number(cell)) ? String(cell) : Number(cell).toFixed(2));
+  const lines = (rows: Row[]) => rows.map((row) => Object.values(row).map(shown).join(' | ')).sort();
+  for (const [key, sql] of Object.entries(asked)) {
+    const wanted = lines((await inTheData(sql))!);
+    expect(wanted.length, `${key}: the data has rows for it`).toBeGreaterThan(0);
+    expect(lines(await dashboard.rowsOf(key, filters)), `${key}: the rows of the data`).toEqual(wanted);
+  }
+}
+
 /** The rows of `geo_locations`, or null while the table is not there. */
 async function geoLocationsCount(): Promise<number | null> {
-  const answer = await adminFetch(`${SERVER_URL}/api/queries/run-sql`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ connectionId: NORTHWIND_CODE, sql: 'SELECT COUNT(*) AS n FROM geo_locations' }),
-  });
-  return answer.ok ? Number((await answer.json()).data[0].n) : null;
+  const rows = await inTheData('SELECT COUNT(*) AS n FROM geo_locations');
+  return rows && Number(rows[0].n);
 }
 
 async function setupGeoLocations(): Promise<void> {
@@ -263,29 +283,24 @@ test.describe('Data Canvas Use Cases', () => {
         { kind: 'displayConfig', widget: 'value', config: { title: 'Discontinued products' } },
         { kind: 'place', grid: { x: 6, y: 2, w: 6, h: 2 } },
 
-        // The category stands in a table of its own, and so do the names of the products: SQL joins them.
-        { kind: 'startQuery', key: 'revenue by category' },
+        // The lines of the orders have the money. The name of the product is one table further, the category two.
+        { kind: 'pickTable', key: 'revenue by category', table: 'Order Details' },
         {
-          kind: 'sql',
-          sql: `SELECT c.CategoryName, SUM(od.UnitPrice * od.Quantity) AS revenue
-FROM "Order Details" od
-JOIN Products p ON p.ProductID = od.ProductID
-JOIN Categories c ON c.CategoryID = p.CategoryID
-GROUP BY c.CategoryName
-ORDER BY revenue DESC`,
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }],
+            groupBy: ['category.CategoryName'], sort: [{ column: 'revenue_sum', direction: 'DESC' }],
+          },
         },
-        { kind: 'look', at: 'visual', sees: ['it reads several tables together (JOIN)'] },
         { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 4 } },
 
-        { kind: 'startQuery', key: 'top products' },
+        { kind: 'pickTable', key: 'top products', table: 'Order Details' },
         {
-          kind: 'sql',
-          sql: `SELECT p.ProductName, SUM(od.UnitPrice * od.Quantity) AS revenue
-FROM "Order Details" od
-JOIN Products p ON p.ProductID = od.ProductID
-GROUP BY p.ProductName
-ORDER BY revenue DESC
-LIMIT 10`,
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }],
+            groupBy: ['product.ProductName'], sort: [{ column: 'revenue_sum', direction: 'DESC' }], limit: 10,
+          },
         },
         { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 4 } },
 
@@ -311,6 +326,14 @@ LIMIT 10`,
       const [{ count: discontinued }] = await dashboard.rowsOf('discontinued');
       expect(Number(discontinued)).toBeGreaterThan(0);
       expect(await dashboard.rowsOf('revenue by category'), 'one bar for each of the 8 categories').toHaveLength(8);
+      await expectAsInTheData(dashboard, {
+        'revenue by category': `SELECT c.CategoryName, SUM(od.UnitPrice * od.Quantity)
+FROM "Order Details" od JOIN Products p ON p.ProductID = od.ProductID JOIN Categories c ON c.CategoryID = p.CategoryID
+GROUP BY c.CategoryName`,
+        'top products': `SELECT p.ProductName, SUM(od.UnitPrice * od.Quantity) AS revenue
+FROM "Order Details" od JOIN Products p ON p.ProductID = od.ProductID
+GROUP BY p.ProductName ORDER BY revenue DESC LIMIT 10`,
+      });
       const toOrder = await dashboard.rowsOf('to order again');
       expect(toOrder.length).toBeGreaterThan(0);
       for (const row of toOrder) expect(Number(row.UnitsInStock), `${row.ProductName} is below its reorder level`).toBeLessThan(Number(row.ReorderLevel));
@@ -328,15 +351,11 @@ LIMIT 10`,
         { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }] } },
         { kind: 'place', grid: { x: 0, y: 2, w: 4, h: 2 } },
 
-        // An order only has the number of its employee: SQL joins the name.
-        { kind: 'startQuery', key: 'freight by employee' },
+        // An order only has the number of its employee: the name is a column of the linked table.
+        { kind: 'pickTable', key: 'freight by employee', table: 'Orders' },
         {
-          kind: 'sql',
-          sql: `SELECT e.LastName, SUM(o.Freight) AS total_freight
-FROM Orders o
-JOIN Employees e ON e.EmployeeID = o.EmployeeID
-GROUP BY e.LastName
-ORDER BY total_freight DESC`,
+          kind: 'visualQuery',
+          query: { summarize: [{ aggregation: 'SUM', field: 'Freight' }], groupBy: ['employee.LastName'], sort: [{ column: 'Freight_sum', direction: 'DESC' }] },
         },
         { kind: 'place', grid: { x: 4, y: 2, w: 8, h: 5 } },
 
@@ -362,6 +381,7 @@ ORDER BY total_freight DESC`,
       await dashboard.open({ value: 1, chart: 1, trend: 1, map: 1, tabulator: 1 });
       const [{ count: employees }] = await dashboard.rowsOf('employees');
       expect(employees, 'the test data has 3 employees (NorthwindDataGenerator.createEmployees)').toBe(3);
+      await expectAsInTheData(dashboard, { 'freight by employee': 'SELECT e.LastName, SUM(o.Freight) FROM Orders o JOIN Employees e ON e.EmployeeID = o.EmployeeID GROUP BY e.LastName' });
       const directory = await dashboard.rowsOf('directory');
       expect(directory, 'the directory names each of them').toHaveLength(3);
       for (const row of directory) {
@@ -381,19 +401,15 @@ ORDER BY total_freight DESC`,
         { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }] } },
         { kind: 'place', grid: { x: 0, y: 2, w: 4, h: 2 } },
 
-        // The lines of an order have the money, the customer has the name: SQL joins the three tables.
-        { kind: 'startQuery', key: 'top 10 by revenue' },
+        // The lines of an order have the money, the customer has the name: from one to the other goes by the order.
+        { kind: 'pickTable', key: 'top 10 by revenue', table: 'Order Details' },
         {
-          kind: 'sql',
-          sql: `SELECT c.CompanyName, SUM(od.UnitPrice * od.Quantity) AS revenue
-FROM "Order Details" od
-JOIN Orders o ON o.OrderID = od.OrderID
-JOIN Customers c ON c.CustomerID = o.CustomerID
-GROUP BY c.CompanyName
-ORDER BY revenue DESC
-LIMIT 10`,
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }],
+            groupBy: ['customer.CompanyName'], sort: [{ column: 'revenue_sum', direction: 'DESC' }], limit: 10,
+          },
         },
-        { kind: 'look', at: 'visual', sees: ['it reads several tables together (JOIN)'] },
         { kind: 'place', grid: { x: 4, y: 2, w: 8, h: 5 } },
 
         { kind: 'pickTable', key: 'top 10 by orders', table: 'Orders' },
@@ -427,7 +443,12 @@ LIMIT 10`,
       expect(Number(customers)).toBeGreaterThan(0);
       const best = await dashboard.rowsOf('top 10 by revenue');
       expect(best).toHaveLength(10);
-      for (const row of best) expect(Number(row.revenue), String(row.CompanyName)).toBeGreaterThan(0);
+      for (const [i, row] of best.slice(1).entries()) expect(Number(row.revenue_sum), 'the best one first').toBeLessThanOrEqual(Number(best[i].revenue_sum));
+      await expectAsInTheData(dashboard, {
+        'top 10 by revenue': `SELECT c.CompanyName, SUM(od.UnitPrice * od.Quantity) AS revenue
+FROM "Order Details" od JOIN Orders o ON o.OrderID = od.OrderID JOIN Customers c ON c.CustomerID = o.CustomerID
+GROUP BY c.CompanyName ORDER BY revenue DESC LIMIT 10`,
+      });
       const often = await dashboard.rowsOf('top 10 by orders');
       expect(often).toHaveLength(10);
       expect(Number(often[0].count), 'the one with the most orders comes first').toBeGreaterThanOrEqual(Number(often[9].count));
@@ -451,15 +472,11 @@ LIMIT 10`,
         { kind: 'displayConfig', widget: 'value', config: { title: 'Products at their reorder threshold' } },
         { kind: 'place', grid: { x: 6, y: 2, w: 6, h: 2 } },
 
-        // A product only has the number of its supplier: SQL joins the name.
-        { kind: 'startQuery', key: 'products by supplier' },
+        // A product only has the number of its supplier: the name is a column of the linked table.
+        { kind: 'pickTable', key: 'products by supplier', table: 'Products' },
         {
-          kind: 'sql',
-          sql: `SELECT s.CompanyName, COUNT(p.ProductID) AS product_count
-FROM Products p
-JOIN Suppliers s ON s.SupplierID = p.SupplierID
-GROUP BY s.CompanyName
-ORDER BY product_count DESC`,
+          kind: 'visualQuery',
+          query: { summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: ['supplier.CompanyName'], sort: [{ column: 'count', direction: 'DESC' }] },
         },
         { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
 
@@ -486,6 +503,9 @@ ORDER BY product_count DESC`,
       await dashboard.open({ value: 2, chart: 1, map: 1, tabulator: 1 });
       const [{ count: suppliers }] = await dashboard.rowsOf('suppliers');
       expect(Number(suppliers)).toBeGreaterThan(0);
+      await expectAsInTheData(dashboard, {
+        'products by supplier': 'SELECT s.CompanyName, COUNT(*) FROM Products p JOIN Suppliers s ON s.SupplierID = p.SupplierID GROUP BY s.CompanyName',
+      });
       const alerts = await dashboard.rowsOf('reorder alerts');
       expect(alerts.length).toBeGreaterThan(0);
       for (const row of alerts) expect(Number(row.UnitsInStock), `${row.ProductName} is at its reorder level or below`).toBeLessThanOrEqual(Number(row.ReorderLevel));
@@ -509,7 +529,7 @@ ORDER BY product_count DESC`,
         },
         { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-        // An order only has the number of its carrier: SQL joins the name, in every widget.
+        // The number of the carrier is called `ShipVia`, which says nothing of the carriers: here SQL says how the two tables go together, in every widget.
         { kind: 'startQuery', key: 'freight' },
         {
           kind: 'sql',
@@ -518,7 +538,6 @@ FROM Orders o
 JOIN Shippers s ON s.ShipperID = o.ShipVia
 WHERE s.CompanyName = \${shipper}`,
         },
-        { kind: 'look', at: 'visual', sees: ['it reads several tables together (JOIN)'] },
         { kind: 'place', grid: { x: 0, y: 2, w: 6, h: 2 } },
 
         // An order that has not left yet is neither on time nor late.
@@ -609,51 +628,45 @@ FROM (SELECT SUM(UnitPrice * Quantity) AS order_total FROM "Order Details" GROUP
         },
         { kind: 'place', grid: { x: 6, y: 2, w: 6, h: 2 } },
 
-        // The lines have the money, other tables the category, the day, the country and the employee: SQL joins them.
-        { kind: 'startQuery', key: 'revenue by category' },
+        // The lines have the money, other tables the category, the day, the country and the employee.
+        { kind: 'pickTable', key: 'revenue by category', table: 'Order Details' },
         {
-          kind: 'sql',
-          sql: `SELECT c.CategoryName, SUM(od.UnitPrice * od.Quantity) AS revenue
-FROM "Order Details" od
-JOIN Products p ON p.ProductID = od.ProductID
-JOIN Categories c ON c.CategoryID = p.CategoryID
-GROUP BY c.CategoryName
-ORDER BY revenue DESC`,
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }],
+            groupBy: ['category.CategoryName'], sort: [{ column: 'revenue_sum', direction: 'DESC' }],
+          },
         },
         { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
 
-        { kind: 'startQuery', key: 'revenue by quarter' },
+        { kind: 'pickTable', key: 'revenue by quarter', table: 'Order Details' },
         {
-          kind: 'sql',
-          sql: `SELECT STRFTIME('%Y', o.OrderDate / 1000, 'unixepoch') || '-Q' || CAST((STRFTIME('%m', o.OrderDate / 1000, 'unixepoch') + 2) / 3 AS INTEGER) AS yr_quarter,
-       SUM(od.UnitPrice * od.Quantity) AS revenue
-FROM Orders o
-JOIN "Order Details" od ON od.OrderID = o.OrderID
-GROUP BY yr_quarter
-ORDER BY yr_quarter`,
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }],
+            groupBy: [{ column: 'order.OrderDate', by: 'quarter' }],
+          },
         },
         { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 5 } },
 
-        { kind: 'startQuery', key: 'revenue by month' },
+        { kind: 'pickTable', key: 'revenue by month', table: 'Order Details' },
         {
-          kind: 'sql',
-          sql: `SELECT STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') AS order_month, SUM(od.UnitPrice * od.Quantity) AS revenue
-FROM Orders o
-JOIN "Order Details" od ON od.OrderID = o.OrderID
-GROUP BY order_month
-ORDER BY order_month`,
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }],
+            groupBy: [{ column: 'order.OrderDate', by: 'month' }],
+          },
         },
         { kind: 'visualizeAs', widget: 'trend' },
         { kind: 'place', grid: { x: 0, y: 9, w: 6, h: 5 } },
 
-        { kind: 'startQuery', key: 'revenue by country' },
+        { kind: 'pickTable', key: 'revenue by country', table: 'Order Details' },
         {
-          kind: 'sql',
-          sql: `SELECT o.ShipCountry, SUM(od.UnitPrice * od.Quantity) AS revenue
-FROM Orders o
-JOIN "Order Details" od ON od.OrderID = o.OrderID
-GROUP BY o.ShipCountry
-ORDER BY revenue DESC`,
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }],
+            groupBy: ['order.ShipCountry'], sort: [{ column: 'revenue_sum', direction: 'DESC' }],
+          },
         },
         { kind: 'visualizeAs', widget: 'chart' },
         { kind: 'place', grid: { x: 6, y: 9, w: 6, h: 5 } },
@@ -661,16 +674,13 @@ ORDER BY revenue DESC`,
         { kind: 'addElement', element: 'divider', key: 'line' },
         { kind: 'place', grid: { x: 0, y: 14, w: 12, h: 1 } },
 
-        { kind: 'startQuery', key: 'employees by category' },
+        { kind: 'pickTable', key: 'employees by category', table: 'Order Details' },
         {
-          kind: 'sql',
-          sql: `SELECT e.LastName, c.CategoryName, SUM(od.UnitPrice * od.Quantity) AS revenue
-FROM Orders o
-JOIN Employees e ON e.EmployeeID = o.EmployeeID
-JOIN "Order Details" od ON od.OrderID = o.OrderID
-JOIN Products p ON p.ProductID = od.ProductID
-JOIN Categories c ON c.CategoryID = p.CategoryID
-GROUP BY e.LastName, c.CategoryName`,
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }],
+            groupBy: ['employee.LastName', 'category.CategoryName'],
+          },
         },
         { kind: 'visualizeAs', widget: 'pivot' },
         { kind: 'place', grid: { x: 0, y: 15, w: 12, h: 6 } },
@@ -685,17 +695,31 @@ GROUP BY e.LastName, c.CategoryName`,
       expect(categories, 'one bar for each of the 8 categories').toHaveLength(8);
       for (const row of categories) {
         expect(row.CategoryName).toBeTruthy();
-        expect(Number(row.revenue), String(row.CategoryName)).toBeGreaterThan(0);
+        expect(Number(row.revenue_sum), String(row.CategoryName)).toBeGreaterThan(0);
       }
+      await expectAsInTheData(dashboard, {
+        'revenue by category': `SELECT c.CategoryName, SUM(od.UnitPrice * od.Quantity)
+FROM "Order Details" od JOIN Products p ON p.ProductID = od.ProductID JOIN Categories c ON c.CategoryID = p.CategoryID
+GROUP BY c.CategoryName`,
+        'revenue by month': `SELECT STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') AS order_month, SUM(od.UnitPrice * od.Quantity)
+FROM "Order Details" od JOIN Orders o ON o.OrderID = od.OrderID
+GROUP BY order_month`,
+        'revenue by country': 'SELECT o.ShipCountry, SUM(od.UnitPrice * od.Quantity) FROM "Order Details" od JOIN Orders o ON o.OrderID = od.OrderID GROUP BY o.ShipCountry',
+        'employees by category': `SELECT e.LastName, c.CategoryName, SUM(od.UnitPrice * od.Quantity)
+FROM "Order Details" od JOIN Orders o ON o.OrderID = od.OrderID JOIN Employees e ON e.EmployeeID = o.EmployeeID
+JOIN Products p ON p.ProductID = od.ProductID JOIN Categories c ON c.CategoryID = p.CategoryID
+GROUP BY e.LastName, c.CategoryName`,
+      });
 
       // The orders span 1996 to 1998, or as many quarters as the test data has: each keeps its year.
       const quarters = await dashboard.rowsOf('revenue by quarter');
       expect(quarters.length).toBeGreaterThanOrEqual(7);
       expect(quarters.length).toBeLessThanOrEqual(10);
       for (const row of quarters) {
-        expect(String(row.yr_quarter)).toMatch(/^\d{4}-Q[1-4]$/);
-        expect(Number(row.revenue), String(row.yr_quarter)).toBeGreaterThan(0);
+        expect(String(row.OrderDate)).toMatch(/^\d{4}-Q[1-4]$/);
+        expect(Number(row.revenue_sum), String(row.OrderDate)).toBeGreaterThan(0);
       }
+      expect(quarters.reduce((sum, row) => sum + Number(row.revenue_sum), 0), 'the quarters together are all the revenue').toBeCloseTo(Number(revenue), 2);
     });
   });
 
@@ -715,15 +739,14 @@ GROUP BY e.LastName, c.CategoryName`,
         { kind: 'displayConfig', widget: 'value', config: { title: 'Products to order again' } },
         { kind: 'place', grid: { x: 6, y: 2, w: 6, h: 2 } },
 
-        // The name of a category stands in a table of its own: SQL joins it.
-        { kind: 'startQuery', key: 'stock value by category' },
+        // The name of a category stands in a table of its own, one link away.
+        { kind: 'pickTable', key: 'stock value by category', table: 'Products' },
         {
-          kind: 'sql',
-          sql: `SELECT c.CategoryName, SUM(p.UnitPrice * p.UnitsInStock) AS stock_value
-FROM Products p
-JOIN Categories c ON c.CategoryID = p.CategoryID
-GROUP BY c.CategoryName
-ORDER BY stock_value DESC`,
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'stock_value', left: 'UnitPrice', by: '*', right: 'UnitsInStock' }], summarize: [{ aggregation: 'SUM', field: 'stock_value' }],
+            groupBy: ['category.CategoryName'], sort: [{ column: 'stock_value_sum', direction: 'DESC' }],
+          },
         },
         { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
 
@@ -757,6 +780,10 @@ ORDER BY stock_value DESC`,
       const [[{ UnitsInStock_sum: stock }], [{ count: toOrder }]] = [await dashboard.rowsOf('stock'), await dashboard.rowsOf('to order again')];
       expect(Number(stock)).toBeGreaterThan(0);
       expect(Number(toOrder)).toBeGreaterThan(0);
+      await expectAsInTheData(dashboard, {
+        'stock value by category': `SELECT c.CategoryName, SUM(p.UnitPrice * p.UnitsInStock)
+FROM Products p JOIN Categories c ON c.CategoryID = p.CategoryID GROUP BY c.CategoryName`,
+      });
       const ranges = await dashboard.rowsOf('products by price range');
       expect(ranges.reduce((sum, row) => sum + Number(row.count), 0), 'every product has one price range').toBe(20);
       const low = await dashboard.rowsOf('low stock');
@@ -845,7 +872,7 @@ ORDER BY stock_value DESC`,
         { kind: 'visualizeAs', widget: 'trend' },
         { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
 
-        // An order only has the number of its shipper: SQL joins the name.
+        // The number of the shipper is called `ShipVia`, which says nothing of the shippers: SQL says how the two tables go together.
         { kind: 'startQuery', key: 'orders by shipper' },
         {
           kind: 'sql',
@@ -894,64 +921,46 @@ ORDER BY order_count DESC`,
         { kind: 'addElement', element: 'text', key: 'header', text: '## Category Analysis\n\nProduct count · Stock by product · Revenue per product · Unit prices.' },
         { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-        // A product only has the number of its category: SQL joins the name the filter asks for, in every widget.
-        { kind: 'startQuery', key: 'products' },
-        {
-          kind: 'sql',
-          sql: `SELECT COUNT(*) AS product_count
-FROM Products p
-JOIN Categories c ON c.CategoryID = p.CategoryID
-WHERE c.CategoryName = \${category}`,
-        },
-        { kind: 'look', at: 'visual', sees: ['it reads several tables together (JOIN)'] },
+        // A product only has the number of its category, the filter asks for its name: every widget follows it by itself, over the link.
+        { kind: 'pickTable', key: 'products', table: 'Products' },
+        { kind: 'visualQuery', query: { summarize: [{ aggregation: 'COUNT', field: '*' }] } },
+        { kind: 'look', at: 'finetune', sees: ['LEFT JOIN "Categories"', '= ${category}'] },
         { kind: 'place', grid: { x: 0, y: 2, w: 12, h: 2 } },
 
-        { kind: 'startQuery', key: 'stock' },
+        { kind: 'pickTable', key: 'stock', table: 'Products' },
         {
-          kind: 'sql',
-          sql: `SELECT p.ProductName, p.UnitsInStock AS stock
-FROM Products p
-JOIN Categories c ON c.CategoryID = p.CategoryID
-WHERE c.CategoryName = \${category}
-ORDER BY stock DESC`,
+          kind: 'visualQuery',
+          query: { summarize: [{ aggregation: 'SUM', field: 'UnitsInStock' }], groupBy: ['ProductName'], sort: [{ column: 'UnitsInStock_sum', direction: 'DESC' }] },
         },
         { kind: 'place', grid: { x: 0, y: 4, w: 4, h: 5 } },
 
-        { kind: 'startQuery', key: 'revenue' },
+        { kind: 'pickTable', key: 'revenue', table: 'Order Details' },
         {
-          kind: 'sql',
-          sql: `SELECT p.ProductName, ROUND(SUM(od.UnitPrice * od.Quantity), 2) AS revenue
-FROM "Order Details" od
-JOIN Products p ON p.ProductID = od.ProductID
-JOIN Categories c ON c.CategoryID = p.CategoryID
-WHERE c.CategoryName = \${category}
-GROUP BY p.ProductName
-ORDER BY revenue DESC`,
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }],
+            groupBy: ['product.ProductName'], sort: [{ column: 'revenue_sum', direction: 'DESC' }],
+          },
         },
         { kind: 'place', grid: { x: 4, y: 4, w: 4, h: 5 } },
 
-        { kind: 'startQuery', key: 'prices' },
+        { kind: 'pickTable', key: 'prices', table: 'Products' },
         {
-          kind: 'sql',
-          sql: `SELECT p.ProductName, p.UnitPrice
-FROM Products p
-JOIN Categories c ON c.CategoryID = p.CategoryID
-WHERE c.CategoryName = \${category}
-ORDER BY p.UnitPrice DESC`,
+          kind: 'visualQuery',
+          query: { summarize: [{ aggregation: 'AVG', field: 'UnitPrice' }], groupBy: ['ProductName'], sort: [{ column: 'UnitPrice_avg', direction: 'DESC' }] },
         },
         { kind: 'place', grid: { x: 8, y: 4, w: 4, h: 5 } },
 
         { kind: 'addElement', element: 'divider', key: 'line' },
         { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 1 } },
 
-        { kind: 'startQuery', key: 'product detail' },
+        { kind: 'pickTable', key: 'product detail', table: 'Products' },
         {
-          kind: 'sql',
-          sql: `SELECT p.ProductName, c.CategoryName, p.UnitPrice, p.UnitsInStock, p.ReorderLevel
-FROM Products p
-JOIN Categories c ON c.CategoryID = p.CategoryID
-WHERE c.CategoryName = \${category}
-ORDER BY p.ProductName`,
+          kind: 'visualQuery',
+          query: {
+            sort: [{ column: 'ProductName', direction: 'ASC' }],
+            columns: ['ProductName', 'category.CategoryName', 'UnitPrice', 'UnitsInStock', 'ReorderLevel'],
+          },
         },
         { kind: 'visualizeAs', widget: 'tabulator' },
         { kind: 'place', grid: { x: 0, y: 10, w: 12, h: 4 } },
@@ -964,6 +973,16 @@ ORDER BY p.ProductName`,
         expect(rows.length, category).toBeGreaterThan(0);
         for (const row of rows) expect(row.CategoryName).toBe(category);
         products.push(rows.map((row) => String(row.ProductName)));
+        // The number, the charts and the table are of this category, each of them.
+        const [{ count }] = await dashboard.rowsOf('products', { category });
+        expect(count, `${category}: the number over the table counts its rows`).toBe(rows.length);
+        const ofCategory = `JOIN Categories c ON c.CategoryID = p.CategoryID WHERE c.CategoryName = '${category}'`;
+        await expectAsInTheData(dashboard, {
+          stock: `SELECT p.ProductName, p.UnitsInStock FROM Products p ${ofCategory}`,
+          revenue: `SELECT p.ProductName, SUM(od.UnitPrice * od.Quantity)
+FROM "Order Details" od JOIN Products p ON p.ProductID = od.ProductID ${ofCategory} GROUP BY p.ProductName`,
+          prices: `SELECT p.ProductName, p.UnitPrice FROM Products p ${ofCategory}`,
+        }, { category });
       }
       const [beverages, dairy] = products;
       expect(dairy.filter((name) => beverages.includes(name)), 'no product is in both categories').toEqual([]);
@@ -992,16 +1011,13 @@ FROM (SELECT SUM(od.UnitPrice * od.Quantity) AS total
         },
         { kind: 'place', grid: { x: 0, y: 2, w: 12, h: 2 } },
 
-        { kind: 'startQuery', key: 'top by revenue' },
+        { kind: 'pickTable', key: 'top by revenue', table: 'Order Details' },
         {
-          kind: 'sql',
-          sql: `SELECT c.CompanyName, SUM(od.UnitPrice * od.Quantity) AS revenue
-FROM "Order Details" od
-JOIN Orders o ON o.OrderID = od.OrderID
-JOIN Customers c ON c.CustomerID = o.CustomerID
-GROUP BY c.CompanyName
-ORDER BY revenue DESC
-LIMIT \${topN}`,
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }],
+            groupBy: ['customer.CompanyName'], sort: [{ column: 'revenue_sum', direction: 'DESC' }], limit: '${topN}',
+          },
         },
         { kind: 'place', grid: { x: 0, y: 4, w: 4, h: 5 } },
 
@@ -1013,15 +1029,13 @@ LIMIT \${topN}`,
         { kind: 'look', at: 'finetune', sees: ['ORDER BY COUNT(*) DESC', 'LIMIT ${topN}'] },
         { kind: 'place', grid: { x: 4, y: 4, w: 4, h: 5 } },
 
-        { kind: 'startQuery', key: 'revenue by country' },
+        { kind: 'pickTable', key: 'revenue by country', table: 'Order Details' },
         {
-          kind: 'sql',
-          sql: `SELECT cu.Country, SUM(od.UnitPrice * od.Quantity) AS revenue
-FROM "Order Details" od
-JOIN Orders o ON o.OrderID = od.OrderID
-JOIN Customers cu ON cu.CustomerID = o.CustomerID
-GROUP BY cu.Country
-ORDER BY revenue DESC`,
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }],
+            groupBy: ['customer.Country'], sort: [{ column: 'revenue_sum', direction: 'DESC' }],
+          },
         },
         { kind: 'visualizeAs', widget: 'chart' },
         { kind: 'place', grid: { x: 8, y: 4, w: 4, h: 5 } },
@@ -1029,15 +1043,13 @@ ORDER BY revenue DESC`,
         { kind: 'addElement', element: 'divider', key: 'line' },
         { kind: 'place', grid: { x: 0, y: 9, w: 12, h: 1 } },
 
-        { kind: 'startQuery', key: 'ranking' },
+        { kind: 'pickTable', key: 'ranking', table: 'Orders' },
         {
-          kind: 'sql',
-          sql: `SELECT o.CustomerID, c.CompanyName, COUNT(*) AS orders, SUM(o.Freight) AS total_freight, MAX(o.OrderDate) AS last_order_date
-FROM Orders o
-JOIN Customers c ON c.CustomerID = o.CustomerID
-GROUP BY o.CustomerID, c.CompanyName
-ORDER BY orders DESC
-LIMIT \${topN}`,
+          kind: 'visualQuery',
+          query: {
+            summarize: [{ aggregation: 'COUNT', field: '*' }, { aggregation: 'SUM', field: 'Freight' }, { aggregation: 'MAX', field: 'OrderDate' }],
+            groupBy: ['CustomerID', 'customer.CompanyName'], sort: [{ column: 'count', direction: 'DESC' }], limit: '${topN}',
+          },
         },
         { kind: 'visualizeAs', widget: 'tabulator' },
         { kind: 'place', grid: { x: 0, y: 10, w: 12, h: 4 } },
@@ -1047,9 +1059,18 @@ LIMIT \${topN}`,
       for (const topN of [5, 10, 25]) {
         const ranking = await dashboard.rowsOf('ranking', { topN });
         expect(ranking, `the top ${topN}`).toHaveLength(topN);
-        expect(Number(ranking[0].orders), 'the one with the most orders comes first').toBeGreaterThanOrEqual(Number(ranking[1].orders));
+        expect(Number(ranking[0].count), 'the one with the most orders comes first').toBeGreaterThanOrEqual(Number(ranking[1].count));
+        await expectAsInTheData(dashboard, {
+          'top by revenue': `SELECT c.CompanyName, SUM(od.UnitPrice * od.Quantity) AS revenue
+FROM "Order Details" od JOIN Orders o ON o.OrderID = od.OrderID JOIN Customers c ON c.CustomerID = o.CustomerID
+GROUP BY c.CompanyName ORDER BY revenue DESC LIMIT ${topN}`,
+        }, { topN });
         expect(await dashboard.rowsOf('top by orders', { topN }), `the top ${topN} of the chart`).toHaveLength(topN);
       }
+      await expectAsInTheData(dashboard, {
+        'revenue by country': `SELECT c.Country, SUM(od.UnitPrice * od.Quantity)
+FROM "Order Details" od JOIN Orders o ON o.OrderID = od.OrderID JOIN Customers c ON c.CustomerID = o.CustomerID GROUP BY c.Country`,
+      });
     });
   });
 
@@ -1071,15 +1092,11 @@ return [[top_performer_freight: team[0].freight, ahead_of_the_next: team[0].frei
         { kind: 'visualizeAs', widget: 'value' },
         { kind: 'place', grid: { x: 0, y: 2, w: 4, h: 2 } },
 
-        // An order only has the number of its employee: SQL joins the name.
-        { kind: 'startQuery', key: 'freight by employee' },
+        // An order only has the number of its employee: the name is a column of the linked table.
+        { kind: 'pickTable', key: 'freight by employee', table: 'Orders' },
         {
-          kind: 'sql',
-          sql: `SELECT e.LastName, SUM(o.Freight) AS total_freight
-FROM Orders o
-JOIN Employees e ON e.EmployeeID = o.EmployeeID
-GROUP BY e.LastName
-ORDER BY total_freight DESC`,
+          kind: 'visualQuery',
+          query: { summarize: [{ aggregation: 'SUM', field: 'Freight' }], groupBy: ['employee.LastName'], sort: [{ column: 'Freight_sum', direction: 'DESC' }] },
         },
         { kind: 'place', grid: { x: 4, y: 2, w: 8, h: 5 } },
 
@@ -1094,14 +1111,13 @@ ORDER BY total_freight DESC`,
         { kind: 'addElement', element: 'divider', key: 'line' },
         { kind: 'place', grid: { x: 0, y: 12, w: 12, h: 1 } },
 
-        { kind: 'startQuery', key: 'performance' },
+        { kind: 'pickTable', key: 'performance', table: 'Orders' },
         {
-          kind: 'sql',
-          sql: `SELECT e.LastName, e.FirstName, COUNT(o.OrderID) AS orders, SUM(o.Freight) AS total_freight, AVG(o.Freight) AS avg_freight
-FROM Orders o
-JOIN Employees e ON e.EmployeeID = o.EmployeeID
-GROUP BY e.EmployeeID, e.LastName, e.FirstName
-ORDER BY total_freight DESC`,
+          kind: 'visualQuery',
+          query: {
+            summarize: [{ aggregation: 'COUNT', field: '*' }, { aggregation: 'SUM', field: 'Freight' }, { aggregation: 'AVG', field: 'Freight' }],
+            groupBy: ['employee.LastName', 'employee.FirstName'], sort: [{ column: 'Freight_sum', direction: 'DESC' }],
+          },
         },
         { kind: 'visualizeAs', widget: 'tabulator' },
         { kind: 'displayConfig', widget: 'tabulator', config: { title: 'Performance' } },
@@ -1112,14 +1128,15 @@ ORDER BY total_freight DESC`,
       const byEmployee = await dashboard.rowsOf('freight by employee');
       expect(byEmployee, 'the test data has 3 employees').toHaveLength(3);
       for (const row of byEmployee) {
-        expect(row.LastName).toBeTruthy();
-        expect(Number(row.total_freight), String(row.LastName)).toBeGreaterThan(0);
+        expect(row.EmployeeLastName).toBeTruthy();
+        expect(Number(row.Freight_sum), String(row.EmployeeLastName)).toBeGreaterThan(0);
       }
-      expect(Number(byEmployee[0].total_freight), 'the best one comes first').toBeGreaterThanOrEqual(Number(byEmployee[1].total_freight));
+      expect(Number(byEmployee[0].Freight_sum), 'the best one comes first').toBeGreaterThanOrEqual(Number(byEmployee[1].Freight_sum));
+      await expectAsInTheData(dashboard, { 'freight by employee': 'SELECT e.LastName, SUM(o.Freight) FROM Orders o JOIN Employees e ON e.EmployeeID = o.EmployeeID GROUP BY e.LastName' });
 
       const [best] = await dashboard.rowsOf('top performer');
-      expect(Number(best.top_performer_freight), 'the script finds the same best one').toBeCloseTo(Number(byEmployee[0].total_freight), 2);
-      expect(Number(best.ahead_of_the_next)).toBeCloseTo(Number(byEmployee[0].total_freight) - Number(byEmployee[1].total_freight), 2);
+      expect(Number(best.top_performer_freight), 'the script finds the same best one').toBeCloseTo(Number(byEmployee[0].Freight_sum), 2);
+      expect(Number(best.ahead_of_the_next)).toBeCloseTo(Number(byEmployee[0].Freight_sum) - Number(byEmployee[1].Freight_sum), 2);
 
       // 18 months of orders (createBulkDashboardOrders).
       const months = await dashboard.rowsOf('freight by month');
@@ -1135,12 +1152,12 @@ ORDER BY total_freight DESC`,
 
       const performance = await dashboard.rowsOf('performance');
       expect(performance).toHaveLength(3);
-      expect(Number(performance[0].total_freight)).toBeGreaterThanOrEqual(Number(performance[1].total_freight));
+      expect(Number(performance[0].Freight_sum)).toBeGreaterThanOrEqual(Number(performance[1].Freight_sum));
       for (const row of performance) {
-        expect(row.LastName).toBeTruthy();
-        expect(row.FirstName).toBeTruthy();
-        expect(Number(row.orders), String(row.LastName)).toBeGreaterThan(0);
-        expect(Number(row.total_freight), String(row.LastName)).toBeGreaterThan(0);
+        expect(row.EmployeeLastName).toBeTruthy();
+        expect(row.EmployeeFirstName).toBeTruthy();
+        expect(Number(row.count), String(row.EmployeeLastName)).toBeGreaterThan(0);
+        expect(Number(row.Freight_sum), String(row.EmployeeLastName)).toBeGreaterThan(0);
       }
     });
   });
@@ -1161,15 +1178,14 @@ ORDER BY total_freight DESC`,
         { kind: 'addElement', element: 'text', key: 'header', text: '## Financial Summary\n\nRevenue · Freight · Average order value · Monthly trend · Quarterly breakdown.' },
         { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-        // The lines have the money, the orders the day: SQL joins them.
-        { kind: 'startQuery', key: 'revenue' },
+        // The lines have the money, the orders the day: the condition stands on the linked table.
+        { kind: 'pickTable', key: 'revenue', table: 'Order Details' },
         {
-          kind: 'sql',
-          sql: `SELECT SUM(od.UnitPrice * od.Quantity) AS total_revenue
-FROM "Order Details" od
-JOIN Orders o ON o.OrderID = od.OrderID
-WHERE STRFTIME('%Y-%m-%d', o.OrderDate / 1000, 'unixepoch') >= \${dateFrom}
-  AND STRFTIME('%Y-%m-%d', o.OrderDate / 1000, 'unixepoch') <= \${dateTo}`,
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }],
+            filters: [{ column: 'order.OrderDate', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' }],
+          },
         },
         { kind: 'place', grid: { x: 0, y: 2, w: 4, h: 2 } },
 
@@ -1208,23 +1224,21 @@ ORDER BY order_month`,
         },
         { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
 
-        { kind: 'startQuery', key: 'by quarter' },
+        { kind: 'pickTable', key: 'by quarter', table: 'Order Details' },
         {
-          kind: 'sql',
-          sql: `SELECT CAST((STRFTIME('%m', o.OrderDate / 1000, 'unixepoch') + 2) / 3 AS INTEGER) AS quarter, SUM(od.UnitPrice * od.Quantity) AS revenue
-FROM Orders o
-JOIN "Order Details" od ON od.OrderID = o.OrderID
-WHERE STRFTIME('%Y-%m-%d', o.OrderDate / 1000, 'unixepoch') >= \${dateFrom}
-  AND STRFTIME('%Y-%m-%d', o.OrderDate / 1000, 'unixepoch') <= \${dateTo}
-GROUP BY STRFTIME('%Y', o.OrderDate / 1000, 'unixepoch'), quarter
-ORDER BY STRFTIME('%Y', o.OrderDate / 1000, 'unixepoch'), quarter`,
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }],
+            filters: [{ column: 'order.OrderDate', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' }],
+            groupBy: [{ column: 'order.OrderDate', by: 'quarter' }],
+          },
         },
         { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 5 } },
       ]);
 
       await dashboard.open({ value: 3, chart: 2 });
       const year2023 = { dateFrom: '2023-01-01', dateTo: '2023-12-31' };
-      const [{ total_revenue: revenue }] = await dashboard.rowsOf('revenue', year2023);
+      const [{ revenue_sum: revenue }] = await dashboard.rowsOf('revenue', year2023);
       expect(Number(revenue)).toBeGreaterThan(0);
       const [{ Freight_sum: freight }] = await dashboard.rowsOf('freight', year2023);
       expect(Number(freight)).toBeGreaterThan(0);
@@ -1238,11 +1252,11 @@ ORDER BY STRFTIME('%Y', o.OrderDate / 1000, 'unixepoch'), quarter`,
       expect(ofTheMonths('revenue'), 'the months have the revenue of the tile').toBeCloseTo(Number(revenue), 2);
       expect(ofTheMonths('freight'), 'the months have the freight of the tile').toBeCloseTo(Number(freight), 2);
       const quarters = await dashboard.rowsOf('by quarter', year2023);
-      expect(quarters.map((row) => Number(row.quarter)), 'the four quarters of 2023, in their order').toEqual([1, 2, 3, 4]);
-      for (const row of quarters) expect(Number(row.revenue), `quarter ${row.quarter}`).toBeGreaterThan(0);
+      expect(quarters.map((row) => row.OrderDate), 'the four quarters of 2023, in their order').toEqual(['2023-Q1', '2023-Q2', '2023-Q3', '2023-Q4']);
+      expect(quarters.reduce((sum, row) => sum + Number(row.revenue_sum), 0), 'the quarters have the revenue of the tile').toBeCloseTo(Number(revenue), 2);
 
       const [none] = await dashboard.rowsOf('revenue', { dateFrom: '2030-01-01', dateTo: '2030-12-31' });
-      expect(Number(none.total_revenue ?? 0), 'nothing was sold in a year to come').toBe(0);
+      expect(Number(none.revenue_sum ?? 0), 'nothing was sold in a year to come').toBe(0);
     });
   });
 
@@ -1262,15 +1276,11 @@ ORDER BY STRFTIME('%Y', o.OrderDate / 1000, 'unixepoch'), quarter`,
         { kind: 'look', at: 'finetune', sees: ['AVG(', '"UnitPrice"', 'FROM "Products"'] },
         { kind: 'place', grid: { x: 6, y: 2, w: 6, h: 2 } },
 
-        // The name of a category stands in a table of its own: SQL joins it.
-        { kind: 'startQuery', key: 'products by category' },
+        // The name of a category stands in a table of its own, one link away.
+        { kind: 'pickTable', key: 'products by category', table: 'Products' },
         {
-          kind: 'sql',
-          sql: `SELECT c.CategoryName, COUNT(p.ProductID) AS product_count
-FROM Products p
-JOIN Categories c ON c.CategoryID = p.CategoryID
-GROUP BY c.CategoryName
-ORDER BY product_count DESC`,
+          kind: 'visualQuery',
+          query: { summarize: [{ aggregation: 'COUNT', field: '*' }], groupBy: ['category.CategoryName'], sort: [{ column: 'count', direction: 'DESC' }] },
         },
         { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
 
@@ -1302,8 +1312,9 @@ ORDER BY product_count DESC`,
       expect(categories, 'one bar for each of the 8 categories').toHaveLength(8);
       for (const row of categories) {
         expect(row.CategoryName).toBeTruthy();
-        expect(Number(row.product_count), String(row.CategoryName)).toBeGreaterThan(0);
+        expect(Number(row.count), String(row.CategoryName)).toBeGreaterThan(0);
       }
+      expect(categories.reduce((sum, row) => sum + Number(row.count), 0), 'every product has one category').toBe(20);
 
       const ranges = await dashboard.rowsOf('products by price range');
       expect(ranges.length).toBeGreaterThanOrEqual(2);
@@ -1335,15 +1346,13 @@ ORDER BY product_count DESC`,
         { kind: 'visualizeAs', widget: 'chart' },
         { kind: 'place', grid: { x: 4, y: 2, w: 8, h: 5 } },
 
-        // A product only has the number of its supplier: SQL joins the name.
-        { kind: 'startQuery', key: 'average price by supplier' },
+        // A product only has the number of its supplier: the name is a column of the linked table.
+        { kind: 'pickTable', key: 'average price by supplier', table: 'Products' },
         {
-          kind: 'sql',
-          sql: `SELECT s.CompanyName, AVG(p.UnitPrice) AS avg_price
-FROM Products p
-JOIN Suppliers s ON s.SupplierID = p.SupplierID
-GROUP BY s.CompanyName
-ORDER BY avg_price DESC`,
+          kind: 'visualQuery',
+          query: {
+            summarize: [{ aggregation: 'AVG', field: 'UnitPrice' }], groupBy: ['supplier.CompanyName'], sort: [{ column: 'UnitPrice_avg', direction: 'DESC' }],
+          },
         },
         { kind: 'place', grid: { x: 0, y: 7, w: 6, h: 5 } },
 
@@ -1379,10 +1388,9 @@ ORDER BY avg_price DESC`,
 
       const prices = await dashboard.rowsOf('average price by supplier');
       expect(prices, 'one bar for each supplier').toHaveLength(6);
-      for (const row of prices) {
-        expect(row.CompanyName).toBeTruthy();
-        expect(Number(row.avg_price), String(row.CompanyName)).toBeGreaterThan(0);
-      }
+      await expectAsInTheData(dashboard, {
+        'average price by supplier': 'SELECT s.CompanyName, AVG(p.UnitPrice) FROM Products p JOIN Suppliers s ON s.SupplierID = p.SupplierID GROUP BY s.CompanyName',
+      });
 
       const onTheMap = await dashboard.rowsOf('suppliers on the map');
       expect(onTheMap.reduce((sum, row) => sum + Number(row.count), 0), 'every supplier is on the map').toBe(6);
@@ -1585,15 +1593,14 @@ ORDER BY avg_price DESC`,
         },
         { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 5 } },
 
-        // The lines have the discount, the orders the day: SQL joins them.
-        { kind: 'startQuery', key: 'discount by month' },
+        // The lines have the discount, the orders the day: the month is one of the linked table.
+        { kind: 'pickTable', key: 'discount by month', table: 'Order Details' },
         {
-          kind: 'sql',
-          sql: `SELECT STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') AS order_month, SUM(od.Discount * od.UnitPrice * od.Quantity) AS discount_amount
-FROM "Order Details" od
-JOIN Orders o ON o.OrderID = od.OrderID
-GROUP BY order_month
-ORDER BY order_month`,
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'discount_amount', formula: 'Discount * UnitPrice * Quantity' }], summarize: [{ aggregation: 'SUM', field: 'discount_amount' }],
+            groupBy: [{ column: 'order.OrderDate', by: 'month' }],
+          },
         },
         { kind: 'visualizeAs', widget: 'trend' },
         { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 5 } },
@@ -1618,9 +1625,10 @@ ORDER BY order_month`,
       const months = await dashboard.rowsOf('discount by month');
       expect(months.length).toBeGreaterThan(0);
       for (const row of months) {
-        expect(String(row.order_month)).toMatch(/^\d{4}-\d{2}$/);
-        expect(Number(row.discount_amount), String(row.order_month)).toBeGreaterThanOrEqual(0);
+        expect(String(row.OrderDate)).toMatch(/^\d{4}-\d{2}$/);
+        expect(Number(row.discount_amount_sum), String(row.OrderDate)).toBeGreaterThanOrEqual(0);
       }
+      expect(months.reduce((sum, row) => sum + Number(row.discount_amount_sum), 0), 'the months together are all that was given away').toBeCloseTo(Number(givenAway), 2);
       expect((await dashboard.rowsOf('lines by discount')).map((row) => row.discount_bucket), 'many lines have none').toContain('No Discount');
 
       const over = async (minDiscount: number) => {
@@ -1656,20 +1664,19 @@ ORDER BY order_month`,
         { kind: 'look', at: 'finetune', sees: ['COUNT(*)', 'FROM "Orders"'] },
         { kind: 'place', grid: { x: 8, y: 2, w: 4, h: 2 } },
 
-        // The lines have the money, the orders the day: SQL joins them. The look of the chart is set by clicks.
-        { kind: 'startQuery', key: 'revenue by month' },
+        // The lines have the money, the orders the day.
+        { kind: 'pickTable', key: 'revenue by month', table: 'Order Details' },
         {
-          kind: 'sql',
-          sql: `SELECT STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') AS order_month, SUM(od.UnitPrice * od.Quantity) AS revenue
-FROM Orders o
-JOIN "Order Details" od ON od.OrderID = o.OrderID
-GROUP BY order_month
-ORDER BY order_month`,
+          kind: 'visualQuery',
+          query: {
+            computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }],
+            groupBy: [{ column: 'order.OrderDate', by: 'month' }],
+          },
         },
         {
           kind: 'displayConfig', widget: 'chart',
           config: {
-            title: 'Monthly Revenue Trend', type: 'area', numbers: [{ field: 'revenue', name: 'Monthly Revenue' }],
+            title: 'Monthly Revenue Trend', type: 'area', numbers: [{ field: 'revenue_sum', name: 'Monthly Revenue' }],
             yTitle: 'Revenue ($)',
           },
         },
@@ -1690,9 +1697,10 @@ ORDER BY order_month`,
       const months = await dashboard.rowsOf('revenue by month');
       expect(months.length).toBeGreaterThanOrEqual(12);
       for (const row of months) {
-        expect(String(row.order_month)).toMatch(/^\d{4}-\d{2}$/);
-        expect(Number(row.revenue), String(row.order_month)).toBeGreaterThan(0);
+        expect(String(row.OrderDate)).toMatch(/^\d{4}-\d{2}$/);
+        expect(Number(row.revenue_sum), String(row.OrderDate)).toBeGreaterThan(0);
       }
+      expect(months.reduce((sum, row) => sum + Number(row.revenue_sum), 0), 'the months together are the total revenue').toBeCloseTo(Number(revenue), 2);
 
       const countries = await dashboard.rowsOf('freight by country');
       expect(countries.length).toBeGreaterThan(1);
@@ -1716,7 +1724,7 @@ ORDER BY order_month`,
         { kind: 'addElement', element: 'text', key: 'header', text: '# Northwind Sales Dashboard\n\nWholesale distribution — revenue, customers & product performance.' },
         { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 2 } },
 
-        // The country stands with the orders, the money with their lines: SQL joins them. A country nobody has picked drops its line.
+        // The sample's own SQL, statement by statement, and what the Canvas reads in it. A country nobody has picked drops its line.
         { kind: 'startQuery', key: 'revenue' },
         {
           kind: 'sql',
@@ -1725,7 +1733,7 @@ FROM Orders o
 JOIN "Order Details" od ON od.OrderID = o.OrderID
 WHERE o.ShipCountry = \${country}`,
         },
-        { kind: 'look', at: 'visual', sees: ['it reads several tables together (JOIN)'] },
+        { kind: 'look', at: 'visual', sees: ['This is what your SQL asks. A change here writes it anew'] },
         { kind: 'place', grid: { x: 0, y: 2, w: 3, h: 2 } },
 
         { kind: 'pickTable', key: 'orders', table: 'Orders' },
@@ -1866,22 +1874,19 @@ ORDER BY country, category, year`,
           { kind: 'addElement', element: 'divider', key: 'line' },
           { kind: 'place', grid: { x: 0, y: 10, w: 12, h: 1 } },
 
-          // The names of the employees and of the categories stand in tables of their own: SQL joins them. The look of the pivot is set by clicks.
-          { kind: 'startQuery', key: 'employees by category' },
+          // The names of the employees and of the categories stand in tables of their own, each two links away from the lines.
+          { kind: 'pickTable', key: 'employees by category', table: 'Order Details' },
           {
-            kind: 'sql',
-            sql: `SELECT e.LastName, c.CategoryName, SUM(od.UnitPrice * od.Quantity) AS revenue
-FROM "Order Details" od
-JOIN Orders o ON o.OrderID = od.OrderID
-JOIN Employees e ON e.EmployeeID = o.EmployeeID
-JOIN Products p ON p.ProductID = od.ProductID
-JOIN Categories c ON c.CategoryID = p.CategoryID
-GROUP BY e.LastName, c.CategoryName`,
+            kind: 'visualQuery',
+            query: {
+              computed: [{ name: 'revenue', left: 'UnitPrice', by: '*', right: 'Quantity' }], summarize: [{ aggregation: 'SUM', field: 'revenue' }],
+              groupBy: ['employee.LastName', 'category.CategoryName'],
+            },
           },
           { kind: 'visualizeAs', widget: 'pivot' },
           {
             kind: 'displayConfig', widget: 'pivot',
-            config: { rows: ['LastName'], cols: ['CategoryName'], values: ['revenue'], heat: 'heatmap', colOrder: 'key_a_to_z' },
+            config: { rows: ['EmployeeLastName'], cols: ['CategoryName'], values: ['revenue_sum'], heat: 'heatmap', colOrder: 'key_a_to_z' },
           },
           { kind: 'place', grid: { x: 0, y: 11, w: 12, h: 6 } },
         ]);
@@ -1899,7 +1904,7 @@ GROUP BY e.LastName, c.CategoryName`,
 
         const cells = await dashboard.rowsOf('employees by category');
         expect(cells.map((row) => row.CategoryName)).toContain('Beverages');
-        expect(Number(cells[0].revenue)).toBeGreaterThan(0);
+        expect(cells.reduce((sum, row) => sum + Number(row.revenue_sum), 0), 'all the cells together are the total revenue').toBeCloseTo(Number(revenue), 2);
       });
     } finally {
       await teardownGeoLocations();
@@ -2846,8 +2851,8 @@ GROUP BY e.LastName, c.CategoryName`,
       ], 'D40');
       // The filters of the dashboard first, then what the server knows, all of it and in its order.
       const offered = await offeredIn(page, 'inputFilterValue-0-with');
-      expect(offered['A filter of this dashboard']).toEqual(['filter:team']);
-      expect(offered['Set by the server for whoever looks']).toEqual(Object.keys(known).map((name) => `filter:${name}`));
+      expect(offered['A filter of this dashboard']).toEqual(['team']);
+      expect(offered['Set by the server for whoever looks']).toEqual(Object.keys(known));
       await bindVisualFilterToParam(page, 0, 'dp_user_email');
       await runSteps(page, [{ kind: 'visualizeAs', widget: 'tabulator' }, { kind: 'place', grid: { x: 0, y: 0, w: 4, h: 4 } }], 'D40');
       const everybodyElse = await glanceAtFinetune(page);

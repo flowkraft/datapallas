@@ -34,6 +34,7 @@ import type {
 
 /** One filter of a question, in the words of the Filter step. */
 export interface VisualFilter {
+  /** A column of the table, or one of a table it is linked with: `customer.segment`. So wherever a question picks a column. */
   column: string;
   operator: string;
   /** A value, or `${name}` for the one a filter of the dashboard has. */
@@ -59,7 +60,10 @@ export type VisualAggregate = {
 
 export interface VisualSort { column: string; direction: 'ASC' | 'DESC' }
 
-/** A column that is worked out from the others: with a formula, `IF(purchased, 1, 0)`, or as one step picked from lists, a price times a quantity. */
+/**
+ * A column that is worked out from the others: with a formula, `IF(purchased, 1, 0)`, or as one step picked from lists, a price times a quantity. In a
+ * formula a column of a linked table stands in braces, `qty * {product.unit_cost}`: it is picked, not typed.
+ */
 export type VisualComputed = { name: string } & ({ formula: string } | { left: string; by: '+' | '-' | '*' | '/'; right: string });
 
 /** A question made by clicks on a table, or what is changed of the one a duplicated tile asks. */
@@ -119,7 +123,7 @@ export type Step =
   | { kind: 'pickTable'; key: string; table: string }
   /** A cube from the same list. */
   | { kind: 'pickCube'; key: string; cubeId: string }
-  /** "Write SQL or a script": a new widget without a table, for a question no table alone can answer. */
+  /** "Custom widget": a new widget without a table, for a question no table alone can answer. */
   | { kind: 'startQuery'; key: string }
   /** The tile with this title once more, to change what is different in the new one. */
   | { kind: 'duplicate'; key: string; of: string }

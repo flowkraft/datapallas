@@ -1,16 +1,16 @@
 {
-  "value_payroll_cost_cost" : {
-    "field" : "payroll_cost",
+  "value_cost_sum_cost" : {
+    "field" : "cost_sum",
     "format" : "currency",
     "decimals" : 0
   },
-  "value_average_gross_pay_pay" : {
-    "field" : "average_gross_pay",
+  "value_gross_pay_avg_pay" : {
+    "field" : "gross_pay_avg",
     "format" : "currency",
     "decimals" : 0
   },
-  "value_overtime_hours_hours" : {
-    "field" : "overtime_hours",
+  "value_overtime_hours_sum_hours" : {
+    "field" : "overtime_hours_sum",
     "format" : "number"
   }
 }

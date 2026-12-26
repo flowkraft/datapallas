@@ -26,37 +26,32 @@ Germany is the largest market, Canada grows fastest (about +49%), and Japan has 
     },
     { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
 
-    // Revenue by country (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd03-map-revenue-by-country' },
+    // Revenue by country
+    { kind: 'pickTable', key: 'w-dd03-map-revenue-by-country', table: 'dash_demo.orders' },
     {
-      kind: 'sql',
-      sql: `SELECT g.country AS country,
-       round(sum(o.total_amount), 2) AS revenue
-FROM dash_demo.orders o
-JOIN dash_demo.geo_cities g ON g.city_id = o.city_id
-WHERE o.status <> 'cancelled'
-  AND g.region = \${region}
-  AND g.country IN (\${countries})
-GROUP BY 1
-ORDER BY revenue DESC`,
+      kind: 'visualQuery',
+      query: {
+        filters: [{ column: 'status', operator: 'not_equals', value: 'cancelled' }],
+        summarize: [{ aggregation: 'SUM', field: 'total_amount' }],
+        groupBy: ['city.country'],
+        sort: [{ column: 'total_amount_sum', direction: 'DESC' }],
+      },
     },
-    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'look', at: 'finetune', sees: ['LEFT JOIN "dash_demo"."geo_cities"', 'GROUP BY'] },
+    { kind: 'displayConfig', widget: 'map', config: { title: 'Revenue by country' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 8, h: 5 } },
 
-    // Average order value by country, top 10 (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd03-chart-average-order-value-by-country' },
+    // Average order value by country, top 10
+    { kind: 'pickTable', key: 'w-dd03-chart-average-order-value-by-country', table: 'dash_demo.orders' },
     {
-      kind: 'sql',
-      sql: `SELECT g.country AS country,
-       round(avg(o.total_amount), 2) AS average_order_value
-FROM dash_demo.orders o
-JOIN dash_demo.geo_cities g ON g.city_id = o.city_id
-WHERE o.status <> 'cancelled'
-  AND g.region = \${region}
-  AND g.country IN (\${countries})
-GROUP BY 1
-ORDER BY average_order_value DESC
-LIMIT 10`,
+      kind: 'visualQuery',
+      query: {
+        filters: [{ column: 'status', operator: 'not_equals', value: 'cancelled' }],
+        summarize: [{ aggregation: 'AVG', field: 'total_amount' }],
+        groupBy: ['city.country'],
+        sort: [{ column: 'total_amount_avg', direction: 'DESC' }],
+        limit: 10,
+      },
     },
     { kind: 'visualizeAs', widget: 'chart' },
     {
@@ -65,7 +60,7 @@ LIMIT 10`,
       config: {
         title: 'Average order value by country, top 10',
         type: 'row',
-        numbers: [{ field: 'average_order_value', name: 'Average order' }],
+        numbers: [{ field: 'total_amount_avg', name: 'Average order' }],
       },
     },
     { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 5 } },

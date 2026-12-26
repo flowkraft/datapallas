@@ -34,21 +34,16 @@ The size and the flow first: how many people there are, how many joined this yea
     },
     { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
 
-    // Headcount (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd18-kpi-headcount' },
+    // Headcount
+    { kind: 'pickCube', key: 'w-dd18-kpi-headcount', cubeId: 'dd-people' },
     {
-      kind: 'sql',
-      sql: `SELECT count(*) AS headcount
-FROM dash_demo.employees e
-JOIN dash_demo.departments d ON d.department_id = e.department_id
-JOIN dash_demo.geo_cities g ON g.city_id = e.city_id
-WHERE true
-  AND d.name = \${department}
-  AND g.country = \${country}
-  AND e.hire_date <= (SELECT a.as_of FROM dash_demo.as_of a)
-  AND (e.termination_date IS NULL OR e.termination_date > (SELECT a.as_of FROM dash_demo.as_of a))`,
+      kind: 'cubeFields',
+      cube: {
+        dimensions: [],
+        measures: ['Headcount'],
+        follows: [{ member: 'Country', operator: 'equals', filter: 'country' }],
+      },
     },
-    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
     { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 2 } },
 
     // Hires YTD (SQL: it reads several tables together)
@@ -65,6 +60,7 @@ WHERE true
   AND e.hire_date >= CAST(date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) AS DATE)
   AND e.hire_date <= (SELECT a.as_of FROM dash_demo.as_of a)`,
     },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it asks another query inside it'] },
     { kind: 'displayConfig', widget: 'value', config: { title: 'Hires YTD' } },
     { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 2 } },
 

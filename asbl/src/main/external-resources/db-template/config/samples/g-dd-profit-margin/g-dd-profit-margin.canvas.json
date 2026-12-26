@@ -232,26 +232,115 @@
           "h": 2
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT round(sum(l.qty * l.unit_price * l.discount_pct / 100.0), 2) AS discounts_given\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND o.order_ts >= ${dateFrom}\n  AND o.order_ts < ${dateTo__next_day}\n  AND p.category = ${category}",
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "order_lines",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "product_category",
+                "operator": "equals",
+                "value": "${category}"
+              },
+              {
+                "column": "order_status",
+                "operator": "not_equals",
+                "value": "cancelled"
+              },
+              {
+                "column": "order_ts",
+                "operator": "between",
+                "value": "${dateFrom}",
+                "valueTo": "${dateTo}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "product_category",
+                "column": "category",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "order_status",
+                "column": "status",
+                "way": [
+                  {
+                    "from": [
+                      "order_id"
+                    ],
+                    "table": "orders",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "order_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "order_ts",
+                "column": "order_ts",
+                "way": [
+                  {
+                    "from": [
+                      "order_id"
+                    ],
+                    "table": "orders",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "order_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "SUM",
+                "field": "discount"
+              }
+            ],
+            "groupBy": [],
+            "sort": [],
+            "computed": [
+              {
+                "name": "discount",
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "qty * unit_price * discount_pct / 100"
+              }
+            ]
+          },
+          "generatedSql": "SELECT CAST(SUM((CAST(((\"order_lines\".\"qty\" * \"order_lines\".\"unit_price\") * \"order_lines\".\"discount_pct\") AS DECIMAL(31,4)) / NULLIF(100, 0))) AS DECIMAL(31,4)) AS \"discount_sum\"\nFROM \"dash_demo\".\"order_lines\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"order_lines\".\"product_id\" = \"product\".\"product_id\"\nLEFT JOIN \"dash_demo\".\"orders\" \"order\" ON \"order_lines\".\"order_id\" = \"order\".\"order_id\"\nWHERE \"product\".\"category\" = ${category}\n  AND \"order\".\"status\" <> 'cancelled'\n  AND \"order\".\"order_ts\" >= ${dateFrom} AND \"order\".\"order_ts\" < ${dateTo__next_day}",
           "tables": [
-            "dash_demo.order_lines",
-            "dash_demo.orders",
-            "dash_demo.products"
+            "dash_demo.order_lines"
           ]
         },
         "displayConfig": {
           "_auto_type": true,
-          "field": "discounts_given",
+          "field": "discount_sum",
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
           "decimals": 0,
-          "_auto_decimals": true
+          "_auto_decimals": true,
+          "widgetTitle": "Discounts given"
         },
         "columns": [
           {
-            "columnName": "discounts_given",
+            "columnName": "discount_sum",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -260,7 +349,7 @@
           "dims": [],
           "measures": [
             {
-              "name": "discounts_given"
+              "name": "discount_sum"
             }
           ]
         }

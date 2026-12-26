@@ -465,7 +465,8 @@ final class DashboardDemos {
 		double wanted = ((Number) want).doubleValue();
 		double shown = got instanceof Number number ? number.doubleValue()
 				: Double.parseDouble(String.valueOf(got));
-		return Math.abs(shown - wanted) <= 0.005;
+		// Half a cent is still that cent; a double's last digit must not say otherwise.
+		return Math.abs(shown - wanted) <= 0.005 + 1e-9;
 	}
 
 	private static boolean holds(Map<String, Object> row, Map<String, Object> wanted) {

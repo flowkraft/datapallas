@@ -55,7 +55,6 @@
       "nn": 4,
       "id": "dd-sales-channels",
       "reportId": "g-dd-sales-channels",
-      "galleryReportId": "g-dd-sales-channels-low-code",
       "area": "B · Sales",
       "title": "Sales Channels",
       "question": "Which channel gets the next euro of effort?",
@@ -69,7 +68,7 @@
         "goodFit": "you have to split a budget between channels and want to see which ones pay off."
       },
       "heightPx": 1360,
-      "howItWasBuiltUrl": "https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-sales-channels-low-code"
+      "howItWasBuiltUrl": "https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-sales-channels"
     },
     {
       "nn": 5,
@@ -113,7 +112,6 @@
       "nn": 7,
       "id": "dd-sales-pipeline",
       "reportId": "g-dd-sales-pipeline",
-      "galleryReportId": "g-dd-sales-pipeline-low-code",
       "area": "B · Sales",
       "title": "Sales Pipeline",
       "question": "Will we make this quarter, and is next quarter safe?",
@@ -121,7 +119,7 @@
       "decision": "Will we make this quarter, is next quarter safe, and which deals and sources need attention.",
       "finding": "Referral deals win about twice as often as paid-search deals (51% against 25%), and next quarter's pipeline covers 2.1 times its quota.",
       "heightPx": 1280,
-      "howItWasBuiltUrl": "https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-sales-pipeline-low-code"
+      "howItWasBuiltUrl": "https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-sales-pipeline"
     },
     {
       "nn": 8,
@@ -140,7 +138,6 @@
       "nn": 9,
       "id": "dd-customer-growth",
       "reportId": "g-dd-customer-growth",
-      "galleryReportId": "g-dd-customer-growth-low-code",
       "area": "C · Customers",
       "title": "Customer Base & Growth",
       "question": "Which acquisition channels to fund, and do new customers come back?",
@@ -154,7 +151,7 @@
         "goodFit": "you decide which sources of new customers to pay for, and want to know whether those customers stay."
       },
       "heightPx": 1600,
-      "howItWasBuiltUrl": "https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-customer-growth-low-code"
+      "howItWasBuiltUrl": "https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-customer-growth"
     },
     {
       "nn": 10,
@@ -187,7 +184,6 @@
       "nn": 12,
       "id": "dd-web-funnel",
       "reportId": "g-dd-web-funnel",
-      "galleryReportId": "g-dd-web-funnel-low-code",
       "area": "D · Digital",
       "title": "Website Traffic & Conversion",
       "question": "Is the site converting, where do visitors drop, and which sources pay back?",
@@ -201,13 +197,12 @@
         "goodFit": "you run a website or an app and want to know where visitors are lost and which sources bring the ones who buy."
       },
       "heightPx": 1600,
-      "howItWasBuiltUrl": "https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-web-funnel-low-code"
+      "howItWasBuiltUrl": "https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-web-funnel"
     },
     {
       "nn": 13,
       "id": "dd-invoices",
       "reportId": "g-dd-invoices",
-      "galleryReportId": "g-dd-invoices-low-code",
       "area": "E · Finance",
       "title": "Invoices & Billing",
       "question": "Is this month's billing complete and collected, and what is still open?",
@@ -215,7 +210,7 @@
       "decision": "Is this month's billing complete and collected, and what is still open.",
       "finding": "September billing is 1,098,189.32 - 98.9% of it from trade orders and 1.1% from Care plans - against 827,603.01 collected; 12.3% of the 1,637,606.29 still open is overdue.",
       "heightPx": 1120,
-      "howItWasBuiltUrl": "https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-invoices-low-code"
+      "howItWasBuiltUrl": "https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-invoices"
     },
     {
       "nn": 14,
@@ -234,7 +229,6 @@
       "nn": 15,
       "id": "dd-subscriptions-mrr",
       "reportId": "g-dd-subscriptions-mrr",
-      "galleryReportId": "g-dd-subscriptions-mrr-low-code",
       "area": "E · Finance",
       "title": "Subscriptions: MRR & Churn",
       "question": "Is recurring revenue growing, and is churn under control after the price change?",
@@ -242,7 +236,7 @@
       "decision": "Whether recurring revenue is growing, and whether churn is under control after the price change.",
       "finding": "February 2026 was the worst month of the year for retention - every cohort kept less of itself, and price is the reason 86 subscribers gave when they left - yet MRR is at a new high of 99,781.43, with 8,102.58 of it won back by expansion over the last 12 months.",
       "heightPx": 1280,
-      "howItWasBuiltUrl": "https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-subscriptions-mrr-low-code"
+      "howItWasBuiltUrl": "https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-subscriptions-mrr"
     },
     {
       "nn": 16,
@@ -274,7 +268,6 @@
       "nn": 18,
       "id": "dd-headcount",
       "reportId": "g-dd-headcount",
-      "galleryReportId": "g-dd-headcount-low-code",
       "area": "F · People",
       "title": "Headcount & Attrition",
       "question": "Where do people leave, and what would have to change to keep them?",
@@ -282,7 +275,7 @@
       "decision": "Where people leave, and what to change to keep them.",
       "finding": "Customer Support is where people leave: 17.5% a year against 9.64% for the company over the 33 months, 12 leavers from a team that averaged 25 people, and the shortest median tenure of any department at 3.1 years - 8 of its 26 people have been there under a year. Pay is the likely reason: at L1, where 10 of those 26 sit, it pays 81.7% of what everyone else at that level is paid, a median of 27,891 against 32,270; pooled over L1 to L3 it is 92.02%.",
       "heightPx": 1120,
-      "howItWasBuiltUrl": "https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-headcount-low-code"
+      "howItWasBuiltUrl": "https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-headcount"
     },
     {
       "nn": 19,
@@ -335,7 +328,6 @@
       "nn": 22,
       "id": "dd-support-quality",
       "reportId": "g-dd-support-quality",
-      "galleryReportId": "g-dd-support-quality-low-code",
       "area": "G · Operations",
       "title": "Support Quality & Agents",
       "question": "Which channel should we steer customers to, and which agents need coaching?",
@@ -343,7 +335,7 @@
       "decision": "Which channel to steer customers to, and which agents to coach.",
       "finding": "Chat leaves people happiest and no faster: CSAT 4.4 on chat against 4.07 on the phone, 3.83 by email and 3.67 on the web form, while a ticket takes 60 to 63 hours to resolve whichever channel it arrives on - chat's median, 62.63 hours, is the longest of the four against the web form's 60.28. So chat buys satisfaction, not speed. Every team clears the 90% SLA target, from 90.5% in Billing to 91.5% in Technical, and the 32 agents sit between 3.86 and 4.13 CSAT, so there is no one to single out for coaching.",
       "heightPx": 1280,
-      "howItWasBuiltUrl": "https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-support-quality-low-code"
+      "howItWasBuiltUrl": "https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-support-quality"
     },
     {
       "nn": 23,
@@ -387,7 +379,6 @@
       "nn": 25,
       "id": "dd-segment-vs-all",
       "reportId": "g-dd-segment-vs-all",
-      "galleryReportId": "g-dd-segment-vs-all-low-code",
       "area": "H · The analyst's toolkit",
       "title": "Segment vs Everyone",
       "question": "Is my country different from the company as a whole, and where?",
@@ -401,7 +392,7 @@
         "goodFit": "you are in charge of one market or segment and want to know where it differs from the company as a whole."
       },
       "heightPx": 1200,
-      "howItWasBuiltUrl": "https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-segment-vs-all-low-code"
+      "howItWasBuiltUrl": "https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-segment-vs-all"
     }
   ]
 }

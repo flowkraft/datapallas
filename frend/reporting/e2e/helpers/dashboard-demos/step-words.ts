@@ -43,7 +43,7 @@ function wordsOfStep(recipe: Recipe, index: number): StepWords | undefined {
         : { title: 'Add a divider', caption: 'From **UI Elements**, add a divider.' };
     case 'pickTable': return { title: `Start ${widget}`, caption: `In the list on the left, pick **${withoutSchema(step.table)}** and add it.` };
     case 'pickCube': return { title: `Start ${widget}`, caption: `In the list on the left, pick the cube **${step.cubeId}** and add it.` };
-    case 'startQuery': return { title: `Start ${widget}`, caption: 'Press **Write SQL or a script**: this one asks more than clicks can say.' };
+    case 'startQuery': return { title: `Start ${widget}`, caption: 'Press **Custom widget**: this one asks more than clicks can say.' };
     case 'duplicate': return { title: `Start ${widget}`, caption: `In the menu of **${step.of}**, press **Duplicate**: this one asks nearly the same.` };
     case 'visualQuery': return { title: `Ask for ${widget}`, caption: `On the **Data** tab, ${questionInWords(step.query, recipe.steps[index - 1]?.kind === 'duplicate')}.` };
     case 'cubeFields': return { title: `Ask for ${widget}`, caption: `On the **Data** tab, ${cubeInWords(step.cube)}.` };
@@ -104,7 +104,7 @@ const COMPARED: Record<string, string> = {
 function questionInWords(query: VisualQuestion, isChange = false): string {
   const parts: string[] = [];
   for (const column of query.computed ?? []) {
-    parts.push(`add the column **${column.name}**, calculated as \`${'formula' in column ? column.formula : `${column.left} ${column.by} ${column.right}`}\``);
+    parts.push(`add the column **${column.name}**, calculated as \`${'formula' in column ? column.formula.replace(/[{}]/g, '') : `${column.left} ${column.by} ${column.right}`}\``);
   }
   if (query.without?.length) parts.push(`take away the condition on ${listed(query.without)}`);
   if (query.filters?.length) parts.push(`keep the rows where ${query.filters.map(conditionInWords).join(query.matchAny ? ' or ' : ' and ')}`);

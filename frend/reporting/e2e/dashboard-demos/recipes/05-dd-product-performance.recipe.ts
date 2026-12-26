@@ -41,7 +41,7 @@ WHERE o.status <> 'cancelled'
 GROUP BY 1, 3
 ORDER BY rating`,
     },
-    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'look', at: 'visual', sees: ['This is what your SQL asks. A change here writes it anew'] },
     {
       kind: 'displayConfig',
       widget: 'chart',
@@ -84,40 +84,36 @@ ORDER BY return_rate_pct DESC`,
     },
     { kind: 'place', grid: { x: 6, y: 1, w: 6, h: 4 } },
 
-    // Top by gross margin (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd05-chart-top-n-by-margin' },
+    // Top by gross margin
+    { kind: 'pickTable', key: 'w-dd05-chart-top-n-by-margin', table: 'dash_demo.order_lines' },
     {
-      kind: 'sql',
-      sql: `SELECT p.name AS product,
-       round(sum(l.line_amount - l.line_cost), 2) AS gross_margin
-FROM dash_demo.order_lines l
-JOIN dash_demo.orders o ON o.order_id = l.order_id
-JOIN dash_demo.products p ON p.product_id = l.product_id
-WHERE o.status <> 'cancelled'
-  AND p.category = \${category}
-GROUP BY 1
-ORDER BY gross_margin DESC
-LIMIT \${topN}`,
+      kind: 'visualQuery',
+      query: {
+        computed: [{ name: 'gross_margin', left: 'line_amount', by: '-', right: 'line_cost' }],
+        filters: [{ column: 'order.status', operator: 'not_equals', value: 'cancelled' }],
+        summarize: [{ aggregation: 'SUM', field: 'gross_margin' }],
+        groupBy: ['product.name'],
+        sort: [{ column: 'gross_margin_sum', direction: 'DESC' }],
+        limit: '${topN}',
+      },
     },
-    { kind: 'displayConfig', widget: 'chart', config: { title: 'Top by gross margin' } },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Top by gross margin', numbers: [{ field: 'gross_margin_sum', name: 'Gross margin' }] } },
     { kind: 'place', grid: { x: 0, y: 5, w: 6, h: 4 } },
 
-    // Bottom by gross margin (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd05-chart-bottom-n-by-margin' },
+    // Bottom by gross margin
+    { kind: 'pickTable', key: 'w-dd05-chart-bottom-n-by-margin', table: 'dash_demo.order_lines' },
     {
-      kind: 'sql',
-      sql: `SELECT p.name AS product,
-       round(sum(l.line_amount - l.line_cost), 2) AS gross_margin
-FROM dash_demo.order_lines l
-JOIN dash_demo.orders o ON o.order_id = l.order_id
-JOIN dash_demo.products p ON p.product_id = l.product_id
-WHERE o.status <> 'cancelled'
-  AND p.category = \${category}
-GROUP BY 1
-ORDER BY gross_margin ASC
-LIMIT \${topN}`,
+      kind: 'visualQuery',
+      query: {
+        computed: [{ name: 'gross_margin', left: 'line_amount', by: '-', right: 'line_cost' }],
+        filters: [{ column: 'order.status', operator: 'not_equals', value: 'cancelled' }],
+        summarize: [{ aggregation: 'SUM', field: 'gross_margin' }],
+        groupBy: ['product.name'],
+        sort: [{ column: 'gross_margin_sum', direction: 'ASC' }],
+        limit: '${topN}',
+      },
     },
-    { kind: 'displayConfig', widget: 'chart', config: { title: 'Bottom by gross margin' } },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Bottom by gross margin', numbers: [{ field: 'gross_margin_sum', name: 'Gross margin' }] } },
     { kind: 'place', grid: { x: 6, y: 5, w: 6, h: 4 } },
 
     // All products

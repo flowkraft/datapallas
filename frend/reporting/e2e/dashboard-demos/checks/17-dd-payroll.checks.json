@@ -10,7 +10,7 @@
   },
   "note": "Computed by checks_dashboards_demo.py from the frozen .psv rows, with the same definitions truths.out uses. Each value carries the SQL it came from; Phase B2 holds every widget to these numbers.",
   "defaults": {
-    "period": "2026-09",
+    "period": "2026-09-01",
     "department": []
   },
   "kpis": [
@@ -40,7 +40,7 @@
     {
       "id": "department-warehouse",
       "params": {
-        "period": "2026-09",
+        "period": "2026-09-01",
         "department": [
           "Warehouse"
         ]
@@ -77,11 +77,11 @@
     {
       "id": "period-2025-11",
       "params": {
-        "period": "2025-11",
+        "period": "2025-11-01",
         "department": []
       },
       "changed": {
-        "period": "2025-11"
+        "period": "2025-11-01"
       },
       "kpis": [
         {

@@ -1,8 +1,0 @@
-{
-  "progress_dd22-progress-team-sla" : {
-    "field" : "pct_of_target",
-    "format" : "percent",
-    "label" : "Team SLA vs target",
-    "goal" : 1
-  }
-}

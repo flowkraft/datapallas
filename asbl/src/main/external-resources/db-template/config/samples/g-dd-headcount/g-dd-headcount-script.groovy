@@ -5,18 +5,16 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: value_headcount_headcount (type=value, dataSource=sql) ───
+// ─── Widget: value_headcount_headcount (type=value, dataSource=visual) ───
 component('value_headcount_headcount') {
     ctx.reportData = query('''
-SELECT count(*) AS headcount
-FROM dash_demo.employees e
-JOIN dash_demo.departments d ON d.department_id = e.department_id
-JOIN dash_demo.geo_cities g ON g.city_id = e.city_id
-WHERE true
-  AND d.name = :department
-  AND g.country = :country
-  AND e.hire_date <= (SELECT a.as_of FROM dash_demo.as_of a)
-  AND (e.termination_date IS NULL OR e.termination_date > (SELECT a.as_of FROM dash_demo.as_of a))
+SELECT
+  COUNT(CASE WHEN (dash_demo.employees.termination_date IS NULL) THEN 1 END) AS "Headcount"
+FROM dash_demo.employees
+LEFT JOIN dash_demo.departments ON dash_demo.employees.department_id = dash_demo.departments.department_id
+LEFT JOIN dash_demo.geo_cities ON dash_demo.employees.city_id = dash_demo.geo_cities.city_id
+WHERE dash_demo.departments.name = :department
+  AND dash_demo.geo_cities.country = :country
 ''')
 }
 

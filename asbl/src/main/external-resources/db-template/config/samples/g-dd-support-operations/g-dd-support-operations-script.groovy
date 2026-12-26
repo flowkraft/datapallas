@@ -42,29 +42,27 @@ WHERE dash_demo.support_tickets.priority IN (:priority)
 ''')
 }
 
-// ─── Widget: gauge_sla_met_rate_met (type=gauge, dataSource=sql) ───
-component('gauge_sla_met_rate_met') {
+// ─── Widget: gauge_pct_of_rows_not_sla_breached_met (type=gauge, dataSource=visual) ───
+component('gauge_pct_of_rows_not_sla_breached_met') {
     ctx.reportData = query('''
-SELECT round(count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*)::DOUBLE, 4) AS sla_met_rate
-FROM dash_demo.support_tickets t
-WHERE true
-  AND t.priority IN (:priority)
-  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = :team)
+SELECT CAST(AVG(CAST(CASE WHEN "support_tickets"."sla_breached" = FALSE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "pct_of_rows_not_sla_breached"
+FROM "dash_demo"."support_tickets"
+LEFT JOIN "dash_demo"."support_agents" "agent" ON "support_tickets"."agent_id" = "agent"."agent_id"
+WHERE "support_tickets"."priority" IN (:priority)
+  AND "agent"."team" = :team
 ''')
 }
 
-// ─── Widget: pivot_dd21-pivot-tickets-weekday-hour (type=pivot, dataSource=sql) ───
+// ─── Widget: pivot_dd21-pivot-tickets-weekday-hour (type=pivot, dataSource=visual) ───
 component('pivot_dd21-pivot-tickets-weekday-hour') {
     ctx.reportData = query('''
-SELECT CAST(isodow(t.opened_ts) AS VARCHAR) || ' ' || strftime(t.opened_ts, '%a') AS weekday,
-       lpad(CAST(hour(t.opened_ts) AS VARCHAR), 2, '0') AS hour_of_day,
-       count(*) AS tickets
-FROM dash_demo.support_tickets t
-WHERE true
-  AND t.priority IN (:priority)
-  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = :team)
-GROUP BY 1, 2
-ORDER BY 1, 2
+SELECT CAST(dayofweek("support_tickets"."opened_ts") AS INTEGER) AS "opened_ts", CAST(hour("support_tickets"."opened_ts") AS INTEGER) AS "opened_hour", COUNT(*) AS "count"
+FROM "dash_demo"."support_tickets"
+LEFT JOIN "dash_demo"."support_agents" "agent" ON "support_tickets"."agent_id" = "agent"."agent_id"
+WHERE "support_tickets"."priority" IN (:priority)
+  AND "agent"."team" = :team
+GROUP BY CAST(dayofweek("support_tickets"."opened_ts") AS INTEGER), CAST(hour("support_tickets"."opened_ts") AS INTEGER)
+LIMIT 10000
 ''')
 }
 

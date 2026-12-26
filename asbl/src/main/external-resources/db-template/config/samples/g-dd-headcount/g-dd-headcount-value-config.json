@@ -1,6 +1,6 @@
 {
   "value_headcount_headcount" : {
-    "field" : "headcount",
+    "field" : "Headcount",
     "format" : "number"
   },
   "value_hires_ytd_ytd" : {

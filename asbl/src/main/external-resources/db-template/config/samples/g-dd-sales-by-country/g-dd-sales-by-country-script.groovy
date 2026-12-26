@@ -5,34 +5,47 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: map_dd03-map-revenue-by-country (type=map, dataSource=sql) ───
+// ─── Widget: map_dd03-map-revenue-by-country (type=map, dataSource=visual) ───
 component('map_dd03-map-revenue-by-country') {
     ctx.reportData = query('''
-SELECT g.country AS country,
-       round(sum(o.total_amount), 2) AS revenue
-FROM dash_demo.orders o
-JOIN dash_demo.geo_cities g ON g.city_id = o.city_id
-WHERE o.status <> 'cancelled'
-  AND g.region = :region
-  AND g.country IN (:countries)
-GROUP BY 1
-ORDER BY revenue DESC
+SELECT "city"."country" AS "city_country", CAST(SUM("orders"."total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
+FROM "dash_demo"."orders"
+LEFT JOIN "dash_demo"."geo_cities" "city" ON "orders"."city_id" = "city"."city_id"
+WHERE "city"."region" = :region
+  AND "city"."country" IN (:countries)
+  AND "orders"."status" <> 'cancelled'
+GROUP BY "city"."country"
+ORDER BY CASE WHEN CAST(SUM("orders"."total_amount") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM("orders"."total_amount") AS DECIMAL(31,4)) DESC
+LIMIT 10000
 ''')
 }
 
-// ─── Widget: chart_dd03-chart-average-order-value-by-country (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd03-chart-average-order-value-by-country (type=chart, dataSource=visual) ───
 component('chart_dd03-chart-average-order-value-by-country') {
     ctx.reportData = query('''
-SELECT g.country AS country,
-       round(avg(o.total_amount), 2) AS average_order_value
-FROM dash_demo.orders o
-JOIN dash_demo.geo_cities g ON g.city_id = o.city_id
-WHERE o.status <> 'cancelled'
-  AND g.region = :region
-  AND g.country IN (:countries)
-GROUP BY 1
-ORDER BY average_order_value DESC
+SELECT "city"."country" AS "city_country", CAST(AVG(CAST("orders"."total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "total_amount_avg"
+FROM "dash_demo"."orders"
+LEFT JOIN "dash_demo"."geo_cities" "city" ON "orders"."city_id" = "city"."city_id"
+WHERE "city"."region" = :region
+  AND "city"."country" IN (:countries)
+  AND "orders"."status" <> 'cancelled'
+GROUP BY "city"."country"
+ORDER BY CASE WHEN CAST(AVG(CAST("orders"."total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST("orders"."total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC
 LIMIT 10
+''')
+}
+
+// ─── Widget: chart_dd03-chart-average-order-value-by-country__rows (type=chart, dataSource=sql) ───
+component('chart_dd03-chart-average-order-value-by-country__rows') {
+    ctx.reportData = query('''
+SELECT "orders"."order_id" AS "order_id", "orders"."customer_id" AS "customer_id", "orders"."order_ts" AS "order_ts", "orders"."channel" AS "channel", "orders"."device" AS "device", "orders"."status" AS "status", "orders"."country_code" AS "country_code", "orders"."city_id" AS "city_id", "orders"."subtotal" AS "subtotal", "orders"."discount_amount" AS "discount_amount", "orders"."shipping_fee" AS "shipping_fee", "orders"."tax_amount" AS "tax_amount", "orders"."total_amount" AS "total_amount", "orders"."warehouse_id" AS "warehouse_id", "orders"."carrier" AS "carrier", "orders"."shipped_ts" AS "shipped_ts", "orders"."promised_date" AS "promised_date", "orders"."delivered_ts" AS "delivered_ts"
+FROM "dash_demo"."orders"
+LEFT JOIN "dash_demo"."geo_cities" "city" ON "orders"."city_id" = "city"."city_id"
+WHERE "city"."region" = :region
+  AND "city"."country" IN (:countries)
+  AND "orders"."status" <> 'cancelled'
+  AND "city"."country" = :__drill_city_country
+LIMIT 500
 ''')
 }
 

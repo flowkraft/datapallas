@@ -1,8 +1,0 @@
-{
-  "trend_started_ts_week" : {
-    "field" : "count",
-    "format" : "number",
-    "label" : "Sessions per week (sampled 1 in 8)",
-    "dateField" : "started_ts"
-  }
-}

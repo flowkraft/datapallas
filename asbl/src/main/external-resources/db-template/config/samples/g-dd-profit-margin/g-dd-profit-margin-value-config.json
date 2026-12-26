@@ -9,8 +9,8 @@
     "currency" : "EUR",
     "decimals" : 0
   },
-  "value_discounts_given_given" : {
-    "field" : "discounts_given",
+  "value_discount_sum_given" : {
+    "field" : "discount_sum",
     "format" : "currency",
     "decimals" : 0
   }

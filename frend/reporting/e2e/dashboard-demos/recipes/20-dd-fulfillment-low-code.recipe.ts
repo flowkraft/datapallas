@@ -29,17 +29,19 @@ Are we on time and which way it is going, then whether it is one carrier and how
     { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
 
     // On-time delivery
-    { kind: 'pickCube', key: 'w-dd20-gauge-on-time-delivery', cubeId: 'dd-delivery' },
+    { kind: 'pickTable', key: 'w-dd20-gauge-on-time-delivery', table: 'dash_demo.orders' },
     {
-      kind: 'cubeFields',
-      cube: {
-        dimensions: [],
-        measures: ['OnTimePct'],
-        follows: [{ member: 'DeliveredAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' }],
+      kind: 'visualQuery',
+      query: {
+        filters: [
+          { column: 'delivered_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
+        ],
+        summarize: [{ aggregation: 'PERCENT', where: { column: 'delivered_ts', operator: 'less_or_equal', than: 'promised_date' } }],
       },
     },
+    { kind: 'look', at: 'finetune', sees: ['AS "pct_of_rows_delivered_ts_until_promised_date"', '"delivered_ts" >='] },
     { kind: 'visualizeAs', widget: 'gauge' },
-    { kind: 'displayConfig', widget: 'gauge', config: { title: 'On-time delivery', min: 0.8, bands: [0.9, 0.95] } },
+    { kind: 'displayConfig', widget: 'gauge', config: { title: 'On-time delivery', min: 80, bands: [90, 95] } },
     { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 3 } },
 
     // Average days to deliver
@@ -54,33 +56,26 @@ Are we on time and which way it is going, then whether it is one carrier and how
         summarize: [{ aggregation: 'AVG', field: 'days_to_deliver' }],
       },
     },
-    { kind: 'look', at: 'finetune', sees: ['AS "days_to_deliver_avg"', '"delivered_ts" >='] },
     { kind: 'place', grid: { x: 3, y: 1, w: 3, h: 3 } },
 
     // Late orders
-    { kind: 'pickCube', key: 'w-dd20-kpi-late-orders', cubeId: 'dd-delivery' },
+    { kind: 'pickTable', key: 'w-dd20-kpi-late-orders', table: 'dash_demo.orders' },
     {
-      kind: 'cubeFields',
-      cube: {
-        dimensions: [],
-        measures: ['Late'],
-        follows: [{ member: 'DeliveredAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' }],
+      kind: 'visualQuery',
+      query: {
+        filters: [
+          { column: 'delivered_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
+          { column: 'delivered_ts', operator: 'greater_than', than: 'promised_date' },
+        ],
+        summarize: [{ aggregation: 'COUNT', field: '*' }],
       },
     },
     { kind: 'displayConfig', widget: 'value', config: { title: 'Late orders' } },
     { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 3 } },
 
     // On-time % per week
-    { kind: 'pickCube', key: 'w-dd20-trend-on-time-per-week', cubeId: 'dd-delivery' },
-    {
-      kind: 'cubeFields',
-      cube: {
-        dimensions: ['DeliveredAt'],
-        measures: ['OnTimePct'],
-        granularities: { DeliveredAt: 'week' },
-        follows: [{ member: 'DeliveredAt', operator: 'between', filter: 'dateFrom', filterTo: 'dateTo' }],
-      },
-    },
+    { kind: 'duplicate', key: 'w-dd20-trend-on-time-per-week', of: 'On-time delivery' },
+    { kind: 'visualQuery', query: { groupBy: [{ column: 'delivered_ts', by: 'week' }] } },
     { kind: 'visualizeAs', widget: 'trend' },
     { kind: 'displayConfig', widget: 'trend', config: { title: 'On-time % per week' } },
     { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 3 } },
@@ -125,53 +120,50 @@ Are we on time and which way it is going, then whether it is one carrier and how
     },
     { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 4 } },
 
-    // Late deliveries by country, % (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd20-map-late-by-country' },
+    // Late deliveries by country, %: a country with fewer than 60 deliveries has no rate
+    { kind: 'pickTable', key: 'w-dd20-map-late-by-country', table: 'dash_demo.orders' },
     {
-      kind: 'sql',
-      sql: `SELECT g.country AS country,
-       CASE WHEN count(*) >= 60
-            THEN round(100.0 * count(CASE WHEN o.delivered_ts::DATE > o.promised_date THEN 1 END) / count(*), 2)
-       END AS late_pct
-FROM dash_demo.orders o
-JOIN dash_demo.geo_cities g ON g.city_id = o.city_id
-WHERE o.delivered_ts IS NOT NULL
-  AND o.delivered_ts >= \${dateFrom}
-  AND o.delivered_ts < \${dateTo__next_day}
-  AND o.carrier IN (\${carrier})
-GROUP BY g.country
-ORDER BY g.country`,
+      kind: 'visualQuery',
+      query: {
+        filters: [
+          { column: 'delivered_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
+        ],
+        summarize: [
+          { aggregation: 'PERCENT', where: { column: 'delivered_ts', operator: 'greater_than', than: 'promised_date' } },
+          { aggregation: 'COUNT', field: '*', only: { is: '>=', than: '60' } },
+        ],
+        groupBy: ['city.country'],
+        sort: [{ column: 'city_country', direction: 'ASC' }],
+      },
     },
-    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'look', at: 'finetune', sees: ['LEFT JOIN "dash_demo"."geo_cities"', 'HAVING COUNT(*) >= 60'] },
+    { kind: 'visualizeAs', widget: 'map' },
     { kind: 'displayConfig', widget: 'map', config: { title: 'Late deliveries by country, %' } },
     { kind: 'place', grid: { x: 0, y: 8, w: 5, h: 4 } },
 
-    // Late orders (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd20-table-late-orders' },
+    // Late orders: each one with the country of its city
+    { kind: 'pickTable', key: 'w-dd20-table-late-orders', table: 'dash_demo.orders' },
     {
-      kind: 'sql',
-      sql: `SELECT o.order_id AS order_id,
-       o.carrier AS carrier,
-       g.country AS country,
-       o.promised_date AS promised_date,
-       o.delivered_ts::DATE AS delivered_date,
-       date_diff('day', o.promised_date, o.delivered_ts::DATE) AS days_late
-FROM dash_demo.orders o
-JOIN dash_demo.geo_cities g ON g.city_id = o.city_id
-WHERE o.delivered_ts IS NOT NULL
-  AND o.delivered_ts >= \${dateFrom}
-  AND o.delivered_ts < \${dateTo__next_day}
-  AND o.carrier IN (\${carrier})
-  AND o.delivered_ts::DATE > o.promised_date
-ORDER BY days_late DESC, o.delivered_ts DESC`,
+      kind: 'visualQuery',
+      query: {
+        computed: [{ name: 'days_late', formula: 'DAYS(promised_date, delivered_ts)' }],
+        filters: [
+          { column: 'delivered_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
+          { column: 'delivered_ts', operator: 'greater_than', than: 'promised_date' },
+        ],
+        columns: ['order_id', 'carrier', 'promised_date', 'delivered_ts', 'city.country'],
+        sort: [{ column: 'days_late', direction: 'DESC' }, { column: 'delivered_ts', direction: 'DESC' }],
+        limit: 5000,
+      },
     },
+    { kind: 'visualizeAs', widget: 'tabulator' },
     {
       kind: 'displayConfig',
       widget: 'tabulator',
       config: {
         title: 'Late orders',
         pageSize: 10,
-        columns: { order_id: { title: 'Order' }, promised_date: { title: 'Promised' }, delivered_date: { title: 'Delivered' } },
+        columns: { order_id: { title: 'Order' }, promised_date: { title: 'Promised' }, delivered_ts: { title: 'Delivered', format: 'day' } },
       },
     },
     { kind: 'place', grid: { x: 5, y: 8, w: 7, h: 4 } },

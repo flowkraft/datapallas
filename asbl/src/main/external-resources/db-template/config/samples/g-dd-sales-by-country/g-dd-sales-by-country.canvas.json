@@ -64,39 +64,120 @@
           "h": 5
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT g.country AS country,\n       round(sum(o.total_amount), 2) AS revenue\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.status <> 'cancelled'\n  AND g.region = ${region}\n  AND g.country IN (${countries})\nGROUP BY 1\nORDER BY revenue DESC",
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "city_region",
+                "operator": "equals",
+                "value": "${region}"
+              },
+              {
+                "column": "city_country",
+                "operator": "in",
+                "value": "${countries}"
+              },
+              {
+                "column": "status",
+                "operator": "not_equals",
+                "value": "cancelled"
+              }
+            ],
+            "linked": [
+              {
+                "name": "city_region",
+                "column": "region",
+                "way": [
+                  {
+                    "from": [
+                      "city_id"
+                    ],
+                    "table": "geo_cities",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "city_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "city_country",
+                "column": "country",
+                "way": [
+                  {
+                    "from": [
+                      "city_id"
+                    ],
+                    "table": "geo_cities",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "city_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "SUM",
+                "field": "total_amount"
+              }
+            ],
+            "groupBy": [
+              "city_country"
+            ],
+            "sort": [
+              {
+                "column": "total_amount_sum",
+                "direction": "DESC"
+              }
+            ]
+          },
+          "generatedSql": "SELECT \"city\".\"country\" AS \"city_country\", CAST(SUM(\"orders\".\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nLEFT JOIN \"dash_demo\".\"geo_cities\" \"city\" ON \"orders\".\"city_id\" = \"city\".\"city_id\"\nWHERE \"city\".\"region\" = ${region}\n  AND \"city\".\"country\" IN (${countries})\n  AND \"orders\".\"status\" <> 'cancelled'\nGROUP BY \"city\".\"country\"\nORDER BY CASE WHEN CAST(SUM(\"orders\".\"total_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"orders\".\"total_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 10000",
           "tables": [
-            "dash_demo.orders",
-            "dash_demo.geo_cities"
+            "dash_demo.orders"
           ]
         },
         "displayConfig": {
           "_auto_type": true,
           "mapType": "region",
           "_auto_mapType": true,
-          "regionField": "country",
+          "regionField": "city_country",
           "_auto_regionField": true,
           "region": "world_countries",
           "_auto_region": true,
-          "field": "revenue",
+          "field": "total_amount_sum",
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
           "decimals": 0,
           "_auto_decimals": true,
-          "widgetTitle": "Revenue by country",
-          "_auto_widgetTitle": true
+          "widgetTitle": "Revenue by country"
         },
         "columns": [
           {
-            "columnName": "country",
+            "columnName": "city_country",
+            "dataType": 12,
             "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
             "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "linked": {
+              "title": "City",
+              "column": "country"
+            },
+            "repeated": "all",
             "semanticHint": "country"
           },
           {
-            "columnName": "revenue",
+            "columnName": "total_amount_sum",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -104,13 +185,13 @@
         "shape": {
           "dims": [
             {
-              "name": "country",
+              "name": "city_country",
               "kind": "category-low"
             }
           ],
           "measures": [
             {
-              "name": "revenue"
+              "name": "total_amount_sum"
             }
           ]
         }
@@ -125,11 +206,86 @@
           "h": 5
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT g.country AS country,\n       round(avg(o.total_amount), 2) AS average_order_value\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.status <> 'cancelled'\n  AND g.region = ${region}\n  AND g.country IN (${countries})\nGROUP BY 1\nORDER BY average_order_value DESC\nLIMIT 10",
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "city_region",
+                "operator": "equals",
+                "value": "${region}"
+              },
+              {
+                "column": "city_country",
+                "operator": "in",
+                "value": "${countries}"
+              },
+              {
+                "column": "status",
+                "operator": "not_equals",
+                "value": "cancelled"
+              }
+            ],
+            "linked": [
+              {
+                "name": "city_region",
+                "column": "region",
+                "way": [
+                  {
+                    "from": [
+                      "city_id"
+                    ],
+                    "table": "geo_cities",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "city_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "city_country",
+                "column": "country",
+                "way": [
+                  {
+                    "from": [
+                      "city_id"
+                    ],
+                    "table": "geo_cities",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "city_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "AVG",
+                "field": "total_amount"
+              }
+            ],
+            "groupBy": [
+              "city_country"
+            ],
+            "sort": [
+              {
+                "column": "total_amount_avg",
+                "direction": "DESC"
+              }
+            ],
+            "limit": 10
+          },
+          "generatedSql": "SELECT \"city\".\"country\" AS \"city_country\", CAST(AVG(CAST(\"orders\".\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"total_amount_avg\"\nFROM \"dash_demo\".\"orders\"\nLEFT JOIN \"dash_demo\".\"geo_cities\" \"city\" ON \"orders\".\"city_id\" = \"city\".\"city_id\"\nWHERE \"city\".\"region\" = ${region}\n  AND \"city\".\"country\" IN (${countries})\n  AND \"orders\".\"status\" <> 'cancelled'\nGROUP BY \"city\".\"country\"\nORDER BY CASE WHEN CAST(AVG(CAST(\"orders\".\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(AVG(CAST(\"orders\".\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) DESC\nLIMIT 10",
+          "rowsSql": "SELECT \"orders\".\"order_id\" AS \"order_id\", \"orders\".\"customer_id\" AS \"customer_id\", \"orders\".\"order_ts\" AS \"order_ts\", \"orders\".\"channel\" AS \"channel\", \"orders\".\"device\" AS \"device\", \"orders\".\"status\" AS \"status\", \"orders\".\"country_code\" AS \"country_code\", \"orders\".\"city_id\" AS \"city_id\", \"orders\".\"subtotal\" AS \"subtotal\", \"orders\".\"discount_amount\" AS \"discount_amount\", \"orders\".\"shipping_fee\" AS \"shipping_fee\", \"orders\".\"tax_amount\" AS \"tax_amount\", \"orders\".\"total_amount\" AS \"total_amount\", \"orders\".\"warehouse_id\" AS \"warehouse_id\", \"orders\".\"carrier\" AS \"carrier\", \"orders\".\"shipped_ts\" AS \"shipped_ts\", \"orders\".\"promised_date\" AS \"promised_date\", \"orders\".\"delivered_ts\" AS \"delivered_ts\"\nFROM \"dash_demo\".\"orders\"\nLEFT JOIN \"dash_demo\".\"geo_cities\" \"city\" ON \"orders\".\"city_id\" = \"city\".\"city_id\"\nWHERE \"city\".\"region\" = ${region}\n  AND \"city\".\"country\" IN (${countries})\n  AND \"orders\".\"status\" <> 'cancelled'\n  AND \"city\".\"country\" = ${__drill_city_country}\nLIMIT 500",
+          "rowsFields": [
+            "city_country"
+          ],
           "tables": [
-            "dash_demo.orders",
-            "dash_demo.geo_cities"
+            "dash_demo.orders"
           ]
         },
         "displayConfig": {
@@ -140,24 +296,36 @@
             "data": {
               "datasets": [
                 {
-                  "field": "average_order_value",
+                  "field": "total_amount_avg",
                   "label": "Average order"
                 }
               ],
-              "labelField": "country"
+              "labelField": "city_country"
             }
           },
           "widgetTitle": "Average order value by country, top 10"
         },
         "columns": [
           {
-            "columnName": "country",
+            "columnName": "city_country",
+            "dataType": 12,
             "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
             "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "linked": {
+              "title": "City",
+              "column": "country"
+            },
+            "repeated": "all",
             "semanticHint": "country"
           },
           {
-            "columnName": "average_order_value",
+            "columnName": "total_amount_avg",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -165,13 +333,13 @@
         "shape": {
           "dims": [
             {
-              "name": "country",
+              "name": "city_country",
               "kind": "category-low"
             }
           ],
           "measures": [
             {
-              "name": "average_order_value"
+              "name": "total_amount_avg"
             }
           ]
         }

@@ -67,21 +67,36 @@ LIMIT 10000
 ''')
 }
 
-// ─── Widget: chart_dd02-chart-revenue-by-category (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd02-chart-revenue-by-category (type=chart, dataSource=visual) ───
 component('chart_dd02-chart-revenue-by-category') {
     ctx.reportData = query('''
-SELECT p.category AS category,
-       ROUND(SUM(l.line_amount), 2) AS revenue
-FROM dash_demo.order_lines l
-JOIN dash_demo.orders o ON o.order_id = l.order_id
-JOIN dash_demo.products p ON p.product_id = l.product_id
-WHERE o.status <> 'cancelled'
-  AND o.order_ts >= :dateFrom
-  AND o.order_ts < :dateTo__next_day
-  AND o.country_code = :country
-  AND o.channel IN (:channel)
-GROUP BY p.category
-ORDER BY revenue DESC
+SELECT "product"."category" AS "product_category", CAST(SUM("order_lines"."line_amount") AS DECIMAL(31,4)) AS "line_amount_sum"
+FROM "dash_demo"."order_lines"
+LEFT JOIN "dash_demo"."orders" "order" ON "order_lines"."order_id" = "order"."order_id"
+LEFT JOIN "dash_demo"."products" "product" ON "order_lines"."product_id" = "product"."product_id"
+WHERE "order"."country_code" = :country
+  AND "order"."channel" IN (:channel)
+  AND "order"."status" <> 'cancelled'
+  AND "order"."order_ts" >= :dateFrom AND "order"."order_ts" < :dateTo__next_day
+GROUP BY "product"."category"
+ORDER BY CASE WHEN CAST(SUM("order_lines"."line_amount") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM("order_lines"."line_amount") AS DECIMAL(31,4)) DESC
+LIMIT 10000
+''')
+}
+
+// ─── Widget: chart_dd02-chart-revenue-by-category__rows (type=chart, dataSource=sql) ───
+component('chart_dd02-chart-revenue-by-category__rows') {
+    ctx.reportData = query('''
+SELECT "order_lines"."order_id" AS "order_id", "order_lines"."line_no" AS "line_no", "order_lines"."product_id" AS "product_id", "order_lines"."qty" AS "qty", "order_lines"."unit_price" AS "unit_price", "order_lines"."discount_pct" AS "discount_pct", "order_lines"."line_amount" AS "line_amount", "order_lines"."line_cost" AS "line_cost"
+FROM "dash_demo"."order_lines"
+LEFT JOIN "dash_demo"."orders" "order" ON "order_lines"."order_id" = "order"."order_id"
+LEFT JOIN "dash_demo"."products" "product" ON "order_lines"."product_id" = "product"."product_id"
+WHERE "order"."country_code" = :country
+  AND "order"."channel" IN (:channel)
+  AND "order"."status" <> 'cancelled'
+  AND "order"."order_ts" >= :dateFrom AND "order"."order_ts" < :dateTo__next_day
+  AND "product"."category" = :__drill_product_category
+LIMIT 500
 ''')
 }
 
@@ -129,24 +144,37 @@ LIMIT 10000
 ''')
 }
 
-// ─── Widget: tabulator_dd02-table-top-products (type=tabulator, dataSource=sql) ───
-component('tabulator_dd02-table-top-products') {
+// ─── Widget: tabulator_order_lines_products (type=tabulator, dataSource=visual) ───
+component('tabulator_order_lines_products') {
     ctx.reportData = query('''
-SELECT p.name AS product,
-       p.category AS category,
-       SUM(l.qty) AS quantity,
-       ROUND(SUM(l.line_amount), 2) AS revenue
-FROM dash_demo.order_lines l
-JOIN dash_demo.orders o ON o.order_id = l.order_id
-JOIN dash_demo.products p ON p.product_id = l.product_id
-WHERE o.status <> 'cancelled'
-  AND o.order_ts >= :dateFrom
-  AND o.order_ts < :dateTo__next_day
-  AND o.country_code = :country
-  AND o.channel IN (:channel)
-GROUP BY p.name, p.category
-ORDER BY revenue DESC
+SELECT "product"."name" AS "product_name", "product"."category" AS "product_category", CAST(SUM("order_lines"."qty") AS DECIMAL(31,4)) AS "qty_sum", CAST(SUM("order_lines"."line_amount") AS DECIMAL(31,4)) AS "line_amount_sum"
+FROM "dash_demo"."order_lines"
+LEFT JOIN "dash_demo"."orders" "order" ON "order_lines"."order_id" = "order"."order_id"
+LEFT JOIN "dash_demo"."products" "product" ON "order_lines"."product_id" = "product"."product_id"
+WHERE "order"."country_code" = :country
+  AND "order"."channel" IN (:channel)
+  AND "order"."status" <> 'cancelled'
+  AND "order"."order_ts" >= :dateFrom AND "order"."order_ts" < :dateTo__next_day
+GROUP BY "product"."name", "product"."category"
+ORDER BY CASE WHEN CAST(SUM("order_lines"."line_amount") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM("order_lines"."line_amount") AS DECIMAL(31,4)) DESC
 LIMIT 20
+''')
+}
+
+// ─── Widget: tabulator_order_lines_products__rows (type=tabulator, dataSource=sql) ───
+component('tabulator_order_lines_products__rows') {
+    ctx.reportData = query('''
+SELECT "order_lines"."order_id" AS "order_id", "order_lines"."line_no" AS "line_no", "order_lines"."product_id" AS "product_id", "order_lines"."qty" AS "qty", "order_lines"."unit_price" AS "unit_price", "order_lines"."discount_pct" AS "discount_pct", "order_lines"."line_amount" AS "line_amount", "order_lines"."line_cost" AS "line_cost"
+FROM "dash_demo"."order_lines"
+LEFT JOIN "dash_demo"."orders" "order" ON "order_lines"."order_id" = "order"."order_id"
+LEFT JOIN "dash_demo"."products" "product" ON "order_lines"."product_id" = "product"."product_id"
+WHERE "order"."country_code" = :country
+  AND "order"."channel" IN (:channel)
+  AND "order"."status" <> 'cancelled'
+  AND "order"."order_ts" >= :dateFrom AND "order"."order_ts" < :dateTo__next_day
+  AND "product"."name" = :__drill_product_name
+  AND "product"."category" = :__drill_product_category
+LIMIT 500
 ''')
 }
 

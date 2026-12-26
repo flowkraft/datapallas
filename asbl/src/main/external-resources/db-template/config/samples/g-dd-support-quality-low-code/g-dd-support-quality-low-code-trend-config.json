@@ -1,8 +1,0 @@
-{
-  "trend_openedat_csat" : {
-    "field" : "AvgCsat",
-    "format" : "number",
-    "label" : "CSAT per month",
-    "dateField" : "OpenedAt"
-  }
-}

@@ -55,20 +55,21 @@ The board pack, in reading order: what the margin is, what it left and how much 
     { kind: 'displayConfig', widget: 'value', config: { title: 'Gross profit' } },
     { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 2 } },
 
-    // Discounts given (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd16-kpi-discounts-given' },
+    // Discounts given
+    { kind: 'pickTable', key: 'w-dd16-kpi-discounts-given', table: 'dash_demo.order_lines' },
     {
-      kind: 'sql',
-      sql: `SELECT round(sum(l.qty * l.unit_price * l.discount_pct / 100.0), 2) AS discounts_given
-FROM dash_demo.order_lines l
-JOIN dash_demo.orders o ON o.order_id = l.order_id
-JOIN dash_demo.products p ON p.product_id = l.product_id
-WHERE o.status <> 'cancelled'
-  AND o.order_ts >= \${dateFrom}
-  AND o.order_ts < \${dateTo__next_day}
-  AND p.category = \${category}`,
+      kind: 'visualQuery',
+      query: {
+        computed: [{ name: 'discount', formula: 'qty * unit_price * discount_pct / 100' }],
+        filters: [
+          { column: 'order.status', operator: 'not_equals', value: 'cancelled' },
+          { column: 'order.order_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
+        ],
+        summarize: [{ aggregation: 'SUM', field: 'discount' }],
+      },
     },
-    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'look', at: 'finetune', sees: ['LEFT JOIN "dash_demo"."orders"'] },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Discounts given' } },
     { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 2 } },
 
     // Revenue and margin % per month (SQL: it reads several tables together)

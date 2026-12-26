@@ -29,7 +29,7 @@
       "format": "text",
       "value": "AeroDesk Pro",
       "sql": "SELECT p.name FROM dash_demo.order_lines l JOIN dash_demo.products p USING (product_id) JOIN dash_demo.orders o USING (order_id) WHERE o.status <> 'cancelled' GROUP BY 1 ORDER BY sum(l.line_amount - l.line_cost) DESC LIMIT 1",
-      "column": "product"
+      "column": "product_name"
     },
     {
       "widget": "chart-discount-vs-return-rate",
@@ -69,7 +69,7 @@
           "format": "text",
           "value": "AeroDesk Pro",
           "sql": "SELECT p.name FROM dash_demo.order_lines l JOIN dash_demo.products p USING (product_id) JOIN dash_demo.orders o USING (order_id) WHERE o.status <> 'cancelled' GROUP BY 1 ORDER BY sum(l.line_amount - l.line_cost) DESC LIMIT 1",
-          "column": "product"
+          "column": "product_name"
         },
         {
           "widget": "chart-discount-vs-return-rate",
@@ -111,7 +111,7 @@
           "format": "text",
           "value": "AeroDesk Pro",
           "sql": "SELECT p.name FROM dash_demo.order_lines l JOIN dash_demo.products p USING (product_id) JOIN dash_demo.orders o USING (order_id) WHERE o.status <> 'cancelled' AND p.category = 'Office Furniture' GROUP BY 1 ORDER BY sum(l.line_amount - l.line_cost) DESC LIMIT 1",
-          "column": "product"
+          "column": "product_name"
         },
         {
           "widget": "chart-discount-vs-return-rate",

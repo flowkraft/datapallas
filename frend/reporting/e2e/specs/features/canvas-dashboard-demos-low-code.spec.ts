@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 // canvas-dashboard-demos-low-code.spec.ts
-// The "(low-code)" twins: a Dashboard Demo built AGAIN in the Canvas with less code (a cube where the
-// original joins the tables in SQL), published, and held to its original's checks
+// The "(low-code)" twins: a Dashboard Demo built AGAIN in the Canvas with less code (linked tables by
+// clicks where the original joins the tables in SQL), published, and held to its original's checks
 // (plan-dashboard-demos-low-code.md, TODO 8, P9).
 //
 // Per twin, the same four steps as file 34 (canvas-dashboard-demos.spec.ts): a fresh canvas; the
@@ -21,7 +21,7 @@
 //
 // How to run:
 //   E2E_SPEC='canvas-dashboard-demos-low-code' bash asbl/ci/dp-ci.sh e2e
-//   E2E_SPEC='canvas-dashboard-demos-low-code' E2E_GREP='DD13 ' bash asbl/ci/dp-ci.sh e2e   (one twin)
+//   E2E_SPEC='canvas-dashboard-demos-low-code' E2E_GREP='DD19 ' bash asbl/ci/dp-ci.sh e2e   (one twin)
 //   E2E_DD_SCREENSHOTS=1 ... also takes the twin's "How it was built" pictures, in <nn>-<id>-low-code/.
 // ═══════════════════════════════════════════════════════════════════════════════
 

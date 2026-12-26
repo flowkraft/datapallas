@@ -38,17 +38,16 @@ Every tile on this page is a pair: the country on the left, the whole company be
     },
     { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
 
-    // Average order here (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd25-kpi-aov-here' },
+    // Average order here
+    { kind: 'pickTable', key: 'w-dd25-kpi-aov-here', table: 'dash_demo.orders' },
     {
-      kind: 'sql',
-      sql: `SELECT round(avg(o.total_amount), 2) AS aov_here
-FROM dash_demo.orders o
-JOIN dash_demo.geo_cities g ON g.city_id = o.city_id
-WHERE o.status <> 'cancelled'
-  AND g.country = \${country}`,
+      kind: 'visualQuery',
+      query: {
+        filters: [{ column: 'status', operator: 'not_equals', value: 'cancelled' }, { column: 'city.country', operator: 'equals', value: '${country}' }],
+        summarize: [{ aggregation: 'AVG', field: 'total_amount' }],
+      },
     },
-    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'look', at: 'finetune', sees: ['LEFT JOIN "dash_demo"."geo_cities"'] },
     { kind: 'displayConfig', widget: 'value', config: { title: 'Average order here' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 3 } },
 
@@ -65,22 +64,18 @@ WHERE o.status <> 'cancelled'
     { kind: 'displayConfig', widget: 'value', config: { title: 'Average order everywhere' } },
     { kind: 'place', grid: { x: 3, y: 1, w: 3, h: 3 } },
 
-    // Return rate here (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd25-kpi-return-rate-here' },
+    // Return rate here
+    { kind: 'pickCube', key: 'w-dd25-kpi-return-rate-here', cubeId: 'dd-delivery' },
     {
-      kind: 'sql',
-      sql: `SELECT round(count(CASE WHEN o.status = 'returned' THEN 1 END)
-             / count(*)::DOUBLE, 4) AS return_rate_here
-FROM dash_demo.orders o
-JOIN dash_demo.geo_cities g ON g.city_id = o.city_id
-WHERE true
-  AND g.country = \${country}`,
+      kind: 'cubeFields',
+      cube: { dimensions: [], measures: ['ReturnRatePct'], follows: [{ member: 'Country', operator: 'equals', filter: 'country' }] },
     },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Return rate here' } },
     { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 3 } },
 
     // Return rate everywhere
-    { kind: 'pickTable', key: 'w-dd25-kpi-return-rate-everywhere', table: 'dash_demo.orders' },
-    { kind: 'visualQuery', query: { summarize: [{ aggregation: 'PERCENT', where: { column: 'status', operator: 'equals', value: 'returned' } }] } },
+    { kind: 'pickCube', key: 'w-dd25-kpi-return-rate-everywhere', cubeId: 'dd-delivery' },
+    { kind: 'cubeFields', cube: { dimensions: [], measures: ['ReturnRatePct'] } },
     { kind: 'displayConfig', widget: 'value', config: { title: 'Return rate everywhere' } },
     { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 3 } },
 
@@ -147,18 +142,16 @@ ORDER BY q.quarter`,
     },
     { kind: 'place', grid: { x: 0, y: 8, w: 8, h: 4 } },
 
-    // Channel mix here (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd25-chart-channel-mix-here' },
+    // Channel mix here
+    { kind: 'pickTable', key: 'w-dd25-chart-channel-mix-here', table: 'dash_demo.orders' },
     {
-      kind: 'sql',
-      sql: `SELECT o.channel AS channel,
-       round(100.0 * count(*) / sum(count(*)) OVER (), 2) AS share_pct
-FROM dash_demo.orders o
-JOIN dash_demo.geo_cities g ON g.city_id = o.city_id
-WHERE true
-  AND g.country = \${country}
-GROUP BY o.channel
-ORDER BY share_pct DESC`,
+      kind: 'visualQuery',
+      query: {
+        filters: [{ column: 'city.country', operator: 'equals', value: '${country}' }],
+        summarize: [{ aggregation: 'COUNT', field: '*' }],
+        groupBy: ['channel'],
+        sort: [{ column: 'count', direction: 'DESC' }],
+      },
     },
     { kind: 'displayConfig', widget: 'chart', config: { title: 'Channel mix here', type: 'pie' } },
     { kind: 'place', grid: { x: 8, y: 8, w: 4, h: 4 } },

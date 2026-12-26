@@ -51,7 +51,7 @@ LEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,
 WHERE year(t.month) = year(CAST(\${year} AS DATE))
   AND t.region = 'EMEA'`,
     },
-    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it joins the rows of a query inside it'] },
     { kind: 'visualizeAs', widget: 'progress' },
     { kind: 'displayConfig', widget: 'progress', config: { title: 'EMEA vs target' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 2 } },

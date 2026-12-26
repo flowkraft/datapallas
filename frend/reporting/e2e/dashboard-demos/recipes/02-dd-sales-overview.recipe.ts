@@ -82,25 +82,26 @@ Every month this year except August runs above the same month a year earlier, mo
     },
     { kind: 'place', grid: { x: 0, y: 3, w: 12, h: 4 } },
 
-    // Revenue by category (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd02-chart-revenue-by-category' },
+    // Revenue by category
+    { kind: 'pickTable', key: 'w-dd02-chart-revenue-by-category', table: 'dash_demo.order_lines' },
     {
-      kind: 'sql',
-      sql: `SELECT p.category AS category,
-       ROUND(SUM(l.line_amount), 2) AS revenue
-FROM dash_demo.order_lines l
-JOIN dash_demo.orders o ON o.order_id = l.order_id
-JOIN dash_demo.products p ON p.product_id = l.product_id
-WHERE o.status <> 'cancelled'
-  AND o.order_ts >= \${dateFrom}
-  AND o.order_ts < \${dateTo__next_day}
-  AND o.country_code = \${country}
-  AND o.channel IN (\${channel})
-GROUP BY p.category
-ORDER BY revenue DESC`,
+      kind: 'visualQuery',
+      query: {
+        filters: [
+          { column: 'order.status', operator: 'not_equals', value: 'cancelled' },
+          { column: 'order.order_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
+        ],
+        summarize: [{ aggregation: 'SUM', field: 'line_amount' }],
+        groupBy: ['product.category'],
+        sort: [{ column: 'line_amount_sum', direction: 'DESC' }],
+      },
     },
-    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
-    { kind: 'displayConfig', widget: 'chart', config: { type: 'row' } },
+    { kind: 'look', at: 'finetune', sees: ['LEFT JOIN "dash_demo"."products"'] },
+    {
+      kind: 'displayConfig',
+      widget: 'chart',
+      config: { title: 'Revenue by category', type: 'row', numbers: [{ field: 'line_amount_sum', name: 'Revenue' }] },
+    },
     { kind: 'place', grid: { x: 0, y: 7, w: 6, h: 4 } },
 
     // Revenue by channel
@@ -141,28 +142,31 @@ ORDER BY revenue DESC`,
     { kind: 'displayConfig', widget: 'map', config: { title: 'Revenue by country' } },
     { kind: 'place', grid: { x: 0, y: 11, w: 6, h: 5 } },
 
-    // Top products (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd02-table-top-products' },
+    // Top products
+    { kind: 'pickTable', key: 'w-dd02-table-top-products', table: 'dash_demo.order_lines' },
     {
-      kind: 'sql',
-      sql: `SELECT p.name AS product,
-       p.category AS category,
-       SUM(l.qty) AS quantity,
-       ROUND(SUM(l.line_amount), 2) AS revenue
-FROM dash_demo.order_lines l
-JOIN dash_demo.orders o ON o.order_id = l.order_id
-JOIN dash_demo.products p ON p.product_id = l.product_id
-WHERE o.status <> 'cancelled'
-  AND o.order_ts >= \${dateFrom}
-  AND o.order_ts < \${dateTo__next_day}
-  AND o.country_code = \${country}
-  AND o.channel IN (\${channel})
-GROUP BY p.name, p.category
-ORDER BY revenue DESC
-LIMIT 20`,
+      kind: 'visualQuery',
+      query: {
+        filters: [
+          { column: 'order.status', operator: 'not_equals', value: 'cancelled' },
+          { column: 'order.order_ts', operator: 'between', value: '${dateFrom}', valueTo: '${dateTo}' },
+        ],
+        summarize: [{ aggregation: 'SUM', field: 'qty' }, { aggregation: 'SUM', field: 'line_amount' }],
+        groupBy: ['product.name', 'product.category'],
+        sort: [{ column: 'line_amount_sum', direction: 'DESC' }],
+        limit: 20,
+      },
     },
     { kind: 'visualizeAs', widget: 'tabulator' },
-    { kind: 'displayConfig', widget: 'tabulator', config: { title: 'Top products', pageSize: 10 } },
+    {
+      kind: 'displayConfig',
+      widget: 'tabulator',
+      config: {
+        title: 'Top products',
+        pageSize: 10,
+        columns: { product_name: { title: 'Product' }, product_category: { title: 'Category' }, qty_sum: { title: 'Quantity' }, line_amount_sum: { title: 'Revenue' } },
+      },
+    },
     { kind: 'place', grid: { x: 6, y: 11, w: 6, h: 5 } },
 
     { kind: 'publish' },

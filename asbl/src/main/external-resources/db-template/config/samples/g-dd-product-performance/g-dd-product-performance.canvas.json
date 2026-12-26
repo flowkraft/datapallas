@@ -222,16 +222,108 @@
           "y": 5
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT p.name AS product,\n       round(sum(l.line_amount - l.line_cost), 2) AS gross_margin\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND p.category = ${category}\nGROUP BY 1\nORDER BY gross_margin DESC\nLIMIT ${topN}",
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "order_lines",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "product_category",
+                "operator": "equals",
+                "value": "${category}"
+              },
+              {
+                "column": "order_status",
+                "operator": "not_equals",
+                "value": "cancelled"
+              }
+            ],
+            "linked": [
+              {
+                "name": "product_category",
+                "column": "category",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "order_status",
+                "column": "status",
+                "way": [
+                  {
+                    "from": [
+                      "order_id"
+                    ],
+                    "table": "orders",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "order_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "product_name",
+                "column": "name",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "SUM",
+                "field": "gross_margin"
+              }
+            ],
+            "groupBy": [
+              "product_name"
+            ],
+            "sort": [
+              {
+                "column": "gross_margin_sum",
+                "direction": "DESC"
+              }
+            ],
+            "computed": [
+              {
+                "name": "gross_margin",
+                "left": "line_amount",
+                "operator": "-",
+                "right": "line_cost"
+              }
+            ],
+            "limitParam": "topN"
+          },
+          "generatedSql": "SELECT \"product\".\"name\" AS \"product_name\", CAST(SUM((\"order_lines\".\"line_amount\" - \"order_lines\".\"line_cost\")) AS DECIMAL(31,4)) AS \"gross_margin_sum\"\nFROM \"dash_demo\".\"order_lines\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"order_lines\".\"product_id\" = \"product\".\"product_id\"\nLEFT JOIN \"dash_demo\".\"orders\" \"order\" ON \"order_lines\".\"order_id\" = \"order\".\"order_id\"\nWHERE \"product\".\"category\" = ${category}\n  AND \"order\".\"status\" <> 'cancelled'\nGROUP BY \"product\".\"name\"\nORDER BY CASE WHEN CAST(SUM((\"order_lines\".\"line_amount\" - \"order_lines\".\"line_cost\")) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM((\"order_lines\".\"line_amount\" - \"order_lines\".\"line_cost\")) AS DECIMAL(31,4)) DESC\nLIMIT ${topN}",
+          "rowsSql": "SELECT \"order_lines\".\"order_id\" AS \"order_id\", \"order_lines\".\"line_no\" AS \"line_no\", \"order_lines\".\"product_id\" AS \"product_id\", \"order_lines\".\"qty\" AS \"qty\", \"order_lines\".\"unit_price\" AS \"unit_price\", \"order_lines\".\"discount_pct\" AS \"discount_pct\", \"order_lines\".\"line_amount\" AS \"line_amount\", \"order_lines\".\"line_cost\" AS \"line_cost\", (\"order_lines\".\"line_amount\" - \"order_lines\".\"line_cost\") AS \"gross_margin\"\nFROM \"dash_demo\".\"order_lines\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"order_lines\".\"product_id\" = \"product\".\"product_id\"\nLEFT JOIN \"dash_demo\".\"orders\" \"order\" ON \"order_lines\".\"order_id\" = \"order\".\"order_id\"\nWHERE \"product\".\"category\" = ${category}\n  AND \"order\".\"status\" <> 'cancelled'\n  AND \"product\".\"name\" = ${__drill_product_name}\nLIMIT 500",
+          "rowsFields": [
+            "product_name"
+          ],
           "tables": [
-            "dash_demo.order_lines",
-            "dash_demo.orders",
-            "dash_demo.products"
+            "dash_demo.order_lines"
           ]
         },
         "displayConfig": {
-          "_auto_type": true,
           "_auto_chartType": true,
           "_auto_chartX": true,
           "_auto_chartY": true,
@@ -240,22 +332,35 @@
             "data": {
               "datasets": [
                 {
-                  "field": "gross_margin"
+                  "field": "gross_margin_sum",
+                  "label": "Gross margin"
                 }
               ],
-              "labelField": "product"
+              "labelField": "product_name"
             }
           },
           "widgetTitle": "Top by gross margin"
         },
         "columns": [
           {
-            "columnName": "product",
+            "columnName": "product_name",
+            "dataType": 12,
             "typeName": "VARCHAR",
-            "isNullable": true
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "linked": {
+              "title": "Product",
+              "column": "name"
+            },
+            "repeated": "all"
           },
           {
-            "columnName": "gross_margin",
+            "columnName": "gross_margin_sum",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -263,13 +368,13 @@
         "shape": {
           "dims": [
             {
-              "name": "product",
+              "name": "product_name",
               "kind": "category-low"
             }
           ],
           "measures": [
             {
-              "name": "gross_margin"
+              "name": "gross_margin_sum"
             }
           ]
         }
@@ -284,16 +389,108 @@
           "y": 5
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT p.name AS product,\n       round(sum(l.line_amount - l.line_cost), 2) AS gross_margin\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND p.category = ${category}\nGROUP BY 1\nORDER BY gross_margin ASC\nLIMIT ${topN}",
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "order_lines",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "product_category",
+                "operator": "equals",
+                "value": "${category}"
+              },
+              {
+                "column": "order_status",
+                "operator": "not_equals",
+                "value": "cancelled"
+              }
+            ],
+            "linked": [
+              {
+                "name": "product_category",
+                "column": "category",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "order_status",
+                "column": "status",
+                "way": [
+                  {
+                    "from": [
+                      "order_id"
+                    ],
+                    "table": "orders",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "order_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "product_name",
+                "column": "name",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "SUM",
+                "field": "gross_margin"
+              }
+            ],
+            "groupBy": [
+              "product_name"
+            ],
+            "sort": [
+              {
+                "column": "gross_margin_sum",
+                "direction": "ASC"
+              }
+            ],
+            "computed": [
+              {
+                "name": "gross_margin",
+                "left": "line_amount",
+                "operator": "-",
+                "right": "line_cost"
+              }
+            ],
+            "limitParam": "topN"
+          },
+          "generatedSql": "SELECT \"product\".\"name\" AS \"product_name\", CAST(SUM((\"order_lines\".\"line_amount\" - \"order_lines\".\"line_cost\")) AS DECIMAL(31,4)) AS \"gross_margin_sum\"\nFROM \"dash_demo\".\"order_lines\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"order_lines\".\"product_id\" = \"product\".\"product_id\"\nLEFT JOIN \"dash_demo\".\"orders\" \"order\" ON \"order_lines\".\"order_id\" = \"order\".\"order_id\"\nWHERE \"product\".\"category\" = ${category}\n  AND \"order\".\"status\" <> 'cancelled'\nGROUP BY \"product\".\"name\"\nORDER BY CASE WHEN CAST(SUM((\"order_lines\".\"line_amount\" - \"order_lines\".\"line_cost\")) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM((\"order_lines\".\"line_amount\" - \"order_lines\".\"line_cost\")) AS DECIMAL(31,4)) ASC\nLIMIT ${topN}",
+          "rowsSql": "SELECT \"order_lines\".\"order_id\" AS \"order_id\", \"order_lines\".\"line_no\" AS \"line_no\", \"order_lines\".\"product_id\" AS \"product_id\", \"order_lines\".\"qty\" AS \"qty\", \"order_lines\".\"unit_price\" AS \"unit_price\", \"order_lines\".\"discount_pct\" AS \"discount_pct\", \"order_lines\".\"line_amount\" AS \"line_amount\", \"order_lines\".\"line_cost\" AS \"line_cost\", (\"order_lines\".\"line_amount\" - \"order_lines\".\"line_cost\") AS \"gross_margin\"\nFROM \"dash_demo\".\"order_lines\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"order_lines\".\"product_id\" = \"product\".\"product_id\"\nLEFT JOIN \"dash_demo\".\"orders\" \"order\" ON \"order_lines\".\"order_id\" = \"order\".\"order_id\"\nWHERE \"product\".\"category\" = ${category}\n  AND \"order\".\"status\" <> 'cancelled'\n  AND \"product\".\"name\" = ${__drill_product_name}\nLIMIT 500",
+          "rowsFields": [
+            "product_name"
+          ],
           "tables": [
-            "dash_demo.order_lines",
-            "dash_demo.orders",
-            "dash_demo.products"
+            "dash_demo.order_lines"
           ]
         },
         "displayConfig": {
-          "_auto_type": true,
           "_auto_chartType": true,
           "_auto_chartX": true,
           "_auto_chartY": true,
@@ -302,22 +499,35 @@
             "data": {
               "datasets": [
                 {
-                  "field": "gross_margin"
+                  "field": "gross_margin_sum",
+                  "label": "Gross margin"
                 }
               ],
-              "labelField": "product"
+              "labelField": "product_name"
             }
           },
           "widgetTitle": "Bottom by gross margin"
         },
         "columns": [
           {
-            "columnName": "product",
+            "columnName": "product_name",
+            "dataType": 12,
             "typeName": "VARCHAR",
-            "isNullable": true
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "linked": {
+              "title": "Product",
+              "column": "name"
+            },
+            "repeated": "all"
           },
           {
-            "columnName": "gross_margin",
+            "columnName": "gross_margin_sum",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -325,13 +535,13 @@
         "shape": {
           "dims": [
             {
-              "name": "product",
+              "name": "product_name",
               "kind": "category-low"
             }
           ],
           "measures": [
             {
-              "name": "gross_margin"
+              "name": "gross_margin_sum"
             }
           ]
         }

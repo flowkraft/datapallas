@@ -15,9 +15,10 @@
     "currency" : "EUR",
     "decimals" : 0
   },
-  "value_billed_sum_amount" : {
-    "field" : "billed_sum",
+  "value_overdueamount_amount" : {
+    "field" : "OverdueAmount",
     "format" : "currency",
+    "currency" : "EUR",
     "decimals" : 0
   }
 }

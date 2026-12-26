@@ -5,58 +5,52 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: value_payroll_cost_cost (type=value, dataSource=sql) ───
-component('value_payroll_cost_cost') {
+// ─── Widget: value_cost_sum_cost (type=value, dataSource=visual) ───
+component('value_cost_sum_cost') {
     ctx.reportData = query('''
-SELECT round(sum(pl.gross_pay + pl.employer_taxes + pl.benefits), 2) AS payroll_cost
-FROM dash_demo.payroll_lines pl
-JOIN dash_demo.employees e ON e.employee_id = pl.employee_id
-JOIN dash_demo.departments d ON d.department_id = e.department_id
-WHERE true
-  AND strftime(pl.period_month, '%Y-%m') = :period
-  AND d.name IN (:department)
+SELECT CAST(SUM((("payroll_lines"."gross_pay" + "payroll_lines"."employer_taxes") + "payroll_lines"."benefits")) AS DECIMAL(31,4)) AS "cost_sum"
+FROM "dash_demo"."payroll_lines"
+LEFT JOIN "dash_demo"."employees" "employee" ON "payroll_lines"."employee_id" = "employee"."employee_id"
+LEFT JOIN "dash_demo"."departments" "department" ON "employee"."department_id" = "department"."department_id"
+WHERE "department"."name" IN (:department)
+  AND "payroll_lines"."period_month" >= :period AND "payroll_lines"."period_month" < :period__next_day
 ''')
 }
 
-// ─── Widget: value_average_gross_pay_pay (type=value, dataSource=sql) ───
-component('value_average_gross_pay_pay') {
+// ─── Widget: value_gross_pay_avg_pay (type=value, dataSource=visual) ───
+component('value_gross_pay_avg_pay') {
     ctx.reportData = query('''
-SELECT round(avg(pl.gross_pay), 2) AS average_gross_pay
-FROM dash_demo.payroll_lines pl
-JOIN dash_demo.employees e ON e.employee_id = pl.employee_id
-JOIN dash_demo.departments d ON d.department_id = e.department_id
-WHERE true
-  AND strftime(pl.period_month, '%Y-%m') = :period
-  AND d.name IN (:department)
+SELECT CAST(AVG(CAST("payroll_lines"."gross_pay" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "gross_pay_avg"
+FROM "dash_demo"."payroll_lines"
+LEFT JOIN "dash_demo"."employees" "employee" ON "payroll_lines"."employee_id" = "employee"."employee_id"
+LEFT JOIN "dash_demo"."departments" "department" ON "employee"."department_id" = "department"."department_id"
+WHERE "department"."name" IN (:department)
+  AND "payroll_lines"."period_month" >= :period AND "payroll_lines"."period_month" < :period__next_day
 ''')
 }
 
-// ─── Widget: value_overtime_hours_hours (type=value, dataSource=sql) ───
-component('value_overtime_hours_hours') {
+// ─── Widget: value_overtime_hours_sum_hours (type=value, dataSource=visual) ───
+component('value_overtime_hours_sum_hours') {
     ctx.reportData = query('''
-SELECT round(sum(pl.overtime_hours), 2) AS overtime_hours
-FROM dash_demo.payroll_lines pl
-JOIN dash_demo.employees e ON e.employee_id = pl.employee_id
-JOIN dash_demo.departments d ON d.department_id = e.department_id
-WHERE true
-  AND strftime(pl.period_month, '%Y-%m') = :period
-  AND d.name IN (:department)
+SELECT CAST(SUM("payroll_lines"."overtime_hours") AS DECIMAL(31,4)) AS "overtime_hours_sum"
+FROM "dash_demo"."payroll_lines"
+LEFT JOIN "dash_demo"."employees" "employee" ON "payroll_lines"."employee_id" = "employee"."employee_id"
+LEFT JOIN "dash_demo"."departments" "department" ON "employee"."department_id" = "department"."department_id"
+WHERE "department"."name" IN (:department)
+  AND "payroll_lines"."period_month" >= :period AND "payroll_lines"."period_month" < :period__next_day
 ''')
 }
 
-// ─── Widget: chart_dd17-chart-cost-per-month-by-department (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd17-chart-cost-per-month-by-department (type=chart, dataSource=visual) ───
 component('chart_dd17-chart-cost-per-month-by-department') {
     ctx.reportData = query('''
-SELECT strftime(pl.period_month, '%Y-%m') AS month,
-       d.name AS department,
-       round(sum(pl.gross_pay + pl.employer_taxes + pl.benefits), 2) AS total_cost
-FROM dash_demo.payroll_lines pl
-JOIN dash_demo.employees e ON e.employee_id = pl.employee_id
-JOIN dash_demo.departments d ON d.department_id = e.department_id
-WHERE true
-  AND d.name IN (:department)
-GROUP BY month, department
-ORDER BY month, department
+SELECT strftime("payroll_lines"."period_month", '%Y-%m') AS "period_month", "department"."name" AS "department_name", CAST(SUM((("payroll_lines"."gross_pay" + "payroll_lines"."employer_taxes") + "payroll_lines"."benefits")) AS DECIMAL(31,4)) AS "cost_sum"
+FROM "dash_demo"."payroll_lines"
+LEFT JOIN "dash_demo"."employees" "employee" ON "payroll_lines"."employee_id" = "employee"."employee_id"
+LEFT JOIN "dash_demo"."departments" "department" ON "employee"."department_id" = "department"."department_id"
+WHERE "department"."name" IN (:department)
+GROUP BY strftime("payroll_lines"."period_month", '%Y-%m'), "department"."name"
+LIMIT 10000
 ''')
 }
 
@@ -73,7 +67,7 @@ WITH scope AS (
   JOIN dash_demo.employees e ON e.employee_id = pl.employee_id
   JOIN dash_demo.departments d ON d.department_id = e.department_id
   WHERE true
-    AND strftime(pl.period_month, '%Y-%m') = :period
+    AND pl.period_month = CAST(:period AS DATE)
     AND d.name IN (:department)
 ),
 totals AS (
@@ -94,17 +88,16 @@ ORDER BY ord
 ''')
 }
 
-// ─── Widget: chart_dd17-chart-warehouse-overtime-hours (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd17-chart-warehouse-overtime-hours (type=chart, dataSource=visual) ───
 component('chart_dd17-chart-warehouse-overtime-hours') {
     ctx.reportData = query('''
-SELECT strftime(pl.period_month, '%Y-%m') AS month,
-       round(sum(pl.overtime_hours), 1) AS overtime_hours
-FROM dash_demo.payroll_lines pl
-JOIN dash_demo.employees e ON e.employee_id = pl.employee_id
-JOIN dash_demo.departments d ON d.department_id = e.department_id
-WHERE d.name = 'Warehouse'
-GROUP BY month
-ORDER BY month
+SELECT strftime("payroll_lines"."period_month", '%Y-%m') AS "period_month", CAST(SUM("payroll_lines"."overtime_hours") AS DECIMAL(31,4)) AS "overtime_hours_sum"
+FROM "dash_demo"."payroll_lines"
+LEFT JOIN "dash_demo"."employees" "employee" ON "payroll_lines"."employee_id" = "employee"."employee_id"
+LEFT JOIN "dash_demo"."departments" "department" ON "employee"."department_id" = "department"."department_id"
+WHERE "department"."name" = 'Warehouse'
+GROUP BY strftime("payroll_lines"."period_month", '%Y-%m')
+LIMIT 10000
 ''')
 }
 
@@ -119,7 +112,7 @@ WITH lines AS (
   JOIN dash_demo.employees e ON e.employee_id = pl.employee_id
   JOIN dash_demo.departments d ON d.department_id = e.department_id
   WHERE true
-    AND date_trunc('month', pl.period_month) IN (CAST(:period || '-01' AS DATE), CAST(:period || '-01' AS DATE) - INTERVAL 12 MONTH)
+    AND pl.period_month IN (CAST(:period AS DATE), CAST(:period AS DATE) - INTERVAL 12 MONTH)
     AND d.name IN (:department)
 ),
 per_month AS (

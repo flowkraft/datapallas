@@ -124,7 +124,7 @@ export function withColumn(chosen: string[] | undefined, all: string[], clicked:
     return left.length === 0 ? chosen : isEvery(left) ? undefined : left;
   }
   // In the order of the table, unless a person put them in another one.
-  const own = now.filter(isOwn), isOrdered = now.slice(0, own.length).every((c, i) => isOwn(c) && (i === 0 || all.indexOf(c) > all.indexOf(now[i - 1])));
+  const own = now.filter(isOwn), isOrdered = own.length > 0 && now.slice(0, own.length).every((c, i) => isOwn(c) && (i === 0 || all.indexOf(c) > all.indexOf(now[i - 1])));
   const next = isOrdered && isOwn(clicked) ? [...all.filter((c) => c === clicked || now.includes(c)), ...now.slice(own.length)] : [...now, clicked];
   return isEvery(next) ? undefined : next;
 }

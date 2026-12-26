@@ -373,41 +373,147 @@
           "h": 5
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT o.channel AS channel,\n       p.category AS category,\n       round(sum(l.line_amount), 2) AS revenue\nFROM dash_demo.orders o\nJOIN dash_demo.order_lines l ON l.order_id = o.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND (o.status <> 'returned' OR ${includeReturns})\nGROUP BY 1, 2\nORDER BY revenue DESC",
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "order_lines",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "order_status",
+                "operator": "not_equals",
+                "value": "cancelled"
+              },
+              {
+                "column": "order_status",
+                "operator": "not_equals",
+                "value": "returned",
+                "switchParam": "includeReturns",
+                "switchOn": "off"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "SUM",
+                "field": "line_amount"
+              }
+            ],
+            "groupBy": [
+              "order_channel",
+              "product_category"
+            ],
+            "sort": [
+              {
+                "column": "line_amount_sum",
+                "direction": "DESC"
+              }
+            ],
+            "linked": [
+              {
+                "name": "order_status",
+                "column": "status",
+                "way": [
+                  {
+                    "from": [
+                      "order_id"
+                    ],
+                    "table": "orders",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "order_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "order_channel",
+                "column": "channel",
+                "way": [
+                  {
+                    "from": [
+                      "order_id"
+                    ],
+                    "table": "orders",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "order_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "product_category",
+                "column": "category",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "generatedSql": "SELECT \"order\".\"channel\" AS \"order_channel\", \"product\".\"category\" AS \"product_category\", CAST(SUM(\"order_lines\".\"line_amount\") AS DECIMAL(31,4)) AS \"line_amount_sum\"\nFROM \"dash_demo\".\"order_lines\"\nLEFT JOIN \"dash_demo\".\"orders\" \"order\" ON \"order_lines\".\"order_id\" = \"order\".\"order_id\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"order_lines\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"order\".\"status\" <> 'cancelled'\n  AND (${includeReturns} = TRUE OR \"order\".\"status\" <> 'returned')\nGROUP BY \"order\".\"channel\", \"product\".\"category\"\nORDER BY CASE WHEN CAST(SUM(\"order_lines\".\"line_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"order_lines\".\"line_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 10000",
           "tables": [
-            "dash_demo.orders",
-            "dash_demo.order_lines",
-            "dash_demo.products"
+            "dash_demo.order_lines"
           ]
         },
         "displayConfig": {
-          "sourceField": "channel",
+          "sourceField": "order_channel",
           "_auto_sourceField": true,
-          "targetField": "category",
+          "targetField": "product_category",
           "_auto_targetField": true,
-          "field": "revenue",
+          "field": "line_amount_sum",
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
           "decimals": 0,
           "_auto_decimals": true,
-          "widgetTitle": "Revenue from channel to category",
-          "_auto_widgetTitle": true
+          "widgetTitle": "Revenue from channel to category"
         },
         "columns": [
           {
-            "columnName": "channel",
+            "columnName": "order_channel",
+            "dataType": 12,
             "typeName": "VARCHAR",
-            "isNullable": true
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "linked": {
+              "title": "Order",
+              "column": "channel"
+            },
+            "repeated": "all"
           },
           {
-            "columnName": "category",
+            "columnName": "product_category",
+            "dataType": 12,
             "typeName": "VARCHAR",
-            "isNullable": true
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "linked": {
+              "title": "Product",
+              "column": "category"
+            },
+            "repeated": "all"
           },
           {
-            "columnName": "revenue",
+            "columnName": "line_amount_sum",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -415,17 +521,17 @@
         "shape": {
           "dims": [
             {
-              "name": "channel",
+              "name": "order_channel",
               "kind": "category-low"
             },
             {
-              "name": "category",
+              "name": "product_category",
               "kind": "category-low"
             }
           ],
           "measures": [
             {
-              "name": "revenue"
+              "name": "line_amount_sum"
             }
           ]
         }

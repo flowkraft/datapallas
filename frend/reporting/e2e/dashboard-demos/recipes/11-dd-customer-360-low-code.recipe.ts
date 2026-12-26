@@ -139,21 +139,19 @@ WHERE cancel_date IS NULL
     },
     { kind: 'place', grid: { x: 0, y: 5, w: 8, h: 4 } },
 
-    // Spend by category (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd11-chart-spend-by-category' },
+    // Spend by category: the lines of the customer's orders, by the category of their product
+    { kind: 'pickTable', key: 'w-dd11-chart-spend-by-category', table: 'dash_demo.order_lines' },
     {
-      kind: 'sql',
-      sql: `SELECT p.category AS category,
-       round(sum(l.line_amount), 2) AS spend
-FROM dash_demo.order_lines l
-JOIN dash_demo.orders o ON o.order_id = l.order_id
-JOIN dash_demo.products p ON p.product_id = l.product_id
-WHERE o.status <> 'cancelled'
-  AND o.customer_id = \${customerId}
-GROUP BY 1
-ORDER BY spend DESC`,
+      kind: 'visualQuery',
+      query: {
+        filters: [{ column: 'order.status', operator: 'not_equals', value: 'cancelled' }],
+        summarize: [{ aggregation: 'SUM', field: 'line_amount' }],
+        groupBy: ['product.category'],
+        sort: [{ column: 'line_amount_sum', direction: 'DESC' }],
+      },
     },
-    { kind: 'displayConfig', widget: 'chart', config: { type: 'doughnut' } },
+    { kind: 'look', at: 'finetune', sees: ['LEFT JOIN "dash_demo"."orders"', 'LEFT JOIN "dash_demo"."products"'] },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Spend by category', type: 'doughnut' } },
     { kind: 'place', grid: { x: 8, y: 5, w: 4, h: 4 } },
 
     // Last 20 orders

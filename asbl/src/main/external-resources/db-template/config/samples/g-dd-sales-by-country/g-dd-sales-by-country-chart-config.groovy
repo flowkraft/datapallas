@@ -3,10 +3,10 @@ chart('chart_dd03-chart-average-order-value-by-country') {
   data {
     datasets {
       dataset {
-        field 'average_order_value'
+        field 'total_amount_avg'
         label 'Average order'
       }
     }
-    labelField 'country'
+    labelField 'city_country'
   }
 }

@@ -160,7 +160,8 @@ describe("COLUMN LIST — what a pick does to the question", () => {
     expect(withColumn(["a", "c"], all, "customer_name")).toEqual(["a", "c", "customer_name"]);
     expect(withColumn(undefined, all, "customer_name")).toEqual(["a", "b", "c", "customer_name"]);
     expect(withColumn(["customer_name"], all, "customer_name")).withContext("the last one stays").toEqual(["customer_name"]);
-    expect(withColumn(["customer_name", "a"], all, "b")).withContext("somebody put it in front").toEqual(["customer_name", "a", "b"]);
+    expect(withColumn(["customer_name"], all, "b")).withContext("clicked after it, it stands after it").toEqual(["customer_name", "b"]);
+    expect(withColumn(["customer_name", "b"], all, "a")).withContext("somebody put it in front").toEqual(["customer_name", "b", "a"]);
   });
   it("the linked tables in a line of text", () => {
     expect([[], ["Customer"], ["Customer", "City"], ["A", "B", "C"], ["A", "B", "C", "D", "E"]].map((t) => saidOfTables(t))).toEqual(["", "Customer", "Customer and City", "A, B and C", "A, B, C and others"]);

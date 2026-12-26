@@ -3,11 +3,11 @@ chart('chart_dd19-chart-space-used-by-warehouse') {
   data {
     datasets {
       dataset {
-        field 'capacity_pct'
+        field 'capacity_pct_sum'
         label '% of capacity'
       }
     }
-    labelField 'warehouse'
+    labelField 'warehouse_name'
   }
   options {
     scales {

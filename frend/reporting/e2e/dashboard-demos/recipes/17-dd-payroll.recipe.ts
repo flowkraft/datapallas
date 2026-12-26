@@ -13,11 +13,12 @@ export const recipe: Recipe = {
         {
           label: 'Period',
           asks: 'list',
+          values: 'date',
           required: true,
-          startsWith: '2026-09',
-          choices: `SELECT DISTINCT strftime(period_month, '%Y-%m') AS month
+          startsWith: '{dataToday:startOf month}',
+          choices: `SELECT DISTINCT CAST(period_month AS VARCHAR) AS value, strftime(period_month, '%Y-%m') AS label
 FROM dash_demo.payroll_lines
-ORDER BY month DESC`,
+ORDER BY value DESC`,
         },
         { label: 'Department', column: 'dash_demo.departments.name', pick: 'several' },
       ],
@@ -36,65 +37,53 @@ The month first: what it cost, what a person was paid on average, and how many o
     },
     { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
 
-    // Payroll cost in the period (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd17-kpi-payroll-cost' },
+    // Payroll cost in the period
+    { kind: 'pickTable', key: 'w-dd17-kpi-payroll-cost', table: 'dash_demo.payroll_lines' },
     {
-      kind: 'sql',
-      sql: `SELECT round(sum(pl.gross_pay + pl.employer_taxes + pl.benefits), 2) AS payroll_cost
-FROM dash_demo.payroll_lines pl
-JOIN dash_demo.employees e ON e.employee_id = pl.employee_id
-JOIN dash_demo.departments d ON d.department_id = e.department_id
-WHERE true
-  AND strftime(pl.period_month, '%Y-%m') = \${period}
-  AND d.name IN (\${department})`,
+      kind: 'visualQuery',
+      query: {
+        computed: [{ name: 'cost', formula: 'gross_pay + employer_taxes + benefits' }],
+        filters: [{ column: 'period_month', operator: 'equals', value: '${period}' }],
+        summarize: [{ aggregation: 'SUM', field: 'cost' }],
+      },
     },
-    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'look', at: 'finetune', sees: ['LEFT JOIN "dash_demo"."employees"', 'LEFT JOIN "dash_demo"."departments"'] },
     { kind: 'displayConfig', widget: 'value', config: { title: 'Payroll cost in the period' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 2 } },
 
-    // Average gross pay (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd17-kpi-average-gross-pay' },
+    // Average gross pay
+    { kind: 'pickTable', key: 'w-dd17-kpi-average-gross-pay', table: 'dash_demo.payroll_lines' },
     {
-      kind: 'sql',
-      sql: `SELECT round(avg(pl.gross_pay), 2) AS average_gross_pay
-FROM dash_demo.payroll_lines pl
-JOIN dash_demo.employees e ON e.employee_id = pl.employee_id
-JOIN dash_demo.departments d ON d.department_id = e.department_id
-WHERE true
-  AND strftime(pl.period_month, '%Y-%m') = \${period}
-  AND d.name IN (\${department})`,
+      kind: 'visualQuery',
+      query: {
+        filters: [{ column: 'period_month', operator: 'equals', value: '${period}' }],
+        summarize: [{ aggregation: 'AVG', field: 'gross_pay' }],
+      },
     },
-    { kind: 'displayConfig', widget: 'value', config: { format: 'currency' } },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Average gross pay', format: 'currency' } },
     { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 2 } },
 
-    // Overtime hours (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd17-kpi-overtime-hours' },
+    // Overtime hours
+    { kind: 'pickTable', key: 'w-dd17-kpi-overtime-hours', table: 'dash_demo.payroll_lines' },
     {
-      kind: 'sql',
-      sql: `SELECT round(sum(pl.overtime_hours), 2) AS overtime_hours
-FROM dash_demo.payroll_lines pl
-JOIN dash_demo.employees e ON e.employee_id = pl.employee_id
-JOIN dash_demo.departments d ON d.department_id = e.department_id
-WHERE true
-  AND strftime(pl.period_month, '%Y-%m') = \${period}
-  AND d.name IN (\${department})`,
+      kind: 'visualQuery',
+      query: {
+        filters: [{ column: 'period_month', operator: 'equals', value: '${period}' }],
+        summarize: [{ aggregation: 'SUM', field: 'overtime_hours' }],
+      },
     },
+    { kind: 'displayConfig', widget: 'value', config: { title: 'Overtime hours' } },
     { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 2 } },
 
-    // Cost per month by department (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd17-chart-cost-per-month-by-department' },
+    // Cost per month by department
+    { kind: 'pickTable', key: 'w-dd17-chart-cost-per-month-by-department', table: 'dash_demo.payroll_lines' },
     {
-      kind: 'sql',
-      sql: `SELECT strftime(pl.period_month, '%Y-%m') AS month,
-       d.name AS department,
-       round(sum(pl.gross_pay + pl.employer_taxes + pl.benefits), 2) AS total_cost
-FROM dash_demo.payroll_lines pl
-JOIN dash_demo.employees e ON e.employee_id = pl.employee_id
-JOIN dash_demo.departments d ON d.department_id = e.department_id
-WHERE true
-  AND d.name IN (\${department})
-GROUP BY month, department
-ORDER BY month, department`,
+      kind: 'visualQuery',
+      query: {
+        computed: [{ name: 'cost', formula: 'gross_pay + employer_taxes + benefits' }],
+        summarize: [{ aggregation: 'SUM', field: 'cost' }],
+        groupBy: [{ column: 'period_month', by: 'month' }, 'department.name'],
+      },
     },
     { kind: 'displayConfig', widget: 'chart', config: { title: 'Cost per month by department', type: 'bar', stacked: 'on' } },
     { kind: 'place', grid: { x: 0, y: 3, w: 8, h: 4 } },
@@ -113,7 +102,7 @@ ORDER BY month, department`,
   JOIN dash_demo.employees e ON e.employee_id = pl.employee_id
   JOIN dash_demo.departments d ON d.department_id = e.department_id
   WHERE true
-    AND strftime(pl.period_month, '%Y-%m') = \${period}
+    AND pl.period_month = CAST(\${period} AS DATE)
     AND d.name IN (\${department})
 ),
 totals AS (
@@ -135,20 +124,18 @@ ORDER BY ord`,
     { kind: 'displayConfig', widget: 'chart', config: { title: 'What the cost is made of', type: 'doughnut' } },
     { kind: 'place', grid: { x: 8, y: 3, w: 4, h: 4 } },
 
-    // Warehouse overtime hours per month (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd17-chart-warehouse-overtime-hours' },
+    // Warehouse overtime hours per month
+    { kind: 'pickTable', key: 'w-dd17-chart-warehouse-overtime-hours', table: 'dash_demo.payroll_lines' },
     {
-      kind: 'sql',
-      sql: `SELECT strftime(pl.period_month, '%Y-%m') AS month,
-       round(sum(pl.overtime_hours), 1) AS overtime_hours
-FROM dash_demo.payroll_lines pl
-JOIN dash_demo.employees e ON e.employee_id = pl.employee_id
-JOIN dash_demo.departments d ON d.department_id = e.department_id
-WHERE d.name = 'Warehouse'
-GROUP BY month
-ORDER BY month`,
+      kind: 'visualQuery',
+      query: {
+        without: ['department_name'],
+        filters: [{ column: 'department.name', operator: 'equals', value: 'Warehouse' }],
+        summarize: [{ aggregation: 'SUM', field: 'overtime_hours' }],
+        groupBy: [{ column: 'period_month', by: 'month' }],
+      },
     },
-    { kind: 'displayConfig', widget: 'chart', config: { title: 'Warehouse overtime hours per month' } },
+    { kind: 'displayConfig', widget: 'chart', config: { title: 'Warehouse overtime hours per month', numbers: [{ field: 'overtime_hours_sum', name: 'Overtime hours' }] } },
     { kind: 'place', grid: { x: 0, y: 7, w: 6, h: 4 } },
 
     // Cost change by department (SQL: it reads several tables together)
@@ -163,7 +150,7 @@ ORDER BY month`,
   JOIN dash_demo.employees e ON e.employee_id = pl.employee_id
   JOIN dash_demo.departments d ON d.department_id = e.department_id
   WHERE true
-    AND date_trunc('month', pl.period_month) IN (CAST(\${period} || '-01' AS DATE), CAST(\${period} || '-01' AS DATE) - INTERVAL 12 MONTH)
+    AND pl.period_month IN (CAST(\${period} AS DATE), CAST(\${period} AS DATE) - INTERVAL 12 MONTH)
     AND d.name IN (\${department})
 ),
 per_month AS (

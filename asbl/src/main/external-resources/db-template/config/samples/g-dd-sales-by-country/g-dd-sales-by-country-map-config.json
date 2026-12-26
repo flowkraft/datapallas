@@ -1,11 +1,11 @@
 {
   "map_dd03-map-revenue-by-country" : {
-    "field" : "revenue",
+    "field" : "total_amount_sum",
     "format" : "currency",
     "decimals" : 0,
     "mapType" : "region",
     "region" : "world_countries",
-    "regionField" : "country"
+    "regionField" : "city_country"
   },
   "map_dd03-map-orders-by-city" : {
     "field" : "orders",

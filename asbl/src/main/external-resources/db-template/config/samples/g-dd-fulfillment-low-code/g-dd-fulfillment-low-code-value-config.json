@@ -3,8 +3,8 @@
     "field" : "days_to_deliver_avg",
     "format" : "number"
   },
-  "value_late_orders" : {
-    "field" : "Late",
+  "value_count_orders" : {
+    "field" : "count",
     "format" : "number"
   }
 }

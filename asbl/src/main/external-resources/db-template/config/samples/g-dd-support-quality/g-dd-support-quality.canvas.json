@@ -68,17 +68,63 @@
           "h": 3
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT date_trunc('month', t.opened_ts)::DATE AS month,\n       round(avg(t.csat_score), 2) AS avg_csat\nFROM dash_demo.support_tickets t\nWHERE true\n  AND t.opened_ts >= ${dateFrom}\n  AND t.opened_ts < ${dateTo__next_day}\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})\nGROUP BY month\nORDER BY month",
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "cube",
+            "cubeId": "dd-support",
+            "table": "",
+            "filters": [],
+            "summarize": [],
+            "groupBy": [],
+            "sort": [],
+            "cubeSelection": {
+              "dimensions": [
+                "OpenedAt.month"
+              ],
+              "measures": [
+                "AvgCsat"
+              ],
+              "segments": [],
+              "filters": [],
+              "granularities": {
+                "OpenedAt": "month"
+              },
+              "order": [],
+              "limit": null,
+              "paramBindings": [
+                {
+                  "member": "Team",
+                  "param": "team",
+                  "operator": "equals"
+                },
+                {
+                  "member": "OpenedAt",
+                  "param": "dateFrom",
+                  "operator": "between",
+                  "paramTo": "dateTo"
+                }
+              ]
+            }
+          },
+          "generatedSql": "SELECT\n  CAST(DATE_TRUNC('month', dash_demo.support_tickets.opened_ts) AS DATE) AS \"OpenedAt\",\n  CAST(AVG(CAST(dash_demo.support_tickets.csat_score AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"AvgCsat\"\nFROM dash_demo.support_tickets\nLEFT JOIN dash_demo.support_agents ON dash_demo.support_tickets.agent_id = dash_demo.support_agents.agent_id\nWHERE dash_demo.support_agents.team = ${team}\n  AND dash_demo.support_tickets.opened_ts >= ${dateFrom}\n  AND dash_demo.support_tickets.opened_ts < ${dateTo__next_day}\nGROUP BY\n  CAST(DATE_TRUNC('month', dash_demo.support_tickets.opened_ts) AS DATE)\nORDER BY\n  \"OpenedAt\" ASC",
           "tables": [
             "dash_demo.support_tickets",
             "dash_demo.support_agents"
           ]
         },
         "displayConfig": {
-          "dateField": "month",
+          "columnSettings": {
+            "OpenedAt": {
+              "columnTitle": "Opened"
+            },
+            "AvgCsat": {
+              "columnTitle": "Average CSAT",
+              "format": "number"
+            }
+          },
+          "dateField": "OpenedAt",
           "_auto_dateField": true,
-          "field": "avg_csat",
+          "field": "AvgCsat",
           "_auto_field": true,
           "format": "number",
           "_auto_format": true,
@@ -86,12 +132,12 @@
         },
         "columns": [
           {
-            "columnName": "month",
+            "columnName": "OpenedAt",
             "typeName": "TIMESTAMP",
             "isNullable": true
           },
           {
-            "columnName": "avg_csat",
+            "columnName": "AvgCsat",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -99,13 +145,14 @@
         "shape": {
           "dims": [
             {
-              "name": "month",
-              "kind": "temporal"
+              "name": "OpenedAt",
+              "kind": "temporal",
+              "bucket": "month"
             }
           ],
           "measures": [
             {
-              "name": "avg_csat"
+              "name": "AvgCsat"
             }
           ]
         }
@@ -163,24 +210,72 @@
           "h": 3
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT round(count(CASE WHEN t.reopened THEN 1 END) / count(*)::DOUBLE, 4) AS reopened_rate\nFROM dash_demo.support_tickets t\nWHERE true\n  AND t.opened_ts >= ${dateFrom}\n  AND t.opened_ts < ${dateTo__next_day}\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})",
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "support_tickets",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "agent_team",
+                "operator": "equals",
+                "value": "${team}"
+              },
+              {
+                "column": "opened_ts",
+                "operator": "between",
+                "value": "${dateFrom}",
+                "valueTo": "${dateTo}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "agent_team",
+                "column": "team",
+                "way": [
+                  {
+                    "from": [
+                      "agent_id"
+                    ],
+                    "table": "support_agents",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "agent_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "PERCENT",
+                "field": "*",
+                "where": {
+                  "column": "reopened",
+                  "operator": "equals",
+                  "value": "true"
+                }
+              }
+            ],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT CAST(AVG(CAST(CASE WHEN \"support_tickets\".\"reopened\" = TRUE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"pct_of_rows_reopened\"\nFROM \"dash_demo\".\"support_tickets\"\nLEFT JOIN \"dash_demo\".\"support_agents\" \"agent\" ON \"support_tickets\".\"agent_id\" = \"agent\".\"agent_id\"\nWHERE \"agent\".\"team\" = ${team}\n  AND \"support_tickets\".\"opened_ts\" >= ${dateFrom} AND \"support_tickets\".\"opened_ts\" < ${dateTo__next_day}",
           "tables": [
-            "dash_demo.support_tickets",
-            "dash_demo.support_agents"
+            "dash_demo.support_tickets"
           ]
         },
         "displayConfig": {
           "_auto_type": true,
-          "field": "reopened_rate",
+          "field": "pct_of_rows_reopened",
           "_auto_field": true,
-          "format": "percent",
+          "format": "percent100",
           "_auto_format": true,
           "widgetTitle": "Reopened %"
         },
         "columns": [
           {
-            "columnName": "reopened_rate",
+            "columnName": "pct_of_rows_reopened",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -189,7 +284,7 @@
           "dims": [],
           "measures": [
             {
-              "name": "reopened_rate"
+              "name": "pct_of_rows_reopened"
             }
           ]
         }

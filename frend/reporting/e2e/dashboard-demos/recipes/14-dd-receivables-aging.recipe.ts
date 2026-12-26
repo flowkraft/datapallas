@@ -49,7 +49,7 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
   AND c.account_manager_id = \${accountManagerId}
   AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY`,
     },
-    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it asks another query inside it'] },
     { kind: 'displayConfig', widget: 'value', config: { title: 'Overdue 90+ days', format: 'currency' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 3 } },
 

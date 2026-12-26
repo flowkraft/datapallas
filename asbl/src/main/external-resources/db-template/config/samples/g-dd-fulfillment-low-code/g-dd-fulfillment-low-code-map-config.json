@@ -1,9 +1,9 @@
 {
   "map_dd20-map-late-by-country" : {
-    "field" : "late_pct",
+    "field" : "pct_of_rows_delivered_ts_after_promised_date",
     "format" : "percent100",
     "mapType" : "region",
     "region" : "world_countries",
-    "regionField" : "country"
+    "regionField" : "city_country"
   }
 }

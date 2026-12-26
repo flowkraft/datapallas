@@ -15,8 +15,10 @@ tabulator('tabulator_dd20-table-late-orders') {
         title: 'Promised'
       ],
       [
-        field: 'delivered_date',
-        title: 'Delivered'
+        field: 'delivered_ts',
+        title: 'Delivered',
+        format: 'date',
+        dateUnit: 'day'
       ]
     ])
   }

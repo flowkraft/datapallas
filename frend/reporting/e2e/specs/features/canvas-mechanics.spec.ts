@@ -1534,14 +1534,14 @@ test.describe('Canvas mechanics', () => {
         await addTableToCanvas(page, 'dash_demo.orders');
         await addVisualFilter(page, 0, 'channel', 'equals');
         const offered = async (heading: string) => (await offeredIn(page, 'inputFilterValue-0-with'))[heading];
-        expect(await offered('A filter of this dashboard')).toEqual([`filter:${region}`]);
-        expect(await offered('Set by the server for whoever looks')).toContain('filter:dp_user_email');
+        expect(await offered('A filter of this dashboard')).toEqual([region]);
+        expect(await offered('Set by the server for whoever looks')).toContain('dp_user_email');
 
         // + a filter made from a column offers what is in it, one that asks for a day is a calendar; both join the offer.
         const [channel, since] = await addDashboardFilters(page, [B_CHANNEL_FILTER, { label: 'Since', asks: 'day' }]);
         await expect(page.locator(`#${since}`), 'a day is asked with a calendar').toHaveAttribute('type', 'date');
         await expect(page.locator(`#${channel} option`), 'every channel, and all of them').toHaveCount(D_ORDER_CHANNELS + 1);
-        expect(await offered('A filter of this dashboard')).toEqual(expect.arrayContaining([`filter:${region}`, `filter:${channel}`]));
+        expect(await offered('A filter of this dashboard')).toEqual(expect.arrayContaining([region, channel]));
 
         // Bind the filter to Channel and count the orders: the number that must narrow to the truth.
         await bindVisualFilterToParam(page, 0, channel);
@@ -2652,7 +2652,7 @@ test('(canvas mechanics) M24 AI help prompt builders', async () => {
     await expect(page.locator('#txtDslRequirement')).toHaveCount(0);
     await page.locator('#btnDoneFilters').click();
 
-    // Started from "Write SQL or a script" the widget has no table: the ones a person picks are what the AI gets, for both languages.
+    // Started from "Custom widget" the widget has no table: the ones a person picks are what the AI gets, for both languages.
     await addWidgetFromQuery(page);
     for (const language of ['sql', 'script'] as const) {
       await eOpenFinetune(page, language);

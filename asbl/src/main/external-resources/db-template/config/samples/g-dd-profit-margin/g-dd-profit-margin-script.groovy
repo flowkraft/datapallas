@@ -33,17 +33,16 @@ WHERE dash_demo.products.category = :category
 ''')
 }
 
-// ─── Widget: value_discounts_given_given (type=value, dataSource=sql) ───
-component('value_discounts_given_given') {
+// ─── Widget: value_discount_sum_given (type=value, dataSource=visual) ───
+component('value_discount_sum_given') {
     ctx.reportData = query('''
-SELECT round(sum(l.qty * l.unit_price * l.discount_pct / 100.0), 2) AS discounts_given
-FROM dash_demo.order_lines l
-JOIN dash_demo.orders o ON o.order_id = l.order_id
-JOIN dash_demo.products p ON p.product_id = l.product_id
-WHERE o.status <> 'cancelled'
-  AND o.order_ts >= :dateFrom
-  AND o.order_ts < :dateTo__next_day
-  AND p.category = :category
+SELECT CAST(SUM((CAST((("order_lines"."qty" * "order_lines"."unit_price") * "order_lines"."discount_pct") AS DECIMAL(31,4)) / NULLIF(100, 0))) AS DECIMAL(31,4)) AS "discount_sum"
+FROM "dash_demo"."order_lines"
+LEFT JOIN "dash_demo"."products" "product" ON "order_lines"."product_id" = "product"."product_id"
+LEFT JOIN "dash_demo"."orders" "order" ON "order_lines"."order_id" = "order"."order_id"
+WHERE "product"."category" = :category
+  AND "order"."status" <> 'cancelled'
+  AND "order"."order_ts" >= :dateFrom AND "order"."order_ts" < :dateTo__next_day
 ''')
 }
 

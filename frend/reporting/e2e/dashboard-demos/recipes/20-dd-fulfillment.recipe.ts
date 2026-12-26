@@ -125,9 +125,8 @@ Are we on time and which way it is going, then whether it is one carrier and how
     {
       kind: 'sql',
       sql: `SELECT g.country AS country,
-       CASE WHEN count(*) >= 60
-            THEN round(100.0 * count(CASE WHEN o.delivered_ts::DATE > o.promised_date THEN 1 END) / count(*), 2)
-       END AS late_pct
+       round(100.0 * count(CASE WHEN o.delivered_ts::DATE > o.promised_date THEN 1 END) / count(*), 2) AS late_pct,
+       count(*) AS deliveries
 FROM dash_demo.orders o
 JOIN dash_demo.geo_cities g ON g.city_id = o.city_id
 WHERE o.delivered_ts IS NOT NULL
@@ -135,9 +134,10 @@ WHERE o.delivered_ts IS NOT NULL
   AND o.delivered_ts < \${dateTo__next_day}
   AND o.carrier IN (\${carrier})
 GROUP BY g.country
+HAVING count(*) >= 60
 ORDER BY g.country`,
     },
-    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'look', at: 'visual', sees: ['This is what your SQL asks. A change here writes it anew'] },
     { kind: 'displayConfig', widget: 'map', config: { title: 'Late deliveries by country, %' } },
     { kind: 'place', grid: { x: 0, y: 8, w: 5, h: 4 } },
 
@@ -147,9 +147,9 @@ ORDER BY g.country`,
       kind: 'sql',
       sql: `SELECT o.order_id AS order_id,
        o.carrier AS carrier,
-       g.country AS country,
        o.promised_date AS promised_date,
-       o.delivered_ts::DATE AS delivered_date,
+       o.delivered_ts AS delivered_ts,
+       g.country AS country,
        date_diff('day', o.promised_date, o.delivered_ts::DATE) AS days_late
 FROM dash_demo.orders o
 JOIN dash_demo.geo_cities g ON g.city_id = o.city_id
@@ -166,7 +166,7 @@ ORDER BY days_late DESC, o.delivered_ts DESC`,
       config: {
         title: 'Late orders',
         pageSize: 10,
-        columns: { order_id: { title: 'Order' }, promised_date: { title: 'Promised' }, delivered_date: { title: 'Delivered' } },
+        columns: { order_id: { title: 'Order' }, promised_date: { title: 'Promised' }, delivered_ts: { title: 'Delivered', format: 'day' } },
       },
     },
     { kind: 'place', grid: { x: 5, y: 8, w: 7, h: 4 } },

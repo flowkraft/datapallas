@@ -95,7 +95,7 @@ WHERE true
   AND w.name = :warehouse
   AND pr.category IN (:category)
   AND (sl.qty_on_hand < sl.reorder_level OR NOT :belowReorderOnly)
-ORDER BY suggested_order DESC, pr.sku
+ORDER BY suggested_order DESC, pr.sku, w.name
 ''')
 }
 

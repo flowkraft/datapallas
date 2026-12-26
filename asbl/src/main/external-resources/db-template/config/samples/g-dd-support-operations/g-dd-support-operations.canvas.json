@@ -284,27 +284,74 @@
           "h": 3
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT round(count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*)::DOUBLE, 4) AS sla_met_rate\nFROM dash_demo.support_tickets t\nWHERE true\n  AND t.priority IN (${priority})\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})",
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "support_tickets",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "priority",
+                "operator": "in",
+                "value": "${priority}"
+              },
+              {
+                "column": "agent_team",
+                "operator": "equals",
+                "value": "${team}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "PERCENT",
+                "field": "*",
+                "where": {
+                  "column": "sla_breached",
+                  "operator": "equals",
+                  "value": "false"
+                }
+              }
+            ],
+            "groupBy": [],
+            "sort": [],
+            "linked": [
+              {
+                "name": "agent_team",
+                "column": "team",
+                "way": [
+                  {
+                    "from": [
+                      "agent_id"
+                    ],
+                    "table": "support_agents",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "agent_id"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "generatedSql": "SELECT CAST(AVG(CAST(CASE WHEN \"support_tickets\".\"sla_breached\" = FALSE THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"pct_of_rows_not_sla_breached\"\nFROM \"dash_demo\".\"support_tickets\"\nLEFT JOIN \"dash_demo\".\"support_agents\" \"agent\" ON \"support_tickets\".\"agent_id\" = \"agent\".\"agent_id\"\nWHERE \"support_tickets\".\"priority\" IN (${priority})\n  AND \"agent\".\"team\" = ${team}",
           "tables": [
-            "dash_demo.support_tickets",
-            "dash_demo.support_agents"
+            "dash_demo.support_tickets"
           ]
         },
         "displayConfig": {
-          "field": "sla_met_rate",
+          "field": "pct_of_rows_not_sla_breached",
           "_auto_field": true,
-          "format": "percent",
+          "format": "percent100",
           "_auto_format": true,
-          "min": 0.75,
-          "max": 1,
+          "min": 75,
+          "max": 100,
           "_auto_max": true,
           "bands": [
             {
-              "to": 0.85
+              "to": 85
             },
             {
-              "to": 0.9
+              "to": 90
             },
             {}
           ],
@@ -312,7 +359,7 @@
         },
         "columns": [
           {
-            "columnName": "sla_met_rate",
+            "columnName": "pct_of_rows_not_sla_breached",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -321,7 +368,7 @@
           "dims": [],
           "measures": [
             {
-              "name": "sla_met_rate"
+              "name": "pct_of_rows_not_sla_breached"
             }
           ]
         }
@@ -336,11 +383,69 @@
           "h": 5
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT CAST(isodow(t.opened_ts) AS VARCHAR) || ' ' || strftime(t.opened_ts, '%a') AS weekday,\n       lpad(CAST(hour(t.opened_ts) AS VARCHAR), 2, '0') AS hour_of_day,\n       count(*) AS tickets\nFROM dash_demo.support_tickets t\nWHERE true\n  AND t.priority IN (${priority})\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})\nGROUP BY 1, 2\nORDER BY 1, 2",
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "support_tickets",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "priority",
+                "operator": "in",
+                "value": "${priority}"
+              },
+              {
+                "column": "agent_team",
+                "operator": "equals",
+                "value": "${team}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "COUNT",
+                "field": "*"
+              }
+            ],
+            "groupBy": [
+              "opened_ts",
+              "opened_hour"
+            ],
+            "sort": [],
+            "linked": [
+              {
+                "name": "agent_team",
+                "column": "team",
+                "way": [
+                  {
+                    "from": [
+                      "agent_id"
+                    ],
+                    "table": "support_agents",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "agent_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "groupByBuckets": {
+              "opened_ts": "day-of-week",
+              "opened_hour": "hour-of-day"
+            },
+            "computed": [
+              {
+                "name": "opened_hour",
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "opened_ts"
+              }
+            ]
+          },
+          "generatedSql": "SELECT CAST(dayofweek(\"support_tickets\".\"opened_ts\") AS INTEGER) AS \"opened_ts\", CAST(hour(\"support_tickets\".\"opened_ts\") AS INTEGER) AS \"opened_hour\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"support_tickets\"\nLEFT JOIN \"dash_demo\".\"support_agents\" \"agent\" ON \"support_tickets\".\"agent_id\" = \"agent\".\"agent_id\"\nWHERE \"support_tickets\".\"priority\" IN (${priority})\n  AND \"agent\".\"team\" = ${team}\nGROUP BY CAST(dayofweek(\"support_tickets\".\"opened_ts\") AS INTEGER), CAST(hour(\"support_tickets\".\"opened_ts\") AS INTEGER)\nLIMIT 10000",
           "tables": [
-            "dash_demo.support_tickets",
-            "dash_demo.support_agents"
+            "dash_demo.support_tickets"
           ]
         },
         "displayConfig": {
@@ -348,13 +453,13 @@
           "_auto_pivotColOrder": true,
           "dslConfig": {
             "rows": [
-              "weekday"
+              "opened_ts"
             ],
             "cols": [
-              "hour_of_day"
+              "opened_hour"
             ],
             "values": [
-              "tickets"
+              "count"
             ],
             "type": "heatmap",
             "colTotals": false,
@@ -365,17 +470,17 @@
         },
         "columns": [
           {
-            "columnName": "weekday",
-            "typeName": "VARCHAR",
+            "columnName": "opened_ts",
+            "typeName": "DOUBLE",
             "isNullable": true
           },
           {
-            "columnName": "hour_of_day",
-            "typeName": "VARCHAR",
+            "columnName": "opened_hour",
+            "typeName": "DOUBLE",
             "isNullable": true
           },
           {
-            "columnName": "tickets",
+            "columnName": "count",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -383,17 +488,21 @@
         "shape": {
           "dims": [
             {
-              "name": "weekday",
-              "kind": "temporal"
+              "name": "opened_ts",
+              "kind": "category-low",
+              "bucket": "day-of-week",
+              "isExtraction": true
             },
             {
-              "name": "hour_of_day",
-              "kind": "category-low"
+              "name": "opened_hour",
+              "kind": "category-low",
+              "bucket": "hour-of-day",
+              "isExtraction": true
             }
           ],
           "measures": [
             {
-              "name": "tickets"
+              "name": "count"
             }
           ]
         }

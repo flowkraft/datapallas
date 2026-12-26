@@ -88,9 +88,8 @@ LIMIT 10000
 component('map_dd20-map-late-by-country') {
     ctx.reportData = query('''
 SELECT g.country AS country,
-       CASE WHEN count(*) >= 60
-            THEN round(100.0 * count(CASE WHEN o.delivered_ts::DATE > o.promised_date THEN 1 END) / count(*), 2)
-       END AS late_pct
+       round(100.0 * count(CASE WHEN o.delivered_ts::DATE > o.promised_date THEN 1 END) / count(*), 2) AS late_pct,
+       count(*) AS deliveries
 FROM dash_demo.orders o
 JOIN dash_demo.geo_cities g ON g.city_id = o.city_id
 WHERE o.delivered_ts IS NOT NULL
@@ -98,6 +97,7 @@ WHERE o.delivered_ts IS NOT NULL
   AND o.delivered_ts < :dateTo__next_day
   AND o.carrier IN (:carrier)
 GROUP BY g.country
+HAVING count(*) >= 60
 ORDER BY g.country
 ''')
 }
@@ -107,9 +107,9 @@ component('tabulator_dd20-table-late-orders') {
     ctx.reportData = query('''
 SELECT o.order_id AS order_id,
        o.carrier AS carrier,
-       g.country AS country,
        o.promised_date AS promised_date,
-       o.delivered_ts::DATE AS delivered_date,
+       o.delivered_ts AS delivered_ts,
+       g.country AS country,
        date_diff('day', o.promised_date, o.delivered_ts::DATE) AS days_late
 FROM dash_demo.orders o
 JOIN dash_demo.geo_cities g ON g.city_id = o.city_id

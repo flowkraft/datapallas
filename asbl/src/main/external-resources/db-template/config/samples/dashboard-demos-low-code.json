@@ -1,52 +1,10 @@
 {
   "twins": [
     {
-      "of": "dd-sales-channels",
-      "id": "dd-sales-channels-low-code",
-      "reportId": "g-dd-sales-channels-low-code",
-      "title": "Sales Channels (low-code)"
-    },
-    {
-      "of": "dd-sales-pipeline",
-      "id": "dd-sales-pipeline-low-code",
-      "reportId": "g-dd-sales-pipeline-low-code",
-      "title": "Sales Pipeline (low-code)"
-    },
-    {
-      "of": "dd-customer-growth",
-      "id": "dd-customer-growth-low-code",
-      "reportId": "g-dd-customer-growth-low-code",
-      "title": "Customer Base & Growth (low-code)"
-    },
-    {
       "of": "dd-customer-360",
       "id": "dd-customer-360-low-code",
       "reportId": "g-dd-customer-360-low-code",
       "title": "Customer 360 (low-code)"
-    },
-    {
-      "of": "dd-web-funnel",
-      "id": "dd-web-funnel-low-code",
-      "reportId": "g-dd-web-funnel-low-code",
-      "title": "Website Traffic & Conversion (low-code)"
-    },
-    {
-      "of": "dd-invoices",
-      "id": "dd-invoices-low-code",
-      "reportId": "g-dd-invoices-low-code",
-      "title": "Invoices & Billing (low-code)"
-    },
-    {
-      "of": "dd-subscriptions-mrr",
-      "id": "dd-subscriptions-mrr-low-code",
-      "reportId": "g-dd-subscriptions-mrr-low-code",
-      "title": "Subscriptions: MRR & Churn (low-code)"
-    },
-    {
-      "of": "dd-headcount",
-      "id": "dd-headcount-low-code",
-      "reportId": "g-dd-headcount-low-code",
-      "title": "Headcount & Attrition (low-code)"
     },
     {
       "of": "dd-inventory",
@@ -59,18 +17,6 @@
       "id": "dd-fulfillment-low-code",
       "reportId": "g-dd-fulfillment-low-code",
       "title": "Fulfillment & Delivery (low-code)"
-    },
-    {
-      "of": "dd-support-quality",
-      "id": "dd-support-quality-low-code",
-      "reportId": "g-dd-support-quality-low-code",
-      "title": "Support Quality & Agents (low-code)"
-    },
-    {
-      "of": "dd-segment-vs-all",
-      "id": "dd-segment-vs-all-low-code",
-      "reportId": "g-dd-segment-vs-all-low-code",
-      "title": "Segment vs Everyone (low-code)"
     }
   ]
 }

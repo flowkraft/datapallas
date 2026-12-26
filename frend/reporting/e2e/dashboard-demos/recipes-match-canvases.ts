@@ -15,6 +15,7 @@
 import { isDeepStrictEqual } from 'util';
 
 import { entriesOf } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/filter-kinds';
+import { linkedColumn } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/linked-columns';
 import { loadCanvas, loadTwinCanvas } from '../helpers/dashboard-demos/demo-catalog';
 import type { Recipe, Step, VisualFilter, VisualQuestion } from '../helpers/dashboard-demos/recipe';
 import { LOW_CODE_RECIPES, RECIPES } from './recipes';
@@ -46,9 +47,15 @@ function questionOf(run: Step[], recipe: Recipe): VisualQuestion | undefined {
   return { ...was, ...query, filters: [...(was?.filters ?? []), ...(query?.filters ?? [])], groupBy: [...(was?.groupBy ?? []), ...(query?.groupBy ?? [])] };
 }
 
+/** A column of a linked table is `customer.segment` where a person picks it, and `customer_segment` in the question. */
+const inQuestion = (column = ''): string => {
+  const [table, linked] = column.split('.');
+  return linked ? linkedColumn([], table, linked, []).name : column;
+};
+
 /** The conditions of a widget without the ones that follow a filter of the dashboard by themselves, which no recipe says. */
 function added(has: Json[], said: VisualFilter[]): Json[] {
-  const isSaid = (f: Json) => said.some((s) => s.column === f.column && s.operator === f.operator);
+  const isSaid = (f: Json) => said.some((s) => inQuestion(s.column) === f.column && s.operator === f.operator);
   return has.filter((f) => isSaid(f) || !/^\$\{\w+\}$/.test(f.value ?? ''));
 }
 
@@ -71,9 +78,9 @@ function saidOf(run: Step[], recipe: Recipe, w: Json): Array<[what: string, reci
   if (start.kind === 'pickCube') said.push(['cube', start.cubeId, vq.cubeId]);
   if (start.kind === 'startQuery') said.push(['SQL or script', step('sql')?.sql ?? step('script')?.script, w.dataSource?.sql ?? w.dataSource?.script]);
   if (query) {
-    said.push(['filters', (query.filters ?? []).map((f) => [f.column, f.operator]), added(vq.filters ?? [], query.filters ?? []).map((f) => [f.column, f.operator])]);
-    said.push(['columns without a condition', [], (query.without ?? []).filter((column) => (vq.filters ?? []).some((f: Json) => f.column === column && !query.filters?.some((q) => q.column === column)))]);
-    said.push(['numbers', (query.summarize ?? []).map((s) => [s.aggregation, s.aggregation === 'PERCENT' ? s.where.column : s.field]),
+    said.push(['filters', (query.filters ?? []).map((f) => [inQuestion(f.column), f.operator]), added(vq.filters ?? [], query.filters ?? []).map((f) => [f.column, f.operator])]);
+    said.push(['columns without a condition', [], (query.without ?? []).filter((column) => (vq.filters ?? []).some((f: Json) => f.column === column && !query.filters?.some((q) => inQuestion(q.column) === column)))]);
+    said.push(['numbers', (query.summarize ?? []).map((s) => [s.aggregation, inQuestion(s.aggregation === 'PERCENT' ? s.where.column : s.field)]),
       (vq.summarize ?? []).map((s: Json) => [s.aggregation, s.aggregation === 'PERCENT' ? s.where?.column : s.field])]);
     said.push(['groups', query.groupBy?.length ?? 0, vq.groupBy?.length ?? 0]);
     said.push(['formulas', (query.computed ?? []).map((c) => c.name), (vq.computed ?? []).map((c: Json) => c.name).slice(0, query.computed?.length ?? 0)]);

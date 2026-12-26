@@ -32,12 +32,12 @@ FROM dash_demo.invoices
 ''')
 }
 
-// ─── Widget: value_billed_sum_amount (type=value, dataSource=visual) ───
-component('value_billed_sum_amount') {
+// ─── Widget: value_overdueamount_amount (type=value, dataSource=visual) ───
+component('value_overdueamount_amount') {
     ctx.reportData = query('''
-SELECT CAST(SUM(("amount" + "tax_amount")) AS DECIMAL(31,4)) AS "billed_sum"
-FROM "dash_demo"."invoices"
-WHERE "status" = 'overdue'
+SELECT
+  CAST(SUM(CASE WHEN (dash_demo.invoices.status = 'overdue') THEN dash_demo.invoices.amount + dash_demo.invoices.tax_amount END) AS DECIMAL(31,4)) AS "OverdueAmount"
+FROM dash_demo.invoices
 ''')
 }
 

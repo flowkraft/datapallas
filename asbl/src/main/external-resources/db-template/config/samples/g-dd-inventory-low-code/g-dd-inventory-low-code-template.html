@@ -167,12 +167,12 @@
 </div>
     </div>
     <div class="grid-item value-card" style="grid-column: 1 / span 4; grid-row: 2 / span 2;">
-      <p class="value-label" id="tileTitle-value_stockvalue_value">Stock value</p>
-      <p class="value-figure"><rb-value report-id="g-dd-inventory-low-code" api-base-url="http://localhost:9090/api" component-id="value_stockvalue_value"></rb-value></p>
+      <p class="value-label" id="tileTitle-value_stock_value_sum_value">Stock value</p>
+      <p class="value-figure"><rb-value report-id="g-dd-inventory-low-code" api-base-url="http://localhost:9090/api" component-id="value_stock_value_sum_value"></rb-value></p>
     </div>
     <div class="grid-item value-card" style="grid-column: 5 / span 4; grid-row: 2 / span 2;">
-      <p class="value-label" id="tileTitle-value_belowreorder_reorder">SKUs below reorder level</p>
-      <p class="value-figure"><rb-value report-id="g-dd-inventory-low-code" api-base-url="http://localhost:9090/api" component-id="value_belowreorder_reorder"></rb-value></p>
+      <p class="value-label" id="tileTitle-value_count_reorder">SKUs below reorder level</p>
+      <p class="value-figure"><rb-value report-id="g-dd-inventory-low-code" api-base-url="http://localhost:9090/api" component-id="value_count_reorder"></rb-value></p>
     </div>
     <div class="grid-item value-card" style="grid-column: 9 / span 4; grid-row: 2 / span 2;">
       <p class="value-label" id="tileTitle-value_slow_mover_value_value">Slow-mover value, no sale in 90 days</p>
@@ -180,15 +180,15 @@
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 1 / span 6; grid-row: 4 / span 5; min-height: 400px;">
       <div class="rb-tile-title" id="tileTitle-chart_dd19-chart-space-used-by-warehouse" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Space used by warehouse, % of capacity</div>
-      <rb-chart fill-height report-id="g-dd-inventory-low-code" api-base-url="http://localhost:9090/api" component-id="chart_dd19-chart-space-used-by-warehouse"></rb-chart>
+      <rb-chart fill-height report-id="g-dd-inventory-low-code" api-base-url="http://localhost:9090/api" component-id="chart_dd19-chart-space-used-by-warehouse" row-limit="10000" drill-fields="warehouse_name"></rb-chart>
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 7 / span 6; grid-row: 4 / span 5; min-height: 400px;">
       <div class="rb-tile-title" id="tileTitle-chart_dd19-chart-slow-movers-by-value" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Slow movers by value, no sale in 90 days</div>
       <rb-chart fill-height report-id="g-dd-inventory-low-code" api-base-url="http://localhost:9090/api" component-id="chart_dd19-chart-slow-movers-by-value"></rb-chart>
     </div>
     <div class="grid-item rb-table-tile" style="grid-column: 1 / span 12; grid-row: 9 / span 4; min-height: 320px;">
-      <div class="rb-tile-title" id="tileTitle-tabulator_dd19-table-stock-by-sku" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Stock by SKU</div>
-      <rb-tabulator fill-height report-id="g-dd-inventory-low-code" api-base-url="http://localhost:9090/api" component-id="tabulator_dd19-table-stock-by-sku"></rb-tabulator>
+      <div class="rb-tile-title" id="tileTitle-tabulator_stock_levels_sku" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Stock by SKU</div>
+      <rb-tabulator fill-height report-id="g-dd-inventory-low-code" api-base-url="http://localhost:9090/api" component-id="tabulator_stock_levels_sku" row-limit="5000"></rb-tabulator>
     </div>
   </div>
 </div>

@@ -72,66 +72,105 @@
         "dataSource": {
           "mode": "visual",
           "visualQuery": {
-            "kind": "cube",
-            "cubeId": "dd-inventory",
-            "table": "",
-            "filters": [],
-            "summarize": [],
+            "kind": "table",
+            "table": "stock_levels",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "warehouse_name",
+                "operator": "equals",
+                "value": "${warehouse}"
+              },
+              {
+                "column": "product_category",
+                "operator": "in",
+                "value": "${category}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "warehouse_name",
+                "column": "name",
+                "way": [
+                  {
+                    "from": [
+                      "warehouse_id"
+                    ],
+                    "table": "warehouses",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "warehouse_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "product_category",
+                "column": "category",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "product_unit_cost",
+                "column": "unit_cost",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "SUM",
+                "field": "stock_value"
+              }
+            ],
             "groupBy": [],
             "sort": [],
-            "cubeSelection": {
-              "dimensions": [],
-              "measures": [
-                "StockValue"
-              ],
-              "segments": [],
-              "filters": [],
-              "granularities": {},
-              "order": [],
-              "limit": null,
-              "paramBindings": [
-                {
-                  "member": "Warehouse",
-                  "param": "warehouse",
-                  "operator": "equals"
-                },
-                {
-                  "member": "Category",
-                  "param": "category",
-                  "operator": "in"
-                }
-              ]
-            }
+            "computed": [
+              {
+                "name": "stock_value",
+                "left": "qty_on_hand",
+                "operator": "*",
+                "right": "product_unit_cost"
+              }
+            ]
           },
-          "generatedSql": "SELECT\n  CAST(SUM(stock.qty_on_hand * stock.unit_cost) AS DECIMAL(31,4)) AS \"StockValue\"\nFROM (SELECT l.*, p.unit_cost\n  FROM dash_demo.stock_levels l\n  LEFT JOIN dash_demo.products p ON p.product_id = l.product_id) stock\nLEFT JOIN dash_demo.products ON stock.product_id = dash_demo.products.product_id\nLEFT JOIN dash_demo.warehouses ON stock.warehouse_id = dash_demo.warehouses.warehouse_id\nWHERE dash_demo.warehouses.name = ${warehouse}\n  AND dash_demo.products.category IN (${category})",
+          "generatedSql": "SELECT CAST(SUM((\"stock_levels\".\"qty_on_hand\" * \"product\".\"unit_cost\")) AS DECIMAL(31,4)) AS \"stock_value_sum\"\nFROM \"dash_demo\".\"stock_levels\"\nLEFT JOIN \"dash_demo\".\"warehouses\" \"warehouse\" ON \"stock_levels\".\"warehouse_id\" = \"warehouse\".\"warehouse_id\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"stock_levels\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"warehouse\".\"name\" = ${warehouse}\n  AND \"product\".\"category\" IN (${category})",
           "tables": [
-            "dash_demo.stock_levels",
-            "dash_demo.products",
-            "dash_demo.warehouses"
+            "dash_demo.stock_levels"
           ]
         },
         "displayConfig": {
           "_auto_type": true,
-          "columnSettings": {
-            "StockValue": {
-              "columnTitle": "Stock Value",
-              "format": "currency",
-              "currency": "EUR"
-            }
-          },
-          "field": "StockValue",
+          "field": "stock_value_sum",
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
-          "currency": "EUR",
-          "_auto_currency": true,
           "decimals": 0,
-          "_auto_decimals": true,
-          "widgetTitle": "Stock value"
+          "_auto_decimals": true
         },
         "columns": [
           {
-            "columnName": "StockValue",
+            "columnName": "stock_value_sum",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -140,7 +179,7 @@
           "dims": [],
           "measures": [
             {
-              "name": "StockValue"
+              "name": "stock_value_sum"
             }
           ]
         }
@@ -157,52 +196,78 @@
         "dataSource": {
           "mode": "visual",
           "visualQuery": {
-            "kind": "cube",
-            "cubeId": "dd-inventory",
-            "table": "",
-            "filters": [],
-            "summarize": [],
+            "kind": "table",
+            "table": "stock_levels",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "warehouse_name",
+                "operator": "equals",
+                "value": "${warehouse}"
+              },
+              {
+                "column": "product_category",
+                "operator": "in",
+                "value": "${category}"
+              },
+              {
+                "column": "qty_on_hand",
+                "operator": "less_than",
+                "value": "",
+                "valueColumn": "reorder_level"
+              }
+            ],
+            "linked": [
+              {
+                "name": "warehouse_name",
+                "column": "name",
+                "way": [
+                  {
+                    "from": [
+                      "warehouse_id"
+                    ],
+                    "table": "warehouses",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "warehouse_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "product_category",
+                "column": "category",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "COUNT",
+                "field": "*"
+              }
+            ],
             "groupBy": [],
-            "sort": [],
-            "cubeSelection": {
-              "dimensions": [],
-              "measures": [
-                "BelowReorder"
-              ],
-              "segments": [],
-              "filters": [],
-              "granularities": {},
-              "order": [],
-              "limit": null,
-              "paramBindings": [
-                {
-                  "member": "Warehouse",
-                  "param": "warehouse",
-                  "operator": "equals"
-                },
-                {
-                  "member": "Category",
-                  "param": "category",
-                  "operator": "in"
-                }
-              ]
-            }
+            "sort": []
           },
-          "generatedSql": "SELECT\n  COUNT(CASE WHEN (stock.qty_on_hand < stock.reorder_level) THEN 1 END) AS \"BelowReorder\"\nFROM (SELECT l.*, p.unit_cost\n  FROM dash_demo.stock_levels l\n  LEFT JOIN dash_demo.products p ON p.product_id = l.product_id) stock\nLEFT JOIN dash_demo.products ON stock.product_id = dash_demo.products.product_id\nLEFT JOIN dash_demo.warehouses ON stock.warehouse_id = dash_demo.warehouses.warehouse_id\nWHERE dash_demo.warehouses.name = ${warehouse}\n  AND dash_demo.products.category IN (${category})",
+          "generatedSql": "SELECT COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"stock_levels\"\nLEFT JOIN \"dash_demo\".\"warehouses\" \"warehouse\" ON \"stock_levels\".\"warehouse_id\" = \"warehouse\".\"warehouse_id\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"stock_levels\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"warehouse\".\"name\" = ${warehouse}\n  AND \"product\".\"category\" IN (${category})\n  AND \"stock_levels\".\"qty_on_hand\" < \"stock_levels\".\"reorder_level\"",
           "tables": [
-            "dash_demo.stock_levels",
-            "dash_demo.products",
-            "dash_demo.warehouses"
+            "dash_demo.stock_levels"
           ]
         },
         "displayConfig": {
           "_auto_type": true,
-          "columnSettings": {
-            "BelowReorder": {
-              "columnTitle": "Below Reorder"
-            }
-          },
-          "field": "BelowReorder",
+          "field": "count",
           "_auto_field": true,
           "format": "number",
           "_auto_format": true,
@@ -210,7 +275,7 @@
         },
         "columns": [
           {
-            "columnName": "BelowReorder",
+            "columnName": "count",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -219,7 +284,7 @@
           "dims": [],
           "measures": [
             {
-              "name": "BelowReorder"
+              "name": "count"
             }
           ]
         }
@@ -279,11 +344,84 @@
           "h": 5
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT w.name AS warehouse,\n       round(100.0 * sum(sl.qty_on_hand) / max(w.capacity_units), 2) AS capacity_pct\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\nGROUP BY w.name\nORDER BY capacity_pct DESC",
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "stock_levels",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "warehouse_name",
+                "operator": "equals",
+                "value": "${warehouse}"
+              }
+            ],
+            "summarize": [
+              {
+                "aggregation": "SUM",
+                "field": "capacity_pct"
+              }
+            ],
+            "groupBy": [
+              "warehouse_name"
+            ],
+            "sort": [
+              {
+                "column": "capacity_pct_sum",
+                "direction": "DESC"
+              }
+            ],
+            "computed": [
+              {
+                "name": "capacity_pct",
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "100 * qty_on_hand / warehouse_capacity_units"
+              }
+            ],
+            "linked": [
+              {
+                "name": "warehouse_name",
+                "column": "name",
+                "way": [
+                  {
+                    "from": [
+                      "warehouse_id"
+                    ],
+                    "table": "warehouses",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "warehouse_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "warehouse_capacity_units",
+                "column": "capacity_units",
+                "way": [
+                  {
+                    "from": [
+                      "warehouse_id"
+                    ],
+                    "table": "warehouses",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "warehouse_id"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "generatedSql": "SELECT \"warehouse\".\"name\" AS \"warehouse_name\", CAST(SUM((CAST((100 * \"stock_levels\".\"qty_on_hand\") AS DECIMAL(31,4)) / NULLIF(\"warehouse\".\"capacity_units\", 0))) AS DECIMAL(31,4)) AS \"capacity_pct_sum\"\nFROM \"dash_demo\".\"stock_levels\"\nLEFT JOIN \"dash_demo\".\"warehouses\" \"warehouse\" ON \"stock_levels\".\"warehouse_id\" = \"warehouse\".\"warehouse_id\"\nWHERE \"warehouse\".\"name\" = ${warehouse}\nGROUP BY \"warehouse\".\"name\"\nORDER BY CASE WHEN CAST(SUM((CAST((100 * \"stock_levels\".\"qty_on_hand\") AS DECIMAL(31,4)) / NULLIF(\"warehouse\".\"capacity_units\", 0))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM((CAST((100 * \"stock_levels\".\"qty_on_hand\") AS DECIMAL(31,4)) / NULLIF(\"warehouse\".\"capacity_units\", 0))) AS DECIMAL(31,4)) DESC\nLIMIT 10000",
+          "rowsSql": "SELECT \"stock_levels\".\"product_id\" AS \"product_id\", \"stock_levels\".\"warehouse_id\" AS \"warehouse_id\", \"stock_levels\".\"qty_on_hand\" AS \"qty_on_hand\", \"stock_levels\".\"reorder_level\" AS \"reorder_level\", \"stock_levels\".\"reorder_qty\" AS \"reorder_qty\", \"stock_levels\".\"last_received_date\" AS \"last_received_date\", \"stock_levels\".\"last_sold_date\" AS \"last_sold_date\", (CAST((100 * \"stock_levels\".\"qty_on_hand\") AS DECIMAL(31,4)) / NULLIF(\"warehouse\".\"capacity_units\", 0)) AS \"capacity_pct\"\nFROM \"dash_demo\".\"stock_levels\"\nLEFT JOIN \"dash_demo\".\"warehouses\" \"warehouse\" ON \"stock_levels\".\"warehouse_id\" = \"warehouse\".\"warehouse_id\"\nWHERE \"warehouse\".\"name\" = ${warehouse}\n  AND \"warehouse\".\"name\" = ${__drill_warehouse_name}\nLIMIT 500",
+          "rowsFields": [
+            "warehouse_name"
+          ],
           "tables": [
-            "dash_demo.stock_levels",
-            "dash_demo.warehouses"
+            "dash_demo.stock_levels"
           ]
         },
         "displayConfig": {
@@ -295,11 +433,11 @@
             "data": {
               "datasets": [
                 {
-                  "field": "capacity_pct",
+                  "field": "capacity_pct_sum",
                   "label": "% of capacity"
                 }
               ],
-              "labelField": "warehouse"
+              "labelField": "warehouse_name"
             },
             "options": {
               "scales": {
@@ -313,12 +451,24 @@
         },
         "columns": [
           {
-            "columnName": "warehouse",
+            "columnName": "warehouse_name",
+            "dataType": 12,
             "typeName": "VARCHAR",
-            "isNullable": true
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "linked": {
+              "title": "Warehouse",
+              "column": "name"
+            },
+            "repeated": "all"
           },
           {
-            "columnName": "capacity_pct",
+            "columnName": "capacity_pct_sum",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -326,13 +476,13 @@
         "shape": {
           "dims": [
             {
-              "name": "warehouse",
+              "name": "warehouse_name",
               "kind": "category-low"
             }
           ],
           "measures": [
             {
-              "name": "capacity_pct"
+              "name": "capacity_pct_sum"
             }
           ]
         }
@@ -410,15 +560,139 @@
           "y": 8
         },
         "dataSource": {
-          "mode": "sql",
-          "sql": "SELECT pr.sku AS sku,\n       pr.name AS product,\n       pr.category AS category,\n       w.name AS warehouse,\n       sl.qty_on_hand AS qty_on_hand,\n       sl.reorder_level AS reorder_level,\n       greatest(sl.reorder_level - sl.qty_on_hand, sl.reorder_qty) AS suggested_order\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND (sl.qty_on_hand < sl.reorder_level OR NOT ${belowReorderOnly})\nORDER BY suggested_order DESC, pr.sku",
+          "mode": "visual",
+          "visualQuery": {
+            "kind": "table",
+            "table": "stock_levels",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "warehouse_name",
+                "operator": "equals",
+                "value": "${warehouse}"
+              },
+              {
+                "column": "product_category",
+                "operator": "in",
+                "value": "${category}"
+              },
+              {
+                "column": "qty_on_hand",
+                "operator": "less_than",
+                "value": "",
+                "valueColumn": "reorder_level",
+                "switchParam": "belowReorderOnly",
+                "switchOn": "on"
+              }
+            ],
+            "linked": [
+              {
+                "name": "warehouse_name",
+                "column": "name",
+                "way": [
+                  {
+                    "from": [
+                      "warehouse_id"
+                    ],
+                    "table": "warehouses",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "warehouse_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "product_category",
+                "column": "category",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "product_sku",
+                "column": "sku",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "product_name",
+                "column": "name",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": [
+              {
+                "column": "suggested_order",
+                "direction": "DESC"
+              },
+              {
+                "column": "product_sku",
+                "direction": "ASC"
+              },
+              {
+                "column": "warehouse_name",
+                "direction": "ASC"
+              }
+            ],
+            "computed": [
+              {
+                "name": "suggested_order",
+                "left": "",
+                "operator": "",
+                "right": "",
+                "formula": "IF(reorder_level - qty_on_hand > reorder_qty, reorder_level - qty_on_hand, reorder_qty)"
+              }
+            ],
+            "columns": [
+              "product_sku",
+              "product_name",
+              "product_category",
+              "warehouse_name",
+              "qty_on_hand",
+              "reorder_level"
+            ],
+            "limit": 5000
+          },
+          "generatedSql": "SELECT \"product\".\"sku\" AS \"product_sku\", \"product\".\"name\" AS \"product_name\", \"product\".\"category\" AS \"product_category\", \"warehouse\".\"name\" AS \"warehouse_name\", \"stock_levels\".\"qty_on_hand\" AS \"qty_on_hand\", \"stock_levels\".\"reorder_level\" AS \"reorder_level\", (CASE WHEN ((\"stock_levels\".\"reorder_level\" - \"stock_levels\".\"qty_on_hand\") > \"stock_levels\".\"reorder_qty\") THEN (\"stock_levels\".\"reorder_level\" - \"stock_levels\".\"qty_on_hand\") ELSE \"stock_levels\".\"reorder_qty\" END) AS \"suggested_order\"\nFROM \"dash_demo\".\"stock_levels\"\nLEFT JOIN \"dash_demo\".\"warehouses\" \"warehouse\" ON \"stock_levels\".\"warehouse_id\" = \"warehouse\".\"warehouse_id\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"stock_levels\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"warehouse\".\"name\" = ${warehouse}\n  AND \"product\".\"category\" IN (${category})\n  AND (${belowReorderOnly} IS NULL OR ${belowReorderOnly} = FALSE OR \"stock_levels\".\"qty_on_hand\" < \"stock_levels\".\"reorder_level\")\nORDER BY CASE WHEN (CASE WHEN ((\"stock_levels\".\"reorder_level\" - \"stock_levels\".\"qty_on_hand\") > \"stock_levels\".\"reorder_qty\") THEN (\"stock_levels\".\"reorder_level\" - \"stock_levels\".\"qty_on_hand\") ELSE \"stock_levels\".\"reorder_qty\" END) IS NULL THEN 1 ELSE 0 END, (CASE WHEN ((\"stock_levels\".\"reorder_level\" - \"stock_levels\".\"qty_on_hand\") > \"stock_levels\".\"reorder_qty\") THEN (\"stock_levels\".\"reorder_level\" - \"stock_levels\".\"qty_on_hand\") ELSE \"stock_levels\".\"reorder_qty\" END) DESC, CASE WHEN \"product\".\"sku\" IS NULL THEN 1 ELSE 0 END, \"product\".\"sku\" ASC, CASE WHEN \"warehouse\".\"name\" IS NULL THEN 1 ELSE 0 END, \"warehouse\".\"name\" ASC\nLIMIT 5000",
           "tables": [
-            "dash_demo.stock_levels",
-            "dash_demo.products",
-            "dash_demo.warehouses"
+            "dash_demo.stock_levels"
           ]
         },
         "displayConfig": {
+          "widgetTitle": "Stock by SKU",
           "dslConfig": {
             "options": {
               "layout": "fitColumns",
@@ -432,62 +706,123 @@
             "qty_on_hand": {
               "columnTitle": "On hand"
             }
-          },
-          "widgetTitle": "Stock by SKU"
+          }
         },
         "columns": [
           {
-            "columnName": "sku",
+            "columnName": "product_sku",
+            "dataType": 12,
             "typeName": "VARCHAR",
-            "isNullable": true
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "linked": {
+              "title": "Product",
+              "column": "sku"
+            },
+            "repeated": "all"
           },
           {
-            "columnName": "product",
+            "columnName": "product_name",
+            "dataType": 12,
             "typeName": "VARCHAR",
-            "isNullable": true
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "linked": {
+              "title": "Product",
+              "column": "name"
+            },
+            "repeated": "all"
           },
           {
-            "columnName": "category",
+            "columnName": "product_category",
+            "dataType": 12,
             "typeName": "VARCHAR",
-            "isNullable": true
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "linked": {
+              "title": "Product",
+              "column": "category"
+            },
+            "repeated": "all"
           },
           {
-            "columnName": "warehouse",
+            "columnName": "warehouse_name",
+            "dataType": 12,
             "typeName": "VARCHAR",
-            "isNullable": true
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "linked": {
+              "title": "Warehouse",
+              "column": "name"
+            },
+            "repeated": "all"
           },
           {
             "columnName": "qty_on_hand",
-            "typeName": "DOUBLE",
-            "isNullable": true
+            "dataType": 4,
+            "typeName": "INTEGER",
+            "columnSize": 32,
+            "decimalDigits": 0,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
           },
           {
             "columnName": "reorder_level",
-            "typeName": "DOUBLE",
-            "isNullable": true
+            "dataType": 4,
+            "typeName": "INTEGER",
+            "columnSize": 32,
+            "decimalDigits": 0,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null
           },
           {
             "columnName": "suggested_order",
-            "typeName": "DOUBLE",
+            "typeName": "DECIMAL",
             "isNullable": true
           }
         ],
         "shape": {
           "dims": [
             {
-              "name": "sku",
+              "name": "product_sku",
               "kind": "category-high"
             },
             {
-              "name": "product",
+              "name": "product_name",
               "kind": "category-low"
             },
             {
-              "name": "category",
+              "name": "product_category",
               "kind": "category-low"
             },
             {
-              "name": "warehouse",
+              "name": "warehouse_name",
               "kind": "category-low"
             }
           ],

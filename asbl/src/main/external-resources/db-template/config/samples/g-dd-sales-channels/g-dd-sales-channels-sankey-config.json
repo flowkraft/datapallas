@@ -1,9 +1,9 @@
 {
-  "sankey_channel_category" : {
-    "field" : "revenue",
+  "sankey_order_channel_category" : {
+    "field" : "line_amount_sum",
     "format" : "currency",
     "decimals" : 0,
-    "sourceField" : "channel",
-    "targetField" : "category"
+    "sourceField" : "order_channel",
+    "targetField" : "product_category"
   }
 }

@@ -285,52 +285,52 @@
         "dataSource": {
           "mode": "visual",
           "visualQuery": {
-            "kind": "table",
-            "table": "invoices",
-            "tableSchema": "dash_demo",
-            "filters": [
-              {
-                "column": "status",
-                "operator": "equals",
-                "value": "overdue"
-              }
-            ],
-            "summarize": [
-              {
-                "aggregation": "SUM",
-                "field": "billed"
-              }
-            ],
+            "kind": "cube",
+            "cubeId": "dd-finance",
+            "table": "",
+            "filters": [],
+            "summarize": [],
             "groupBy": [],
             "sort": [],
-            "computed": [
-              {
-                "name": "billed",
-                "left": "",
-                "operator": "",
-                "right": "",
-                "formula": "amount + tax_amount"
-              }
-            ]
+            "cubeSelection": {
+              "dimensions": [],
+              "measures": [
+                "OverdueAmount"
+              ],
+              "segments": [],
+              "filters": [],
+              "granularities": {},
+              "order": [],
+              "limit": null
+            }
           },
-          "generatedSql": "SELECT CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4)) AS \"billed_sum\"\nFROM \"dash_demo\".\"invoices\"\nWHERE \"status\" = 'overdue'",
+          "generatedSql": "SELECT\n  CAST(SUM(CASE WHEN (dash_demo.invoices.status = 'overdue') THEN dash_demo.invoices.amount + dash_demo.invoices.tax_amount END) AS DECIMAL(31,4)) AS \"OverdueAmount\"\nFROM dash_demo.invoices",
           "tables": [
             "dash_demo.invoices"
           ]
         },
         "displayConfig": {
           "_auto_type": true,
-          "field": "billed_sum",
+          "columnSettings": {
+            "OverdueAmount": {
+              "columnTitle": "Overdue Amount",
+              "format": "currency",
+              "currency": "EUR"
+            }
+          },
+          "field": "OverdueAmount",
           "_auto_field": true,
           "format": "currency",
           "_auto_format": true,
+          "currency": "EUR",
+          "_auto_currency": true,
           "decimals": 0,
           "_auto_decimals": true,
           "widgetTitle": "Overdue amount"
         },
         "columns": [
           {
-            "columnName": "billed_sum",
+            "columnName": "OverdueAmount",
             "typeName": "DOUBLE",
             "isNullable": true
           }
@@ -339,7 +339,7 @@
           "dims": [],
           "measures": [
             {
-              "name": "billed_sum"
+              "name": "OverdueAmount"
             }
           ]
         }

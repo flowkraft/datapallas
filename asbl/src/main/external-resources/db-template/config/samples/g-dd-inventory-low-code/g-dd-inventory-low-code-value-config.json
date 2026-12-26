@@ -1,12 +1,11 @@
 {
-  "value_stockvalue_value" : {
-    "field" : "StockValue",
+  "value_stock_value_sum_value" : {
+    "field" : "stock_value_sum",
     "format" : "currency",
-    "currency" : "EUR",
     "decimals" : 0
   },
-  "value_belowreorder_reorder" : {
-    "field" : "BelowReorder",
+  "value_count_reorder" : {
+    "field" : "count",
     "format" : "number"
   },
   "value_slow_mover_value_value" : {

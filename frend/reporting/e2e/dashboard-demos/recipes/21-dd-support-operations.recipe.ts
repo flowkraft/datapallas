@@ -69,33 +69,35 @@ WHERE true
     { kind: 'displayConfig', widget: 'value', config: { title: 'Average first response, minutes' } },
     { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 3 } },
 
-    // SLA met (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd21-gauge-sla-met' },
+    // SLA met
+    { kind: 'pickTable', key: 'w-dd21-gauge-sla-met', table: 'dash_demo.support_tickets' },
     {
-      kind: 'sql',
-      sql: `SELECT round(count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*)::DOUBLE, 4) AS sla_met_rate
-FROM dash_demo.support_tickets t
-WHERE true
-  AND t.priority IN (\${priority})
-  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = \${team})`,
+      kind: 'visualQuery',
+      query: {
+        filters: [
+          { column: 'priority', operator: 'in', value: '${priority}' },
+          { column: 'agent.team', operator: 'equals', value: '${team}' },
+        ],
+        summarize: [{ aggregation: 'PERCENT', where: { column: 'sla_breached', operator: 'equals', value: 'false' } }],
+      },
     },
+    { kind: 'look', at: 'finetune', sees: ['LEFT JOIN "dash_demo"."support_agents"'] },
     { kind: 'visualizeAs', widget: 'gauge' },
-    { kind: 'displayConfig', widget: 'gauge', config: { title: 'SLA met', min: 0.75, bands: [0.85, 0.9] } },
+    { kind: 'displayConfig', widget: 'gauge', config: { title: 'SLA met', min: 75, bands: [85, 90] } },
     { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 3 } },
 
-    // Tickets by weekday and hour (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd21-pivot-tickets-weekday-hour' },
+    // Tickets by weekday and hour
+    { kind: 'pickTable', key: 'w-dd21-pivot-tickets-weekday-hour', table: 'dash_demo.support_tickets' },
     {
-      kind: 'sql',
-      sql: `SELECT CAST(isodow(t.opened_ts) AS VARCHAR) || ' ' || strftime(t.opened_ts, '%a') AS weekday,
-       lpad(CAST(hour(t.opened_ts) AS VARCHAR), 2, '0') AS hour_of_day,
-       count(*) AS tickets
-FROM dash_demo.support_tickets t
-WHERE true
-  AND t.priority IN (\${priority})
-  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = \${team})
-GROUP BY 1, 2
-ORDER BY 1, 2`,
+      kind: 'visualQuery',
+      query: {
+        filters: [
+          { column: 'priority', operator: 'in', value: '${priority}' },
+          { column: 'agent.team', operator: 'equals', value: '${team}' },
+        ],
+        summarize: [{ aggregation: 'COUNT', field: '*' }],
+        groupBy: [{ column: 'opened_ts', by: 'day-of-week' }, { column: 'opened_ts', by: 'hour-of-day' }],
+      },
     },
     { kind: 'visualizeAs', widget: 'pivot' },
     {
@@ -103,9 +105,9 @@ ORDER BY 1, 2`,
       widget: 'pivot',
       config: {
         title: 'Tickets by weekday and hour',
-        rows: ['weekday'],
-        cols: ['hour_of_day'],
-        values: ['tickets'],
+        rows: ['opened_ts'],
+        cols: ['opened_hour'],
+        values: ['count'],
         heat: 'heatmap',
         colTotals: false,
       },

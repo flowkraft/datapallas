@@ -1,9 +1,0 @@
-{
-  "sankey_channel_category" : {
-    "field" : "revenue",
-    "format" : "currency",
-    "decimals" : 0,
-    "sourceField" : "channel",
-    "targetField" : "category"
-  }
-}

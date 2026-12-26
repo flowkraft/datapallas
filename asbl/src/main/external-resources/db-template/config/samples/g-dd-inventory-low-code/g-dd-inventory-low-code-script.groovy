@@ -5,33 +5,28 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: value_stockvalue_value (type=value, dataSource=visual) ───
-component('value_stockvalue_value') {
+// ─── Widget: value_stock_value_sum_value (type=value, dataSource=visual) ───
+component('value_stock_value_sum_value') {
     ctx.reportData = query('''
-SELECT
-  CAST(SUM(stock.qty_on_hand * stock.unit_cost) AS DECIMAL(31,4)) AS "StockValue"
-FROM (SELECT l.*, p.unit_cost
-  FROM dash_demo.stock_levels l
-  LEFT JOIN dash_demo.products p ON p.product_id = l.product_id) stock
-LEFT JOIN dash_demo.products ON stock.product_id = dash_demo.products.product_id
-LEFT JOIN dash_demo.warehouses ON stock.warehouse_id = dash_demo.warehouses.warehouse_id
-WHERE dash_demo.warehouses.name = :warehouse
-  AND dash_demo.products.category IN (:category)
+SELECT CAST(SUM(("stock_levels"."qty_on_hand" * "product"."unit_cost")) AS DECIMAL(31,4)) AS "stock_value_sum"
+FROM "dash_demo"."stock_levels"
+LEFT JOIN "dash_demo"."warehouses" "warehouse" ON "stock_levels"."warehouse_id" = "warehouse"."warehouse_id"
+LEFT JOIN "dash_demo"."products" "product" ON "stock_levels"."product_id" = "product"."product_id"
+WHERE "warehouse"."name" = :warehouse
+  AND "product"."category" IN (:category)
 ''')
 }
 
-// ─── Widget: value_belowreorder_reorder (type=value, dataSource=visual) ───
-component('value_belowreorder_reorder') {
+// ─── Widget: value_count_reorder (type=value, dataSource=visual) ───
+component('value_count_reorder') {
     ctx.reportData = query('''
-SELECT
-  COUNT(CASE WHEN (stock.qty_on_hand < stock.reorder_level) THEN 1 END) AS "BelowReorder"
-FROM (SELECT l.*, p.unit_cost
-  FROM dash_demo.stock_levels l
-  LEFT JOIN dash_demo.products p ON p.product_id = l.product_id) stock
-LEFT JOIN dash_demo.products ON stock.product_id = dash_demo.products.product_id
-LEFT JOIN dash_demo.warehouses ON stock.warehouse_id = dash_demo.warehouses.warehouse_id
-WHERE dash_demo.warehouses.name = :warehouse
-  AND dash_demo.products.category IN (:category)
+SELECT COUNT(*) AS "count"
+FROM "dash_demo"."stock_levels"
+LEFT JOIN "dash_demo"."warehouses" "warehouse" ON "stock_levels"."warehouse_id" = "warehouse"."warehouse_id"
+LEFT JOIN "dash_demo"."products" "product" ON "stock_levels"."product_id" = "product"."product_id"
+WHERE "warehouse"."name" = :warehouse
+  AND "product"."category" IN (:category)
+  AND "stock_levels"."qty_on_hand" < "stock_levels"."reorder_level"
 ''')
 }
 
@@ -49,17 +44,28 @@ WHERE true
 ''')
 }
 
-// ─── Widget: chart_dd19-chart-space-used-by-warehouse (type=chart, dataSource=sql) ───
+// ─── Widget: chart_dd19-chart-space-used-by-warehouse (type=chart, dataSource=visual) ───
 component('chart_dd19-chart-space-used-by-warehouse') {
     ctx.reportData = query('''
-SELECT w.name AS warehouse,
-       round(100.0 * sum(sl.qty_on_hand) / max(w.capacity_units), 2) AS capacity_pct
-FROM dash_demo.stock_levels sl
-JOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id
-WHERE true
-  AND w.name = :warehouse
-GROUP BY w.name
-ORDER BY capacity_pct DESC
+SELECT "warehouse"."name" AS "warehouse_name", CAST(SUM((CAST((100 * "stock_levels"."qty_on_hand") AS DECIMAL(31,4)) / NULLIF("warehouse"."capacity_units", 0))) AS DECIMAL(31,4)) AS "capacity_pct_sum"
+FROM "dash_demo"."stock_levels"
+LEFT JOIN "dash_demo"."warehouses" "warehouse" ON "stock_levels"."warehouse_id" = "warehouse"."warehouse_id"
+WHERE "warehouse"."name" = :warehouse
+GROUP BY "warehouse"."name"
+ORDER BY CASE WHEN CAST(SUM((CAST((100 * "stock_levels"."qty_on_hand") AS DECIMAL(31,4)) / NULLIF("warehouse"."capacity_units", 0))) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM((CAST((100 * "stock_levels"."qty_on_hand") AS DECIMAL(31,4)) / NULLIF("warehouse"."capacity_units", 0))) AS DECIMAL(31,4)) DESC
+LIMIT 10000
+''')
+}
+
+// ─── Widget: chart_dd19-chart-space-used-by-warehouse__rows (type=chart, dataSource=sql) ───
+component('chart_dd19-chart-space-used-by-warehouse__rows') {
+    ctx.reportData = query('''
+SELECT "stock_levels"."product_id" AS "product_id", "stock_levels"."warehouse_id" AS "warehouse_id", "stock_levels"."qty_on_hand" AS "qty_on_hand", "stock_levels"."reorder_level" AS "reorder_level", "stock_levels"."reorder_qty" AS "reorder_qty", "stock_levels"."last_received_date" AS "last_received_date", "stock_levels"."last_sold_date" AS "last_sold_date", (CAST((100 * "stock_levels"."qty_on_hand") AS DECIMAL(31,4)) / NULLIF("warehouse"."capacity_units", 0)) AS "capacity_pct"
+FROM "dash_demo"."stock_levels"
+LEFT JOIN "dash_demo"."warehouses" "warehouse" ON "stock_levels"."warehouse_id" = "warehouse"."warehouse_id"
+WHERE "warehouse"."name" = :warehouse
+  AND "warehouse"."name" = :__drill_warehouse_name
+LIMIT 500
 ''')
 }
 
@@ -81,24 +87,18 @@ LIMIT 10
 ''')
 }
 
-// ─── Widget: tabulator_dd19-table-stock-by-sku (type=tabulator, dataSource=sql) ───
-component('tabulator_dd19-table-stock-by-sku') {
+// ─── Widget: tabulator_stock_levels_sku (type=tabulator, dataSource=visual) ───
+component('tabulator_stock_levels_sku') {
     ctx.reportData = query('''
-SELECT pr.sku AS sku,
-       pr.name AS product,
-       pr.category AS category,
-       w.name AS warehouse,
-       sl.qty_on_hand AS qty_on_hand,
-       sl.reorder_level AS reorder_level,
-       greatest(sl.reorder_level - sl.qty_on_hand, sl.reorder_qty) AS suggested_order
-FROM dash_demo.stock_levels sl
-JOIN dash_demo.products pr ON pr.product_id = sl.product_id
-JOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id
-WHERE true
-  AND w.name = :warehouse
-  AND pr.category IN (:category)
-  AND (sl.qty_on_hand < sl.reorder_level OR NOT :belowReorderOnly)
-ORDER BY suggested_order DESC, pr.sku
+SELECT "product"."sku" AS "product_sku", "product"."name" AS "product_name", "product"."category" AS "product_category", "warehouse"."name" AS "warehouse_name", "stock_levels"."qty_on_hand" AS "qty_on_hand", "stock_levels"."reorder_level" AS "reorder_level", (CASE WHEN (("stock_levels"."reorder_level" - "stock_levels"."qty_on_hand") > "stock_levels"."reorder_qty") THEN ("stock_levels"."reorder_level" - "stock_levels"."qty_on_hand") ELSE "stock_levels"."reorder_qty" END) AS "suggested_order"
+FROM "dash_demo"."stock_levels"
+LEFT JOIN "dash_demo"."warehouses" "warehouse" ON "stock_levels"."warehouse_id" = "warehouse"."warehouse_id"
+LEFT JOIN "dash_demo"."products" "product" ON "stock_levels"."product_id" = "product"."product_id"
+WHERE "warehouse"."name" = :warehouse
+  AND "product"."category" IN (:category)
+  AND (:belowReorderOnly IS NULL OR :belowReorderOnly = FALSE OR "stock_levels"."qty_on_hand" < "stock_levels"."reorder_level")
+ORDER BY CASE WHEN (CASE WHEN (("stock_levels"."reorder_level" - "stock_levels"."qty_on_hand") > "stock_levels"."reorder_qty") THEN ("stock_levels"."reorder_level" - "stock_levels"."qty_on_hand") ELSE "stock_levels"."reorder_qty" END) IS NULL THEN 1 ELSE 0 END, (CASE WHEN (("stock_levels"."reorder_level" - "stock_levels"."qty_on_hand") > "stock_levels"."reorder_qty") THEN ("stock_levels"."reorder_level" - "stock_levels"."qty_on_hand") ELSE "stock_levels"."reorder_qty" END) DESC, CASE WHEN "product"."sku" IS NULL THEN 1 ELSE 0 END, "product"."sku" ASC, CASE WHEN "warehouse"."name" IS NULL THEN 1 ELSE 0 END, "warehouse"."name" ASC
+LIMIT 5000
 ''')
 }
 

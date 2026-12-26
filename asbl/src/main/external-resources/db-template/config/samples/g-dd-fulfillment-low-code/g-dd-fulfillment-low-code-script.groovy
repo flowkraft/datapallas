@@ -5,15 +5,13 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: gauge_ontimepct_delivery (type=gauge, dataSource=visual) ───
-component('gauge_ontimepct_delivery') {
+// ─── Widget: gauge_pct_of_rows_delivered_ts_until_promised_date_delivery (type=gauge, dataSource=visual) ───
+component('gauge_pct_of_rows_delivered_ts_until_promised_date_delivery') {
     ctx.reportData = query('''
-SELECT
-  1.0 * ((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)) - (COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END))) / NULLIF((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)), 0) AS "OnTimePct"
-FROM dash_demo.orders
-WHERE dash_demo.orders.carrier IN (:carrier)
-  AND dash_demo.orders.delivered_ts >= :dateFrom
-  AND dash_demo.orders.delivered_ts < :dateTo__next_day
+SELECT CAST(AVG(CAST(CASE WHEN date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) <= 0 THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "pct_of_rows_delivered_ts_until_promised_date"
+FROM "dash_demo"."orders"
+WHERE "carrier" IN (:carrier)
+  AND "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
 ''')
 }
 
@@ -27,32 +25,26 @@ WHERE "carrier" IN (:carrier)
 ''')
 }
 
-// ─── Widget: value_late_orders (type=value, dataSource=visual) ───
-component('value_late_orders') {
+// ─── Widget: value_count_orders (type=value, dataSource=visual) ───
+component('value_count_orders') {
     ctx.reportData = query('''
-SELECT
-  COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END) AS "Late"
-FROM dash_demo.orders
-WHERE dash_demo.orders.carrier IN (:carrier)
-  AND dash_demo.orders.delivered_ts >= :dateFrom
-  AND dash_demo.orders.delivered_ts < :dateTo__next_day
+SELECT COUNT(*) AS "count"
+FROM "dash_demo"."orders"
+WHERE "carrier" IN (:carrier)
+  AND "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
+  AND date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) > 0
 ''')
 }
 
-// ─── Widget: trend_deliveredat_week (type=trend, dataSource=visual) ───
-component('trend_deliveredat_week') {
+// ─── Widget: trend_delivered_ts_week (type=trend, dataSource=visual) ───
+component('trend_delivered_ts_week') {
     ctx.reportData = query('''
-SELECT
-  CAST(DATE_TRUNC('week', dash_demo.orders.delivered_ts) AS DATE) AS "DeliveredAt",
-  1.0 * ((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)) - (COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END))) / NULLIF((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)), 0) AS "OnTimePct"
-FROM dash_demo.orders
-WHERE dash_demo.orders.carrier IN (:carrier)
-  AND dash_demo.orders.delivered_ts >= :dateFrom
-  AND dash_demo.orders.delivered_ts < :dateTo__next_day
-GROUP BY
-  CAST(DATE_TRUNC('week', dash_demo.orders.delivered_ts) AS DATE)
-ORDER BY
-  "DeliveredAt" ASC
+SELECT strftime("delivered_ts", '%G-W%V') AS "delivered_ts", CAST(AVG(CAST(CASE WHEN date_diff('day', CAST("promised_date" AS DATE), CAST("delivered_ts" AS DATE)) <= 0 THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "pct_of_rows_delivered_ts_until_promised_date"
+FROM "dash_demo"."orders"
+WHERE "carrier" IN (:carrier)
+  AND "delivered_ts" >= :dateFrom AND "delivered_ts" < :dateTo__next_day
+GROUP BY strftime("delivered_ts", '%G-W%V')
+LIMIT 10000
 ''')
 }
 
@@ -92,41 +84,32 @@ LIMIT 10000
 ''')
 }
 
-// ─── Widget: map_dd20-map-late-by-country (type=map, dataSource=sql) ───
+// ─── Widget: map_dd20-map-late-by-country (type=map, dataSource=visual) ───
 component('map_dd20-map-late-by-country') {
     ctx.reportData = query('''
-SELECT g.country AS country,
-       CASE WHEN count(*) >= 60
-            THEN round(100.0 * count(CASE WHEN o.delivered_ts::DATE > o.promised_date THEN 1 END) / count(*), 2)
-       END AS late_pct
-FROM dash_demo.orders o
-JOIN dash_demo.geo_cities g ON g.city_id = o.city_id
-WHERE o.delivered_ts IS NOT NULL
-  AND o.delivered_ts >= :dateFrom
-  AND o.delivered_ts < :dateTo__next_day
-  AND o.carrier IN (:carrier)
-GROUP BY g.country
-ORDER BY g.country
+SELECT "city"."country" AS "city_country", CAST(AVG(CAST(CASE WHEN date_diff('day', CAST("orders"."promised_date" AS DATE), CAST("orders"."delivered_ts" AS DATE)) > 0 THEN 100 ELSE 0 END AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "pct_of_rows_delivered_ts_after_promised_date", COUNT(*) AS "count"
+FROM "dash_demo"."orders"
+LEFT JOIN "dash_demo"."geo_cities" "city" ON "orders"."city_id" = "city"."city_id"
+WHERE "orders"."carrier" IN (:carrier)
+  AND "orders"."delivered_ts" >= :dateFrom AND "orders"."delivered_ts" < :dateTo__next_day
+GROUP BY "city"."country"
+HAVING COUNT(*) >= 60
+ORDER BY CASE WHEN "city"."country" IS NULL THEN 1 ELSE 0 END, "city"."country" ASC
+LIMIT 10000
 ''')
 }
 
-// ─── Widget: tabulator_dd20-table-late-orders (type=tabulator, dataSource=sql) ───
-component('tabulator_dd20-table-late-orders') {
+// ─── Widget: tabulator_orders_orders (type=tabulator, dataSource=visual) ───
+component('tabulator_orders_orders') {
     ctx.reportData = query('''
-SELECT o.order_id AS order_id,
-       o.carrier AS carrier,
-       g.country AS country,
-       o.promised_date AS promised_date,
-       o.delivered_ts::DATE AS delivered_date,
-       date_diff('day', o.promised_date, o.delivered_ts::DATE) AS days_late
-FROM dash_demo.orders o
-JOIN dash_demo.geo_cities g ON g.city_id = o.city_id
-WHERE o.delivered_ts IS NOT NULL
-  AND o.delivered_ts >= :dateFrom
-  AND o.delivered_ts < :dateTo__next_day
-  AND o.carrier IN (:carrier)
-  AND o.delivered_ts::DATE > o.promised_date
-ORDER BY days_late DESC, o.delivered_ts DESC
+SELECT "orders"."order_id" AS "order_id", "orders"."carrier" AS "carrier", "orders"."promised_date" AS "promised_date", "orders"."delivered_ts" AS "delivered_ts", "city"."country" AS "city_country", date_diff('day', CAST("orders"."promised_date" AS DATE), CAST("orders"."delivered_ts" AS DATE)) AS "days_late"
+FROM "dash_demo"."orders"
+LEFT JOIN "dash_demo"."geo_cities" "city" ON "orders"."city_id" = "city"."city_id"
+WHERE "orders"."carrier" IN (:carrier)
+  AND "orders"."delivered_ts" >= :dateFrom AND "orders"."delivered_ts" < :dateTo__next_day
+  AND date_diff('day', CAST("orders"."promised_date" AS DATE), CAST("orders"."delivered_ts" AS DATE)) > 0
+ORDER BY CASE WHEN date_diff('day', CAST("orders"."promised_date" AS DATE), CAST("orders"."delivered_ts" AS DATE)) IS NULL THEN 1 ELSE 0 END, date_diff('day', CAST("orders"."promised_date" AS DATE), CAST("orders"."delivered_ts" AS DATE)) DESC, CASE WHEN "orders"."delivered_ts" IS NULL THEN 1 ELSE 0 END, "orders"."delivered_ts" DESC
+LIMIT 5000
 ''')
 }
 

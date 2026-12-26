@@ -167,11 +167,11 @@
     </div>
     <div class="grid-item rb-map-tile" style="grid-column: 1 / span 8; grid-row: 2 / span 5; min-height: 400px;">
       <div class="rb-tile-title" id="tileTitle-map_dd03-map-revenue-by-country" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Revenue by country</div>
-      <rb-map report-id="g-dd-sales-by-country" api-base-url="http://localhost:9090/api" component-id="map_dd03-map-revenue-by-country"></rb-map>
+      <rb-map report-id="g-dd-sales-by-country" api-base-url="http://localhost:9090/api" component-id="map_dd03-map-revenue-by-country" row-limit="10000"></rb-map>
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 9 / span 4; grid-row: 2 / span 5; min-height: 400px;">
       <div class="rb-tile-title" id="tileTitle-chart_dd03-chart-average-order-value-by-country" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Average order value by country, top 10</div>
-      <rb-chart fill-height report-id="g-dd-sales-by-country" api-base-url="http://localhost:9090/api" component-id="chart_dd03-chart-average-order-value-by-country"></rb-chart>
+      <rb-chart fill-height report-id="g-dd-sales-by-country" api-base-url="http://localhost:9090/api" component-id="chart_dd03-chart-average-order-value-by-country" row-limit="10" drill-fields="city_country"></rb-chart>
     </div>
     <div class="grid-item rb-map-tile" style="grid-column: 1 / span 12; grid-row: 7 / span 5; min-height: 400px;">
       <div class="rb-tile-title" id="tileTitle-map_dd03-map-orders-by-city" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Orders by city</div>

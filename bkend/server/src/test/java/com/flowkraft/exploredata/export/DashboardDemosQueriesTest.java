@@ -230,7 +230,7 @@ class DashboardDemosQueriesTest {
 
 		// What a tile asking on its own, a link or another program sends: nothing at all. The server
 		// fills each required filter with its default, as /data does, and every other filter is off.
-		// Before, DD01, DD10 and DD25 (and its twin) failed here: their required filters' lines had an
+		// Before, DD01, DD10 and DD25 failed here: their required filters' lines had an
 		// "off" version, and it was not SQL - a column, a CASE branch, a bracket left open.
 		Connection connection = DashboardDemos.dashDemo();
 		ReportingService server = new ReportingService();

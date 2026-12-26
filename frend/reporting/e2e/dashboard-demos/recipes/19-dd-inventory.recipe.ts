@@ -41,7 +41,7 @@ WHERE true
   AND w.name = \${warehouse}
   AND pr.category IN (\${category})`,
     },
-    { kind: 'look', at: 'visual', sees: ['Your SQL does more than clicks can say: it reads several tables together (JOIN)'] },
+    { kind: 'look', at: 'visual', sees: ['This is what your SQL asks. A change here writes it anew'] },
     { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 2 } },
 
     // SKUs below reorder level (SQL: it reads several tables together)
@@ -142,7 +142,7 @@ WHERE true
   AND w.name = \${warehouse}
   AND pr.category IN (\${category})
   AND (sl.qty_on_hand < sl.reorder_level OR NOT \${belowReorderOnly})
-ORDER BY suggested_order DESC, pr.sku`,
+ORDER BY suggested_order DESC, pr.sku, w.name`,
     },
     {
       kind: 'displayConfig',

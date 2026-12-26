@@ -1,6 +1,6 @@
 {
-  "value_aov_here_here" : {
-    "field" : "aov_here",
+  "value_total_amount_avg_here" : {
+    "field" : "total_amount_avg",
     "format" : "currency",
     "decimals" : 0
   },
@@ -9,12 +9,12 @@
     "format" : "currency",
     "decimals" : 0
   },
-  "value_return_rate_here_here" : {
-    "field" : "return_rate_here",
+  "value_returnratepct_here" : {
+    "field" : "ReturnRatePct",
     "format" : "percent"
   },
-  "value_pct_of_rows_returned_everywhere" : {
-    "field" : "pct_of_rows_returned",
-    "format" : "percent100"
+  "value_returnratepct_everywhere" : {
+    "field" : "ReturnRatePct",
+    "format" : "percent"
   }
 }
