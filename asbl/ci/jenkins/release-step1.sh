@@ -24,7 +24,9 @@
 # Exit: that of step 3 (the prerequisites, the build or the lane).
 #
 # INPUTS (the job's parameters, the same names and defaults; seed.groovy's parameter texts say more):
-#   E2E_TARGET [web]   web | electron-linux | docker-server | windows-vm-electron | windows-vm-docker | windows-vm-server
+#   E2E_TARGET [web]   web | electron-linux | docker-server | windows-vm-electron | windows-vm-docker | windows-vm-server; and
+#                      sql-databases, no choice of the job's form: the nine databases (dp-ci.sh sql-databases). E2E_SPEC names
+#                      some of them then ("oracle db2"), which is recorded as targeted
 #   E2E_SPEC, E2E_GREP, E2E_ROTATION_DATE, E2E_RETRIES [empty]   passed on to the lane (dp-ci.sh e2e, dp-ci.sh win ...)
 #   E2E_IN_HOST_LANES_RUNNER [no]   yes: the lane in the host lanes' runner (asbl/ci/e2e-runners.sh host-lane), not on this
 #                      host's engine; the release's orchestrator sets it for the auth file
@@ -112,6 +114,7 @@ case "$TARGET" in
   electron-windows-vm|docker-windows-vm|server-windows-vm)
     # the names before 2026-10-22, still in the parameters of older builds: refused, not sent to the Linux e2e below
     echo "FAIL  E2E_TARGET $TARGET was renamed: windows-vm-electron, windows-vm-docker, windows-vm-server"; finish 2 ;;
+  sql-databases)       LANE=(env FOLLOW_CONTAINER=dp-ci-sql-databases bash asbl/ci/jenkins/follow-ci.sh run bash asbl/ci/dp-ci.sh sql-databases $E2E_SPEC) ;;
   electron-linux)      LANE=(env E2E_TARGET=electron bash asbl/ci/jenkins/follow-ci.sh run bash asbl/ci/dp-ci.sh e2e) ;;
   *)                   LANE=(env "E2E_TARGET=$TARGET" bash asbl/ci/jenkins/follow-ci.sh run bash asbl/ci/dp-ci.sh e2e) ;;
 esac

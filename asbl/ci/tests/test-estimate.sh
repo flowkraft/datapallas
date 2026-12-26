@@ -297,7 +297,7 @@ else:
           "of its own" % (lanes["pack-noexe"], lanes["package-copy"]), problems)
     # RELEASE_RUNNERS=no: as before the runners, this host's parts one after another, the full set whole and last
     no_runners = {(p["jobs"], p["vms"]): p for p in json.load(open(os.path.join(S, "estimates-no-runners.json")))["pairs"]}
-    by_hand = max(lanes["build"] + lanes["linux-proof"] + lanes["auth"] + lanes["full-" + data["target"]],
+    by_hand = max(lanes["build"] + lanes["linux-proof"] + lanes["auth"] + lanes["full-" + data["target"]] + lanes["sql-databases"],
                   lanes["pack"] + lanes["docker-proof"] + lanes["server-light"] + lanes["electron-light"] + lanes["robot"])
     p11 = no_runners[(1, 1)]
     problems = [] if abs(p11["total_min"] - by_hand) <= 5 else ["the estimate %.1f min, by hand %.1f" % (p11["total_min"], by_hand)]
@@ -305,7 +305,7 @@ else:
         problems.append("a runner drawn, or the runners named: %s" % p11["need_text"])
     if not any("RELEASE_RUNNERS=no" in r for r in no_runners[(4, 1)]["refused"]):
         problems.append("4 and 1 not refused: %s" % no_runners[(4, 1)]["refused"])
-    check("RELEASE_RUNNERS=no, 1 and 1 by hand: the host's build, Linux proof, auth and full set in a row, no runner: "
+    check("RELEASE_RUNNERS=no, 1 and 1 by hand: the host's build, Linux proof, auth, full set and nine databases in a row, no runner: "
           "%.0f min, the estimate %.0f; 4 and 1 refused" % (by_hand, p11["total_min"]), problems)
 
 # the names (Virgil, 2026-11-05): the test set and where it runs, the same name on every machine, and under the chart

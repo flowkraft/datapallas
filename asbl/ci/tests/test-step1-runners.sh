@@ -129,7 +129,7 @@ runner_files_shown() {  # runner_files_shown <console> <N> <n>: the files the RU
 runner_files() {  # runner_files <N> <n>: runner n's files as the lists give them, in the block's short form
   python3 -I asbl/ci/full-set-runners.py files "$1" "$2" | sed 's|^specs/||; s|\.spec\.ts$||'
 }
-ALL_GREEN="lane2-docker-server-auth:PASS $L1:PASS build:PASS linux-proof:PASS pack:PASS windows-docker-proof:PASS server-light:PASS electron-light:PASS robot:PASS docker-verdict:PASS windows-verdict:PASS"
+ALL_GREEN="lane2-docker-server-auth:PASS $L1:PASS lane3-sql-databases-full:PASS build:PASS linux-proof:PASS pack:PASS windows-docker-proof:PASS server-light:PASS electron-light:PASS robot:PASS docker-verdict:PASS windows-verdict:PASS"
 
 echo "---- 1. the round with the runners, N = 1 to 4 (dry runs) ----"
 for n in 1 2 3 4; do
@@ -156,6 +156,10 @@ check "N=4: this host: the build, then the auth file, then the Linux proof; lane
    before \"\$1\" 'PART    lane2-docker-server-auth END' 'PART    docker-linux-proof START' &&
    before \"\$1\" 'PART    $L1 START' 'PART    docker-linux-proof END' &&
    before \"\$1\" 'PART    docker-linux-proof END' 'PART    docker-keep START'" _ "$LOG"
+check "  then the nine databases (lane 3), on this host's engine, in no runner; then the keep" bash -c \
+  "$(declare -f line_of before); before \"\$1\" 'PART    docker-linux-proof END' 'PART    lane3-sql-databases-full START' &&
+   before \"\$1\" 'PART    lane3-sql-databases-full END' 'PART    docker-keep START' &&
+   grep 'E2E_TARGET=sql-databases ' \"\$1\" | grep -q '^WOULD ' && ! grep 'E2E_TARGET=sql-databases ' \"\$1\" | grep -q 'RUNNER'" _ "$LOG"
 check "  the build part: DOCKER_RELEASE_PART=build; the Linux proof: DOCKER_RELEASE_PART=linux-proof, its own part and log" bash -c \
   'grep "^WOULD " "$1" | grep -q "DOCKER_RELEASE_PART=build " && grep "^WOULD " "$1" | grep -q "DOCKER_RELEASE_PART=linux-proof " &&
    grep -q "^######## DOCKER RELEASE STEP 2/6 END rc=0" "$2/docker-linux.log" && ! grep -q "STEP 3/6" "$2/docker-linux.log" &&
@@ -220,7 +224,7 @@ done
 dry_run red-build SPLIT_E2E_FULL_SET_EXECUTION_INTO_N_PARALLEL_JOBS=4 DRY_RUN_RED=build
 if [ "$FULL" = docker-server ]; then lane1_without_build=NOT_RUN; else lane1_without_build=PASS; fi
 check "the build red: the auth file, the Linux proof, the Windows Docker proof and the keep NOT_RUN (lane 1 on $FULL: $lane1_without_build)" same \
-  "1 red red lane2-docker-server-auth:NOT_RUN $L1:$lane1_without_build build:FAIL linux-proof:NOT_RUN pack:PASS windows-docker-proof:NOT_RUN server-light:PASS electron-light:PASS robot:PASS docker-verdict:NOT_RUN windows-verdict:PASS" \
+  "1 red red lane2-docker-server-auth:NOT_RUN $L1:$lane1_without_build lane3-sql-databases-full:PASS build:FAIL linux-proof:NOT_RUN pack:PASS windows-docker-proof:NOT_RUN server-light:PASS electron-light:PASS robot:PASS docker-verdict:NOT_RUN windows-verdict:PASS" \
   "$RC $(key result) $(key step1) $(parts)"
 
 echo "---- 4. the switches: no runner ----"

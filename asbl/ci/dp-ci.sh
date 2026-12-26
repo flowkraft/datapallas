@@ -10,6 +10,8 @@
 #   e2e                                    the real e2e (web, electron-linux, docker-server): dp-ci-release-step1-e2e-prerelease
 #   e2e-loop                               the fix-and-retry loop, one spec file: dp-ci-e2e-nightly-or-by-hand (by hand)
 #   junit                                  the Java unit tests: dp-ci-dev-junit
+#   sql-databases [<database>...]          the SQL the product writes, on all nine databases or only on these: a part of step 1
+#                                          of every release (asbl/ci/jenkins/release-orchestrator.sh), and by hand
 #   quality [--without <step>] [<step>...] Argus, the quality page (argus/), never gating: by hand only (no job runs it)
 #   dev [--live | --pinned <sha> | --refresh-content [--pinned]]
 #                                          the dev web server: dp-ci-dev-server (start, stop; --refresh-content by hand)
@@ -35,9 +37,9 @@
 # THE RELEASE, in order (asbl/ci/jenkins/jenkins.md, "The release, in order"): Jenkins jobs, on origin/main.
 #   0 dp-ci-release-step0-set-version           asbl/ci/jenkins/release-set-version.sh: a bigger version written into the version
 #                                               files (asbl/ci/set-version.sh), one commit pushed to main; left as it is, nothing
-#   1 dp-ci-release-step1-e2e-prerelease        `e2e` / `win ...` per target; two lanes green on one commit, recorded (the
+#   1 dp-ci-release-step1-e2e-prerelease        `e2e` / `win ...` per target; every lane green on one commit, recorded (the
 #                                               full set on the release's full lane, web or docker-server, alternated:
-#                                               asbl/ci/release-state.sh full-lane)
+#                                               asbl/ci/release-state.sh full-lane; the sign-in file; `sql-databases`)
 #   2 dp-ci-release-step2-release-docker        asbl/ci/jenkins/release-docker.sh. MODE=rehearsal: build once here, prove (the
 #                                               light set on the build's zip and image on Linux and in the VM's Docker
 #                                               Desktop, no registry), then upload (UPLOAD=yes: :<version> and the zip staged in
@@ -5506,9 +5508,9 @@ elif [ "$TASK" = e2e ]; then
   E2E_PACKAGE=""
 fi
 case "$TASK" in
-  build|build-if-needed|e2e|junit|quality|dev|win|prereq|light-set|publish-demo-datapallas.com) ;;
+  build|build-if-needed|e2e|junit|sql-databases|quality|dev|win|prereq|light-set|publish-demo-datapallas.com) ;;
   # release: reserved for the real software release (plan §3 O7)
-  *) echo "usage: $0 build|build-if-needed|e2e|e2e-loop|junit|quality [--without <step>] [<step>...]|dev|win <check|ssh|ps|run|poll|stop|e2e|docker-e2e|server-e2e|release|sync|prepare|prereq>|prereq <check...>|light-set [<lane>...]|publish-demo-datapallas.com <TAG> [--reset]"; exit 2 ;;
+  *) echo "usage: $0 build|build-if-needed|e2e|e2e-loop|junit|sql-databases [<database>...]|quality [--without <step>] [<step>...]|dev|win <check|ssh|ps|run|poll|stop|e2e|docker-e2e|server-e2e|release|sync|prepare|prereq>|prereq <check...>|light-set [<lane>...]|publish-demo-datapallas.com <TAG> [--reset]"; exit 2 ;;
 esac
 
 # quality [--without <step>] [<step>...]: given to Argus's `npm run all` in the container as they are (Argus checks the
@@ -5624,6 +5626,8 @@ fi
 # Not for a dry build-if-needed, which starts nothing: release-docker.sh runs one before its version gate, and "nothing to
 # release" stays green whatever the state of this host (its own prerequisites, after the gate, check the engine).
 if [ "$TASK" != build-if-needed ] || [ "${DRY_RUN:-0}" != 1 ]; then prereq docker || exit 1; fi
+# sql-databases: in a container of its own, on a commit out of git: it moves nothing here and waits by itself for a dp-ci run
+if [ "$TASK" = sql-databases ]; then exec bash "$REPO/asbl/ci/sql-databases.sh" start "$REPO" "${@:2}"; fi
 PUBLISH_FLAGS=""
 PUBLISH_SETTINGS_FILE=""
 PUBLISH_TAG=""

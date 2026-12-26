@@ -330,7 +330,8 @@ host_parts() {  # host_parts <schedule>: "<part> <start>-<end>" of each Linux ho
     name = substr(line, 1, RSTART - 1); sub(/ +$/, "", name); split(substr(line, RSTART, RLENGTH), t, / +-> +/)
     printf "%s%s %s-%s", s, name, t[1], t[2]; s = "|" }'
 }
-check "schedule 4 4: this host's engine only builds" same "build + JUnit 0:00-0:34" "$(host_parts "$out")"
+check "schedule 4 4: this host's engine builds, then the nine databases once the host lanes' runner ended" same \
+  "build + JUnit 0:00-0:34|SQL on nine databases 2:14-2:30" "$(host_parts "$out")"
 check "schedule 4 4: the host lanes' runner: from the build's end, its start (15 min), its images (10 min), the auth file, then the Linux proof" same \
   "runner 5 auth file on docker-server 0:34-1:19|runner 5 light set on docker-server 1:19-2:14" \
   "$(printf '%s\n' "$out" | awk '$1 == "runner" && $2 == 5 { line = $0; sub(/^ +/, "", line); match(line, /[0-9]+:[0-9]+ +-> +[0-9]+:[0-9]+/)
@@ -348,15 +349,15 @@ check "schedule 4 4: the four runners from the build's end, each its list after 
 check "  the memory the memory rule counts, the runners named" has \
   "MEMORY    runners 1 to 4 at 5 GB each (no peak yet, default), the host lanes' runner at 5 GB (no peak yet, default) = 25 GB; VMs the round starts: b c d x 12 GB = 36 GB" "$out"
 out=$(RELEASE_RUNNERS=no schedule 1 1 docker-server)
-check "schedule 1 1, RELEASE_RUNNERS=no: this host's parts one at a time (one engine), the full set last: about 12 h 10" bash -c \
-  '[ "$2" = "build + JUnit 0:00-0:34|light set on docker-server 0:34-1:29|auth file on docker-server 1:29-1:49|full set on docker-server 1:49-12:09" ] &&
-   grep -qF "TOTAL     about 12 h 10 (the last part to end: Linux full set on docker-server)" <<< "$1" &&
+check "schedule 1 1, RELEASE_RUNNERS=no: this host's parts one at a time (one engine), the full set and the nine databases last: about 12 h 25" bash -c \
+  '[ "$2" = "build + JUnit 0:00-0:34|light set on docker-server 0:34-1:29|auth file on docker-server 1:29-1:49|full set on docker-server 1:49-12:09|SQL on nine databases 12:09-12:25" ] &&
+   grep -qF "TOTAL     about 12 h 25 (the last part to end: Linux SQL on nine databases)" <<< "$1" &&
    grep -qF "MEMORY    2 host test servers x 5 GB = 10 GB; VMs the round starts: none" <<< "$1" && ! grep -q "^  runner" <<< "$1"' _ "$out" "$(host_parts "$out")"
 settings_example "RELEASE_STEPS=in-order"
 out=$(schedule 1 1 docker-server)
-check "schedule in-order: step 1 first, the VM after it, about 20 h 25 on the 16.6.2 defaults (no prepare after its green pack)" bash -c \
-  'grep -qF "Win VM a Windows pack                   11:14 -> 12:31" <<< "$1" && grep -qF "Win VM a e2e package (NoExe)            12:31 -> 12:31     0 min  (already built by the pack: seconds)" <<< "$1" &&
-   grep -qF "TOTAL     about 20 h 25 (the last part to end: Win VM a Robot UAT)" <<< "$1"' _ "$out"
+check "schedule in-order: step 1 first, the VM after it, about 20 h 40 on the 16.6.2 defaults (no prepare after its green pack)" bash -c \
+  'grep -qF "Win VM a Windows pack                   11:30 -> 12:47" <<< "$1" && grep -qF "Win VM a e2e package (NoExe)            12:47 -> 12:47     0 min  (already built by the pack: seconds)" <<< "$1" &&
+   grep -qF "TOTAL     about 20 h 40 (the last part to end: Win VM a Robot UAT)" <<< "$1"' _ "$out"
 
 # ---- 5. the orchestrator ----
 # dry_run <name> [VAR=value...]: an orchestrator dry run on scratch folders (no release record: step 1 runs every lane)

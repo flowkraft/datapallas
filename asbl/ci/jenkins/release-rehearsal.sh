@@ -224,6 +224,8 @@ busy_reason() {
   [ -z "${1:-}" ] || own=$'\n'"$(own_leftovers "$1")"$'\n'
   if docker ps -a --filter 'name=^dp-ci$' --format '{{.Names}}' 2>/dev/null | grep -q . && [[ "$own" != *$'\n'"container dp-ci"$'\n'* ]]; then
     echo "a dp-ci run is going (its container dp-ci: docker logs -f dp-ci)"; return; fi
+  if docker ps --filter 'name=^dp-ci-sql-databases$' --format '{{.Names}}' 2>/dev/null | grep -q . && [[ "$own" != *$'\n'"container dp-ci-sql-databases"$'\n'* ]]; then
+    echo "the nine databases run (their container dp-ci-sql-databases: docker logs -f dp-ci-sql-databases)"; return; fi
   for runner in $(docker ps -a --filter 'name=^dp-ci-runner-[0-9]+$' --format '{{.Names}}' 2>/dev/null); do
     [[ "$own" == *$'\n'"container $runner"$'\n'* ]] || { echo "a runner is going ($runner: bash asbl/ci/e2e-runners.sh status)"; return; }
   done

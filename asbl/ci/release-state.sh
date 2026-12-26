@@ -18,9 +18,10 @@
 #                                                                                record of its upload names again)
 #   bash asbl/ci/release-state.sh step1-guard                                    the release jobs' guard: exit 1 with one line, "REFUSED:
 #                                                                                step 1 is not green on <commit>: <lanes>. Run ...", unless
-#                                                                                the two lanes a release needs (its full set, the sign-in
-#                                                                                file) are PASS (or E2E_APPROVAL, below). `require step1`,
-#                                                                                which every upload makes, reads the same two
+#                                                                                the lanes a release needs (its full set, the sign-in
+#                                                                                file, the nine databases) are PASS (or E2E_APPROVAL,
+#                                                                                below). `require step1`, which every upload makes,
+#                                                                                reads the same
 #   bash asbl/ci/release-state.sh record-step1 <e2e target> reruns full|auth|light   a lane red on a few tests made green by
 #                                                                                their re-runs alone: the lane's newest red run
 #                                                                                (this commit or an earlier one of its history)
@@ -94,7 +95,8 @@
 # no server light set, never uploads.
 # `require step1` = the step-1 lanes a release needs: step1.<this release's full lane>-full (web or docker-server, the
 # full-lane record below; the full set alternates since 2026-10-24, plan-release-build-prove-upload) and
-# step1.docker-server-auth. Step 1 is the full e2e on this host only (owner, 2026-11-02 and 2026-11-03): no light set and
+# step1.docker-server-auth, and since the release after 16.8.0 step1.sql-databases-full: the SQL the product writes, on all nine
+# databases (dp-ci.sh sql-databases). Step 1 is the full e2e on this host only (owner, 2026-11-02 and 2026-11-03): no light set and
 # nothing on the VM, so each step is one channel and the Windows light sets are step 3's. Until 16.6.2 step 1 also needed
 # step1.windows-vm-electron-light and step1.windows-vm-server-light (owner decision OD5, 2026-10-22).
 # A `targeted` run (own E2E_SPEC/E2E_GREP) is recorded for the table but never counts for a release.
@@ -147,6 +149,7 @@ cd "$(dirname "$0")/../.." || exit 2
 
 RELEASE_STATE_DIR="${RELEASE_STATE_DIR:-/var/kraft-internalsystems/logs/datapallas-ci/release-state}"
 REQUIRED_STEP1=""   # the lanes a release needs: required_step1 sets it, from this release's full lane (below)
+SQL_DATABASES_AFTER=16.8.0   # the last release that went out without step1.sql-databases-full: it and older ones are not asked for it
 SETTINGS_XML=bkend/reporting/src/main/external-resources/template/config/burst/settings.xml
 DOCKERHUB_API="${DOCKERHUB_API:-https://hub.docker.com/v2/repositories}"
 RELEASE_IMAGE_REPO="${RELEASE_IMAGE_REPO:-flowkraft/datapallas-server}"
@@ -255,8 +258,8 @@ full_lane() {
     echo "FULL_LANE=$(field "$f" lane) version=$v: the full set of this release runs on $(full_describe "$f"); recorded in $f"
   fi
 }
-# required_step1 [choose <by>]: REQUIRED_STEP1 for this checkout's version: the full set on its lane and the sign-in file on
-# docker-server. choose = make the choice when there is none
+# required_step1 [choose <by>]: REQUIRED_STEP1 for this checkout's version: the full set on its lane, the sign-in file on
+# docker-server and the nine databases. choose = make the choice when there is none
 # (printing it); without it, a version with no choice yet needs both full runs (nothing is drawn by a mere look).
 required_step1() {
   local v line lane
@@ -269,6 +272,9 @@ required_step1() {
     lane=$(field "$FULL_DIR/$v" lane)
   fi
   REQUIRED_STEP1="$(for s in ${lane:-$FULL_SIDES}; do printf 'step1.%s-full ' "$s"; done)step1.docker-server-auth"
+  if [ -z "$v" ] || [ "$(printf '%s\n' "$v" "$SQL_DATABASES_AFTER" | sort -V | tail -1)" != "$SQL_DATABASES_AFTER" ]; then
+    REQUIRED_STEP1="$REQUIRED_STEP1 step1.sql-databases-full"
+  fi
 }
 
 approval_phrase() { printf '%s' "${E2E_APPROVAL:-}" | grep -qiE 'owner[[:space:]]+approved'; }
@@ -548,7 +554,11 @@ case "$cmd" in
     else
       mode=targeted
     fi
-    case "$target" in windows-vm-*) link="$LOG_DIR/win-e2e-latest.log"; key=WIN_E2E_COMMIT ;; *) link="$LOG_DIR/latest.log"; key=E2E_COMMIT ;; esac
+    case "$target" in
+      windows-vm-*)  link="$LOG_DIR/win-e2e-latest.log"; key=WIN_E2E_COMMIT ;;
+      sql-databases) link="$LOG_DIR/sql-databases-latest.log"; key=SQL_DATABASES_COMMIT ;;
+      *)             link="$LOG_DIR/latest.log"; key=E2E_COMMIT ;;
+    esac
     # a full set run in runners (asbl/ci/e2e-runners.sh full-set) names its merged log: this host's latest.log is the
     # host's own lanes' (the auth file, the Linux proof run meanwhile)
     link="${RELEASE_STEP1_LOG:-$link}"
@@ -668,6 +678,7 @@ case "$cmd" in
     done
     if [ -z "$bad" ]; then echo "ok: step 1 is green on ${commit:0:8} (${REQUIRED_STEP1//step1./})"; approval_refused && exit 1; exit 0; fi
     echo "REFUSED: step 1 is not green on ${commit:0:8}: ${bad#, }. Run dp-ci-release-step1-e2e-prerelease first."
+    case "$bad" in *sql-databases*) echo "       sql-databases: no choice of that job, a round runs it by itself; alone: STEP1_STARTED_BY=<who> E2E_TARGET=sql-databases bash asbl/ci/jenkins/release-step1.sh (about 15 min)" ;; esac
     [ "$red" = 0 ] || echo "       A lane red on a few tests: re-run them alone (bash asbl/ci/release-rerun.sh run <lane> --failed <its report>), then bash asbl/ci/release-state.sh record-step1 <lane> reruns <mode>"
     approval_refused
     exit 1

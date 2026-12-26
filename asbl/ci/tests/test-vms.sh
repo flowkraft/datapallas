@@ -304,7 +304,7 @@ dry_run off-10 WIN_VM_MEMORY_GB=10
 check "  WIN_VM_MEMORY_GB=10: 10 GB" has "WOULD   VM a (win10-dev): its memory set to 10 GB (now 24 GB;" "$(cat "$LOG")"
 dry_run red DRY_RUN_RED=vm-a
 check "DRY_RUN_RED=vm-a: the VM's parts red without running, the host's green, the run red" same \
-  "1 red green lane2-docker-server-auth:PASS lane1-$FULL-full:PASS build:PASS linux-proof:PASS pack:FAIL windows-docker-proof:FAIL server-light:FAIL electron-light:FAIL robot:FAIL docker-verdict:FAIL windows-verdict:FAIL" \
+  "1 red green lane2-docker-server-auth:PASS lane1-$FULL-full:PASS lane3-sql-databases-full:PASS build:PASS linux-proof:PASS pack:FAIL windows-docker-proof:FAIL server-light:FAIL electron-light:FAIL robot:FAIL docker-verdict:FAIL windows-verdict:FAIL" \
   "$RC $(key result) $(key step1) $(parts)"
 check "  each VM part says why; step 2's verdict: its Windows proof did not pass" same \
   "pack|windows-docker-proof|server-light|electron-light|robot|windows-verdict: VM a (win10-dev) did not start (DRY_RUN_RED) docker-verdict: the Windows Docker proof did not pass (docker-windows), so step 2 keeps nothing" \

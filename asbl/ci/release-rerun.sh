@@ -672,7 +672,7 @@ show_execution() {
   run=$(grep -lxF "kept=$folder" "${RUN_RECORD_DIR:-$LOG_DIR/runs}"/*/result.txt 2>/dev/null | sort | tail -1)
   while IFS=$'\037' read -r lpart lverdict llog lreports lwhy; do
     case "$lpart:$lverdict" in lane[0-9]*-*:FAIL|lane[0-9]*-*:NOT_RUN) ;; *) continue ;; esac
-    lane="${lpart#lane*-}" target="${lane%-*}"; part=docker-server; [ "$target" = web ] && part=web
+    lane="${lpart#lane*-}" target="${lane%-*}"; part=docker-server; case "$target" in web|sql-databases) part="$target" ;; esac
     ok=$(RELEASE_COMMIT="$head" E2E_APPROVAL='' bash "$REPO/asbl/ci/release-state.sh" require "step1.$lane" < /dev/null 2>/dev/null |
       grep -m1 '^ *ok ' | sed 's/^ *//; s/  */ /g')
     tests=$(for rep in $lreports; do [ -f "$rep" ] && failures_of "$rep" | awk -F'\037' -v r="$rep" 'BEGIN { OFS = "\037" } $2 == "test" { print $3, r }'; done)

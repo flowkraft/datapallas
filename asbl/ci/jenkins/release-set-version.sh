@@ -13,7 +13,7 @@
 #    every one of them and git diff --name-only must list exactly them. origin/main already saying it everywhere: nothing
 #    is committed;
 # 4. one commit, "release <version>: the version in the 7 version files", pushed to main, the worktree removed; then
-#    RELEASE_COMMIT=<sha> and the next step: step 1's two lanes on that commit. main moved meanwhile: the push is
+#    RELEASE_COMMIT=<sha> and the next step: step 1's lanes on that commit. main moved meanwhile: the push is
 #    rejected and the job fails, saying so (it never retries on a tree it did not check);
 # 5. a warning, never a failure, when asbl/src/main/external-resources/db-template/CHANGELOG.md has no heading for the
 #    version: the notes are the owner's, committed before step 1 (step 1 and the release jobs run on one commit).

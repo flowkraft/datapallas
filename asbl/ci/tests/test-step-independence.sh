@@ -139,6 +139,7 @@ would_lines() {
     if (match($0, /DOCKER_RELEASE_PART=[a-z]+/)) p = "docker-" substr($0, RSTART + 20, RLENGTH - 20)
     else if (match($0, /WIN_RELEASE_HALF=[a-z-]+/)) p = "windows-" substr($0, RSTART + 17, RLENGTH - 17)
     else if ($0 ~ /release-step1\.sh/ && $0 ~ /E2E_SPEC=[^ ]*auth-authorization-server/) p = "lane2-docker-server-auth"
+    else if ($0 ~ /release-step1\.sh/ && $0 ~ /E2E_TARGET=sql-databases /) p = "lane3-sql-databases-full"
     else if ($0 ~ /release-step1\.sh/ && match($0, /E2E_TARGET=[a-z-]+ E2E_SPEC= /)) p = "lane1-" substr($0, RSTART + 11, RLENGTH - 22) "-full"
     print p "\t" $0 }' "$1"
 }
@@ -146,26 +147,25 @@ would_lines() {
 echo "---- 1. the three steps together, a dry run with no release record ----"
 record together
 dry_run together
-LANES="lane2-docker-server-auth lane1-$FULL-full"
 check "exit 0, result=green, step1=green (checked at the sign-off)" same "0 green green" "$RC $(key result) $(key step1)"
 check "every part of the three steps ran to its end and gave its verdict" same \
-  "lane2-docker-server-auth:PASS lane1-$FULL-full:PASS build:PASS linux-proof:PASS pack:PASS windows-docker-proof:PASS server-light:PASS electron-light:PASS robot:PASS docker-verdict:PASS windows-verdict:PASS" \
+  "lane2-docker-server-auth:PASS lane1-$FULL-full:PASS lane3-sql-databases-full:PASS build:PASS linux-proof:PASS pack:PASS windows-docker-proof:PASS server-light:PASS electron-light:PASS robot:PASS docker-verdict:PASS windows-verdict:PASS" \
   "$(parts)"
 check "  one STEPS 1, 2 AND 3 mark, no step 1 mark before the others, no step1-build part" bash -c \
   'grep -q "^######## STEPS 1, 2 AND 3 START" "$1" && ! grep -q "^######## STEP 1 START\|^######## EXECUTION" "$1" && ! grep -q "PART    step1-build" "$1"' _ "$LOG"
 check "steps 2 and 3 start before step 1 ends: the pack, then the Windows Docker proof, before lane 1's end" bash -c \
   "$(declare -f line_of before); before \"\$1\" 'PART    windows-pack START' 'PART    lane1-$FULL-full END' &&
    before \"\$1\" 'PART    docker-windows START' 'PART    lane1-$FULL-full END'" _ "$LOG"
-check "this host, one part at a time: the build and the Linux proof, lane 2, lane 1, then the keep" \
-  one_at_a_time "$LOG" docker-linux lane2-docker-server-auth "lane1-$FULL-full" docker-keep
+check "this host, one part at a time: the build and the Linux proof, lane 2, lane 1, lane 3 (the nine databases), then the keep" \
+  one_at_a_time "$LOG" docker-linux lane2-docker-server-auth "lane1-$FULL-full" lane3-sql-databases-full docker-keep
 check "the VM, one part at a time: the pack, the Windows Docker proof, then the server light set, Electron, Robot" \
   one_at_a_time "$LOG" windows-pack docker-windows windows-after-pack
 check "the keep waits for the Windows Docker proof" before "$LOG" "PART    docker-windows END" "PART    docker-keep START"
 check "only the parts of steps 2 and 3 get RELEASE_STEP1_AT_SIGNOFF=yes" same \
-  "docker-keep:yes docker-linux:yes docker-windows:yes lane1-$FULL-full:no lane2-docker-server-auth:no windows-after-pack:yes windows-pack:yes" \
+  "docker-keep:yes docker-linux:yes docker-windows:yes lane1-$FULL-full:no lane2-docker-server-auth:no lane3-sql-databases-full:no windows-after-pack:yes windows-pack:yes" \
   "$(would_lines "$LOG" | awk -F'\t' '{ print $1 ":" ($2 ~ / RELEASE_STEP1_AT_SIGNOFF=yes / ? "yes" : "no") }' | sort | paste -sd' ')"
 check "the sign-off asks step 1 after every part" before "$LOG" "PART    docker-keep END" "dry run: the sign-off: step 1 green on ${C:0:8}"
-for red in "lane1-$FULL-full" lane2-docker-server-auth; do
+for red in "lane1-$FULL-full" lane2-docker-server-auth lane3-sql-databases-full; do
   dry_run "red-$red" DRY_RUN_RED="$red"
   check "a red step 1 lane ($red): result=red, step1=red, steps 2 and 3 still to their end, green" bash -c \
     '[ "$1 $2 $3" = "1 red red" ] && [[ "$4" == *"build:PASS linux-proof:PASS pack:PASS windows-docker-proof:PASS server-light:PASS electron-light:PASS robot:PASS docker-verdict:PASS windows-verdict:PASS"* ]] &&
@@ -174,12 +174,12 @@ for red in "lane1-$FULL-full" lane2-docker-server-auth; do
 done
 dry_run red-pack DRY_RUN_RED=pack
 check "a red pack: result=red, step 1 green, what needs the pack NOT_RUN, the rest green" same \
-  "1 red green lane2-docker-server-auth:PASS lane1-$FULL-full:PASS build:PASS linux-proof:PASS pack:FAIL windows-docker-proof:PASS server-light:NOT_RUN electron-light:NOT_RUN robot:NOT_RUN docker-verdict:PASS windows-verdict:FAIL" \
+  "1 red green lane2-docker-server-auth:PASS lane1-$FULL-full:PASS lane3-sql-databases-full:PASS build:PASS linux-proof:PASS pack:FAIL windows-docker-proof:PASS server-light:NOT_RUN electron-light:NOT_RUN robot:NOT_RUN docker-verdict:PASS windows-verdict:FAIL" \
   "$RC $(key result) $(key step1) $(parts)"
 dry_run red-build DRY_RUN_RED=build
 if [ "$FULL" = docker-server ]; then lane1_without_build=NOT_RUN; else lane1_without_build=PASS; fi
 check "a red build: the lanes on docker-server NOT_RUN (lane 1 on $FULL: $lane1_without_build), the Windows Docker proof and the keep NOT_RUN" same \
-  "1 red red lane2-docker-server-auth:NOT_RUN lane1-$FULL-full:$lane1_without_build build:FAIL linux-proof:NOT_RUN pack:PASS windows-docker-proof:NOT_RUN server-light:PASS electron-light:PASS robot:PASS docker-verdict:NOT_RUN windows-verdict:PASS" \
+  "1 red red lane2-docker-server-auth:NOT_RUN lane1-$FULL-full:$lane1_without_build lane3-sql-databases-full:PASS build:FAIL linux-proof:NOT_RUN pack:PASS windows-docker-proof:NOT_RUN server-light:PASS electron-light:PASS robot:PASS docker-verdict:NOT_RUN windows-verdict:PASS" \
   "$RC $(key result) $(key step1) $(parts)"
 check "  the lane says why" has "no build of ${C:0:8} to test (the build is not green)" "$(cat "$RUN/lane2-docker-server-auth.log")"
 
@@ -289,11 +289,12 @@ echo "---- 4. a run after fixes: every lane, step 1's included ----"
 record after-fixes
 RELEASE_COMMIT="$C" $STATE record "step1.$FULL-full" PASS >/dev/null
 RELEASE_COMMIT="$C" $STATE record step1.docker-server-auth PASS >/dev/null
+RELEASE_COMMIT="$C" $STATE record step1.sql-databases-full PASS >/dev/null
 dry_run after-fixes EXECUTION=2
-check "EXECUTION=2, both lanes green on the pin already: both listed to run" has \
-  "step 1  to run: step1.docker-server-auth step1.$FULL-full, whatever the release record says (a run after fixes starts from scratch, step 1 included)" "$(cat "$LOG")"
-check "  and both run, with the rest" bash -c \
-  '[ "$(sed -n "s/^PART    \([^ ]*\) START .*/\1/p" "$1" | sort | paste -sd" ")" = "docker-keep docker-linux docker-windows lane1-$2-full lane2-docker-server-auth windows-after-pack windows-pack" ]' _ "$LOG" "$FULL"
+check "EXECUTION=2, every lane green on the pin already: all listed to run" has \
+  "step 1  to run: step1.docker-server-auth step1.$FULL-full step1.sql-databases-full, whatever the release record says (a run after fixes starts from scratch, step 1 included)" "$(cat "$LOG")"
+check "  and all run, with the rest" bash -c \
+  '[ "$(sed -n "s/^PART    \([^ ]*\) START .*/\1/p" "$1" | sort | paste -sd" ")" = "docker-keep docker-linux docker-windows lane1-$2-full lane2-docker-server-auth lane3-sql-databases-full windows-after-pack windows-pack" ]' _ "$LOG" "$FULL"
 dry_run after-fixes-in-order EXECUTION=2 RELEASE_STEPS=in-order
 check "RELEASE_STEPS=in-order, the same record: 16.6.2's rule, the green lanes not run again" bash -c \
   'grep -q "^step 1  docker-server-auth is green for ${2:0:8} already" "$1" && grep -q "^step 1  to run: nothing;" "$1" && ! grep -q "^PART    lane" "$1"' _ "$LOG" "$C"
@@ -323,7 +324,7 @@ check "  a third later: built already, no lock asked" same "third BUILD_ONCE=alr
 check "dp-ci.sh build-if-needed starts its build only through build_once" bash -c \
   '[ "$(grep -c "asbl/ci/dp-ci.sh\" build" asbl/ci/dp-ci.sh)" = 1 ] && grep -B1 "asbl/ci/dp-ci.sh\" build" asbl/ci/dp-ci.sh | grep -q "build_once \"\$LOG_DIR/build-if-needed.lock\" is_built"'
 
-echo "---- 6. RELEASE_STEPS=in-order: 16.6.2's dry run ----"
+echo "---- 6. RELEASE_STEPS=in-order: 16.6.2's dry run, with lane 3 at the end of step 1 ----"
 record in-order
 dry_run in-order RELEASE_STEPS=in-order
 check "step 1's lanes first, on this host, then steps 2 and 3" bash -c \
@@ -332,14 +333,14 @@ check "step 1's lanes first, on this host, then steps 2 and 3" bash -c \
    before \"\$1\" '######## STEP 1 END' '######## EXECUTION 1 START'" _ "$LOG"
 check "  no part gets the switch" lacks "RELEASE_STEP1_AT_SIGNOFF" "$(cat "$LOG")"
 check "  16.6.2's ORDER lines" same \
-"ORDER   step 1     host: step1-build (when a lane takes the build), lane2-docker-server-auth, lane1-$FULL-full, done
+"ORDER   step 1     host: step1-build (when a lane takes the build), lane2-docker-server-auth, lane1-$FULL-full, lane3-sql-databases-full, done
                    VM: nothing (step 1 runs on this host only)
         execution  host: build + linux-proof (step 2, DOCKER_RELEASE_PART=linux), then docker-verdict (keep, guard: DOCKER_RELEASE_PART=keep) once windows-docker-proof ended
                    VM, meanwhile: pack (step 3, WIN_RELEASE_HALF=pack), windows-docker-proof once the build ended (DOCKER_RELEASE_PART=windows),
                    then server-light (on datapallas-server.zip of pack, kept) + electron-light + robot + windows-verdict
                    (WIN_RELEASE_HALF=after-pack); never two VM parts at once" "$(grep -A5 '^ORDER   ' "$LOG")"
 check "  the same parts and verdicts as 16.6.2's" same \
-  "0 green green step1-build:PASS lane2-docker-server-auth:PASS lane1-$FULL-full:PASS build:PASS linux-proof:PASS pack:PASS windows-docker-proof:PASS server-light:PASS electron-light:PASS robot:PASS docker-verdict:PASS windows-verdict:PASS" \
+  "0 green green step1-build:PASS lane2-docker-server-auth:PASS lane1-$FULL-full:PASS lane3-sql-databases-full:PASS build:PASS linux-proof:PASS pack:PASS windows-docker-proof:PASS server-light:PASS electron-light:PASS robot:PASS docker-verdict:PASS windows-verdict:PASS" \
   "$RC $(key result) $(key step1) $(parts)"
 check "nothing was run, built, pushed, loaded or saved in Docker" bash -c '! grep -q "^docker \(run\|push\|build\|load\|save\)" "$1"' _ "$STUB_CALLS"
 

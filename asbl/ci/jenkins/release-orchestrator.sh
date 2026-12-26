@@ -13,7 +13,7 @@
 #           lanes' runner step 1's lane 2 (the auth file) and step 2's Linux proof (DOCKER_RELEASE_PART=linux-proof; it
 #           runs whatever the auth file says), so a round starts no app on the engine this host's own apps share, then
 #           step 2's keep part once the Windows Docker proof ended. With RELEASE_RUNNERS=no: step 2's linux
-#           part (the build, then the Linux proof), step 1's lanes 2 and 1, then the keep part. A lane or part that needs
+#           part (the build, then the Linux proof), step 1's lanes 2, 1 and 3, then the keep part. A lane or part that needs
 #           the build is NOT RUN when the build is red
 #     runners  with the runners: from the build's end mark (DOCKER RELEASE STEP 2/6 END, never the build part's end),
 #           step 1's lane 1, the full set in SPLIT_E2E_FULL_SET_EXECUTION_INTO_N_PARALLEL_JOBS runners at once (1, the
@@ -51,7 +51,8 @@
 #   3. step 1, the lanes a release needs (release-state.sh full-lane --choose) that are not green on the pin (release-state.sh
 #      require: on the pin, or on an earlier commit when only tests or CI changed since), each through release-step1.sh, on
 #      this host only: the build of the pin first when a lane takes it (dp-ci.sh build-if-needed), then lane 2
-#      (docker-server-auth), then lane 1 (this release's full set, web or docker-server). Nothing on the VM: the Windows
+#      (docker-server-auth), then lane 1 (this release's full set, web or docker-server), then lane 3 (sql-databases-full:
+#      the SQL the product writes, on nine databases one after the other). Nothing on the VM: the Windows
 #      light sets are step 3's (owner, 2026-11-02 and 2026-11-03: each step one channel);
 #      every lane with retries 1, the owner's rule for a release (2026-10-30), as in the light sets of steps 2 and 3;
 #      then the guard steps 2 and 3 make (release-state.sh step1-guard): not green and no approval = no execution, the
@@ -145,7 +146,7 @@
 #   (win10-dev) runs every Windows part; with M, the first M of RELEASE_WINDOWS_VMS, each its lanes (HOW, VMs). A dry run
 #   asks virsh only what is (domstate, dumpxml) and says what it would do;
 #   DRY_RUN_RED=vm-<name> makes an off VM not start.
-#   The parts: step0, step1-build, lane1-<web|docker-server>-full, lane2-docker-server-auth,
+#   The parts: step0, step1-build, lane1-<web|docker-server>-full, lane2-docker-server-auth, lane3-sql-databases-full,
 #   build, linux-proof, pack, windows-docker-proof, server-light, electron-light, robot, docker-verdict, windows-verdict;
 #   with more VMs also prepare-<name>, a VM's own e2e package (the pack's VM, or another one's when it takes no copy),
 #   package-from-pack (no copy made: a check not met; pack = the pack red before its NoExeAssembler finished) and
@@ -176,6 +177,7 @@ LOG_DIR="${LOG_DIR:-/var/kraft-internalsystems/logs/datapallas-ci}"
 . asbl/ci/win-vm.sh
 STATE="bash asbl/ci/release-state.sh"
 AUTH_SPEC='/features/auth-authorization-server\.spec\.ts$'   # lane 2, as seed.groovy's example names it
+SQL_LANE=step1.sql-databases-full                             # lane 3: the nine databases, one after the other (dp-ci.sh sql-databases)
 
 # replay <from> <to>...: for each commit after the first, what each part of the execution takes from the commit before
 # (asbl/ci/reuse-or-rebuild.sh, the rule a re-run between the executions follows); a part with two builds rebuilds when
@@ -229,6 +231,7 @@ what_part_starts() {
       printf 'container\tdp-ci-runner-%s\tthe host lanes\047 runner (Docker in Docker): its engine and everything it runs\n' "$HOST_LANES_RUNNER"; return ;;
   esac
   case "$1" in
+    lane3-sql-databases-full) printf 'container\tdp-ci-sql-databases\tthe nine databases, one at a time: it takes the one that runs down with itself\n' ;;
     step1-build|lane1-web-full) echo "$run_container" ;;
     lane1-docker-server-full|lane2-docker-server-auth) printf '%s\n' "$run_container" "$bundle" ;;
     docker-linux|docker-linux-proof) printf '%s\n' "$run_container" "$bundle" \
@@ -885,16 +888,16 @@ fi
 
 # ---- 3. step 1 ----
 if [ "$RUNNERS" = yes ]; then
-  mark_start "STEPS 1, 2 AND 3" "together on ${PIN:0:8}: host = step 2's build, step 1's lane 2, step 2's Linux proof and keep, one at a time; runners = step 1's lane 1 in $FULL_SET_JOBS runner(s), from the build's end; VM = pack, Windows Docker proof, server light set, Electron light set, Robot"
+  mark_start "STEPS 1, 2 AND 3" "together on ${PIN:0:8}: host = step 2's build, step 1's lane 2, step 2's Linux proof, step 1's lane 3 and step 2's keep, one at a time; runners = step 1's lane 1 in $FULL_SET_JOBS runner(s), from the build's end; VM = pack, Windows Docker proof, server light set, Electron light set, Robot"
 elif [ "$STEPS" = together ]; then
-  mark_start "STEPS 1, 2 AND 3" "together on ${PIN:0:8}: host = step 2's build and Linux proof, step 1's lanes 2 and 1, step 2's keep, one at a time; VM = pack, Windows Docker proof, server light set, Electron light set, Robot"
+  mark_start "STEPS 1, 2 AND 3" "together on ${PIN:0:8}: host = step 2's build and Linux proof, step 1's lanes 2, 1 and 3, step 2's keep, one at a time; VM = pack, Windows Docker proof, server light set, Electron light set, Robot"
 else
-  mark_start "STEP 1" "the lanes a release needs, not green on ${PIN:0:8} yet: lanes 2 and 1, on this host"
+  mark_start "STEP 1" "the lanes a release needs, not green on ${PIN:0:8} yet: lanes 2, 1 and 3, on this host"
 fi
 full=$(RELEASE_COMMIT="$PIN" DRY_RUN=yes $STATE full-lane --choose 2>&1 | sed -n 's/^FULL_LANE=\([a-z-]*\) .*/\1/p' | head -1)
 [ -n "$full" ] || { echo "FAILED: this release's full lane cannot be read (release-state.sh full-lane --choose)"; full=unknown; }
 needed=""
-for lane in "step1.docker-server-auth" "step1.$full-full"; do
+for lane in "step1.docker-server-auth" "step1.$full-full" "$SQL_LANE"; do
   [ "$STEPS" = in-order ] || { needed="$needed $lane"; continue; }   # together: every lane, no verdict carried
   # (E2E_APPROVAL left out: with it, `require` would record an approval; the steps' guards take it, not this question)
   if out=$(E2E_APPROVAL="" RELEASE_COMMIT="$PIN" $STATE require "$lane" 2>&1); then
@@ -911,6 +914,7 @@ fi
 lane_part() {
   case "$1" in
     step1.docker-server-auth)      echo "lane2-docker-server-auth E2E_TARGET=docker-server E2E_SPEC=$AUTH_SPEC" ;;
+    "$SQL_LANE")                   echo "lane3-sql-databases-full E2E_TARGET=sql-databases E2E_SPEC=" ;;
     step1.*-full)                  t="${1#step1.}"; echo "lane1-$t E2E_TARGET=${t%-full} E2E_SPEC=" ;;
   esac
 }
@@ -920,6 +924,7 @@ run_lane() {  # run_lane <lane>
   # with the runners, lane 1 runs the full set in N of them (HOW, runners), all on the round's one rotation date
   # and the auth file in the host lanes' runner
   case "$RUNNERS:$1" in
+    *:"$SQL_LANE") ;;   # neither: a container of its own on this host's engine
     yes:*-full) runners="E2E_RUNNERS=$FULL_SET_JOBS"; rotation="$ROUND_ROTATION_DATE" ;;
     yes:*) host_lane="E2E_IN_HOST_LANES_RUNNER=yes" ;;
   esac
@@ -936,7 +941,7 @@ step1_lanes() {
     *docker-server*)
       run_part step1-build "the build of ${PIN:0:8}, when there is none yet (dp-ci.sh build-if-needed)" bash asbl/ci/dp-ci.sh build-if-needed ;;
   esac
-  for lane in step1.docker-server-auth "step1.$full-full"; do
+  for lane in step1.docker-server-auth "step1.$full-full" "$SQL_LANE"; do
     case " $needed " in *" $lane "*) run_lane "$lane" ;; esac
   done
 }
@@ -977,8 +982,9 @@ runners_plan() {
 if [ "$RUNNERS" = yes ]; then
 echo "ORDER   steps 1, 2 and 3 together (RELEASE_STEPS=together), on three tracks:"
 echo "        host, one part at a time (the build on this host's engine, the two after it in the host lanes' runner):"
-echo "                   docker-linux (step 2's build, DOCKER_RELEASE_PART=build), then step 1's$(for l in $needed; do [ "$l" = "step1.$full-full" ] || printf ' %s,' "$(lane_part "$l" | cut -d' ' -f1)"; done | sed 's/,$//'),"
+echo "                   docker-linux (step 2's build, DOCKER_RELEASE_PART=build), then step 1's$(for l in $needed; do [ "$l" = "step1.$full-full" ] || [ "$l" = "$SQL_LANE" ] || printf ' %s,' "$(lane_part "$l" | cut -d' ' -f1)"; done | sed 's/,$//'),"
 echo "                   then docker-linux-proof (step 2's Linux proof, DOCKER_RELEASE_PART=linux-proof),"
+echo "                   then step 1's lane3-sql-databases-full (the nine databases, on this host's engine),"
 echo "                   then docker-verdict (keep, guard: DOCKER_RELEASE_PART=keep) once windows-docker-proof ended"
 echo "        runners, from the build's end mark (DOCKER RELEASE STEP 2/6 END): step 1's $(lane_part "step1.$full-full" | cut -d' ' -f1) in $FULL_SET_JOBS runner(s)"
 echo "                   (release-step1.sh E2E_RUNNERS=$FULL_SET_JOBS), then the merge and step 1's record"
@@ -1009,7 +1015,7 @@ echo "                   then windows-verdict on VM $PACK_VM once every lane end
 fi
 echo "        step 1 at the sign-off, after every part: steps 2 and 3 do not wait for it ($STEP1_SWITCH)"
 else
-echo "ORDER   step 1     host: ${needed:+step1-build (when a lane takes the build), }$(for l in step1.docker-server-auth "step1.$full-full"; do case " $needed " in *" $l "*) printf '%s, ' "$(lane_part "$l" | cut -d' ' -f1)" ;; esac; done)done"
+echo "ORDER   step 1     host: ${needed:+step1-build (when a lane takes the build), }$(for l in step1.docker-server-auth "step1.$full-full" "$SQL_LANE"; do case " $needed " in *" $l "*) printf '%s, ' "$(lane_part "$l" | cut -d' ' -f1)" ;; esac; done)done"
 echo "                   VM: nothing (step 1 runs on this host only)"
 echo "        execution  host: build + linux-proof (step 2, DOCKER_RELEASE_PART=linux), then docker-verdict (keep, guard: DOCKER_RELEASE_PART=keep) once windows-docker-proof ended"
 echo "                   VM, meanwhile: pack (step 3, WIN_RELEASE_HALF=pack), windows-docker-proof once the build ended (DOCKER_RELEASE_PART=windows),"
@@ -1124,6 +1130,7 @@ build_verdict() { mark_verdict "$PARTS/docker-linux.log" "DOCKER RELEASE STEP 2/
 step1_lanes_after_the_build() {
   local lane id envs
   for lane in $needed; do
+    [ "$lane" != "$SQL_LANE" ] || continue                                 # lane 3: last on the host track, whatever the build
     [ "$RUNNERS" = no ] || [ "$lane" != "step1.$full-full" ] || continue   # lane 1: track_runners
     read -r id envs <<< "$(lane_part "$lane")"
     case " $envs " in
@@ -1152,6 +1159,9 @@ track_host() {
     run_part docker-linux "step 2's build, then its Linux proof (DOCKER_RELEASE_PART=linux)" env $STEP1_SWITCH DOCKER_RELEASE_PART=linux $DOCKER
     [ "$STEPS" = in-order ] || step1_lanes_after_the_build
   fi
+  # lane 3 needs no build, only room for a database: here nothing else of this track runs, and the host lanes' runner gave
+  # its memory back
+  [ "$STEPS" = in-order ] || case " $needed " in *" $SQL_LANE "*) run_lane "$SQL_LANE" ;; esac
   until [ -e "$PARTS/.docker-windows-done" ]; do sleep "$POLL"; done
   if [ "$(build_verdict | cut -d'|' -f1)" = PASS ]; then
     run_part docker-keep "step 2's keep, guard and verdict (DOCKER_RELEASE_PART=keep)" env $STEP1_SWITCH DOCKER_RELEASE_PART=keep $DOCKER

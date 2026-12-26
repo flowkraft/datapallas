@@ -31,7 +31,7 @@
 #   bash asbl/ci/release-publish.sh stage-docker
 #       The Docker rehearsal's upload (job dp-ci-release-step2-release-docker), built once on this host: this checkout on
 #       origin/main and built (dp-ci.sh build-if-needed, which builds only when there is no build of it yet), the version
-#       gate (release-state.sh version-check docker, whose version must be the build's), step 1's two lanes green on this
+#       gate (release-state.sh version-check docker, whose version must be the build's), step 1's lanes green on this
 #       commit; then the build's image <repo>:<version>-<commit> tagged and pushed as <repo>:<version> (never :latest;
 #       logged in with a throwaway DOCKER_CONFIG, so this host's own docker login is never touched) and the registry's
 #       digest read back; then the Agora's prebuilt images the release kept (datapallas-agora-images.tar in the kept folder,
@@ -61,7 +61,7 @@
 #       passed rehearsal.<channel> of that commit proved; that rehearsal without each of its parts green (release-state.sh
 #       require rehearsal.<channel>: docker = step 2's Linux proof and Windows Docker proof, windows-vm-docker; windows =
 #       step 3's pack, windows-vm-server-light, windows-vm-electron-light and Robot); the version gate; step 1 not green
-#       (both lanes, or E2E_APPROVAL). Then
+#       (every lane, or E2E_APPROVAL). Then
 #       docker: stage-docker from the folder (:<version> pushed from the kept image, the kept zip staged), rehearsal.docker
 #       PASS upload=yes recorded; windows: the kept zips put back in the VM's asbl\dist when a later run replaced them
 #       (dp-ci.sh win put-dist), then stage-files (the VM uploads them). MODE=public then copies them as always. UPLOAD=no or

@@ -58,7 +58,7 @@
 # MODE=upload: release day's upload of what a rehearsal kept, no rebuild (release-publish.sh upload-kept docker): this
 #   checkout on origin/main, the folder of its version's kept run (on its commit, or one main moved past by never-shipped
 #   files only), each file and the image checked against the manifest and
-#   the passed rehearsal's record (any other = refused, naming it), the version gate, step 1 (both lanes, or E2E_APPROVAL),
+#   the passed rehearsal's record (any other = refused, naming it), the version gate, step 1 (every lane, or E2E_APPROVAL),
 #   then :<version> pushed and the docker zip staged, recorded as rehearsal.docker PASS upload=yes. Needs UPLOAD=yes to upload;
 #   UPLOAD=no or DRY_RUN=yes: every check, then the commands it would run, nothing written. Minutes.
 # MODE=public: the public release, the deliberate act: it refuses at once unless UPLOAD=yes. It never replaces public files

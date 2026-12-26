@@ -103,11 +103,12 @@ MEMORY_PEAK_NAMES = (("runner", "the runners"), ("host-lanes", "the host lanes' 
 DEFAULT_MINUTES = {
     "build": 34, "auth": 20, "full-web": 640, "full-docker-server": 620, "linux-proof": 55, "pack": 77, "prepare": 58,
     "docker-proof": 230, "server-light": 119, "electron-light": 83, "robot": 41, "runner-start": 15, "runner-images": 10,
-    "pack-noexe": 58, "package-copy": 1.4,
+    "pack-noexe": 58, "package-copy": 1.4, "sql-databases": 16,
 }
 DEFAULT_FROM = {"runner-start": "default (not measured yet: no runner has run)",
                 "runner-images": "default (not measured yet: no runner has run)",
                 "pack-noexe": "default (not measured yet: the prepare's time, no round has copied a package)",
+                "sql-databases": "default (run by hand, 2026-12-26: 15 min)",
                 "package-copy": "default (the one copy of VM a's package to VM b, 2026-11-05: 82 s)"}
 VM_LANES = ("pack", "docker-proof", "server-light", "electron-light", "robot")
 E2E_VM_LANES = ("docker-proof", "server-light", "electron-light")   # each needs the VM's e2e package (the prepare)
@@ -121,6 +122,7 @@ RUNS_TO_READ = 12   # the newest real runs read for the lane times
 LINUX_HOST = "Linux"
 PART_NAMES = {
     "build": "build + JUnit", "linux-proof": "light set on docker-server", "auth": "auth file on docker-server",
+    "sql-databases": "SQL on nine databases",
     "pack": "Windows pack", "prepare": "e2e package (NoExe)", "package-copy": "e2e package (from the pack)",
     "docker-proof": "light set on docker-server",
     "server-light": "light set on server zip", "electron-light": "light set on Electron", "robot": "Robot UAT",
@@ -204,6 +206,8 @@ def lanes_of_run(folder):
             found["build"] = minutes
         elif part.startswith("lane2-") and part.endswith("-auth"):
             found["auth"] = minutes
+        elif part == "lane3-sql-databases-full":
+            found["sql-databases"] = minutes
         elif re.match(r"lane1-(web|docker-server)-full$", part):
             # in runners (E2E_MERGED_LOG=) the part took the slowest runner's time, not the lane's on one engine
             if not re.search(r"^E2E_MERGED_LOG=", read_text(os.path.join(folder, part + ".log")), re.M):
@@ -474,6 +478,10 @@ def what_each_part_runs(rows, counts, target, groups=None, lanes=None):
     if PART_NAMES["auth"] in names:
         lines += wrapped(PART_NAMES["auth"], "auth-authorization-server.spec.ts alone%s: it creates accounts and changes "
                          "roles, so it gets a server of its own." % tests_text(counts, "auth").replace(":", ","))
+    if PART_NAMES["sql-databases"] in names:
+        lines += wrapped(PART_NAMES["sql-databases"], "dp-ci.sh sql-databases: the SQL that the product writes "
+                         "(GeneratedSqlAllVendorsTest), its rows checked on SQLite, DuckDB, PostgreSQL, MySQL, MariaDB, SQL "
+                         "Server, Oracle, Db2 and ClickHouse, one after the other.")
     if any(n.startswith(full_set_name(target)) for n in names):
         tests, skipped, files = counts.get("full", (None, 0, None))
         lines += wrapped(full_set_name(target), "every spec file but the auth file and the Electron-only upgrade "
@@ -713,6 +721,7 @@ def plan_round(lanes, full, target, n, vms, layouts, steps, counts=None, runners
     rows.append((host, PART_NAMES["build"], 0.0, build_end, junit + ", then the zips and the image"))
     proof = (host, PART_NAMES["linux-proof"], "step 2, Docker on Linux" + tests_text(counts, "linux-proof"))
     auth = (host, PART_NAMES["auth"], "step 1" + tests_text(counts, "auth"))
+    sql = (host, PART_NAMES["sql-databases"], "step 1, one database after the other")
     if full is not None:
         per_file, setup, ratio = full["files"], full["setup"], full["ratio"]
         subsets = [(setup + minutes * ratio, group) for minutes, group in shard_files(per_file, n)]
@@ -739,7 +748,9 @@ def plan_round(lanes, full, target, n, vms, layouts, steps, counts=None, runners
         auth_end = copied + m["runner-images"] + m["auth"]
         rows.append((HOST_LANES_MACHINE, auth[1], build_end, auth_end, auth[2] + "; in the host lanes' runner, after its start (%d min) and its images (%d min)"
                      % (round(m["runner-start"]), round(m["runner-images"]))))
-        rows.append((HOST_LANES_MACHINE, proof[1], auth_end, auth_end + m["linux-proof"], proof[2]))
+        proof_end = auth_end + m["linux-proof"]
+        rows.append((HOST_LANES_MACHINE, proof[1], auth_end, proof_end, proof[2]))
+        rows.append((sql[0], sql[1], proof_end, proof_end + m["sql-databases"], sql[2] + ", after that runner ended"))
         offset = 0.0
     elif steps == "in-order":
         # 16.6.2: step 1 (the build, the auth file, the full set), then steps 2 and 3 side by side
@@ -747,6 +758,8 @@ def plan_round(lanes, full, target, n, vms, layouts, steps, counts=None, runners
         step1_end = auth_end + subsets[0][0]
         rows.append((auth[0], auth[1], build_end, auth_end, auth[2]))
         rows.append((host, full_set_name(target), auth_end, step1_end, "step 1, whole" + tests_text(counts, "full")))
+        rows.append((sql[0], sql[1], step1_end, step1_end + m["sql-databases"], sql[2]))
+        step1_end += m["sql-databases"]
         rows.append((proof[0], proof[1], step1_end, step1_end + m["linux-proof"], proof[2]))
         offset = step1_end
     else:
@@ -766,6 +779,7 @@ def plan_round(lanes, full, target, n, vms, layouts, steps, counts=None, runners
                     else "step 1, whole" + tests_text(counts, "full"))
             rows.append((host, label, clock, clock + minutes, note))
             clock += minutes
+        rows.append((sql[0], sql[1], clock, clock + m["sql-databases"], sql[2]))
         offset = 0.0
     # the VMs: each runs its lanes in order, each when its inputs exist; the prepare before its first e2e lane, seconds
     # after a green pack on the same VM (it stamps its NoExe package as the VM's e2e package); with more VMs, the others

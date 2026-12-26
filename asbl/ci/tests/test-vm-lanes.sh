@@ -204,7 +204,7 @@ echo "shut off" > "$STUB/vms/win10-dev-b"   # DRY_RUN_RED=vm-<name> makes an off
 dry_run red-vm-b USE_N_NUMBER_OF_WINDOWS_VMS=2 DRY_RUN_RED=vm-b
 : > "$STUB/vms/win10-dev-b"
 check "DRY_RUN_RED=vm-b, 2 VMs: VM b's lanes red, VM a's run, the host's green" same \
-  "1 red lane2-docker-server-auth:PASS lane1-$FULL-full:PASS build:PASS linux-proof:PASS pack:PASS windows-docker-proof:FAIL server-light:PASS electron-light:FAIL robot:PASS docker-verdict:FAIL windows-verdict:FAIL" \
+  "1 red lane2-docker-server-auth:PASS lane1-$FULL-full:PASS lane3-sql-databases-full:PASS build:PASS linux-proof:PASS pack:PASS windows-docker-proof:FAIL server-light:PASS electron-light:FAIL robot:PASS docker-verdict:FAIL windows-verdict:FAIL" \
   "$RC $(key result) $(parts)"
 check "  VM b's parts not started, each says why" bash -c \
   '[ -z "$(grep -E "^PART    (windows-package-b|docker-windows|windows-electron-light) START" "$1")" ] &&
@@ -215,7 +215,7 @@ echo "shut off" > "$STUB/vms/win10-dev"
 dry_run red-vm-a USE_N_NUMBER_OF_WINDOWS_VMS=4 DRY_RUN_RED=vm-a
 : > "$STUB/vms/win10-dev"
 check "DRY_RUN_RED=vm-a, 4 VMs (the pack's VM): its lanes and the verdict red, the light sets not run, VM d's lane runs" same \
-  "1 red lane2-docker-server-auth:PASS lane1-$FULL-full:PASS build:PASS linux-proof:PASS pack:FAIL windows-docker-proof:PASS server-light:NOT_RUN electron-light:NOT_RUN robot:FAIL docker-verdict:PASS windows-verdict:FAIL" \
+  "1 red lane2-docker-server-auth:PASS lane1-$FULL-full:PASS lane3-sql-databases-full:PASS build:PASS linux-proof:PASS pack:FAIL windows-docker-proof:PASS server-light:NOT_RUN electron-light:NOT_RUN robot:FAIL docker-verdict:PASS windows-verdict:FAIL" \
   "$RC $(key result) $(parts)"
 check "  the light sets on VMs b and c not run: no kept pack" bash -c \
   'for l in server-light electron-light; do grep -q "^not run: there is no kept pack" "$1/windows-$l.log" || { sed "s/^/        /" "$1/windows-$l.log"; exit 1; }; done' _ "$RUN"

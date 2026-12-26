@@ -261,7 +261,8 @@ printf 'docker.result=PASS\nwindows.result=PASS\n' >> "$KEPT_K/MANIFEST.txt"
     electron_light=PASS robot=PASS "sha256=datapallas.zip:$(sha "$KEPT_K/datapallas.zip") datapallas-server.zip:$(sha "$KEPT_K/datapallas-server.zip") datapallas-src.zip:$(sha "$KEPT_K/datapallas-src.zip")" >/dev/null
   FULL=$(sed -n 's/^lane=//p' "$RELEASE_STATE_DIR/full-e2e/$V")
   RELEASE_COMMIT="$K" bash asbl/ci/release-state.sh record "step1.$FULL-full" PASS >/dev/null
-  RELEASE_COMMIT="$K" bash asbl/ci/release-state.sh record step1.docker-server-auth PASS >/dev/null )
+  RELEASE_COMMIT="$K" bash asbl/ci/release-state.sh record step1.docker-server-auth PASS >/dev/null
+  RELEASE_COMMIT="$K" bash asbl/ci/release-state.sh record step1.sql-databases-full PASS >/dev/null )
 dry_run() { ( cd "$SANDBOX" && DRY_RUN=yes bash asbl/ci/release-repack.sh run 2>&1 ); }
 out=$(REPACK_APPROVAL="Owner approved in chat: repackage with the new URLs, no slow e2e" REPACK_APPROVAL_USER="the owner (test)" dry_run); rc=$?
 check "the owner's approval: accepted, printed, the dry run's plan (exit 0)" ran 0 "$rc" "$out" "REPACK $V: ${K:0:8} (kept in $KEPT_K) -> ${R:0:8}" \

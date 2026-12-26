@@ -8,8 +8,11 @@
 # 16.6.2 has its full lane:
 #   1. RELEASE_COMMIT=B: 16.6.3's lane, alternated from 16.6.2's;
 #   2. no RELEASE_COMMIT: this checkout's version, 16.6.2's lane kept (as before);
-#   3. a RELEASE_COMMIT git does not know: this checkout's version (as before); the dry runs record nothing.
-# Nothing outside the scratch folder is read or written. Takes a second.
+#   3. a RELEASE_COMMIT git does not know: this checkout's version (as before); the dry runs record nothing;
+#   4. the SQL on nine databases (step1.sql-databases-full): 16.8.0 went out without it and is not asked for it; every
+#      version after it is: missing or red refuses the sign-off and every upload and is named, green passes, a run on some of
+#      the databases does not count; `record-step1 sql-databases` reads the last run's own log and verdict.
+# Nothing outside the scratch folder is read or written. Takes a few seconds.
 # Callers: a person or an agent, after changing how release-state.sh reads a version.
 #   bash asbl/ci/tests/test-full-lane-version.sh
 # Prints PASS or FAIL per case; exit 0 when every case passes, 1 otherwise.
@@ -66,6 +69,64 @@ echo "---- 3. a RELEASE_COMMIT git does not know: this checkout's version, as be
 out=$(RELEASE_COMMIT=0123456789abcdef DRY_RUN=yes $STATE full-lane --choose 2>&1)
 check "16.6.2's recorded lane, kept" contains "FULL_LANE=$LANE_A version=16.6.2:" "$out"
 check "the dry runs recorded nothing for 16.6.3" test ! -e "$RELEASE_STATE_DIR/full-e2e/16.6.3"
+
+echo "---- 4. the nine databases: asked of every version after 16.8.0 ----"
+at_version() {  # at_version <version>: a commit of that version, a release record with its two e2e lanes green
+  echo "<settings><version>$1</version></settings>" > "$REPO/$SETTINGS"
+  in_repo commit -q -am "version $1"; P=$(in_repo rev-parse HEAD)
+  export RELEASE_STATE_DIR="$SCRATCH/state-$1" RELEASE_COMMIT="$P"; mkdir -p "$RELEASE_STATE_DIR"
+  $STATE full-lane --choose >/dev/null 2>&1
+  $STATE record "step1.$(sed -n 's/^lane=//p' "$RELEASE_STATE_DIR/full-e2e/$1")-full" PASS >/dev/null
+  $STATE record step1.docker-server-auth PASS >/dev/null
+}
+sign_off() { DRY_RUN=yes $STATE step1-guard 2>&1; }      # what the sign-off and steps 2 and 3 ask
+upload()   { DRY_RUN=yes $STATE require step1 2>&1; }    # what every upload asks
+refused() {  # refused <what it must name>: the sign-off and the upload both refuse
+  local out rc; out=$(sign_off); rc=$?
+  [ "$rc" != 0 ] && contains "$1" "$out" || return 1
+  out=$(upload); rc=$?
+  [ "$rc" != 0 ] && contains "step1.sql-databases-full" "$out"
+}
+passes() { sign_off >/dev/null && upload >/dev/null; }
+at_version 16.8.0
+check "16.8.0, which is out: green with its two e2e lanes" passes
+for v in 16.8.1 16.9.0 17.0.0; do
+  at_version "$v"
+  check "$v: no verdict of the nine databases: refused, and named" refused "sql-databases-full missing"
+done
+check "  and how to run them alone is said" contains "E2E_TARGET=sql-databases bash asbl/ci/jenkins/release-step1.sh" "$(sign_off)"
+$STATE record step1.sql-databases-full FAIL >/dev/null
+check "  red: refused, and named" refused "sql-databases-full red"
+$STATE record step1.sql-databases-targeted PASS >/dev/null
+check "  a green run on some of the databases beside it: refused still" refused "sql-databases-full red"
+$STATE record step1.sql-databases-full PASS >/dev/null
+check "  green: both pass" passes
+# the verdict out of the run's own log: the last one of sql-databases, never the last e2e run's
+sql_log() {  # sql_log <commit> <pipeline result>
+  printf 'SQL_DATABASES_COMMIT=%s\nPIPELINE_RESULT=%s  2026-01-01T00:00:00Z\n' "$1" "$2" > "$LOG_DIR/a-sql-databases.log"
+  ln -sfn "$LOG_DIR/a-sql-databases.log" "$LOG_DIR/sql-databases-latest.log"
+}
+printf 'E2E_COMMIT=%s\nPIPELINE_RESULT=SUCCESS  2026-01-01T00:00:00Z\n' "$P" > "$LOG_DIR/an-e2e.log"; ln -sfn "$LOG_DIR/an-e2e.log" "$LOG_DIR/latest.log"
+sql_log "${P:0:8}" FAILED
+out=$($STATE record-step1 sql-databases 1 2>&1)
+check "record-step1 sql-databases: a red run on this commit is recorded red, beside a green e2e run" refused "sql-databases-full red"
+E2E_SPEC="db2" $STATE record-step1 sql-databases 0 >/dev/null 2>&1
+check "  a green one on some of the databases: refused still" refused "sql-databases-full red"
+sql_log "${P:0:8}" SUCCESS
+out=$($STATE record-step1 sql-databases 0 2>&1)
+check "  a green one passes" passes
+
+echo "---- 5. sql-databases.sh verdict: green only with every database asked for ----"
+line() { printf '%-13s %s hint checks, 0 failed | 130 Agora cases, %s failed | 3 own-rows checks, 0 failed | 9 s\n' "$1" 86 "$2"; }
+verdict() { bash asbl/ci/sql-databases.sh verdict "$SCRATCH/run.log" "$@" 2>&1; }
+{ line sqlite 0; line db2 0; } > "$SCRATCH/run.log"
+check "all green" contains "asked=2 green=2 maven_rc=0" "$(verdict 0 sqlite db2)"
+check "  exit 0" bash -c 'bash asbl/ci/sql-databases.sh verdict "$1" 0 sqlite db2 >/dev/null' _ "$SCRATCH/run.log"
+not_green() { local want="$1" out rc; shift; out=$(verdict "$@"); rc=$?; [ "$rc" != 0 ] && contains "$want" "$out"; }
+check "one without a line did not run: red, named" not_green "asked=3 green=2 red=oracle" 0 sqlite oracle db2
+check "Maven red: red, though each line is green" not_green "asked=2 green=2 maven_rc=1" 1 sqlite db2
+{ line sqlite 0; line db2 20; } > "$SCRATCH/run.log"
+check "20 failed on one: red, named" not_green "asked=2 green=1 red=db2" 1 sqlite db2
 
 [ "$FAILED" = 0 ] && { echo "ALL PASS  test-full-lane-version"; exit 0; }
 echo "SOME FAILED  test-full-lane-version"; exit 1

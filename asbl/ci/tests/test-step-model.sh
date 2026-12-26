@@ -1,15 +1,16 @@
 #!/bin/bash
 # The release's step model: what each step runs and what each upload needs (asbl/ci/release-state.sh, release-publish.sh,
 # jenkins/release-orchestrator.sh). Step 1 is the full e2e on this host only: this release's full set (web or
-# docker-server, release-state.sh full-lane) and the sign-in file on docker-server; no light set, nothing on the VM.
+# docker-server, release-state.sh full-lane), the sign-in file on docker-server, and since the release after 16.8.0 the SQL on
+# nine databases (what a version asks for: test-full-lane-version.sh); no light set, nothing on the VM.
 # Each later step is one channel: step 2 the Docker files (its Linux proof, its Windows Docker proof on the VM), step 3 the
 # Windows zips (the pack, the server light set on the pack's datapallas-server.zip, the Electron light set, Robot).
 # The cases:
 #   1. the step 1 check (release-state.sh step1-guard, and `require step1`, which every upload makes): green with only
-#      the full lane and the auth lane PASS; refused when either is missing or red; no Windows lane asked for;
-#   2. release-publish.sh upload-kept (DRY_RUN=yes) refuses each channel without those two lanes, and passes that check
-#      with both;
-#   3. an orchestrator dry run (RELEASE_STEPS=in-order): step 1 is lanes 1 and 2 on this host, and no VM part in step 1;
+#      the lanes it asks for PASS; refused when one is missing or red; no Windows lane asked for;
+#   2. release-publish.sh upload-kept (DRY_RUN=yes) refuses each channel without those lanes, and passes that check
+#      with all;
+#   3. an orchestrator dry run (RELEASE_STEPS=in-order): step 1 is lanes 1, 2 and 3 on this host, and no VM part in step 1;
 #   4. each step one channel: a rehearsal is PASS only with each of its parts PASS (release-state.sh record refuses any
 #      other PASS, and require counts one recorded otherwise red); upload-kept refuses Windows without both light sets
 #      green and Docker without its Windows Docker proof; the orchestrator's VM track runs step 3's parts in their order,
@@ -104,7 +105,10 @@ STATE="bash $REPO_ROOT/asbl/ci/release-state.sh"
 fresh_record() {
   export RELEASE_STATE_DIR="$SCRATCH/state-$1"
   mkdir -p "$RELEASE_STATE_DIR"
-  FULL=$(RELEASE_COMMIT="$C" $STATE full-lane --choose 2>&1 | sed -n 's/^FULL_LANE=\([a-z-]*\) .*/\1/p' | head -1)
+  local said; said=$(RELEASE_COMMIT="$C" $STATE full-lane --choose 2>&1)
+  FULL=$(sed -n 's/^FULL_LANE=\([a-z-]*\) .*/\1/p' <<< "$said" | head -1)
+  # lane 3, the nine databases: asked for when this commit's version is later than 16.8.0. SQL: its name then, else empty
+  SQL=$(grep '^step 1 of .* needs: ' <<< "$said" | grep -o 'sql-databases-full')
 }
 lane_passes() { RELEASE_COMMIT="$C" $STATE record "step1.$1" PASS >/dev/null; }  # lane_passes <lane>
 lane_fails()  { RELEASE_COMMIT="$C" $STATE record "step1.$1" FAIL >/dev/null; }
@@ -116,28 +120,28 @@ fresh_record none
 check "a full lane is chosen for this release (web or docker-server)" has "$FULL" "web docker-server"
 out=$(guard); rc=$?
 check "no lane recorded: refused (exit 1), naming the full lane and the auth lane missing" \
-  bash -c '[ "$0" = 1 ] && [[ "$1" == *"REFUSED: step 1 is not green"*"$2-full missing, docker-server-auth missing. "* ]]' "$rc" "$out" "$FULL"
+  bash -c '[ "$0" = 1 ] && [[ "$1" == *"REFUSED: step 1 is not green"*"$2-full missing, docker-server-auth missing$3. "* ]]' "$rc" "$out" "$FULL" "${SQL:+, $SQL missing}"
 check "  and no Windows lane asked for" lacks "windows-vm" "$out"
-fresh_record full-only; lane_passes "$FULL-full"
+fresh_record full-only; lane_passes "$FULL-full"; lane_passes sql-databases-full
 out=$(guard); rc=$?
 check "the full lane only: refused, the auth lane missing" bash -c '[ "$0" = 1 ] && [[ "$1" == *"not green on ${2:0:8}: docker-server-auth missing. "* ]]' "$rc" "$out" "$C"
-fresh_record auth-only; lane_passes docker-server-auth
+fresh_record auth-only; lane_passes docker-server-auth; lane_passes sql-databases-full
 out=$(guard); rc=$?
 check "the auth lane only: refused, the full lane missing" bash -c '[ "$0" = 1 ] && [[ "$1" == *"not green on ${2:0:8}: $3-full missing. "* ]]' "$rc" "$out" "$C" "$FULL"
-fresh_record full-red; lane_fails "$FULL-full"; lane_passes docker-server-auth
+fresh_record full-red; lane_fails "$FULL-full"; lane_passes docker-server-auth; lane_passes sql-databases-full
 out=$(guard); rc=$?
 check "the full lane red: refused, saying red" bash -c '[ "$0" = 1 ] && [[ "$1" == *"$2-full red"* ]]' "$rc" "$out" "$FULL"
-fresh_record both; lane_passes "$FULL-full"; lane_passes docker-server-auth
+fresh_record all; lane_passes "$FULL-full"; lane_passes docker-server-auth; lane_passes sql-databases-full
 out=$(guard); rc=$?
-check "both lanes PASS, nothing else: green (exit 0), naming those two" \
-  bash -c '[ "$0" = 0 ] && [[ "$1" == *"ok: step 1 is green on ${2:0:8} ($3-full docker-server-auth)"* ]]' "$rc" "$out" "$C" "$FULL"
+check "every lane PASS, nothing else: green (exit 0), naming those it asks for" \
+  bash -c '[ "$0" = 0 ] && [[ "$1" == *"ok: step 1 is green on ${2:0:8} ($3-full docker-server-auth$4)"* ]]' "$rc" "$out" "$C" "$FULL" "${SQL:+ $SQL}"
 out=$(require); rc=$?
 check "  require step1, every upload's check: green too" bash -c '[ "$0" = 0 ]' "$rc"
 check "  no Windows lane asked for by either" lacks "windows-vm" "$(guard; require)"
 out=$(STEP1_PROVEN_LATER=anything guard); rc=$?
 check "STEP1_PROVEN_LATER is read no more" bash -c '[ "$0" = 0 ] && [[ "$1" != *"proven later"* ]]' "$rc" "$out"
 
-echo "---- 2. upload-kept refuses each channel without those two lanes ----"
+echo "---- 2. upload-kept refuses each channel without those lanes ----"
 # the sandbox: this commit's asbl/ci and version files, origin a local bare repository on the same commit
 SANDBOX="$SCRATCH/sandbox"
 git init -q --bare "$SCRATCH/origin.git"
@@ -189,22 +193,22 @@ for ch in docker windows; do
   check "no step 1 lane: upload-kept $ch refused at the step 1 check (every check before it passed)" \
     bash -c "$(declare -f refused_at_step1); C=$C; refused_at_step1 \"\$0\" && [[ \"\$0\" == *\"ok: the kept $ch files are the ones rehearsal.$ch proved\"* ]]" "$out"
 done
-rehearsed full-only; sandbox_lane_passes "$FULL-full"
+rehearsed full-only; sandbox_lane_passes "$FULL-full"; sandbox_lane_passes sql-databases-full
 for ch in docker windows; do
   out=$(upload_kept "$ch")
   check "the full lane only: upload-kept $ch refused, the auth lane missing" \
     bash -c "$(declare -f refused_at_step1); C=$C; refused_at_step1 \"\$0\" && [[ \"\$0\" == *\"step1.docker-server-auth\"* ]]" "$out"
 done
-rehearsed auth-only; sandbox_lane_passes docker-server-auth
+rehearsed auth-only; sandbox_lane_passes docker-server-auth; sandbox_lane_passes sql-databases-full
 for ch in docker windows; do
   out=$(upload_kept "$ch")
   check "the auth lane only: upload-kept $ch refused, the full lane missing" \
     bash -c "$(declare -f refused_at_step1); C=$C; refused_at_step1 \"\$0\" && [[ \"\$0\" == *\"step1.$FULL-full\"* ]]" "$out"
 done
-rehearsed both; sandbox_lane_passes "$FULL-full"; sandbox_lane_passes docker-server-auth
+rehearsed all; sandbox_lane_passes "$FULL-full"; sandbox_lane_passes docker-server-auth; sandbox_lane_passes sql-databases-full
 for ch in docker windows; do
   out=$(upload_kept "$ch")
-  check "both lanes: upload-kept $ch passes the step 1 check" \
+  check "every lane: upload-kept $ch passes the step 1 check" \
     bash -c "$(declare -f refused_at_step1); C=$C; ! refused_at_step1 \"\$0\" && [[ \"\$0\" == *\"RELEASE_STATE require OK\"* ]]" "$out"
 done
 check "upload-kept: nothing pushed, uploaded or loaded" lacks "docker push" "$(cat "$STUB_CALLS")"
@@ -218,14 +222,14 @@ env LOG_DIR="$D/logs" RUN_RECORD_DIR="$D/runs" RELEASE_STATE_DIR="$D/state" RELE
 RUN=$(ls -1d "$D"/runs/*release-orchestrator*/ 2>/dev/null | tail -1)
 console=$(cat "$D/console.log")
 FULL=$(awk -F'\t' '$1 == "part" && $2 ~ /^lane1-/ { print substr($2, 7) }' "$RUN/result.txt")
-check "step 1 runs lanes 2 and 1, in that order, on this host" \
-  has "ORDER   step 1     host: step1-build (when a lane takes the build), lane2-docker-server-auth, lane1-$FULL, done" "$console"
+check "step 1 runs lanes 2, 1 and 3, in that order, on this host" \
+  has "ORDER   step 1     host: step1-build (when a lane takes the build), lane2-docker-server-auth, lane1-$FULL, lane3-sql-databases-full, done" "$console"
 check "  and nothing on the VM" has "VM: nothing (step 1 runs on this host only)" "$console"
-check "  step 1's parts in result.txt: the build and lanes 2 and 1, each on the host" \
-  bash -c '[ "$(awk -F"\t" "\$1 == \"part\" && \$2 ~ /^(step1-build|lane)/ { printf \"%s%s:%s\", s, \$2, \$3; s=\" \" }" "$0/result.txt")" = "step1-build:host lane2-docker-server-auth:host lane1-$1:host" ]' "$RUN" "$FULL"
+check "  step 1's parts in result.txt: the build and lanes 2, 1 and 3, each on the host" \
+  bash -c '[ "$(awk -F"\t" "\$1 == \"part\" && \$2 ~ /^(step1-build|lane)/ { printf \"%s%s:%s\", s, \$2, \$3; s=\" \" }" "$0/result.txt")" = "step1-build:host lane2-docker-server-auth:host lane1-$1:host lane3-sql-databases-full:host" ]' "$RUN" "$FULL"
 check "  no step 1 part starts anything on the VM (started.txt)" \
   bash -c '! awk -F"\t" "\$2 ~ /^(step1-build|lane)/" "$0/started.txt" | grep -qE "windows|vm"' "$RUN"
-check "  the step 1 guard green once both lanes pass (a dry run)" has "dry run: step 1 green on" "$console"
+check "  the step 1 guard green once every lane passes (a dry run)" has "dry run: step 1 green on" "$console"
 
 echo "---- 4. each step one channel: what each rehearsal and each upload waits for ----"
 WINDOWS_PARTS="pack server_light electron_light robot"
@@ -256,9 +260,9 @@ check "the two light sets keep a step 3 record each, which show lists" \
   bash -c '[[ "$0" == *"step3.windows-vm-electron-light"*"FAIL"* ]] && [[ "$0" == *"step3.windows-vm-server-light"*"PASS"* ]]' "$out"
 
 # a rehearsal recorded PASS without each part green (a script before 16.6.2, or an edited record): upload-kept refuses
-# it before step 1 is even asked, both step 1 lanes green
+# it before step 1 is even asked, every step 1 lane green
 edited() {  # edited <name> <channel> <sed program on its rehearsal record>
-  rehearsed "$1"; sandbox_lane_passes "$FULL-full"; sandbox_lane_passes docker-server-auth
+  rehearsed "$1"; sandbox_lane_passes "$FULL-full"; sandbox_lane_passes docker-server-auth; sandbox_lane_passes sql-databases-full
   sed -i "$3" "$RELEASE_STATE_DIR/$C/rehearsal.$2"
 }
 refused_at_parts() {  # refused_at_parts <output> <channel> <text naming the part>
@@ -284,7 +288,7 @@ done
 edited docker-windows-red-only windows 's/^server_light=PASS$/server_light=FAIL/'
 check "  the Docker upload does not wait for step 3's parts" has "UPLOAD_KEPT CHECKED docker" "$(upload_kept docker)"
 check "upload-kept, both channels each part green and step 1 green: every check passed" has "UPLOAD_KEPT CHECKED windows" "$(
-  rehearsed all-green; sandbox_lane_passes "$FULL-full"; sandbox_lane_passes docker-server-auth; upload_kept windows)"
+  rehearsed all-green; sandbox_lane_passes "$FULL-full"; sandbox_lane_passes docker-server-auth; sandbox_lane_passes sql-databases-full; upload_kept windows)"
 
 # the orchestrator's dry run of section 3: the VM track, step 3's parts in their order
 check "the VM track's order: pack, the Windows Docker proof, then server-light on the pack's kept zip, electron-light, robot" \
