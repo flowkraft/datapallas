@@ -35,9 +35,12 @@ export function WidgetBody({ widgetId, answer, ready, problem, children }: Widge
   const loading = answer.loading || Boolean(trial?.isRunning);
   const widget = useCanvasStore((s) => s.widgets.find((w) => w.id === widgetId));
   const facts = useMemo(() => (widget ? factsOf(widget, result) : null), [widget, result]);
-  const isSlow = useLasting(loading && !result, SLOW);
+  const why = result?.data.length ? (widget && problemOf(widget.type, widget.displayConfig, facts)) ?? (problem ? { says: problem } : null) : null;
+  // The rows may still be those of the question before: what this one lacks is known when it is answered.
+  const isWaiting = loading && (!result || (why !== null && !why.asks));
+  const isSlow = useLasting(isWaiting, SLOW);
   if (error && widget) return <Failed widget={widget} error={error} />;
-  if (loading && !result) {
+  if (isWaiting) {
     return (
       <Waiting id={`widgetLoading-${widgetId}`}>
         {isSlow && <p id={`widgetSlow-${widgetId}`}>Still waiting for the database. The rest of the canvas works meanwhile.</p>}
@@ -46,7 +49,6 @@ export function WidgetBody({ widgetId, answer, ready, problem, children }: Widge
   }
   if (!result) return <Note id={`widgetAsksNothing-${widgetId}`}>{widget ? askFor(widget, openSide, Boolean(trial?.error)) : ""}</Note>;
   if (result.data.length === 0) return <NoRows widgetId={widgetId} widget={widget} />;
-  const why = (widget && problemOf(widget.type, widget.displayConfig, facts)) ?? (problem ? { says: problem } : null);
   if (widget && facts && why?.asks) return <FirstQuestion widget={widget} facts={facts} />;
   if (widget && why) return <Needs widget={widget} why={why} />;
   if (!ready) return <Waiting />;
