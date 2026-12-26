@@ -430,10 +430,12 @@ export function slicerNarrowingLines(
  * `all` is the field's value in each row of the list fetched with nothing picked elsewhere,
  * `stillAnswering` the same from the list narrowed by the other slicers' picks
  * (`slicerNarrowingLines`). A row with no value is not a value of the list, so it greys nothing.
+ * `isOpen`: the narrowed list was cut by its numbers of rows, so what is not in it may still have some.
  */
 export function slicerGreys(
   all: readonly unknown[],
   stillAnswering: readonly unknown[],
+  isOpen = false,
 ): { associated: string[]; excluded: string[] } {
   const valuesOf = (list: readonly unknown[]) =>
     [...new Set(list.filter((value) => value !== null && value !== undefined).map(String))];
@@ -441,7 +443,7 @@ export function slicerGreys(
   const values = valuesOf(all);
   return {
     associated: values.filter((value) => answering.has(value)),
-    excluded: values.filter((value) => !answering.has(value)),
+    excluded: isOpen ? [] : values.filter((value) => !answering.has(value)),
   };
 }
 

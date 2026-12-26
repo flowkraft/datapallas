@@ -46,6 +46,7 @@ export function SlicerWidget({ widgetId }: { widgetId: string }) {
   const field = widget ? slicerFieldOf(widget) : "";
   const rows = answer.result?.data ?? NO_ROWS;
   const maxValues = map.maxValues ?? SLICER_MAX_VALUES;
+  const isByCount = map.sort === "count_desc";
   const query = widget?.dataSource?.mode === "visual" ? widget.dataSource.visualQuery : undefined;
 
   const pickField = async () => {
@@ -93,10 +94,10 @@ export function SlicerWidget({ widgetId }: { widgetId: string }) {
     if (!connectionId || !field || !narrowedSql || !isPickedElsewhere) return;
     let isAsked = true;
     executeQuery(connectionId, narrowedSql, { ...useCanvasStore.getState().filterValues, ...JSON.parse(picks) })
-      .then((res) => { if (isAsked) setGreysRead({ picks, greys: slicerGreys(rows.map((r) => r[field]), res.data.map((r) => r[field])) }); })
+      .then((res) => { if (isAsked) setGreysRead({ picks, greys: slicerGreys(rows.map((r) => r[field]), res.data.map((r) => r[field]), isByCount && res.data.length >= maxValues) }); })
       .catch((err) => console.warn("The slicer's narrowed values failed:", err));
     return () => { isAsked = false; };
-  }, [connectionId, field, narrowedSql, isPickedElsewhere, picks, rows]);
+  }, [connectionId, field, narrowedSql, isPickedElsewhere, picks, rows, isByCount, maxValues]);
 
   useEffect(() => {
     if (!slicerEl || !field) return;

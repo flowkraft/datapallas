@@ -501,6 +501,13 @@ describe("VENDOR LAYER — the row cap", () => {
     expect(buildDistinctValuesSql("crm_deals", "stage", 1000, "sqlite")).toContain("LIMIT 1000");
   });
 
+  it("cuts a slicer's list in the slicer's own order: the biggest values stay where most rows stand first", () => {
+    const by = (sort?: string) => buildDistinctValuesSql("t", "a", 3, "duckdb", [], sort).split("\n").slice(-2);
+    expect(by("count_desc")).toEqual(['ORDER BY COUNT(*) DESC, "a"', "LIMIT 3"]);
+    expect(by("desc")).toEqual(['ORDER BY "a" DESC', "LIMIT 3"]);
+    for (const sort of [undefined, "asc", "none"]) expect(by(sort)).withContext(sort ?? "no order").toEqual(['ORDER BY "a"', "LIMIT 3"]);
+  });
+
   it("leaves a query with no cap alone", () => {
     for (const vendor of EVERY_VENDOR) {
       expect(limitClause('SELECT "a" FROM "t"', 0, vendor)).withContext(vendor).toBe('SELECT "a" FROM "t"');

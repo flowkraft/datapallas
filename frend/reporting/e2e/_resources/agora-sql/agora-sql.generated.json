@@ -120,6 +120,17 @@
     "oracle": "SELECT \"stage\", COUNT(*) AS \"slicer_count\" FROM \"cube_demo\".\"crm_deals\"\nWHERE \"stage\" IS NOT NULL\nGROUP BY \"stage\"\nORDER BY \"stage\"\nFETCH FIRST 2 ROWS ONLY",
     "db2": "SELECT \"stage\", COUNT(*) AS \"slicer_count\" FROM \"cube_demo\".\"crm_deals\"\nWHERE \"stage\" IS NOT NULL\nGROUP BY \"stage\"\nORDER BY \"stage\"\nFETCH FIRST 2 ROWS ONLY"
   },
+  "a8b-slicer-most-rows": {
+    "sqlite": "SELECT \"stage\", COUNT(*) AS \"slicer_count\" FROM \"cube_demo\".\"crm_deals\"\nWHERE \"stage\" IS NOT NULL\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC, \"stage\"\nLIMIT 3",
+    "duckdb": "SELECT \"stage\", COUNT(*) AS \"slicer_count\" FROM \"cube_demo\".\"crm_deals\"\nWHERE \"stage\" IS NOT NULL\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC, \"stage\"\nLIMIT 3",
+    "postgres": "SELECT \"stage\", COUNT(*) AS \"slicer_count\" FROM \"cube_demo\".\"crm_deals\"\nWHERE \"stage\" IS NOT NULL\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC, \"stage\"\nFETCH FIRST 3 ROWS ONLY",
+    "mysql": "SELECT `stage`, COUNT(*) AS `slicer_count` FROM `cube_demo`.`crm_deals`\nWHERE `stage` IS NOT NULL\nGROUP BY `stage`\nORDER BY COUNT(*) DESC, `stage`\nLIMIT 3",
+    "mariadb": "SELECT `stage`, COUNT(*) AS `slicer_count` FROM `cube_demo`.`crm_deals`\nWHERE `stage` IS NOT NULL\nGROUP BY `stage`\nORDER BY COUNT(*) DESC, `stage`\nLIMIT 3",
+    "clickhouse": "SELECT \"stage\", COUNT(*) AS \"slicer_count\" FROM \"cube_demo\".\"crm_deals\"\nWHERE \"stage\" IS NOT NULL\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC, \"stage\"\nLIMIT 3",
+    "sqlserver": "SELECT TOP 3 [stage], COUNT(*) AS [slicer_count] FROM [cube_demo].[crm_deals]\nWHERE [stage] IS NOT NULL\nGROUP BY [stage]\nORDER BY COUNT(*) DESC, [stage]",
+    "oracle": "SELECT \"stage\", COUNT(*) AS \"slicer_count\" FROM \"cube_demo\".\"crm_deals\"\nWHERE \"stage\" IS NOT NULL\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC, \"stage\"\nFETCH FIRST 3 ROWS ONLY",
+    "db2": "SELECT \"stage\", COUNT(*) AS \"slicer_count\" FROM \"cube_demo\".\"crm_deals\"\nWHERE \"stage\" IS NOT NULL\nGROUP BY \"stage\"\nORDER BY COUNT(*) DESC, \"stage\"\nFETCH FIRST 3 ROWS ONLY"
+  },
   "a9-tickets-sla-breached": {
     "sqlite": "SELECT COUNT(*) AS \"count\"\nFROM \"cube_demo\".\"support_tickets\"\nWHERE \"sla_breached\" = 1",
     "duckdb": "SELECT COUNT(*) AS \"count\"\nFROM \"cube_demo\".\"support_tickets\"\nWHERE \"sla_breached\" = 1",

@@ -83,8 +83,8 @@ function listSqlOf(canvas: Canvas, widget: Widget, field: string, others: readon
   const query = widget.dataSource?.visualQuery;
   if (!query?.table || !field) return null;
   const dialect = dialectFor(getConnectionType(canvas.connectionId));
-  const { maxValues } = (widget.displayConfig.dslConfig ?? {}) as SlicerDslOptions;
-  return buildDistinctValuesSql(refForQuery(query), field, maxValues ?? SLICER_MAX_VALUES, dialect, slicerNarrowingLines(others, dialect));
+  const { maxValues, sort } = (widget.displayConfig.dslConfig ?? {}) as SlicerDslOptions;
+  return buildDistinctValuesSql(refForQuery(query), field, maxValues ?? SLICER_MAX_VALUES, dialect, slicerNarrowingLines(others, dialect), sort);
 }
 
 /** The column a slicer by clicks would list with these very words; null for any other SQL. */

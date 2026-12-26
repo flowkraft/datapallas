@@ -215,6 +215,14 @@
       "rows": [["Closed Lost", 244], ["Closed Won", 402]]
     },
     {
+      "id": "a8b-slicer-most-rows",
+      "group": "A",
+      "proves": "a slicer with most rows first, capped at three: the biggest three of a3's six stages stay, not the first three of the alphabet",
+      "slicer": { "table": { "schema": "cube_demo", "name": "crm_deals" }, "field": "stage", "rowLimit": 3, "sort": "count_desc" },
+      "ordered": true,
+      "rows": [["Closed Won", 402], ["Closed Lost", 244], ["Negotiation", 189]]
+    },
+    {
       "id": "a9-tickets-sla-breached",
       "group": "A",
       "proves": "a filter on the flag column every vendor stores as an INTEGER: the literal is the 1 its catalog type asks for, on all nine",

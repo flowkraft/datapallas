@@ -9,7 +9,7 @@ import { problemOf } from "@/lib/explore-data/widget-settings";
 import { firstQuestion } from "@/lib/explore-data/smart-defaults";
 import { answers, factsOf, questionOf } from "@/lib/explore-data/widget-data";
 import { asPublished, columnListedBy, howToRead, requestOf, withWritten } from "@/lib/explore-data/widget-request";
-import { startPicksOf, startValuesOf } from "@/lib/explore-data/slicer-filters";
+import { slicerGreys, startPicksOf, startValuesOf } from "@/lib/explore-data/slicer-filters";
 import type { ColumnSchema, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
 
 const column = (columnName: string, typeName: string): ColumnSchema => ({ columnName, typeName, isNullable: true });
@@ -321,6 +321,13 @@ describe("REQUEST — slicers", () => {
     expect(columnListedBy(all, one, exec.sql!)).withContext("its own words are read back").toBe("channel");
     expect(columnListedBy(all, one, "SELECT DISTINCT channel FROM orders")).toBeNull();
     expect(howToRead(all, one).listsValues).toBeTrue();
+    const biggest = slicer("channel", { sort: "count_desc", maxValues: 3 }), asked = requestOf(canvas([biggest, two]), biggest)!;
+    for (const sql of [asked.exec.sql, asked.written.slicerValuesSql]) expect(flat(sql)).withContext("the biggest three, here and published").toMatch(/ORDER BY COUNT\(\*\) DESC, .*channel.* LIMIT 3$/);
+    expect(columnListedBy(canvas([biggest]), biggest, asked.exec.sql!)).toBe("channel");
+  });
+  it("a value with no rows left is grey; of a list cut by its numbers of rows nobody knows that", () => {
+    expect(slicerGreys(["web", "app", null], ["web"])).toEqual({ associated: ["web"], excluded: ["app"] });
+    expect(slicerGreys(["web", "app"], ["web", "shop"], true).excluded).toEqual([]);
   });
   it("one that starts with a value opens with it picked; where one value at a time is allowed, with one", () => {
     const start = slicer("channel", { defaultValue: ["web"] });

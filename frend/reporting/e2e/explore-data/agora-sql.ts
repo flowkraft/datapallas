@@ -44,6 +44,7 @@ export interface AgoraSlicer {
   table: TableRef | string;
   field: string;
   rowLimit: number;
+  sort?: string;
 }
 
 export interface AgoraCase {
@@ -131,7 +132,7 @@ export function buildAgoraCaseSql(one: AgoraCase, vendor: SqlDialect): string {
   }
   if (one.slicer) {
     const slicer = one.slicer;
-    return buildDistinctValuesSql(slicer.table, slicer.field, slicer.rowLimit, vendor);
+    return buildDistinctValuesSql(slicer.table, slicer.field, slicer.rowLimit, vendor, [], slicer.sort);
   }
   if (one.probe) {
     const probe = one.probe;

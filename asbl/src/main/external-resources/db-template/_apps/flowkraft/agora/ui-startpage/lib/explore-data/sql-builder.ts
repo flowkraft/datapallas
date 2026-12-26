@@ -1394,6 +1394,8 @@ export const SLICER_COUNT_COLUMN = "slicer_count";
  * `narrowingLines` are whole condition lines the caller wrote (`AND "x" IN (${p})`),
  * which go in beside the IS NOT NULL: the other slicers' lines (`slicerNarrowingLines`), so the list
  * holds the values that still answer rows. The slicer's whole list passes none.
+ *
+ * `sort` is the slicer's own order: the row cap keeps the first values of it, the biggest ones of "Most rows first".
  */
 export function buildDistinctValuesSql(
   table: TableRef | string,
@@ -1401,13 +1403,14 @@ export function buildDistinctValuesSql(
   rowLimit: number,
   dialect: SqlDialect,
   narrowingLines: readonly string[] = [],
+  sort?: string,
 ): string {
   const col = quoteIdent(field, dialect);
   const where = [`WHERE ${col} IS NOT NULL`, ...narrowingLines].join("\n");
   const count = quoteIdent(SLICER_COUNT_COLUMN, dialect);
   const { head, from } = rowsFrom(table, dialect);
   const sql = `SELECT ${col}, COUNT(*) AS ${count} FROM ${from}`
-    + `\n${where}\nGROUP BY ${col}\nORDER BY ${col}`;
+    + `\n${where}\nGROUP BY ${col}\nORDER BY ${sort === "count_desc" ? `COUNT(*) DESC, ${col}` : sort === "desc" ? `${col} DESC` : col}`;
   return head + limitClause(sql, rowLimit, dialect);
 }
 

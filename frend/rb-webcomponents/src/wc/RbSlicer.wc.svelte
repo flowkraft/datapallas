@@ -317,9 +317,11 @@
     }
     if (!baselineValues) { excludedValues = null; return; }
 
+    // Cut by its numbers of rows, the shorter list does not say of the others that they have none.
+    const isOpen = sort === 'count_desc' && allValues.length >= maxValues;
     const stillAnswering = new Map(allValues.map(v => [v.value, v.count]));
-    allValues = baselineValues.map(v => ({ value: v.value, count: stillAnswering.get(v.value) ?? 0 }));
-    excludedValues = baselineValues.filter(v => !stillAnswering.has(v.value)).map(v => v.value);
+    allValues = baselineValues.map(v => ({ value: v.value, count: stillAnswering.get(v.value) ?? (isOpen ? undefined : 0) }));
+    excludedValues = isOpen ? null : baselineValues.filter(v => !stillAnswering.has(v.value)).map(v => v.value);
   }
 
   function getState(value: string, selected: string[], excluded: string[] | null): 'selected' | 'associated' | 'excluded' {
