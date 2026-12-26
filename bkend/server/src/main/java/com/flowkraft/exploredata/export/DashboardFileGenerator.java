@@ -422,11 +422,12 @@ public class DashboardFileGenerator {
         return withNoDataMessage(w, withHeading(w, componentId(w), tileHtml(w, reportId, apiBaseUrl)));
     }
 
-    /** What a page inside the dashboard is called for who does not see it: the site it is on, when it has no title. */
+    /** What a page inside the dashboard is called for who does not see it: the site it is on, when it has no title. As the Canvas calls it. */
     private static String siteOf(String url) {
         try {
-            String host = java.net.URI.create(url).getHost();
-            return host == null ? url : host;
+            java.net.URI at = java.net.URI.create(url);
+            if (at.getHost() == null) return url;
+            return at.getPort() < 0 ? at.getHost() : at.getHost() + ":" + at.getPort();
         } catch (IllegalArgumentException e) {
             return url;
         }

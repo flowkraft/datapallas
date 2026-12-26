@@ -124,6 +124,8 @@ class WidgetHeadingExportTest {
 		String untitled = templateOf(widget("iframe", Map.of("iframeUrl", url)));
 		assertTrue(untitled.contains(" title=\"example.com\" ") && untitled.contains("padding: 0;"), untitled);
 		assertFalse(untitled.contains("rb-tile-title"));
+		assertTrue(templateOf(widget("iframe", Map.of("iframeUrl", "http://reports.local:9090/?shop=1")))
+				.contains("title=\"reports.local:9090\""), "a site on a port of its own is called by both");
 		assertFalse(templateOf(widget("iframe", Map.of("iframeUrl", " "))).contains("<iframe"), "no address, no tile");
 	}
 
