@@ -5,7 +5,7 @@ import { nameOfLink } from "@/lib/explore-data/link-names";
 import { isProven, whyNot } from "@/lib/explore-data/link-proof";
 import { linkedColumn, withLinkedColumns, type Link, type LinkedColumn } from "@/lib/explore-data/linked-columns";
 import { isOwnKeyOf, linksOf, waysFrom, type LinkRules, type ToldLink } from "@/lib/explore-data/linked-tables";
-import { nameInstead } from "@/lib/explore-data/name-instead";
+import { idBehind, isIdOfName, nameInstead } from "@/lib/explore-data/name-instead";
 import { suggestedLayout } from "@/lib/explore-data/pivot-layout";
 import { whatKeepsFromPublishing } from "@/lib/explore-data/publish-check";
 import { ask, goneOf, takeOut } from "@/lib/explore-data/question-clicks";
@@ -621,6 +621,26 @@ describe("LINKED TABLES — the name instead of an id", () => {
     expect(instead(DASH_DEMO, "order_lines", depot.name, { linked: [depot] })).withContext("not the city of the customer").toBe("Order › Warehouse › City: city");
     const segment = lent(DASH_DEMO, "orders", "Customer", "segment");
     expect(instead(DASH_DEMO, "orders", segment.name, { linked: [segment] })).toBeUndefined();
+  });
+  it("the way back, because two customers can have one name: the id behind it", () => {
+    const behind = (table: string, title: string, column: string) => {
+      const id = idBehind(lent(DASH_DEMO, table, title, column), waysFrom(tableNamed(DASH_DEMO, table), DASH_DEMO, KEYS));
+      return id && `${id.way ? `${id.way.title}: ` : ""}${id.column}`;
+    };
+    expect(behind("support_tickets", "Customer", "name")).toBe("customer_id");
+    expect(behind("order_lines", "Order › Customer", "name")).withContext("two links away it is taken from there").toBe("Order › Customer: customer_id");
+    expect(behind("support_tickets", "Customer", "segment")).withContext("many customers have one segment, and that is its use").toBeUndefined();
+  });
+  it("which group of a question only keeps those of one name apart", () => {
+    const named = (name: string, ...[table, title, column]: [string, string, string]): LinkedColumn => ({ ...lent(DASH_DEMO, table, title, column), name });
+    const lines = { table: "order_lines", linked: [named("name", "order_lines", "Order › Customer", "name"), named("id", "order_lines", "Order › Customer", "customer_id"), named("other", "order_lines", "Order", "customer_id")] };
+    expect(["id", "other", "customer_id", "gone"].map((group) => isIdOfName(lines, group, "name"))).toEqual([true, false, false, false]);
+    const tickets = { table: "support_tickets", linked: [named("name", "support_tickets", "Customer", "name"), named("segment", "support_tickets", "Customer", "segment")] };
+    expect(["customer_id", "agent_id", "segment"].map((group) => isIdOfName(tickets, group, "name"))).toEqual([true, false, false]);
+    expect(isIdOfName(tickets, "customer_id", "segment")).withContext("the segment is not what the customer is called").toBe(false);
+    // In the table of the customers itself.
+    expect([isIdOfName({ table: "customers" }, "customer_id", "name"), isIdOfName({ table: "Products" }, "ProductID", "ProductName")]).toEqual([true, true]);
+    expect([isIdOfName({ table: "customers" }, "city_id", "name"), isIdOfName({ table: "customers" }, "name", "customer_id"), isIdOfName({ table: "Orders" }, "CustomerID", "ShipCountry")]).toEqual([false, false, false]);
   });
   it("a sorting key is not the key: ClickHouse orders that are sorted by customer are no customers", () => {
     const sorted = shop("orders (region_id): order_id INTEGER, region_id INTEGER, order_name VARCHAR");

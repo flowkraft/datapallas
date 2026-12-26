@@ -9403,19 +9403,32 @@ test('(canvas mechanics) M125 A person sees the name instead of an id, and tells
   const { content: toldBefore = '' } = await (await adminFetch(kept)).json();
   try {
     await withFreshCanvas(page, 'E2E mech M125 Names and links', async (canvasId) => {
-      // + the orders per number of a customer: one click, and they are per name.
+      // + the orders per number of a customer: one click, and each customer has a name. Two of the same name stay two.
       const orders = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', '*');
       await addGroupBy(page, 'customer_id');
       await waitForAnswer(page);
       await page.locator('#btnShowName-customer_id').click();
-      await waitForAnswer(page);
       await expect(page.locator('#btnRemoveGroupBy-customer_name')).toBeVisible();
-      await expect(page.locator('#btnRemoveGroupBy-customer_id')).toHaveCount(0);
+      await waitForAnswer(page);
       await switchToWidget(page, 'tabulator');
-      const perName = lTally(pOrders, (o) => lCustomers.get(o.customer_id)!.name);
+      const perCustomer = lTally(pOrders, (o) => o.customer_id), perName = lTally(pOrders, (o) => lCustomers.get(o.customer_id)!.name);
+      expect(Object.keys(perCustomer).length, 'some customers of the demo have the same name').toBeGreaterThan(Object.keys(perName).length);
+      const eachHasItsName = async (table: string, where: string) => {
+        await lGroupsAre(page, table, ['customer_id', 'count'], perCustomer, `${where}, the orders per customer`);
+        for (const row of await kRows(page, table)) expect(row.customer_name, `${where}, the name of customer ${row.customer_id}`).toBe(asWritten(lCustomers.get(row.customer_id.replace(/,/g, ''))!.name));
+      };
+      await eachHasItsName(orders, 'after the click');
+      expect(await eWidgetRows(page, orders), 'nobody is missing on the pages after it').toHaveLength(Object.keys(perCustomer).length);
+
+      // − by the name alone those of one name are one: the panel says so, and one click keeps them apart again.
+      await page.locator('#btnRemoveGroupBy-customer_id').click();
       await lGroupsAre(page, orders, ['customer_name', 'count'], perName, 'the orders per name');
-      expect(await eWidgetRows(page, orders), 'nobody is missing on the pages after it').toHaveLength(Object.keys(perName).length);
+      await expect(page.locator('#sameName-customer_name')).toContainText('Several rows of customers have the same name, and are one here.');
+      await page.locator('#btnKeepApart-customer_name').click();
+      await expect(page.locator('#btnRemoveGroupBy-customer_id')).toBeVisible();
+      await expect(page.locator('#btnKeepApart-customer_name')).toHaveCount(0);
+      await eachHasItsName(orders, 'kept apart');
 
       // − that the account manager of a customer is an employee, no name says: the list has the city only.
       const customers = await eNewVisualWidget(page, 'customers');
@@ -9456,7 +9469,7 @@ test('(canvas mechanics) M125 A person sees the name instead of an id, and tells
       await lGroupsAre(page, customers, byJob, perJob, 'the same answer');
 
       await kLater(page, canvasId, async (where, names, jobs) => {
-        await lGroupsAre(page, names.id, ['customer_name', 'count'], perName, `${where}, the orders per name`);
+        await eachHasItsName(names.id, where);
         await lGroupsAre(page, jobs.id, byJob, perJob, `${where}, the customers per job`);
       });
     });

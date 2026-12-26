@@ -10,6 +10,7 @@ import { formatOfCells } from "./cell-format";
 import { isPercentOfRows } from "./aggregations";
 import { inText } from "./column-settings";
 import { nameForReader } from "./column-titles";
+import { isIdOfName } from "./name-instead";
 import { kindOfName, namesCount } from "./number-format";
 import { percentOfRowsName } from "./percent-of-rows";
 import { columnsFor } from "./question-steps";
@@ -367,6 +368,13 @@ function isCut({ type, displayConfig }: Asking, query: VisualQuery | undefined, 
   return query.limitParam !== undefined || (limit > 0 && read >= limit);
 }
 
+/** The names to draw by: without the id that only keeps two customers of one name apart. */
+function withoutIdOfName(dims: ColumnSchema[], query: VisualQuery | undefined): ColumnSchema[] {
+  const groups = query?.kind === "cube" ? [] : query?.groupBy ?? [];
+  const id = groups.length === 2 ? groups.find((group, i) => isIdOfName(query!, group, groups[1 - i])) : undefined;
+  return id === undefined ? dims : dims.filter((c) => c.columnName !== columnShownAs(query!, id));
+}
+
 export function factsOf(
   widget: Asking & Pick<Widget, "shape">,
   result: QueryResult | null,
@@ -386,7 +394,7 @@ export function factsOf(
   const counted = columns.map((c) => c.columnName).filter((n) => (isDim.has(n) || (aggregated === false && isNumber.has(n))) && (!rows || n in rows.data[0]));
   return {
     columns,
-    dims: columns.filter((c) => isDim.has(c.columnName)),
+    dims: withoutIdOfName(columns.filter((c) => isDim.has(c.columnName)), query),
     numbers: columns.filter((c) => isNumber.has(c.columnName)),
     shape,
     repeated: new Set(repeatedNumbersOf(query).map((name) => columnShownAs(query!, name)).filter((name) => isNumber.has(name))),

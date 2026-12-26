@@ -96,6 +96,26 @@ class ReportingServiceWidgetHtmlTest {
 	}
 
 	@Test
+	void aTimeIsWrittenAsInTheCanvas() throws Exception {
+		Files.writeString(settings.resolveSibling("orders-html_w1-widget.html"), "${rows[0].opened?string['d MMM yyyy, HH:mm']}");
+		ReportDataResult result = new ReportDataResult();
+		// As a report's script hands them over: java.sql.Timestamp in words, a day, and texts that only look like one.
+		Map<String, Object> row = new LinkedHashMap<>();
+		row.put("opened", "2026-09-24 00:04:57.0");
+		row.put("closed", "2026-09-27 18:40:51.123456");
+		row.put("day", "2026-09-24");
+		row.put("note", "2026-09-24 00:04:57.0 or later");
+		row.put("total", 7);
+		row.put("nobody", null);
+		result.data = new ArrayList<>(List.of(new LinkedHashMap<>(row)));
+		result.reportColumnNames = new ArrayList<>(row.keySet());
+		service.fillHtml(settings, "html_w1", Map.of(), result);
+		assertEquals("24 Sep 2026, 00:04", result.renderedHtml);
+		assertEquals("[{opened=2026-09-24T00:04:57.000+00:00, closed=2026-09-27T18:40:51.123+00:00, day=2026-09-24, note=2026-09-24 00:04:57.0 or later, total=7, nobody=null}]",
+				result.data.toString());
+	}
+
+	@Test
 	void aMistakeInItIsSaidInPlaceOfTheRows() throws Exception {
 		ReportDataResult wrong = answer("<p>\n${params.fron}", "html_w1", Map.of("from", "2025-02-03"));
 		assertEquals("[{ERROR_MESSAGE=The HTML of this widget does not work. Line 2: The dashboard has no filter \"fron\". It has: from, least, status.}]",

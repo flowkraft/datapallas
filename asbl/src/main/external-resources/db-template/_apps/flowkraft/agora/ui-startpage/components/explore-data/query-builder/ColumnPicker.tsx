@@ -129,7 +129,8 @@ export function ColumnPicker({ ask, own, others, beside, linked = EVERY, before 
       </CommandItem>
     );
   };
-  const hasHeadings = groups.length > 1;
+  // The columns of the table itself, alone, need no word about where they are from.
+  const hasHeadings = groups.length > 1 || groups.some((group) => group.way);
   const drawn = (group: ColumnGroup) => {
     const { way } = group, isNear = way?.links.length === 1, known = way ? isProven(connectionId, way) : true;
     if (isNear && known === null && !isAsked) return <CommandGroup key={group.id} heading={group.title}><p role="status" className="px-2 py-1.5 text-xs text-base-content/50">Looking…</p></CommandGroup>;

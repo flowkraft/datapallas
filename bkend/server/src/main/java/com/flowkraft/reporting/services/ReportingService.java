@@ -13,6 +13,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -754,6 +756,9 @@ public class ReportingService {
 		if (!Files.isRegularFile(html))
 			return;
 
+		for (Map<String, Object> row : result.data)
+			row.replaceAll((name, value) -> value instanceof String text ? timeAsInTheCanvas(text) : value);
+
 		Path spec = specBeside(settings.toString());
 		Map<String, String> sent = withRequiredValues(parameters, spec);
 		if (sent != null && sent.values().stream().anyMatch(CubeDates::mentions))
@@ -771,6 +776,17 @@ public class ReportingService {
 			result.reportColumnNames = new ArrayList<>(ERROR);
 			result.totalRows = 0;
 		}
+	}
+
+	private static final Pattern TIME = Pattern.compile("(\\d{4}-\\d\\d-\\d\\d) (\\d\\d:\\d\\d:\\d\\d)\\.(\\d{1,9})");
+
+	/**
+	 * A time comes out of a report's script as {@code 2026-09-24 00:04:57.0}, and in the Canvas as {@code 2026-09-24T00:04:57.000+00:00}. A
+	 * person's own HTML was made with the second, and a script in it reads the text.
+	 */
+	private static String timeAsInTheCanvas(String text) {
+		Matcher time = TIME.matcher(text);
+		return time.matches() ? time.group(1) + "T" + time.group(2) + "." + (time.group(3) + "00").substring(0, 3) + "+00:00" : text;
 	}
 
 	/** The one column of an answer that says what went wrong instead of its rows. */

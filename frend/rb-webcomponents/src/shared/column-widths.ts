@@ -106,7 +106,8 @@ export function writeFittedWidth(definition: Record<string, unknown>, width: num
   fitted.set(definition, width);
 }
 
-/** The width an element would take with nothing holding it in: its content's, padding included. */
+/** The width an element would take with nothing holding it in: its content's, padding included. All of them at once: the browser lays the whole
+ *  table out anew for each time it is asked, and a table can have 80 columns. */
 function naturalWidths(elements: HTMLElement[]): number[] {
   const before = elements.map((el) => el.style.width);
   elements.forEach((el) => { el.style.width = 'max-content'; });
@@ -142,20 +143,16 @@ export function fitColumnsToContent(table: any, root: HTMLElement): boolean {
   const titles = columns.map((c) => (c.getElement() as HTMLElement).querySelector('.tabulator-col-title') as HTMLElement | null);
   const around = columns.map((c, i) => (titles[i]
     ? (c.getElement() as HTMLElement).getBoundingClientRect().width - titles[i]!.getBoundingClientRect().width : 0));
-  const headerWidths = naturalWidths(titles.filter((t): t is HTMLElement => !!t));
-  let t = 0;
-  const natural = columns.map((_, i) => (titles[i] ? headerWidths[t++] + around[i] : 0));
   // The cells on screen, and the totals row's.
-  columns.forEach((c, i) => {
-    const cells: HTMLElement[] = c.getCells().map((cell: any) => cell.getElement() as HTMLElement);
+  const totals = Array.from(root.querySelectorAll<HTMLElement>('.tabulator-calcs .tabulator-cell'));
+  const parts = columns.map((c, i): HTMLElement[] => {
     const name = field(c);
-    if (name) {
-      root.querySelectorAll('.tabulator-calcs .tabulator-cell').forEach((el) => {
-        if (el.getAttribute('tabulator-field') === name) cells.push(el as HTMLElement);
-      });
-    }
-    for (const w of naturalWidths(cells)) natural[i] = Math.max(natural[i], w);
+    return [...(titles[i] ? [titles[i]!] : []), ...c.getCells().map((cell: any) => cell.getElement() as HTMLElement),
+      ...(name ? totals.filter((el) => el.getAttribute('tabulator-field') === name) : [])];
   });
+  const widths = naturalWidths(parts.flat());
+  let at = 0;
+  const natural = parts.map((own, i) => own.reduce((most, el) => Math.max(most, widths[at++] + (el === titles[i] ? around[i] : 0)), 0));
 
   const scrollbar = holder.offsetWidth - holder.clientWidth;
   const available = Math.floor(holder.getBoundingClientRect().width) - scrollbar;

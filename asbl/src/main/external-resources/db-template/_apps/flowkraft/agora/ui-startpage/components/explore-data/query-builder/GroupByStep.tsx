@@ -8,7 +8,7 @@ import { datesToSplit, groupColumns, hasEnoughGroups, isMeasure, partOf, without
 import { isTemporal } from "@/lib/explore-data/smart-defaults";
 import { ColumnPicker, nameOf } from "./ColumnPicker";
 import { LinkingContext, namesOfLinked } from "./linking";
-import { ShowName } from "./ShowName";
+import { KeepApart, ShowName } from "./ShowName";
 import { FIELD, LINK, List, NotDrawn, Row, Step, TypedValue, type Option } from "./step-parts";
 
 const LINE: Option[] = [
@@ -56,11 +56,12 @@ export function GroupByStep({ connectionId, type, table, columns, query, onChang
   const dateOf = (name: string) => { const one = query.computed?.find((c) => c.name === name); return one ? partOf(query, one) : null; };
   const remove = (name: string) => onChange(withoutGroup(query, name));
 
-  /** The name of what an id means, in its place; the order goes on by it. */
-  const showName = (id: string, name: string) => onChange({
-    groupBy: groupBy.map((g) => (g === id ? name : g)), sort: query.sort.map((s) => (s.column === id ? { ...s, column: name } : s)),
+  /** The name of what an id means, in its place; the order goes on by it. The id stays behind a name that several rows have: they are not one. */
+  const showName = (id: string, name: string, isShared: boolean) => onChange({
+    groupBy: groupBy.flatMap((g) => (g !== id ? [g] : isShared ? [name, id] : [name])), sort: query.sort.map((s) => (s.column === id ? { ...s, column: name } : s)),
     ...withoutParts({ groupByBuckets, groupByNumericBuckets }, id),
   });
+  const keepApart = (name: string, id: string) => onChange({ groupBy: groupBy.flatMap((g) => (g === name ? [name, id] : [g])) });
 
   return (
     <Step label="Group by">
@@ -71,7 +72,8 @@ export function GroupByStep({ connectionId, type, table, columns, query, onChang
         const isOffered = (p: Option) => (sibling === undefined || p.value !== groupByBuckets[sibling]) && !(second && p.value === "");
         return (
           <Row key={second ? `${second} again` : name} removeId={`btnRemoveGroupBy-${name}`} remove={`Do not group by ${said}`} onRemove={() => remove(name)}
-            below={column && !second && <ShowName ids={[column]} there={groupBy} onPick={showName} />}>
+            below={column && !second && (column.linked ? <><ShowName ids={[column]} there={groupBy} isGrouped onPick={showName} /><KeepApart name={column} there={groupBy} onPick={(id) => keepApart(name, id)} /></>
+              : <ShowName ids={[column]} there={groupBy} isGrouped onPick={showName} />)}>
             <span title={said} className={`${FIELD} flex-1 truncate border-transparent bg-transparent`}>{said}</span>
             {column && isTemporal(column) ? (
               <List id={`selectTimeBucket-${name}`} label="Which part of the date" isBusy={asked === name} value={groupByBuckets[name] ?? ""} options={LINE.filter(isOffered)} className="max-w-[60%]"

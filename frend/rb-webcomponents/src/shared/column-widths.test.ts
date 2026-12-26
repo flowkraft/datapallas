@@ -5,7 +5,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  areLaidOutByAuthor, COLUMN_CAP_PX, COLUMN_FLOOR_PX, CUT_FLOOR_PX, isAuthorSized, shareWidths, withColumnFloor, writeFittedWidth,
+  areLaidOutByAuthor, COLUMN_CAP_PX, COLUMN_FLOOR_PX, CUT_FLOOR_PX, fitColumnsToContent, isAuthorSized, shareWidths, withColumnFloor, writeFittedWidth,
 } from './column-widths.ts';
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -92,5 +92,28 @@ describe('table columns as wide as what they hold', () => {
     assert.deepEqual(rowHeader({ formatter: 'rownum' }), { width: 48, minWidth: 0, headerSort: false, hozAlign: 'center', formatter: 'rownum' });
     assert.equal(rowHeader({ formatter: 'rownum', width: 30 }).width, 30);
     assert.deepEqual(rowHeader({ field: 'id' }), { field: 'id' });
+  });
+
+  test('a table of 80 columns is measured in one go, not laid out again for each of them', () => {
+    let layouts = 0, isStale = true;
+    const element = (content: number, inside: Record<string, unknown> = {}): any => {
+      let width = '';
+      return {
+        style: { get width() { return width; }, set width(w: string) { width = w; isStale = true; } },
+        getBoundingClientRect: () => { if (isStale) layouts++; isStale = false; return { width: width === 'max-content' ? content : 100 }; },
+        querySelector: (s: string) => inside[s] ?? null, querySelectorAll: () => [], ...inside,
+      };
+    };
+    const widths: number[] = [];
+    const columns = Array.from({ length: 80 }, (_, n) => {
+      const definition = {}, head = element(0, { '.tabulator-col-title': element(60) }), cells = [90, 120 + n].map((w) => element(w));
+      return { isVisible: () => true, getDefinition: () => definition, getField: () => `c${n}`, getElement: () => head,
+        getCells: () => cells.map((c) => ({ getElement: () => c })), getWidth: () => 100, setWidth: (w: number) => { widths[n] = w; } };
+    });
+    const holder = element(900, { clientWidth: 900, offsetWidth: 900 });
+    assert.equal(fitColumnsToContent({ options: { layout: 'fitColumns' }, getColumnDefinitions: () => [], getColumns: () => columns },
+      element(900, { '.tabulator-tableholder': holder })), true);
+    assert.deepEqual([widths[0], widths[79]], [120, 199], 'each as wide as its widest cell');
+    assert.equal(layouts <= 3, true, `${layouts} layouts`);
   });
 });

@@ -31,6 +31,7 @@ interface WidgetBodyProps {
 export function WidgetBody({ widgetId, answer, ready, problem, children }: WidgetBodyProps) {
   const { result, error } = answer;
   const trial = useCanvasStore((s) => s.trials[widgetId]);
+  const openSide = useCanvasStore((s) => s.openSides[widgetId]);
   const loading = answer.loading || Boolean(trial?.isRunning);
   const widget = useCanvasStore((s) => s.widgets.find((w) => w.id === widgetId));
   const facts = useMemo(() => (widget ? factsOf(widget, result) : null), [widget, result]);
@@ -43,7 +44,7 @@ export function WidgetBody({ widgetId, answer, ready, problem, children }: Widge
       </Waiting>
     );
   }
-  if (!result) return <Note id={`widgetAsksNothing-${widgetId}`}>{widget ? askFor(widget, Boolean(trial?.error)) : ""}</Note>;
+  if (!result) return <Note id={`widgetAsksNothing-${widgetId}`}>{widget ? askFor(widget, openSide, Boolean(trial?.error)) : ""}</Note>;
   if (result.data.length === 0) return <NoRows widgetId={widgetId} widget={widget} />;
   const why = (widget && problemOf(widget.type, widget.displayConfig, facts)) ?? (problem ? { says: problem } : null);
   if (widget && facts && why?.asks) return <FirstQuestion widget={widget} facts={facts} />;
@@ -64,11 +65,13 @@ export function WidgetBody({ widgetId, answer, ready, problem, children }: Widge
 /** Most answers are there long before. */
 const SLOW = 5000;
 
-/** What a widget without a question waits for. `hasFailed`: the last try at what is typed. */
-const askFor = ({ dataSource, type }: Widget, hasFailed: boolean): string => {
+/** What a widget without a question waits for, on the side of it that is open. `hasFailed`: the last try at what is typed. */
+const askFor = ({ dataSource, type }: Widget, openSide: Side | undefined, hasFailed: boolean): string => {
   if (!dataSource || dataSource.mode === "visual") return type === "slicer" ? "Pick a table and a column in the panel on the right." : "Pick what to show in the panel on the right.";
-  const what = dataSource.mode === "sql" ? "SQL" : "script";
-  if (!dataSource.draft?.text.trim()) return `Write your ${what} in the panel on the right. The result is shown here.`;
+  const typed = dataSource.draft?.text.trim() ? dataSource.draft : undefined;
+  if (!typed && openSide === "visual") return "Pick what to show in the panel on the right.";
+  const what = (typed?.language ?? openSide ?? dataSource.mode) === "script" ? "script" : "SQL";
+  if (!typed) return `Write your ${what} in the panel on the right. The result is shown here.`;
   return hasFailed ? `Your ${what} does not work yet. The panel on the right says why.` : `Your ${what} has not run yet. Run it in the panel on the right.`;
 };
 

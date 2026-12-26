@@ -368,6 +368,19 @@ describe("WHAT FITS — no drawing shows only a part of its numbers without a wo
       expect(said(type, config)).withContext(JSON.stringify([type, config])).toEqual([]);
     }
     expect(said("chart", at("region", "kind"), { groupBy: ["region", "category"] })).toEqual([]);
+    // The id that keeps two customers of one name apart: each has a bar of its own. Another id has none.
+    const linked = [{ name: "customer_name", column: "name", way: [{ from: ["customer_id"], table: "customers", key: ["customer_id"] }] }];
+    expect(said("chart", at("customer_name"), { linked, groupBy: ["customer_name", "customer_id"] })).toEqual([]);
+    expect(said("chart", at("customer_name"), { linked, groupBy: ["customer_name", "order_id"] })).toEqual(["order_id"]);
+    expect(said("chart", at("region"), { linked, groupBy: ["region", "customer_name", "customer_id"] })).toEqual(["customer_name", "customer_id"]);
+  });
+  it("two customers of one name have a bar each, and the id that keeps them apart is no second name to draw", () => {
+    const people: TableSchema = { tableName: "customers", tableType: "TABLE", primaryKeyColumns: ["customer_id"], columns: [column("customer_id", "INTEGER"), column("name", "VARCHAR"), column("credit", "DOUBLE")] };
+    for (const groupBy of [["customer_id", "name"], ["name", "customer_id"]]) {
+      const facts = asked(people, { groupBy, summarize: sums("credit") }, answer(["Karl Park", "Karl Park", "Ann Lee"].map((name, i) => ({ customer_id: i, name, credit_sum: 5 + i }))));
+      const { settled, problem } = drawnBy("chart", {}, facts), { data } = settled.dslConfig as { data: { labelField: string; seriesField?: string } };
+      expect([bestType(facts), data.labelField, data.seriesField, problem]).withContext(groupBy.join()).toEqual(["chart", "name", undefined, null]);
+    }
   });
   it("the numbers that are not drawn are named there too, and one that has another use is not", () => {
     const query: VisualQuery = { table: "sales", filters: [], summarize: sums("amount", "cost", "quantity"), groupBy: ["region"], sort: [] };

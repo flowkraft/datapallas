@@ -11,6 +11,7 @@
 import type { VisualQuery, WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
 import type { ColumnSchema } from "./types";
 import type { WidgetFacts } from "./widget-data";
+import { isIdOfName } from "./name-instead";
 import {
   addsUpIn, bestChart, type ChartKind, colorColumns, datesOf, endsOf, flowEnds, flowNumbers, isCountry, isIdColumn, isLatitude, isLongitude, isPinned, isPlace, isState,
   misfitOf, namesOfBoxes, needsQuestion, placeNumbers, whatItLacks, whatNumberLacks, type Misfit,
@@ -63,7 +64,7 @@ const orNone = <T>(list: T[]): T[] | undefined => (list.length > 0 ? list : unde
 /** The settings of a chart that are picked from the data, under these names. They live inside its `dslConfig`. */
 const CHART_PARTS: Record<string, (map: ChartMap) => unknown> = {
   chartType: (map) => map.type,
-  chartX: xOf,
+  chartX: (map) => xOf(map),
   chartSeries: (map) => map.data?.seriesField,
   chartY: (map) => orNone(numbersOf(map)),
   chartNames: (map) => orNone(seriesOf(map).flatMap((d) => d.label ?? [])),
@@ -969,8 +970,10 @@ function namesDrawn(type: WidgetType, config: Settings): unknown[] | undefined {
 export function groupsNotDrawn(type: WidgetType, config: Settings, query: VisualQuery): string[] {
   const drawn = query.kind === "cube" ? undefined : namesDrawn(type, config);
   const isDrawn = (group: string) => drawn!.includes(columnShownAs(query, group));
+  // The id that keeps two customers of the same name apart is seen in that: each has a bar.
+  const isSeen = (group: string) => isDrawn(group) || query.groupBy.some((name) => isDrawn(name) && isIdOfName(query, group, name));
   // Nothing of it is drawn: that is a widget which waits for its data, or one that says what it lacks.
-  return drawn && query.groupBy.some(isDrawn) ? query.groupBy.filter((group) => !isDrawn(group)) : [];
+  return drawn && query.groupBy.some(isDrawn) ? query.groupBy.filter((group) => !isSeen(group)) : [];
 }
 
 /** The numbers a type draws; undefined for one that shows every column of the data, and for a chart with its numbers written in code. */

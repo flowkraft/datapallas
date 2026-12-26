@@ -8,7 +8,7 @@ import { linkedColumnSchemas, placeOf, takenAs, type Link, type LinkedColumn, ty
 import { isProven } from "@/lib/explore-data/link-proof";
 import { saidOfTables } from "@/lib/explore-data/link-names";
 import { linksOf, waysFrom, type LinkRules, type ToldLink, type Way } from "@/lib/explore-data/linked-tables";
-import { nameInstead, type NameInstead } from "@/lib/explore-data/name-instead";
+import { idBehind, nameInstead, type NameInstead } from "@/lib/explore-data/name-instead";
 import { findTable, refForQuery } from "@/lib/explore-data/table-ref";
 import { linkRulesOf } from "@/lib/explore-data/told-links";
 import type { ColumnSchema, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
@@ -34,6 +34,8 @@ export interface Linking {
   placeOf: (name: string) => Place;
   /** The name to show in place of an id. */
   nameFor: (id: ColumnSchema) => NameInstead | undefined;
+  /** The id behind a name that is taken from a linked table. */
+  idFor: (name: ColumnSchema) => NameInstead | undefined;
 }
 
 export const LinkingContext = createContext<Linking | null>(null);
@@ -67,6 +69,10 @@ export function useLinking(widgetId: string, { connectionId, connectionType, sch
     ways: () => ways().filter((way) => isProven(connectionId, way) !== false),
     // Only an id of a linked table leads farther than the tables one link away.
     nameFor: (id) => nameInstead(id, table, { linked, rules, ways: (id.linked ? ways() : near).filter((way) => isProven(connectionId, way) !== false) }),
+    idFor: ({ columnName }) => {
+      const one = linked.find((l) => l.name === columnName);
+      return one && idBehind(one, one.way.length === 1 ? near : ways());
+    },
     take: (way: Way, column: string) => {
       const one = takenAs(linked, way.links, way.name, column, [...table.columns.map((c) => c.columnName), ...(query.computed ?? []).map((c) => c.name)]);
       picked.current = [one];
