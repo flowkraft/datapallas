@@ -2278,17 +2278,22 @@ test('(canvas mechanics) M17 Schema browser', async () => {
     const ownSql = page.locator('#btnAddFromQuery');
     await expect(ownSql).toBeInViewport({ ratio: 1 });
 
-    // + the search shows only the matching tables (and cubes).
+    // + the search shows only the matching tables and cubes. A cube is found by its name, and after those by what it says of itself.
+    const cubesListed = () => page.locator('[id^="btnCube-"]').evaluateAll((els) => els.map((el) => ({ id: el.id, name: el.textContent ?? '', says: el.getAttribute('title') ?? '' })));
+    const everyCube = await cubesListed();
     await page.locator('#txtSchemaSearch').fill('invoice');
     const wanted = everyTable.filter((id) => nameOf(id).includes('invoice'));
     expect(wanted, 'invoices is a table of the demo data').toContain('btnTable-dash_demo.invoices');
     await expect.poll(() => dListedTableIds(page), { timeout: 15_000 }).toEqual(wanted);
-    const cubeNames = await page.locator('[id^="btnCube-"]').evaluateAll((els) => els.map((el) => (el.textContent ?? '').toLowerCase()));
-    for (const name of cubeNames) expect(name, 'a cube left in the list matches the search').toContain('invoice');
+    const has = (text: string) => text.toLowerCase().includes('invoice');
+    const wantedCubes = [...everyCube.filter((c) => has(c.name)), ...everyCube.filter((c) => !has(c.name) && has(c.says))];
+    expect(wantedCubes.map((c) => c.id), 'the finance cube says that it holds invoices').toContain('btnCube-dd-finance');
+    await expect.poll(cubesListed, { message: 'the cubes left in the list match the search', timeout: 15_000 }).toEqual(wantedCubes);
 
     // + "Clear search" restores the list.
     await page.locator('#btnClearSchemaSearch').click();
     await expect.poll(() => dListedTableIds(page), { timeout: 15_000 }).toEqual(everyTable);
+    expect(await cubesListed(), 'every cube is back').toEqual(everyCube);
 
     // − a search matching nothing says so.
     await page.locator('#txtSchemaSearch').fill('zzz_no_such_table');
