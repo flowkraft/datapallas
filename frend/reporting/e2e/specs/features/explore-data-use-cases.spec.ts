@@ -31,7 +31,7 @@ import type { VisualFilter } from '../../helpers/dashboard-demos/recipe';
 import { runSteps } from '../../helpers/dashboard-demos/recipe-runner';
 import { assertDashboardRendersCorrectly } from '../../helpers/dashboard-test-helper';
 import {
-  bindVisualFilterToParam, demoShiftDays, getLastWidgetId, glanceAtFinetune, offeredIn, pickColumn, pickVisualTable, shiftedDay, switchToWidget, toConnectionCode, waitForAnswer,
+  bindVisualFilterToParam, demoShiftDays, getLastWidgetId, glanceAtFinetune, offeredIn, pickColumn, pickVisualTable, shiftedDay, showTheCubeItself, switchToWidget, toConnectionCode, waitForAnswer,
   writeOwnHtml,
 } from '../../helpers/explore-data-test-helper';
 
@@ -58,16 +58,6 @@ const optionsOf = (page: Page, list: string): Promise<string[]> => page.locator(
 /** The values a list offers under one of its headings. */
 const optionsUnder = (page: Page, list: string, heading: string): Promise<string[]> =>
   page.locator(`${list} optgroup[label^="${heading}"] option`).evaluateAll((all) => all.map((one) => (one as HTMLOptionElement).value));
-
-/** "Show in dashboard": the cube itself is published, its tree of fields with it, which moves onto the canvas. */
-async function showTheCubeItself(page: Page): Promise<void> {
-  const ticked = () => page.locator('[id^="chk-meas-"]:checked, [id^="chk-dim-"]:checked').evaluateAll((all) => all.map((one) => one.id).sort());
-  const before = await ticked();
-  await page.locator('#chkCubeShowInDashboard').check();
-  await expect(page.locator('#cubeOnCanvasNote')).toBeVisible({ timeout: 10_000 });
-  // The same tree, now on the canvas, and what was ticked in it is ticked still.
-  await expect.poll(ticked, { timeout: 15_000 }).toEqual(before);
-}
 
 // ── What the server answers ───────────────────────────────────────────────────
 

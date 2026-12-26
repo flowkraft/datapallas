@@ -46,7 +46,7 @@ import groovy.lang.GroovyShell;
  * <h2>Coverage strategy (most bang for the test)</h2>
  * <p>For each widget type there are two tests:
  * <ol>
- *   <li><b>D21 simulation</b> — the exact g-dashboard DSL that exposes real production scenarios:
+ *   <li><b>D21 simulation</b> — the g-dashboard sample, and beside it the DSL that exposes real production scenarios:
  *       money-formatted tabulator columns, chart color arrays, pivot sorting, full slicer
  *       surface, parameters with SQL-driven select. These are the scenarios where bugs hurt first.</li>
  *   <li><b>Parameterized over the canonical showcase file</b> — the shipped {@code *-examples-*.groovy}
@@ -81,9 +81,8 @@ public class DslFullRoundTripTest {
     // TABULATOR
     // ═════════════════════════════════════════════════════════════════════════════
 
-    /** Exact content of
-     *  {@code config/samples/g-dashboard/g-dashboard-tabulator-config.groovy}.
-     *  Inlined so this test has no filesystem dependency. */
+    /** A table whose author says everything by hand, the money formatter with its {@code formatterParams} among it:
+     *  what exposed the Closure leak. */
     private static final String G_DASHBOARD_TABULATOR_DSL =
         "tabulator('topCustomers') {\n" +
         "  options {\n" +
@@ -99,7 +98,7 @@ public class DslFullRoundTripTest {
         "}";
 
     /**
-     * D21 simulation — the exact tabulator DSL that exposed the Closure leak.
+     * The tabulator DSL that exposed the Closure leak.
      *
      * <p>Before the fix, {@code formatterParams([...])} was emitted as a closure block.
      * Re-parse then stored a {@code Closure} instead of a {@code Map} in the
@@ -185,12 +184,9 @@ public class DslFullRoundTripTest {
     // ═════════════════════════════════════════════════════════════════════════════
 
     /**
-     * D21 chart simulation — the two charts from the g-dashboard sample.
+     * D21 chart simulation — the two charts from the g-dashboard sample, and the four of the CFO dashboard.
      *
-     * <p>{@code revenueTrend}: line chart with deeply nested {@code options} (plugins, scales).
-     * Validates that the {@code NestedMapDelegate} recursion round-trips correctly through the emitter.
-     *
-     * <p>{@code revenueByCategory}: doughnut chart with a multi-element {@code backgroundColor}
+     * <p>{@code arAging} of the CFO dashboard is a chart with a multi-element {@code backgroundColor}
      * list. Before the {@code BuilderBlock("dataset", true)} fix, this list was emitted as
      * {@code backgroundColor '#a', '#b', ...} (varargs). {@code DatasetDelegate.methodMissing}
      * then stored only {@code args[0]}, silently truncating the colour array.
@@ -199,9 +195,11 @@ public class DslFullRoundTripTest {
      */
     @Test
     public void roundTrip_gDashboardCharts() throws Exception {
-        Path file = sampleFile("g-dashboard/g-dashboard-chart-config.groovy");
-        String dsl = Files.readString(file);
-        Map<String, Map<String, Object>> namedOpts = parseChartRawNamed(dsl);
+        Map<String, Map<String, Object>> namedOpts = new LinkedHashMap<>(parseChartRawNamed(
+            Files.readString(sampleFile("g-dashboard/g-dashboard-chart-config.groovy"))));
+        Map<String, Map<String, Object>> cfo = parseChartRawNamed(
+            Files.readString(sampleFile("_frend/dashboard-cfo/dashboard-cfo-chart-config.groovy")));
+        cfo.forEach((name, opts) -> namedOpts.put("cfo " + name, opts));
 
         for (Map.Entry<String, Map<String, Object>> e : namedOpts.entrySet()) {
             String name = e.getKey();
@@ -213,22 +211,22 @@ public class DslFullRoundTripTest {
             assertNotNull(opts2, "Re-parsed chart must contain '" + name + "'");
 
             assertEquals(opts, opts2,
-                "Round-trip failed for g-dashboard chart '" + name + "'");
+                "Round-trip failed for chart '" + name + "'");
             assertDoesNotThrow(() -> new ObjectMapper().writeValueAsString(opts2),
                 "Jackson serialization failed for chart '" + name + "'");
         }
 
-        // Targeted check: revenueByCategory's 8-color array must survive intact.
+        // Targeted check: the 4 colors of the CFO dashboard's receivables must survive intact.
         // datasets lives inside the nested data { } block (Chart.js canonical shape).
         @SuppressWarnings("unchecked")
         Map<String, Object> dataBlock =
-            (Map<String, Object>) namedOpts.get("revenueByCategory").get("data");
+            (Map<String, Object>) namedOpts.get("cfo arAging").get("data");
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> datasets = (List<Map<String, Object>>) dataBlock.get("datasets");
         @SuppressWarnings("unchecked")
         List<String> colors = (List<String>) datasets.get(0).get("backgroundColor");
-        assertEquals(8, colors.size(),
-            "All 8 backgroundColor colors must survive round-trip — varargs would truncate to 1");
+        assertEquals(4, colors.size(),
+            "All 4 backgroundColor colors must survive round-trip — varargs would truncate to 1");
     }
 
     /**

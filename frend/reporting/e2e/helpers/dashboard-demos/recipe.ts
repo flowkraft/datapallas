@@ -130,6 +130,8 @@ export type Step =
   /** The question by clicks, on the Data tab. */
   | { kind: 'visualQuery'; query: VisualQuestion }
   | { kind: 'cubeFields'; cube: CubeAsk }
+  /** "Viewers pick the fields": the cube itself stands on the dashboard, and opens with what is ticked now. */
+  | { kind: 'viewersPick' }
   /** The question in one's own words, in Finetune. */
   | { kind: 'sql'; sql: string }
   | { kind: 'script'; script: string }
@@ -148,8 +150,8 @@ export type Step =
 export interface Recipe {
   /** The demo's id, `dd-sales-overview`. */
   id: string;
-  /** Its number in the Gallery. */
-  nn: number;
+  /** Its number in the Gallery, where it has a card there. */
+  nn?: number;
   /** The canvas' name. */
   title: string;
   steps: Step[];

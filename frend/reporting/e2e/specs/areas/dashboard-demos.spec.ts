@@ -42,7 +42,7 @@ import {
   declaredParams,
   demoOf,
   loadChecks,
-  loadTwinCanvas,
+  loadShippedCanvas,
   rebuiltWidgetsOf,
   shownReportId,
   widgetOf,
@@ -115,7 +115,7 @@ const adminFetch: AdminFetch = (url, init = {}) =>
 function shownOnCard(demo: Demo): Demo {
   const reportId = shownReportId(demo);
   if (reportId === demo.reportId) return demo;
-  return { ...demo, reportId, rebuilt: rebuiltWidgetsOf(demo.id, stateOf(loadTwinCanvas(reportId))) };
+  return { ...demo, reportId, rebuilt: rebuiltWidgetsOf(demo.id, stateOf(loadShippedCanvas(reportId))) };
 }
 
 /** A share link for one report, for the tests about what a link opens. */

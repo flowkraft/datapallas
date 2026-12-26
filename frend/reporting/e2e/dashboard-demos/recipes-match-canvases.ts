@@ -16,9 +16,9 @@ import { isDeepStrictEqual } from 'util';
 
 import { entriesOf } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/filter-kinds';
 import { linkedColumn } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/linked-columns';
-import { loadCanvas, loadTwinCanvas } from '../helpers/dashboard-demos/demo-catalog';
+import { loadCanvas, loadShippedCanvas } from '../helpers/dashboard-demos/demo-catalog';
 import type { Recipe, Step, VisualFilter, VisualQuestion } from '../helpers/dashboard-demos/recipe';
-import { LOW_CODE_RECIPES, RECIPES } from './recipes';
+import { COUNTRY_SALES, LOW_CODE_RECIPES, RECIPES } from './recipes';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = Record<string, any>;
@@ -75,7 +75,7 @@ function saidOf(run: Step[], recipe: Recipe, w: Json): Array<[what: string, reci
   // A title the Canvas had by itself is not saved, and one the recipe leaves to the Canvas is not said.
   if (look?.config.title && w.displayConfig.widgetTitle) said.push(['title', look.config.title, w.displayConfig.widgetTitle]);
   if (start.kind === 'pickTable') said.push(['table', start.table, `${vq.tableSchema}.${vq.table}`]);
-  if (start.kind === 'pickCube') said.push(['cube', start.cubeId, vq.cubeId]);
+  if (start.kind === 'pickCube') said.push(['cube', start.cubeId, vq.cubeId], ['cube on the dashboard', Boolean(step('viewersPick')), Boolean(vq.showInDashboard)]);
   if (start.kind === 'startQuery') said.push(['SQL or script', step('sql')?.sql ?? step('script')?.script, w.dataSource?.sql ?? w.dataSource?.script]);
   if (query) {
     said.push(['filters', (query.filters ?? []).map((f) => [inQuestion(f.column), f.operator]), added(vq.filters ?? [], query.filters ?? []).map((f) => [f.column, f.operator])]);
@@ -109,6 +109,7 @@ function check(recipe: Recipe, canvas: Json | null): void {
 }
 
 for (const recipe of Object.values(RECIPES)) check(recipe, loadCanvas(recipe.id));
-for (const recipe of LOW_CODE_RECIPES) check(recipe, loadTwinCanvas(`g-${recipe.id}`));
-console.log([...problems, `recipes-match-canvases: ${Object.keys(RECIPES).length + LOW_CODE_RECIPES.length} recipes, ${problems.length} problems`].join('\n'));
+const others = [...LOW_CODE_RECIPES, COUNTRY_SALES];
+for (const recipe of others) check(recipe, loadShippedCanvas(`g-${recipe.id}`));
+console.log([...problems, `recipes-match-canvases: ${Object.keys(RECIPES).length + others.length} recipes, ${problems.length} problems`].join('\n'));
 process.exit(problems.length === 0 ? 0 : 1);

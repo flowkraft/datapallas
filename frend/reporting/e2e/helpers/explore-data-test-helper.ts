@@ -163,8 +163,8 @@ export interface CubeQuestion {
   segments?: string[];
   /** The part of a date a dimension is asked by. */
   granularities?: Record<string, string>;
-  /** Values picked in a field's own filter, or the two ends of its range. */
-  filters?: Array<{ member: string; operator: 'in' | 'between'; values: string[] }>;
+  /** Values picked in a field's own filter, all except the picked ones, or the two ends of its range. */
+  filters?: Array<{ member: string; operator: 'in' | 'notIn' | 'between'; values: string[] }>;
   /** The tree sorts by one field at a time. */
   order?: { member: string; dir: 'asc' | 'desc' };
   limit?: number;
@@ -207,7 +207,7 @@ export async function askCube(page: Page, ask: CubeQuestion): Promise<void> {
 }
 
 /** The filter of one field of a cube: its values ticked in the list, or the two ends of its range typed. */
-async function filterCubeField(page: Page, member: string, operator: 'in' | 'between', values: string[]): Promise<void> {
+async function filterCubeField(page: Page, member: string, operator: 'in' | 'notIn' | 'between', values: string[]): Promise<void> {
   await openCubeFolders(page, [`btnFilter-${member}`]);
   await page.locator(`[id="btnFilter-${member}"]`).click();
   await page.locator('#cubeFilterPopover').waitFor({ state: 'visible', timeout: 10_000 });
@@ -221,8 +221,19 @@ async function filterCubeField(page: Page, member: string, operator: 'in' | 'bet
     if (hasWindow) await list.click();
     for (const value of values) await page.locator(`[id="${member}_cb_${value.replace(/[^a-zA-Z0-9_-]/g, '_')}"]`).check();
     if (hasWindow) await page.locator(`[id="${member}_btnOk"]`).click();
+    if (operator === 'notIn') await page.locator('#chkFilterLeavesOut').check();
   }
   await page.locator('#btnFilterApply').click();
+}
+
+/** "Viewers pick the fields": the cube itself is published, its tree of fields with it, which moves onto the canvas. */
+export async function showTheCubeItself(page: Page): Promise<void> {
+  const ticked = () => page.locator('[id^="chk-meas-"]:checked, [id^="chk-dim-"]:checked').evaluateAll((all) => all.map((one) => one.id).sort());
+  const before = await ticked();
+  await page.locator('#chkCubeShowInDashboard').check();
+  await expect(page.locator('#cubeOnCanvasNote')).toBeVisible({ timeout: 10_000 });
+  // The same tree, now on the canvas, and what was ticked in it is ticked still.
+  await expect.poll(ticked, { timeout: 15_000 }).toEqual(before);
 }
 
 /** The answer of the selected widget is there. A question made by clicks runs by itself; a box is read a moment after the typing stops. */

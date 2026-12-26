@@ -70,8 +70,8 @@ component('topCustomers') {
         [name: 'Hungry Owl All-Night', revenue: 62120],  // 7.3%
         [name: 'Chop-suey Chinese',    revenue: 58780]   // 6.9%
     ].collect {
-        def pct = String.format('%.1f%%', (it.revenue / totalRevenue) * 100)
-        new LinkedHashMap([name: it.name, revenue: it.revenue, percentage: pct])
+        // The share as a number, 0.105: the table writes it as 10.5% and sorts it as the number it is.
+        new LinkedHashMap([name: it.name, revenue: it.revenue, percentage: it.revenue / totalRevenue])
     }
     ctx.reportData = topCustomersData
 }

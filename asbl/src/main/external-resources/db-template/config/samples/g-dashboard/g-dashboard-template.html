@@ -1,214 +1,148 @@
 <meta charset="utf-8">
+<!-- data-currency: the currency of every amount on the dashboard, said once. -->
 <div class="rb-dashboard-root" data-currency="USD">
   <style>
+    /* The colours are the page's own (--color-*), light or dark; the ones after them are for a page that has none. */
     .rb-dashboard-root {
       all: initial;
-      /* `all: initial` resets every inherited property, and color-scheme is one of them: the
-         colours below put the page back, but the browser was left painting NATIVE controls on
-         the light canvas. In a dark theme a <select>'s dropdown list came out white while its
-         options kept the page's near-white text, so the list read as empty. The scheme follows
-         the page again -- the page's, whichever it is, never a colour named here. */
+      /* `all: initial` resets color-scheme with everything else: without this line a drop-down list
+         stays white on a dark page. */
       color-scheme: inherit;
       display: block;
-      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
       box-sizing: border-box;
+      padding: 24px;
+      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
       color: var(--color-base-content, #1e293b);
       background: var(--color-base-200, #f8fafc);
-      padding: 24px;
     }
     .rb-dashboard-root *, .rb-dashboard-root *::before, .rb-dashboard-root *::after {
       box-sizing: inherit;
     }
 
-    /* Color palette — warm teal for a wholesale/trade feel */
-    .rb-dashboard-root {
-      --accent: var(--color-primary, #0f766e);
-      --accent-light: var(--color-primary-content, #ccfbf1);
-      --accent-dark: var(--color-primary, #064e3b);
-      --surface: var(--color-base-100, #ffffff);
-      --border: var(--color-base-300, #e2e8f0);
-      --text-primary: var(--color-base-content, #0f172a);
-      --text-secondary: var(--color-base-content, #475569);
-      --text-muted: var(--color-base-content, #94a3b8);
-      --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
-      --radius: 10px;
-    }
-
-    /* Header */
-    .rb-dashboard-root .dash-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      margin-bottom: 28px;
-      padding-bottom: 16px;
-      border-bottom: 2px solid var(--accent);
-    }
     .rb-dashboard-root .dash-title {
+      margin: 0;
       font-size: 22px;
       font-weight: 700;
-      color: var(--text-primary);
-      letter-spacing: -0.3px;
-      margin: 0;
     }
     .rb-dashboard-root .dash-subtitle {
-      font-size: 13px;
-      color: var(--text-secondary);
-      margin: 4px 0 0 0;
-      font-weight: 400;
+      margin: 4px 0 20px 0;
+      font-size: 14px;
+      line-height: 1.6;
     }
-
-    /* Parameters */
     .rb-dashboard-root .params-bar {
-      margin-bottom: 24px;
+      margin-bottom: 20px;
     }
 
-    /* KPI row */
-    .rb-dashboard-root .kpi-row {
+    /* Twelve columns: each tile says how many of them it takes. */
+    .rb-dashboard-root .dashboard-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(12, 1fr);
       gap: 16px;
-      margin-bottom: 28px;
     }
-    .rb-dashboard-root .kpi-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px 22px;
-      box-shadow: var(--shadow);
-      position: relative;
+    .rb-dashboard-root .grid-item {
+      min-width: 0;
+      padding: 16px;
       overflow: hidden;
+      background: var(--color-base-100, #ffffff);
+      border: 1px solid var(--color-base-300, #e2e8f0);
+      border-radius: 8px;
     }
-    .rb-dashboard-root .kpi-card::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 3px;
-      background: var(--accent);
+    .rb-dashboard-root .rb-tile-title {
+      margin: 0 0 8px 0;
+      font-size: 14px;
+      font-weight: 600;
     }
-    .rb-dashboard-root .kpi-label {
+
+    /* fill-height: a chart takes all the room its tile has under the title, a table no more than its rows need. */
+    .rb-dashboard-root .rb-chart-tile, .rb-dashboard-root .rb-table-tile {
+      display: flex;
+      flex-direction: column;
+      min-height: 390px;
+    }
+    .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator {
+      flex: 1 1 auto;
+      min-height: 0;
+      position: relative;
+    }
+
+    /* A number with its name over it: larger in a wide card, smaller for a long number. */
+    .rb-dashboard-root .value-card {
+      container-type: inline-size;
+      padding: 20px 24px;
+      border-top: 3px solid var(--color-primary, #0f766e);
+    }
+    .rb-dashboard-root .value-label {
+      margin: 0 0 6px 0;
       font-size: 11px;
       font-weight: 600;
-      text-transform: uppercase;
       letter-spacing: 0.6px;
-      color: var(--text-muted);
-      margin: 0 0 6px 0;
+      text-transform: uppercase;
+      color: color-mix(in oklab, currentColor 70%, transparent);
     }
-    .rb-dashboard-root .kpi-value {
-      font-size: 28px;
-      font-weight: 800;
-      color: var(--accent-dark);
+    .rb-dashboard-root .value-figure {
       margin: 0;
+      font-size: clamp(16px, min(max(28px, 10cqw), 155cqw / var(--rb-value-length, 8)), 48px);
+      font-weight: 800;
       line-height: 1.1;
+      color: var(--color-primary, #0f766e);
     }
 
-    /* Charts row */
-    .rb-dashboard-root .charts-row {
-      display: grid;
-      grid-template-columns: 2fr 1fr;
-      gap: 20px;
-      margin-bottom: 28px;
+    @media print {
+      .rb-dashboard-root { padding: 0; color: #000000; background: #ffffff; }
+      .rb-dashboard-root .grid-item { break-inside: avoid; }
     }
-    .rb-dashboard-root .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px;
-      box-shadow: var(--shadow);
-    }
-    .rb-dashboard-root .card-title {
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--text-primary);
-      margin: 0 0 16px 0;
-      letter-spacing: -0.2px;
-    }
-
-    /* Table section */
-    .rb-dashboard-root .table-section {
-      margin-bottom: 28px;
-    }
-
-    /* Pivot section */
-    .rb-dashboard-root .pivot-section {
-      margin-bottom: 12px;
-    }
-
-    /* Responsive */
     @media (max-width: 900px) {
-      .rb-dashboard-root .kpi-row { grid-template-columns: repeat(2, 1fr); }
-      .rb-dashboard-root .charts-row { grid-template-columns: 1fr; }
+      .rb-dashboard-root .grid-item { grid-column: 1 / -1 !important; }
+      .rb-dashboard-root .value-card { grid-column: span 6 !important; }
     }
     @media (max-width: 500px) {
-      .rb-dashboard-root .kpi-row { grid-template-columns: 1fr; }
       .rb-dashboard-root { padding: 12px; }
+      .rb-dashboard-root .value-card { grid-column: 1 / -1 !important; }
     }
   </style>
 
-  <!-- Header -->
-  <div class="dash-header">
-    <div>
-      <h1 class="dash-title" id="dashTitle">Sales Performance</h1>
-      <p class="dash-subtitle" id="dashSubtitle">What the business sold and to whom - revenue, orders and average order value, the trend behind them, the categories that earn them, the customers who bring them, and an explorer for your own questions</p>
-    </div>
-  </div>
+  <h1 class="dash-title" id="dashTitle">Sales Performance</h1>
+  <p class="dash-subtitle" id="dashSubtitle">What the business sold and to whom - revenue, orders and average order value, the trend behind them, the categories that earn them, the customers who bring them, and an explorer for your own questions</p>
 
-  <!-- Parameters -->
   <div class="params-bar">
-    <rb-parameters report-id="g-dashboard" api-base-url="http://localhost:9090/api" show-reload="true"></rb-parameters>
+    <rb-parameters report-id="g-dashboard" api-base-url="http://localhost:9090/api" show-reload="true" layout="bar"></rb-parameters>
   </div>
 
-  <!-- KPI Cards — all 4 share component-id="atomicValues" (1 fetch, cached), each picks a different field -->
-  <div class="kpi-row">
-    <div class="kpi-card">
-      <p class="kpi-label">Revenue</p>
-      <p class="kpi-value">
-        <rb-value report-id="g-dashboard" api-base-url="http://localhost:9090/api" component-id="atomicValues" field="revenue" format="currency" decimals="0"></rb-value>
-      </p>
+  <div class="dashboard-grid">
+    <!-- The four numbers are four columns of one row: one component-id, asked for once, and a field for each. -->
+    <div class="grid-item value-card" style="grid-column: span 3;">
+      <p class="value-label">Revenue</p>
+      <p class="value-figure"><rb-value report-id="g-dashboard" api-base-url="http://localhost:9090/api" component-id="atomicValues" field="revenue" format="currency" decimals="0"></rb-value></p>
     </div>
-    <div class="kpi-card">
-      <p class="kpi-label">Orders</p>
-      <p class="kpi-value">
-        <rb-value report-id="g-dashboard" api-base-url="http://localhost:9090/api" component-id="atomicValues" field="orders" format="number"></rb-value>
-      </p>
+    <div class="grid-item value-card" style="grid-column: span 3;">
+      <p class="value-label">Orders</p>
+      <p class="value-figure"><rb-value report-id="g-dashboard" api-base-url="http://localhost:9090/api" component-id="atomicValues" field="orders" format="number"></rb-value></p>
     </div>
-    <div class="kpi-card">
-      <p class="kpi-label">Avg Order Value</p>
-      <p class="kpi-value">
-        <rb-value report-id="g-dashboard" api-base-url="http://localhost:9090/api" component-id="atomicValues" field="avgOrderValue" format="currency" decimals="0"></rb-value>
-      </p>
+    <div class="grid-item value-card" style="grid-column: span 3;">
+      <p class="value-label">Average order value</p>
+      <p class="value-figure"><rb-value report-id="g-dashboard" api-base-url="http://localhost:9090/api" component-id="atomicValues" field="avgOrderValue" format="currency" decimals="0"></rb-value></p>
     </div>
-    <div class="kpi-card">
-      <p class="kpi-label">Customers</p>
-      <p class="kpi-value">
-        <rb-value report-id="g-dashboard" api-base-url="http://localhost:9090/api" component-id="atomicValues" field="customers" format="number"></rb-value>
-      </p>
+    <div class="grid-item value-card" style="grid-column: span 3;">
+      <p class="value-label">Customers</p>
+      <p class="value-figure"><rb-value report-id="g-dashboard" api-base-url="http://localhost:9090/api" component-id="atomicValues" field="customers" format="number"></rb-value></p>
     </div>
-  </div>
 
-  <!-- Charts -->
-  <div class="charts-row">
-    <div class="card">
-      <h2 class="card-title">Revenue Trend</h2>
-      <rb-chart report-id="g-dashboard" api-base-url="http://localhost:9090/api" component-id="revenueTrend"></rb-chart>
+    <div class="grid-item rb-chart-tile" style="grid-column: span 7;">
+      <div class="rb-tile-title" id="tileTitle-revenueTrend">Revenue per month</div>
+      <rb-chart fill-height report-id="g-dashboard" api-base-url="http://localhost:9090/api" component-id="revenueTrend"></rb-chart>
     </div>
-    <div class="card">
-      <h2 class="card-title">Revenue by Category</h2>
-      <rb-chart report-id="g-dashboard" api-base-url="http://localhost:9090/api" component-id="revenueByCategory"></rb-chart>
+    <div class="grid-item rb-chart-tile" style="grid-column: span 5;">
+      <div class="rb-tile-title" id="tileTitle-revenueByCategory">Revenue by category</div>
+      <rb-chart fill-height report-id="g-dashboard" api-base-url="http://localhost:9090/api" component-id="revenueByCategory"></rb-chart>
     </div>
-  </div>
 
-  <!-- Top Customers Table -->
-  <div class="table-section">
-    <div class="card">
-      <h2 class="card-title">Top 10 Customers</h2>
-      <rb-tabulator report-id="g-dashboard" api-base-url="http://localhost:9090/api" component-id="topCustomers"></rb-tabulator>
+    <div class="grid-item rb-table-tile" style="grid-column: span 12;">
+      <div class="rb-tile-title" id="tileTitle-topCustomers">Top 10 customers</div>
+      <rb-tabulator fill-height report-id="g-dashboard" api-base-url="http://localhost:9090/api" component-id="topCustomers"></rb-tabulator>
     </div>
-  </div>
 
-  <!-- Order Explorer Pivot -->
-  <div class="pivot-section">
-    <div class="card">
-      <h2 class="card-title">Order Explorer</h2>
+    <div class="grid-item" style="grid-column: span 12;">
+      <div class="rb-tile-title" id="tileTitle-orderExplorer">Order explorer</div>
       <rb-pivot-table report-id="g-dashboard" api-base-url="http://localhost:9090/api" component-id="orderExplorer"></rb-pivot-table>
     </div>
   </div>

@@ -5,7 +5,7 @@
     <meta name="layout" content="main"/>
     <title>Charts - DataPallas</title>
     <style>
-        rb-chart { display: block; width: 100%; height: 400px; }
+        rb-chart { display: block; position: relative; width: 100%; height: 400px; }
         .example-card {
             border: 1px solid var(--color-base-300);
             border-radius: 8px;

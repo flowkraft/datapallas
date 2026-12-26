@@ -7032,15 +7032,17 @@ test('(canvas mechanics) M95 Duplicate a widget; duplicate, rename and search ca
         { message: 'the new name is saved', timeout: 20_000, intervals: [500] }).toBe(`${name} renamed`);
 
       // + New from a demo (under New Canvas's ▾): the shipped demo canvases, one version of each, and a copy of one, opened at
-      //   once. A demo with a "(low-code)" twin is offered as the twin only (named without the suffix); each by its folder.
+      //   once. A demo with a "(low-code)" twin is offered as the twin only (named without the suffix); each by its folder. A
+      //   sample that is no demo of the Gallery is offered too when it ships its canvas (Country Sales, on a cube).
       const fs = await import('fs');
       const path = await import('path');
       const { E2E_ASSEMBLY_EXTERNAL_RESOURCES_FOLDER_PATH } = await import('../../utils/paths');
       const samples = path.join(E2E_ASSEMBLY_EXTERNAL_RESOURCES_FOLDER_PATH, 'db-template/config/samples');
       const demoCanvases = fs.readdirSync(samples)
-        .filter((d) => d.startsWith('g-dd-') && fs.existsSync(path.join(samples, d, `${d}.canvas.json`)))
+        .filter((d) => fs.existsSync(path.join(samples, d, `${d}.canvas.json`)))
         .sort();
-      expect(demoCanvases.filter((d) => !d.endsWith('-low-code')).length, 'the 25 demos ship').toBe(25);
+      expect(demoCanvases.filter((d) => d.startsWith('g-dd-') && !d.endsWith('-low-code')).length, 'the 25 demos ship').toBe(25);
+      expect(demoCanvases, 'and the sample on a cube').toContain('g-cube-country-sales');
       const oneEach = demoCanvases.filter((d) => !demoCanvases.includes(`${d}-low-code`));
       await page.locator('#btnNewCanvasMore').click();
       await page.locator('#btnNewFromDemo').click();

@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.util.ArrayList;
@@ -20,8 +19,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.flowkraft.cubes.CubeQuery;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowkraft.cubes.CubeSqlGenerator;
+import com.flowkraft.exploredata.export.DashboardDemos.Demo;
 import com.flowkraft.reporting.dsl.chart.ChartOptions;
 import com.flowkraft.reporting.dsl.chart.ChartOptionsParser;
 import com.flowkraft.reporting.dsl.cube.CubeOptions;
@@ -32,17 +32,16 @@ import com.sourcekraft.documentburster.common.db.northwind.NorthwindFixture;
  * Story 24, the Country Sales Dashboard: a country manager picks their country at the top of a
  * published dashboard and every tile follows.
  *
- * <p>The author built the tiles from the Shop cube on the canvas and bound the dashboard's one
- * {@code country} parameter to the cube's {@code Country} dimension. That binding is a cube filter
- * whose value is the parameter's name, so the SQL the canvas freezes carries {@code ${country}} -
- * and from there it is an ordinary published dashboard: {@link ScriptAssembler} writes it as
- * {@code :country}, and the data script's {@code query()} turns its line into {@code 1=1} when
- * nothing is picked or {@code *} is.
+ * <p>The sample's one source is its canvas, {@code g-cube-country-sales.canvas.json}: what the Canvas
+ * saved when the dashboard was built by clicks (the recipe {@code cube-country-sales.recipe.ts}). Its
+ * tiles ask the Online Sales cube, and the filter Country became, by itself, a condition on the cube's
+ * {@code Country}. So the SQL the canvas holds carries {@code ${country}}, and from there it is an
+ * ordinary published dashboard: {@link ScriptAssembler} writes it as {@code :country}, and the data
+ * script's {@code query()} leaves its line out when nothing is picked.
  *
- * <p>Everything here is the real path: the real generator writes the SQL, the real exporter writes
- * the files, the files it writes are the ones the sample ships, and the script it writes is run on
- * the frozen {@code cube_demo} rows. The numbers are the plan's, which are
- * {@code truths-stories-21-30.out}'s.
+ * <p>Everything here is the real path: the real exporter writes the files, the files it writes are the
+ * ones the sample ships, and the script it writes is run on the frozen {@code cube_demo} rows. The
+ * numbers are the plan's, which are {@code truths-stories-21-30.out}'s.
  */
 class CubeCountrySalesDashboardTest {
 
@@ -50,333 +49,167 @@ class CubeCountrySalesDashboardTest {
 			"../../asbl/src/main/external-resources/db-template/config/samples-cubes/retail-ecommerce/"
 					+ "online-sales-cube-config.groovy";
 
-	private static final String SAMPLE_DIR =
-			"../../asbl/src/main/external-resources/db-template/config/samples/g-cube-country-sales";
-
 	private static final String REPORT_ID = "g-cube-country-sales";
 
-	/** The DuckDB Northwind sample connection, which is where {@code cube_demo} lives. */
-	private static final String CONNECTION = "rbt-sample-northwind-duckdb-4f2";
-
-	private static final String API = "http://localhost:9090/api";
-
-	/** What the viewer picks for "every country": the wildcard the bind rewrites to {@code 1=1}. */
-	private static final String ALL = "*";
-
-	@TempDir
-	Path tempDir;
-
-	// ── The canvas the author built ──────────────────────────────────────────────
-
-	/**
-	 * One widget's question. Every tile excludes the cancelled and the returned orders, as Net
-	 * Sales does by itself - a KPI that counted them would not agree with the money beside it -
-	 * and every tile carries the binding, which is what makes the dashboard's filter reach it.
-	 */
-	private static Map<String, Object> selection(List<String> dimensions, List<String> measures,
-			boolean bound) {
-
-		// Written in the order the page writes a filter in - member, operator, values - because a
-		// shipped sample is compared byte for byte, and a Map.of is in no order at all.
-		List<Map<String, Object>> filters = new ArrayList<>();
-		filters.add(ordered("member", "Status", "operator", "notIn",
-				"values", List.of("Cancelled", "Returned")));
-		if (bound)
-			filters.add(ordered("member", "Country", "operator", "in", "values", List.of("${country}")));
-
-		Map<String, Object> selection = new LinkedHashMap<>();
-		selection.put("dimensions", dimensions);
-		selection.put("measures", measures);
-		selection.put("segments", List.of());
-		selection.put("filters", filters);
-		selection.put("granularities", Map.of());
-		selection.put("order", List.of());
-		selection.put("limit", 500);
-		if (bound)
-			selection.put("paramBindings",
-					List.of(ordered("param", "country", "member", "Country", "operator", "in")));
-		return selection;
-	}
-
-	/** One cube widget, in the shape the Agora canvas sends it in. */
-	private static Map<String, Object> widget(String id, String type, Map<String, Object> selection,
-			Map<String, Object> displayConfig, int x, int y, int w, int h) throws Exception {
-
-		Map<String, Object> visualQuery = new LinkedHashMap<>();
-		visualQuery.put("kind", "cube");
-		visualQuery.put("cubeId", "online-sales");
-		visualQuery.put("table", "");
-		visualQuery.put("filters", List.of());
-		visualQuery.put("summarize", List.of());
-		visualQuery.put("groupBy", List.of());
-		visualQuery.put("sort", List.of());
-		visualQuery.put("limit", 500);
-		visualQuery.put("cubeSelection", selection);
-
-		Map<String, Object> dataSource = new LinkedHashMap<>();
-		dataSource.put("mode", "visual");
-		dataSource.put("visualQuery", visualQuery);
-		dataSource.put("generatedSql", frozenSql(selection));
-
-		Map<String, Object> widget = new LinkedHashMap<>();
-		widget.put("id", id);
-		widget.put("type", type);
-		widget.put("dataSource", dataSource);
-		widget.put("gridPosition", Map.of("x", x, "y", y, "w", w, "h", h));
-		widget.put("displayConfig", displayConfig);
-		return widget;
-	}
-
-	/**
-	 * The four tiles of the story: the two KPIs, the channels and the categories. Each one answers a
-	 * question the country manager has about the country they picked - how much it sold (Net Sales),
-	 * how much of it went out of the door (Units), where the orders came from (Channel) and what was
-	 * bought (Category) - and they are ordered as the reader reads them, the money first.
-	 *
-	 * <p>The chart's {@code dslConfig} is the chart DSL's own shape, which is the shape the canvas
-	 * writes: a {@code data} block with the column the bars are labelled by and one dataset per
-	 * column plotted. Written any other way - {@code xField}, {@code yFields} - the chart is drawn
-	 * with no dataset at all: labels on an empty axis (D3). Its title is the widget's, as every other's.
-	 */
-	private static List<Map<String, Object>> canvas(boolean bound) throws Exception {
-		return List.of(
-				widget("w-kpi-net", "value", selection(List.of(), List.of("NetSales"), bound),
-						ordered("field", "NetSales", "widgetTitle", "Net Sales",
-								"format", "currency", "currency", "EUR", "decimals", 0),
-						0, 1, 3, 2),
-				widget("w-kpi-units", "value", selection(List.of(), List.of("Units"), bound),
-						ordered("field", "Units", "widgetTitle", "Units", "format", "number"),
-						3, 1, 3, 2),
-				widget("w-orders-channel", "chart",
-						selection(List.of("Channel"), List.of("Orders"), bound),
-						ordered("widgetTitle", "Orders by Channel", "dslConfig", ordered("type", "bar",
-								"data", ordered("labelField", "Channel",
-										"datasets", List.of(ordered("field", "Orders", "label", "Orders"))))),
-						0, 3, 6, 4),
-				widget("w-net-category", "tabulator",
-						selection(List.of("Category"), List.of("NetSales"), bound),
-						ordered("dslConfig", ordered("options", ordered("layout", "fitColumns", "autoColumns", true)),
-								"columnSettings", settledAsMoney()),
-						6, 3, 6, 4));
-	}
-
-	/**
-	 * What the canvas settles Net Sales to be, the moment the author picks it (W4.2): the cube
-	 * declares the measure money and declares itself read in EUR, so the column is money in EUR -
-	 * in the table on the canvas, and, since the exporter writes it into the table's own DSL, in
-	 * the published one too. Nobody typed it; it is the cube's own word, carried.
-	 *
-	 * <p>The canvas seeds this on every widget built on a cube. Only the tables read it back.
-	 */
-	private static Map<String, Object> settledAsMoney() {
-		return ordered("NetSales", ordered("format", "currency", "currency", "EUR"));
-	}
-
-	/**
-	 * The title the page opens with, the way a user puts one there: a text widget at the top of the
-	 * canvas, above the parameter bar's own row.
-	 *
-	 * <p>It says what the page is for and what it answers, so a reader who arrives at it by a share
-	 * link - with no sample list and no menu around it - knows what they are looking at. A text
-	 * widget carries no query of any kind, so it has no data source: the exporter reads its markdown
-	 * and nothing else.
-	 */
-	private static Map<String, Object> titleWidget() {
-		Map<String, Object> widget = new LinkedHashMap<>();
-		widget.put("id", "w-title");
-		widget.put("type", "text");
-		widget.put("gridPosition", Map.of("x", 0, "y", 0, "w", 12, "h", 1));
-		widget.put("displayConfig", ordered("textContent",
-				"# Country Sales\n\n"
-						+ "What the country you picked sold: the money and the units, the channels its"
-						+ " orders came through, the categories that earned it - and the shop cube"
-						+ " itself, for the questions this page does not answer."));
-		return widget;
-	}
-
-	/**
-	 * The dashboard as it ships: its title, the four frozen tiles, and the Shop cube itself beside
-	 * them (R8, TODO 21a).
-	 *
-	 * The country manager gets both kinds at once - numbers they read, and a cube they tick their
-	 * own breakdowns in - and the one `country` at the top drives them the same way. The frozen
-	 * tiles carry `${country}` in their SQL; the live one carries the binding in its entry, and
-	 * the server applies it to every question the viewer asks.
-	 */
-	private static List<Map<String, Object>> shippedCanvas(boolean bound) throws Exception {
-		List<Map<String, Object>> widgets = new ArrayList<>();
-		widgets.add(titleWidget());
-		widgets.addAll(canvas(bound));
-		widgets.add(liveCube(bound));
-		return widgets;
-	}
-
-	/**
-	 * The live cube widget: Show In Dashboard checked, opening on Net Sales by Channel.
-	 *
-	 * It has no frozen SQL at all - that is the whole difference between the two modes - so what
-	 * it is asked, and what the dashboard's filter does to it, is decided at run time out of the
-	 * entry the exporter writes for it.
-	 */
-	private static Map<String, Object> liveCube(boolean bound) throws Exception {
-		Map<String, Object> selection = selection(List.of("Channel"), List.of("NetSales"), bound);
-		if (bound) {
-			// A live cube carries the binding and not the filter the binding would freeze: the
-			// question it opens with is the author's own, and the dashboard's country is added to
-			// it for each viewer, with their answer bound. `${country}` is how a frozen tile
-			// carries a filter nobody has answered yet; a live one has no frozen anything.
-			@SuppressWarnings("unchecked")
-			List<Map<String, Object>> filters = new ArrayList<>(
-					(List<Map<String, Object>>) selection.get("filters"));
-			filters.removeIf(filter -> "Country".equals(filter.get("member")));
-			selection.put("filters", filters);
-		}
-		Map<String, Object> widget = widget("w-live-shop", "tabulator", selection,
-				ordered("dslConfig", ordered("options", ordered("layout", "fitColumns", "autoColumns", true)),
-						"columnSettings", settledAsMoney()),
-				0, 7, 12, 6);
-		@SuppressWarnings("unchecked")
-		Map<String, Object> dataSource = (Map<String, Object>) widget.get("dataSource");
-		@SuppressWarnings("unchecked")
-		Map<String, Object> visualQuery = (Map<String, Object>) dataSource.get("visualQuery");
-		visualQuery.put("showInDashboard", true);
-		// The six stories this dashboard offers, in the order a reader reads them. A dashboard is
-		// not a cube catalogue: the Online Sales cube answers ten questions, and the six named
-		// here are the ones that still mean something once a country is picked at the top of the
-		// page. The two that group by Country would answer in one row.
-		visualQuery.put("showHints", STORIES);
-		// A live cube publishes no SQL: the dashboard carries the cube, not an answer to it.
-		dataSource.put("generatedSql", "");
-		return widget;
-	}
+	/** What the filter bar sends for "All": nothing is picked. */
+	private static final String ALL = "";
 
 	/** The stories the live tile offers, in the order it offers them (D7). */
 	private static final List<String> STORIES = List.of("revenue-mix", "sales-by-month",
 			"sales-by-city", "discount-by-category", "category-margin", "sales-for-a-period");
 
-	/** A map whose keys stay in the order they were written in, which is the order they are emitted in. */
-	private static Map<String, Object> ordered(Object... keysAndValues) {
-		Map<String, Object> map = new LinkedHashMap<>();
-		for (int i = 0; i < keysAndValues.length; i += 2)
-			map.put(String.valueOf(keysAndValues[i]), keysAndValues[i + 1]);
-		return map;
+	private static final ObjectMapper JSON = new ObjectMapper();
+
+	@TempDir
+	Path tempDir;
+
+	// ── The canvas ───────────────────────────────────────────────────────────────
+
+	/** The sample as it ships, read anew each time: a test may change what it was given. */
+	@SuppressWarnings("unchecked")
+	private static Demo sample() throws Exception {
+		return new Demo(0, "cube-country-sales", REPORT_ID, Map.of(),
+				JSON.readValue(shipped(".canvas.json"), Map.class), Map.of());
 	}
 
-	/** The dashboard's one parameter: a select with All, which travels as the wildcard. */
-	private static List<Map<String, Object>> parameters() {
-		Map<String, Object> country = new LinkedHashMap<>();
-		country.put("id", "country");
-		country.put("type", "string");
-		country.put("label", "Country");
-		country.put("defaultValue", ALL);
-		country.put("required", false);
-		country.put("control", "select");
-		country.put("choices",
-				"SELECT '*' AS value, 'All countries' AS label"
-						+ " UNION ALL SELECT DISTINCT country AS value, country AS label"
-						+ " FROM cube_demo.shop_customers WHERE country IS NOT NULL ORDER BY 1");
-		return List.of(country);
+	/** The same dashboard with no tile bound to its filter: the one that ignores its own country. */
+	private static Demo unbound() throws Exception {
+		Demo sample = sample();
+		for (Map<String, Object> widget : tiles(sample)) {
+			selection(widget).remove("paramBindings");
+			dataSource(widget).put("generatedSql", sqlOf(widget));
+		}
+		return sample;
 	}
 
-	// ── What the canvas freezes ──────────────────────────────────────────────────
+	/** The tiles that ask the cube. */
+	private static List<Map<String, Object>> tiles(Demo sample) {
+		return sample.widgets().stream().filter(widget -> widget.get("dataSource") != null).toList();
+	}
+
+	@SuppressWarnings("unchecked")
+	private static Map<String, Object> dataSource(Map<String, Object> widget) {
+		return (Map<String, Object>) widget.get("dataSource");
+	}
+
+	@SuppressWarnings("unchecked")
+	private static Map<String, Object> visualQuery(Map<String, Object> widget) {
+		return (Map<String, Object>) dataSource(widget).get("visualQuery");
+	}
+
+	@SuppressWarnings("unchecked")
+	private static Map<String, Object> selection(Map<String, Object> widget) {
+		return (Map<String, Object>) visualQuery(widget).get("cubeSelection");
+	}
+
+	private static String savedSql(Map<String, Object> widget) {
+		return String.valueOf(dataSource(widget).get("generatedSql"));
+	}
+
+	/**
+	 * The SQL the shipped cube gives for what a tile asks: what {@code POST /api/cubes/{id}/sql}
+	 * answers the Canvas, which sends each binding as a condition whose value is the filter's name.
+	 */
+	@SuppressWarnings("unchecked")
+	private static String sqlOf(Map<String, Object> widget) throws Exception {
+		Map<String, Object> asked = new LinkedHashMap<>(selection(widget));
+		List<Map<String, Object>> filters = new ArrayList<>((List<Map<String, Object>>) asked.get("filters"));
+		Object bindings = asked.remove("paramBindings");
+		if (bindings instanceof List<?> list)
+			for (Map<String, Object> binding : (List<Map<String, Object>>) list)
+				filters.add(Map.of("member", binding.get("member"), "operator", binding.get("operator"),
+						"values", List.of("${" + binding.get("param") + "}")));
+		asked.put("filters", filters);
+
+		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(Files.readString(Path.of(SHOP)));
+		return CubeSqlGenerator.buildQuery(cube, asked, "duckdb").toInlineSql("duckdb");
+	}
+
+	// ── What the canvas holds ────────────────────────────────────────────────────
 
 	@Test
-	@DisplayName("Every tile's frozen SQL carries the dashboard's parameter, not a country")
-	void theBindingIsWhatTheFrozenSqlCarries() throws Exception {
+	@DisplayName("Every tile's SQL is the cube's own answer to its question, and carries the dashboard's filter")
+	void theBindingIsWhatTheSqlCarries() throws Exception {
 
-		for (Map<String, Object> widget : canvas(true)) {
-			@SuppressWarnings("unchecked")
-			String sql = String.valueOf(((Map<String, Object>) widget.get("dataSource")).get("generatedSql"));
-			// The binding's own line, in the form a list parameter is bound in: the name stands
-			// alone, so `Germany` binds as one value and `*` is rewritten to 1=1.
-			assertTrue(sql.contains("cube_demo.shop_customers.country IN (${country})"),
-					widget.get("id") + " carries the parameter: " + sql);
-			// And the author's own filter is beside it, on its own line, as the cube wrote it.
+		List<Map<String, Object>> tiles = tiles(sample());
+		assertEquals(5, tiles.size(), "four tiles that show an answer, and the cube itself");
+
+		for (Map<String, Object> tile : tiles) {
+			String sql = savedSql(tile);
+			// A cube changed after the canvas was saved would leave the sample behind it.
+			assertEquals(sqlOf(tile), sql, tile.get("id") + " holds the SQL the shipped cube gives");
+			// The condition stands on a line of its own, so it can be left out when nothing is picked.
+			assertTrue(sql.lines().anyMatch(line -> line.trim()
+					.matches("(WHERE|AND) cube_demo\\.shop_customers\\.country = \\$\\{country\\}")),
+					tile.get("id") + " carries the filter: " + sql);
+			// Net Sales leaves the cancelled and the returned orders out by itself, and a tile that
+			// counts something else is told to: otherwise it would not agree with the money beside it.
 			assertTrue(sql.contains("cube_demo.shop_orders.status NOT IN ('Cancelled', 'Returned')"),
-					widget.get("id") + " excludes the cancelled and the returned: " + sql);
-			assertFalse(sql.contains("'Germany'"),
-					"No country is frozen into the dashboard: " + sql);
+					tile.get("id") + " excludes the cancelled and the returned: " + sql);
+			assertFalse(sql.contains("'Germany'"), "No country is frozen into the dashboard: " + sql);
 		}
 
-		// The negative half: the same four questions without the binding freeze the same SQL with
-		// no parameter in it at all - which is the dashboard that ignores its own filter.
-		for (Map<String, Object> widget : canvas(false)) {
-			@SuppressWarnings("unchecked")
-			String sql = String.valueOf(((Map<String, Object>) widget.get("dataSource")).get("generatedSql"));
-			assertFalse(sql.contains("${country}"), widget.get("id") + ": " + sql);
-			assertFalse(sql.contains("shop_customers.country"), widget.get("id") + ": " + sql);
-		}
+		// The negative half: the same questions without the binding know nothing of a country.
+		for (Map<String, Object> tile : tiles(unbound()))
+			assertFalse(savedSql(tile).contains("country"), tile.get("id") + ": " + savedSql(tile));
 	}
 
+	// ── What it is published as ──────────────────────────────────────────────────
+
 	@Test
-	@DisplayName("The exported dashboard is the sample that ships")
+	@DisplayName("The sample that ships is what the exporter writes for its canvas")
 	void theSampleIsWhatTheExporterWrites() throws Exception {
 
-		DashboardFileGenerator.GeneratedFiles files = DashboardFileGenerator.generate(
-				shippedCanvas(true), parameters(), REPORT_ID, API, CONNECTION);
-		String script = ScriptAssembler.assemble(shippedCanvas(true), parameters()).text();
+		Map<String, String> exported = DashboardDemosExporter.publish(sample());
+		if (Boolean.getBoolean(DashboardDemosExporter.WRITE))
+			System.out.println("-Ddd.write=true: " + DashboardDemosExportParityTest.install(sample(), exported,
+					published()));
+		assertEquals(published(), exported, "regenerate with -Ddd.write=true");
 
-		assertShips("-script.groovy", script);
-		assertShips("-template.html", files.templateHtml());
-		assertShips("-report-parameters-spec.groovy", files.parametersSpecGroovy());
-		assertShips("-chart-config.groovy", files.chartConfigGroovy());
-		assertShips("-tabulator-config.groovy", files.tabulatorConfigGroovy());
-		assertShips("-value-config.json", files.valueConfigJson());
+		String template = exported.get(REPORT_ID + "-template.html");
+		String cubeWidgets = exported.get(REPORT_ID + "-cube-widgets.json");
 
-		// The page opens with what it is: the title widget's heading and the line under it, above
-		// everything else the reader sees. A dashboard reached by a share link has nothing else to
-		// say so (D2).
-		assertTrue(files.templateHtml().contains("<h1>Country Sales</h1>"), files.templateHtml());
-		assertTrue(files.templateHtml().contains("What the country you picked sold"),
-				files.templateHtml());
-		assertTrue(files.templateHtml().indexOf("Country Sales</h1>")
-				< files.templateHtml().indexOf("<rb-value"), files.templateHtml());
+		// The page opens with what it is: the heading and the line under it, above everything else the
+		// reader sees. A dashboard reached by a share link has nothing else to say so (D2).
+		assertTrue(template.contains("<h1>Country Sales</h1>"), template);
+		assertTrue(template.contains("What the country you picked sold"), template);
+		assertTrue(template.indexOf("Country Sales</h1>") < template.indexOf("<rb-value"), template);
 
-		// Both modes on one dashboard: four tiles carry frozen SQL, and the fifth is the cube.
-		assertShips("-cube-widgets.json", files.cubeWidgetsJson());
+		// The filter the tiles are bound to is the one the dashboard offers.
+		assertTrue(exported.get(REPORT_ID + "-report-parameters-spec.groovy").contains("parameter('country')"));
+		assertTrue(template.contains("<rb-parameters"), template);
+
+		// Both kinds on one dashboard: four tiles that show an answer, and the cube itself. Its title is
+		// its own: the question it opens with is only the first of many.
+		assertTrue(template.contains("<rb-cube-renderer"), template);
+		assertTrue(template.contains("Ask your own questions"), template);
+		assertFalse(template.contains("Net Sales by channel"), template);
 
 		// The live tile offers exactly these six stories, in this order (D7): a reader opening the
-		// dashboard cold is told what the cube can answer, in the words of this dashboard.
-		int at = -1;
-		for (String story : STORIES) {
-			int found = files.cubeWidgetsJson().indexOf("\"" + story + "\"");
-			assertTrue(found > at, "exactly these six ids, in this order: " + story
-					+ " in " + files.cubeWidgetsJson());
-			at = found;
-		}
-		// The negative half: the stories that would fight this dashboard are named nowhere, and a
-		// tile that named none would carry no key at all.
-		for (String left : List.of("sales-by-country", "customers-by-country", "what-sells",
-				"customers-by-category")) {
-			assertFalse(files.cubeWidgetsJson().contains("\"" + left + "\""),
-					left + " is not one of this dashboard's six: " + files.cubeWidgetsJson());
-		}
-		assertTrue(files.templateHtml().contains("rb-cube-renderer"), files.templateHtml());
-		// The binding rides in the entry, never in the markup and never in a request.
-		assertTrue(files.cubeWidgetsJson().contains("\"paramBindings\""), files.cubeWidgetsJson());
-		assertTrue(files.cubeWidgetsJson().contains("\"param\" : \"country\""), files.cubeWidgetsJson());
-		assertTrue(files.cubeWidgetsJson().contains("\"member\" : \"Country\""), files.cubeWidgetsJson());
-		// And what the live cube opens with is the author's own question, with no parameter name
-		// standing in it: `${country}` is the frozen tiles' way of carrying the filter, not this
-		// one's.
-		assertFalse(files.cubeWidgetsJson().contains("${country}"), files.cubeWidgetsJson());
-		// And the parameter the tiles are bound to is the one the dashboard offers.
-		assertTrue(files.parametersSpecGroovy().contains("parameter('country')"), files.parametersSpecGroovy());
-		assertTrue(files.templateHtml().contains("<rb-parameters"), files.templateHtml());
+		// dashboard cold is told what the cube can answer. The ones left out would fight this dashboard:
+		// the two that group by Country would answer in one row.
+		Map<?, ?> entry = (Map<?, ?>) JSON.readValue(cubeWidgets, Map.class).get("tabulator_live-shop");
+		assertEquals(STORIES, entry.get("showHints"));
+
+		// The binding rides in the entry, never in the markup and never in a request; and what the cube
+		// opens with is the author's own question, with no name of a filter in it.
+		assertEquals(List.of(Map.of("param", "country", "member", "Country", "operator", "equals")),
+				entry.get("paramBindings"));
+		assertFalse(cubeWidgets.contains("${country}"), cubeWidgets);
 	}
 
 	@Test
-	@DisplayName("The script binds the country and leaves the line out when nothing is picked")
+	@DisplayName("The script binds the country and never writes it into the SQL")
 	void theScriptBindsRatherThanWritesTheCountry() throws Exception {
 
-		String script = ScriptAssembler.assemble(canvas(true), parameters()).text();
+		String script = shipped("-script.groovy");
 
-		// The value is bound, never written into the SQL text: a dashboard that pasted it in would
-		// be one quote away from being a different question. query() turns the line off when
-		// nothing is picked.
-		assertTrue(script.contains("cube_demo.shop_customers.country IN (:country)"), script);
+		// A dashboard that pasted the value in would be one quote away from being a different question.
+		assertTrue(script.contains("cube_demo.shop_customers.country = :country"), script);
 		assertFalse(script.contains("'Germany'"), script);
 		assertFalse(script.contains("${country}"), script);
+		// The live cube is asked while it is looked at: the script holds nothing for it.
+		assertFalse(script.contains("live-shop"), script);
 	}
 
 	// ── What the published dashboard answers ─────────────────────────────────────
@@ -387,7 +220,7 @@ class CubeCountrySalesDashboardTest {
 
 		try (Connection connection = duckdb()) {
 
-			Map<String, List<Map<String, Object>>> germany = answers(canvas(true), "Germany", connection);
+			Map<String, List<Map<String, Object>>> germany = answers(sample(), "Germany", connection);
 			assertEquals(859422.88, money(germany, "value_netsales_net", "NetSales"), 0.01,
 					"Germany's net sales");
 			assertEquals(3508.0, money(germany, "value_units_units", "Units"), 0.5, "Germany's units");
@@ -404,7 +237,7 @@ class CubeCountrySalesDashboardTest {
 			assertEquals(859422.88, categories.values().stream().mapToDouble(Double::doubleValue).sum(),
 					0.05, "the categories add up to the KPI beside them");
 
-			Map<String, List<Map<String, Object>>> all = answers(canvas(true), ALL, connection);
+			Map<String, List<Map<String, Object>>> all = answers(sample(), ALL, connection);
 			assertEquals(3571889.64, money(all, "value_netsales_net", "NetSales"), 0.01,
 					"the whole shop's net sales");
 			assertEquals(14438.0, money(all, "value_units_units", "Units"), 0.5, "the whole shop's units");
@@ -414,9 +247,8 @@ class CubeCountrySalesDashboardTest {
 
 			// The question every real dashboard gets asked: All is more than the countries add up
 			// to, because the guest orders have no customer and so belong to no country.
-			Map<String, List<Map<String, Object>>> guestless = answers(canvas(true), "Germany", connection);
 			assertTrue(money(all, "value_netsales_net", "NetSales")
-					> money(guestless, "value_netsales_net", "NetSales"),
+					> money(germany, "value_netsales_net", "NetSales"),
 					"All holds what no country does");
 		}
 	}
@@ -427,16 +259,11 @@ class CubeCountrySalesDashboardTest {
 
 		try (Connection connection = duckdb()) {
 
-			// The same canvas with the binding dropped - what the dashboard was before this TODO.
-			Map<String, List<Map<String, Object>>> germany = answers(canvas(false), "Germany", connection);
+			Map<String, List<Map<String, Object>>> germany = answers(unbound(), "Germany", connection);
 			assertEquals(3571889.64, money(germany, "value_netsales_net", "NetSales"), 0.01,
 					"Germany is picked and the unbound KPI still answers the whole shop");
 			assertEquals(14438.0, money(germany, "value_units_units", "Units"), 0.5,
 					"and so does the unbound Units KPI");
-
-			// Which is the check going red: the story's own number is not what it answers.
-			assertTrue(Math.abs(money(germany, "value_netsales_net", "NetSales") - 859422.88) > 1.0,
-					"an unbound tile cannot pass the Germany check");
 		}
 	}
 
@@ -446,16 +273,16 @@ class CubeCountrySalesDashboardTest {
 
 		Map<String, List<Map<String, Object>>> reported;
 		try (Connection connection = duckdb()) {
-			reported = answers(canvas(true), ALL, connection);
+			reported = answers(sample(), ALL, connection);
 		}
 
 		// The positive half: the file the sample ships, parsed by the chart DSL the runtime parses it
 		// with, plots a column the widget's SQL really returned - so there is something to draw.
-		assertChartsPlotColumnsTheirSqlReturns(shipped(REPORT_ID + "-chart-config.groovy"), reported);
+		assertChartsPlotColumnsTheirSqlReturns(shipped("-chart-config.groovy"), reported);
 
 		// And the reader is told what they are looking at, over the chart.
-		assertTrue(shipped(REPORT_ID + "-template.html").contains(
-				"id=\"tileTitle-chart_orders-channel\""), "the chart has a title on the page");
+		assertTrue(shipped("-template.html").contains("id=\"tileTitle-chart_orders-channel\""),
+				"the chart has a title on the page");
 
 		// The negative half, and the defect the owner met: `title`, `xField` and `yFields` are not
 		// chart DSL keywords, so the chart is built with no dataset at all - four channel names on an
@@ -509,16 +336,12 @@ class CubeCountrySalesDashboardTest {
 		}
 	}
 
-	// ── The two paths ────────────────────────────────────────────────────────────
+	// ── Helpers ──────────────────────────────────────────────────────────────────
 
 	/** What the published dashboard answers for this canvas and this picked country. */
-	private static Map<String, List<Map<String, Object>>> answers(List<Map<String, Object>> widgets,
-			String country, Connection connection) throws Exception {
-
-		String script = ScriptAssembler.assemble(widgets, parameters()).text();
-		Map<String, Object> values = new LinkedHashMap<>();
-		values.put("country", country);
-		return PublishedDataScript.run(script, connection, values, parameters());
+	private static Map<String, List<Map<String, Object>>> answers(Demo canvas, String country,
+			Connection connection) throws Exception {
+		return DashboardDemos.answers(canvas, Map.of("country", country), connection);
 	}
 
 	/** The one number a KPI tile reported. */
@@ -542,28 +365,16 @@ class CubeCountrySalesDashboardTest {
 		return out;
 	}
 
-	// ── Helpers ──────────────────────────────────────────────────────────────────
-
-	/** The SQL the canvas freezes: what {@code POST /api/cubes/{id}/sql} answers. */
-	private static String frozenSql(Map<String, Object> selection) throws Exception {
-		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(Files.readString(Path.of(SHOP)));
-		CubeQuery query = CubeSqlGenerator.buildQuery(cube, selection, "duckdb");
-		return query.toInlineSql("duckdb");
-	}
-
-	/** The sample ships what the exporter writes; a run with {@code -Ddd.write=true} ships it, as for the other demos. */
-	private static void assertShips(String file, String written) throws Exception {
-		if (Boolean.getBoolean(DashboardDemosExporter.WRITE))
-			Files.writeString(Paths.get(SAMPLE_DIR, REPORT_ID + file), written);
-		assertEquals(shipped(REPORT_ID + file), written, "regenerate with -Ddd.write=true: " + file);
+	/** The files the sample ships that the exporter wrote, by name. */
+	private static Map<String, String> published() throws Exception {
+		Map<String, String> files = DashboardDemosExporter.shipped(sample());
+		files.remove("keep.txt");
+		return files;
 	}
 
 	/** One of the sample's shipped files. */
-	private static String shipped(String name) throws Exception {
-		Path path = Paths.get(SAMPLE_DIR, name);
-		if (!Files.exists(path))
-			throw new IllegalStateException("The sample is missing a file: " + path.toAbsolutePath());
-		return Files.readString(path);
+	private static String shipped(String suffix) throws Exception {
+		return Files.readString(Path.of(DashboardDemos.SAMPLES, REPORT_ID, REPORT_ID + suffix));
 	}
 
 	/** A throwaway DuckDB carrying the frozen {@code cube_demo} rows. */

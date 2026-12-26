@@ -142,7 +142,7 @@ test.describe('', async () => {
           'and one dataset plots the orders',
         ).toEqual(['Orders']);
         await expect(page.locator('[id="tileTitle-chart_orders-channel"]'), 'the chart has its title')
-          .toHaveText('Orders by Channel');
+          .toHaveText('Orders by channel');
         // And it is drawn: the chart component really put a canvas on the page.
         await expect(page.locator('[id^="chartCanvas-"]'), 'the chart is drawn at all').toHaveCount(1);
 
@@ -256,6 +256,15 @@ test.describe('', async () => {
         await expect(page.locator('#cubePanelHeader'), 'the tile names its cube and its filter')
           .toHaveText('\u25be Online Sales \u00b7 Country: Germany (dashboard); Status: not Cancelled and not Returned',
             { timeout: 60000 });
+
+        // A reader who opens that filter sees the same: the two are ticked, and the box says that the ticked ones are left out.
+        // Closing the window again changes nothing.
+        await page.click('#btnFilter-Status');
+        await expect(page.locator('#chkFilterLeavesOut'), 'all except the ticked ones').toBeChecked({ timeout: 30000 });
+        for (const left of ['Cancelled', 'Returned'])
+          await expect(page.locator(`#Status_cb_${left}`), `${left} is ticked`).toBeChecked();
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#chkFilterLeavesOut'), 'Escape closes it').toHaveCount(0);
 
         // The chip says `not`, and the rows are the answer to NOT IN - not to IN. The cube is asked
         // what the chip says; asked again directly it gives the rows the card drew; and asked the
@@ -411,7 +420,7 @@ test.describe('', async () => {
           .not.toBeCloseTo(1092301.89, 1);
 
         // All is not a country: it adds no filter at all, and the cube is the whole shop again.
-        const allLive = await askCube({ country: '*' }, ['Channel']);
+        const allLive = await askCube({ country: '' }, ['Channel']);
         expect(netSalesOf(allLive), 'All is the whole shop').toBeCloseTo(3571889.64, 1);
 
         // A tick the viewer made survives the filter bar: the widget is replaced when the
@@ -443,7 +452,7 @@ test.describe('', async () => {
 
         // What the cube answers for that tick, taken from the cube itself rather than written
         // here: whatever the shop's channels are called, one of them has to be on the screen.
-        const everyChannel = await askCube({ country: '*' }, ['Channel']);
+        const everyChannel = await askCube({ country: '' }, ['Channel']);
         const aChannel = String((everyChannel.data as Record<string, unknown>[])[0].Channel);
 
         await page.check('#chk-dim-Channel');
@@ -1778,7 +1787,7 @@ test.describe('', async () => {
         const { expect } = await import('@playwright/test');
         await expect(page.locator('#dashboard-g-dashboard')).toBeVisible({ timeout: 10000 });
 
-        // Run shared dashboard assertions — default "-- All --" (unfiltered)
+        // Run shared dashboard assertions — "All" stands in the filter by itself (unfiltered)
         await assertDashboardRendersCorrectly(page, 'g-dashboard');
 
         // Exercise the country parameter filter — select "Germany"

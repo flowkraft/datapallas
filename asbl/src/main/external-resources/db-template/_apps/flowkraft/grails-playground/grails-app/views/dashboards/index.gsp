@@ -157,6 +157,7 @@
                             <h6><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="inline-block w-4 h-4 mr-2 text-primary"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18 9 11.25l4.306 4.306a11.95 11.95 0 0 1 5.814-5.518l2.74-1.22m0 0-5.94-2.281m5.94 2.28-2.28 5.941"/></svg>Revenue Trend</h6>
                             <div class="chart-container">
                                 <rb-chart
+                                    fill-height
                                     id="rb-revenueTrend"
                                     report-id="dashboard-cfo"
                                     component-id="revenueTrend"
@@ -171,6 +172,7 @@
                             <h6><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="inline-block w-4 h-4 mr-2" style="color: #7c3aed;"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6a7.5 7.5 0 1 0 7.5 7.5h-7.5V6Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5H21A7.5 7.5 0 0 0 13.5 3v7.5Z"/></svg>Revenue by Category</h6>
                             <div class="chart-container">
                                 <rb-chart
+                                    fill-height
                                     id="rb-revenueByCategory"
                                     report-id="dashboard-cfo"
                                     component-id="revenueByCategory"
@@ -187,13 +189,16 @@
                     <div style="grid-column:span 4">
                         <div class="dash-panel" id="panel-topCustomers">
                             <h6><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="inline-block w-4 h-4 mr-2" style="color: #06b6d4;"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z"/></svg>Top 5 Customers</h6>
-                            <rb-tabulator
-                                id="rb-topCustomers"
-                                report-id="dashboard-cfo"
-                                component-id="topCustomers"
-                                api-base-url="${RbUtils.apiBaseUrl}"
-                                embed-token="${RbUtils.embedToken('dashboard-cfo')}"
-                            ></rb-tabulator>
+                            <div class="chart-container">
+                                <rb-tabulator
+                                    fill-height
+                                    id="rb-topCustomers"
+                                    report-id="dashboard-cfo"
+                                    component-id="topCustomers"
+                                    api-base-url="${RbUtils.apiBaseUrl}"
+                                    embed-token="${RbUtils.embedToken('dashboard-cfo')}"
+                                ></rb-tabulator>
+                            </div>
                         </div>
                     </div>
                     <div style="grid-column:span 4">
@@ -201,6 +206,7 @@
                             <h6><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="inline-block w-4 h-4 mr-2" style="color: #eab308;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>Accounts Receivable Aging</h6>
                             <div class="chart-container">
                                 <rb-chart
+                                    fill-height
                                     id="rb-arAging"
                                     report-id="dashboard-cfo"
                                     component-id="arAging"
@@ -215,6 +221,7 @@
                             <h6><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="inline-block w-4 h-4 mr-2" style="color: #ec4899;"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 0 1 7.843 4.582M12 3a8.997 8.997 0 0 0-7.843 4.582m15.686 0A11.953 11.953 0 0 1 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0 1 12 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 0 1 3 12c0-1.605.42-3.113 1.157-4.418"/></svg>Revenue by Country</h6>
                             <div class="chart-container">
                                 <rb-chart
+                                    fill-height
                                     id="rb-revenueByCountry"
                                     report-id="dashboard-cfo"
                                     component-id="revenueByCountry"

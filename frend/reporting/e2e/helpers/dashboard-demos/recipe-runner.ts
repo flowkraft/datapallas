@@ -15,7 +15,7 @@ import { addDashboardFilters } from '../dashboard-filters-helper';
 import {
   addAggregation, addComputedColumn, addCubeToCanvas, addFormula, addGroupBy, addPercentageOfRows, addTableToCanvas, addUIElement, addVisualFilter, addVisualSort,
   addWidgetFromQuery, askCube, bindCubeMember, bindVisualFilterToParam, changeAggregation, conditionColumns, duplicateWidget, glanceAtFinetune, glanceAtVisual, matchAnyFilter, pickColumn, publishDashboard, runGroovyScript,
-  runSqlQuery, setAggregationCondition, setConditionValue, setTimeBucket, setVisualLimit, showAggregationAs, showColumns, switchToWidget, unbindCubeMember, waitForAnswer,
+  runSqlQuery, setAggregationCondition, setConditionValue, setTimeBucket, setVisualLimit, showAggregationAs, showColumns, showTheCubeItself, switchToWidget, unbindCubeMember, waitForAnswer,
 } from '../explore-data-test-helper';
 import { placeWidget } from '../widget-place-helper';
 import {
@@ -80,6 +80,7 @@ async function doStep(page: Page, step: Step): Promise<RecipeResult | undefined>
     case 'duplicate': await duplicateWidget(page, step.of); return undefined;
     case 'visualQuery': await askByClicks(page, step.query); return undefined;
     case 'cubeFields': await askTheCube(page, step.cube); return undefined;
+    case 'viewersPick': await showTheCubeItself(page); return undefined;
     case 'sql': await runSqlQuery(page, step.sql); return undefined;
     case 'script': await runGroovyScript(page, step.script); return undefined;
     case 'look': await lookAtTheOtherSide(page, step.at, step.sees); return undefined;

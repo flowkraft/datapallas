@@ -1,10 +1,9 @@
+// A filter nobody has to fill in: "All" is its first choice by itself, and means no value.
 reportParameters {
-    parameter('country') {
-        type 'string'
-        label 'Country'
-        defaultValue '-- All --'
-        required false
-        control 'select'
-        choices "SELECT '-- All --' AS ShipCountry UNION ALL SELECT DISTINCT ShipCountry FROM Orders WHERE ShipCountry IS NOT NULL ORDER BY ShipCountry"
-    }
+  parameter('country') {
+    label 'Country'
+    type 'string'
+    control 'select'
+    choices 'SELECT DISTINCT ShipCountry FROM Orders WHERE ShipCountry IS NOT NULL ORDER BY ShipCountry'
+  }
 }

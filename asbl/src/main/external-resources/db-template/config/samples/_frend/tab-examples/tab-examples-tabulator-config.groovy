@@ -6,6 +6,17 @@
  * label for the heading the column shows.
  * Use these examples together with the Tabulator docs for the full picture.
  *
+ * How the cells of a column are written has words of its own, the same a number and a chart take:
+ *
+ *   format "currency"; currency "EUR"; decimals 0; compact true     ← also number, percent (0.73 is 73%),
+ *                                                                     percent100 (73 is 73%), date, boolean, url, ...
+ *   highlight([kind: "bars"])                                       ← also scale, above, below
+ *
+ * and totals true, beside options { }, adds a row with the total of each column that adds up.
+ *
+ * SAY ONLY WHAT IS DIFFERENT. A column of numbers stands on the right and sorts as numbers by itself, and what
+ * format leaves out the column's name says: a revenue is money, a discount_pct a percentage.
+ *
  * ⚠️  IMPORTANT — These examples use named blocks as a SHOWCASE CONVENIENCE only
  *
  * ALL examples use tabulator('name') { ... } because they are packed into a
@@ -19,7 +30,7 @@
  *     options { layout "fitColumns" }
  *     columns {
  *       column { label "Name"; field "name" }
- *       column { label "Revenue"; field "revenue"; formatter "money" }
+ *       column { label "Revenue"; field "revenue"; format "currency"; currency "EUR" }
  *     }
  *   }
  *
@@ -52,7 +63,6 @@ tabulator('virtualDomVertical') {
     column {
       label "Progress"
       field "progress"
-      sorter "number"
     }
     column {
       label "Gender"
@@ -99,8 +109,6 @@ tabulator('fitToData') {
     column {
       label "Progress"
       field "progress"
-      hozAlign "right"
-      sorter "number"
     }
     column {
       label "Gender"
@@ -145,8 +153,6 @@ tabulator('fitToDataAndFill') {
     column {
       label "Progress"
       field "progress"
-      hozAlign "right"
-      sorter "number"
     }
     column {
       label "Gender"
@@ -180,8 +186,6 @@ tabulator('fitToDataAndStretchLastColumn') {
     column {
       label "Progress"
       field "progress"
-      hozAlign "right"
-      sorter "number"
     }
     column {
       label "Gender"
@@ -214,8 +218,6 @@ tabulator('fitTableAndColumnsToData') {
     column {
       label "Progress"
       field "progress"
-      hozAlign "right"
-      sorter "number"
     }
     column {
       label "Gender"
@@ -240,8 +242,6 @@ tabulator('fitToWidth') {
     column {
       label "Progress"
       field "progress"
-      hozAlign "right"
-      sorter "number"
     }
     column {
       label "Gender"
@@ -291,8 +291,6 @@ tabulator('responsiveLayout') {
     column {
       label "Progress"
       field "progress"
-      hozAlign "right"
-      sorter "number"
       width 150
     }
     column {
@@ -348,8 +346,6 @@ tabulator('responsiveLayoutCollapsedList') {
     column {
       label "Progress"
       field "progress"
-      hozAlign "right"
-      sorter "number"
       width 150
     }
     column {
@@ -481,7 +477,7 @@ tabulator('columnGroups') {
     }
     column {
       label "Work Info"
-      columns([[label: "Progress", field: "progress", hozAlign: "right", sorter: "number", width: 100], [label: "Rating", field: "rating", hozAlign: "center", width: 80], [label: "Driver", field: "car", hozAlign: "center", width: 80]])
+      columns([[label: "Progress", field: "progress", width: 100], [label: "Rating", field: "rating", hozAlign: "center", width: 80], [label: "Driver", field: "car", hozAlign: "center", width: 80]])
     }
     column {
       label "Personal Info"
@@ -505,7 +501,6 @@ tabulator('verticalColumnHeaders') {
     column {
       label "Progress"
       field "progress"
-      sorter "number"
       hozAlign "left"
       formatter "progress"
       editable true
@@ -560,7 +555,6 @@ tabulator('rowHeader') {
     column {
       label "Progress"
       field "progress"
-      sorter "number"
       hozAlign "left"
       formatter "progress"
       editable true
@@ -608,7 +602,6 @@ tabulator('frozenColumns') {
     column {
       label "Progress"
       field "progress"
-      sorter "number"
       hozAlign "left"
       formatter "progress"
       width 200
@@ -658,7 +651,6 @@ tabulator('frozenRows') {
     column {
       label "Progress"
       field "progress"
-      sorter "number"
       hozAlign "left"
       formatter "progress"
       width 200
@@ -760,7 +752,6 @@ tabulator('formatters') {
       field "progress"
       formatter "progress"
       formatterParams([color: ["#00dd00", "orange", "rgb(255,0,0)"]])
-      sorter "number"
       width 100
     }
     column {
@@ -813,7 +804,6 @@ tabulator('persistentConfiguration') {
       label "Progress"
       field "progress"
       width 100
-      sorter "number"
     }
     column {
       label "Gender"
@@ -861,7 +851,6 @@ tabulator('columnCalculations') {
       label "Progress"
       field "progress"
       width 100
-      sorter "number"
       bottomCalc "avg"
       bottomCalcParams([precision: 3])
     }
@@ -912,7 +901,6 @@ tabulator('noColumnHeaders') {
     column {
       label "Progress"
       field "progress"
-      sorter "number"
       hozAlign "left"
       formatter "progress"
       width 200
@@ -962,7 +950,6 @@ tabulator('rtlTextDirection') {
     column {
       label "Progress"
       field "progress"
-      sorter "number"
       hozAlign "left"
       formatter "progress"
       width 200
@@ -1021,7 +1008,6 @@ tabulator('editableData') {
     column {
       label "Progress"
       field "progress"
-      sorter "number"
       hozAlign "left"
       formatter "progress"
       width 140
@@ -1077,7 +1063,6 @@ tabulator('validateUserInput') {
     column {
       label "Progress"
       field "progress"
-      sorter "number"
       hozAlign "left"
       editor true
       validator(["min:0", "max:100", "numeric"])
@@ -1128,7 +1113,6 @@ tabulator('filterDataInHeader') {
       field "progress"
       width 150
       formatter "progress"
-      sorter "number"
       // tabulator.info: headerFilter:minMaxFilterEditor (custom JS function)
       // headerFilterFunc:minMaxFilterFunction (custom JS function)
       // headerFilterLiveFilter:false
@@ -1197,7 +1181,6 @@ tabulator('sorters') {
     column {
       label "Progress"
       field "progress"
-      hozAlign "right"
       headerSortTristate true
     }
     column {
@@ -1251,7 +1234,6 @@ tabulator('groupingData') {
       label "Progress"
       field "progress"
       formatter "progress"
-      sorter "number"
     }
     column {
       label "Gender"
@@ -1305,7 +1287,6 @@ tabulator('pagination') {
       label "Progress"
       field "progress"
       formatter "progress"
-      sorter "number"
     }
     column {
       label "Gender"
@@ -1358,8 +1339,6 @@ tabulator('selectableRows') {
       label "Progress"
       field "progress"
       width 100
-      hozAlign "right"
-      sorter "number"
     }
     column {
       label "Gender"
@@ -1409,8 +1388,6 @@ tabulator('selectableRowsWithTickbox') {
       label "Progress"
       field "progress"
       width 100
-      hozAlign "right"
-      sorter "number"
     }
     column {
       label "Gender"
@@ -1463,8 +1440,6 @@ tabulator('selectableCellRange') {
       label "Progress"
       field "progress"
       width 100
-      hozAlign "right"
-      sorter "number"
     }
     column {
       label "Gender"
@@ -1526,8 +1501,6 @@ tabulator('selectableCellRangeWithClipboard') {
       label "Progress"
       field "progress"
       width 100
-      hozAlign "right"
-      sorter "number"
     }
     column {
       label "Gender"
@@ -1577,7 +1550,6 @@ tabulator('movableRows') {
       label "Progress"
       field "progress"
       formatter "progress"
-      sorter "number"
     }
     column {
       label "Gender"
@@ -1631,7 +1603,6 @@ tabulator('movableRowsWithGroups') {
       label "Progress"
       field "progress"
       formatter "progress"
-      sorter "number"
     }
     column {
       label "Gender"

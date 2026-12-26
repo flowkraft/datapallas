@@ -5,6 +5,7 @@ tabulator('tabulator_net-category') {
     autoColumnsDefinitions([
       [
         field: 'NetSales',
+        title: 'Net Sales',
         format: 'currency',
         currency: 'EUR'
       ]
@@ -20,6 +21,7 @@ tabulator('tabulator_live-shop') {
     autoColumnsDefinitions([
       [
         field: 'NetSales',
+        title: 'Net Sales',
         format: 'currency',
         currency: 'EUR'
       ]

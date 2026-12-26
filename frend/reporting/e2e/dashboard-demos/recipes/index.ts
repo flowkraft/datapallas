@@ -31,6 +31,7 @@ import { recipe as r25 } from './25-dd-segment-vs-all.recipe';
 import { recipe as l11 } from './11-dd-customer-360-low-code.recipe';
 import { recipe as l19 } from './19-dd-inventory-low-code.recipe';
 import { recipe as l20 } from './20-dd-fulfillment-low-code.recipe';
+import { recipe as countrySales } from './cube-country-sales.recipe';
 
 /** Recipe by `<nn>-<id>`, e.g. `01-dd-executive-overview`. */
 export const RECIPES: Record<string, Recipe> = {
@@ -64,3 +65,6 @@ export const RECIPES: Record<string, Recipe> = {
 // The "(low-code)" twins (plan-dashboard-demos-low-code.md, TODO 8): the same dashboards built with
 // less code, walked by canvas-dashboard-demos-low-code.spec.ts in this order.
 export const LOW_CODE_RECIPES: Recipe[] = [l11, l19, l20];
+
+/** The sample on a cube, which is on no card of the Gallery. */
+export const COUNTRY_SALES: Recipe = countrySales;

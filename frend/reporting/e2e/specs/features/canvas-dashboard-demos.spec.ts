@@ -12,6 +12,9 @@
 // the recipes, the values are the checks. A demo added to the index and given a recipe is walked
 // with no new test code.
 //
+// After them the sample on a cube, Country Sales (`g-cube-country-sales`), the same way: it is on no Gallery card and has no checks
+// file, so its own test says what a reader sees on it.
+//
 // How to run (the owner does; written and type-checked, never run by the phase that wrote it):
 //   E2E_SPEC='canvas-dashboard-demos' bash asbl/ci/dp-ci.sh e2e
 //   E2E_SPEC='canvas-dashboard-demos' E2E_GREP='DD14' bash asbl/ci/dp-ci.sh e2e        (one demo)
@@ -32,10 +35,11 @@ import { Helpers } from '../../utils/helpers';
 import { FluentTester } from '../../helpers/fluent-tester';
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
 import { reseedDashDemoData, type AdminFetch } from '../../helpers/dashboard-demos-test-helper';
-import { DEMOS, loadCanvas, loadChecks, rebuiltWidgetsOf, shipCanvas, writesCanvases, type Demo } from '../../helpers/dashboard-demos/demo-catalog';
+import { DEMOS, loadCanvas, loadChecks, loadShippedCanvas, rebuiltWidgetsOf, shipCanvas, writesCanvases, type Demo } from '../../helpers/dashboard-demos/demo-catalog';
 import {
   assertDemoDashboard,
   openPublished,
+  reloadDashboard,
   runInteractions,
   watchForErrors,
 } from '../../helpers/dashboard-demos/published-dashboard-checks';
@@ -43,7 +47,7 @@ import { assertSameCanvas, stateOf } from '../../helpers/dashboard-demos/canvas-
 import { runRecipe } from '../../helpers/dashboard-demos/recipe-runner';
 import { createBuildShots } from '../../helpers/dashboard-demos/build-shots';
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
-import { RECIPES } from '../../dashboard-demos/recipes';
+import { COUNTRY_SALES, RECIPES } from '../../dashboard-demos/recipes';
 import {
   AGORA_APP_ID,
   AGORA_BASE_URL,
@@ -56,6 +60,7 @@ import {
   withFreshCanvas,
 } from '../../helpers/dashboard-demos/canvas-mechanics-helper';
 import { publishDashboard } from '../../helpers/explore-data-test-helper';
+import { canvasComponentId, publishedTile, type WidgetState } from '../../helpers/dashboard-test-helper';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const test = electronBeforeAfterAllTest as any;
@@ -158,6 +163,54 @@ test.describe('Dashboard Demos rebuilt in the Canvas', () => {
       }
     });
   }
+
+  test('(dashboard demos) Country Sales, the sample on a cube — rebuilt in the Canvas like a user, published, same as shipped', async () => {
+    test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+    const sample = 'g-cube-country-sales';
+    let reportId: string | undefined;
+
+    try {
+      await withFreshCanvas(page, 'E2E Country Sales', async (canvasId) => {
+        const published = await runRecipe(page, COUNTRY_SALES);
+        reportId = published.reportId;
+
+        // The canvas is the one that ships. Which of the cube's ready-made questions the page offers is said in the file only: the
+        // Canvas has no control for it, so what is built by clicks offers them all.
+        const rebuilt = await readCanvas(page, canvasId);
+        const state = stateOf(rebuilt);
+        const offered = stateOf(loadShippedCanvas(sample)).widgets.at(-1).dataSource.visualQuery.showHints;
+        expect(offered, 'the sample offers six of them').toHaveLength(6);
+        state.widgets.at(-1).dataSource.visualQuery.showHints = offered;
+        if (writesCanvases) shipCanvas(sample, { ...rebuilt, state }, COUNTRY_SALES);
+        assertSameCanvas({ ...rebuilt, state }, loadShippedCanvas(sample));
+
+        // And it works: the numbers of the whole shop, then of the one country a reader picks.
+        const [, net, units, byChannel, byCategory] = (state.widgets as WidgetState[]).map((w) => publishedTile(page, w.type, canvasComponentId(w)));
+        const watch = watchForErrors(page);
+        const body = await openPublished(page, published.reportId);
+        await expect(net, 'the shop, in money').toHaveText('€3,571,890', { timeout: 60_000 });
+        await expect(units, 'the shop, in units').toHaveText('14,438');
+        await expect(byChannel.locator('canvas'), 'the channels are drawn').toBeVisible();
+        await expect(byCategory, 'the table of the categories').toContainText('Displays');
+        await expect(byCategory).toContainText('€1,092,301.89');
+
+        // The cube itself says what it leaves out, and answers.
+        const cube = body.locator('[id^="widgetCube-"]');
+        await expect(cube.locator('#cubePanelHeader')).toContainText('Status: not Cancelled and not Returned', { timeout: 60_000 });
+        await expect(cube.locator('#cubeRuntimeResult'), 'and answers').toContainText('Marketplace', { timeout: 60_000 });
+
+        await body.locator('#country').selectOption('Germany');
+        await reloadDashboard(body);
+        await expect(net, 'Germany, in money').toHaveText('€859,423', { timeout: 60_000 });
+        await expect(units, 'Germany, in units').toHaveText('3,508');
+        await expect(byCategory, "Germany's Displays").toContainText('€261,897.29');
+        await expect(cube.locator('#chipDashFilter-Country'), 'the cube follows too').toContainText('Country: Germany', { timeout: 60_000 });
+        watch.assertNone('Country Sales rebuilt, on its own page');
+      });
+    } finally {
+      if (reportId) await deleteReportAsAdmin(reportId);
+    }
+  });
 
   /** Rename the canvas (its name is the dashboard's title) the way a person does. */
   async function renameCanvas(name: string): Promise<void> {

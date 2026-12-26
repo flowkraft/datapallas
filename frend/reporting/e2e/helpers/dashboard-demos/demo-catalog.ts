@@ -218,8 +218,8 @@ export function loadCanvas(id: string): Record<string, any> {
   );
 }
 
-/** The canvas a "(low-code)" twin ships (`g-<id>-low-code`). */
-export function loadTwinCanvas(reportId: string): Record<string, any> {
+/** The canvas a dashboard ships that is no demo of its own: a "(low-code)" twin, or the sample on a cube. */
+export function loadShippedCanvas(reportId: string): Record<string, any> {
   return readJson<Record<string, any>>(path.join(SAMPLES_PATH, reportId, `${reportId}.canvas.json`));
 }
 

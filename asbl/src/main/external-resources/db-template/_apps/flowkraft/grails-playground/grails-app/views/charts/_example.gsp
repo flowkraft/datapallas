@@ -3,6 +3,7 @@
     <h6 class="example-title">${title}</h6>
     <p class="example-desc">${desc}</p>
     <rb-chart
+        fill-height
         id="rb-${id}"
         report-id="charts-examples"
         component-id="${id}"

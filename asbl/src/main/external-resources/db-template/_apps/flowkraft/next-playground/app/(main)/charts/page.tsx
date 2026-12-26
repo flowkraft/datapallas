@@ -121,9 +121,10 @@ export default function ChartsPage() {
                     <div key={example.id} id={`example-${example.id}`} className="border border-base-300 rounded-lg mb-4 overflow-hidden p-4">
                       <h6 className="font-semibold text-sm mb-1">{example.title}</h6>
                       <p className="text-xs text-base-content/60 mb-3">{example.desc}</p>
-                      <div style={{ height: "400px" }}>
+                      <div style={{ height: "400px", position: "relative" }}>
                         {/* @ts-expect-error - Web component custom element */}
                         <rb-chart
+                          fill-height=""
                           id={`rb-${example.id}`}
                           report-id="charts-examples"
                           component-id={example.id}

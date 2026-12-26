@@ -594,6 +594,7 @@ const RECIPE_WORDS: Record<string, (s: any) => string> = {
   pickCube: (s) => `Add a widget on the cube ${s.cubeId}`,
   visualQuery: () => 'Build its query',
   cubeFields: () => 'Pick its fields',
+  viewersPick: () => 'Put the cube itself on the dashboard',
   sql: () => 'Write its SQL',
   script: () => 'Write its script',
   visualizeAs: (s) => `Show it as ${s.widget}`,

@@ -37,7 +37,7 @@ import {
   demoOf,
   loadCanvas,
   loadChecks,
-  loadTwinCanvas,
+  loadShippedCanvas,
   pad,
   rebuiltWidgetsOf,
   shipCanvas,
@@ -77,7 +77,7 @@ const adminFetch: AdminFetch = (url, init = {}) =>
   fetch(url, { ...init, headers: { ...(init.headers as Record<string, string>), ...Helpers.apiKeyHeader() } });
 
 const TWIN_TITLE = (recipe: Recipe) =>
-  `(dashboard demos low-code) DD${pad(recipe.nn)} ${recipe.title}`
+  `(dashboard demos low-code) DD${pad(recipe.nn!)} ${recipe.title}`
   + ' — the same dashboard with less code, held to its original\'s checks';
 
 test.describe('Dashboard Demos (low-code) twins rebuilt in the Canvas', () => {
@@ -122,13 +122,13 @@ test.describe('Dashboard Demos (low-code) twins rebuilt in the Canvas', () => {
       const original = demoOf(recipe.id.replace(/-low-code$/, ''));
       expect(recipe.nn, `${recipe.id} carries its original's number`).toBe(original.nn);
       const twinReportId = `g-${recipe.id}`;
-      const canvasName = `E2E DD${pad(recipe.nn)} ${recipe.title}`;
+      const canvasName = `E2E DD${pad(recipe.nn!)} ${recipe.title}`;
       let reportId: string | undefined;
 
       try {
         await withFreshCanvas(page, canvasName, async (canvasId) => {
           // 1. Everything done through the UI, as a person does it.
-          const shots = createBuildShots(page, recipe, original, { folder: `${pad(recipe.nn)}-${recipe.id}` });
+          const shots = createBuildShots(page, recipe, original, { folder: `${pad(recipe.nn!)}-${recipe.id}` });
           await shots.start();
           const published = await runRecipe(page, recipe, { capture: shots.capture });
           reportId = published.reportId;
@@ -137,7 +137,7 @@ test.describe('Dashboard Demos (low-code) twins rebuilt in the Canvas', () => {
           // 2. Same as its own shipped canvas.
           const rebuilt = await readCanvas(page, canvasId);
           if (writesCanvases) shipCanvas(twinReportId, rebuilt, recipe);
-          assertSameCanvas(rebuilt, loadTwinCanvas(twinReportId));
+          assertSameCanvas(rebuilt, loadShippedCanvas(twinReportId));
 
           // 3. Works like its original: the original's checks, on the dashboard the recipe published.
           const widgets = rebuiltWidgetsOf(original.id, stateOf(rebuilt));

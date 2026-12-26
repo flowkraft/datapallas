@@ -164,7 +164,7 @@ class DashboardDemosExportParityTest {
 	 * added, a file whose content moved, and a file the exporter no longer writes, which is removed
 	 * so a folder never keeps a sidecar for a tile the demo has lost.
 	 */
-	private static List<String> install(Demo demo, Map<String, String> exported,
+	static List<String> install(Demo demo, Map<String, String> exported,
 			Map<String, String> shipped) throws Exception {
 
 		List<String> changes = new ArrayList<>();

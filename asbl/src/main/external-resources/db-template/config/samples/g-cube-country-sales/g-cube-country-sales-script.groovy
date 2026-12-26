@@ -13,9 +13,7 @@ SELECT
 FROM cube_demo.shop_orders
 LEFT JOIN cube_demo.shop_order_lines ON cube_demo.shop_orders.order_id = cube_demo.shop_order_lines.order_id
 LEFT JOIN cube_demo.shop_customers ON cube_demo.shop_orders.customer_id = cube_demo.shop_customers.customer_id
-WHERE cube_demo.shop_orders.status NOT IN ('Cancelled', 'Returned')
-  AND cube_demo.shop_customers.country IN (:country)
-LIMIT 500
+WHERE cube_demo.shop_customers.country = :country
 ''')
 }
 
@@ -28,8 +26,7 @@ FROM cube_demo.shop_orders
 LEFT JOIN cube_demo.shop_order_lines ON cube_demo.shop_orders.order_id = cube_demo.shop_order_lines.order_id
 LEFT JOIN cube_demo.shop_customers ON cube_demo.shop_orders.customer_id = cube_demo.shop_customers.customer_id
 WHERE cube_demo.shop_orders.status NOT IN ('Cancelled', 'Returned')
-  AND cube_demo.shop_customers.country IN (:country)
-LIMIT 500
+  AND cube_demo.shop_customers.country = :country
 ''')
 }
 
@@ -42,12 +39,11 @@ SELECT
 FROM cube_demo.shop_orders
 LEFT JOIN cube_demo.shop_customers ON cube_demo.shop_orders.customer_id = cube_demo.shop_customers.customer_id
 WHERE cube_demo.shop_orders.status NOT IN ('Cancelled', 'Returned')
-  AND cube_demo.shop_customers.country IN (:country)
+  AND cube_demo.shop_customers.country = :country
 GROUP BY
   cube_demo.shop_orders.channel
 ORDER BY
   "Orders" DESC
-LIMIT 500
 ''')
 }
 
@@ -61,13 +57,11 @@ FROM cube_demo.shop_orders
 LEFT JOIN cube_demo.shop_order_lines ON cube_demo.shop_orders.order_id = cube_demo.shop_order_lines.order_id
 LEFT JOIN cube_demo.shop_products ON cube_demo.shop_order_lines.product_id = cube_demo.shop_products.product_id
 LEFT JOIN cube_demo.shop_customers ON cube_demo.shop_orders.customer_id = cube_demo.shop_customers.customer_id
-WHERE cube_demo.shop_orders.status NOT IN ('Cancelled', 'Returned')
-  AND cube_demo.shop_customers.country IN (:country)
+WHERE cube_demo.shop_customers.country = :country
 GROUP BY
   cube_demo.shop_products.category
 ORDER BY
   "NetSales" DESC
-LIMIT 500
 ''')
 }
 

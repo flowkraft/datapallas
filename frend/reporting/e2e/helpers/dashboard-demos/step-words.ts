@@ -47,6 +47,7 @@ function wordsOfStep(recipe: Recipe, index: number): StepWords | undefined {
     case 'duplicate': return { title: `Start ${widget}`, caption: `In the menu of **${step.of}**, press **Duplicate**: this one asks nearly the same.` };
     case 'visualQuery': return { title: `Ask for ${widget}`, caption: `On the **Data** tab, ${questionInWords(step.query, recipe.steps[index - 1]?.kind === 'duplicate')}.` };
     case 'cubeFields': return { title: `Ask for ${widget}`, caption: `On the **Data** tab, ${cubeInWords(step.cube)}.` };
+    case 'viewersPick': return { title: `Let viewers ask ${widget}`, caption: 'Turn on **Viewers pick the fields**: the cube itself stands on the dashboard.' };
     case 'sql': return { title: `The SQL of ${widget}`, caption: 'In **Finetune**, paste the SQL and run it.', code: step.sql };
     case 'script': return { title: `The script of ${widget}`, caption: 'In **Finetune**, choose **Script**, paste the script and run it.', code: step.script };
     case 'visualizeAs': return { title: `Show ${widget} as ${VIEWS[step.widget]}`, caption: `Under **Visualize as**, choose ${VIEWS[step.widget]}.` };
@@ -140,6 +141,9 @@ function conditionInWords({ column, operator, value, valueTo, than, onlyWhile }:
 function cubeInWords(cube: CubeAsk): string {
   const by = cube.dimensions.map((name) => (cube.granularities?.[name] ? `${name} by ${cube.granularities[name]}` : name));
   const parts = [`tick ${listed([...cube.measures, ...by, ...(cube.segments ?? [])].map((name) => `**${name}**`))}`];
+  for (const { member, operator, values } of cube.filters ?? []) {
+    parts.push(`filter **${member}** to ${operator === 'between' ? `between ${values.join(' and ')}` : `${operator === 'notIn' ? 'all except ' : ''}${listed(values)}`}`);
+  }
   if (cube.order) parts.push(`sort by ${cube.order.member}`);
   if (cube.limit !== undefined) parts.push(`stop after ${cube.limit} rows`);
   if (cube.without?.length) parts.push(`under **Dashboard filters**, take away ${listed(cube.without)}`);

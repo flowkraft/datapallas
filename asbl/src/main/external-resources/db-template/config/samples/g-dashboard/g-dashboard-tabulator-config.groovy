@@ -1,3 +1,4 @@
+// A column of numbers stands on the right and sorts as numbers by itself.
 tabulator('topCustomers') {
   options {
     layout "fitColumns"
@@ -6,7 +7,7 @@ tabulator('topCustomers') {
     column { label "Company"; field "company"; headerFilter "input"; widthGrow 2 }
     column { label "Country"; field "country"; headerFilter "list" }
     column { label "Contact"; field "contact" }
-    column { label "Orders"; field "orders"; hozAlign "right"; sorter "number" }
-    column { label "Revenue"; field "revenue"; sorter "number"; format "currency" }
+    column { label "Orders"; field "orders" }
+    column { label "Revenue"; field "revenue"; format "currency" }
   }
 }
