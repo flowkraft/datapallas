@@ -4740,11 +4740,11 @@ test('(canvas mechanics) M60 A query written by hand is never lost', async () =>
     expect(await glanceAtFinetune(page)).toContain('channel');
     await expect(page.locator('#visualNote'), 'nothing was written, so there is nothing to say').toHaveCount(0);
 
-    // + half a query, not run: Visual goes on showing the clicks, says that there is one, and opens it again as it was left.
+    // + half a query: leaving the editor tries it. Visual goes on showing the clicks, says that it does not work yet, and opens it again as it was left.
     const half = 'SELECT channel, SUM(total_am';
     await writeSqlQuery(page, half);
     await goToVisualTab(page);
-    await expect(page.locator('#visualNote')).toContainText('has not run yet');
+    await expect(page.locator('#visualNote')).toContainText('Your SQL does not work yet. Below is the last question that worked.', { timeout: 15_000 });
     await expect(page.locator('[id="btnRemoveGroupBy-channel"]'), 'below it are the clicks that worked').toBeVisible();
     await g4RowsWhere(page, id, (r) => r.length === D_ORDER_CHANNELS && r.every((x) => 'count' in x), 'and the widget shows their answer');
     await page.locator('#btnOpenDraft').click();
