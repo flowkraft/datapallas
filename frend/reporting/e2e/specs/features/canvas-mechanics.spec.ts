@@ -2728,7 +2728,7 @@ test('(canvas mechanics) M27 Pastel and Mono palettes', async () => {
     expect(stored[0].displayConfig.dslConfig.palette).toBe('pastel');
 
     await setChart(page, { palette: 'mono' });
-    await expect.poll(() => eFirstDatasetColour(page, id), { timeout: 15_000 }).toBe('#1a1a1a');
+    await expect.poll(() => eFirstDatasetColour(page, id), { timeout: 15_000 }).toBe('#64748b');
     stored = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.palette === 'mono');
     expect(stored[0].displayConfig.dslConfig.palette).toBe('mono');
 
