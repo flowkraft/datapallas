@@ -4035,13 +4035,13 @@ test('(canvas mechanics) M52 Sankey colour palette', async () => {
     await waitForAnswer(page);
     await switchToWidget(page, 'value');
     await g4ScalarIs(page, kpi, pOrders.length, 'every order');
-    const first = flow.locator('rect').first();
+    const completed = flow.locator('.rb-sankey-name', { hasText: 'Completed' });
     await selectWidget(page, id);
-    await first.click();
+    await completed.click();
     await expect(page.locator('#selectionBar')).toHaveCount(0);
     await openDisplayTab(page);
     await (await reach(page, '#chkSankeyClicksFilter')).check();
-    await first.click();
+    await completed.click();
     await expect(page.locator('[id="btnRemoveSelection-status-completed"]')).toBeVisible({ timeout: 15_000 });
     await g4ScalarIs(page, kpi, pCount((o) => o.status === 'completed'), 'the completed orders, the name that was clicked');
   });
