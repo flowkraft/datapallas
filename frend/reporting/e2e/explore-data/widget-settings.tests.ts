@@ -216,6 +216,19 @@ describe("WIDGET SETTINGS — a person's choice stays, the rest follows the data
     expect(isPickedFromData(after, "field")).toBeTrue();
     expect(isPickedFromData(after, "dateField")).toBeTrue();
   });
+  it("a cube its viewers ask themselves gets no title from its first question, and keeps the one a person gave it", () => {
+    const cube = (showInDashboard?: boolean) => facts(
+      ask({ kind: "cube", cubeId: "sales", table: "", showInDashboard, cubeSelection: { dimensions: ["CategoryName"], measures: ["Revenue"], filters: [{ member: "ShipCountry", operator: "in", values: ["Germany"] }] } } as Partial<VisualQuery>),
+      answer({ CategoryName: "Beverages", Revenue: 10 }, { CategoryName: "Produce", Revenue: 5 }), null);
+    for (const type of ["tabulator", "chart", "pivot"] as const) {
+      const frozen = settle(type, {}, cube());
+      expect(frozen.widgetTitle).withContext(type).toBe("Revenue by category name (Germany)");
+      const live = settle(type, frozen, cube(true));
+      expect([live.widgetTitle, isPickedFromData(live, "widgetTitle")]).withContext(`${type}, the cube itself`).toEqual([undefined, false]);
+      expect(settle(type, live, cube()).widgetTitle).withContext(`${type}, an answer again`).toBe("Revenue by category name (Germany)");
+      expect(settle(type, { widgetTitle: "Ask away" }, cube(true)).widgetTitle).toBe("Ask away");
+    }
+  });
   it("a title is not a choice of how to draw, a column is", () => {
     const start = settle("value", {}, total);
     expect(changesOwnSettings("value", start, { ...start, widgetTitle: "Sales" })).toBeFalse();

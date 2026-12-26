@@ -322,6 +322,8 @@ export interface WidgetFacts {
   sumTitles: Record<string, string>;
   /** The rows the question keeps, where a word says it: `status is overdue` is "overdue". */
   rowsKept: string | undefined;
+  /** True for a cube that stands on the dashboard itself: the question it opens with is only the first of many. */
+  isCubeItself: boolean;
 }
 
 type Asking = Pick<Widget, "columns" | "dataSource"> & Partial<Pick<Widget, "type" | "displayConfig" | "asks">>;
@@ -414,5 +416,6 @@ export function factsOf(
     tableTitle: titleOfTable(query),
     sumTitles: titlesOfSums(query),
     rowsKept: rowsKept(query),
+    isCubeItself: query?.kind === "cube" && Boolean(query.showInDashboard),
   };
 }

@@ -79,10 +79,11 @@ export function CubeQuestion({ widgetId, query, connectionId, bindings: offers }
     const widget = widgets.find((w) => w.id === widgetId);
     if (!widget?.dataSource) return;
     updateWidgetDataSource(widgetId, { ...widget.dataSource, visualQuery: { ...query, showInDashboard: showInDashboard || undefined } });
-    if (!showInDashboard || widget.displayConfig.cubeGrown) return;
+    const isGrowing = showInDashboard && !widget.displayConfig.cubeGrown;
     asDerivedWrite(() => {
-      updateWidgetDisplayConfig(widgetId, { ...widget.displayConfig, cubeGrown: true });
-      if (widget.gridPosition.h < CUBE_WIDGET_MIN_ROWS) updateWidgetPosition(widgetId, { ...widget.gridPosition, h: CUBE_WIDGET_MIN_ROWS });
+      // Also when nothing in them changes: the settings that follow the data are worked out again, the title among them.
+      updateWidgetDisplayConfig(widgetId, isGrowing ? { ...widget.displayConfig, cubeGrown: true } : widget.displayConfig);
+      if (isGrowing && widget.gridPosition.h < CUBE_WIDGET_MIN_ROWS) updateWidgetPosition(widgetId, { ...widget.gridPosition, h: CUBE_WIDGET_MIN_ROWS });
     });
   };
 

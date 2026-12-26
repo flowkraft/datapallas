@@ -2030,7 +2030,15 @@ ORDER BY country, category, year`,
         { kind: 'visualizeAs', widget: 'tabulator' },
       ], 'D25');
       await expect(page.locator('#chipFilter-ShipCountry')).toContainText('Ship Country: Germany');
+      // An answer is called after its question. The cube itself says its own name: its viewers will ask it something else.
+      const title = page.locator(`[id="widgetTitle-${await getLastWidgetId(page)}"]`);
+      await expect(title).toHaveText('Revenue by category name (Germany)');
       await showTheCubeItself(page);
+      await expect(title).toHaveCount(0);
+      await page.locator('#chkCubeShowInDashboard').uncheck();
+      await expect(title).toHaveText('Revenue by category name (Germany)');
+      await showTheCubeItself(page);
+      await expect(title).toHaveCount(0);
 
       const dashboard = await publishedFrom(page, ['sales']);
       const cube = dashboard.componentIds.sales;
@@ -2038,6 +2046,7 @@ ORDER BY country, category, year`,
       await page.waitForLoadState('networkidle');
       await expect(page.locator('#publishedDashboard')).toBeVisible({ timeout: 15_000 });
       await expect(page.locator(`[id="widgetCube-${cube}"]`)).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator(`[id="tileTitle-${cube}"]`)).toHaveCount(0);
 
       // The tree of fields is the cube's own, ticked as the author left it.
       await expect(page.locator('#chk-meas-Revenue')).toBeChecked({ timeout: 30_000 });

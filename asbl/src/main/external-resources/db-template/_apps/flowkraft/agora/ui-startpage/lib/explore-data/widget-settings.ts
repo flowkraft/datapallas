@@ -331,10 +331,11 @@ function settleCount(config: Settings, facts: WidgetFacts, dashboard: DashboardN
   else settleFormat(config, facts, dashboard);
 }
 
-/** The title the data gives a widget, unless a person gave it one or wants none. Of some of the rows it says which: "Amount (overdue)". */
-function settleTitle(config: Settings, facts: WidgetFacts, title: string | undefined): void {
+/** The title the data gives a widget, unless a person gave it one or wants none. Of some of the rows it says which: "Amount (overdue)".
+ *  A cube its viewers ask themselves gets none: it says its own name, and what it opens with is not what they will see. */
+function settleTitle(config: Settings, facts: WidgetFacts, ofData: string | undefined): void {
   if (personsOwn(config, "widgetTitle") !== undefined || isRefused(config, "widgetTitle")) return;
-  const kept = facts.rowsKept;
+  const title = facts.isCubeItself ? undefined : ofData, kept = facts.rowsKept;
   write(config, "widgetTitle", title && kept ? (title.endsWith(")") ? `${title.slice(0, -1)}, ${kept})` : `${title} (${kept})`) : title, true);
 }
 /** What a column is called in the title of a widget: as a person said, and a count after what it counts. */
