@@ -6663,11 +6663,11 @@ test('(canvas mechanics) M89 The top N bars and one "Other", in the Canvas and p
   let reportId: string | undefined;
   try {
     await withFreshCanvas(page, 'E2E mech M89 Top N and Other', async (canvasId) => {
-      // The two countries with the most orders stay, the largest first; the rest are one "Other".
+      // The two countries with the most orders stay, the largest first; the rest are one "Other", which says how many they are.
       const counts = new Map<string, number>();
       for (const o of pOrders) counts.set(o.country_code, (counts.get(o.country_code) ?? 0) + 1);
       const [first, second, ...others] = [...counts].sort(([, a], [, b]) => b - a);
-      const want = { labels: [first[0], second[0], 'Other'], values: [first[1], second[1], others.reduce((sum, [, n]) => sum + n, 0)] };
+      const want = { labels: [first[0], second[0], `Other (${others.length})`], values: [first[1], second[1], others.reduce((sum, [, n]) => sum + n, 0)] };
 
       const chart = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
@@ -6686,7 +6686,7 @@ test('(canvas mechanics) M89 The top N bars and one "Other", in the Canvas and p
 
       // - "Other" is many countries at once: with clicks filtering the dashboard, a click on it selects nothing.
       await setClicksFilter(page, 'chart', true);
-      await pClickBar(cViz(page, chart), 'Other');
+      await pClickBar(cViz(page, chart), want.labels[2]);
       await expect(page.locator('#selectionBar'), 'a click on Other selects nothing').toHaveCount(0);
 
       // + published, the same three bars.
