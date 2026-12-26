@@ -67,7 +67,6 @@ config parametersDsl | null
 config pivotEngineMode | string
 config pivotTableDsl | string
 config pivotTableOptions | object
-config pivotTableOptions.aggregation | string
 config pivotTableOptions.colOrder | string
 config pivotTableOptions.rowOrder | string
 config pivotTableOptions.type | string
