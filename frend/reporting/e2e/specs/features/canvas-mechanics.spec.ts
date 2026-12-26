@@ -7279,10 +7279,18 @@ test('(canvas mechanics) M98 Text filters contains and ends with; the relative d
     // ... WHERE order_ts >= DATE '2026-09-17' AND order_ts < DATE '2026-10-01'  -> 451
     await g4ScalarIs(page, kpi, between('2026-09-17', '2026-09-30'), 'the last 2 weeks end on the data\'s today');
 
-    // − a count that is not a whole number asks nothing: the filter is left out, every order is counted.
+    // − a count that is not a whole number is no period: the box says so, and the number stays the one of the last 2 weeks.
     await setConditionValue(page, 'inputFilterValue-0', '1.5');
+    const problem = page.locator('#widgetQuestion').getByText('A whole number, please.', { exact: true });
+    await expect(problem).toBeVisible();
     await waitForAnswer(page);
-    await g4ScalarIs(page, kpi, pCount(() => true), '1.5 weeks is not a period');
+    await g4ScalarIs(page, kpi, between('2026-09-17', '2026-09-30'), '1.5 weeks is not a period');
+
+    // − without a count the condition asks nothing: every order is counted.
+    await setConditionValue(page, 'inputFilterValue-0', '');
+    await expect(problem).toHaveCount(0);
+    await waitForAnswer(page);
+    await g4ScalarIs(page, kpi, pCount(() => true), 'a condition without its number is none');
 
     // + the last 2 months: from the day after 2026-07-30 to the data's today.
     await page.locator('#selectFilterOp-0').selectOption('last_n_months');
