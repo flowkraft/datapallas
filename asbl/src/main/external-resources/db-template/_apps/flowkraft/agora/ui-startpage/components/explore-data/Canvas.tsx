@@ -48,7 +48,7 @@ export function Canvas() {
     if (!containerRef.current) return;
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        setContainerWidth(entry.contentRect.width);
+        setContainerWidth(entry.contentRect.width); // without the area's padding
       }
     });
     observer.observe(containerRef.current);
@@ -165,7 +165,7 @@ export function Canvas() {
         <GridLayout
           className="layout"
           layout={layout}
-          width={containerWidth - 32}
+          width={containerWidth}
           gridConfig={{
             cols: GRID_COLS,
             rowHeight: ROW_HEIGHT,
