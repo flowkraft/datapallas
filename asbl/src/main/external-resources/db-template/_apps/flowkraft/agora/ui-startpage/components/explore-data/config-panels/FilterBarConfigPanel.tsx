@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useEscape } from "@/lib/hooks/use-escape";
 import { asDerivedWrite, linksFor, useCanvasStore, type ParamChoice, type ParamMeta, type VisualQuery } from "@/lib/stores/canvas-store";
 import {

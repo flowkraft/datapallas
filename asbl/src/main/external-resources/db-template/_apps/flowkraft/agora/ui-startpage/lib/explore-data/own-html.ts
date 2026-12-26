@@ -62,7 +62,7 @@ export function fillHtml(widgetId: string): void {
     setHtmlDrawing(widgetId, { asked, isAsking: false, ...answer });
   };
   const [connection, last] = [new AbortController(), () => drawingOf(widgetId)?.filled ?? null];
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined = undefined;
   const send = () => {
     clearTimeout(timer);
     ON_ITS_WAY.set(widgetId, { hurry: () => {}, stop });

@@ -170,8 +170,7 @@ export function ColumnPicker({ ask, own, others, beside, linked = EVERY, before 
   };
 
   // A search in a wide table finds a lot: what is drawn ends somewhere, and says so.
-  let room = DRAWN;
-  const cut = groups.map((group) => { const first = group.first.slice(0, Math.max(0, room)); room -= first.length; return { ...group, first }; });
+  const cut = groups.map((group, i) => ({ ...group, first: group.first.slice(0, Math.max(0, DRAWN - groups.slice(0, i).reduce((n, g) => n + g.first.length, 0))) }));
   const left = groups.reduce((n, g) => n + g.first.length, 0) - cut.reduce((n, g) => n + g.first.length, 0);
   const listed = [...before.map(instead), ...cut.filter((g) => g.first.length + g.more.length > 0).map(drawn), ...after.map(instead)];
   // A link that nobody found: the way to tell it is at the end, or where a search for a column of that table ends.

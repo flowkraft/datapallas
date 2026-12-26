@@ -5,7 +5,7 @@
 import { useContext, useEffect, useState } from "react";
 import { saidOfLinked } from "@/lib/explore-data/link-names";
 import { isProven, whyNot } from "@/lib/explore-data/link-proof";
-import { nameInstead, type NameInstead } from "@/lib/explore-data/name-instead";
+import type { NameInstead } from "@/lib/explore-data/name-instead";
 import { isSameWay, type Place } from "@/lib/explore-data/linked-columns";
 import { hasValueTwice, saidValueTwice } from "@/lib/explore-data/smart-defaults/probes";
 import { refForTable } from "@/lib/explore-data/table-ref";

@@ -410,8 +410,8 @@
   /** The name of a column, which sorts, and the box in it that filters: tabHeading-<cid>-<field>, tabHeadingFilter-<cid>-<field>. */
   function tagHeadings(): void {
     if (!container || !componentId) return;
-    container.querySelectorAll('.tabulator-header .tabulator-col[tabulator-field]').forEach((heading) => {
-      const field = heading.getAttribute('tabulator-field');
+    table?.getColumns().forEach((column: any) => {
+      const field = column.getField(), heading = column.getElement();
       if (!field) return;
       heading.id = `tabHeading-${componentId}-${field}`;
       const box = heading.querySelector('.tabulator-header-filter input, .tabulator-header-filter select');

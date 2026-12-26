@@ -2,8 +2,8 @@
 // connection, and then it is there for every canvas on it. Who may not change the connection has it in the canvas they work on.
 //
 // They are read together with the tables (`use-connection-schema.ts`), and are one of the rules by which links are found (`linked-tables.ts`).
-import { fetchToldLinks, getConnectionType, keepToldLinks } from "@/lib/rb-api";
-import { useCanvasStore, type CanvasState, type DashboardSettings } from "@/lib/stores/canvas-store";
+import { fetchToldLinks, keepToldLinks } from "@/lib/rb-api";
+import { useCanvasStore, type CanvasState } from "@/lib/stores/canvas-store";
 import { withDashboard } from "./dashboard-settings";
 import type { Link } from "./linked-columns";
 import { isItsKey, isLedTo, isOwnKeyOf, kindOf, type LinkRules, type ToldLink } from "./linked-tables";

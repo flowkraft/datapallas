@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { ColumnSchema, QueryResult, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
-import { findTable, refForQuery, tableKey } from "@/lib/explore-data/table-ref";
+import { findTable, refForQuery } from "@/lib/explore-data/table-ref";
 import type { ComputedColumn } from "@/lib/explore-data/computed-columns";
 import { withLinkedColumns, type Link, type LinkedColumn } from "@/lib/explore-data/linked-columns";
 import type { ToldLink } from "@/lib/explore-data/linked-tables";
