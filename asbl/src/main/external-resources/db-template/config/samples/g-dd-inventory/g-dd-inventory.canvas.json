@@ -63,8 +63,7 @@
               "name": "stock_value"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd19-kpi-skus-below-reorder",
@@ -107,7 +106,6 @@
             }
           ]
         },
-        "isCustom": true,
         "asks": {
           "kind": "table",
           "table": "stock_levels",
@@ -261,8 +259,7 @@
               "name": "slow_mover_value"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd19-chart-space-used-by-warehouse",
@@ -330,8 +327,7 @@
               "name": "capacity_pct"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd19-chart-slow-movers-by-value",
@@ -394,8 +390,7 @@
               "name": "stuck_value"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd19-table-stock-by-sku",
@@ -499,8 +494,7 @@
               "name": "suggested_order"
             }
           ]
-        },
-        "isCustom": true
+        }
       }
     ],
     "parametersConfig": {

@@ -427,8 +427,7 @@
               "name": "margin_pct"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd16-chart-waterfall-list-price-to-gross-profit",
@@ -495,8 +494,7 @@
               "name": "amount"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd16-pivot-margin-by-category-quarter",

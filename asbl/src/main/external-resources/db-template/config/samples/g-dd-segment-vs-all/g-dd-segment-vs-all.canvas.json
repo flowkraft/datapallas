@@ -398,8 +398,7 @@
               "name": "share_everywhere_pct"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd25-chart-quarterly-index",
@@ -472,8 +471,7 @@
               "name": "index_everywhere"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd25-chart-channel-mix-here",

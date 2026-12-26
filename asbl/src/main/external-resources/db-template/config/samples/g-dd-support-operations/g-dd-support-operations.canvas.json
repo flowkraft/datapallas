@@ -193,8 +193,7 @@
               "name": "opened_last_7_days"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd21-kpi-average-first-response",
@@ -579,8 +578,7 @@
               "name": "resolved"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd21-chart-open-backlog-by-priority",
@@ -655,8 +653,7 @@
               "name": "open_tickets"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd21-table-open-urgent-and-high",
@@ -770,8 +767,7 @@
               "name": "days_waiting"
             }
           ]
-        },
-        "isCustom": true
+        }
       }
     ]
   }

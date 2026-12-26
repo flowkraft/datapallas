@@ -188,8 +188,7 @@
               "name": "credit_limit"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd11-kpi-lifetime-revenue",
@@ -426,8 +425,7 @@
               "name": "care_plan_mrr"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd11-chart-orders-per-month",
@@ -605,8 +603,7 @@
               "name": "spend"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd11-table-last-20-orders",

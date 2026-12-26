@@ -304,8 +304,7 @@
               "name": "pct_of_daily_average"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd06-chart-daily-orders-black-friday",

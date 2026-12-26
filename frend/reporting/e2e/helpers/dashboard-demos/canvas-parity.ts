@@ -5,6 +5,8 @@
 // The canvases that ship (`g-<id>.canvas.json`) are what the Canvas saved when the demo was built by its recipe. So a rebuilt one is
 // compared as it was saved, whole: the filters, what all widgets share, and of every widget its place, its question, its SQL, its settings, and which of them the
 // Canvas picked by itself. Only the ids of the widgets are new each time: the Nth widget of one is the Nth widget of the other.
+// The one thing left out is the mark of a widget started from "Custom widget" (`isCustom`): it says how a widget was started, not what it
+// shows, and in a demo that ships it would only offer "Your own HTML" where nobody wants it.
 //
 // When this fails after a change in the Canvas that is meant to be, the canvases that ship are behind it: the same spec with
 // E2E_DD_WRITE_CANVASES=1 makes them again (`canvasToShip`), and the demos are published again from them. When nobody changed the Canvas on
@@ -24,11 +26,11 @@ export function stateOf(canvas: Json): Json {
   return typeof s === 'string' ? JSON.parse(s) : s;
 }
 
-/** The widgets of a canvas under the ids of another one's: the first is the first, and so on. */
+/** The widgets of a canvas under the ids of another one's, without the mark of a custom widget: the first is the first, and so on. */
 function widgetsUnder(ids: string[], canvas: Json): Json[] {
   const { widgets = [] } = stateOf(canvas);
   const text = (widgets as Json[]).reduce((all, w, i) => (ids[i] ? all.split(w.id).join(ids[i]) : all), JSON.stringify(widgets));
-  return JSON.parse(text);
+  return (JSON.parse(text) as Json[]).map(({ isCustom: _mark, ...widget }) => widget);
 }
 
 /** A demo's canvas as it ships, with what the Canvas has saved now: its name and its description stay, and so do the ids of its widgets. */

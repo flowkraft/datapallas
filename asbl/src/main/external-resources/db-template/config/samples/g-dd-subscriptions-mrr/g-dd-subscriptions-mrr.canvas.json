@@ -95,8 +95,7 @@
               "name": "mrr"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd15-kpi-active-subscribers",
@@ -214,8 +213,7 @@
               "name": "churn_last_month"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd15-chart-waterfall-mrr-movement",
@@ -275,8 +273,7 @@
               "name": "mrr_delta"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd15-chart-churn-reasons",
@@ -450,8 +447,7 @@
               "name": "mrr"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd15-pivot-subscriber-cohorts",
@@ -523,8 +519,7 @@
               "name": "retained_pct"
             }
           ]
-        },
-        "isCustom": true
+        }
       }
     ]
   }

@@ -163,8 +163,7 @@
               "name": "hires_ytd"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd18-kpi-leavers-ytd",
@@ -207,8 +206,7 @@
               "name": "leavers_ytd"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd18-chart-headcount-over-time",
@@ -272,8 +270,7 @@
               "name": "headcount"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd18-chart-attrition-by-department",
@@ -335,8 +332,7 @@
               "name": "attrition_pct"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd18-chart-boxplot-salary-by-level",
@@ -398,8 +394,7 @@
               "name": "base_salary_annual"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd18-chart-tenure-bins",
@@ -462,8 +457,7 @@
               "name": "people"
             }
           ]
-        },
-        "isCustom": true
+        }
       }
     ]
   }

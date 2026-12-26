@@ -83,8 +83,7 @@
               "name": "overdue_90_plus"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd14-gauge-current-not-overdue",
@@ -136,8 +135,7 @@
               "name": "current_not_overdue"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd14-trend-dso",
@@ -191,8 +189,7 @@
               "name": "dso_days"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd14-kpi-customers-overdue",
@@ -233,8 +230,7 @@
               "name": "customers_overdue"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd14-chart-aging-buckets",
@@ -301,8 +297,7 @@
               "name": "invoices"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd14-chart-aging-by-segment",
@@ -377,8 +372,7 @@
               "name": "owed"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd14-chart-top-10-overdue-customers",
@@ -440,8 +434,7 @@
               "name": "owed"
             }
           ]
-        },
-        "isCustom": true
+        }
       },
       {
         "id": "w-dd14-table-overdue-invoices",
@@ -546,8 +539,7 @@
               "name": "owed"
             }
           ]
-        },
-        "isCustom": true
+        }
       }
     ]
   }
