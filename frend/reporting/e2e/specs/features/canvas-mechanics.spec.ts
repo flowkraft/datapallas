@@ -9109,16 +9109,28 @@ test('(canvas mechanics) M120 A filter takes in the widget that was left out, mo
     await expect(page.locator(`#btnParamColumn-${customer}`)).toHaveText('dash_demo.customers.customer_id');
     await expect(page.locator(`#selectParamShown-${customer}`)).toHaveValue('name');
     await expect(page.locator(`#filterUses-${customer}`)).toContainText('It filters all 3 widgets.');
-    // − about another column of the customers, it lets go of the orders: a number is not compared with a segment.
-    await page.locator(`#btnParamColumn-${customer}`).click();
-    await page.locator('#findColumn input').fill('customers segment');
-    await page.locator('[id="itemColumn-dash_demo.customers.segment"]').click();
-    await expect(page.locator(`#filterUses-${customer}`)).toContainText('It filters 2 of 3 widgets.');
+    // + about another column of the customers, the orders are those of the customers of that segment: each order names its customer.
+    const about = async (column: string, uses: string) => {
+      await page.locator(`#btnParamColumn-${customer}`).click();
+      await page.locator('#findColumn input').fill(column.replace('.', ' '));
+      await page.locator(`[id="itemColumn-dash_demo.${column}"]`).click();
+      await expect(page.locator(`#filterUses-${customer}`)).toContainText(uses);
+    };
+    await about('customers.segment', 'It filters all 3 widgets.');
     const segment = customers.find((c) => c.name === one)!.segment;
     await page.locator(`#inputParamDefault-${customer}`).selectOption(segment);
     await closeFilters(page);
-    await g4ScalarIs(page, orders, frozenRows('orders').length, 'all orders, of whichever segment');
-    await g4ScalarIs(page, first, customers.filter((c) => (c.name === one || c.name === another) && c.segment === segment).length, 'the customers of these names and that segment');
+    const ofNames = customers.filter((c) => c.name === one || c.name === another), ofSegment = ofNames.filter((c) => c.segment === segment);
+    const ordersOf = (them: typeof customers) => pOrders.filter((o) => them.some((c) => c.customer_id === o.customer_id)).length;
+    await g4ScalarIs(page, first, ofSegment.length, 'the customers of these names and that segment');
+    await g4ScalarIs(page, orders, ordersOf(ofSegment), 'and their orders');
+    // − about a column that neither the customers nor the orders lead to, it lets go of all three.
+    await openFilters(page);
+    await page.locator(`#btnOpenFilter-${customer}`).click();
+    await about('products.category', 'It filters no widget yet');
+    await closeFilters(page);
+    await g4ScalarIs(page, first, ofNames.length, 'the customers of these names, of whichever segment');
+    await g4ScalarIs(page, orders, ordersOf(ofNames), 'and all their orders');
   });
 });
 
