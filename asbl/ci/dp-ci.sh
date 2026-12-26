@@ -4772,7 +4772,7 @@ AGORAPY
   }
 
   e2e_web() {
-    local out=/tmp/e2e-web.out code mode=targeted target="${E2E_TARGET:-web}" one_command="" e2e_mode
+    local out=/tmp/e2e-web.out code mode=targeted target="${E2E_TARGET:-web}" one_command="" e2e_mode apps agora_images agora_ids
     case "$target" in
       web|electron|docker-server) ;;
       *) echo "!!! E2E_TARGET must be web, electron or docker-server (got '$target')"; return 2 ;;
@@ -4819,6 +4819,12 @@ AGORAPY
       if [ -n "${E2E_PACKAGE:-}" ]; then { agora_from_sources && agora_e2e_state && agora_images_build; } || return 1
       else { agora_e2e_state && app_images_build; } || return 1; fi
     fi
+    # The Agora this run tests. When somebody deletes one of its images meanwhile, the next start takes the published one of
+    # this version from Docker Hub without a word (2026-12-26: six tests met it), so the verdict below looks at them again.
+    if [ "$target" = docker-server ]; then apps="$DOCKER_SERVER_DIR/_apps"; else apps="$REPO/frend/reporting/testground/e2e/_apps"; fi
+    agora_images=$(app_built_images "$apps/flowkraft/agora")
+    # shellcheck disable=SC2086  # image names, one word each; none is known where the run is to download them
+    agora_ids=$(docker image inspect -f '{{.Id}}' $agora_images 2>/dev/null) || agora_ids=""
     # stuck tests cost tens of minutes, not hours (plan §4 D0); read by e2e/utils/constants.ts,
     # fluent-tester.ts, utils/helpers.ts and playwright.config.ts. Unset outside this script, so
     # Windows and Electron runs outside CI are unchanged. Same values as the Windows lane above, and
@@ -4877,6 +4883,9 @@ AGORAPY
     echo "--- Playwright result ---"
     grep -aoE "[0-9]+ (passed|failed|flaky|skipped|did not run|interrupted)( \([^)]*\))?" "$out" | tail -6
     echo "Playwright exit code: ${code:-none (Playwright never ran or was killed)}"
+    # shellcheck disable=SC2086
+    [ -z "$agora_ids" ] || [ "$agora_ids" = "$(docker image inspect -f '{{.Id}}' $agora_images 2>/dev/null)" ] ||
+      { echo "!!! agora: its images are not the ones this run started with, so some tests met another Agora"; code=other-agora; }
     echo "E2E_RESULT mode=$mode spec='${E2E_SPEC:-}' grep='${E2E_GREP:-}'" \
       "passed=$(e2e_count passed "$out") failed=$(e2e_count failed "$out") flaky=$(e2e_count flaky "$out")" \
       "skipped=$(e2e_count skipped "$out") didnotrun=$(e2e_count "did not run" "$out") exit=${code:-none} target=$target"
