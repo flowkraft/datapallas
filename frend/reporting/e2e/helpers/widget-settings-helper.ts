@@ -349,7 +349,6 @@ export async function setMapConfig(page: Page, map: MapSettings): Promise<void> 
 
 /** The list of maps is under "More options", and only there where the places leave it open. */
 async function pickRegion(page: Page, region: string): Promise<void> {
-  if ((at((await savedWidget(page))?.displayConfig, 'region')) === region) return;
   await openMoreOptionsIfThere(page);
   await pickColumn(page, '#selectMapRegion', region, 'region');
 }
