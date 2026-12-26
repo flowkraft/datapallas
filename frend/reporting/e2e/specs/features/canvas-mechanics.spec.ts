@@ -8071,8 +8071,8 @@ test('(canvas mechanics) M106 A slicer picking one value at a time, with its lab
       await expect(footer, 'the footer counts every channel').toHaveText(`${pChannels.length} values`);
       await (await reach(page, '#selectSlicerSort')).selectOption('asc');
       await page.locator('#inputSlicerMaxValues').fill('2');
-      // + a cap of 2 keeps the first two in the slicer's own order, and the footer says 2.
-      await expect(footer, 'the footer counts what the cap leaves').toHaveText('2 values', { timeout: 15_000 });
+      // + a cap of 2 keeps the first two in the slicer's own order, and the footer says that there are more.
+      await expect(footer, 'the footer says what the cap leaves').toHaveText('The first 2 values', { timeout: 15_000 });
       await expect.poll(async () => drawn(slicer), { message: 'the first two channels as text', timeout: 15_000 })
         .toEqual(alphabetical.slice(0, 2));
       // − what the cap cut is not on the list at all (not greyed: gone).
@@ -8113,7 +8113,7 @@ test('(canvas mechanics) M106 A slicer picking one value at a time, with its lab
       }
       // + the cap now cuts by count: the three biggest channels stay.
       await page.locator('#inputSlicerMaxValues').fill('3');
-      await expect(footer).toHaveText('3 values', { timeout: 15_000 });
+      await expect(footer).toHaveText('The first 3 values', { timeout: 15_000 });
       await expect.poll(async () => drawn(slicer), { message: 'the three biggest channels', timeout: 15_000 })
         .toEqual(byCount.slice(0, 3));
 
@@ -8138,7 +8138,7 @@ test('(canvas mechanics) M106 A slicer picking one value at a time, with its lab
 
       // + its label and its cap.
       await expect(pubBox, 'the published slicer has the label').toContainText('Sales channel');
-      await expect(page.locator(`[id="slicerCount-${pubSlicer}"]`), 'and the cap of 3').toHaveText('3 values');
+      await expect(page.locator(`[id="slicerCount-${pubSlicer}"]`), 'and the cap of 3').toHaveText('The first 3 values');
 
       // + one value at a time here too: the second pick replaces the first. (mobile_app and marketplace
       //   are among the three biggest channels, so both are on the list.)
