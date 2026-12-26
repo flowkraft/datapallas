@@ -7708,7 +7708,8 @@ async function tHighlightCells(table: Locator, field: string): Promise<Record<st
     return { channel, kind: cell?.getAttribute('data-rb-highlight') ?? '', rgba: (colour.match(/[\d.]+/g) ?? []).map(Number) };
   }), field);
   const out: Record<string, THighlightCell> = {};
-  for (const r of rows) out[r.channel] = { kind: r.kind, rgba: r.rgba };
+  // The table writes `mobile_app` as "Mobile app".
+  for (const r of rows) out[pChannels.find((c) => asWritten(c) === r.channel) ?? r.channel] = { kind: r.kind, rgba: r.rgba };
   return out;
 }
 
