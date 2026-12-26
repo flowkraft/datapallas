@@ -3929,7 +3929,7 @@ test('(canvas mechanics) M51 Chart stacked bars and bubble size', async () => {
   await withFreshCanvas(page, 'E2E mech M51 Stacked and bubble', async (canvasId) => {
     const orders = frozenRows('orders');
 
-    // + a bar chart split by a second dimension can stack its bars; the choice is stored and drawn.
+    // + the bars of a count, split by a second name, stand on each other by themselves: together they are all orders of the channel.
     const bars = await eNewVisualWidget(page, 'orders');
     await addGroupBy(page, 'channel');
     await addGroupBy(page, 'status');
@@ -3937,18 +3937,17 @@ test('(canvas mechanics) M51 Chart stacked bars and bubble size', async () => {
     await waitForAnswer(page);
     await switchToWidget(page, 'chart');
     await setChartType(page, 'bar');
-    await setChart(page, { stacked: 'on' });
     await expect.poll(async () => (await g4ChartStack(page, bars)).stacked, { timeout: 15_000 }).toBe(true);
     expect((await g4ChartStack(page, bars)).series, 'one series per status').toBeGreaterThan(1);
-    let stored = await eStoredWidgets(page, canvasId,
-      (w) => w[0]?.displayConfig?.dslConfig?.options?.scales?.y?.stacked === true);
-    expect(stored[0].displayConfig.dslConfig.options.scales.y.stacked).toBe(true);
+    await expect(page.locator('#btnChartStacked-on'), 'the panel says so').toHaveAttribute('aria-pressed', 'true');
 
-    // − Off draws the bars side by side again and drops the option.
-    await page.locator('#btnChartStacked-off').click();
-    await expect.poll(async () => (await g4ChartStack(page, bars)).stacked, { timeout: 15_000 }).toBe(false);
-    stored = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.options?.scales === undefined);
-    expect(stored[0].displayConfig.dslConfig.options?.scales).toBeUndefined();
+    // + Off draws them side by side, On puts them on each other again; the choice of a person is stored as theirs.
+    for (const [choice, stacked] of [['off', false], ['on', true]] as const) {
+      await setChart(page, { stacked: choice });
+      await expect.poll(async () => (await g4ChartStack(page, bars)).stacked, { timeout: 15_000 }).toBe(stacked);
+      const chosen = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.stacked === stacked && !w[0].displayConfig._auto_chartStacked);
+      expect(chosen[0].displayConfig.dslConfig.stacked).toBe(stacked);
+    }
 
     // − with no second dimension there is nothing to stack, and no choice is offered.
     await openDataTab(page);
@@ -3980,7 +3979,7 @@ test('(canvas mechanics) M51 Chart stacked bars and bubble size', async () => {
         return radii.length === taxSums.length && radii.every((r, i) => Math.abs(r - taxSums[i]) < 1);
       }, { message: 'each bubble is as big as its channel tax', timeout: 20_000, intervals: [500] })
       .toBe(true);
-    stored = await eStoredWidgets(page, canvasId, (w) => w[1]?.displayConfig?.dslConfig?.bubbleSizeField === taxColumn);
+    let stored = await eStoredWidgets(page, canvasId, (w) => w[1]?.displayConfig?.dslConfig?.bubbleSizeField === taxColumn);
     expect(stored[1].displayConfig.dslConfig.bubbleSizeField).toBe(taxColumn);
 
     // − Constant size gives every bubble the same radius and drops the field.
