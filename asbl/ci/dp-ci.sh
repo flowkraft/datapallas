@@ -4463,14 +4463,16 @@ if [ "${1:-}" = "--inside" ]; then
       if [ -z "${E2E_SPEC:-}" ] && [ -z "${E2E_GREP:-}" ]; then
         echo "!!! E2E_PACKAGE=$E2E_PACKAGE is for targeted runs: a full run always starts from a package built from its own commit"; return 2
       fi
-      if [ -z "$built" ] || [ ! -d asbl/target/package/verified-db-noexe/DataPallas ]; then
+      # package-repackage writes the whole package again, so the one that a failed repackage left half made is no reason to build
+      if [ -z "$built" ] || { [ "$E2E_PACKAGE" != package-repackage ] && [ ! -d asbl/target/package/verified-db-noexe/DataPallas ]; }; then
         echo "package: E2E_PACKAGE=$E2E_PACKAGE asked for, but there is no stamped package to start from - building it"
       else
         case "$E2E_PACKAGE" in
           package-repackage)
             t0=$SECONDS
             # Step 1 (maven_setup) drops the project's own artifacts from ~/.m2, so the asbl module's dependencies are installed
-            # first (no clean, no tests: what an earlier run compiled is reused), then only the content is packaged again.
+            # first, and rb-reporting, which the licence lists of the package ask for (NoExeAssembler, DONE_02a); no clean, no
+            # tests: what an earlier run compiled is reused. Then only the content is packaged again.
             # The packaging copies rb-reporting.jar and rb-server-exec.jar from the tree. dp-dev, restarted after every run, cleans
             # and rebuilds bkend/server/target, so a run started while it rebuilds finds no jar (build 15, 2026-10-12):
             # build the two jars first when either is missing (no clean, no tests).
@@ -4478,7 +4480,7 @@ if [ "${1:-}" = "--inside" ]; then
               echo "package: the jars are not in the tree (dp-dev was rebuilding them) - building them first"
               mvn -B install -pl bkend/server -am -DskipTests || return 1
             fi
-            { mvn -B install -pl asbl -am -DskipTests && mvn -B test -pl asbl -Dtest=AssemblerTest#refreshContentForE2E; } || return 1
+            { mvn -B install -pl asbl,bkend/reporting -am -DskipTests && mvn -B test -pl asbl -Dtest=AssemblerTest#refreshContentForE2E; } || return 1
             # The package now holds this tree's content: a later rsync compares against this commit; the second line still rules
             # it out as a clean build of any commit.
             printf '%s\nrepackaged from %s\n' "${SHA%-dirty}" "$from" > "$PKG_STAMP"
