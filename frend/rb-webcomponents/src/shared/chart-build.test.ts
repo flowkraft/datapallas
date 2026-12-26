@@ -7,6 +7,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { buildChart, type ChartHost, type ChartSettings } from './chart-build.ts';
+import { seenThrough } from './chart-colors.ts';
 import { GOAL_LINE_PLUGIN_ID, isGoal } from './chart-goal.ts';
 
 const rows = [
@@ -180,14 +181,23 @@ describe('the kinds Chart.js has under another name, or not at all', () => {
   });
 });
 
+describe('a radar', () => {
+  test('is a line one sees the others through', () => {
+    const { type, data } = config({ type: 'radar', datasets: [{ field: 'revenue' }, { field: 'orders' }] }, rows);
+    assert.equal(type, 'radar');
+    for (const ds of data.datasets) assert.equal(ds.backgroundColor, seenThrough(ds.borderColor, 0.25));
+  });
+});
+
 describe('the legend', () => {
   test('is made by Chart.js and named for a reader', () => {
     const items = (type: string) => () => [{ text: type }, { text: 'paid_social' }];
     const { options } = config({ type: 'bar', datasets: [{ field: 'revenue' }, { field: 'orders' }] }, rows, { legendItems: items });
     assert.deepEqual(options.plugins.legend.labels.generateLabels({}).map((item: any) => item.text), ['Bar', 'Paid social']);
-    const line = () => () => [{ text: 'Web', datasetIndex: 0, fillStyle: 'pale', strokeStyle: 'blue' }];
+    const line = () => () => [{ text: 'Web', datasetIndex: 0, fillStyle: 'pale', strokeStyle: 'blue', lineDash: [5, 5] }];
     const drawn = config({ type: 'line' }, rows, { legendItems: line }).options.plugins.legend.labels.generateLabels({ data: { datasets: [{}] }, config: { type: 'line' } });
     assert.equal(drawn[0].fillStyle, 'blue');
+    assert.deepEqual(drawn[0].lineDash, [], 'a full box, whatever the line is drawn like');
     assert.equal(options.plugins.legend.labels.boxWidth, 12);
   });
 });

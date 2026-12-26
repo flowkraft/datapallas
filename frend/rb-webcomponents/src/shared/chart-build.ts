@@ -66,6 +66,8 @@ export type ChartGiven = { rows: Record<string, unknown>[] } | { labels?: unknow
 const POINTS = new Set(['scatter', 'bubble']);
 /** A name along one axis and numbers along the other: the whole name answers when one points at it. */
 const NAMED = new Set(['bar', 'row', 'line', 'area', 'combo']);
+/** Drawn as a line with a paler color in it: one sees the others through it. */
+const OUTLINES = new Set(['line', 'radar']);
 /** The second axis for numbers, on the right (on top of a row chart). */
 export const RIGHT_AXIS = 'y1';
 /** With more moments than this the points run into each other: the line alone is easier to read. */
@@ -245,7 +247,7 @@ function applyColors(config: Dict, type: string, { text, grid, colors }: ChartHo
       ds.backgroundColor ??= seenThrough(ds.borderColor, 0.55);
       return;
     }
-    if (config.type === 'line') {
+    if (OUTLINES.has(config.type)) {
       const isStacked = config.options.scales?.y?.stacked === true;
       ds.backgroundColor ??= seenThrough(ds.borderColor, ds.fill ? (isStacked ? 0.55 : 0.2) : 0.25);
     } else {
@@ -274,12 +276,12 @@ function applyColors(config: Dict, type: string, { text, grid, colors }: ChartHo
   }
 }
 
-/** A line and a point are named by their own color, not by the paler one in them, and a goal by a full box, not by a dashed one. */
+/** A line and a point are named by their own color, not by the paler one in them, and a dashed line by a full box. */
 function asNamed(chart: any, item: any): any {
   const ds = chart?.data?.datasets?.[item.datasetIndex];
   const type = ds?.type ?? chart?.config?.type;
-  if (type !== 'line' && !POINTS.has(type)) return item;
-  return { ...item, fillStyle: item.strokeStyle, ...(isGoal(ds) ? { lineDash: [] } : {}) };
+  if (!OUTLINES.has(type) && !POINTS.has(type)) return item;
+  return { ...item, fillStyle: item.strokeStyle, lineDash: [] };
 }
 /** In the order of the settings: Chart.js lists what is drawn on top first. */
 const inOrder = (a: any, b: any): number => (a.datasetIndex ?? a.index) - (b.datasetIndex ?? b.index);

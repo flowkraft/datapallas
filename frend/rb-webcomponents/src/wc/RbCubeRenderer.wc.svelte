@@ -201,6 +201,8 @@
   /** So few values stand in the popover itself, to be ticked there; more of them have a window with a search box. */
   const FEW_VALUES = 8;
   let filterTicks: string[] = [];
+  /** The ticked values of the open list are the ones to leave out. */
+  let filterLeavesOut = false;
   $: isFewValues = filterKind === 'list' && !filterTruncated && filterOptions.length > 0 && filterOptions.length <= FEW_VALUES;
   let filterLoading = false;
   let filterError = '';
@@ -782,6 +784,7 @@
     // The person may have closed it, or opened another one, while the values were coming.
     if (openFilterFor !== dim.name) return;
     filterTicks = [...(state?.values || [])];
+    filterLeavesOut = !!state?.negate;
     filterParams = filterKind === 'number-range'
       ? rangeParams(dim, state, 'decimal')
       : listParam(dim, state);
@@ -838,7 +841,7 @@
     }
     const values = draftValues();
     const state: FilterState = { kind: filterKind, values: [], labels: [], from: '', to: '' };
-    if (filterKind === 'list' && activeFilters[dim.name]?.negate) state.negate = true;
+    if (filterKind === 'list' && filterLeavesOut) state.negate = true;
     if (isFewValues) {
       // Every value there is, ticked, is no filter at all.
       state.values = filterTicks.length === filterOptions.length ? [] : filterOptions.map((o) => o[0]).filter((v) => filterTicks.includes(v));
@@ -3438,6 +3441,12 @@
                   The first {filterOptions.length} values. Type in the search box for the rest.
                 </div>
               {/if}
+              {#if filterKind === 'list' && filterParams.length > 0 && filterOptions.length > 0}
+                <label class="rb-cube-checkbox rb-filter-except">
+                  <input type="checkbox" id="chkFilterLeavesOut" bind:checked={filterLeavesOut} />
+                  All except the ticked ones
+                </label>
+              {/if}
               <div class="rb-filter-actions">
                 <button type="button" id="btnFilterApply" class="rb-filter-apply"
                         on:click={applyFilter}>Apply</button>
@@ -4166,6 +4175,11 @@
   }
   .rb-filter-value {
     padding: 2px 0;
+  }
+  .rb-filter-except {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid color-mix(in oklab, currentColor 15%, transparent);
   }
   .rb-filter-note {
     font-size: 11px;
