@@ -1394,6 +1394,9 @@ test.describe('Canvas mechanics', () => {
       await expect(page.locator(`#widgetResizeGrip-${textId}`)).toHaveCount(1);
       const gridOf = async () =>
         String(JSON.stringify(((await aStored(page, canvasId)).widgets as Array<Record<string, any>> | undefined)?.[0]?.gridPosition));
+      // A text starts as wide as the canvas. Half as wide, it has room to be dragged.
+      await expect.poll(gridOf, { timeout: 20_000, intervals: [500] }).toContain('"w":12');
+      await placeWidget(page, { x: 0, y: 0, w: 6, h: 1 }, textId);
       await expect.poll(gridOf, { timeout: 20_000, intervals: [500] }).toContain('"w":6');
 
       // + Control: in Edit mode a drag of the header does move the widget (the negative below means something).
