@@ -5,53 +5,15 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-inventory",
   "state": {
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "warehouse",
-          "label": "Warehouse",
-          "type": "string",
-          "control": "select",
-          "choices": "SELECT DISTINCT \"name\" FROM \"dash_demo\".\"warehouses\" WHERE \"name\" IS NOT NULL ORDER BY \"name\""
-        },
-        {
-          "id": "belowReorderOnly",
-          "label": "Below reorder level only",
-          "type": "boolean",
-          "defaultValue": true
-        },
-        {
-          "id": "category",
-          "label": "Category",
-          "type": "string",
-          "control": "multiselect",
-          "choices": "SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\"",
-          "defaultValue": []
-        }
-      ],
-      "columns": {
-        "warehouse": {
-          "table": "dash_demo.warehouses",
-          "column": "name"
-        },
-        "category": {
-          "table": "dash_demo.products",
-          "column": "category"
-        }
-      }
-    },
-    "dashboardSettings": {
-      "currency": "EUR"
-    },
     "widgets": [
       {
         "id": "w-dd19-text-title",
         "type": "text",
         "gridPosition": {
-          "w": 12,
-          "h": 1,
           "x": 0,
-          "y": 0
+          "y": 0,
+          "w": 12,
+          "h": 1
         },
         "dataSource": null,
         "displayConfig": {
@@ -145,7 +107,116 @@
             }
           ]
         },
-        "isCustom": true
+        "isCustom": true,
+        "asks": {
+          "kind": "table",
+          "table": "stock_levels",
+          "tableSchema": "dash_demo",
+          "filters": [
+            {
+              "column": "warehouse_name",
+              "operator": "equals",
+              "value": "${warehouse}"
+            },
+            {
+              "column": "product_category",
+              "operator": "in",
+              "value": "${category}"
+            },
+            {
+              "column": "qty_on_hand",
+              "operator": "less_than",
+              "value": "",
+              "valueColumn": "reorder_level"
+            },
+            {
+              "column": "product_product_id",
+              "operator": "is_not_null",
+              "value": ""
+            },
+            {
+              "column": "warehouse_warehouse_id",
+              "operator": "is_not_null",
+              "value": ""
+            }
+          ],
+          "summarize": [
+            {
+              "aggregation": "COUNT",
+              "field": "*",
+              "name": "skus_below_reorder"
+            }
+          ],
+          "groupBy": [],
+          "sort": [],
+          "linked": [
+            {
+              "name": "product_category",
+              "column": "category",
+              "way": [
+                {
+                  "from": [
+                    "product_id"
+                  ],
+                  "table": "products",
+                  "tableSchema": "dash_demo",
+                  "key": [
+                    "product_id"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "product_product_id",
+              "column": "product_id",
+              "way": [
+                {
+                  "from": [
+                    "product_id"
+                  ],
+                  "table": "products",
+                  "tableSchema": "dash_demo",
+                  "key": [
+                    "product_id"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "warehouse_name",
+              "column": "name",
+              "way": [
+                {
+                  "from": [
+                    "warehouse_id"
+                  ],
+                  "table": "warehouses",
+                  "tableSchema": "dash_demo",
+                  "key": [
+                    "warehouse_id"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "warehouse_warehouse_id",
+              "column": "warehouse_id",
+              "way": [
+                {
+                  "from": [
+                    "warehouse_id"
+                  ],
+                  "table": "warehouses",
+                  "tableSchema": "dash_demo",
+                  "key": [
+                    "warehouse_id"
+                  ]
+                }
+              ]
+            }
+          ],
+          "limit": 0
+        }
       },
       {
         "id": "w-dd19-kpi-slow-mover-value",
@@ -431,6 +502,44 @@
         },
         "isCustom": true
       }
-    ]
+    ],
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "warehouse",
+          "label": "Warehouse",
+          "type": "string",
+          "control": "select",
+          "choices": "SELECT DISTINCT \"name\" FROM \"dash_demo\".\"warehouses\" WHERE \"name\" IS NOT NULL ORDER BY \"name\""
+        },
+        {
+          "id": "belowReorderOnly",
+          "label": "Below reorder level only",
+          "type": "boolean",
+          "defaultValue": true
+        },
+        {
+          "id": "category",
+          "label": "Category",
+          "type": "string",
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\"",
+          "defaultValue": []
+        }
+      ],
+      "columns": {
+        "warehouse": {
+          "table": "dash_demo.warehouses",
+          "column": "name"
+        },
+        "category": {
+          "table": "dash_demo.products",
+          "column": "category"
+        }
+      }
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
+    }
   }
 }

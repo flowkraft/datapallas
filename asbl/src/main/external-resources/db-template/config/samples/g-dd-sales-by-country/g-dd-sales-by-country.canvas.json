@@ -5,38 +5,6 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-sales-by-country",
   "state": {
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "region",
-          "label": "Region",
-          "type": "string",
-          "control": "radio",
-          "choices": "SELECT DISTINCT \"region\" FROM \"dash_demo\".\"geo_cities\" WHERE \"region\" IS NOT NULL ORDER BY \"region\""
-        },
-        {
-          "id": "countries",
-          "label": "Countries",
-          "type": "string",
-          "control": "multiselect",
-          "choices": "SELECT DISTINCT \"country\" FROM \"dash_demo\".\"geo_cities\" WHERE \"country\" IS NOT NULL ORDER BY \"country\"",
-          "defaultValue": []
-        }
-      ],
-      "columns": {
-        "region": {
-          "table": "dash_demo.geo_cities",
-          "column": "region"
-        },
-        "countries": {
-          "table": "dash_demo.geo_cities",
-          "column": "country"
-        }
-      }
-    },
-    "dashboardSettings": {
-      "currency": "EUR"
-    },
     "widgets": [
       {
         "id": "w-dd03-text-title",
@@ -381,24 +349,72 @@
         "columns": [
           {
             "columnName": "city",
+            "dataType": 12,
             "typeName": "VARCHAR",
-            "isNullable": true
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "linked": {
+              "title": "City",
+              "column": "city"
+            },
+            "repeated": "all"
           },
           {
             "columnName": "country",
+            "dataType": 12,
             "typeName": "VARCHAR",
+            "columnSize": 0,
+            "decimalDigits": null,
+            "numPrecRadix": 10,
             "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "linked": {
+              "title": "City",
+              "column": "country"
+            },
+            "repeated": "all",
             "semanticHint": "country"
           },
           {
             "columnName": "latitude",
-            "typeName": "DOUBLE",
-            "isNullable": true
+            "dataType": 3,
+            "typeName": "DECIMAL(9,4)",
+            "columnSize": 9,
+            "decimalDigits": 4,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "linked": {
+              "title": "City",
+              "column": "latitude"
+            },
+            "repeated": "all"
           },
           {
             "columnName": "longitude",
-            "typeName": "DOUBLE",
-            "isNullable": true
+            "dataType": 3,
+            "typeName": "DECIMAL(9,4)",
+            "columnSize": 9,
+            "decimalDigits": 4,
+            "numPrecRadix": 10,
+            "isNullable": true,
+            "remarks": null,
+            "notes": null,
+            "defaultValue": null,
+            "linked": {
+              "title": "City",
+              "column": "longitude"
+            },
+            "repeated": "all"
           },
           {
             "columnName": "orders",
@@ -423,16 +439,161 @@
             }
           ]
         },
-        "isCustom": true
+        "isCustom": true,
+        "asks": {
+          "kind": "table",
+          "table": "orders",
+          "tableSchema": "dash_demo",
+          "filters": [
+            {
+              "column": "status",
+              "operator": "not_equals",
+              "value": "cancelled"
+            },
+            {
+              "column": "city_region",
+              "operator": "equals",
+              "value": "${region}"
+            },
+            {
+              "column": "country",
+              "operator": "in",
+              "value": "${countries}"
+            },
+            {
+              "column": "city_city_id",
+              "operator": "is_not_null",
+              "value": ""
+            }
+          ],
+          "summarize": [
+            {
+              "aggregation": "COUNT",
+              "field": "*",
+              "name": "orders"
+            }
+          ],
+          "groupBy": [
+            "city",
+            "country",
+            "latitude",
+            "longitude"
+          ],
+          "sort": [
+            {
+              "column": "orders",
+              "direction": "DESC"
+            }
+          ],
+          "linked": [
+            {
+              "name": "city",
+              "column": "city",
+              "way": [
+                {
+                  "from": [
+                    "city_id"
+                  ],
+                  "table": "geo_cities",
+                  "tableSchema": "dash_demo",
+                  "key": [
+                    "city_id"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "country",
+              "column": "country",
+              "way": [
+                {
+                  "from": [
+                    "city_id"
+                  ],
+                  "table": "geo_cities",
+                  "tableSchema": "dash_demo",
+                  "key": [
+                    "city_id"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "latitude",
+              "column": "latitude",
+              "way": [
+                {
+                  "from": [
+                    "city_id"
+                  ],
+                  "table": "geo_cities",
+                  "tableSchema": "dash_demo",
+                  "key": [
+                    "city_id"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "longitude",
+              "column": "longitude",
+              "way": [
+                {
+                  "from": [
+                    "city_id"
+                  ],
+                  "table": "geo_cities",
+                  "tableSchema": "dash_demo",
+                  "key": [
+                    "city_id"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "city_region",
+              "column": "region",
+              "way": [
+                {
+                  "from": [
+                    "city_id"
+                  ],
+                  "table": "geo_cities",
+                  "tableSchema": "dash_demo",
+                  "key": [
+                    "city_id"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "city_city_id",
+              "column": "city_id",
+              "way": [
+                {
+                  "from": [
+                    "city_id"
+                  ],
+                  "table": "geo_cities",
+                  "tableSchema": "dash_demo",
+                  "key": [
+                    "city_id"
+                  ]
+                }
+              ]
+            }
+          ],
+          "limit": 0
+        }
       },
       {
         "id": "w-dd03-table-country-growth",
         "type": "tabulator",
         "gridPosition": {
-          "x": 0,
-          "y": 11,
           "w": 12,
-          "h": 4
+          "h": 4,
+          "x": 0,
+          "y": 11
         },
         "dataSource": {
           "mode": "sql",
@@ -499,6 +660,38 @@
         },
         "isCustom": true
       }
-    ]
+    ],
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "region",
+          "label": "Region",
+          "type": "string",
+          "control": "radio",
+          "choices": "SELECT DISTINCT \"region\" FROM \"dash_demo\".\"geo_cities\" WHERE \"region\" IS NOT NULL ORDER BY \"region\""
+        },
+        {
+          "id": "countries",
+          "label": "Countries",
+          "type": "string",
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT \"country\" FROM \"dash_demo\".\"geo_cities\" WHERE \"country\" IS NOT NULL ORDER BY \"country\"",
+          "defaultValue": []
+        }
+      ],
+      "columns": {
+        "region": {
+          "table": "dash_demo.geo_cities",
+          "column": "region"
+        },
+        "countries": {
+          "table": "dash_demo.geo_cities",
+          "column": "country"
+        }
+      }
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
+    }
   }
 }
