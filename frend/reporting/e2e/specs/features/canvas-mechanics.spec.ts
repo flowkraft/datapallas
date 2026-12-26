@@ -1858,9 +1858,15 @@ test.describe('Canvas mechanics', () => {
       await expect(page.locator('[id="btnPickPivotField-channel"]')).toBeVisible();
       await page.keyboard.press('Escape');
 
-      // + shown as a chart instead, the same rows are a chart.
+      // − shown as a bar chart, the orders of one status and channel would hide each other: it draws none, says why, and offers the pivot.
       await switchToWidget(page, 'chart');
-      await cWaitChart(page, id, () => true, 'the widget is a chart');
+      await expect(page.locator(`[id="widgetNeeds-${id}"]`))
+        .toContainText('several rows have the same "status" and "channel": each bar would show only a part.', { timeout: 30_000 });
+      await expect(page.locator(`[id="btnShowAs-${id}"]`)).toHaveText('Show it as a pivot');
+
+      // + asked for the orders of each status, the widget is a chart.
+      await runSqlQuery(page, 'SELECT status, COUNT(*) AS orders FROM dash_demo.orders GROUP BY status');
+      await cWaitChart(page, id, (s) => cSame(s.labels, Object.keys(C_TRUTHS.ORDERS_BY_STATUS)), 'a bar per status');
       expect(await page.locator(`[id="widgetViz-${id}"]`).evaluate((el) => el.tagName), 'and no pivot is left: it draws a chart')
         .toBe('RB-CHART');
 
