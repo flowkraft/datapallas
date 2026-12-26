@@ -865,7 +865,7 @@ async function g4Radii(page: Page, widgetId: string): Promise<number[]> {
   const radii = await page.evaluate((id) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const chart = (document.getElementById(`widgetViz-${id}`) as any)?.getChartInstance?.();
-    const points: Array<{ r?: number }> = chart?.data?.datasets?.[0]?.data ?? [];
+    const points: Array<{ r?: number }> = (chart?.data?.datasets ?? []).flatMap((ds: { data?: Array<{ r?: number }> }) => ds.data ?? []);
     return points.map((p) => Number(p.r));
   }, widgetId);
   return radii.sort((a, b) => a - b);
@@ -3957,38 +3957,40 @@ test('(canvas mechanics) M51 Chart stacked bars and bubble size', async () => {
     await expect(page.locator('#btnChartStacked-on')).toHaveCount(0);
     await expect(page.locator('#btnChartStacked-off')).toHaveCount(0);
 
-    // + a bubble chart takes its radius from the measure chosen as Size.
+    // − a bubble takes three numbers: two say where it stands, the third how large it is. With two it is not to be had.
     const bubbles = await eNewVisualWidget(page, 'orders');
     await addGroupBy(page, 'channel');
     await addAggregation(page, 0, 'SUM', 'total_amount');
     await addAggregation(page, 1, 'SUM', 'tax_amount');
     await waitForAnswer(page);
     await switchToWidget(page, 'chart');
-    await setChartType(page, 'bubble');
     await openDisplayTab(page);
-    const sizes = await page.locator('#selectChartBubbleSize option').evaluateAll(
-      (opts) => opts.map((o) => (o as HTMLOptionElement).value).filter((v) => v !== ''),
-    );
-    const taxColumn = sizes.find((v) => v.toLowerCase().includes('tax'));
-    expect(taxColumn, 'the tax sum is offered as a size').toBeDefined();
-    await page.locator('#selectChartBubbleSize').selectOption(taxColumn!);
-    const taxSums = g4SumBy(orders, 'channel', 'tax_amount');
-    await expect
-      .poll(async () => {
-        const radii = await g4Radii(page, bubbles);
-        return radii.length === taxSums.length && radii.every((r, i) => Math.abs(r - taxSums[i]) < 1);
-      }, { message: 'each bubble is as big as its channel tax', timeout: 20_000, intervals: [500] })
-      .toBe(true);
-    let stored = await eStoredWidgets(page, canvasId, (w) => w[1]?.displayConfig?.dslConfig?.bubbleSizeField === taxColumn);
-    expect(stored[1].displayConfig.dslConfig.bubbleSizeField).toBe(taxColumn);
+    await expect(page.locator('#btnChartType-bubble')).toHaveAttribute('aria-disabled', 'true');
 
-    // − Constant size gives every bubble the same radius and drops the field.
-    await page.locator('#selectChartBubbleSize').selectOption('');
-    await expect
-      .poll(async () => new Set(await g4Radii(page, bubbles)).size, { message: 'every bubble has one radius', timeout: 20_000, intervals: [500] })
-      .toBe(1);
-    stored = await eStoredWidgets(page, canvasId, (w) => w[1]?.displayConfig?.dslConfig?.bubbleSizeField === undefined);
-    expect(stored[1].displayConfig.dslConfig.bubbleSizeField).toBeUndefined();
+    // + with three it is, and by itself the third is the size. The eye reads the area, so the radius goes with the root of the number.
+    await openDataTab(page);
+    await addAggregation(page, 2, 'SUM', 'shipping_fee');
+    await waitForAnswer(page);
+    await setChartType(page, 'bubble');
+    const areLargeBy = async (field: string) => {
+      const sums = g4SumBy(orders, 'channel', field);
+      await expect
+        .poll(async () => {
+          const radii = await g4Radii(page, bubbles);
+          const largest = Math.max(...radii);
+          return radii.length === sums.length && radii.every((r, i) => Math.abs(r / largest - Math.sqrt(sums[i] / Math.max(...sums))) < 0.01);
+        }, { message: `each bubble is as large as the ${field} of its channel`, timeout: 20_000, intervals: [500] })
+        .toBe(true);
+    };
+    await areLargeBy('shipping_fee');
+
+    // + another number as the size is stored and drawn, and so is the first one again.
+    for (const field of ['tax_amount', 'shipping_fee']) {
+      await setChart(page, { bubbleSize: `${field}_sum` });
+      await areLargeBy(field);
+      const stored = await eStoredWidgets(page, canvasId, (w) => w[1]?.displayConfig?.dslConfig?.bubbleSizeField === `${field}_sum`);
+      expect(stored[1].displayConfig.dslConfig.bubbleSizeField).toBe(`${field}_sum`);
+    }
   });
 });
 
