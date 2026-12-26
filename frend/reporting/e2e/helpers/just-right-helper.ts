@@ -201,7 +201,12 @@ const THEN: Record<string, (page: Page, widgetId: string, state: WidgetState) =>
   'pivot-nothing-in-it': (page) => clickInDisplay(page, '#btnRemovePivotField-channel', '#btnRemovePivotField-status', '#btnRemovePivotField-total_amount_sum'),
   'map-heat': (page) => clickInDisplay(page, '#btnMapType-grid'),
   'html-drawn-by-a-script': writesItsHtml,
-  'html-with-a-mistake': writesItsHtml,
+  // While it is written the last drawing stays, and the panel says what is wrong (M135). Whoever opens the canvas again reads it in the widget.
+  'html-with-a-mistake': async (page, widgetId, state) => {
+    await writesItsHtml(page, widgetId, state);
+    await expect.poll(async () => (await saved(page, widgetId))?.displayConfig.html, { timeout: 15_000 }).toBe(state.settings.html);
+    await openAgain(page, widgetId);
+  },
   'html-not-written': writesItsHtml,
   'slicer-starts-with-a-value': async (page) => {
     await page.locator('#inputSlicerLabel').fill('Where it was sold');
