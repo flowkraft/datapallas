@@ -33,7 +33,7 @@ function FirstStep() {
   const now = !isKnown ? said
     : !connectionId ? "Pick a connection on the left"
       : hasTables || hasCubes ? `Pick ${[hasTables && "a table", hasCubes && "a cube"].filter(Boolean).join(" or ")} on the left`
-        : "Write SQL or a script: on the left";
+        : "Start with a custom query on the left";
   if (now !== said) setSaid(now);
   return <>{now || "\u00a0"}</>;
 }
