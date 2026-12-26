@@ -954,6 +954,16 @@ export function watchForErrors(page: Page): ErrorWatch {
     return asked ? asked.leaving || departures > asked.departures : departures > 0;
   };
 
+  // Next.js opens a page of the Agora by asking for its content (`?_rsc=`). It reads the answer to its end, and since
+  // Next.js 16.5.3 Chrome still reports about every second one as cancelled (net::ERR_ABORTED; 9 of 20 on 2026-12-26, in the
+  // Agora as it ships). One that was answered is let go: had its content not come, the page would not be there.
+  const answeredPages = new WeakSet<Request>();
+  page.on('response', (response) => {
+    if (response.ok() && /[?&]_rsc=/.test(response.url())) answeredPages.add(response.request());
+  });
+  const isAnsweredPage = (request: Request): boolean =>
+    request.failure()?.errorText === 'net::ERR_ABORTED' && answeredPages.has(request);
+
   // A request the browser dropped because the machine's network changed under it is asked once more
   // by the web components (rb-client's fetchOnceMoreIfUnanswered). When that same request is then
   // answered, the reader saw the widget drawn and nothing failed: the drop, and the browser's own
@@ -994,7 +1004,7 @@ export function watchForErrors(page: Page): ErrorWatch {
     // A map tile the map stopped loading is the map's own doing: Leaflet cancels the tiles of a
     // zoom it has moved on from (its box settling to its size moves it), and nothing failed.
     if (OSM_TILE.test(request.url()) && request.failure()?.errorText === 'net::ERR_ABORTED') return;
-    if (cancelledByLeavingItsPage(request)) return;
+    if (cancelledByLeavingItsPage(request) || isAnsweredPage(request)) return;
     if (request.failure()?.errorText === NETWORK_CHANGED)
       droppedNotYetAnswered.push(`${request.method()} ${request.url()}`);
     messages.push(`failed: ${request.method()} ${request.url()} (${request.failure()?.errorText})`);
