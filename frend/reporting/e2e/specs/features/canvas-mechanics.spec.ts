@@ -6295,21 +6295,27 @@ test('(canvas mechanics) M84 A title and a subtitle over a widget, in the Canvas
       await switchToWidget(page, 'chart');
       await setChartType(page, 'bar');
 
+      // + a chart says by itself what it shows. Where a heading over it says that already, its title is switched off, and on again.
+      const chartTitle = page.locator(`[id="widgetTitle-${chart}"]`);
+      await expect(chartTitle).toHaveText('Order count by channel');
+      const named = await reach(page, '#chkWidgetTitle');
+      await named.uncheck();
+      await expect(chartTitle, 'the chart alone').toHaveCount(0);
+      await named.check();
+      await expect(chartTitle).toHaveText('Order count by channel');
+
       // + the title stands at the top of the Display tab, the subtitle under More options; what is typed is over the widget at once.
       await setWidgetTitle(page, 'Orders by channel');
       await setWidgetSubtitle(page, 'Every order, <b>as placed</b>');
-      await expect(page.locator(`[id="widgetTitle-${chart}"]`)).toHaveText('Orders by channel');
+      await expect(chartTitle).toHaveText('Orders by channel');
       await expect(page.locator(`[id="widgetSubtitle-${chart}"]`), 'shown as typed, never as markup')
         .toHaveText('Every order, <b>as placed</b>');
       await expect(page.locator(`[id="widgetTitle-${kpi}"]`), 'a KPI with no title is called after its column').toHaveText('Order count');
-      // + where the number speaks for itself, that name is switched off, and on again.
+      // − a number without a name says nothing: its name can be another one, and it cannot be switched off.
       await selectWidget(page, kpi);
       await openDisplayTab(page);
-      const named = await reach(page, '#chkWidgetTitle');
-      await named.uncheck();
-      await expect(page.locator(`[id="widgetTitle-${kpi}"]`), 'the number alone').toHaveCount(0);
-      await named.check();
-      await expect(page.locator(`[id="widgetTitle-${kpi}"]`)).toHaveText('Order count');
+      await reach(page, '#inputWidgetSubtitle');
+      await expect(page.locator('#chkWidgetTitle')).toHaveCount(0);
 
       // + the published tiles say the same.
       let ids: Record<string, string[]> = {};
