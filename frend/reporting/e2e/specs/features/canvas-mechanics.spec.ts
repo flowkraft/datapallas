@@ -1262,6 +1262,7 @@ test.describe('Canvas mechanics', () => {
       await selectConnectionByCode(page, DASH_DEMO_CONNECTION);
       await addTableToCanvas(page, 'dash_demo.orders');
       await addGroupBy(page, 'channel');
+      await addAggregation(page, 0, 'COUNT', '*');
       await switchToWidget(page, 'chart');
       await setChartType(page, 'bar');
       await expect.poll(() => aStoredChartType(page, canvasId), { timeout: 20_000, intervals: [500] }).toBe('bar');
