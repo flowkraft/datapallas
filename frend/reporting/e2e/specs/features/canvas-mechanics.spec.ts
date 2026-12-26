@@ -2721,22 +2721,19 @@ test('(canvas mechanics) M27 Pastel and Mono palettes', async () => {
     await setChartType(page, 'bar');
     const defaultColour = await eFirstDatasetColour(page, id);
 
-    await openDisplayTab(page);
-    const pick = (palette: string) => page.locator(`#btnChartPalette-${palette}`).click();
-
     // + pastel and mono change the drawn colour and are stored in the chart's DSL.
-    await pick('pastel');
+    await setChart(page, { palette: 'pastel' });
     await expect.poll(() => eFirstDatasetColour(page, id), { timeout: 15_000 }).toBe('#a8dadc');
     let stored = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.palette === 'pastel');
     expect(stored[0].displayConfig.dslConfig.palette).toBe('pastel');
 
-    await pick('mono');
+    await setChart(page, { palette: 'mono' });
     await expect.poll(() => eFirstDatasetColour(page, id), { timeout: 15_000 }).toBe('#1a1a1a');
     stored = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.palette === 'mono');
     expect(stored[0].displayConfig.dslConfig.palette).toBe('mono');
 
     // − Default restores the default colours and drops the key.
-    await pick('default');
+    await setChart(page, { palette: 'default' });
     await expect.poll(() => eFirstDatasetColour(page, id), { timeout: 15_000 }).toBe(defaultColour);
     stored = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.palette === undefined);
     expect(stored[0].displayConfig.dslConfig.palette).toBeUndefined();
