@@ -4920,6 +4920,8 @@ test('(canvas mechanics) M63 A widget whose query fails says so, and a wait for 
       await expect
         .poll(async () => (await dStoredWidgets(page, canvasId))[0]?.type, { message: `the widget is a ${type}`, timeout: 20_000 })
         .toBe(type);
+      // A progress bar draws nothing until it is told how much is 100%.
+      if (type === 'progress') await setProgressConfig(page, { goal: pOrders.length });
       await waitForWidgetData(page, id);
       await reader.fill('three');
       await reader.press('Enter');
