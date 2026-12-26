@@ -81,6 +81,9 @@ async function askOnCanvas(
   }, { connectionId, sql, params, paramTypes });
 }
 
+/** What the server knows of the time: offered where a day is compared, and nowhere else. */
+const DAYS = ['dp_today', 'dp_now'];
+
 /** What the server knows about whoever is signed in: the names a filter or a cube can follow, and their values. */
 const knownByTheServer = (page: Page): Promise<Record<string, string>> =>
   page.evaluate(async () => (await fetch('/api/dp/user-variables')).json());
@@ -2849,10 +2852,10 @@ ORDER BY country, category, year`,
         { kind: 'pickTable', key: 'everybody but me', table: 'cube_demo.support_agents' },
         { kind: 'visualQuery', query: { filters: [{ column: 'email', operator: 'not_equals' }], summarize: [count] } },
       ], 'D40');
-      // The filters of the dashboard first, then what the server knows, all of it and in its order.
+      // The filters of the dashboard first, then what the server knows, in its order. An address is not compared with a day.
       const offered = await offeredIn(page, 'inputFilterValue-0-with');
       expect(offered['A filter of this dashboard']).toEqual(['team']);
-      expect(offered['Set by the server for whoever looks']).toEqual(Object.keys(known));
+      expect(offered['Set by the server for whoever looks']).toEqual(Object.keys(known).filter((name) => !DAYS.includes(name)));
       await bindVisualFilterToParam(page, 0, 'dp_user_email');
       await runSteps(page, [{ kind: 'visualizeAs', widget: 'tabulator' }, { kind: 'place', grid: { x: 0, y: 0, w: 4, h: 4 } }], 'D40');
       const everybodyElse = await glanceAtFinetune(page);
@@ -2872,10 +2875,14 @@ ORDER BY country, category, year`,
 
       await runSteps(page, [
         { kind: 'pickTable', key: 'opened by today', table: 'cube_demo.support_tickets' },
-        { kind: 'visualQuery', query: { filters: [{ column: 'opened_date', operator: 'less_or_equal', value: '${dp_today}' }], summarize: [count] } },
-        { kind: 'visualizeAs', widget: 'tabulator' },
-        { kind: 'place', grid: { x: 8, y: 0, w: 4, h: 4 } },
+        { kind: 'visualQuery', query: { filters: [{ column: 'opened_date', operator: 'less_or_equal' }], summarize: [count] } },
       ], 'D40');
+      // A day is compared with the days alone.
+      const forDays = await offeredIn(page, 'inputFilterValue-0-with');
+      expect(forDays['A filter of this dashboard']).toBeUndefined();
+      expect(forDays['Set by the server for whoever looks']).toEqual(DAYS);
+      await bindVisualFilterToParam(page, 0, 'dp_today');
+      await runSteps(page, [{ kind: 'visualizeAs', widget: 'tabulator' }, { kind: 'place', grid: { x: 8, y: 0, w: 4, h: 4 } }], 'D40');
       const byToday = await glanceAtFinetune(page);
       expect(byToday).toContain('${dp_today');
       expect(byToday).not.toContain(known.dp_today);
@@ -2926,10 +2933,10 @@ ORDER BY country, category, year`,
         },
         { kind: 'place', grid: { x: 0, y: 0, w: 6, h: 3 } },
       ], 'D41');
-      // The filters of the dashboard first, then what the server knows, all of it and in its order.
+      // The filters of the dashboard first, then what the server knows, in its order: whoever has a ticket is not compared with a day.
       const own = await page.locator('#selectCubeBindParam-0 > option').evaluateAll((all) => all.map((one) => (one as HTMLOptionElement).value).filter(Boolean));
       expect(own).toEqual(['team']);
-      expect(await optionsUnder(page, '#selectCubeBindParam-0', 'Set by the server')).toEqual(Object.keys(known));
+      expect(await optionsUnder(page, '#selectCubeBindParam-0', 'Set by the server')).toEqual(Object.keys(known).filter((name) => !DAYS.includes(name)));
       const everybodyElse = await sqlOfTheCube();
       expect(everybodyElse).not.toContain("'${dp_user_id}'");
       expect(everybodyElse).not.toContain(me);
