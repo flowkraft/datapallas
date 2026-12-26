@@ -9079,8 +9079,10 @@ test('(canvas mechanics) M120 A filter takes in the widget that was left out, mo
     const [one, another] = [...new Set(customers.map((c) => c.name))].filter((name) => name && !name.includes(','));
     const start = page.locator('#inputParamDefault-segment');
     await start.selectOption('some');
-    await page.locator('#inputParamDefault-segment-choices').fill(`${one}, ${another}`);
-    await page.locator('#inputParamDefault-segment-choices').press('Enter');
+    // The box to type in is there once the names have been read.
+    const typed = page.locator('input#inputParamDefault-segment-choices');
+    await typed.fill(`${one}, ${another}`);
+    await typed.press('Enter');
     // + and a number that is asked for can be held to whole ones.
     await addFilter(page, { label: 'Days to pay', asks: 'number', startsWith: 30 });
     await page.locator('#btnMoreFilterOptions').click();
