@@ -8014,7 +8014,7 @@ test('(canvas mechanics) M105 A map of US states', async () => {
       await expect(page.locator(`[id="widgetMapLegend-${maps[0]}"]`), 'and without a legend').toHaveCount(0);
 
       // + its reader comes nearer with one button, and back with the other.
-      const near = () => pubMap.evaluate((el) => (((el.getRootNode() as ShadowRoot).host ?? el) as unknown as { getMapInstance(): { getZoom(): number } }).getMapInstance().getZoom());
+      const near = () => pubMap.evaluate((el) => (el.closest('rb-map') as unknown as { getMapInstance(): { getZoom(): number } }).getMapInstance().getZoom());
       const whole = await near();
       await page.locator(`[id="btnMapZoomIn-${maps[0]}"]`).click();
       await expect.poll(near, { message: 'one step nearer', timeout: 15_000 }).toBe(whole + 1);
