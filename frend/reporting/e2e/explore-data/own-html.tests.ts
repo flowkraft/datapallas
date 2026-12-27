@@ -198,8 +198,12 @@ describe("OWN HTML — while somebody writes", () => {
 
   it("a server that does not answer is said as such", async () => {
     load("a");
-    globalThis.fetch = (async () => { throw new TypeError("Failed to fetch"); }) as never;
+    let tries = 0;
+    globalThis.fetch = (async () => { tries++; throw new TypeError("Failed to fetch"); }) as never;
     type("c"); jasmine.clock().tick(400); await now();
+    expect([tries, problemIn(drawing())]).withContext("it is asked once more, a second later").toEqual([1, null]);
+    jasmine.clock().tick(1000); await now();
+    expect(tries).toBe(2);
     expect(problemIn(drawing())!.message).toBe("DataPallas did not answer. The next change asks again.");
   });
 

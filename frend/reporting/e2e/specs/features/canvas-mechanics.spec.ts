@@ -9023,6 +9023,7 @@ test('(canvas mechanics) M119 A server and a database that do not answer: said i
 
     const CANVAS = new RegExp(`/canvases/${canvasId}$`);
     const ASK = /\/queries\/run-sql$/;
+    const LIST = /\/api\/dp\/canvases$/;
     const isDown = (route: Route) => route.fulfill({ status: 503, json: { error: 'UNAVAILABLE', message: 'Connection refused' } });
     await page.route(CANVAS, isDown);
     await page.route(ASK, isDown);
@@ -9042,9 +9043,26 @@ test('(canvas mechanics) M119 A server and a database that do not answer: said i
       await page.locator(`[id="btnTryAgain-${kpi}"]`).click();
       await g4ScalarIs(page, kpi, pOrders.length, 'every order again');
       await expect(page.locator(`[id="widgetError-${kpi}"]`)).toHaveCount(0);
+
+      // − the list cannot be read: nobody is told that there are no canvases. + One click and it is there.
+      const card = page.locator(`[id="canvasCard-${canvasId}"]`);
+      await page.route(LIST, isDown);
+      await page.goto(`${AGORA_BASE_URL}/explore-data`);
+      await expect(page.locator('#canvasesUnread')).toContainText('did not answer', { timeout: 60_000 });
+      await page.unroute(LIST);
+      await page.locator('#btnListAgain').click();
+      await expect(card).toBeVisible({ timeout: 30_000 });
+
+      // + A request the network lost is asked again by itself.
+      let lost = 0;
+      await page.route(LIST, (route) => (lost++ === 0 ? route.abort('connectionreset') : route.continue()));
+      await page.reload();
+      await expect(card).toBeVisible({ timeout: 30_000 });
+      expect(lost, 'the list was asked for twice').toBe(2);
     } finally {
       await page.unroute(CANVAS);
       await page.unroute(ASK);
+      await page.unroute(LIST);
     }
   });
 });

@@ -25,6 +25,7 @@ export default function DataCanvasListPage() {
   const router = useRouter();
   const [canvases, setCanvases] = useState<Canvas[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isUnread, setIsUnread] = useState(false);
   const [toDelete, setToDelete] = useState<Canvas | null>(null);
   // The published report code to manage links for; null closes the dialog.
   const [toShare, setToShare] = useState<string | null>(null);
@@ -45,11 +46,10 @@ export default function DataCanvasListPage() {
   // New Canvas's ▾ (New from a demo) only while Show Samples is on: the demos run on the sample connections (rb-api.ts fetchShowSamples)
   const [showSamples, setShowSamples] = useState(false);
 
-  const fetchCanvases = async () => {
-    const data = await listCanvases();
-    setCanvases(data as Canvas[]);
+  const fetchCanvases = () => listCanvases().then((all) => {
+    setCanvases(all as Canvas[]);
     setLoading(false);
-  };
+  }, () => setIsUnread(true));
 
   useEffect(() => {
     fetchCanvases();
@@ -166,7 +166,12 @@ export default function DataCanvasListPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-[calc(100vh-4rem)]">
-        <div className="text-base-content/60 text-sm">Loading...</div>
+        {isUnread ? (
+          <div id="canvasesUnread" role="alert" className="space-y-3 text-center text-sm text-base-content/70">
+            <p>DataPallas did not answer, so your canvases could not be listed.</p>
+            <button type="button" id="btnListAgain" onClick={() => { setIsUnread(false); void fetchCanvases(); }} className="btn btn-sm">Try again</button>
+          </div>
+        ) : <div className="text-base-content/60 text-sm">Loading...</div>}
       </div>
     );
   }

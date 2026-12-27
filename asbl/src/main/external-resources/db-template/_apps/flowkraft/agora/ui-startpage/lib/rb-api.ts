@@ -13,6 +13,23 @@ import type { CallerAttributes, LockedParams, ReportParameter, ShareLink } from 
 /** The proxy's address for DataPallas's `/api`: also what the web components are given as `api-base-url`. */
 export const RB_BASE = "/api/dp";
 
+/**
+ * Asks for something, and once more a second later when no answer came at all. The browser drops a request so when the network
+ * changes under it: another Wi-Fi, a laptop waking up, or a container starting where Docker runs. The web components do the same
+ * (`fetchOnceMoreIfUnanswered` in rb-client.ts). Only for calls that change nothing. A refusal and an error are answers.
+ */
+const reads = {
+  async fetch(url: string, init: RequestInit = {}): Promise<Response> {
+    try {
+      return await fetch(url, init);
+    } catch (unanswered) {
+      if (!init.signal?.aborted) await new Promise((resume) => setTimeout(resume, 1000));
+      if (init.signal?.aborted) throw unanswered;
+      return fetch(url, init);
+    }
+  },
+};
+
 // --- Who is asking ---
 
 /** Mirrors the backend `IdentityDto`, of which only these fields matter here. */
@@ -29,7 +46,7 @@ export type Identity = {
  * the backend sets it on any response and the proxy relays it, so the sign-in POST has one to echo.
  */
 export async function fetchIdentity(): Promise<Identity | null> {
-  const res = await fetch(`${RB_BASE}/auth/me`, { headers: { Accept: "application/json" } });
+  const res = await reads.fetch(`${RB_BASE}/auth/me`, { headers: { Accept: "application/json" } });
   return res.ok ? res.json() : null;
 }
 
@@ -37,7 +54,7 @@ export async function fetchIdentity(): Promise<Identity | null> {
 export async function fetchFirstRun(): Promise<
   { usingDefaultCredentials?: boolean; defaultUsername: string; defaultPassword: string } | null
 > {
-  const res = await fetch(`${RB_BASE}/auth/first-run`, { headers: { Accept: "application/json" } });
+  const res = await reads.fetch(`${RB_BASE}/auth/first-run`, { headers: { Accept: "application/json" } });
   return res.ok ? res.json() : null;
 }
 
@@ -59,7 +76,7 @@ export async function logOut(): Promise<void> {
 export async function fetchMyDashboards(): Promise<
   { dashboards?: { id: string; name: string }[]; defaultDashboard?: string | null } | null
 > {
-  const res = await fetch(`${RB_BASE}/me/dashboards`, { headers: { Accept: "application/json" } });
+  const res = await reads.fetch(`${RB_BASE}/me/dashboards`, { headers: { Accept: "application/json" } });
   return res.ok ? res.json() : null;
 }
 
@@ -86,7 +103,7 @@ export type AiPromptMeta = { id: string; title: string; description?: string; ta
 
 /** The AI prompts DataPallas ships (`GET /api/system/ai-prompts`). Rejects with the status when refused. */
 export async function fetchAiPrompts(): Promise<AiPromptMeta[]> {
-  const res = await fetch(`${RB_BASE}/system/ai-prompts`, { cache: "no-store" });
+  const res = await reads.fetch(`${RB_BASE}/system/ai-prompts`, { cache: "no-store" });
   if (!res.ok) throw new Error(`answered ${res.status}`);
   const all = await res.json();
   return Array.isArray(all) ? all : [];
@@ -94,7 +111,7 @@ export async function fetchAiPrompts(): Promise<AiPromptMeta[]> {
 
 /** One AI prompt's text (`GET /api/system/ai-prompts/{promptId}`). */
 export async function fetchAiPromptText(promptId: string): Promise<string> {
-  const res = await fetch(`${RB_BASE}/system/ai-prompts/${encodeURIComponent(promptId)}`);
+  const res = await reads.fetch(`${RB_BASE}/system/ai-prompts/${encodeURIComponent(promptId)}`);
   if (!res.ok) throw new Error(`Prompt "${promptId}" not found (HTTP ${res.status})`);
   const prompt = await res.json();
   return String(prompt?.promptText ?? "");
@@ -104,7 +121,7 @@ export async function fetchAiPromptText(promptId: string): Promise<string> {
 
 /** A widget's options as DSL text (`POST /api/dsl/{kind}/serialize`). */
 export async function serializeDsl(kind: string, options: unknown): Promise<string> {
-  const res = await fetch(`${RB_BASE}/dsl/${kind}/serialize`, {
+  const res = await reads.fetch(`${RB_BASE}/dsl/${kind}/serialize`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ options }),
@@ -129,7 +146,7 @@ export async function parseDsl<Options = Record<string, unknown>>(
   const refused = (message: string) => ({ problems: [{ line: 0, word: "", message }] });
   let res: Response;
   try {
-    res = await fetch(`${RB_BASE}/dsl/${kind}/parse`, {
+    res = await reads.fetch(`${RB_BASE}/dsl/${kind}/parse`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ dslCode, columns }),
@@ -149,7 +166,7 @@ let _copilotUrlPromise: Promise<string> | null = null;
 
 export function fetchCopilotUrl(): Promise<string> {
   if (!_copilotUrlPromise) {
-    _copilotUrlPromise = fetch(`${RB_BASE}/system/info/copilot-url`)
+    _copilotUrlPromise = reads.fetch(`${RB_BASE}/system/info/copilot-url`)
       .then((res) => {
         if (!res.ok) return "https://www.google.com/aimode";
         return res.text().then((url) => url?.trim() || "https://www.google.com/aimode");
@@ -166,7 +183,7 @@ export function fetchCopilotUrl(): Promise<string> {
 let _lastConnections: ConnectionInfo[] = [];
 
 export async function fetchConnections(): Promise<ConnectionInfo[]> {
-  const res = await fetch(`${RB_BASE}/connections?type=database`);
+  const res = await reads.fetch(`${RB_BASE}/connections?type=database`);
   if (!res.ok) throw new Error("Failed to load connections");
   const list = await res.json();
   _lastConnections = Array.isArray(list) ? list : [];
@@ -206,14 +223,14 @@ export function ensureConnectionsLoaded(): Promise<ConnectionInfo[]> {
 }
 
 export async function fetchSchema(connectionId: string): Promise<SchemaInfo> {
-  const res = await fetch(`${RB_BASE}/connections/${encodeURIComponent(connectionId)}/schema`);
+  const res = await reads.fetch(`${RB_BASE}/connections/${encodeURIComponent(connectionId)}/schema`);
   if (!res.ok) throw new Error("Failed to load schema");
   return res.json();
 }
 
 /** The links between the tables of a connection that people told, as the text that is kept; empty when nobody told one. */
 export async function fetchToldLinks(connectionId: string): Promise<string> {
-  const res = await fetch(`${RB_BASE}/connections/${encodeURIComponent(connectionId)}/metadata/linked-tables`);
+  const res = await reads.fetch(`${RB_BASE}/connections/${encodeURIComponent(connectionId)}/metadata/linked-tables`);
   if (!res.ok) throw new Error("Failed to read the links between the tables");
   return ((await res.json()) as { content?: string }).content ?? "";
 }
@@ -233,7 +250,7 @@ export async function keepToldLinks(connectionId: string, content: string): Prom
 export type WorkingCopyState = { workingCopy: boolean; shippedChanged: boolean };
 
 export async function fetchWorkingCopy(connectionId: string): Promise<WorkingCopyState> {
-  const res = await fetch(`${RB_BASE}/connections/${encodeURIComponent(connectionId)}/working-copy`);
+  const res = await reads.fetch(`${RB_BASE}/connections/${encodeURIComponent(connectionId)}/working-copy`);
   if (!res.ok) throw new Error("Failed to read the dataset's working copy");
   return res.json();
 }
@@ -269,7 +286,7 @@ export function ensureDataTodayLoaded(connectionId: string | null | undefined): 
   if (!connectionId || _dataToday.has(connectionId)) return Promise.resolve();
   const inFlight = _dataTodayPromises.get(connectionId);
   if (inFlight) return inFlight;
-  const loading = fetch(`${RB_BASE}/queries/data-today/${encodeURIComponent(connectionId)}`)
+  const loading = reads.fetch(`${RB_BASE}/queries/data-today/${encodeURIComponent(connectionId)}`)
     .then((res) => (res.ok ? res.json() : { today: null }))
     .then((body) => { _dataToday.set(connectionId, typeof body?.today === "string" ? body.today : null); })
     .catch(() => { _dataToday.set(connectionId, null); })
@@ -304,7 +321,7 @@ let _userVariablesPromise: Promise<Record<string, string>> | null = null;
  */
 export function fetchUserVariables(): Promise<Record<string, string>> {
   if (!_userVariablesPromise) {
-    _userVariablesPromise = fetch(`${RB_BASE}/user-variables`, { headers: { Accept: "application/json" } })
+    _userVariablesPromise = reads.fetch(`${RB_BASE}/user-variables`, { headers: { Accept: "application/json" } })
       .then((res) => (res.ok ? res.json() : {}))
       .then((values) => (values && typeof values === "object" ? values as Record<string, string> : {}))
       .catch(() => ({} as Record<string, string>));
@@ -403,7 +420,7 @@ export async function renderHtml(
   asked: { html: string; data: Record<string, unknown>[]; params: Record<string, string>; parameters: { id?: string; type?: string; control?: string }[] },
   signal?: AbortSignal,
 ): Promise<{ renderedHtml: string; params: Record<string, unknown> }> {
-  const res = await fetch(`${RB_BASE}/queries/render-html`, {
+  const res = await reads.fetch(`${RB_BASE}/queries/render-html`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ connectionId, ...asked }),
@@ -438,7 +455,7 @@ export interface CubeInfo {
  * (the backend has no server-side filter).
  */
 export async function fetchCubes(): Promise<CubeInfo[]> {
-  const res = await fetch(`${RB_BASE}/cubes`);
+  const res = await reads.fetch(`${RB_BASE}/cubes`);
   if (!res.ok) throw new Error("Failed to load cubes");
   return res.json();
 }
@@ -447,7 +464,7 @@ export async function fetchCubes(): Promise<CubeInfo[]> {
  * Load a single cube definition (metadata + Groovy DSL source).
  */
 export async function fetchCube(cubeId: string): Promise<{ id: string; name: string; description: string; connectionId: string; dslCode: string; isSample: boolean; cubeName?: string | null }> {
-  const res = await fetch(`${RB_BASE}/cubes/${encodeURIComponent(cubeId)}`);
+  const res = await reads.fetch(`${RB_BASE}/cubes/${encodeURIComponent(cubeId)}`);
   if (!res.ok) throw new Error("Failed to load cube");
   return res.json();
 }
@@ -488,7 +505,7 @@ async function askCubeSql(
   cubeName?: string | null,
 ): Promise<string> {
   const id = cubeId && cubeId !== "(default)" ? cubeId : "preview";
-  const res = await fetch(`${RB_BASE}/cubes/${encodeURIComponent(id)}/sql`, {
+  const res = await reads.fetch(`${RB_BASE}/cubes/${encodeURIComponent(id)}/sql`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -527,7 +544,7 @@ export async function fetchCubeFilterOptions(
   search: string,
   cubeName?: string | null,
 ): Promise<unknown> {
-  const res = await fetch(`${RB_BASE}/cubes/${encodeURIComponent(cubeId)}/filter-options`, {
+  const res = await reads.fetch(`${RB_BASE}/cubes/${encodeURIComponent(cubeId)}/filter-options`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ dimension, connectionId, search, cubeName: cubeName || null }),
@@ -559,7 +576,7 @@ async function errorOf(res: Response, fallback: string): Promise<string> {
  * cubeName picks the cube the file holds under that name (a loaded cube's cubeName).
  */
 export async function parseCubeDsl(dslCode: string, cubeName?: string | null): Promise<unknown> {
-  const res = await fetch(`${RB_BASE}/cubes/parse-dsl`, {
+  const res = await reads.fetch(`${RB_BASE}/cubes/parse-dsl`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ dslCode, cubeName }),
@@ -574,8 +591,8 @@ export async function parseCubeDsl(dslCode: string, cubeName?: string | null): P
 // --- Canvas CRUD ---
 
 export async function listCanvases(): Promise<unknown[]> {
-  const res = await fetch(`${RB_BASE}/canvases`);
-  if (!res.ok) return [];
+  const res = await reads.fetch(`${RB_BASE}/canvases`);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
 
@@ -594,7 +611,7 @@ export async function createCanvas(name: string): Promise<{ id: string }> {
  *  failed): offered, as before. */
 export async function fetchShowSamples(): Promise<boolean> {
   try {
-    const res = await fetch(`${RB_BASE}/system/preferences`);
+    const res = await reads.fetch(`${RB_BASE}/system/preferences`);
     if (!res.ok) return true;
     const v = (await res.json())?.settings?.showsamples;
     return v === true || v === "true";
@@ -605,7 +622,7 @@ export async function fetchShowSamples(): Promise<boolean> {
 
 /** The canvases the dashboard demos ship (#36): what "New from a demo" offers. */
 export async function listDemoCanvases(): Promise<{ id: string; name: string; description?: string | null }[]> {
-  const res = await fetch(`${RB_BASE}/canvases/demos`);
+  const res = await reads.fetch(`${RB_BASE}/canvases/demos`);
   if (!res.ok) return [];
   return res.json();
 }
@@ -633,7 +650,7 @@ export async function duplicateCanvas(canvasId: string): Promise<{ id: string }>
 }
 
 export async function fetchCanvas(canvasId: string): Promise<unknown> {
-  const res = await fetch(`${RB_BASE}/canvases/${encodeURIComponent(canvasId)}`);
+  const res = await reads.fetch(`${RB_BASE}/canvases/${encodeURIComponent(canvasId)}`);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
@@ -718,14 +735,14 @@ export async function saveDashboardToDataPallas(canvasId: string): Promise<Publi
 // --- Share links and embed tokens ---
 
 export async function listShareLinks(reportId: string): Promise<ShareLink[]> {
-  const res = await fetch(`${RB_BASE}/embed/share-link?reportId=${encodeURIComponent(reportId)}`);
+  const res = await reads.fetch(`${RB_BASE}/embed/share-link?reportId=${encodeURIComponent(reportId)}`);
   if (!res.ok) throw new Error("Could not load the share links");
   return res.json();
 }
 
 /** The parameters this report declares — the only things a link can lock. */
 export async function fetchReportParameters(reportId: string): Promise<ReportParameter[]> {
-  const res = await fetch(`${RB_BASE}/reports/${encodeURIComponent(reportId)}/config`);
+  const res = await reads.fetch(`${RB_BASE}/reports/${encodeURIComponent(reportId)}/config`);
   if (!res.ok) throw new Error("Could not load the report's parameters");
   const config = await res.json();
   return Array.isArray(config?.parameters) ? config.parameters : [];
