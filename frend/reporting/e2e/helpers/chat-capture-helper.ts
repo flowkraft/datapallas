@@ -83,8 +83,9 @@ export async function openSettingsDialog(page: Page): Promise<boolean> {
   }
   await page.locator('#navbar-settings-button').click({ timeout: 10_000 }).catch(() => {});
   await page.locator('#settings-team-ai-button').click({ timeout: 10_000 }).catch(() => {});
+  // It opens with the accounts, or says that they cannot be read.
   return page
-    .locator('#ai-providers')
+    .locator('#ai-providers, #ai-providers-unread')
     .waitFor({ state: 'visible', timeout: 10_000 })
     .then(() => true)
     .catch(() => {

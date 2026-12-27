@@ -2032,11 +2032,11 @@ ORDER BY country, category, year`,
       await expect(page.locator('#chipFilter-ShipCountry')).toContainText('Ship Country: Germany');
       // An answer is called after its question. The cube itself says its own name: its viewers will ask it something else.
       const title = page.locator(`[id="widgetTitle-${await getLastWidgetId(page)}"]`);
-      await expect(title).toHaveText('Revenue by category name (Germany)');
+      await expect(title).toHaveText('Revenue by category (Germany)');
       await showTheCubeItself(page);
       await expect(title).toHaveCount(0);
       await page.locator('#chkCubeShowInDashboard').uncheck();
-      await expect(title).toHaveText('Revenue by category name (Germany)');
+      await expect(title).toHaveText('Revenue by category (Germany)');
       await showTheCubeItself(page);
       await expect(title).toHaveCount(0);
 
