@@ -111,7 +111,7 @@ class ReportingServiceWidgetHtmlTest {
 		result.reportColumnNames = new ArrayList<>(row.keySet());
 		service.fillHtml(settings, "html_w1", Map.of(), result);
 		assertEquals("24 Sep 2026, 00:04", result.renderedHtml);
-		assertEquals("[{opened=2026-09-24T00:04:57.000+00:00, closed=2026-09-27T18:40:51.123+00:00, day=2026-09-24, note=2026-09-24 00:04:57.0 or later, total=7, nobody=null}]",
+		assertEquals("[{opened=2026-09-24T00:04:57, closed=2026-09-27T18:40:51.123456, day=2026-09-24, note=2026-09-24 00:04:57.0 or later, total=7, nobody=null}]",
 				result.data.toString());
 	}
 

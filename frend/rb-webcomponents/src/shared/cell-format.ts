@@ -22,7 +22,7 @@ export type DateUnit =
 
 // ── What a column holds ─────────────────────────────────────────────────────
 
-/** What the server writes for a day and for a moment: `2026-05-15`, `2026-05-15T12:00:00.000+00:00`, or with a space. */
+/** What the server writes for a day and for a moment: `2026-05-15`, `2026-05-15T12:00:00`, or with a space. */
 const A_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])($|[T ]\d{2}:\d{2})/;
 const WEB_ADDRESS = /^https?:\/\/\S+$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

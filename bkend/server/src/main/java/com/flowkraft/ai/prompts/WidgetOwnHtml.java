@@ -77,7 +77,7 @@ It is a Freemarker template. The server fills it, and a locked frame in the widg
 * `<#include>`, `<#import>`, `?new` and `?api` do not work.
 
 **A script in it**
-* Freemarker does nothing inside `<script>`: no `<#list>` there, and `${...}` is JavaScript's own. The script finds `rows`, a list of objects, and `params` ready. The values are those of the rows as they come: a date is a text that begins with its day, "2025-11-03" or "2025-11-03T10:15:00.000+00:00" (a few databases give the milliseconds since 1970 instead), and an empty value is null.
+* Freemarker does nothing inside `<script>`: no `<#list>` there, and `${...}` is JavaScript's own. The script finds `rows`, a list of objects, and `params` ready. The values are those of the rows as they come: a date is a text that begins with its day, "2025-11-03" or "2025-11-03T10:15:00" (a few databases give the milliseconds since 1970 instead), and an empty value is null.
 * It runs once, where it stands, so it comes after the elements it needs. Other rows or another filter draw all of the HTML anew.
 * Put text of the data into the page with `textContent`, never with `innerHTML`.
 

@@ -12,15 +12,16 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TimeZone;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
+import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
 
 /**
  * "Your own HTML": what a person writes, filled with the rows of the widget and the filters of the dashboard; what is said when it does not
@@ -29,7 +30,13 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 class WidgetHtmlTest {
 
 	/** As the server writes its answers. */
-	private static final ObjectMapper JSON = Jackson2ObjectMapperBuilder.json().featuresToDisable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build();
+	private static final ObjectMapper JSON = serverJson();
+
+	private static ObjectMapper serverJson() {
+		try (AnnotationConfigApplicationContext server = new AnnotationConfigApplicationContext(JacksonAutoConfiguration.class, DatabaseTimeSerializer.class)) {
+			return server.getBean(ObjectMapper.class);
+		}
+	}
 
 	private final WidgetHtml widgetHtml = new WidgetHtml(JSON, new WidgetTimer(60));
 
@@ -74,10 +81,25 @@ class WidgetHtmlTest {
 		assertEquals("2026-03-05 5 Mar 2026 | 2026-03-05 5 Mar 2026 | 2026-01-31 Jan 2026",
 				filled("<#assign r = rows[0]>${r.shipped} ${r.shipped?string[\"d MMM yyyy\"]} | ${r.OrderDate} ${r.OrderDate?string[\"d MMM yyyy\"]}"
 						+ " | ${params.from} ${params.from?string[\"MMM yyyy\"]}"));
-		// The clock is the one of the data. A text that only looks like a day, a number of another column and a month stay what they are.
-		List<Map<String, Object>> rows = List.of(row("at", Timestamp.valueOf("2026-03-05 14:30:00"), "text", "2026-02-31", "views", 1772668800000L, "month", "2026-03"));
-		assertEquals("2026-03-05 14:30:00 14.30 | 2026-02-31 | 1772668800000 | 2026-03",
-				widgetHtml.fill("<#assign r = rows[0]>${r.at} ${r.at?string[\"HH.mm\"]} | ${r.text} | ${r.views} | ${r.month}", rows, Map.of()).renderedHtml());
+		// A text that only looks like a day, a number of another column and a month stay what they are.
+		assertEquals("2026-02-31 | 1772668800000 | 2026-03", widgetHtml.fill("${rows[0].text} | ${rows[0].views} | ${rows[0].month}",
+				List.of(row("text", "2026-02-31", "views", 1772668800000L, "month", "2026-03")), Map.of()).renderedHtml());
+	}
+
+	@Test
+	void theClockIsTheOneOfTheDataWhereverTheServerStands() throws Exception {
+		TimeZone here = TimeZone.getDefault();
+		try {
+			for (String zone : List.of("UTC", "America/Los_Angeles", "Europe/Berlin", "Asia/Tokyo")) {
+				TimeZone.setDefault(TimeZone.getTimeZone(zone));
+				List<Map<String, Object>> rows = List.of(row("at", Timestamp.valueOf("2026-03-05 14:30:00"), "day", Timestamp.valueOf("2026-03-05 00:00:00")));
+				assertEquals("2026-03-05 14:30:00 14.30 | 2026-03-05",
+						widgetHtml.fill("<#assign r = rows[0]>${r.at} ${r.at?string[\"HH.mm\"]} | ${r.day}", rows, Map.of()).renderedHtml(), zone);
+				assertEquals("[{\"at\":\"2026-03-05T14:30:00\",\"day\":\"2026-03-05T00:00:00\"}]", JSON.writeValueAsString(rows), zone);
+			}
+		} finally {
+			TimeZone.setDefault(here);
+		}
 	}
 
 	@Test

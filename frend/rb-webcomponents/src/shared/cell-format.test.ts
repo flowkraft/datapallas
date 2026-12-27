@@ -50,7 +50,7 @@ describe('what a column holds', () => {
     assert.equal(holds('paid', 'Y', 'n', null), 'boolean');
     assert.equal(holds('discontinued', 0, 1, 1), 'boolean');
     assert.equal(holds('units', 0, 1, 1), 'number');
-    assert.equal(holds('created', '2026-05-15T12:00:00.000+00:00'), 'date');
+    assert.equal(holds('created', '2026-05-15T12:00:00'), 'date');
     assert.equal(holds('launch_date', '2026-05-15'), 'date');
     assert.deepEqual(['2026-05', '2026-Q2', '2026-W19'].map((text) => cellFormatOf('order_ts', [text])),
       [{ format: 'date', dateUnit: 'month' }, { format: 'date', dateUnit: 'quarter' }, { format: 'date', dateUnit: 'week' }]);
@@ -147,6 +147,7 @@ describe('a date', () => {
   test('a day without a time is that day in every time zone', () => inNewYork(({ writeDate }) => {
     assert.equal(writeDate('2026-05-15'), 'May 15, 2026');
     assert.equal(writeDate('2026-05-15T00:00:00.000+00:00'), 'May 15, 2026');
+    assert.equal(writeDate('2026-05-15T02:00:00'), 'May 15, 2026');
     assert.equal(writeDate('2026-05', 'month'), 'May 2026');
     assert.equal(writeDate('2026', 'year'), '2026');
   }));

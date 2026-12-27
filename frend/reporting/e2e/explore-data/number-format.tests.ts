@@ -76,7 +76,7 @@ describe("NUMBER FORMAT — what a tile starts with", () => {
   });
   it("a text and a date have no number format", () => {
     expect(how(settle("value", {}, one("best_city", "Bern")))).toEqual({ format: undefined, currency: undefined, decimals: undefined, compact: undefined });
-    expect(settle("value", {}, one("last_order", "2026-05-15T12:00:00.000+00:00")).format).toBe("date");
+    expect(settle("value", {}, one("last_order", "2026-05-15T12:00:00")).format).toBe("date");
   });
   it("what the cube or a table says of the column comes first", () => {
     const columnSettings = { turnover_index: { format: "currency", currency: "CHF", decimals: 1 } };
