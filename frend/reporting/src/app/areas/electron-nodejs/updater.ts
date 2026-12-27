@@ -402,6 +402,20 @@ export class Updater {
     }
     */
 
+    // The reports and the published dashboards, whole: what each keeps beside its XML files (its script, its widgets'
+    // settings) comes along as it is, and the XML files are migrated next.
+    const reportsFolderExists = await UtilitiesNodeJs.existsAsync(
+      `${updateInfo.updateSourceDirectoryPath}/config/reports`,
+    );
+
+    if (reportsFolderExists) {
+      await UtilitiesNodeJs.copyAsync(
+        `${updateInfo.updateSourceDirectoryPath}/config/reports`,
+        `${this.updateDestinationDirectoryPath}/config/reports`,
+        { overwrite: true },
+      );
+    }
+
     // config files
     for (const configFile of updateInfo.migrateConfigFiles) {
       const configFileName = configFile[0];
@@ -503,6 +517,22 @@ export class Updater {
         { overwrite: true },
       );
     }
+
+    // The canvases of Explore Data: the server's file, and the last saves beside it when it had no time to put them in.
+    for (const canvasesFile of ['agora.db', 'agora.db-wal']) {
+      const canvasesFileExists = await UtilitiesNodeJs.existsAsync(
+        `${updateInfo.updateSourceDirectoryPath}/db/${canvasesFile}`,
+      );
+
+      if (canvasesFileExists) {
+        await UtilitiesNodeJs.copyAsync(
+          `${updateInfo.updateSourceDirectoryPath}/db/${canvasesFile}`,
+          `${this.updateDestinationDirectoryPath}/db/${canvasesFile}`,
+          { overwrite: true },
+        );
+      }
+    }
+
     // script files
     for (const scriptFile of updateInfo.migrateScriptFiles) {
       const scriptFilePath = scriptFile[1];

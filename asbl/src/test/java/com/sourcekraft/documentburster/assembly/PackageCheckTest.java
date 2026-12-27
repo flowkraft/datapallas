@@ -51,17 +51,17 @@ public class PackageCheckTest {
 	@Test
 	public void keysCredentialsRuntimeStateCachesAndLogsAreNeverAllowedTrackedOrNot() {
 		PackageCheck.Result result = PackageCheck.check(Arrays.asList("config/_internal/.master-key",
-				"config/_internal/api-key.txt", "config/_internal/.embed-key", "config/_internal/iam.db",
+				"config/_internal/api-key.txt", "config/_internal/.embed-key", "config/_internal/iam.db", "db/agora.db",
 				"_apps/flowkraft/agora/custom-tools/__pycache__/a2a.cpython-311.pyc",
 				"_apps/flowkraft/agora/ui-startpage/.next/build-manifest.json",
 				"lib/frend/node_modules/left-pad/index.js", "logs/datapallas.log"), TRACKED);
 
-		assertThat(result.neverAllowed).hasSize(8);
+		assertThat(result.neverAllowed).hasSize(9);
 		assertThat(result.neitherTrackedNorMadeByTheBuild).isEmpty();
 		assertThat(result.passes()).isFalse();
 		assertThat(result.report("a pack", false)).contains("config/_internal/.master-key")
 				.contains("_apps/flowkraft/agora/ui-startpage/.next/")
-				.contains("_apps/flowkraft/agora/custom-tools/__pycache__/").endsWith("PACKAGE_CHECK=FAIL extra=8");
+				.contains("_apps/flowkraft/agora/custom-tools/__pycache__/").endsWith("PACKAGE_CHECK=FAIL extra=9");
 	}
 
 	@Test

@@ -49,7 +49,7 @@ public final class PackageCheck {
 
 	/** Keys, credentials and runtime state an installation makes for itself. */
 	static final Set<String> NEVER_ALLOWED_FILE_NAMES = Collections
-			.unmodifiableSet(new HashSet<>(Arrays.asList(".master-key", "api-key.txt", ".embed-key", "iam.db")));
+			.unmodifiableSet(new HashSet<>(Arrays.asList(".master-key", "api-key.txt", ".embed-key", "iam.db", "agora.db")));
 
 	/** Caches and dependencies a machine makes. */
 	static final Set<String> NEVER_ALLOWED_FOLDER_NAMES = Collections

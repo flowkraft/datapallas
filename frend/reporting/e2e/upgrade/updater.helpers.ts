@@ -556,8 +556,9 @@ export default {
         (path) => !path.includes('quarantine'),
       );
 
+    // what a person made comes along from the old installation: the templates, the reports and dashboards
     allTxtFilePaths = allTxtFilePaths.filter(
-      (path) => !path.includes('templates'),
+      (path) => !path.includes('templates') && !path.includes('config/reports'),
     );
 
     for (let txtFilePath of allTxtFilePaths) {

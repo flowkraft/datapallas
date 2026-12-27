@@ -51,7 +51,7 @@ You do not need to open any of them day to day; the web UI takes care of that. T
 | `config` | Your settings — connections, email, report configuration, all managed from the web UI |
 | `templates` | Report templates |
 | `samples` | Sample reports and configurations to start from |
-| `db` | Databases and sample data |
+| `db` | Your canvases, databases and sample data |
 | `output`, `quarantine`, `backup` | Generated documents, anything that could not be delivered, backups |
 | `input-files`, `poll` | Input documents — files dropped into `poll` are picked up and processed automatically |
 | `_apps` | Portals, StarterPacks, and custom apps |
