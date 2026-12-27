@@ -1,5 +1,5 @@
 # ============================================
-# FlowKraft Customer Portal - Next.js 15
+# FlowKraft Customer Portal - Next.js 16
 # ============================================
 # Multi-stage build for production deployment
 

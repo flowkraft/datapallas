@@ -63,7 +63,7 @@ on mount and caches in React state. Theme changes trigger a PUT to persist.
 ## Stack Summary
 | Layer      | Technology               |
 |------------|--------------------------|
-| Framework  | Next.js 15 (App Router)  |
+| Framework  | Next.js 16 (App Router)  |
 | Language   | TypeScript               |
 | Styling    | Tailwind CSS + daisyUI (the playground's `components/ui/` are shadcn-style, restyled with daisyUI colours; the billing example uses daisyUI classes only) |
 | ORM        | Drizzle (SQLite)         |

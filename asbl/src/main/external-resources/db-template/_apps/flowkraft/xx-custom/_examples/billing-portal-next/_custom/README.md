@@ -2,7 +2,7 @@
 
 The **101% mirror** of `billing-portal-grails`, on the Next.js stack. Same routes, same DOM ids,
 same UI, same behaviour — so `apps-custom.spec.ts` runs identically against it. Only the
-implementation differs: Next 15 App Router + Drizzle/better-sqlite3 + a lightweight cookie session,
+implementation differs: Next 16 App Router + Drizzle/better-sqlite3 + a lightweight cookie session,
 scaffolded from `flowkraft/next-playground` (port `8501`).
 
 **The data model, REST ingest contract, payments, pre-known logins, DOM-id contract and routes are

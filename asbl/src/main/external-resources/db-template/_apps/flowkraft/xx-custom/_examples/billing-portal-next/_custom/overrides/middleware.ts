@@ -13,8 +13,8 @@ import { SESSION_COOKIE, verifySession } from "@/lib/session";
  * nothing more. Everything behind it asserts for itself: the admin pages via requireAdmin(), the
  * portal pages via the scoped accessors, the server actions and /api/pay via their own checks. That
  * is deliberate. Next's own guidance is that middleware must not be the only gate, /api is not even
- * in the matcher below, and CVE-2025-29927 lets a single request header skip middleware outright on
- * the 15.1.6 this blueprint pins — so anything that were gated ONLY here would be gated by nothing.
+ * in the matcher below, and CVE-2025-29927 let a single request header skip middleware outright until
+ * Next.js 15.2.3 — so anything that were gated ONLY here could one day be gated by nothing.
  */
 function session(req: NextRequest) {
   return verifySession(req.cookies.get(SESSION_COOKIE)?.value);

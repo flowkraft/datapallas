@@ -1,5 +1,5 @@
 # ============================================
-# FlowKraft's AI Crew - Next.js 15
+# FlowKraft's AI Crew - Next.js 16
 # ============================================
 # Multi-stage build for production deployment
 

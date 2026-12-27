@@ -121,7 +121,7 @@ export class AppsManagerService {
         icon: 'cube',
         category: 'Full-Stack Apps',
         type: 'docker',
-        description: 'Build dashboards and portals using <strong>Next.js 15 + Tailwind 4 + shadcn</strong> — for users who prefer the modern React/TypeScript ecosystem. Same capabilities as the Grails app but with a different tech stack.',
+        description: 'Build dashboards and portals using <strong>Next.js 16 + Tailwind 4 + shadcn</strong> — for users who prefer the modern React/TypeScript ecosystem. Same capabilities as the Grails app but with a different tech stack.',
         url: 'http://localhost:8420',
         launchLinks: [
           { label: 'Front-Facing Area /', url: 'http://localhost:8420', icon: 'globe' },
