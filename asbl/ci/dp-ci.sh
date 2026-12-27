@@ -2282,11 +2282,14 @@ app_images_refresh() {
 # (win_agora_images_load); the others are built as before;
 # the repository's _apps folders give the same compose project names as the bundle's and the testground's copies. As there,
 # the Agora's images an app's services name (flowkraft/datapallas-agora:<version>-<short>) are not removed but built
-# again from the sources when they changed, and built when missing, so the lane never runs the release's from Docker Hub; a failed build is
-# said (WIN_APP_IMAGE_BUILD_FAILED) and the lane goes on, as before this, to build them at the app's start. The other
-# images a service names are left to compose, at the app's start.
+# again from the sources when they changed, and built when missing, so the lane never runs the release's from Docker Hub. As
+# there, a failed build stops the lane (exit 1, the build's last lines, no record): the app's start would download the
+# published Agora of the same version, and on 2026-12-27 six tests met it. The build uses the CI's own Docker config
+# (win_docker_config); without it no base image could be asked for over SSH. The other images a service names are left to
+# compose, at the app's start.
 win_app_images_drop() {
   local records plan
+  win_docker_config || return 1
   records=$(win_ps 2>/dev/null <<'PS' | tr -d '\r'
 Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'dp-ci\app-images') -Filter *.key -ErrorAction SilentlyContinue |
   ForEach-Object { ($_.BaseName -replace '\+', '/') + ' ' + (Get-Content -LiteralPath $_.FullName -TotalCount 1) }
@@ -2299,6 +2302,7 @@ PS
     printf '$fromDockerHub = $%s\n' "$([ "${E2E_AGORA_FROM_DOCKER_HUB:-}" = yes ] && echo true || echo false)"
     cat <<'PS'
 $ErrorActionPreference = 'Continue'
+$env:DOCKER_CONFIG = 'C:\dp-ci\docker-config'
 $records = Join-Path $env:LOCALAPPDATA 'dp-ci\app-images'
 New-Item -ItemType Directory -Force -Path $records | Out-Null
 function Test-Image($name) { & docker image inspect $name 2>$null | Out-Null; $LASTEXITCODE -eq 0 }
@@ -2322,11 +2326,15 @@ function Build-Pinned($dir, $folder, $config, $why, $all) {
   $services = @($services | Where-Object { $loaded -notcontains $_ })
   if (-not $services) { return }
   Push-Location -LiteralPath $dir
-  & docker compose build -q @services 2>&1 | Out-Null
+  $said = @(& docker compose build -q @services 2>&1 | ForEach-Object { "$_" })
   $rc = $LASTEXITCODE
   Pop-Location
-  if ($rc -eq 0) { "WIN_APP_IMAGE_BUILT=${folder}: $($services -join ' ') ($why)" }
-  else { "WIN_APP_IMAGE_BUILD_FAILED=${folder}: $($services -join ' ') ($why): built at the app's start" }
+  if ($rc -ne 0) {
+    $said | Select-Object -Last 15
+    "FAIL  docker compose build $($services -join ' ') failed on the VM ($why), its last lines are above"
+    exit 1
+  }
+  "WIN_APP_IMAGE_BUILT=${folder}: $($services -join ' ') ($why)"
 }
 foreach ($line in ($plan -split "`r?`n")) {
   $what, $folder, $old, $new = $line.Trim() -split ' '
@@ -2355,9 +2363,10 @@ foreach ($line in ($plan -split "`r?`n")) {
   $left | ForEach-Object { "WIN_APP_IMAGE_NOT_REMOVED=$_ ($why): no record, the next lane tries again" }
   if (-not $config) { "WIN_APP_IMAGE_NOT_REMOVED=? ($why): its compose file does not load, no record" }
   elseif (-not $present) { "WIN_APP_IMAGE_REMOVED=none built ($why)" }
-  if ($config -and -not $left -and $new -ne '-') { Set-Content -LiteralPath $record -Value $new -Encoding Ascii }
   if ($config) { Build-Pinned $dir $folder $config $why $true }
+  if ($config -and -not $left -and $new -ne '-') { Set-Content -LiteralPath $record -Value $new -Encoding Ascii }
 }
+exit 0
 PS
   } | win_ps 2>&1 | tr -d '\r'
 }
@@ -2448,7 +2457,7 @@ win_e2e() {
 
   win_stacks_down
   win_temp_clean
-  win_app_images_drop
+  win_app_images_drop || return 1
 
   out="${WIN_E2E_LOG:-${LOG_DIR:-/var/kraft-internalsystems/logs/datapallas-ci}/win-e2e-$(date -u +%Y%m%dT%H%M%SZ).log}"
   mkdir -p "$(dirname "$out")" 2>/dev/null
@@ -2581,7 +2590,7 @@ win_desktop_packaged_e2e() {
   fi
   win_put_dist "$kept" "datapallas.zip:$sha" || return 1
   echo "WIN_DESKTOP_PACKAGE=datapallas.zip of $from, sha256 $sha"
-  win_app_images_drop
+  win_app_images_drop || return 1
   win_bundle_extract "$WIN_REPO\\asbl\\dist\\datapallas.zip" "$root" DataPallas.exe || return 1
   pristine=$(win_pristine_install_copy "$root") || return 1
 
@@ -3078,7 +3087,7 @@ win_docker_e2e() {
   win_stacks_down server
   win_temp_clean
   # shellcheck disable=SC2046  # the Agora's refs, one word each
-  win_app_images_drop $(for pair in $agora_ids; do echo "${pair%@*}"; done)
+  win_app_images_drop $(for pair in $agora_ids; do echo "${pair%@*}"; done) || return 1
 
   if [ -z "$want" ]; then
     # The image, once per commit: about 2 GB, so it is copied only when the VM does not have this tag yet.
@@ -3243,7 +3252,7 @@ win_server_e2e() {
   win_server_down "$inst"   # a server left by a killed run, before its folder is replaced
   win_stacks_down
   win_temp_clean
-  win_app_images_drop
+  win_app_images_drop || return 1
   # startRbsjServer.bat quietly moves to 9091 when 9090 is taken, and the tests would then talk to whatever holds 9090
   win_ps 2>&1 <<'PS' | tr -d '\r' || return 1
 $l = Get-NetTCPConnection -LocalPort 9090 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
