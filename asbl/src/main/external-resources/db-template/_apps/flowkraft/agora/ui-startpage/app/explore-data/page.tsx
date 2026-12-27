@@ -2,16 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 // lucide-react removed — icons replaced with inline heroicons below
 import type { Canvas } from "@/lib/db/schema";
 import {
   listCanvases, createCanvas as apiCreateCanvas, deleteCanvas as apiDeleteCanvas,
-  duplicateCanvas, updateCanvas, listDemoCanvases, createCanvasFromDemo, fetchShowSamples,
+  duplicateCanvas, updateCanvas, listDemoCanvases, createCanvasFromDemo, fetchShowSamples, listShareLinks, whyNotDone,
 } from "@/lib/rb-api";
-import { listShareLinks } from "@/lib/rb-api";
 import { lastDashboard } from "@/lib/explore-data/dashboard-settings";
 import { persistedStateOf } from "@/lib/stores/canvas-store";
 import { ShareDialog } from "@/components/explore-data/export/ShareDialog";
+import { Unread } from "@/components/shared/Unread";
 
 /** The report code a canvas has published, read the way the editor page reads it. */
 const publishedCodeOf = (canvas: Canvas | null): string =>
@@ -21,11 +22,15 @@ const publishedCodeOf = (canvas: Canvas | null): string =>
 const LOW_CODE_ID = "-low-code";
 const LOW_CODE_NAME = / \(low-code\)$/;
 
+/** Does what somebody asked for. What was not done is said, and `false`: nothing here looks done that is not. */
+const attempt = (notDone: string, ask: () => Promise<unknown>) =>
+  ask().then(() => true, (e) => { toast.error(`${notDone} ${whyNotDone(e)}`); return false; });
+
 export default function DataCanvasListPage() {
   const router = useRouter();
   const [canvases, setCanvases] = useState<Canvas[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isUnread, setIsUnread] = useState(false);
+  const [unread, setUnread] = useState(""); // why they could not be listed
   const [toDelete, setToDelete] = useState<Canvas | null>(null);
   // The published report code to manage links for; null closes the dialog.
   const [toShare, setToShare] = useState<string | null>(null);
@@ -49,26 +54,23 @@ export default function DataCanvasListPage() {
   const fetchCanvases = () => listCanvases().then((all) => {
     setCanvases(all as Canvas[]);
     setLoading(false);
-  }, () => setIsUnread(true));
+  }, (e) => setUnread(`Your canvases could not be listed. ${whyNotDone(e)}`));
 
   useEffect(() => {
     fetchCanvases();
     fetchShowSamples().then(setShowSamples);
   }, []);
 
-  const handleCreate = async () => {
-    const canvas = await apiCreateCanvas("Untitled Canvas");
-    // It writes its numbers as the last dashboard does.
-    const settings = lastDashboard();
-    if (Object.keys(settings).length > 0) await updateCanvas(canvas.id, { state: persistedStateOf([], { parameters: [] }, settings) });
+  /** It writes its numbers as the last dashboard does. */
+  const handleCreate = () => attempt("The new canvas could not be made.", async () => {
+    const canvas = await apiCreateCanvas("Untitled Canvas", { state: persistedStateOf([], { parameters: [] }, lastDashboard()) });
     router.push(`/explore-data/${canvas.id}`);
-  };
+  });
 
   /** A copy of the canvas, "<name> (copy)", listed beside it (#36). */
   const handleDuplicate = async (canvas: Canvas, e: React.MouseEvent) => {
     e.stopPropagation();
-    await duplicateCanvas(canvas.id);
-    await fetchCanvases();
+    if (await attempt(`“${canvas.name}” could not be copied.`, () => duplicateCanvas(canvas.id))) await fetchCanvases();
   };
 
   const startRename = (canvas: Canvas, e: React.MouseEvent) => {
@@ -82,29 +84,31 @@ export default function DataCanvasListPage() {
     const name = renameText.trim();
     setRenaming(null);
     if (!name || name === canvas.name) return;
-    setCanvases((prev) => prev.map((c) => (c.id === canvas.id ? { ...c, name } : c)));
-    await updateCanvas(canvas.id, { name });
+    const show = (named: string) => setCanvases((prev) => prev.map((c) => (c.id === canvas.id ? { ...c, name: named } : c)));
+    show(name);
+    if (!(await attempt(`“${canvas.name}” was not renamed.`, () => updateCanvas(canvas.id, { name })))) show(canvas.name);
   };
 
   /** One version of each demo: where a demo has a "(low-code)" twin, the twin (it builds visually where it can, in SQL where it must,
    *  which is what people look at to learn), named without the suffix. */
-  const openDemos = async () => {
+  const openDemos = () => {
     setNewMenu(false);
     setDemoQ("");
-    const all = await listDemoCanvases();
-    setDemos(all.filter((d) => !all.some((o) => o.id === `${d.id}${LOW_CODE_ID}`)).map((d) => ({ ...d, name: d.name.replace(LOW_CODE_NAME, "") })));
+    return attempt("The demos could not be listed.", async () => {
+      const all = await listDemoCanvases();
+      setDemos(all.filter((d) => !all.some((o) => o.id === `${d.id}${LOW_CODE_ID}`)).map((d) => ({ ...d, name: d.name.replace(LOW_CODE_NAME, "") })));
+    });
   };
 
   /** A new canvas, a copy of the demo's, opened at once (#36). */
   const createFromDemo = async (demoId: string, name: string) => {
     setDemoBusy(true);
-    try {
+    await attempt(`“${name}” could not be opened.`, async () => {
       const canvas = await createCanvasFromDemo(demoId);
       if (demoId.endsWith(LOW_CODE_ID)) await updateCanvas(canvas.id, { name }); // the copy named as listed, without "(low-code)"
       router.push(`/explore-data/${canvas.id}`);
-    } finally {
-      setDemoBusy(false);
-    }
+    });
+    setDemoBusy(false);
   };
 
   const demoWords = demoQ.toLowerCase().split(/\s+/).filter(Boolean);
@@ -132,13 +136,11 @@ export default function DataCanvasListPage() {
   const confirmDelete = async () => {
     if (!toDelete) return;
     setDeleting(true);
-    try {
-      await apiDeleteCanvas(toDelete.id, keepPublished);
+    if (await attempt(`“${toDelete.name}” was not deleted.`, () => apiDeleteCanvas(toDelete.id, keepPublished))) {
       setCanvases((prev) => prev.filter((c) => c.id !== toDelete.id));
       setToDelete(null);
-    } finally {
-      setDeleting(false);
     }
+    setDeleting(false);
   };
 
   useEffect(() => {
@@ -166,11 +168,8 @@ export default function DataCanvasListPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-[calc(100vh-4rem)]">
-        {isUnread ? (
-          <div id="canvasesUnread" role="alert" className="space-y-3 text-center text-sm text-base-content/70">
-            <p>DataPallas did not answer, so your canvases could not be listed.</p>
-            <button type="button" id="btnListAgain" onClick={() => { setIsUnread(false); void fetchCanvases(); }} className="btn btn-sm">Try again</button>
-          </div>
+        {unread ? (
+          <Unread id="canvasesUnread" againId="btnListAgain" onAgain={() => { setUnread(""); void fetchCanvases(); }}>{unread}</Unread>
         ) : <div className="text-base-content/60 text-sm">Loading...</div>}
       </div>
     );

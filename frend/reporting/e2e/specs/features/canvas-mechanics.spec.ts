@@ -7009,6 +7009,15 @@ test('(canvas mechanics) M95 Duplicate a widget; duplicate, rename and search ca
       await search.fill(name.toUpperCase());
       await expect(page.locator('[id^="canvasCard-"]'), 'whatever the case').toHaveCount(1);
 
+      // − A copy that DataPallas does not take is said, and none is listed.
+      const LIST = /\/api\/dp\/canvases$/;
+      await page.route(LIST, (route) => (route.request().method() === 'POST' ? route.abort('connectionrefused') : route.continue()));
+      await page.locator(`#canvasCard-${canvasId}`).hover();
+      await page.locator(`#btnDuplicateCanvas-${canvasId}`).click();
+      await expect(page.locator('[data-sonner-toast][data-type="error"]')).toContainText(`“${name}” could not be copied. DataPallas did not answer.`);
+      await expect(page.locator('[id^="canvasCard-"]'), 'no copy is listed').toHaveCount(1);
+      await page.unroute(LIST);
+
       // + Duplicate: "<name> (copy)", the same widgets, published nowhere.
       // The buttons of a card come into sight with the mouse on it.
       await page.locator(`#canvasCard-${canvasId}`).hover();
@@ -9059,6 +9068,27 @@ test('(canvas mechanics) M119 A server and a database that do not answer: said i
       await page.reload();
       await expect(card).toBeVisible({ timeout: 30_000 });
       expect(lost, 'the list was asked for twice').toBe(2);
+
+      // − A new name and a delete that DataPallas did not take: both are said, and the card is as it was.
+      const told = page.locator('[data-sonner-toast][data-type="error"]');
+      const name = page.locator(`[id="canvasName-${canvasId}"]`);
+      const named = (await name.innerText()).trim();
+      await page.route(CANVAS, isDown);
+      await card.hover();
+      await page.locator(`[id="btnRenameCanvas-${canvasId}"]`).click();
+      await page.locator(`[id="inputRenameCanvas-${canvasId}"]`).fill('A name nobody kept');
+      await page.keyboard.press('Enter');
+      await expect(told.filter({ hasText: `“${named}” was not renamed. DataPallas did not answer.` })).toBeVisible();
+      await expect(name).toHaveText(named);
+      await card.hover();
+      await page.locator(`[id="btnDeleteCanvas-${canvasId}"]`).click();
+      await page.locator('#btnConfirmDeleteCanvas').click();
+      await expect(told.filter({ hasText: `“${named}” was not deleted. DataPallas did not answer.` })).toBeVisible();
+      await page.locator('#btnCancelDeleteCanvas').click();
+      await expect(card).toBeVisible();
+      await page.unroute(CANVAS);
+      await page.reload();
+      await expect(name).toHaveText(named, { timeout: 30_000 });
     } finally {
       await page.unroute(CANVAS);
       await page.unroute(ASK);

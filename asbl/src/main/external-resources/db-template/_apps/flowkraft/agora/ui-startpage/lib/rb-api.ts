@@ -30,6 +30,17 @@ const reads = {
   },
 };
 
+/** DataPallas answered, and not with what was asked for. */
+export class Refused extends Error {
+  constructor(readonly status: number) { super(`HTTP ${status}`); }
+}
+
+/** Why DataPallas did not do what somebody asked for, as the end of a message; `error` is what a call here was rejected with. */
+export function whyNotDone(error: unknown): string {
+  // 502 to 504: a proxy, the Agora's own too, answers for a DataPallas that does not
+  return error instanceof Refused && ![502, 503, 504].includes(error.status) ? `DataPallas answered with an error (${error.status}).` : "DataPallas did not answer.";
+}
+
 // --- Who is asking ---
 
 /** Mirrors the backend `IdentityDto`, of which only these fields matter here. */
@@ -126,7 +137,7 @@ export async function serializeDsl(kind: string, options: unknown): Promise<stri
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ options }),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) throw new Refused(res.status);
   const answer = await res.json();
   return String(answer?.dslCode ?? "");
 }
@@ -592,17 +603,21 @@ export async function parseCubeDsl(dslCode: string, cubeName?: string | null): P
 
 export async function listCanvases(): Promise<unknown[]> {
   const res = await reads.fetch(`${RB_BASE}/canvases`);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) throw new Refused(res.status);
   return res.json();
 }
 
-export async function createCanvas(name: string): Promise<{ id: string }> {
+/** What a canvas holds beside its name; `state` as `persistedStateOf` writes it. */
+type CanvasContent = { description?: string | null; connectionId?: string | null; state?: string | null };
+
+/** A new canvas, made with its content in one save; without content it is empty. */
+export async function createCanvas(name: string, content: CanvasContent = {}): Promise<{ id: string }> {
   const res = await fetch(`${RB_BASE}/canvases`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name }),
+    body: JSON.stringify({ name, ...content }),
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) throw new Refused(res.status);
   return res.json();
 }
 
@@ -623,35 +638,27 @@ export async function fetchShowSamples(): Promise<boolean> {
 /** The canvases the dashboard demos ship (#36): what "New from a demo" offers. */
 export async function listDemoCanvases(): Promise<{ id: string; name: string; description?: string | null }[]> {
   const res = await reads.fetch(`${RB_BASE}/canvases/demos`);
-  if (!res.ok) return [];
+  if (!res.ok) throw new Refused(res.status);
   return res.json();
 }
 
 /** A new canvas, a copy of one shipped demo's (#36). */
 export async function createCanvasFromDemo(demoId: string): Promise<{ id: string }> {
   const res = await fetch(`${RB_BASE}/canvases/demos/${encodeURIComponent(demoId)}`, { method: "POST" });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) throw new Refused(res.status);
   return res.json();
 }
 
 /** A copy of a canvas (#36): its widgets, filters and settings under a new id and "<name> (copy)",
  *  published nowhere. */
 export async function duplicateCanvas(canvasId: string): Promise<{ id: string }> {
-  const source = (await fetchCanvas(canvasId)) as {
-    name?: string; description?: string | null; connectionId?: string | null; state?: string | null;
-  };
-  const copy = await createCanvas(`${source.name ?? "Untitled Canvas"} (copy)`);
-  await updateCanvas(copy.id, {
-    description: source.description ?? null,
-    connectionId: source.connectionId ?? null,
-    ...(source.state ? { state: source.state } : {}),
-  });
-  return copy;
+  const { name, description, connectionId, state } = (await fetchCanvas(canvasId)) as CanvasContent & { name: string };
+  return createCanvas(`${name} (copy)`, { description, connectionId, state });
 }
 
 export async function fetchCanvas(canvasId: string): Promise<unknown> {
   const res = await reads.fetch(`${RB_BASE}/canvases/${encodeURIComponent(canvasId)}`);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) throw new Refused(res.status);
   return res.json();
 }
 
@@ -664,7 +671,7 @@ export async function updateCanvas(canvasId: string, body: unknown): Promise<voi
   // The answer is read, though nobody needs it: a response nobody reads stays open, and the browser
   // reports every autosave as an aborted request when the page is left.
   await res.text().catch(() => "");
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) throw new Refused(res.status);
 }
 
 /**
@@ -673,7 +680,8 @@ export async function updateCanvas(canvasId: string, body: unknown): Promise<voi
  */
 export async function deleteCanvas(canvasId: string, keepPublished = false): Promise<void> {
   const q = keepPublished ? "?keepPublished=true" : "";
-  await fetch(`${RB_BASE}/canvases/${encodeURIComponent(canvasId)}${q}`, { method: "DELETE" });
+  const res = await fetch(`${RB_BASE}/canvases/${encodeURIComponent(canvasId)}${q}`, { method: "DELETE" });
+  if (!res.ok) throw new Refused(res.status);
 }
 
 /**
@@ -688,7 +696,7 @@ export async function unpublishDashboard(
   const res = await fetch(`${RB_BASE}/canvases/${encodeURIComponent(canvasId)}/export`, {
     method: "DELETE",
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) throw new Refused(res.status);
   return res.json().catch(() => ({}));
 }
 

@@ -1,6 +1,6 @@
 // What the Canvas asks DataPallas (the real `lib/rb-api.ts`), when the network loses the request before any answer.
 
-import { executeQuery, fetchCube, listCanvases, updateCanvas } from "@/lib/rb-api";
+import { deleteCanvas, duplicateCanvas, executeQuery, fetchCube, listCanvases, listDemoCanvases, Refused, updateCanvas, whyNotDone } from "@/lib/rb-api";
 
 const LOST = "lost";
 
@@ -43,5 +43,29 @@ describe("READS — what got no answer at all is asked once more", () => {
     serverThat(LOST, 200);
     await fetchCube("sales");
     expect(asked.length).toBe(2);
+  });
+  it("a canvas that was not deleted is not said to be, and demos that cannot be read are not said to be missing", async () => {
+    serverThat(503, 403, LOST, 503);
+    await expectAsync(deleteCanvas("c1")).toBeRejectedWithError("HTTP 503");
+    await expectAsync(deleteCanvas("c1")).toBeRejectedWithError("HTTP 403");
+    await expectAsync(deleteCanvas("c1")).toBeRejected();
+    await expectAsync(listDemoCanvases()).toBeRejected();
+    expect(asked.length).withContext("each once").toBe(4);
+  });
+  it("a copy of a canvas is one save with everything in it: one that is refused leaves no empty copy behind", async () => {
+    const sent: unknown[] = [];
+    const canvas = { id: "c1", name: "Sales", description: null, connectionId: "sample", state: '{"widgets":[{"id":"w1"}]}', exportedReportCode: "sales" };
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      sent.push(`${init?.method ?? "GET"} ${url}`, ...(init?.body ? [JSON.parse(String(init.body))] : []));
+      return new Response(JSON.stringify(canvas), { status: 200 });
+    }) as typeof fetch;
+    await duplicateCanvas("c1");
+    expect(sent).toEqual(["GET /api/dp/canvases/c1", "POST /api/dp/canvases",
+      { name: "Sales (copy)", description: null, connectionId: "sample", state: canvas.state }]);
+  });
+  it("why something was not done: no answer, or the answer's number", () => {
+    expect(whyNotDone(new TypeError("Failed to fetch"))).toBe("DataPallas did not answer.");
+    expect(whyNotDone(new Refused(502))).toBe("DataPallas did not answer.");
+    expect(whyNotDone(new Refused(403))).toBe("DataPallas answered with an error (403).");
   });
 });

@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { useEscape } from "@/lib/hooks/use-escape";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import { useSaveStatusStore, type SaveStatus } from "@/lib/stores/save-status-store";
 import { usePublishStatusStore } from "@/lib/stores/publish-status-store";
-import { unpublishDashboard } from "@/lib/rb-api";
-import { listShareLinks } from "@/lib/rb-api";
+import { listShareLinks, unpublishDashboard, whyNotDone } from "@/lib/rb-api";
 // lucide-react removed — icons replaced with inline heroicons below
 import { ChatButton } from "@/components/hub-window/ChatButton";
 import { ExportDialog } from "./export/ExportDialog";
@@ -114,6 +114,8 @@ export function CanvasToolbar({ canvasId, onSave, onUndo, onRedo, canUndo, canRe
       setExportedReportCode(null);
       markPublishDirty();
       setShowUnpublish(false);
+    } catch (e) {
+      toast.error(`The dashboard was not unpublished. ${whyNotDone(e)}`);
     } finally {
       setUnpublishing(false);
     }

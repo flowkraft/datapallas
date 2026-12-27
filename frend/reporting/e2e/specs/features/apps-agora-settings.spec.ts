@@ -39,6 +39,14 @@ test.describe('Agora: Team & AI Settings', () => {
       .noOutsideCallsSoFar();
   });
 
+  test('An admin opens AI Providers while the accounts cannot be read: it says so, and Try again shows them', async () => {
+    const page = theAgora.page();
+    await page.route('**/api/llm-lc/providers', (route) => route.abort('connectionrefused'));
+    await agora().gotoAgora('/agents').openTeamSettings('providers').waitOnElementToContainText('#ai-providers-unread', 'could not be read');
+    await page.unroute('**/api/llm-lc/providers');
+    await agora().click('#btn-ai-providers-again').elementAttributeShouldHaveValue('#ai-account-status-other', 'data-connected', 'true');
+  });
+
   test('An admin gives the account a wrong key, its Test says the key was refused, and the right key makes it work again', async () => {
     await agora()
       .gotoAgora('/agents')

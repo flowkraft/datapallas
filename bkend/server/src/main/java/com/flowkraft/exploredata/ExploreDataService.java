@@ -124,7 +124,7 @@ public class ExploreDataService {
         String name  = String.valueOf(body.getOrDefault("name", "Untitled Canvas"));
         String desc  = body.containsKey("description") ? (String) body.get("description") : null;
         String conn2 = body.containsKey("connectionId") ? (String) body.get("connectionId") : null;
-        String state = "{\"widgets\":[],\"parametersConfig\":{\"parameters\":[]}}";
+        String state = body.get("state") instanceof String given ? given : "{\"widgets\":[],\"parametersConfig\":{\"parameters\":[]}}";
 
         try (Connection conn = connection();
              PreparedStatement ps = conn.prepareStatement("""
@@ -236,7 +236,6 @@ public class ExploreDataService {
         body.put("name", String.valueOf(demo.getOrDefault("name", "Untitled Canvas")));
         body.put("description", demo.get("description") == null ? null : String.valueOf(demo.get("description")));
         body.put("connectionId", demo.get("connection_id") == null ? null : String.valueOf(demo.get("connection_id")));
-        Map<String, Object> created = createCanvas(body);
         // What a canvas saves of itself, and nothing else: a shipped file also carries the demo's id,
         // its published report code and its last results, none of which belongs to the copy.
         var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
@@ -248,8 +247,8 @@ public class ExploreDataService {
             for (String key : List.of("widgets", "parametersConfig", "dashboardSettings"))
                 if (fields.containsKey(key))
                     state.put(key, fields.get(key));
-        return updateCanvas(String.valueOf(created.get("id")), Map.of("state", mapper.writeValueAsString(state)))
-                .orElseThrow();
+        body.put("state", mapper.writeValueAsString(state));
+        return createCanvas(body);
     }
 
     /**

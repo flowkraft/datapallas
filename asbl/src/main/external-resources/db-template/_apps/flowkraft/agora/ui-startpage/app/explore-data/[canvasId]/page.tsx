@@ -7,7 +7,7 @@ import { persistedStateOf, useCanvasStore, type DashboardSettings, type Paramete
 import { useSaveStatusStore } from "@/lib/stores/save-status-store";
 import { usePublishStatusStore, publishSignature, isAsPublished } from "@/lib/stores/publish-status-store";
 import { usePublishDirty } from "@/lib/stores/use-publish-dirty";
-import { fetchCanvas } from "@/lib/rb-api";
+import { fetchCanvas, Refused, whyNotDone } from "@/lib/rb-api";
 import { useCanvasAutosave } from "@/lib/stores/use-canvas-autosave";
 import { useCanvasHistory } from "@/lib/stores/use-canvas-history";
 import { useCanvasShortcuts } from "@/lib/stores/use-canvas-shortcuts";
@@ -17,6 +17,7 @@ import { ConfigPanel } from "@/components/explore-data/ConfigPanel";
 import { CanvasToolbar } from "@/components/explore-data/CanvasToolbar";
 import { FilterBar } from "@/components/explore-data/FilterBar";
 import { SelectionBar } from "@/components/explore-data/SelectionBar";
+import { Unread } from "@/components/shared/Unread";
 import { toast } from "sonner";
 import { setPageContext } from "@/lib/hub-window/lookingAt";
 import { offerPageShot } from "@/lib/hub-window/tabShot";
@@ -83,7 +84,7 @@ export default function CanvasEditorPage({ params }: PageProps) {
         canvas = await fetchCanvas(canvasId) as Record<string, unknown>;
       } catch (e) {
         if (!isHere) return;
-        if (!/\b404\b/.test(String(e))) { setUnread("DataPallas did not answer, so this canvas could not be opened."); return; }
+        if (!(e instanceof Refused && e.status === 404)) { setUnread(`This canvas could not be opened. ${whyNotDone(e)}`); return; }
         toast.error("There is no such canvas any more");
         router.push("/explore-data");
         return;
@@ -159,10 +160,7 @@ export default function CanvasEditorPage({ params }: PageProps) {
     return (
       <div className="flex items-center justify-center h-[calc(100vh-4rem)]">
         {unread ? (
-          <div id="canvasUnread" role="alert" className="space-y-3 text-center text-sm text-base-content/70">
-            <p>{unread}</p>
-            <button type="button" id="btnOpenAgain" onClick={() => { setUnread(""); setAsked((n) => n + 1); }} className="btn btn-sm">Try again</button>
-          </div>
+          <Unread id="canvasUnread" againId="btnOpenAgain" onAgain={() => { setUnread(""); setAsked((n) => n + 1); }}>{unread}</Unread>
         ) : <div className="text-base-content/60 text-sm">Loading canvas…</div>}
       </div>
     );

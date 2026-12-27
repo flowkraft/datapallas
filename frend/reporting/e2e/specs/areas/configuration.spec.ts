@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { expect, Route, test } from '@playwright/test';
 import { Helpers } from '../../utils/helpers';
 import { electronBeforeAfterAllTest } from '../../utils/common-setup';
 import { FluentTester } from '../../helpers/fluent-tester';
@@ -35,6 +35,30 @@ test.describe('', async () => {
     },
   );
   
+  electronBeforeAfterAllTest(
+    `(WITHOUT Report Generation) - a change that DataPallas does not answer is said, not lost in silence, and the next one is saved`,
+    async function ({ beforeAfterEach: firstPage }) {
+      const SAVE = /\/api\/reports\/[^/]+\/settings$/;
+      const isGone = (route: Route) => (route.request().method() === 'PUT' ? route.abort('connectionrefused') : route.continue());
+      const fileName = firstPage.locator('#burstFileName');
+      const saved = firstPage.locator('.toast .alert-info', { hasText: 'Saved' });
+
+      await ConfigurationTestHelper.loadConfiguration(new FluentTester(firstPage), 'burst').waitOnElementToBecomeVisible('#burstFileName');
+      await expect(fileName).not.toHaveValue('');
+      const before = await fileName.inputValue();
+
+      await firstPage.route(SAVE, isGone);
+      await fileName.pressSequentially('-new');
+      await expect(firstPage.locator('.toast .alert-error')).toHaveText('DataPallas did not answer, so what you just did may not have worked.');
+      await expect(saved).toHaveCount(0);
+      await firstPage.unroute(SAVE);
+
+      await fileName.fill(before);
+      await expect(saved.first()).toBeVisible();
+      return new FluentTester(firstPage).inputShouldHaveValue('#burstFileName', before);
+    },
+  );
+
   electronBeforeAfterAllTest(
     `(WITH Report Generation) - should properly 'Generate Reports' templates, verify datasource defaults, do the 'Read Only' template/Output checks and then cleanup`,
     async function ({ beforeAfterEach: firstPage }) {

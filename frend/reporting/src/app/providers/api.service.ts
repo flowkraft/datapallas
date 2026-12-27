@@ -3,6 +3,7 @@ import Utilities from '../helpers/utilities';
 import { HttpParams } from '@angular/common/http';
 import { StateStoreService } from './state-store.service';
 import { InitService } from './init.service';
+import { ToastrMessagesService } from './toastr-messages.service';
 
 export enum RequestMethod {
   get = 'GET',
@@ -25,6 +26,7 @@ export class ApiService {
   private apiKey: string = '';
 
   protected stateStore = inject(StateStoreService);
+  private readonly messagesService = inject(ToastrMessagesService);
 
   constructor() {
     this.headers = new Headers({
@@ -193,7 +195,10 @@ export class ApiService {
     if (!this.stateStore.configSys.sysInfo.setup.java.isJavaOk) return;
 
     // console.log('[DEBUG] api.service: calling fetch for', url);
-    const response = await fetch(url, options);
+    const response = await fetch(url, options).catch((unanswered) => {
+      this.sayUnanswered(method);
+      throw unanswered;
+    });
     // console.log('[DEBUG] api.service: fetch returned, status=', response.status);
 
     if (!response.ok) {
@@ -302,6 +307,17 @@ export class ApiService {
     if (status === 403 && this.onForbidden && method && method !== RequestMethod.get) {
       this.onForbidden();
     }
+    // A proxy in front answers for a backend that is not there. Not a POST's 504: what it started may still run (the test email server).
+    if (status === 502 || status === 503 || (status === 504 && method !== RequestMethod.post)) this.sayUnanswered(method);
     throw status;
+  }
+
+  private unansweredSaidAt = 0;
+
+  /** A "Saved" that does not come is not noticed. Said once while its message is up (5 s): a setting saves at every key. */
+  private sayUnanswered(method?: RequestMethod): void {
+    if (method === RequestMethod.get || Date.now() - this.unansweredSaidAt < 5000) return;
+    this.unansweredSaidAt = Date.now();
+    this.messagesService.showError('DataPallas did not answer, so what you just did may not have worked.');
   }
 }

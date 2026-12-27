@@ -10,6 +10,7 @@ import { useWhisperGpu } from "@/lib/gpu/whisperGpuStore";
 import { WhisperGpuCard, whisperGpuLine } from "@/components/gpu/WhisperGpuCard";
 import { ModelPicker, ModelsWindow, ThinkingEffort, type ModelRow } from "./AgentModelPickers";
 import { AutoCompact } from "./AutoCompact";
+import { Unread } from "@/components/shared/Unread";
 import { CHAT_AGENTS } from "@/lib/chat/agents";
 import { TEAM } from "@/src/agents-lc/team";
 
@@ -163,11 +164,12 @@ export function AIProviders() {
   const [pick, setPick] = useState("");
   const focus = useTeamSettingsOpen()?.focus;
 
+  const [unread, setUnread] = useState(""); // why the accounts could not be read
   const load = useCallback(async () => {
-    const r = await fetch("/api/llm-lc/providers", { cache: "no-store" });
-    const j = await r.json();
-    if (!r.ok) { toast.error(j?.error || `HTTP ${r.status}`); return; }
-    setView(j);
+    const r = await fetch("/api/llm-lc/providers", { cache: "no-store" }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    if (!r?.ok) { setUnread(j?.error || "The AI accounts could not be read."); return; }
+    setUnread(""); setView(j);
   }, []);
   const loadAgents = useCallback(async () => {
     const r = await fetch("/api/llm-lc/agents", { cache: "no-store" }).catch(() => null);
@@ -245,6 +247,7 @@ export function AIProviders() {
     finally { setApplying(false); }
   };
 
+  if (!view && unread) return <div className="py-6"><Unread id="ai-providers-unread" againId="btn-ai-providers-again" onAgain={() => { setUnread(""); void load(); }}>{unread}</Unread></div>;
   if (!view) return <div id="ai-providers-loading" className="py-6 text-center"><span className="loading loading-spinner" /></div>;
   const connected = view.accounts.filter((a) => a.connected && isLlm(a));
   const vast = view.accounts.find((a) => !isLlm(a));

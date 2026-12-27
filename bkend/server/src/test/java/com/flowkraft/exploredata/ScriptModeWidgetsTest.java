@@ -40,7 +40,7 @@ public class ScriptModeWidgetsTest {
 	}
 
 	@Test
-	@DisplayName("An empty canvas — the one createCanvas always writes — has no script in it")
+	@DisplayName("An empty canvas — the one createCanvas writes when it is given no content — has no script in it")
 	public void anEmptyCanvasIsNotScriptMode() {
 		assertFalse(ScriptModeWidgets.presentIn(Map.of("widgets", List.of())));
 		assertFalse(ScriptModeWidgets.presentIn((Map<String, Object>) null));

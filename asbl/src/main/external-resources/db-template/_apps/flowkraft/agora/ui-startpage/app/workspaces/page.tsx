@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { CodeEditor } from '@/components/CodeEditor';
 import { PreviewPanel } from '@/components/PreviewPanel';
+import { Unread } from '@/components/shared/Unread';
 import { toast } from 'sonner';
 import { codeServerOpenedBefore, codeServerWorkspace, rememberCodeServerOpened, whenCodeServerReady } from '@/lib/hub-window/tabs';
 
@@ -47,6 +48,8 @@ export default function WorkspacesPage() {
 
   const [files, setFiles] = useState<FileNode[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isUnread, setIsUnread] = useState(false);
+  const [asked, setAsked] = useState(0); // Try again reads the files again
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
   const [agentDirMap, setAgentDirMap] = useState<Record<string, string>>({});
   const [draggedFile, setDraggedFile] = useState<FileNode | null>(null);
@@ -118,6 +121,7 @@ export default function WorkspacesPage() {
       try {
         setLoading(true);
         const res = await fetch('/api/workspaces');
+        setIsUnread(!res.ok);
         if (res.ok) {
           const data = await res.json();
           const wsFiles: FileNode[] = data.files || [];
@@ -139,12 +143,13 @@ export default function WorkspacesPage() {
         }
       } catch (err) {
         console.error('Failed to load workspaces:', err);
+        setIsUnread(true);
       } finally {
         setLoading(false);
       }
     }
     loadWorkspaces();
-  }, []);
+  }, [asked]);
 
   // Build file tree structure from flat paths (supports nested folders)
   type TreeNode = {
@@ -526,7 +531,11 @@ export default function WorkspacesPage() {
               <div className="file-tree" id="workspaces-file-tree">
                 <div className="file-tree-header">OUTPUT ARTIFACTS</div>
 
-                {files.length === 0 && (
+                {isUnread ? (
+                  <div className="px-3 mt-4">
+                    <Unread id="workspaces-unread" againId="btn-workspaces-again" onAgain={() => setAsked((n) => n + 1)}>The files could not be read.</Unread>
+                  </div>
+                ) : files.length === 0 && (
                   <p id="workspaces-no-files" className="text-xs text-base-content/60 px-3 mt-2">
                     No files yet. The agents&apos; offices and the shared lobby fill as the agents work.
                   </p>

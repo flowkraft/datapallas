@@ -76,6 +76,14 @@ test.describe('Agora: The Agents\' Offices', () => {
       .noOutsideCallsSoFar();
   });
 
+  test('A user opens the Offices while their files cannot be read: it says so instead of "No files yet", and Try again shows them', async () => {
+    const page = theAgora.page();
+    await page.route('**/api/workspaces', (route) => route.abort('connectionrefused'));
+    await agora().gotoAgora('/workspaces').waitOnElementToContainText('#workspaces-unread', 'could not be read').elementShouldNotBeVisible('#workspaces-no-files');
+    await page.unroute('**/api/workspaces');
+    await agora().click('#btn-workspaces-again').waitOnElementToBecomeVisible(HER_OFFICE).elementShouldNotBeVisible('#workspaces-unread');
+  });
+
   test('A user copies the mockup\'s code and opens the page it draws in a browser tab of its own', async () => {
     await openHer(withHerMockup(), 'mockups')
       .click(file(MOCKUP_FILE))
