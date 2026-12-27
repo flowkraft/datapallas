@@ -108,10 +108,10 @@ export async function addFilter(page: Page, filter: DashboardFilter): Promise<st
     if (values) await row.locator(`#selectParamType-${id}`).selectOption(values);
     if (required) await row.locator(`#inputParamRequired-${id}`).check();
     if (filter.id !== undefined && filter.id !== id) {
-      const name = row.locator(`#inputParamId-${id}`);
-      await name.fill(filter.id);
-      await name.press('Enter');
-      await expect(page.locator(`#filterRow-${filter.id}`)).toBeVisible();
+      await row.locator(`#inputParamId-${id}`).fill(filter.id);
+      // Enter where the cursor is: half a second after the last letter the name is taken over, and the box is called by it from then on.
+      await page.keyboard.press('Enter');
+      await expect(page.locator(`#inputParamId-${filter.id}`), 'the cursor stays in the box while the filter gets its name').toBeFocused();
       id = filter.id;
     }
   }

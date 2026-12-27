@@ -5086,7 +5086,7 @@ test('(canvas mechanics) M65 The filter form names a filter, and writes its valu
     await name.press('Enter');
     await expect(page.locator('#inputParamId-ship_country-problem'), 'a name SQL cannot read is not taken').toContainText('Letters, digits and _');
     await name.fill('shipCountry');
-    await name.press('Enter');
+    await page.keyboard.press('Enter'); // where the cursor is: after a pause in the typing the box goes by its new name already
     await page.locator('#inputParamLabel-shipCountry').fill('Shipping Country');
     await expect(page.locator('#inputParamId-shipCountry'), 'a typed name stays when the label changes').toHaveValue('shipCountry');
 
