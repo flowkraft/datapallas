@@ -165,7 +165,7 @@ export default function DashboardsPage() {
                     component-id="topCustomers"
                     api-base-url={rbConfig.apiBaseUrl}
                     embed-token={embedToken}
-                    style={{ display: "block", width: "100%" }}
+                    style={{ display: "block", width: "100%", height: "100%" }}
                   />
                 </div>
               </DashPanel>

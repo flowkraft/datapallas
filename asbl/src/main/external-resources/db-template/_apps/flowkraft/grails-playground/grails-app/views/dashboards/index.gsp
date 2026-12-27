@@ -5,8 +5,7 @@
     <meta name="layout" content="main"/>
     <title>Dashboards - DataPallas</title>
     <style>
-        rb-chart { display: block; width: 100%; height: 100%; }
-        rb-tabulator { display: block; width: 100%; }
+        rb-chart, rb-tabulator { display: block; width: 100%; height: 100%; }
 
         /* Dashboard selector */
         .dashboard-toolbar {
