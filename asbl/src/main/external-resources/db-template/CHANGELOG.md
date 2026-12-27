@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## 16.9.0 - 2026-12-30
+
+### Added
+
+- **Columns of linked tables, without SQL** — A widget can use columns of linked tables: orders by the customer's country, sales by product category. One dashboard filter narrows all of them, and no amount is counted twice.
+- **Custom widget** — Draw a widget your own way, from SQL or a script and your own HTML. **Hey AI, Help Me…** prepares the question for the AI.
+- **Dashboard filters by clicks** — Pick the column your readers filter by: its choices come by themselves, and the widgets that read it follow.
+- **AI agents in your own apps** — Hermes and Apollo can add an AI agent to the apps they build for you.
+
+### Changed
+
+- **A Canvas that helps you** — A new widget starts with the type, title and number format that fit its data. What does not fit is said in plain words, often with a button that puts it right.
+- **One currency for the whole dashboard** — Set the currency, number formats and chart colors once, in Dashboard settings.
+
+### Fixed
+
+- **Your canvases stay when you update** — From this version on, an update keeps your canvases and published dashboards.
+- When DataPallas does not answer, saving or bursting says so, instead of looking done.
+- Security updates for the Agora and the Next.js starter app. If you built an app from an earlier starter app, update its Next.js too.
+
 ## 16.8.0 - 2026-12-18
 
 ### Added
