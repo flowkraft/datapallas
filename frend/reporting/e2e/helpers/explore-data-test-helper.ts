@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type Request } from '@playwright/test';
 import _ from 'lodash';
 import { Helpers } from '../utils/helpers';
 
@@ -180,6 +180,7 @@ export async function askCube(page: Page, ask: CubeQuestion): Promise<void> {
   await openDataTab(page);
   const tree = page.locator('#cubeQueryBuilderRenderer');
   await tree.waitFor({ state: 'visible', timeout: 15_000 });
+  const cubeAnswered = watchCubeSql(page);
   const wanted = [
     ...ask.dimensions.map((name) => `chk-dim-${name}`),
     ...ask.measures.map((name) => `chk-meas-${name}`),
@@ -203,7 +204,7 @@ export async function askCube(page: Page, ask: CubeQuestion): Promise<void> {
     await page.locator('#inputCubeLimit').fill(String(ask.limit));
     await page.locator('#inputCubeLimit').press('Enter');
   }
-  await waitForAnswer(page);
+  await cubeAnswered();
 }
 
 /** The filter of one field of a cube: its values ticked in the list, or the two ends of its range typed. */
@@ -242,6 +243,24 @@ export async function waitForAnswer(page: Page): Promise<void> {
   const widgetId = await page.locator('#widgetActive').getAttribute('data-widget-id');
   await page.locator(`[id="widgetLoading-${widgetId}"]`).waitFor({ state: 'detached', timeout: 60_000 });
   await page.waitForTimeout(400);
+}
+
+/**
+ * Called before the question to a cube changes; what it gives back waits for the answer. The widget takes the change over when the server
+ * has written the SQL of the cube, its rows of "Dashboard filters" included, and until then nothing on the page says that it waits.
+ */
+function watchCubeSql(page: Page): () => Promise<void> {
+  const open = new Set<Request>();
+  const asked = (request: Request) => { if (/\/cubes\/[^/]+\/sql$/.test(request.url())) open.add(request); };
+  const answered = (request: Request) => { open.delete(request); };
+  page.on('request', asked).on('requestfinished', answered).on('requestfailed', answered);
+  return async () => {
+    do {
+      await expect.poll(() => open.size, { message: 'the server has written the SQL of the cube', timeout: 60_000 }).toBe(0);
+      await waitForAnswer(page);
+    } while (open.size > 0);
+    page.off('request', asked).off('requestfinished', answered).off('requestfailed', answered);
+  };
 }
 
 /** A widget as the canvas has saved it: the selected one, unless another is named. The canvas saves itself a moment after each change. */
@@ -988,8 +1007,9 @@ export async function boundCubeMembers(page: Page): Promise<string[]> {
 export async function unbindCubeMember(page: Page, member: string): Promise<void> {
   const at = (await boundCubeMembers(page)).indexOf(member);
   if (at < 0) throw new Error(`the cube widget follows no filter on ${member}`);
+  const cubeAnswered = watchCubeSql(page);
   await page.locator(`#btnRemoveCubeBind-${at}`).click();
-  await waitForAnswer(page);
+  await cubeAnswered();
 }
 
 /**
@@ -998,6 +1018,7 @@ export async function unbindCubeMember(page: Page, member: string): Promise<void
  */
 export async function bindCubeMember(page: Page, binding: { member: string; operator: string; param: string; paramTo?: string }): Promise<void> {
   const index = (await boundCubeMembers(page)).length;
+  const cubeAnswered = watchCubeSql(page);
   await page.locator('#btnAddCubeBind').click();
   await page.locator(`#selectCubeBindMember-${index}`).selectOption(binding.member);
   await page.locator(`#selectCubeBindOp-${index}`).selectOption(binding.operator);
@@ -1005,5 +1026,5 @@ export async function bindCubeMember(page: Page, binding: { member: string; oper
   if (binding.paramTo !== undefined) {
     await page.locator(`#selectCubeBindParamTo-${index}`).selectOption(binding.paramTo);
   }
-  await waitForAnswer(page);
+  await cubeAnswered();
 }
