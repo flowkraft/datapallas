@@ -27,7 +27,7 @@ test.describe('WordPress CMS WebPortal Tests', () => {
 
       try {
 
-        SelfServicePortalsTestHelper.dockerComposeDownRmi(`${SelfServicePortalsTestHelper.APP_ID_WORDPRESS}-playground`);
+        SelfServicePortalsTestHelper.dockerComposeDownKeepImage(`${SelfServicePortalsTestHelper.APP_ID_WORDPRESS}-playground`);
         // Navigate to CMS Web Portal tab and start the app (fluent chain)
         await SelfServicePortalsTestHelper.startApp(
           new FluentTester(firstPage).gotoCmsWebPortal(),

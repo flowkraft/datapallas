@@ -406,12 +406,6 @@ electronBeforeAfterAllTest(
 // The landing + four menu frames all sit on the SAME just-launched /portal hero, so Hermes can
 // introduce the menu one item at a time (Payslips → Invoices → Analytics → Admin).
 //
-// #portalNavPayslips / #portalNavInvoices were added to grails-playground/layouts/portal.gsp to
-// match the pre-existing #portalNavAnalytics / #portalNavAdmin — so the grails-playground image
-// must be REBUILT once to pick them up, which the dockerComposeDownRmi at the start forces. Once
-// the image carries the ids, that start line can be relaxed to dockerComposeDownKeepImage for
-// faster re-runs.
-//
 // Leak-safe: graceful stopApp on the happy path + nuclear `docker compose down -v` (keeping the
 // image) in finally — the container is never left running, on success OR error.
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -429,10 +423,8 @@ electronBeforeAfterAllTest(
       // Really boots the Grails container — fail fast + loud if Docker is down.
       DockerTestHelper.assertDockerRunning('Document Portal — kitchen-sink demo frames');
 
-      // Force a clean rebuild so the app picks up the two new portal-nav ids
-      // (#portalNavPayslips / #portalNavInvoices). Reusing a stale image would ring nothing
-      // on the two left-hand menu frames — the capture would silently come out ring-less.
-      SelfServicePortalsTestHelper.dockerComposeDownRmi(GRAILS_STACK);
+      // Clean slate for the app's container and data; its image stays.
+      SelfServicePortalsTestHelper.dockerComposeDownKeepImage(GRAILS_STACK);
       await hideToastsForScreenshots(firstPage);
 
       // Reach the built-in Customer Portal app on the Processing screen and start it — the SAME
