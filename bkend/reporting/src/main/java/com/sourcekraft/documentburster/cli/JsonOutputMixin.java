@@ -8,7 +8,8 @@ import java.util.Map;
 
 /**
  * Picocli mixin that adds a --json flag to any command.
- * When --json is active, output is a JSON object on stdout.
+ * When --json is active, the answer is JSON on one line of stdout, an object or a list of objects: datapallas.sh and
+ * datapallas.bat show that line on the screen and leave the rest of the run in the log.
  * Standard envelope: {"status":"ok","details":{...}} or {"status":"error","message":"...","details":{...}}
  */
 public class JsonOutputMixin {

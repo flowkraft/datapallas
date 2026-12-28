@@ -381,10 +381,10 @@ An administrator issues one token per portal, once, and sets it in that portal's
 datapallas.sh system token issue --name grails-playground --role EMBED_ISSUER --json
 ```
 
-The answer's `token` is the value to set. `system token list` writes the tokens and when each was last used to
-`logs/datapallas.sh.log` (`datapallas.bat.log` on Windows); `system token revoke --name <name>` withdraws one,
-and its portal is refused from its next request. The Agora's own callers (Chat2DB, Kilo Code, the agents' skills)
-need nothing from you: DataPallas writes a token for each, with only the role it needs, every time it starts.
+The answer's `token` is the value to set. `system token list --json` shows the tokens and when each was
+last used; `system token revoke --name <name>` withdraws one, and its portal is refused from its next
+request. The Agora's own callers (Chat2DB, Kilo Code, the agents' skills) need nothing from you: DataPallas
+writes a token for each, with only the role it needs, every time it starts.
 
 `next-playground` can also put its own Keycloak sign-in in front of its pages: set
 `KEYCLOAK_ENABLED=true` and the `KEYCLOAK_*` values in its `.env.local` (`.env.example` shows them).

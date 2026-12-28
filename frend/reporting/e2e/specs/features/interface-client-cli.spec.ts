@@ -392,11 +392,13 @@ test.describe('CLI — Connections', () => {
     expect(result.exitCode).toEqual(0);
   });
 
-  test('connection list --json dispatches', async () => {
+  test('connection list --json shows the list on the screen', async () => {
     const result = InterfaceTestHelper.execCli([
       'connection', 'list', '--json',
     ]);
     expect(result.exitCode).toEqual(0);
+    const connections = JSON.parse(result.stdout);
+    expect(connections).toContainEqual({ id: 'eml-contact', type: 'email' });
   });
 
   test('connection test-database --connection-id <missing> exits 1', async () => {

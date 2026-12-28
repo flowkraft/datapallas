@@ -444,31 +444,24 @@ public class MainProgram implements Callable<Integer> {
 					if ("database".equals(type) && !id.startsWith("db-")) continue;
 					ids.add(id);
 				}
-				if (ids.isEmpty()) {
-					if ("json".equals(format))
-						System.out.println("[]");
-					else
-						System.out.println("No connections configured.");
-					return 0;
-				}
 				java.util.Collections.sort(ids);
 				if ("json".equals(format)) {
-					System.out.println("[");
-					for (int i = 0; i < ids.size(); i++) {
-						String id = ids.get(i);
-						String t = id.startsWith("eml-") ? "email" : id.startsWith("db-") ? "database" : "other";
-						System.out.printf("  {\"id\":\"%s\",\"type\":\"%s\"}%s%n", id, t, i < ids.size() - 1 ? "," : "");
-					}
-					System.out.println("]");
+					System.out.println(ids.stream()
+							.map(id -> String.format("{\"id\":\"%s\",\"type\":\"%s\"}", id, typeOf(id)))
+							.collect(java.util.stream.Collectors.joining(",", "[", "]")));
+				} else if (ids.isEmpty()) {
+					System.out.println("No connections configured.");
 				} else {
 					System.out.printf("%-40s %-10s%n", "ID", "TYPE");
 					System.out.println("-".repeat(52));
-					for (String id : ids) {
-						String t = id.startsWith("eml-") ? "email" : id.startsWith("db-") ? "database" : "other";
-						System.out.printf("%-40s %-10s%n", id, t);
-					}
+					for (String id : ids)
+						System.out.printf("%-40s %-10s%n", id, typeOf(id));
 				}
 				return 0;
+			}
+
+			private static String typeOf(String id) {
+				return id.startsWith("eml-") ? "email" : id.startsWith("db-") ? "database" : "other";
 			}
 		}
 
@@ -513,12 +506,10 @@ public class MainProgram implements Callable<Integer> {
 			}
 
 			private String formatRows(List<Map<String, Object>> rows, String fmt) throws Exception {
+				if ("json".equals(fmt))
+					return new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(rows) + "\n";
 				if (rows.isEmpty()) return "(no rows)\n";
 				List<String> cols = new java.util.ArrayList<>(rows.get(0).keySet());
-				if ("json".equals(fmt)) {
-					return new com.fasterxml.jackson.databind.ObjectMapper()
-							.writerWithDefaultPrettyPrinter().writeValueAsString(rows) + "\n";
-				}
 				if ("csv".equals(fmt)) {
 					StringBuilder sb = new StringBuilder();
 					sb.append(String.join(",", cols)).append("\n");

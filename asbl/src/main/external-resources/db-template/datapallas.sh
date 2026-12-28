@@ -22,11 +22,11 @@ eval java -DDOCUMENTBURSTER_HOME="\"$(pwd)\"" \
     -emacs > logs/datapallas.sh.log 2>&1
 CODE=$?
 
-# With --json the command's JSON document (its lines that start with "{") reaches stdout, for scripts;
+# With --json the command's answer (the line of JSON, an object or a list of objects) reaches stdout, for scripts;
 # the rest of the run stays in the log
 for ARG in "$@"; do
     if [ "$ARG" = "--json" ]; then
-        grep '^{' logs/datapallas.sh.log
+        grep -E '^(\{|\[\{|\[\]$)' logs/datapallas.sh.log
         break
     fi
 done
