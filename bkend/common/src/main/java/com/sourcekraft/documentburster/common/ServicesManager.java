@@ -15,6 +15,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Collections;
 import java.util.concurrent.TimeUnit;
@@ -84,6 +85,37 @@ public class ServicesManager {
 	private static Result unknown(String text) {
 		StartProgress.fail("Failed: " + text);
 		return new Result("error", text);
+	}
+
+	/**
+	 * The services of this installation that run, each with its name and Docker's word on it, "Up 2 hours (healthy)".
+	 */
+	public static List<Map<String, Object>> running() throws Exception {
+		ProcessResult result = new ProcessExecutor()
+				.command("docker", "ps", "--format",
+						"{{.Names}}|{{.Status}}|{{.Label `com.docker.compose.project.config_files`}}")
+				.readOutput(true).timeout(30, TimeUnit.SECONDS).execute();
+		String containers = result.getOutput().getUTF8();
+		if (result.getExitValue() != 0)
+			throw new IllegalStateException(containers.trim());
+		return startedFrom(Paths.get(Utils.resolvePathAgainstPortableDir("config")).toAbsolutePath().normalize().getParent()
+				.toString(), containers);
+	}
+
+	/** Of the containers {@code docker ps} lists, those Compose started from a file in the installation's folder. */
+	static List<Map<String, Object>> startedFrom(String installationDir, String containers) {
+		String folder = installationDir.replace("\\", "/").toLowerCase() + "/";
+		List<Map<String, Object>> services = new ArrayList<>();
+		for (String container : containers.split("\\R")) {
+			String[] parts = container.split("\\|", 3);
+			if (parts.length < 3 || !parts[2].replace("\\", "/").toLowerCase().startsWith(folder))
+				continue;
+			Map<String, Object> service = new LinkedHashMap<>();
+			service.put("name", parts[0]);
+			service.put("status", parts[1]);
+			services.add(service);
+		}
+		return services;
 	}
 
 	/**

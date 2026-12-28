@@ -1237,19 +1237,11 @@ public class MainProgram implements Callable<Integer> {
 
 			@Override
 			public Integer call() throws Exception {
-				JsonNode running = ServerCall.read(ServerCall.of(Settings.PORTABLE_EXECUTABLE_DIR_PATH).send("GET",
-						"/system/services/status?forceProbe=true"));
-				List<JsonNode> services = new ArrayList<>();
-				StringBuilder lines = new StringBuilder();
-				for (JsonNode service : running) {
-					String name = service.path("name").asText();
-					if (service.path("foreign").asBoolean() || serviceName != null && !name.contains(serviceName))
-						continue;
-					services.add(service);
-					lines.append(lines.length() == 0 ? "" : "\n").append(name).append("  ")
-							.append(service.path("status").asText());
-				}
-				jsonOutput.answer(services.isEmpty() ? "No services are running" : lines.toString(), services);
+				List<Map<String, Object>> services = ServicesManager.running();
+				if (serviceName != null)
+					services.removeIf(service -> !service.get("name").toString().contains(serviceName));
+				jsonOutput.answer(services.isEmpty() ? "No services are running"
+						: ConnectionCommand.formatRows(services, "table"), services);
 				return 0;
 			}
 		}

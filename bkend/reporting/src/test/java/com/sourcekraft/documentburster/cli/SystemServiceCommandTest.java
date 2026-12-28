@@ -37,6 +37,15 @@ public class SystemServiceCommandTest {
 	}
 
 	@Test
+	public void statusNeedsNoneOfTheWordsOfAService() {
+		ParseResult status = new CommandLine(new MainProgram()).parseArgs("system", "service", "status", "northwind")
+				.subcommand().subcommand().subcommand();
+
+		assertEquals("status", status.commandSpec().name());
+		assertEquals("northwind", status.matchedPositionalValue(0, ""));
+	}
+
+	@Test
 	public void answersWithItsUsageWhenTheServiceNameIsMissing() {
 		// given
 		StringWriter err = new StringWriter();

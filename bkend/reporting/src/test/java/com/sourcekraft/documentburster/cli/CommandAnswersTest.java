@@ -145,20 +145,6 @@ public class CommandAnswersTest {
 	}
 
 	@Test
-	public void theServicesOfThisInstallation() throws Throwable {
-		// given
-		body = "[{\"name\":\"northwind-postgres\",\"status\":\"running\",\"foreign\":false},"
-				+ "{\"name\":\"grails-playground\",\"status\":\"starting\",\"foreign\":false},"
-				+ "{\"name\":\"somebody-elses\",\"status\":\"running\",\"foreign\":true}]";
-
-		// then
-		assertEquals("northwind-postgres  running\ngrails-playground  starting", answerOf("system", "service", "status"));
-		assertEquals("GET /api/system/services/status?forceProbe=true ", asked);
-		assertEquals("northwind-postgres  running", answerOf("system", "service", "status", "northwind"));
-		assertEquals("No services are running", answerOf("system", "service", "status", "clickhouse"));
-	}
-
-	@Test
 	public void whyACommandFailed() throws Throwable {
 		status = 409;
 		body = "{\"error\":\"Conflict\",\"message\":\"A live token is named 'nightly'\"}";
