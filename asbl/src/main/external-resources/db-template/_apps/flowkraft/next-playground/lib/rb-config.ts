@@ -21,40 +21,38 @@ const DATAPALLAS_TOKEN = process.env.DATAPALLAS_TOKEN?.trim() ?? ""
 const TOKEN_HEADER: Record<string, string> = DATAPALLAS_TOKEN ? { "X-API-Key": DATAPALLAS_TOKEN } : {}
 
 export const rbConfig = {
-  // Safe for the browser: it is only a URL.
-  apiBaseUrl: process.env.NEXT_PUBLIC_RB_API_BASE_URL || "http://localhost:9090/api",
+  // Where the browser asks for DataPallas data: this app's own address, whatever that is.
+  // app/api/dp passes the calls on (lib/pass-on.ts).
+  apiBaseUrl: "/api/dp",
 }
 
-// The server-side base URL that last answered, so later calls go straight to it.
-let cachedServerApiBaseUrl: string | undefined
+// The DataPallas address that last answered, so later calls go straight to it.
+let answeringServer: string | undefined
 
 /**
- * Where THIS APP (not the browser) reaches the DataPallas API, most likely first.
- *
- * rbConfig.apiBaseUrl is what the browser uses, and localhost is right there because the browser
- * runs on the host. Inside this app's container localhost is the container itself, so a server-side
- * call needs another address: DataPallas by container name when it runs in Docker on the shared
- * `datapallas` network, otherwise the host through host.docker.internal (docker-compose maps it).
- * RB_SERVER_API_BASE_URL wins when set.
+ * Where this app's server finds DataPallas, most likely first: by container name when DataPallas runs in Docker on
+ * the shared `datapallas` network, otherwise the host through host.docker.internal (docker-compose maps it), or
+ * localhost when this app runs outside Docker (`npm run dev`). RB_SERVER_API_BASE_URL
+ * (e.g. http://reports.acme.com:9090/api) wins when set.
  */
-function serverApiBaseUrlCandidates(): string[] {
+function serverCandidates(): string[] {
   const candidates = [
-    cachedServerApiBaseUrl,
-    process.env.RB_SERVER_API_BASE_URL,
-    "http://datapallas-server:9090/api",
-    "http://host.docker.internal:9090/api",
-    rbConfig.apiBaseUrl,
+    answeringServer,
+    process.env.RB_SERVER_API_BASE_URL?.replace(/\/api\/?$/, ""),
+    "http://datapallas-server:9090",
+    "http://host.docker.internal:9090",
+    "http://localhost:9090",
   ].filter((url): url is string => !!url)
   return Array.from(new Set(candidates))
 }
 
-/** fetch() against the first DataPallas address that answers; throws only when none does. */
-async function fetchFromServer(endpoint: string, init: RequestInit): Promise<Response> {
+/** fetch() of `path` (/api/...) from the first DataPallas address that answers; throws only when none does. */
+export async function fetchFromDataPallas(path: string, init: RequestInit): Promise<Response> {
   let unreachable: unknown
-  for (const baseUrl of serverApiBaseUrlCandidates()) {
+  for (const server of serverCandidates()) {
     try {
-      const response = await fetch(`${baseUrl}${endpoint}`, init)
-      cachedServerApiBaseUrl = baseUrl
+      const response = await fetch(`${server}${path}`, init)
+      answeringServer = server
       return response
     } catch (error) {
       // Nothing listening at this address (or it does not resolve): try the next one.
@@ -79,7 +77,7 @@ export async function mintEmbedToken(reportId: string): Promise<string> {
   if (cached && cached.expiresAtMs > Date.now()) return cached.token
 
   try {
-    const response = await fetchFromServer("/embed/token", {
+    const response = await fetchFromDataPallas("/api/embed/token", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...TOKEN_HEADER },
       body: JSON.stringify({ reportId }),
@@ -126,7 +124,7 @@ export async function rbFetch(endpoint: string, options?: RequestInit) {
     ...options?.headers,
   }
 
-  const response = await fetchFromServer(endpoint, {
+  const response = await fetchFromDataPallas(`/api${endpoint}`, {
     ...options,
     headers,
   })

@@ -1,4 +1,4 @@
-import { Browser, BrowserContext, Locator, Page } from '@playwright/test';
+import { Browser, BrowserContext, Locator, Page, Request } from '@playwright/test';
 import { expect } from '@playwright/test';
 import { FluentTester } from '../fluent-tester';
 import { AppsTestHelper, ServicesLogMark } from '../apps-test-helper';
@@ -2194,6 +2194,34 @@ export class SelfServicePortalsTestHelper {
     console.log(`${appName} Admin: Original values restored ✓`);
 
     console.log(`${appName} Admin: Settings persistence OK ✓`);
+  }
+
+  /**
+   * The app opened at another address than localhost, as behind a company's own name: its table and its charts are
+   * drawn, and the browser asks DataPallas itself for nothing (its port, 9090). Every browser takes a *.localhost name
+   * as this machine, and to DataPallas it is another address: its CORS list has localhost, not portal.localhost.
+   */
+  static async assertWorksAtAnotherAddress(page: Page, appName: 'grails' | 'nextjs'): Promise<void> {
+    const baseUrl = appName === 'grails'
+      ? SelfServicePortalsTestHelper.GRAILS_BASE_URL
+      : SelfServicePortalsTestHelper.NEXT_BASE_URL;
+    const elsewhere = baseUrl.replace('//localhost', '//portal.localhost');
+    const askedDataPallas: string[] = [];
+    const note = (request: Request) => {
+      if (new URL(request.url()).port === '9090') askedDataPallas.push(request.url());
+    };
+    page.on('request', note);
+    try {
+      await page.goto(`${elsewhere}/tabulator`, { timeout: 30000 });
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('rb-tabulator .tabulator-row').first()).toBeVisible({ timeout: 20000 });
+      await page.goto(`${elsewhere}/charts`, { timeout: 30000 });
+      const drawn = await SelfServicePortalsTestHelper.chartHasDrawnData(page.locator('rb-chart').first());
+      console.log(`${appName}: at ${elsewhere} the table has rows and the first chart ${drawn.points} values`);
+    } finally {
+      page.off('request', note);
+    }
+    expect(askedDataPallas, 'the browser asks this app only, never DataPallas').toEqual([]);
   }
 
   // ----------------------------------------------------------

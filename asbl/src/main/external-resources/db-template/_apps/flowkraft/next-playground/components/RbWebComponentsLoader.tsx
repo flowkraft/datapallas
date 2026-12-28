@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react"
 import Script from "next/script"
 
-// URL for the DataPallas web components script
-const RB_WEBCOMPONENTS_URL = process.env.NEXT_PUBLIC_RB_API_BASE_URL
-  ? `${process.env.NEXT_PUBLIC_RB_API_BASE_URL}/rb-webcomponents/rb-webcomponents.umd.js`
-  : "http://localhost:9090/rb-webcomponents/rb-webcomponents.umd.js"
+import { rbConfig } from "@/lib/rb-config"
+
+// The DataPallas web components script, at this app's own address (app/rb-webcomponents)
+const RB_WEBCOMPONENTS_URL = "/rb-webcomponents/rb-webcomponents.umd.js"
 
 /**
  * RbWebComponentsLoader
@@ -28,7 +28,7 @@ export function RbWebComponentsLoader() {
     // Components receive a short-lived, single-report embed-token attribute instead.
     // @ts-expect-error - Global window extension
     window.rbConfig = {
-      apiBaseUrl: process.env.NEXT_PUBLIC_RB_API_BASE_URL || "http://localhost:9090",
+      apiBaseUrl: rbConfig.apiBaseUrl,
     }
   }, [])
 

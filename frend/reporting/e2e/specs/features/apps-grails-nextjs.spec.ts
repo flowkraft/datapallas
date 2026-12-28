@@ -82,6 +82,13 @@ test.describe('Dual Playground Tests', () => {
           console.log(`[${app.name}] T08: All front-facing pages passed.`);
 
           // ============================================================
+          // T09: The app opened at another address than localhost
+          // ============================================================
+          console.log(`\n=== [${app.name}] T09: Opened at another address ===\n`);
+          await SelfServicePortalsTestHelper.assertWorksAtAnotherAddress(page, app.appName);
+          console.log(`[${app.name}] T09: Opened at another address passed.`);
+
+          // ============================================================
           // ADMIN AREA — /admin tests
           // ============================================================
 

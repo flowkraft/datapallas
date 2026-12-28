@@ -101,7 +101,7 @@
 <script src="https://unpkg.com/htmx.org@2.0.4"></script>
 
 <!-- DataPallas Web Components bridge (load-bearing — do NOT remove) -->
-<script src="http://localhost:9090/rb-webcomponents/rb-webcomponents.umd.js"></script>
+<script src="/rb-webcomponents/rb-webcomponents.umd.js"></script>
 
 <g:render template="/common/setThemeScript"/>
 

@@ -108,6 +108,11 @@ environment. Without it a DataPallas Server refuses to mint and the embedded com
 `system token list` shows when it was last used; `system token revoke --name grails-playground`
 withdraws it.
 
+The browser asks this app for everything the components need, their script (`/rb-webcomponents/...`) and the
+report's data (`/api/dp/reports/...`), and `DatapallasController` passes it on to DataPallas with the embed
+token. So the pages work at whatever address you open or publish this app, and only this app's server has to
+reach DataPallas.
+
 A real portal checks its own signed-in user first, before it mints anything: only for the reports
 that user may see, and with their locked parameters and attributes in the token.
 
@@ -118,6 +123,7 @@ that user may see, and with their locked parameters and attributes in the token.
 | `SERVER_PORT` | Application port | `8080` |
 | `GRAILS_ENV` | Grails environment | `development` |
 | `DATAPALLAS_TOKEN` | This app's DataPallas token, role EMBED_ISSUER (see above) | none |
+| `RB_SERVER_API_BASE_URL` | Where this app's server finds DataPallas, when it runs on another machine, e.g. `http://reports.acme.com:9090/api` | found by itself on this machine |
 | `STRIPE_SECRET_KEY` | Stripe API secret key | `sk_test_placeholder` |
 | `STRIPE_PUBLISHABLE_KEY` | Stripe publishable key | `pk_test_placeholder` |
 | `PAYPAL_CLIENT_ID` | PayPal client ID | `ATe_placeholder` |

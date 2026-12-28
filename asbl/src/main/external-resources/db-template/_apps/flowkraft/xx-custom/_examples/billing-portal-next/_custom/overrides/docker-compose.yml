@@ -11,7 +11,9 @@ services:
     container_name: billing-portal-next
     environment:
       - NODE_ENV=production
-      - NEXT_PUBLIC_RB_API_BASE_URL=${NEXT_PUBLIC_RB_API_BASE_URL:-http://host.docker.internal:9090}
+      # Where this app's server finds DataPallas; needed only when DataPallas runs on another machine,
+      # e.g. http://reports.acme.com:9090/api
+      - RB_SERVER_API_BASE_URL=${RB_SERVER_API_BASE_URL:-}
       - BP_API_KEY=${BP_API_KEY:-bp-demo-key-CHANGE-ME}
       # This app's own DataPallas token, which can only mint embed tokens; an administrator issues it
       # once: datapallas.sh system token issue --name billing-portal-next --role EMBED_ISSUER. Without it a

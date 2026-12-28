@@ -117,7 +117,7 @@
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-markup.min.js"></script>
 
 <!-- DataPallas Web Components bridge (load-bearing — do NOT remove) -->
-<script src="http://localhost:9090/rb-webcomponents/rb-webcomponents.umd.js"></script>
+<script src="/rb-webcomponents/rb-webcomponents.umd.js"></script>
 
 <g:render template="/common/setThemeScript"/>
 

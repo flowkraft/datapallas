@@ -20,34 +20,58 @@ class RbUtils {
     private static final Map<String, CachedToken> tokenCache = new java.util.concurrent.ConcurrentHashMap<>()
 
     /**
-     * Returns the backend API base URL for DataPallas.
-     * Web components append /reports/{reportId}/config and /reports/{reportId}/data
-     * to this base URL, so this must end at /api to match the ReportsController at /api/reports.
+     * Where the browser asks for DataPallas data: this app's own address, whatever that is.
+     * DatapallasController passes the calls on. Web components append /reports/{reportId}/config,
+     * /reports/{reportId}/data and so on.
      */
     static String getApiBaseUrl() {
-        def config = Holders.grailsApplication?.config
-        String baseUrl = config?.getProperty('datapallas.backend.baseUrl', String, 'http://localhost:9090')
-        return "${baseUrl}/api"
+        return '/api/dp'
     }
 
-    /** The server-side base URL that last answered, so later calls go straight to it. */
-    private static volatile String cachedServerApiBaseUrl = null
+    /** The DataPallas address that last answered, so later calls go straight to it. */
+    private static volatile String answeringServer = null
 
     /**
-     * Where THIS APP (not the browser) reaches the DataPallas API, most likely first.
-     *
-     * <p>{@link #getApiBaseUrl()} is what the browser uses, and {@code localhost} is right there because
-     * the browser runs on the host. Inside this app's container {@code localhost} is the container
-     * itself, so a server-side call needs another address: DataPallas by container name when it runs
-     * in Docker on the shared {@code datapallas} network, otherwise the host through
-     * {@code host.docker.internal} (docker-compose maps it). RB_SERVER_API_BASE_URL wins when set.
+     * Where this app's server finds DataPallas, most likely first: by container name when DataPallas runs in
+     * Docker on the shared {@code datapallas} network, otherwise the host through {@code host.docker.internal}
+     * (docker-compose maps it), or {@code localhost} when this app runs outside Docker. RB_SERVER_API_BASE_URL
+     * (e.g. {@code http://reports.acme.com:9090/api}) wins when set.
      */
-    private static List<String> serverApiBaseUrlCandidates() {
-        return [cachedServerApiBaseUrl,
-                System.getenv('RB_SERVER_API_BASE_URL'),
-                'http://datapallas-server:9090/api',
-                'http://host.docker.internal:9090/api',
-                apiBaseUrl].findAll { it }.unique()
+    private static List<String> serverCandidates() {
+        return [answeringServer,
+                System.getenv('RB_SERVER_API_BASE_URL')?.replaceAll('/api/?$', ''),
+                'http://datapallas-server:9090',
+                'http://host.docker.internal:9090',
+                'http://localhost:9090'].findAll { it }.unique()
+    }
+
+    /**
+     * Asks the first DataPallas address that answers for {@code path} ({@code /api/...}); throws only when none
+     * does. No time limit on the answer by default: a report's data takes as long as its query.
+     */
+    static HttpURLConnection askDataPallas(String method, String path, Map<String, String> headers,
+                                           byte[] body = null, int readTimeoutMillis = 0) {
+        IOException unreachable = null
+        for (String server : serverCandidates()) {
+            try {
+                HttpURLConnection connection = (HttpURLConnection) new URL(server + path).openConnection()
+                connection.requestMethod = method
+                connection.connectTimeout = 3000
+                connection.readTimeout = readTimeoutMillis
+                headers.each { String name, String value -> if (value) connection.setRequestProperty(name, value) }
+                if (body != null) {
+                    connection.doOutput = true
+                    connection.outputStream.withCloseable { it.write(body) }
+                }
+                connection.responseCode // answered: this is where DataPallas is
+                answeringServer = server
+                return connection
+            } catch (IOException e) {
+                // Nothing listening at this address (or it does not resolve): try the next one.
+                unreachable = e
+            }
+        }
+        throw unreachable
     }
 
     /**
@@ -104,31 +128,9 @@ class RbUtils {
         }
 
         try {
-            HttpURLConnection connection = null
-            IOException unreachable = null
-            for (String baseUrl : serverApiBaseUrlCandidates()) {
-                try {
-                    connection = (HttpURLConnection) new URL("${baseUrl}/embed/token").openConnection()
-                    connection.requestMethod = 'POST'
-                    connection.doOutput = true
-                    connection.setRequestProperty('Content-Type', 'application/json')
-                    String appToken = getDatapallasToken()
-                    if (appToken) connection.setRequestProperty('X-API-Key', appToken)
-                    connection.connectTimeout = 3000
-                    connection.readTimeout = 5000
-
-                    connection.outputStream.withWriter('UTF-8') { it << "{\"reportId\":\"${reportId}\"}" }
-                    connection.responseCode // answered: this is where DataPallas is
-                    cachedServerApiBaseUrl = baseUrl
-                    unreachable = null
-                    break
-                } catch (IOException e) {
-                    // Nothing listening at this address (or it does not resolve): try the next one.
-                    unreachable = e
-                    connection = null
-                }
-            }
-            if (connection == null) throw (unreachable ?: new IOException('no DataPallas address'))
+            HttpURLConnection connection = askDataPallas('POST', '/api/embed/token',
+                    ['Content-Type': 'application/json', 'X-API-Key': getDatapallasToken()],
+                    "{\"reportId\":\"${reportId}\"}".getBytes('UTF-8'), 5000)
 
             if (connection.responseCode != 200) {
                 log.warn("Could not mint an embed token for '${reportId}': HTTP ${connection.responseCode}")
@@ -169,13 +171,5 @@ class RbUtils {
     private static class CachedToken {
         String token
         long expiresAtMillis
-    }
-
-    /**
-     * Returns the backend base URL without the /api suffix.
-     */
-    static String getBackendBaseUrl() {
-        def config = Holders.grailsApplication?.config
-        return config?.getProperty('datapallas.backend.baseUrl', String, 'http://localhost:9090')
     }
 }

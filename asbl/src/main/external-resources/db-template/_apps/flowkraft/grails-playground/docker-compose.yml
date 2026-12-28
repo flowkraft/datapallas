@@ -23,6 +23,9 @@ services:
       # This app's own DataPallas token, which can only mint embed tokens (README.md shows how to
       # get one). Without it a DataPallas Server refuses, and every embedded component renders empty.
       - DATAPALLAS_TOKEN=${DATAPALLAS_TOKEN:-}
+      # Where this app's server finds DataPallas; needed only when DataPallas runs on another machine,
+      # e.g. http://reports.acme.com:9090/api
+      - RB_SERVER_API_BASE_URL=${RB_SERVER_API_BASE_URL:-}
 
     volumes:
       # Persist database
@@ -30,8 +33,8 @@ services:
       # Persist logs
       - flowkraft-logs:/app/logs
 
-    # RbUtils mint embed tokens server-side; when DataPallas does not run in Docker on
-    # the 'datapallas' network they reach it on the host through this name (Linux needs the mapping).
+    # This app's server asks DataPallas (RbUtils.askDataPallas); when DataPallas does not run in Docker on
+    # the 'datapallas' network it is reached on the host through this name (Linux needs the mapping).
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
