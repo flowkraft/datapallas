@@ -53,7 +53,7 @@
 #
 # The failure report (one per channel run, green or red): each step with its verdict and its test counts; every failure once,
 # with its test, its step, the first lines of its error and its evidence (screenshot, trace, the report it came from), every
-# skipped test as a failure of the run, every test the end of a run cut short (never reached, interrupted: its time limit) as one
+# skipped test as a failure of the run (not those a step 1 lane's own specs skip), every test the end of a run cut short (never reached, interrupted: its time limit) as one
 # too and again in a list of their own, and a red step with no test report as its section's last lines; then the failures grouped
 # by their error's first line. A group is a starting point, not a cause: the run never analyses or fixes anything, so each
 # group's root cause, what changed since it last passed, the fix proposed and how to verify it are written into the report by
@@ -172,6 +172,11 @@ def playwright(st):
                 if status == 'flaky':
                     flaky.append('%s > %s (%s:%s)' % (st['label'], ' > '.join([x for x in path + [sp.get('title', '')] if x]), sp.get('file', '?'), sp.get('line', '?')))
                 if status not in ('unexpected', 'skipped'): continue
+                # A step 1 lane (release-rerun.sh failures_of reads its report as LANE REPORT) runs tests that skip themselves on its
+                # target (test.skip and its reason: the desktop app only, a development Agora only). The lane is green with
+                # them, so they are no failures of it; the light sets of steps 2 and 3 have none, and there a skip counts.
+                if (st['label'] == 'LANE REPORT' and status == 'skipped' and ran and all(x.get('status') == 'skipped' for x in ran)
+                        and any(a.get('type') == 'skip' for a in t.get('annotations', []))): continue
                 res = ran or [{}]
                 last = res[-1]
                 err = last.get('error') or {}

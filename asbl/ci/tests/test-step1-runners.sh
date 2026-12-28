@@ -334,6 +334,25 @@ printf '2026-11-05T11:00:00Z\t%s\tspecs/features/reporting.spec.ts :: b fails\t%
 whole=$(lane "$RR/whole-playwright.json"); merged=$(lane "$RR/merged-playwright.json")
 check "the failed test passed alone since: both green by re-runs, the same answer" bash -c \
   '[ "$1" = "$2" ] && grep -q "^LANE_RESULT green by re-runs: each of the 1 red passed alone" <<< "$1" && grep -q "^rc=0$" <<< "$1"' _ "$merged" "$whole"
+# the same report with a test its own spec skipped, one the end of the run left unrun, and one it cut off
+python3 -I - "$RR" <<'PY'
+import json, os, sys
+d = sys.argv[1]
+r = json.load(open(os.path.join(d, "whole-playwright.json")))
+def spec(title, results, annotations):
+    return {"title": title, "file": "specs/features/skips.spec.ts", "line": 1, "tests": [
+        {"status": "skipped", "projectName": "", "annotations": annotations, "results": results}]}
+own = spec("c for the desktop app only", [{"status": "skipped"}], [{"type": "skip", "description": "only the desktop app"}])
+cut = [spec("d never reached", [], []), spec("e cut off", [{"status": "interrupted"}], [])]
+for name, specs in (("own-skip", [own]), ("cut-short", [own] + cut)):
+    more = {"title": "skips.spec.ts", "file": "specs/features/skips.spec.ts", "specs": specs}
+    json.dump(dict(r, suites=r["suites"] + [more], stats=dict(r["stats"], skipped=len(specs))), open(os.path.join(d, name + "-playwright.json"), "w"))
+PY
+own=$(lane "$RR/own-skip-playwright.json"); cut=$(lane "$RR/cut-short-playwright.json")
+check "a test its own spec skips on this target is no failure of the lane: the same answer as without it" same "$whole" "$own"
+check "a test never reached and one cut off stay failures of the lane (exit 1)" bash -c \
+  'grep -q ":: d never reached$" <<< "$1" && grep -q ":: e cut off$" <<< "$1" && ! grep -q "desktop app only" <<< "$1" &&
+   grep -q "^LANE_RESULT still red: 1 of 3 " <<< "$1" && grep -q "^rc=1$" <<< "$1"' _ "$cut"
 lost=$(lane "$RR/lost-playwright.json")
 check "runner 1 red and runner 2 never ran, the failed test passed alone since: still red, runner 2's files never ran (exit 1)" bash -c \
   'grep -q "^  2. the report'"'"'s 1 error(s) outside its tests: runner 2 of 2 never ran: its [0-9]* files are NOT_RUN" <<< "$1" &&
