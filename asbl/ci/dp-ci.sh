@@ -4022,10 +4022,12 @@ PS
 # One dev site at a time can hold the `datapallas-server` name (the apps' container names are fixed anyway).
 dev_app_proxies() {  # $1 = the dev site's host label (dp-dev), $2 = its domain (bkstg.flowkraft.com)
   local made=() port target conf
-  [ -d "$RPROXY_CONF_DIR" ] || { echo "dp-dev apps: no reverse-proxy files at $RPROXY_CONF_DIR, app hosts not made"; return 0; }
-  # the proxy reaches each app by container name on the apps' network: host-published ports are dropped by ufw
+  # the proxy reaches each app by container name on the apps' network: host-published ports are dropped by ufw. First,
+  # and also without its files: a run that starts dp-dev again does it from inside its own container, which does not see
+  # them, and a proxy the nightly backup had replaced while dp-dev was down stayed off the network (502, 2026-12-28)
   docker network inspect "$APPS_NETWORK" -f '{{range .Containers}}{{.Name}} {{end}}' | tr ' ' '\n' | grep -qx "$RPROXY_CONTAINER" ||
     docker network connect "$APPS_NETWORK" "$RPROXY_CONTAINER" || return 1
+  [ -d "$RPROXY_CONF_DIR" ] || { echo "dp-dev apps: no reverse-proxy files at $RPROXY_CONF_DIR, app hosts not made"; return 0; }
   # one host per published port of every app (read from the apps' docker-compose files), made when missing and made
   # again when its app's container has another name now (the old host of a renamed app gives 502)
   while read -r port target; do
