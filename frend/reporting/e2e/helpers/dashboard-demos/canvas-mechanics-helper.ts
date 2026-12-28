@@ -46,10 +46,15 @@ export async function setShowSamples(page: Page, on: boolean): Promise<void> {
   await page.goto(AGORA_BASE_URL);
   await page.waitForLoadState('networkidle');
   await page.evaluate(async (value) => {
+    // The server saves what it is sent: the other preferences go back as they were, as More Settings sends them.
+    const read = await fetch('/api/dp/system/preferences');
+    if (!read.ok) throw new Error(`read preferences failed: ${read.status} ${await read.text()}`);
+    const preferences = await read.json();
+    preferences.settings.showsamples = value;
     const res = await fetch('/api/dp/system/preferences', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ settings: { showsamples: value } }),
+      body: JSON.stringify(preferences),
     });
     if (!res.ok) throw new Error(`set showsamples failed: ${res.status} ${await res.text()}`);
   }, on);

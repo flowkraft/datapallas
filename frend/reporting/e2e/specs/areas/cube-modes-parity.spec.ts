@@ -31,7 +31,7 @@ import { Constants } from '../../utils/constants';
 import { FluentTester } from '../../helpers/fluent-tester';
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
 import { getCanvasComponentIds } from '../../helpers/dashboard-test-helper';
-import { canvasIdOf, deleteCanvasViaUI } from '../../helpers/dashboard-demos/canvas-mechanics-helper';
+import { canvasIdOf, deleteCanvasViaUI, setShowSamples } from '../../helpers/dashboard-demos/canvas-mechanics-helper';
 import { addCubeToCanvas, askCube, clickWidgetHeader, createFreshCanvas, publishDashboard, switchToWidget } from '../../helpers/explore-data-test-helper';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -127,17 +127,7 @@ test.describe('Cube widgets — the two publishing modes', () => {
 
     // As in D23 and D25: the shipped sample connection and its bound cubes are
     // hidden from the canvas until this preference is on.
-    await page.goto(AGORA_BASE_URL);
-    await page.waitForLoadState('networkidle');
-    await page.evaluate(async () => {
-      // Through the app's /api/dp proxy, as the app itself does: it carries the session + CSRF token.
-      const res = await fetch('/api/dp/system/preferences', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ settings: { showsamples: true } }),
-      });
-      if (!res.ok) throw new Error(`enable showsamples failed: ${res.status} ${await res.text()}`);
-    });
+    await setShowSamples(page, true);
 
     await createFreshCanvas(page, DATA_CANVAS_URL, canvasName);
     const canvasId = canvasIdOf(page);

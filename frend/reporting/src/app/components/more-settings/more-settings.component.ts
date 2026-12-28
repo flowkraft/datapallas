@@ -89,7 +89,7 @@ export class MoreSettingsComponent {
   }
 
   isCurrentAiChat(url: string): boolean {
-    const current: string = this.settingsService.xmlInternalSettings?.documentburster?.settings?.copiloturl || '';
+    const current: string = this.settingsService.getCopilotUrl();
     return current.replace(/\/+$/, '') === url.replace(/\/+$/, '');
   }
 
