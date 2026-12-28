@@ -212,7 +212,8 @@ export STUB_IMAGE_ID="$IMAGE_ID"
     electron_light=PASS robot=PASS "sha256=datapallas.zip:$(sha "$KEPT/datapallas.zip") datapallas-server.zip:$(sha "$KEPT/datapallas-server.zip") datapallas-src.zip:$(sha "$KEPT/datapallas-src.zip")" >/dev/null
   FULL=$(sed -n 's/^lane=//p' "$RELEASE_STATE_DIR/full-e2e/$V")
   RELEASE_COMMIT="$C" bash asbl/ci/release-state.sh record "step1.$FULL-full" PASS >/dev/null
-  RELEASE_COMMIT="$C" bash asbl/ci/release-state.sh record step1.docker-server-auth PASS >/dev/null )
+  RELEASE_COMMIT="$C" bash asbl/ci/release-state.sh record step1.docker-server-auth PASS >/dev/null
+  RELEASE_COMMIT="$C" bash asbl/ci/release-state.sh record step1.sql-databases-full PASS >/dev/null )
 for ch in docker windows; do
   out=$( cd "$SANDBOX" && DRY_RUN=yes UPLOAD=no bash asbl/ci/release-publish.sh upload-kept "$ch" 2>&1 ); rc=$?
   check "upload-kept $ch, DRY_RUN=yes: every check passed, the check from inside before the upload lines (exit 0)" \
