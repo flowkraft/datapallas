@@ -680,7 +680,7 @@ electronBeforeAfterAllTest(
           console.error('[CLEANUP] close browser:', e));
       }
       try {
-        SelfServicePortalsTestHelper.dockerComposeDownRmi('flowkraft/agora');
+        SelfServicePortalsTestHelper.dockerComposeDownKeepImage('flowkraft/agora');
       } catch (e) { console.error('[CLEANUP] nuclear docker down agora:', e); }
       // No DB connection to delete — the test uses the bundled DuckDB sample.
     }

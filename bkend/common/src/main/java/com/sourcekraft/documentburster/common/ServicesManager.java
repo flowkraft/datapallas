@@ -1280,8 +1280,8 @@ public class ServicesManager {
 	}
 
 	/**
-	 * A start with --full builds everything again from the sources: after {@code down --rmi local}, which keeps the
-	 * images a service names, it removes those of them it builds (the Agora's prebuilt
+	 * A start with --full builds everything again from the sources: after {@code down --rmi local}, which removes the
+	 * images a service names only when compose built them here, it removes those of them it builds (the Agora's prebuilt
 	 * flowkraft/datapallas-agora:&lt;version&gt;-&lt;service&gt;), so the build below makes them and none is downloaded.
 	 */
 	private static void removeImagesBuiltUnderTheirOwnName(Path workingDir, String composeFileName,

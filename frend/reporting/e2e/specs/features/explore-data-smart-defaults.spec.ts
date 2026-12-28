@@ -780,7 +780,7 @@ test.describe('Smart Defaults E2E', () => {
           } catch (e) { console.error('Failed to stop Agora:', e); }
 
           try {
-            SelfServicePortalsTestHelper.dockerComposeDownRmi('flowkraft/agora');
+            SelfServicePortalsTestHelper.dockerComposeDownKeepImage('flowkraft/agora');
           } catch (e) { console.error('Failed to docker-compose down Agora:', e); }
 
           try {

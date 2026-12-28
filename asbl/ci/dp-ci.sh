@@ -2263,7 +2263,7 @@ app_images_refresh() {
     [ -f "$apps/$folder/docker-compose.yml" ] || continue
     record="$records/$(echo "$folder" | tr / +).key"; rm -f "$record"
     why="$folder: $([ "$old" = - ] && echo 'no record' || echo "${old:0:8}") -> $([ "$new" = - ] && echo unknown || echo "${new:0:8}")"
-    # --rmi local removes the images compose named itself (<project>-<service>), never one a service names with image:
+    # --rmi local removes the images compose built here; one a service names with image: is built again below
     built=$(app_built_images "$apps/$folder" local) ||
       { echo "APP_IMAGE_NOT_REMOVED=? ($why): its compose file does not load, no record"; continue; }
     present=$(for image in $built; do docker image inspect "$image" >/dev/null 2>&1 && echo "$image"; done)
@@ -2352,7 +2352,7 @@ foreach ($line in ($plan -split "`r?`n")) {
   $why = $folder + ': ' + (Short $old 'no record') + ' -> ' + (Short $new 'unknown')
   Push-Location -LiteralPath $dir
   $config = (& docker compose config --format json 2>$null) -join "`n" | ConvertFrom-Json
-  # --rmi local removes the images compose named itself, never one a service names with image: (built again below)
+  # --rmi local removes the images compose built here; one a service names with image: is built again below
   $built = @($config.services.PSObject.Properties | Where-Object { $_.Value.build -and -not $_.Value.image } |
     ForEach-Object { $config.name + '-' + $_.Name })
   $present = @($built | Where-Object { Test-Image $_ })

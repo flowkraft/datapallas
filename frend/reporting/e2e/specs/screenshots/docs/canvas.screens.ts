@@ -160,7 +160,7 @@ electronBeforeAfterAllTest(
       // error above. No DB-connection cleanup needed (bundled Northwind SQLite).
       try {
         console.log('[CLEANUP] docker compose down — flowkraft/agora');
-        SelfServicePortalsTestHelper.dockerComposeDownRmi('flowkraft/agora');
+        SelfServicePortalsTestHelper.dockerComposeDownKeepImage('flowkraft/agora');
       } catch (e) { console.error('Failed to docker-compose down Agora:', e); }
     }
   },

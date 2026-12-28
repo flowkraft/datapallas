@@ -1050,7 +1050,7 @@ electronBeforeAfterAllTest(
       }
       try {
         console.log('[CLEANUP] docker compose down — flowkraft/agora');
-        SelfServicePortalsTestHelper.dockerComposeDownRmi('flowkraft/agora');
+        SelfServicePortalsTestHelper.dockerComposeDownKeepImage('flowkraft/agora');
       } catch (e) {
         cleanupErrors.push(`docker compose down flowkraft/agora: ${e}`);
       }

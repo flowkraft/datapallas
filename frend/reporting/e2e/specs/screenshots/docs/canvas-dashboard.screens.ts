@@ -312,7 +312,7 @@ electronBeforeAfterAllTest(
       } catch (e) { console.error('Failed to stop Agora:', e); }
       try {
         console.log('[CLEANUP] docker compose down — flowkraft/agora');
-        SelfServicePortalsTestHelper.dockerComposeDownRmi('flowkraft/agora');
+        SelfServicePortalsTestHelper.dockerComposeDownKeepImage('flowkraft/agora');
       } catch (e) { console.error('Failed to docker-compose down Agora:', e); }
     }
   },

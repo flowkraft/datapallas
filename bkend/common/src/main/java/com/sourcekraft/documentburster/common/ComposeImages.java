@@ -99,8 +99,9 @@ final class ComposeImages {
 
 	/**
 	 * The images the services of the file build under a name of their own ({@code image} and {@code build}: the
-	 * Agora's prebuilt flowkraft/datapallas-agora:&lt;version&gt;-&lt;service&gt;). {@code down --rmi local} never removes
-	 * them: a start with --full removes them itself, so it builds everything again from the sources.
+	 * Agora's prebuilt flowkraft/datapallas-agora:&lt;version&gt;-&lt;service&gt;). {@code down --rmi local} removes
+	 * them only when compose built them here: a start with --full removes them itself, so it builds everything again
+	 * from the sources.
 	 */
 	static List<String> builtUnderTheirOwnName(String configJson) throws Exception {
 		JsonNode services = JSON.readTree(configJson).path("services");

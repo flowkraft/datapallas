@@ -88,10 +88,15 @@ export class SelfServicePortalsTestHelper {
    * Nuclear stop that force-removes the app's container + volumes but KEEPS the
    * built image (so a re-run doesn't have to rebuild — important offline). Safe to
    * call in a `finally` as the guaranteed no-leak safety net.
+   * Always this one for the Agora: a run is there to test the Agora images it started with, and
+   * `--rmi local` removes them (compose built them), so every later test would meet another Agora.
+   * E2E_KEEP_DATA keeps the volumes, as in dockerComposeDownRmi.
    * @param stack relative path under _apps (e.g. 'flowkraft/grails-playground').
    */
   static dockerComposeDownKeepImage(stack: string): void {
-    DockerTestHelper.composeDown(SelfServicePortalsTestHelper.appDir(stack), ['down', '-v']);
+    const kd = process.env.E2E_KEEP_DATA;
+    const keepData = !!kd && kd !== '0' && kd.toLowerCase() !== 'false';
+    DockerTestHelper.composeDown(SelfServicePortalsTestHelper.appDir(stack), keepData ? ['down'] : ['down', '-v']);
   }
 
   /**
