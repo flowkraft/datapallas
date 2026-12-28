@@ -280,27 +280,22 @@ test.describe('CLI — System Commands', () => {
 
   test('license check', async () => {
     const result = InterfaceTestHelper.execCli(['system', 'license', 'check']);
-    // License check runs without crashing — exit code may vary depending on license state
-    expect(result.exitCode).toBeDefined();
+    expect(result.exitCode).toEqual(0);
+    expect(result.stdout).toMatch(/^License: \S/);
   });
 
   test('--help shows usage', async () => {
     const result = InterfaceTestHelper.execCli(['--help']);
     expect(result.exitCode).toEqual(0);
-    // the CLI script redirects Java output to its log (datapallas.bat: logs/datapallas.bat.log)
-    const batLog = fs.readFileSync(path.join(PORTABLE_DIR, InterfaceTestHelper.CLI_LOG), 'utf-8');
-    expect(batLog).toContain('DataPallas');
+    expect(result.stdout).toContain('Usage: DataPallas');
   });
 
   test('--version shows version from settings.xml', async () => {
     const result = InterfaceTestHelper.execCli(['--version']);
     expect(result.exitCode).toEqual(0);
-    const batLog = fs.readFileSync(path.join(PORTABLE_DIR, InterfaceTestHelper.CLI_LOG), 'utf-8');
-    expect(batLog).toContain('DataPallas');
-    // Verify it matches the version in settings.xml
     const settingsXml = fs.readFileSync(path.join(PORTABLE_DIR, 'config/burst/settings.xml'), 'utf-8');
     const versionMatch = settingsXml.match(/<version>([^<]+)<\/version>/);
-    expect(batLog).toContain(versionMatch![1]);
+    expect(result.stdout.trim()).toEqual(`DataPallas ${versionMatch![1]}`);
   });
 });
 
@@ -314,20 +309,25 @@ test.describe('CLI — System Commands', () => {
 test.describe('CLI — Job (additional)', () => {
 
   test('job status --job-id <unknown> exits 1', async () => {
-    // Backend responds 404 for an unknown UUID → StatusCommand prints
-    // "Job not found" to stderr and returns 1.
+    // Backend responds 404 for an unknown UUID → the error is on the screen, exit 1.
     const result = InterfaceTestHelper.execCli([
       'job', 'status', '--job-id', '00000000-0000-0000-0000-000000000000',
     ]);
     expect(result.exitCode).toEqual(1);
+    expect(result.stderr).toContain('Error: Job not found: 00000000-0000-0000-0000-000000000000');
+    expect(result.stdout).toEqual('');
   });
 
   test('job cancel --job-id <unknown> exits 1', async () => {
-    // Same 404 path as status — CancelCommand prints "Job not found" → 1.
+    // Same 404 path as status; with --json the error is the answer.
     const result = InterfaceTestHelper.execCli([
-      'job', 'cancel', '--job-id', '00000000-0000-0000-0000-000000000000',
+      'job', 'cancel', '--job-id', '00000000-0000-0000-0000-000000000000', '--json',
     ]);
     expect(result.exitCode).toEqual(1);
+    expect(JSON.parse(result.stdout)).toEqual({
+      status: 'error',
+      message: 'Job not found: 00000000-0000-0000-0000-000000000000',
+    });
   });
 
   test('job generate --testall (csv2html)', async () => {
@@ -373,9 +373,10 @@ test.describe('CLI — Job (additional)', () => {
 
 test.describe('CLI — Connections', () => {
 
-  test('connection list dispatches (default table format)', async () => {
+  test('connection list shows the connections (default table format)', async () => {
     const result = InterfaceTestHelper.execCli(['connection', 'list']);
     expect(result.exitCode).toEqual(0);
+    expect(result.stdout).toMatch(/^eml-contact\s+email\s*$/m);
   });
 
   test('connection list --type=email dispatches', async () => {
@@ -397,8 +398,9 @@ test.describe('CLI — Connections', () => {
       'connection', 'list', '--json',
     ]);
     expect(result.exitCode).toEqual(0);
-    const connections = JSON.parse(result.stdout);
-    expect(connections).toContainEqual({ id: 'eml-contact', type: 'email' });
+    const answer = JSON.parse(result.stdout);
+    expect(answer.status).toEqual('ok');
+    expect(answer.details).toContainEqual({ id: 'eml-contact', type: 'email' });
   });
 
   test('connection test-database --connection-id <missing> exits 1', async () => {
@@ -439,7 +441,7 @@ test.describe('CLI — Connections', () => {
 //
 // `system license check` is covered above. Remaining surface:
 //   - feature-request: assert FileNotFoundException path on missing -f
-//   - service status: assert dispatch without docker assumptions
+//   - service status: the services the server sees, whatever runs
 //   - service: a command without its service name answers with picocli's usage
 // Skipped: license activate / deactivate (mutate persistent machine license state).
 
@@ -452,11 +454,12 @@ test.describe('CLI — System (additional)', () => {
     expect(result.exitCode).toEqual(1);
   });
 
-  test('system service status dispatches', async () => {
-    // Outcome depends on whether docker-compose is up locally; we only verify
-    // the CLI parsed and routed the command — exit code is meaningful (not undefined).
-    const result = InterfaceTestHelper.execCli(['system', 'service', 'status']);
-    expect(result.exitCode).toBeDefined();
+  test('system service status answers', async () => {
+    const result = InterfaceTestHelper.execCli(['system', 'service', 'status', '--json']);
+    expect(result.exitCode).toEqual(0);
+    const answer = JSON.parse(result.stdout);
+    expect(answer.status).toEqual('ok');
+    expect(Array.isArray(answer.details)).toBe(true);
   });
 
   test('system service without a service name returns picocli usage (exit 2)', async () => {

@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -18,14 +19,19 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sourcekraft.documentburster.cli.JsonOutputMixin;
 import com.sourcekraft.documentburster.cli.ServerCall;
 import com.sourcekraft.documentburster.common.oauth.OAuthFlowHelper;
 import com.sourcekraft.documentburster.common.oauth.OAuthFlowHelper.TokenResult;
+import com.sourcekraft.documentburster.common.db.ReportDataResult;
 import com.sourcekraft.documentburster.common.security.SecretsCipher;
+import com.sourcekraft.documentburster.common.settings.License;
 import com.sourcekraft.documentburster.common.settings.Settings;
 import com.sourcekraft.documentburster.common.settings.model.DocumentBursterConnectionEmailSettings;
 import com.sourcekraft.documentburster.common.ServicesManager;
+import com.sourcekraft.documentburster.context.BurstingContext;
 import com.sourcekraft.documentburster.job.CliJob;
 import com.sourcekraft.documentburster.utils.ReportSettingsFiles;
 import com.sourcekraft.documentburster.utils.Utils;
@@ -72,7 +78,7 @@ public class MainProgram implements Callable<Integer> {
 	@Override
 	public Integer call() {
 		// Show help when no command is specified
-		spec.commandLine().usage(System.out);
+		spec.commandLine().usage(spec.commandLine().getOut());
 		return 0;
 	}
 
@@ -156,6 +162,32 @@ public class MainProgram implements Callable<Integer> {
 		}
 	}
 
+	/** What a job made: how many documents, what became of them and where they are. */
+	static Map<String, Object> madeBy(BurstingContext job) {
+		Map<String, Object> made = new LinkedHashMap<>();
+		made.put("documents", job.numberOfExtractedFiles);
+		made.put("messagesSent", job.numberOfMessagesSent);
+		made.put("quarantined", job.numberOfQuarantinedFiles);
+		if (job.outputFolder != null)
+			made.put("outputFolder", job.outputFolder);
+		return made;
+	}
+
+	/** {@link #madeBy} in words: "3 documents in output/Payslips.pdf/...". */
+	static String saidOf(BurstingContext job) {
+		return job.numberOfExtractedFiles + (job.numberOfExtractedFiles == 1 ? " document" : " documents")
+				+ (job.outputFolder == null ? "" : " in " + job.outputFolder)
+				+ (job.numberOfMessagesSent == 0 ? "" : ", messages sent: " + job.numberOfMessagesSent)
+				+ (job.numberOfQuarantinedFiles == 0 ? "" : ", quarantined: " + job.numberOfQuarantinedFiles);
+	}
+
+	/** {@code details} with what the job made after them. */
+	static Map<String, Object> with(BurstingContext job, Map<String, Object> details) {
+		Map<String, Object> all = new LinkedHashMap<>(details);
+		all.putAll(madeBy(job));
+		return all;
+	}
+
 	// Base command with shared functionality
 	abstract static class BaseCommand {
 		/**
@@ -206,7 +238,7 @@ public class MainProgram implements Callable<Integer> {
 
 		@Override
 		public Integer call() {
-			spec.commandLine().usage(System.out);
+			spec.commandLine().usage(spec.commandLine().getOut());
 			return 0;
 		}
 
@@ -250,21 +282,20 @@ public class MainProgram implements Callable<Integer> {
 					}
 				}
 
-				try {
-					CliJob job = getJob(settingsFileOf(report.reportId));
-					String outputMergedFilePath = job.doMerge(filePaths, outputFileName);
+				CliJob job = getJob(settingsFileOf(report.reportId));
+				String outputMergedFilePath = job.doMerge(filePaths, outputFileName);
+				String said = "Merged " + filePaths.size() + " files into " + outputMergedFilePath;
+				Map<String, Object> details = Map.of("jobType", "merge", "outputFile", outputMergedFilePath);
 
-					if (burst) {
-						job.doBurst(outputMergedFilePath, false, StringUtils.EMPTY, -1);
-					}
-
-					FileUtils.deleteQuietly(listFile);
-					jsonOutput.emitOk(Map.of("jobType", "merge", "outputFile", outputFileName != null ? outputFileName : ""));
-					return 0;
-				} catch (Exception e) {
-					jsonOutput.emitError(e.getMessage(), Map.of("jobType", "merge"));
-					throw e;
+				if (burst) {
+					BurstingContext made = job.doBurst(outputMergedFilePath, false, StringUtils.EMPTY, -1);
+					said += "\nBurst it: " + saidOf(made);
+					details = with(made, details);
 				}
+
+				FileUtils.deleteQuietly(listFile);
+				jsonOutput.answer(said, details);
+				return 0;
 			}
 		}
 
@@ -286,27 +317,12 @@ public class MainProgram implements Callable<Integer> {
 			public Integer call() throws Exception {
 				java.net.http.HttpResponse<String> resp = ServerCall.of(Settings.PORTABLE_EXECUTABLE_DIR_PATH)
 						.send("GET", "/jobs/" + jobId);
-				if (resp.statusCode() == 404) {
-					System.err.println("Job not found: " + jobId);
-					return 1;
-				}
-				if (jsonOutput.json) {
-					// resp.body() is already JSON-shaped from the server (JobRecord.toMap())
-					System.out.println(resp.body());
-				} else {
-					// Human-readable 2-line summary parsed from the JSON body
-					try {
-						com.fasterxml.jackson.databind.JsonNode node =
-								new com.fasterxml.jackson.databind.ObjectMapper().readTree(resp.body());
-						String status = node.path("status").asText("unknown");
-						String startedAt = node.path("startedAt").asText("");
-						System.out.println("Job " + jobId);
-						System.out.println("  status: " + status + "   started: " + startedAt);
-					} catch (Exception parseEx) {
-						System.out.println(resp.body());
-					}
-				}
-				return resp.statusCode() == 200 ? 0 : 1;
+				if (resp.statusCode() == 404)
+					throw new IllegalArgumentException("Job not found: " + jobId);
+				JsonNode job = ServerCall.read(resp);
+				jsonOutput.answer("Job " + jobId + "\n  status: " + job.path("status").asText("unknown") + "   started: "
+						+ job.path("startedAt").asText(""), job);
+				return 0;
 			}
 		}
 
@@ -324,6 +340,9 @@ public class MainProgram implements Callable<Integer> {
 			@ParentCommand
 			JobCommand jobCommand;
 
+			@Spec
+			CommandSpec spec;
+
 			@Parameters(index = "0", description = "Job progress file to resume", arity = "1")
 			private File jobProgressFile;
 
@@ -337,7 +356,7 @@ public class MainProgram implements Callable<Integer> {
 							"Job progress file does not exist: " + jobProgressFile.getAbsolutePath());
 				}
 				CliJob job = getJob(null);
-				job.doResume(jobProgressFile.getAbsolutePath());
+				spec.commandLine().getOut().println(saidOf(job.doResume(jobProgressFile.getAbsolutePath())));
 				return 0;
 			}
 		}
@@ -360,20 +379,11 @@ public class MainProgram implements Callable<Integer> {
 			public Integer call() throws Exception {
 				java.net.http.HttpResponse<String> resp = ServerCall.of(Settings.PORTABLE_EXECUTABLE_DIR_PATH)
 						.send("DELETE", "/jobs/" + jobId);
-				if (resp.statusCode() == 404) {
-					System.err.println("Job not found: " + jobId);
-					return 1;
-				}
-				if (resp.statusCode() == 204) {
-					if (jsonOutput.json) {
-						jsonOutput.emit(Map.of("status", "ok", "jobId", jobId, "cancelled", true));
-					} else {
-						System.out.println("Job " + jobId + " cancelled.");
-					}
-					return 0;
-				}
-				System.err.println("Unexpected response: " + resp.statusCode());
-				return 1;
+				if (resp.statusCode() == 404)
+					throw new IllegalArgumentException("Job not found: " + jobId);
+				ServerCall.read(resp);
+				jsonOutput.answer("Job " + jobId + " cancelled.", Map.of("jobId", jobId, "cancelled", true));
+				return 0;
 			}
 		}
 
@@ -398,8 +408,53 @@ public class MainProgram implements Callable<Integer> {
 
 		@Override
 		public Integer call() {
-			spec.commandLine().usage(System.out);
+			spec.commandLine().usage(spec.commandLine().getOut());
 			return 0;
+		}
+
+		/** Rows for a person or a file: a table, csv or json, without the last line's end. */
+		private static String formatRows(List<Map<String, Object>> rows, String fmt) throws Exception {
+			if ("json".equals(fmt))
+				return JsonOutputMixin.MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(rows);
+			if (rows.isEmpty()) return "(no rows)";
+			List<String> cols = new java.util.ArrayList<>(rows.get(0).keySet());
+			if ("csv".equals(fmt)) {
+				StringBuilder sb = new StringBuilder();
+				sb.append(String.join(",", cols)).append("\n");
+				for (Map<String, Object> row : rows) {
+					List<String> vals = new java.util.ArrayList<>();
+					for (String c : cols) {
+						Object v = row.get(c);
+						String s = v == null ? "" : v.toString();
+						vals.add(StringUtils.containsAny(s, ',', '"', '\n') ? "\"" + s.replace("\"", "\"\"") + "\"" : s);
+					}
+					sb.append(String.join(",", vals)).append("\n");
+				}
+				return StringUtils.chomp(sb.toString());
+			}
+			// table format
+			int[] widths = new int[cols.size()];
+			for (int i = 0; i < cols.size(); i++) widths[i] = cols.get(i).length();
+			for (Map<String, Object> row : rows) {
+				for (int i = 0; i < cols.size(); i++) {
+					Object v = row.get(cols.get(i));
+					int len = v == null ? 4 : v.toString().length();
+					if (len > widths[i]) widths[i] = len;
+				}
+			}
+			StringBuilder sb = new StringBuilder();
+			for (int i = 0; i < cols.size(); i++) sb.append(String.format("%-" + widths[i] + "s  ", cols.get(i)));
+			sb.append("\n");
+			for (int i = 0; i < cols.size(); i++) sb.append("-".repeat(widths[i])).append("  ");
+			sb.append("\n");
+			for (Map<String, Object> row : rows) {
+				for (int i = 0; i < cols.size(); i++) {
+					Object v = row.get(cols.get(i));
+					sb.append(String.format("%-" + widths[i] + "s  ", v == null ? "NULL" : v.toString()));
+				}
+				sb.append("\n");
+			}
+			return StringUtils.chomp(sb.toString());
 		}
 
 		@Command(name = "list", description = "List configured connections")
@@ -421,12 +476,7 @@ public class MainProgram implements Callable<Integer> {
 
 			@Override
 			public Integer call() throws Exception {
-				if (jsonOutput.json) format = "json";
 				File connectionsDir = new File(Utils.resolvePathAgainstPortableDir("config/connections"));
-				if (!connectionsDir.isDirectory()) {
-					System.out.println("No connections directory found.");
-					return 0;
-				}
 				// Database connections are folders (config/connections/{id}/{id}.xml),
 				// email connections are single files (config/connections/{id}.xml) —
 				// same layout ConnectionsService resolves against.
@@ -445,18 +495,15 @@ public class MainProgram implements Callable<Integer> {
 					ids.add(id);
 				}
 				java.util.Collections.sort(ids);
-				if ("json".equals(format)) {
-					System.out.println(ids.stream()
-							.map(id -> String.format("{\"id\":\"%s\",\"type\":\"%s\"}", id, typeOf(id)))
-							.collect(java.util.stream.Collectors.joining(",", "[", "]")));
-				} else if (ids.isEmpty()) {
-					System.out.println("No connections configured.");
-				} else {
-					System.out.printf("%-40s %-10s%n", "ID", "TYPE");
-					System.out.println("-".repeat(52));
-					for (String id : ids)
-						System.out.printf("%-40s %-10s%n", id, typeOf(id));
+				List<Map<String, Object>> connections = new ArrayList<>();
+				for (String id : ids) {
+					Map<String, Object> connection = new LinkedHashMap<>();
+					connection.put("id", id);
+					connection.put("type", typeOf(id));
+					connections.add(connection);
 				}
+				jsonOutput.answer("json".equals(format) || !ids.isEmpty() ? formatRows(connections, format)
+						: "No connections configured.", connections);
 				return 0;
 			}
 
@@ -490,63 +537,18 @@ public class MainProgram implements Callable<Integer> {
 
 			@Override
 			public Integer call() throws Exception {
-				if (jsonOutput.json) format = "json";
 				String filePath = Utils.resolvePathAgainstPortableDir(
 						"config/connections/" + connectionId + "/" + connectionId + ".xml");
 				CliJob job = getJob(filePath);
 				List<Map<String, Object>> rows = job.doRunSql(filePath, sql);
-				String output = formatRows(rows, format);
 				if (outFile != null) {
-					Files.writeString(outFile.toPath(), output);
-					System.out.println("Written " + rows.size() + " rows to " + outFile.getAbsolutePath());
+					Files.writeString(outFile.toPath(), formatRows(rows, format) + "\n");
+					jsonOutput.answer("Written " + rows.size() + " rows to " + outFile.getAbsolutePath(),
+							Map.of("rows", rows.size(), "file", outFile.getAbsolutePath()));
 				} else {
-					System.out.print(output);
+					jsonOutput.answer(formatRows(rows, format), rows);
 				}
 				return 0;
-			}
-
-			private String formatRows(List<Map<String, Object>> rows, String fmt) throws Exception {
-				if ("json".equals(fmt))
-					return new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(rows) + "\n";
-				if (rows.isEmpty()) return "(no rows)\n";
-				List<String> cols = new java.util.ArrayList<>(rows.get(0).keySet());
-				if ("csv".equals(fmt)) {
-					StringBuilder sb = new StringBuilder();
-					sb.append(String.join(",", cols)).append("\n");
-					for (Map<String, Object> row : rows) {
-						List<String> vals = new java.util.ArrayList<>();
-						for (String c : cols) {
-							Object v = row.get(c);
-							String s = v == null ? "" : v.toString();
-							vals.add(s.contains(",") ? "\"" + s.replace("\"", "\"\"") + "\"" : s);
-						}
-						sb.append(String.join(",", vals)).append("\n");
-					}
-					return sb.toString();
-				}
-				// table format
-				int[] widths = new int[cols.size()];
-				for (int i = 0; i < cols.size(); i++) widths[i] = cols.get(i).length();
-				for (Map<String, Object> row : rows) {
-					for (int i = 0; i < cols.size(); i++) {
-						Object v = row.get(cols.get(i));
-						int len = v == null ? 4 : v.toString().length();
-						if (len > widths[i]) widths[i] = len;
-					}
-				}
-				StringBuilder sb = new StringBuilder();
-				for (int i = 0; i < cols.size(); i++) sb.append(String.format("%-" + widths[i] + "s  ", cols.get(i)));
-				sb.append("\n");
-				for (int i = 0; i < cols.size(); i++) sb.append("-".repeat(widths[i])).append("  ");
-				sb.append("\n");
-				for (Map<String, Object> row : rows) {
-					for (int i = 0; i < cols.size(); i++) {
-						Object v = row.get(cols.get(i));
-						sb.append(String.format("%-" + widths[i] + "s  ", v == null ? "NULL" : v.toString()));
-					}
-					sb.append("\n");
-				}
-				return sb.toString();
 			}
 		}
 
@@ -568,15 +570,10 @@ public class MainProgram implements Callable<Integer> {
 			public Integer call() throws Exception {
 				String filePath = Utils.resolvePathAgainstPortableDir(
 						"config/connections/" + connectionId + ".xml");
-				try {
-					CliJob job = getJob(filePath);
-					job.doCheckEmail();
-					jsonOutput.emitOk(Map.of("connectionId", connectionId));
-					return 0;
-				} catch (Exception e) {
-					jsonOutput.emitError(e.getMessage(), Map.of("connectionId", connectionId));
-					throw e;
-				}
+				CliJob job = getJob(filePath);
+				job.doCheckEmail();
+				jsonOutput.answer("Sent a test email through " + connectionId, Map.of("connectionId", connectionId));
+				return 0;
 			}
 		}
 
@@ -602,15 +599,11 @@ public class MainProgram implements Callable<Integer> {
 
 			@Override
 			public Integer call() throws Exception {
-				try {
-					CliJob job = getJob(settingsFileOf(report.reportId));
-					job.doCheckTwilio(fromNumber, toNumber);
-					jsonOutput.emitOk(Map.of("from", fromNumber, "to", toNumber));
-					return 0;
-				} catch (Exception e) {
-					jsonOutput.emitError(e.getMessage(), Map.of("from", fromNumber, "to", toNumber));
-					throw e;
-				}
+				CliJob job = getJob(settingsFileOf(report.reportId));
+				job.doCheckTwilio(fromNumber, toNumber);
+				jsonOutput.answer("Sent a test SMS from " + fromNumber + " to " + toNumber,
+						Map.of("from", fromNumber, "to", toNumber));
+				return 0;
 			}
 		}
 
@@ -633,15 +626,10 @@ public class MainProgram implements Callable<Integer> {
 			public Integer call() throws Exception {
 				String filePath = Utils.resolvePathAgainstPortableDir(
 						"config/connections/" + connectionId + "/" + connectionId + ".xml");
-				try {
-					CliJob job = getJob(filePath);
-					job.doTestDatabase(filePath);
-					jsonOutput.emitOk(Map.of("connectionId", connectionId));
-					return 0;
-				} catch (Exception e) {
-					jsonOutput.emitError(e.getMessage(), Map.of("connectionId", connectionId));
-					throw e;
-				}
+				CliJob job = getJob(filePath);
+				job.doTestDatabase(filePath);
+				jsonOutput.answer("Connected to " + connectionId, Map.of("connectionId", connectionId));
+				return 0;
 			}
 		}
 
@@ -664,15 +652,11 @@ public class MainProgram implements Callable<Integer> {
 			public Integer call() throws Exception {
 				String filePath = Utils.resolvePathAgainstPortableDir(
 						"config/connections/" + connectionId + "/" + connectionId + ".xml");
-				try {
-					CliJob job = getJob(filePath);
-					job.doFetchDatabaseSchema(filePath);
-					jsonOutput.emitOk(Map.of("connectionId", connectionId, "schemaFetched", true));
-					return 0;
-				} catch (Exception e) {
-					jsonOutput.emitError(e.getMessage(), Map.of("connectionId", connectionId));
-					throw e;
-				}
+				CliJob job = getJob(filePath);
+				job.doFetchDatabaseSchema(filePath);
+				jsonOutput.answer("Saved the tables and columns of " + connectionId + " next to its connection",
+						Map.of("connectionId", connectionId, "schemaFetched", true));
+				return 0;
 			}
 		}
 
@@ -696,15 +680,11 @@ public class MainProgram implements Callable<Integer> {
 
 			@Override
 			public Integer call() throws Exception {
-				try {
-					CliJob job = getJob(settingsFileOf(reportId));
-					job.doFetchData(parameters, false);
-					jsonOutput.emitOk(Map.of("reportId", reportId));
-					return 0;
-				} catch (Exception e) {
-					jsonOutput.emitError(e.getMessage(), Map.of("reportId", reportId));
-					throw e;
-				}
+				CliJob job = getJob(settingsFileOf(reportId));
+				ReportDataResult result = job.doFetchData(parameters, false);
+				jsonOutput.answer("The data query of " + reportId + " works, rows: " + result.totalRows,
+						Map.of("reportId", reportId, "rows", result.totalRows));
+				return 0;
 			}
 		}
 
@@ -736,15 +716,11 @@ public class MainProgram implements Callable<Integer> {
 						"config/connections/" + connectionId + "/" + connectionId + ".xml");
 				if (!scriptFile.exists())
 					throw new FileNotFoundException("Script file not found: " + scriptFile.getAbsolutePath());
-				try {
-					CliJob job = getJob(filePath);
-					job.doRunSeedScript(filePath, scriptFile.getAbsolutePath(), params);
-					jsonOutput.emitOk(Map.of("connectionId", connectionId, "scriptFile", scriptFile.getName()));
-					return 0;
-				} catch (Exception e) {
-					jsonOutput.emitError(e.getMessage(), Map.of("connectionId", connectionId, "scriptFile", scriptFile.getName()));
-					throw e;
-				}
+				CliJob job = getJob(filePath);
+				job.doRunSeedScript(filePath, scriptFile.getAbsolutePath(), params);
+				jsonOutput.answer("Ran " + scriptFile.getName() + " on " + connectionId,
+						Map.of("connectionId", connectionId, "scriptFile", scriptFile.getName()));
+				return 0;
 			}
 		}
 
@@ -790,23 +766,15 @@ public class MainProgram implements Callable<Integer> {
 
 			@Override
 			public Integer call() throws Exception {
-				if (!jsonOutput.json) {
-					System.out.println("Starting OAuth2 sign-in flow for provider: " + provider);
-					System.out.println("Your default browser will open in a moment to complete sign-in.");
-				}
+				System.err.println("Starting OAuth2 sign-in flow for provider: " + provider);
+				System.err.println("Your default browser will open in a moment to complete sign-in.");
 
 				OAuthFlowHelper.TokenResult result = OAuthFlowHelper.runAuthCodeFlow(
 						provider, tenantId, clientId, authorizeUrl, tokenUrl, scope);
 
 				if (connectionId == null) {
-					if (jsonOutput.json) {
-						jsonOutput.emit(Map.of("status", "ok", "refreshToken", result.refreshToken, "userEmail", result.userEmail));
-					} else {
-						System.out.println();
-						System.out.println("=== OAuth2 sign-in successful ===");
-						System.out.println("userEmail:    " + result.userEmail);
-						System.out.println("refreshToken: " + result.refreshToken);
-					}
+					jsonOutput.answer("Signed in as:  " + result.userEmail + "\nRefresh token: " + result.refreshToken,
+							Map.of("refreshToken", result.refreshToken, "userEmail", result.userEmail));
 					return 0;
 				}
 
@@ -841,14 +809,8 @@ public class MainProgram implements Callable<Integer> {
 					marshaller.marshal(connSettings, os);
 				}
 
-				if (jsonOutput.json) {
-					jsonOutput.emit(Map.of("status", "ok", "userEmail", result.userEmail,
-							"savedTo", emailConnectionFile.getAbsolutePath()));
-				} else {
-					System.out.println("=== OAuth2 sign-in successful ===");
-					System.out.println("Signed in as : " + result.userEmail);
-					System.out.println("Saved to     : " + emailConnectionFile.getAbsolutePath());
-				}
+				jsonOutput.answer("Signed in as: " + result.userEmail + "\nSaved to:     " + emailConnectionFile.getAbsolutePath(),
+						Map.of("userEmail", result.userEmail, "savedTo", emailConnectionFile.getAbsolutePath()));
 				return 0;
 			}
 		}
@@ -890,8 +852,9 @@ public class MainProgram implements Callable<Integer> {
 			}
 
 			CliJob job = getJob(settingsFileOf(report.reportId));
-			job.doBurst(inputFile.getAbsolutePath(), qa.isTestAll(), qa.getTestList(), qa.getRandomTestsCount());
-			jsonOutput.emitOk(Map.of("jobType", "burst", "input", inputFile != null ? inputFile.getAbsolutePath() : ""));
+			BurstingContext made = job.doBurst(inputFile.getAbsolutePath(), qa.isTestAll(), qa.getTestList(),
+					qa.getRandomTestsCount());
+			jsonOutput.answer(saidOf(made), with(made, Map.of("jobType", "burst", "input", inputFile.getAbsolutePath())));
 			return 0;
 		}
 	}
@@ -954,9 +917,9 @@ public class MainProgram implements Callable<Integer> {
 				job.setParamRowsFile(paramRowsFile);
 			}
 
-			job.doBurst(input != null ? input : reportId, qa.isTestAll(), qa.getTestList(), qa.getRandomTestsCount());
-
-			jsonOutput.emitOk(Map.of("jobType", "generate"));
+			BurstingContext made = job.doBurst(input != null ? input : reportId, qa.isTestAll(), qa.getTestList(),
+					qa.getRandomTestsCount());
+			jsonOutput.answer(saidOf(made), with(made, Map.of("jobType", "generate", "reportId", reportId)));
 			return 0;
 		}
 	}
@@ -975,7 +938,7 @@ public class MainProgram implements Callable<Integer> {
 
 		@Override
 		public Integer call() {
-			spec.commandLine().usage(System.out);
+			spec.commandLine().usage(spec.commandLine().getOut());
 			return 0;
 		}
 
@@ -991,7 +954,7 @@ public class MainProgram implements Callable<Integer> {
 
 			@Override
 			public Integer call() {
-				spec.commandLine().usage(System.out);
+				spec.commandLine().usage(spec.commandLine().getOut());
 				return 0;
 			}
 
@@ -1003,6 +966,13 @@ public class MainProgram implements Callable<Integer> {
 				protected MainProgram getMainProgram() {
 					return licenseCommand.systemCommand.parent;
 				}
+
+				/** The license's status as the licence server gave it; blank is an installation without a key. */
+				static int answer(License license, JsonOutputMixin jsonOutput) throws Exception {
+					String status = StringUtils.defaultIfBlank(license.getStatus(), "no license key");
+					jsonOutput.answer("License: " + status, Map.of("license", status));
+					return 0;
+				}
 			}
 
 			@Command(name = "activate", description = "Activate license key")
@@ -1013,9 +983,7 @@ public class MainProgram implements Callable<Integer> {
 				@Override
 				public Integer call() throws Exception {
 					CliJob job = getJob(null);
-					job.doActivateLicenseKey();
-					jsonOutput.emitOk(Map.of("status", "activated"));
-					return 0;
+					return answer(job.doActivateLicenseKey(), jsonOutput);
 				}
 			}
 
@@ -1027,9 +995,7 @@ public class MainProgram implements Callable<Integer> {
 				@Override
 				public Integer call() throws Exception {
 					CliJob job = getJob(null);
-					job.doDeactivateLicense();
-					jsonOutput.emitOk(Map.of("status", "deactivated"));
-					return 0;
+					return answer(job.doDeactivateLicense(), jsonOutput);
 				}
 			}
 
@@ -1041,9 +1007,7 @@ public class MainProgram implements Callable<Integer> {
 				@Override
 				public Integer call() throws Exception {
 					CliJob job = getJob(null);
-					job.doCheckLicense();
-					jsonOutput.emitOk(Map.of("licenseChecked", true));
-					return 0;
+					return answer(job.doCheckLicense(), jsonOutput);
 				}
 			}
 		}
@@ -1058,28 +1022,8 @@ public class MainProgram implements Callable<Integer> {
 
 			@Override
 			public Integer call() {
-				spec.commandLine().usage(System.out);
+				spec.commandLine().usage(spec.commandLine().getOut());
 				return 0;
-			}
-
-			private static final com.fasterxml.jackson.databind.ObjectMapper JSON =
-					new com.fasterxml.jackson.databind.ObjectMapper();
-
-			/**
-			 * The server's answer: printed as it is with --json, else {@code said} reads it for a person; a refusal
-			 * prints the server's message. 0 when the server said yes.
-			 */
-			static int answer(java.net.http.HttpResponse<String> resp, JsonOutputMixin jsonOutput,
-					java.util.function.Function<com.fasterxml.jackson.databind.JsonNode, String> said) throws Exception {
-				boolean yes = resp.statusCode() / 100 == 2;
-				if (jsonOutput.json)
-					System.out.println(resp.body());
-				else if (!yes)
-					System.err.println("The server answered " + resp.statusCode() + ": "
-							+ (resp.body().isBlank() ? "" : JSON.readTree(resp.body()).path("message").asText(resp.body())));
-				else
-					System.out.println(said.apply(resp.body().isBlank() ? JSON.createObjectNode() : JSON.readTree(resp.body())));
-				return yes ? 0 : 1;
 			}
 
 			@Command(name = "issue", description = "Issues a token for one caller; the token is shown this once")
@@ -1096,11 +1040,12 @@ public class MainProgram implements Callable<Integer> {
 
 				@Override
 				public Integer call() throws Exception {
-					String body = JSON.writeValueAsString(Map.of("name", name, "role", role));
-					return answer(ServerCall.of(Settings.PORTABLE_EXECUTABLE_DIR_PATH).send("POST", "/iam/tokens", body),
-							jsonOutput, issued -> "Token " + issued.path("name").asText() + " ("
-									+ issued.path("role").asText() + "):\n  " + issued.path("token").asText()
-									+ "\nShown this once: put it where its caller reads it.");
+					String body = new ObjectMapper().writeValueAsString(Map.of("name", name, "role", role));
+					JsonNode issued = ServerCall
+							.read(ServerCall.of(Settings.PORTABLE_EXECUTABLE_DIR_PATH).send("POST", "/iam/tokens", body));
+					jsonOutput.answer("Token " + issued.path("name").asText() + " (" + issued.path("role").asText() + "):\n  "
+							+ issued.path("token").asText() + "\nShown this once: put it where its caller reads it.", issued);
+					return 0;
 				}
 			}
 
@@ -1111,16 +1056,16 @@ public class MainProgram implements Callable<Integer> {
 
 				@Override
 				public Integer call() throws Exception {
-					return answer(ServerCall.of(Settings.PORTABLE_EXECUTABLE_DIR_PATH).send("GET", "/iam/tokens"),
-							jsonOutput, listed -> {
-								StringBuilder lines = new StringBuilder(listed.isEmpty() ? "No tokens" : "");
-								listed.forEach(token -> lines.append(lines.length() == 0 ? "" : "\n")
-										.append(token.path("name").asText()).append("  ")
-										.append(token.path("role").asText()).append("  created ")
-										.append(token.path("createdAt").asText()).append("  last used ")
-										.append(token.path("lastUsedAt").asText("never")));
-								return lines.toString();
-							});
+					JsonNode listed = ServerCall
+							.read(ServerCall.of(Settings.PORTABLE_EXECUTABLE_DIR_PATH).send("GET", "/iam/tokens"));
+					StringBuilder lines = new StringBuilder(listed.isEmpty() ? "No tokens" : "");
+					listed.forEach(token -> lines.append(lines.length() == 0 ? "" : "\n")
+							.append(token.path("name").asText()).append("  ")
+							.append(token.path("role").asText()).append("  created ")
+							.append(token.path("createdAt").asText()).append("  last used ")
+							.append(token.path("lastUsedAt").asText("never")));
+					jsonOutput.answer(lines.toString(), listed);
+					return 0;
 				}
 			}
 
@@ -1134,10 +1079,11 @@ public class MainProgram implements Callable<Integer> {
 
 				@Override
 				public Integer call() throws Exception {
-					return answer(ServerCall.of(Settings.PORTABLE_EXECUTABLE_DIR_PATH).send("DELETE",
+					ServerCall.read(ServerCall.of(Settings.PORTABLE_EXECUTABLE_DIR_PATH).send("DELETE",
 							"/iam/tokens/" + java.net.URLEncoder.encode(name, java.nio.charset.StandardCharsets.UTF_8)
-									.replace("+", "%20")),
-							jsonOutput, revoked -> "Revoked " + name);
+									.replace("+", "%20")));
+					jsonOutput.answer("Revoked " + name, Map.of("name", name, "revoked", true));
+					return 0;
 				}
 			}
 		}
@@ -1167,7 +1113,7 @@ public class MainProgram implements Callable<Integer> {
 
 				CliJob job = getJob(null);
 				job.doSendFeatureRequestEmail(featureRequestFile.getAbsolutePath());
-				jsonOutput.emitOk(Map.of("status", "ok"));
+				jsonOutput.answer("Feature request sent", Map.of("sent", true));
 				return 0;
 			}
 		}
@@ -1214,6 +1160,7 @@ public class MainProgram implements Callable<Integer> {
 		public Integer call() throws Exception {
 			CliJob job = getJob(null);
 			job.doJasperReport(reportDir, jrxml, format, out, jdbcUrl, jdbcUser, jdbcPass, params);
+			spec.commandLine().getOut().println("Written " + out.getAbsolutePath());
 			return 0;
 		}
 	}
@@ -1266,13 +1213,15 @@ public class MainProgram implements Callable<Integer> {
 			String commandLine = String.join(" ", allArgs);
 
 			CliJob job = getJob(null);
-			job.doService(serviceName, commandLine);
+			ServicesManager.Result result = job.doService(serviceName, commandLine);
 
-			jsonOutput.emitOk(Map.of("service", serviceName, "command", commandLine));
+			jsonOutput.answer(StringUtils.defaultIfBlank(result.output, commandLine + ": done").strip(),
+					Map.of("service", serviceName, "command", commandLine, "status", result.status));
 			return 0;
 		}
 
-		@Command(name = "status", description = "Show health status of managed services")
+		// helpCommand: picocli's word for a subcommand that needs none of its parent's parameters
+		@Command(name = "status", description = "Show health status of managed services", helpCommand = true)
 		public static class StatusCommand extends BaseCommand implements Callable<Integer> {
 			@ParentCommand
 			ServiceCommand serviceCommand;
@@ -1288,17 +1237,20 @@ public class MainProgram implements Callable<Integer> {
 
 			@Override
 			public Integer call() throws Exception {
-				String cmd = (serviceName != null && !serviceName.isBlank())
-						? "database info northwind " + serviceName
-						: "database list northwind";
-				ServicesManager.Result result = ServicesManager.execute(cmd);
-				if (jsonOutput.json) {
-					jsonOutput.emit(Map.of("services", result.output != null ? result.output : "",
-							"status", result.status != null ? result.status : "unknown"));
-				} else {
-					System.out.println(result.output);
+				JsonNode running = ServerCall.read(ServerCall.of(Settings.PORTABLE_EXECUTABLE_DIR_PATH).send("GET",
+						"/system/services/status?forceProbe=true"));
+				List<JsonNode> services = new ArrayList<>();
+				StringBuilder lines = new StringBuilder();
+				for (JsonNode service : running) {
+					String name = service.path("name").asText();
+					if (service.path("foreign").asBoolean() || serviceName != null && !name.contains(serviceName))
+						continue;
+					services.add(service);
+					lines.append(lines.length() == 0 ? "" : "\n").append(name).append("  ")
+							.append(service.path("status").asText());
 				}
-				return "error".equals(result.status) ? 1 : 0;
+				jsonOutput.answer(services.isEmpty() ? "No services are running" : lines.toString(), services);
+				return 0;
 			}
 		}
 	}

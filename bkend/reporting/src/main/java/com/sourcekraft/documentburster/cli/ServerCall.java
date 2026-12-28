@@ -2,6 +2,7 @@ package com.sourcekraft.documentburster.cli;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.ConnectException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -13,6 +14,8 @@ import java.nio.file.Paths;
 
 import org.apache.commons.lang3.StringUtils;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sourcekraft.documentburster.common.settings.model.DocumentBursterSettingsInternal;
 
 import jakarta.xml.bind.JAXBContext;
@@ -25,6 +28,8 @@ public final class ServerCall {
 
 	/** The address when the installation names none: the server's own default. */
 	public static final String DEFAULT_BACKEND_URL = "http://localhost:9090/api";
+
+	private static final ObjectMapper JSON = new ObjectMapper();
 
 	private final String backendUrl;
 
@@ -84,6 +89,20 @@ public final class ServerCall {
 			request.header("Content-Type", "application/json");
 		if (!apiKey.isEmpty())
 			request.header("X-API-Key", apiKey);
-		return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString());
+		try {
+			return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString());
+		} catch (ConnectException e) {
+			throw new IOException("DataPallas does not answer at " + backendUrl + ": this command needs it running", e);
+		}
+	}
+
+	/** What the server answered, read; its refusal is thrown with the server's own words. */
+	public static JsonNode read(HttpResponse<String> answer) throws IOException {
+		JsonNode body = answer.body().startsWith("{") || answer.body().startsWith("[") ? JSON.readTree(answer.body())
+				: JSON.createObjectNode();
+		if (answer.statusCode() / 100 != 2)
+			throw new IOException("The server answered " + answer.statusCode() + ": "
+					+ body.path("message").asText(body.path("error").asText(answer.body())));
+		return body;
 	}
 }

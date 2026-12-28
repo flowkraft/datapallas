@@ -45,9 +45,9 @@ alone).
 - The commands and every option: https://datapallas.com/docs/advanced/cli, and `--help` (and `<command> --help`),
   which the user runs for me when I need the installed version's own words.
 - On Windows it is `datapallas.bat`, on Linux `datapallas.sh`. In Docker it runs inside the server's container, from
-  the installation folder on the host (`/datapallas/README.md` shows the command). The output does not come back to the
-  terminal: it goes to a log named after the program in `/datapallas/logs/`, where I read it.
-- From my container I cannot run it: I give the user the command and read the log afterwards.
+  the installation folder on the host (`/datapallas/README.md` shows the command). The command's answer and its
+  errors are on the user's screen; the rest of the run is in a log named after the program in `/datapallas/logs/`.
+- From my container I cannot run it: I give the user the command, and read the log afterwards.
 
 ## The REST API
 
@@ -56,7 +56,7 @@ alone).
 - How I reach the server from my container: my `agent-browser` skill. Every call needs a credential: a signed-in
   session (I open the OpenAPI page with my browser once the user has signed me in) or, for a machine, its own
   machine token in an `X-API-Key` header: an administrator issues one per script or app, with only the role it needs
-  (`system token issue --name <app> --role <role> --json`). I never read, show or copy a token; the user's script or app
+  (`system token issue --name <app> --role <role>`). I never read, show or copy a token; the user's script or app
   holds it.
 - Burst and generate jobs run in the background: the call returns at once and the job is followed separately (the
   API docs say how).

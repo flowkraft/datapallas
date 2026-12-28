@@ -1,18 +1,20 @@
 package com.sourcekraft.documentburster;
 
+import java.io.PrintWriter;
 import java.util.Arrays;
 
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.sourcekraft.documentburster.cli.JsonOutputMixin;
 import com.sourcekraft.documentburster.common.StartProgress;
 import com.sourcekraft.documentburster.utils.Utils;
 
 import picocli.CommandLine;
 
 /**
- * DocumentBurster — CLI + embedded entry point for the reporting engine.
+ * DocumentBurster — the reporting engine's one way in, for the command line ({@link CommandLineRun}) and the server.
  *
  * <h2>Exception handling philosophy</h2>
  * Business code (MainProgram, burst/extract pipelines, Groovy hooks, etc.)
@@ -20,11 +22,10 @@ import picocli.CommandLine;
  * {@code try/catch} below. That one handler does three things:
  * <ol>
  *   <li>log the full stack trace via SLF4J — the {@code com.sourcekraft} logger
- *       is wired to both the Console appender (stdout) and the error-out
- *       appender ({@code errors.log}), so the stack is visible in the shell
- *       AND persisted to disk;</li>
+ *       is wired to both the Console appender (the run's log on the command
+ *       line) and the error-out appender ({@code errors.log});</li>
  *   <li>rethrow — so the JVM's uncaught-exception handler also prints to
- *       stderr, and so the CLI wrapper ({@code DataPallas.bat}) sees a
+ *       stderr, and so the CLI wrapper ({@code datapallas.bat}) sees a
  *       non-zero exit code and can fail the whole batch run;</li>
  *   <li>finally — always archive the run's log files even on failure, so a
  *       post-mortem has everything in one place.</li>
@@ -63,26 +64,20 @@ public class DocumentBurster {
 
 	private static Logger log = LoggerFactory.getLogger(DocumentBurster.class);
 
-	/**
-	 * CLI entry point — called by DataPallas.bat via Ant.
-	 * Calls execute() then System.exit().
-	 */
-	public static void main(String[] args) throws Throwable {
-		int exitCode = execute(args);
-		System.exit(exitCode);
+	/** The same, its answer on the console: the server's way in (JobExecutionService). */
+	public static int execute(String[] args) throws Throwable {
+		return execute(args, new PrintWriter(System.out, true));
 	}
 
 	/**
-	 * Execute a command with full lifecycle: log start, run, log end, archive logs.
-	 * Called by both CLI (main → execute → System.exit) and REST (JobExecutionService → execute).
-	 * Same code path, same logging, same behavior — only difference is CLI exits the JVM after.
+	 * Execute a command with full lifecycle: log start, run, log end, archive logs. The command's answer goes to
+	 * {@code screen}; why it failed goes to standard error, or to {@code screen} as JSON with --json.
 	 */
-	public static int execute(String[] args) throws Throwable {
+	public static int execute(String[] args, PrintWriter screen) throws Throwable {
 		int exitCode = 0;
 
-		// Filter out empty arguments and Ant's unresolved ${argN} placeholders
-		args = Arrays.stream(args).filter(arg -> arg != null && !arg.trim().isEmpty() && !arg.startsWith("${arg"))
-				.toArray(String[]::new);
+		// Filter out empty arguments
+		args = Arrays.stream(args).filter(arg -> arg != null && !arg.trim().isEmpty()).toArray(String[]::new);
 
 		log.info("***********************Program Started with Arguments : " + Arrays.toString(args)
 				+ "***********************");
@@ -93,20 +88,30 @@ public class DocumentBurster {
 			MainProgram program = new MainProgram();
 			program.setGlobal(global);
 
-			CommandLine commandLine = new CommandLine(program);
+			CommandLine commandLine = new CommandLine(program).setOut(screen);
+			boolean json = Arrays.asList(args).contains(JsonOutputMixin.JSON);
 
 			commandLine.setParameterExceptionHandler((ex, args1) -> {
 				String errorMsg = "Command parameter validation error: " + ex.getMessage();
 				log.error(errorMsg, ex);
-				ex.getCommandLine().usage(System.err);
+				if (json) {
+					screen.println(JsonOutputMixin.error(ex.getMessage()));
+				} else {
+					System.err.println("Error: " + ex.getMessage());
+					ex.getCommandLine().usage(System.err);
+				}
 				return 2;
 			});
 
 			commandLine.setExecutionExceptionHandler((ex, cmd, parseResult) -> {
-				String errorMsg = ex.getMessage();
+				String errorMsg = StringUtils.defaultIfBlank(ex.getMessage(), ex.toString());
 				log.error(errorMsg, ex);
 				// The reason a start failed, for the line beside its Start button; nothing outside a start
 				StartProgress.fail(ex);
+				if (json)
+					screen.println(JsonOutputMixin.error(errorMsg));
+				else
+					System.err.println("Error: " + errorMsg + System.lineSeparator() + "More in logs/errors.log");
 				return 1;
 			});
 
@@ -121,7 +126,7 @@ public class DocumentBurster {
 			// The ONE catch for the whole reporting engine. Everything above
 			// is allowed to throw freely; we land here for any Throwable.
 			exitCode = -1;                       // non-zero = CLI wrapper sees failure
-			log.error("Exception: ", e);         // full stack → Console (stdout) + errors.log
+			log.error("Exception: ", e);         // full stack → Console + errors.log
 			                                     // (SLF4J formats the Throwable with its stack trace
 			                                     //  when it's the last arg to log.error)
 			throw e;                             // rethrow so the JVM's default handler also

@@ -39,8 +39,10 @@ import com.sourcekraft.documentburster.common.db.ReportDataResult;
 import com.sourcekraft.documentburster.common.db.schema.SchemaInfo;
 import com.sourcekraft.documentburster.common.db.schema.TableSchema;
 import com.sourcekraft.documentburster.common.settings.EmailConnection;
+import com.sourcekraft.documentburster.common.settings.License;
 import com.sourcekraft.documentburster.common.settings.NewFeatureRequest;
 import com.sourcekraft.documentburster.common.settings.Settings;
+import com.sourcekraft.documentburster.context.BurstingContext;
 import com.sourcekraft.documentburster.engine.AbstractBurster;
 import com.sourcekraft.documentburster.engine.AbstractReporter;
 import com.sourcekraft.documentburster.engine.BursterFactory;
@@ -200,7 +202,8 @@ public class CliJob {
 
 	}
 
-	public void doResume(String jobProgressFilePath) throws Exception {
+	/** Resumes a paused job; answers what it made. */
+	public BurstingContext doResume(String jobProgressFilePath) throws Exception {
 
 		log.debug("doResumeBurst(String jobProgressFilePath) : jobProgressFilePath = " + jobProgressFilePath);
 
@@ -224,6 +227,7 @@ public class CliJob {
 
 			burster.burst(jobProgressDetails.filepath, jobProgressDetails.testall, jobProgressDetails.listoftesttokens,
 					jobProgressDetails.numberofrandomtesttokens);
+			return burster.getCtx();
 
 		} finally {
 
@@ -233,7 +237,8 @@ public class CliJob {
 
 	}
 
-	public void doBurst(String filePath, boolean testAll, String listOfTestTokens, int numberOfRandomTestTokens)
+	/** Bursts a document or generates a report; answers what it made. */
+	public BurstingContext doBurst(String filePath, boolean testAll, String listOfTestTokens, int numberOfRandomTestTokens)
 			throws Exception {
 
 		log.debug("doBurst(String filePath ) : filePath=" + filePath);
@@ -260,6 +265,7 @@ public class CliJob {
 			}
 
 			burster.burst(filePath, testAll, listOfTestTokens, numberOfRandomTestTokens);
+			return burster.getCtx();
 
 		} finally {
 			_deleteJobFileWithRetry(jobFile);
@@ -403,7 +409,7 @@ public class CliJob {
 
 	}
 
-	public void doActivateLicenseKey() throws Exception {
+	public License doActivateLicenseKey() throws Exception {
 
 		log.debug("doActivateLicenseKey()");
 
@@ -412,13 +418,14 @@ public class CliJob {
 		try {
 			jobFile = _createJobFile(licenseUtils.getLicenseFilePath(), "activate-licenseUtils-key");
 			licenseUtils.activateLicense();
+			return licenseUtils.getLicense();
 		} finally {
 			_deleteJobFileWithRetry(jobFile);
 		}
 
 	}
 
-	public void doDeactivateLicense() throws Exception {
+	public License doDeactivateLicense() throws Exception {
 
 		log.debug("doDeActivateLicenseKey()");
 
@@ -427,13 +434,14 @@ public class CliJob {
 		try {
 			jobFile = _createJobFile(licenseUtils.getLicenseFilePath(), "deactivate-licenseUtils-key");
 			licenseUtils.deActivateLicense();
+			return licenseUtils.getLicense();
 		} finally {
 			_deleteJobFileWithRetry(jobFile);
 		}
 
 	}
 
-	public void doCheckLicense() throws Exception {
+	public License doCheckLicense() throws Exception {
 
 		log.debug("doCheckLicense()");
 
@@ -442,6 +450,7 @@ public class CliJob {
 		try {
 			jobFile = _createJobFile(licenseUtils.getLicenseFilePath(), "check-licenseUtils-key");
 			licenseUtils.checkLicense();
+			return licenseUtils.getLicense();
 		} finally {
 			_deleteJobFileWithRetry(jobFile);
 		}
@@ -698,11 +707,15 @@ public class CliJob {
 		}
 	}
 
-	public void doService(String serviceName, String commandLine) throws Exception {
+	/** Runs a command on a service; answers what Docker made of it, and throws when it failed. */
+	public ServicesManager.Result doService(String serviceName, String commandLine) throws Exception {
 		File jobFile = null;
 		try {
 			jobFile = _createJobFile(serviceName, commandLine);
-			ServicesManager.execute(commandLine);
+			ServicesManager.Result result = ServicesManager.execute(commandLine);
+			if ("error".equals(result.status))
+				throw new IllegalStateException(result.output.strip());
+			return result;
 		} catch (Exception e) {
 			// A start that breaks says why beside its Starting button (no-op for any other command)
 			StartProgress.fail(e);

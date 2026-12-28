@@ -49,13 +49,13 @@ test('E2E_MODE is dev by default, accepts production-packaged and rejects anythi
   expect(() => PATHS.e2eMode({ E2E_MODE: 'full' })).toThrow('E2E_MODE=full: expected dev or production-packaged');
 });
 
-test('dev mode reads the clean state from verified-db-noexe and the e2e default datapallas.bat, as before', async () => {
+test('dev mode reads the clean state and datapallas.bat from verified-db-noexe', async () => {
   expect(PATHS.E2E_ASSEMBLY_FOLDER_PATH).toBe('../../asbl/target/package/verified-db-noexe');
 
   const source = await Helpers.cleanStateSource({});
 
   expect(path.resolve(source.installFolder)).toBe(path.resolve(PATHS.E2E_ASSEMBLY_FOLDER_PATH, 'DataPallas'));
-  expect(source.launcherScript).toBe('e2e/_resources/java-versions/documentburster-java-default.bat');
+  expect(source.launcherScript).toBe(`${source.installFolder}/datapallas.bat`);
 });
 
 test('production-packaged mode without E2E_PRISTINE_INSTALL_DIR fails with a clear message', async () => {

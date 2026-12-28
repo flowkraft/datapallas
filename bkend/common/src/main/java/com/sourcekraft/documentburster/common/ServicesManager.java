@@ -191,7 +191,7 @@ public class ServicesManager {
 				}
 				case CMD_STOP: {
 					String out = captureOutput(() -> handleAppStop(serviceName, args));
-					return new Result("stopped", out);
+					return new Result(out.contains("✗") ? "error" : "stopped", out);
 				}
 				case CMD_RESTART: {
 					String out = captureOutput(() -> handleAppRestart(serviceName, args));

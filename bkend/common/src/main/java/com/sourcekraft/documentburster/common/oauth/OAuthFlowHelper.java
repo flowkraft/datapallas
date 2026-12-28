@@ -152,8 +152,8 @@ public class OAuthFlowHelper {
             log.info("Opening browser for OAuth2 authorization...");
             Desktop.getDesktop().browse(URI.create(authUrl));
         } else {
-            System.out.println("\nPlease open this URL in your browser to authorize DataPallas:");
-            System.out.println(authUrl);
+            System.err.println("\nPlease open this URL in your browser to authorize DataPallas:");
+            System.err.println(authUrl);
         }
 
         // Wait up to 5 minutes for the callback

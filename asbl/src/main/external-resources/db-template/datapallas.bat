@@ -1,40 +1,12 @@
 @echo off
+:: DataPallas command line for Windows - the twin of datapallas.sh.
+:: Usage: datapallas.bat <command> [arguments]
+:: The command's answer and its errors are on the screen, the rest of the run is in logs\datapallas.bat.log
+setlocal
 cd /d "%~dp0"
-setlocal EnableDelayedExpansion
 
-:: Count and save arguments using shift (preserves quoted values with spaces)
-set argCount=0
-set argIndex=0
+for /f "usebackq tokens=1* delims==" %%a in ("config\_internal\documentburster.properties") do if "%%a"=="CLIENT_JVM_OPTS" set "CLIENT_JVM_OPTS=%%b"
 
-:countArgs
-if "%~1"=="" goto doneCount
-set /A argIndex+=1
-set "ARG!argIndex!=%~1"
-shift
-goto countArgs
-:doneCount
-set argCount=%argIndex%
-
-:: Build logging string dynamically
-set "logLine=Arguments: "
-for /L %%i in (1,1,!argCount!) do (
-    set "logLine=!logLine!!ARG%%i! "
-)
-echo !logLine! >> logs/args_debug.log
-
-:: Build Java arguments dynamically
-set "javaArgs="
-for /L %%i in (1,1,!argCount!) do (
-    set "javaArgs=!javaArgs! -Darg%%i="!ARG%%i!""
-)
-
-:: Launch with dynamically built arguments
-java -DDOCUMENTBURSTER_HOME="%CD%" -cp lib/burst/ant-launcher.jar org.apache.tools.ant.launch.Launcher -buildfile config/_internal/documentburster.xml !javaArgs! -emacs > logs/datapallas.bat.log
-set "CODE=!ERRORLEVEL!"
-
-:: With --json the command's answer (the line of JSON, an object or a list of objects) reaches stdout, for scripts;
-:: the rest of the run stays in the log
-set "JSON="
-for /L %%i in (1,1,!argCount!) do if "!ARG%%i!"=="--json" set "JSON=1"
-if defined JSON findstr /b /l /c:"{" /c:"[{" /c:"[]" "logs\datapallas.bat.log"
-exit /b !CODE!
+:: lib/burst/* is Java's own classpath wildcard, every jar in that folder; the installation folder has log4j2.xml
+java %CLIENT_JVM_OPTS% -DRUN_LOG=logs/datapallas.bat.log -cp "lib/burst/*;." com.sourcekraft.documentburster.CommandLineRun %*
+exit /b %ERRORLEVEL%

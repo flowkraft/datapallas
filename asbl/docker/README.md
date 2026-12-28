@@ -77,10 +77,10 @@ Serve it over HTTPS when you do: on plain HTTP, sign-ins and sessions travel in 
 **Running a job from the command line — most people never need this.** Reports, bursting, and scheduling all live in the web UI. Reach for the command line only when an external tool must trigger a run: cron, Windows Task Scheduler, a CI job, or your own script.
 
 ```bash
-docker compose run --rm datapallas-server datapallas.sh -c config/my-config.xml --testlist entry1
+docker compose run --rm datapallas-server datapallas.sh job burst samples/burst/Payslips.pdf
 ```
 
-Works on Windows too, despite the `.sh` name — `datapallas.sh` runs inside the Linux container; you are only typing a `docker compose` command. Output goes to `logs/datapallas.sh.log`, not to your terminal.
+Works on Windows too, despite the `.sh` name — `datapallas.sh` runs inside the Linux container; you are only typing a `docker compose` command. The command's answer and its errors are on the screen, the rest of the run is in `logs/datapallas.sh.log`.
 
 ## Documentation
 

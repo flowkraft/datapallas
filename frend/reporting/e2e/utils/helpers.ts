@@ -558,30 +558,24 @@ export class Helpers {
 
   /**
    * Where each test's clean state comes from (E2E_MODE, paths.ts): `installFolder`, whose config (with _defaults)
-   * is copied over the installation under test, and `launcherScript`, copied back over its datapallas.bat.
-   *   dev: the DataPallas folder of verified-db-noexe and the e2e resources' default datapallas.bat, as always.
-   *   production-packaged: the untouched copy of the shipped installation and its own datapallas.bat - none in the
-   *   Docker server's zip, so there nothing is copied.
+   * is copied over the installation under test, and `launcherScript`, its datapallas.bat, copied back over the
+   * installation's own (none in the Docker server's zip, so there nothing is copied).
+   *   dev: the DataPallas folder of verified-db-noexe.
+   *   production-packaged: the untouched copy of the shipped installation.
    */
   static cleanStateSource = async (
     env: NodeJS.ProcessEnv = process.env,
   ): Promise<{ installFolder: string; launcherScript?: string }> => {
-    if (PATHS.e2eMode(env) === 'dev') {
-      return {
-        installFolder: await Helpers.installFolderIn(PATHS.E2E_ASSEMBLY_FOLDER_PATH),
-        launcherScript: `${PATHS.E2E_RESOURCES_PATH}/java-versions/documentburster-java-default.bat`,
-      };
-    }
-
-    const pristineInstallDir = env.E2E_PRISTINE_INSTALL_DIR;
-    if (!pristineInstallDir || !(await jetpack.existsAsync(`${pristineInstallDir}/${PATHS.CONFIG_PATH}`)))
+    let installFolder = env.E2E_PRISTINE_INSTALL_DIR;
+    if (PATHS.e2eMode(env) === 'dev') installFolder = await Helpers.installFolderIn(PATHS.E2E_ASSEMBLY_FOLDER_PATH);
+    else if (!installFolder || !(await jetpack.existsAsync(`${installFolder}/${PATHS.CONFIG_PATH}`)))
       throw new Error(
         `E2E_MODE=production-packaged needs E2E_PRISTINE_INSTALL_DIR, an untouched copy of the unzipped installation ` +
-        `(got '${pristineInstallDir ?? ''}')`,
+        `(got '${installFolder ?? ''}')`,
       );
-    const launcherScript = `${pristineInstallDir}/datapallas.bat`;
+    const launcherScript = `${installFolder}/datapallas.bat`;
     return {
-      installFolder: pristineInstallDir,
+      installFolder,
       launcherScript: (await jetpack.existsAsync(launcherScript)) ? launcherScript : undefined,
     };
   };

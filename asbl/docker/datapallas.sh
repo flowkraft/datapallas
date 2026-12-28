@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Minimal CLI forwarder
 # Usage: ./datapallas.sh <args...>
-# For example: ./datapallas.sh -c config/my-config.xml --testlist entry1
+# For example: ./datapallas.sh job burst samples/burst/Payslips.pdf
 
 COMPOSE_FILE="docker-compose.yml"
 SERVICE_NAME="datapallas-server"

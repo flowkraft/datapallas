@@ -1,60 +1,7 @@
-<project name="documentburster" default="documentburster">
+<!-- Profiling a run. The command line itself is datapallas.sh / datapallas.bat, which start Java directly. -->
+<project name="documentburster">
 
     <property file="documentburster.properties" />
-
-    <echo>DOCUMENTBURSTER_HOME = ${DOCUMENTBURSTER_HOME}</echo>
-    <echo>CLIENT_JVM_OPTS = ${CLIENT_JVM_OPTS}</echo>
-
-    <echo>arg1 = ${arg1}</echo>
-    <echo>arg2 = ${arg2}</echo>
-    <echo>arg3 = ${arg3}</echo>
-    <echo>arg4 = ${arg4}</echo>
-    <echo>arg5 = ${arg5}</echo>
-    <echo>arg6 = ${arg6}</echo>
-    <echo>arg7 = ${arg7}</echo>
-    <echo>arg8 = ${arg8}</echo>
-    <echo>arg9 = ${arg9}</echo>
-    <echo>arg10 = ${arg10}</echo>
-    <echo>arg11 = ${arg11}</echo>
-    <echo>arg12 = ${arg12}</echo>
-    <echo>arg13 = ${arg13}</echo>
-    <echo>arg14 = ${arg14}</echo>
-    <echo>arg15 = ${arg15}</echo>
-    <echo>arg16 = ${arg16}</echo>
-    <echo>arg17 = ${arg17}</echo>
-    <echo>arg18 = ${arg18}</echo>
-    <echo>arg19 = ${arg19}</echo>
-    <echo>arg20 = ${arg20}</echo>
-    <echo>arg21 = ${arg21}</echo>
-    <echo>arg22 = ${arg22}</echo>
-    <echo>arg23 = ${arg23}</echo>
-    <echo>arg24 = ${arg24}</echo>
-    <echo>arg25 = ${arg25}</echo>
-    <echo>arg26 = ${arg26}</echo>
-    <echo>arg27 = ${arg27}</echo>
-    <echo>arg28 = ${arg28}</echo>
-    <echo>arg29 = ${arg29}</echo>
-    <echo>arg30 = ${arg30}</echo>
-    <echo>arg31 = ${arg31}</echo>
-    <echo>arg32 = ${arg32}</echo>
-    <echo>arg33 = ${arg33}</echo>
-    <echo>arg34 = ${arg34}</echo>
-    <echo>arg35 = ${arg35}</echo>
-    <echo>arg36 = ${arg36}</echo>
-    <echo>arg37 = ${arg37}</echo>
-    <echo>arg38 = ${arg38}</echo>
-    <echo>arg39 = ${arg39}</echo>
-    <echo>arg40 = ${arg40}</echo>
-    <echo>arg41 = ${arg41}</echo>
-    <echo>arg42 = ${arg42}</echo>
-    <echo>arg43 = ${arg43}</echo>
-    <echo>arg44 = ${arg44}</echo>
-    <echo>arg45 = ${arg45}</echo>
-    <echo>arg46 = ${arg46}</echo>
-    <echo>arg47 = ${arg47}</echo>
-    <echo>arg48 = ${arg48}</echo>
-    <echo>arg49 = ${arg49}</echo>
-    <echo>arg50 = ${arg50}</echo>
 
     <!-- lib/burst/* is Java's own classpath wildcard (every jar in that folder), handed to the forked JVM as it is.
          A fileset put one absolute path per jar on its command line: with 300 jars that outgrew what Windows allows
@@ -69,77 +16,6 @@
     <path id="class.path">
         <path refid="documentburster.class.path" />
     </path>
-
-    <target name="documentburster">
-        <!-- resultproperty (not failonerror) so Ant still logs "Java Result: <N>"
-             and the <fail> below can exit with the CLI's own code - 2 for a bad
-             command line, 1 for a failed run - instead of collapsing both to 1. -->
-        <java classname="com.sourcekraft.documentburster.DocumentBurster" fork="true" dir="${DOCUMENTBURSTER_HOME}" resultproperty="documentburster.exit.code">
-            <jvmarg line="${CLIENT_JVM_OPTS}" />
-
-            <arg value="${arg1}" />
-            <arg value="${arg2}" />
-            <arg value="${arg3}" />
-            <arg value="${arg4}" />
-            <arg value="${arg5}" />
-            <arg value="${arg6}" />
-            <arg value="${arg7}" />
-            <arg value="${arg8}" />
-            <arg value="${arg9}" />
-            <arg value="${arg10}" />
-            <arg value="${arg11}" />
-            <arg value="${arg12}" />
-            <arg value="${arg13}" />
-            <arg value="${arg14}" />
-            <arg value="${arg15}" />
-            <arg value="${arg16}" />
-            <arg value="${arg17}" />
-            <arg value="${arg18}" />
-            <arg value="${arg19}" />
-            <arg value="${arg20}" />
-            <arg value="${arg21}" />
-            <arg value="${arg22}" />
-            <arg value="${arg23}" />
-            <arg value="${arg24}" />
-            <arg value="${arg25}" />
-            <arg value="${arg26}" />
-            <arg value="${arg27}" />
-            <arg value="${arg28}" />
-            <arg value="${arg29}" />
-            <arg value="${arg30}" />
-            <arg value="${arg31}" />
-            <arg value="${arg32}" />
-            <arg value="${arg33}" />
-            <arg value="${arg34}" />
-            <arg value="${arg35}" />
-            <arg value="${arg36}" />
-            <arg value="${arg37}" />
-            <arg value="${arg38}" />
-            <arg value="${arg39}" />
-            <arg value="${arg40}" />
-            <arg value="${arg41}" />
-            <arg value="${arg42}" />
-            <arg value="${arg43}" />
-            <arg value="${arg44}" />
-            <arg value="${arg45}" />
-            <arg value="${arg46}" />
-            <arg value="${arg47}" />
-            <arg value="${arg48}" />
-            <arg value="${arg49}" />
-            <arg value="${arg50}" />
-
-            <classpath refid="class.path" />
-        </java>
-
-        <fail status="${documentburster.exit.code}"
-              message="DataPallas exited with code ${documentburster.exit.code} - see logs/errors.log">
-            <condition>
-                <not>
-                    <equals arg1="${documentburster.exit.code}" arg2="0" />
-                </not>
-            </condition>
-        </fail>
-    </target>
 
     <target name="hprof-profile">
         <java classname="com.sourcekraft.documentburster.MainProgram" fork="true" dir="${DOCUMENTBURSTER_HOME}">

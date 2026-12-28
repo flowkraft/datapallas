@@ -16,7 +16,7 @@ services:
       - RB_SERVER_API_BASE_URL=${RB_SERVER_API_BASE_URL:-}
       - BP_API_KEY=${BP_API_KEY:-bp-demo-key-CHANGE-ME}
       # This app's own DataPallas token, which can only mint embed tokens; an administrator issues it
-      # once: datapallas.sh system token issue --name billing-portal-next --role EMBED_ISSUER --json. Without it a
+      # once: datapallas.sh system token issue --name billing-portal-next --role EMBED_ISSUER. Without it a
       # DataPallas Server refuses, and every embedded component renders empty.
       - DATAPALLAS_TOKEN=${DATAPALLAS_TOKEN:-}
       # Signs the session cookie (lib/session.ts). MUST be set here rather than defaulted in code:

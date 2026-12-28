@@ -29,7 +29,7 @@ upgrade, the ports, the command line. Before I give a command, I know which kind
   how to check them. Every change there needs a server restart, which the user does.
 - The Agora uses DataPallas Server's sign-in; it has none of its own to configure.
 - Scripts and other apps call the server with a machine token of their own (`system token issue --name <app> --role
-  <role> --json`, by an administrator); I never read one, show it or copy it.
+  <role>`, by an administrator); I never read one, show it or copy it.
 
 ## Unattended work
 

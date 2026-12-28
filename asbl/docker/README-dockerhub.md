@@ -125,10 +125,10 @@ Mounting `/var/run/docker.sock` lets DataPallas start portals, StarterPacks, and
 For integrations rather than people — a scheduler, an embedding host app, a script. The browser UI signs in with a session cookie and needs no token. Give each integration its own token with only the role it needs (`ADMIN`, `REPORT_AUTHOR`, `JOB_OPERATOR`, or `EMBED_ISSUER`, which only mints embed tokens), sent as `X-API-Key`:
 
 ```bash
-docker exec datapallas-server ./datapallas.sh system token issue --name nightly-scheduler --role JOB_OPERATOR --json
+docker exec datapallas-server ./datapallas.sh system token issue --name nightly-scheduler --role JOB_OPERATOR
 ```
 
-The token is shown once, as `token` in the answer. `system token list --json` shows each token and when it was last used; `system token revoke --name nightly-scheduler` withdraws it, and its caller is refused from its next request.
+The token is shown once. `system token list` shows each token and when it was last used; `system token revoke --name nightly-scheduler` withdraws it, and its caller is refused from its next request.
 
 The installation's own API key, generated on first start at `/app/config/_internal/api-key.txt` (or set with `-e API_KEY=...`), persists with the config volume and stays with the server itself.
 
@@ -139,12 +139,12 @@ The installation's own API key, generated on first start at `/app/config/_intern
 Reports, bursting, and scheduling all live in the web UI. Reach for the CLI only when an external tool must trigger a run: cron, Windows Task Scheduler, a CI job, or your own script. Pass `datapallas.sh` as the first argument, followed by the CLI's own arguments:
 
 ```bash
-docker exec datapallas-server ./datapallas.sh -c config/my-config.xml --testlist entry1
+docker exec datapallas-server ./datapallas.sh job burst samples/burst/Payslips.pdf
 ```
 
 Works on Windows too, despite the `.sh` name — it runs inside the Linux container; you are only typing a `docker` command on the host.
 
-Output goes to `/app/logs/datapallas.sh.log` rather than to stdout, so tail that file to follow a run:
+The command's answer and its errors are on the screen; add `--json` for scripts. To follow a long run, tail its log:
 
 ```bash
 docker exec datapallas-server tail -f /app/logs/datapallas.sh.log

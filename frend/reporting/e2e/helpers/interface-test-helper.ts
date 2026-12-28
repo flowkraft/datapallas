@@ -17,9 +17,6 @@ export class InterfaceTestHelper {
   /** The CLI script of the installation: datapallas.bat on Windows, datapallas.sh everywhere else. */
   static readonly CLI = Helpers.installationScript('datapallas');
 
-  /** Where the CLI script writes the program's output (logs/datapallas.bat.log, logs/datapallas.sh.log). */
-  static readonly CLI_LOG = `logs/${InterfaceTestHelper.CLI.file}.log`;
-
   /**
    * Assert that burst produced the expected output files.
    *
@@ -156,7 +153,8 @@ export class InterfaceTestHelper {
   }
 
   /**
-   * Execute a CLI command via child_process and return the result.
+   * Execute a CLI command via child_process and return the result: the command's answer in stdout, its errors in
+   * stderr. The rest of the run is in the script's log (logs/datapallas.bat.log, logs/datapallas.sh.log).
    *
    * @param args CLI arguments (e.g., ['burst', 'Payslips.pdf'])
    * @param timeoutMs command timeout (default: 120 seconds)
@@ -184,9 +182,7 @@ export class InterfaceTestHelper {
     delete env.PORTABLE_EXECUTABLE_DIR;
 
     // spawnSync (not execSync) — execSync returns *only* stdout and reveals
-    // stderr only when the child throws. datapallas.bat launches Ant, which
-    // prints "Java Result: <N>" to stderr whenever the CLI returns non-zero,
-    // so the success path needs stderr too — spawnSync gives us both streams
+    // stderr only when the child throws; spawnSync gives us both streams
     // unconditionally.
     const result = spawnSync(fullCommand, {
       shell: true,
@@ -195,17 +191,7 @@ export class InterfaceTestHelper {
       timeout: timeoutMs,
       encoding: 'utf-8',
     });
-    const stdout: string = result.stdout ?? '';
-    const stderr: string = result.stderr ?? '';
-    let exitCode: number = result.status ?? 1;
-
-    // Prefer the code Ant printed for the forked JVM — it is the CLI's own
-    // exit code, straight from the process that produced it.
-    const javaResultMatch = stderr.match(/Java Result:\s*(\d+)/);
-    if (javaResultMatch) {
-      exitCode = parseInt(javaResultMatch[1], 10);
-    }
-    return { exitCode, stdout, stderr };
+    return { exitCode: result.status ?? 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
   }
 
   /**
