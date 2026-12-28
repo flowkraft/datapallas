@@ -144,9 +144,6 @@ class AppServiceProvider extends ServiceProvider
             return '';
         });
 
-        // --- Asset Enqueuing ---
-        add_action('wp_enqueue_scripts', [$this, 'enqueueAssets']);
-
         // --- Pods Admin Columns & Search Integration (Commented Out) ---
         // error_log('[DataPallas] Registering Pods integration hooks');
         // add_action('init', [$this, 'integrate_with_pods'], 20);
@@ -334,19 +331,4 @@ class AppServiceProvider extends ServiceProvider
         return $distinct;
     }
     */
-
-    /**
-     * Enqueue plugin assets.
-     */
-    public function enqueueAssets()
-    {
-        // Enqueue DataPallas web components from server (Svelte-based custom elements)
-        wp_enqueue_script(
-            'rb-webcomponents',
-            'http://localhost:9090/rb-webcomponents/rb-webcomponents.umd.js',
-            [], // no dependencies
-            '1.0.0',
-            true // load in footer
-        );
-    }
 }
