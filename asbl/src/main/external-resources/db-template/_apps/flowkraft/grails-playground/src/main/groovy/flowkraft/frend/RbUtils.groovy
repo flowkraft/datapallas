@@ -77,7 +77,7 @@ class RbUtils {
     /**
      * This application's own credential for talking to DataPallas: a machine token that can only
      * mint embed tokens (role EMBED_ISSUER), from the DATAPALLAS_TOKEN setting. An administrator
-     * issues it once: {@code datapallas.sh system token issue --name grails-playground --role EMBED_ISSUER}.
+     * issues it once: {@code datapallas.sh system token issue --name grails-playground --role EMBED_ISSUER --json}.
      *
      * <p><b>Server-side only.</b> It must never reach a rendered page — use
      * {@link #embedToken(String)} in markup instead.

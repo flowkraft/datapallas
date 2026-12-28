@@ -100,13 +100,13 @@ An administrator issues the token once, with the one role that only mints embed 
 (`datapallas.bat` on Windows, `docker exec datapallas-server ./datapallas.sh ...` in Docker):
 
 ```bash
-datapallas.sh system token issue --name grails-playground --role EMBED_ISSUER
+datapallas.sh system token issue --name grails-playground --role EMBED_ISSUER --json
 ```
 
-and sets it as `DATAPALLAS_TOKEN`, in the `.env` file beside `docker-compose.yml` or in the
+and sets the answer's `token` as `DATAPALLAS_TOKEN`, in the `.env` file beside `docker-compose.yml` or in the
 environment. Without it a DataPallas Server refuses to mint and the embedded components render empty.
-`system token list` shows when it was last used; `system token revoke --name grails-playground`
-withdraws it.
+`system token list` writes when it was last used to `logs/datapallas.sh.log` (`datapallas.bat.log` on Windows);
+`system token revoke --name grails-playground` withdraws it.
 
 The browser asks this app for everything the components need, their script (`/rb-webcomponents/...`) and the
 report's data (`/api/dp/reports/...`), and `DatapallasController` passes it on to DataPallas with the embed

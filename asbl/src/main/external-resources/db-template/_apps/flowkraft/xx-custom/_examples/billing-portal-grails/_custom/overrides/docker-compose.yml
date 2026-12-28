@@ -20,7 +20,7 @@ services:
       - DB_CREATE=update
       - JAVA_OPTS=-Xmx512m -Xms256m
       # This app's own DataPallas token, which can only mint embed tokens; an administrator issues it
-      # once: datapallas.sh system token issue --name billing-portal-grails --role EMBED_ISSUER. Without it a
+      # once: datapallas.sh system token issue --name billing-portal-grails --role EMBED_ISSUER --json. Without it a
       # DataPallas Server refuses, and every embedded component renders empty.
       - DATAPALLAS_TOKEN=${DATAPALLAS_TOKEN:-}
     volumes:

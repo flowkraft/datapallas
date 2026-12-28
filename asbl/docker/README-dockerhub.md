@@ -125,10 +125,10 @@ Mounting `/var/run/docker.sock` lets DataPallas start portals, StarterPacks, and
 For integrations rather than people — a scheduler, an embedding host app, a script. The browser UI signs in with a session cookie and needs no token. Give each integration its own token with only the role it needs (`ADMIN`, `REPORT_AUTHOR`, `JOB_OPERATOR`, or `EMBED_ISSUER`, which only mints embed tokens), sent as `X-API-Key`:
 
 ```bash
-docker exec datapallas-server ./datapallas.sh system token issue --name nightly-scheduler --role JOB_OPERATOR
+docker exec datapallas-server ./datapallas.sh system token issue --name nightly-scheduler --role JOB_OPERATOR --json
 ```
 
-The token is shown once. `system token list` shows each token and when it was last used; `system token revoke --name nightly-scheduler` withdraws it, and its caller is refused from its next request.
+The token is shown once, as `token` in the answer. `system token list` writes each token and when it was last used to `/app/logs/datapallas.sh.log`; `system token revoke --name nightly-scheduler` withdraws it, and its caller is refused from its next request.
 
 The installation's own API key, generated on first start at `/app/config/_internal/api-key.txt` (or set with `-e API_KEY=...`), persists with the config volume and stays with the server itself.
 
