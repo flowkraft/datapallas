@@ -23,6 +23,11 @@ services:
       # Notebooks the learner writes live here, beside the app, and survive a container
       # rebuild. jovyan is the fixed non-root user in every Jupyter Docker Stacks image.
       - ./work:/home/jovyan/work
+      # The DataZeus datasets every package ships in db/datazeus: the courses' Northwind
+      # databases and the messy files Learn Python cleans. Mounted inside work/ so JupyterLab's
+      # file browser shows them, and read-only so no notebook can change what the lessons read.
+      # Docker leaves an empty work/datasets folder on your machine as the mount point.
+      - ../../db/datazeus/datasets:/home/jovyan/work/datasets:ro
     environment:
       # No token and no password: this is a local learning sandbox bound to your own machine,
       # and a login prompt between a learner and their first cell is friction with no benefit.

@@ -5,6 +5,10 @@ rebuilding the container.
 
 ## Reaching your data
 
+The DataZeus course data every DataPallas package ships is here as `datasets/`, read-only: the
+same files the lessons use, and no notebook can change them. Save what you make (a cleaned
+copy, a new file) in your own folders, not under `datasets/`.
+
 The Northwind databases DataPallas ships are reachable from a notebook. Two ways, and the
 Learn Python course uses both:
 
@@ -13,7 +17,9 @@ Learn Python course uses both:
 ```python
 %pip install duckdb
 import duckdb
-duckdb.sql("SELECT * FROM read_csv_auto('orders.csv') LIMIT 5").df()
+# read_only=True: datasets/ is mounted read-only
+con = duckdb.connect("datasets/northwind-co/northwind_co.duckdb", read_only=True)
+con.sql("SELECT * FROM northwind_co_s.Orders LIMIT 5").df()
 ```
 
 **PostgreSQL — the same Northwind you query in CloudBeaver.**
