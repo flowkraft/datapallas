@@ -101,6 +101,44 @@ function spokenWindow() {
   return { ...t, stop };
 }
 
+describe('an area of an accordion that is opened', () => {
+  /** A framed page that has been spoken to, and one of its areas, with what the browser does on a click. */
+  function pageWithArea(name: string, open: boolean) {
+    const listeners: Record<string, (e: any) => void> = {};
+    const heard: Array<{ message: any; origin: string }> = [];
+    let hear: any;
+    const win: any = {
+      parent: { postMessage: (message: any, origin: string) => heard.push({ message, origin }) },
+      document: { addEventListener: (t: string, l: any) => { listeners[t] = l; }, removeEventListener: (t: string) => { delete listeners[t]; } },
+      addEventListener: (_t: string, l: any) => { hear = l; }, removeEventListener: () => {},
+    };
+    let toggled: (() => void) | null = null;
+    const area = { tagName: 'DETAILS', name, open, getBoundingClientRect: () => ({ top: 610, height: 1800 }), addEventListener: (_t: string, l: any) => { toggled = l; } };
+    const stop = watchFramedPage(win, boxOf(800), 'publishedDashboard')!;
+    hear({ source: win.parent, origin: 'https://site.example', data: { type: DEMO_VIEW_TYPE, top: 0, height: 700 } });
+    const click = () => { listeners.click?.({ composedPath: () => [{ tagName: 'SUMMARY' }, area, { tagName: 'DIV' }] }); toggled?.(); };
+    return { heard, click, stop, listeners };
+  }
+
+  test('says where it is once it is open, so the page around can bring it into view', () => {
+    const { heard, click, stop, listeners } = pageWithArea('areas', false);
+    assert.deepEqual(only(heard, DEMO_TOUR_VIEW_TYPE), []);
+    click();
+    assert.deepEqual(only(heard, DEMO_TOUR_VIEW_TYPE), [{ message: { type: DEMO_TOUR_VIEW_TYPE, top: 610, bottom: 2410 }, origin: 'https://site.example' }]);
+    stop();
+    assert.equal(listeners.click, undefined);
+  });
+
+  test('one that is closed, or that closes no other, says nothing', () => {
+    for (const [name, open] of [['areas', true], ['', false]] as const) {
+      const { heard, click, stop } = pageWithArea(name, open);
+      click();
+      assert.deepEqual(only(heard, DEMO_TOUR_VIEW_TYPE), []);
+      stop();
+    }
+  });
+});
+
 /** What was said of one type. */
 function only(heard: Array<{ message: any; origin: string }>, type: string) {
   return heard.filter((h) => h.message.type === type);

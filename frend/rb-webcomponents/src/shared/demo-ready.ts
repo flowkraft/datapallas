@@ -414,12 +414,22 @@ export function watchFramedPage(win: TalkingWindow & object, host: { getBounding
   const linking = win.document;
   for (const type of ['mouseover', 'pointerdown', 'focusin']) linking?.addEventListener(type, retarget, true);
 
+  // Opening one area of an accordion closes the open one, and when that was above, the area just opened moves up and
+  // out of the reader's sight. This page cannot scroll the one around it, so it says where the area is now.
+  const opening = (event: { composedPath?: () => any[]; target?: any }) => {
+    const path = event.composedPath ? event.composedPath() : [event.target];
+    const area = path.find((node) => node && node.tagName === 'DETAILS' && node.name);
+    if (area && !area.open) area.addEventListener('toggle', () => announceTourView(win, area.getBoundingClientRect(), null), { once: true });
+  };
+  linking?.addEventListener('click', opening, true);
+
   return () => {
     observer?.disconnect();
     changes?.disconnect();
     if (poll !== null) win.clearInterval?.(poll);
     win.removeEventListener('message', hear);
     for (const type of ['mouseover', 'pointerdown', 'focusin']) linking?.removeEventListener(type, retarget, true);
+    linking?.removeEventListener('click', opening, true);
     visibleWindow = null;
     docsOrigin = null;
     framingOrigin = null;
