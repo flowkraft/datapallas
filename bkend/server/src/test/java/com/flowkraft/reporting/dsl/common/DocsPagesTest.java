@@ -1,0 +1,448 @@
+package com.flowkraft.reporting.dsl.common;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.flowkraft.reporting.dsl.chart.ChartOptionsParser;
+import com.flowkraft.reporting.dsl.chart.ChartOptionsScript;
+import com.flowkraft.reporting.dsl.common.DslCheck.Problem;
+import com.flowkraft.reporting.dsl.common.DslWords.Block;
+import com.flowkraft.reporting.dsl.common.DslWords.Taken;
+import com.flowkraft.reporting.dsl.pivottable.PivotTableOptionsParser;
+import com.flowkraft.reporting.dsl.pivottable.PivotTableOptionsScript;
+import com.flowkraft.reporting.dsl.tabulator.TabulatorOptionsParser;
+import com.flowkraft.reporting.dsl.tabulator.TabulatorOptionsScript;
+
+/**
+ * The docs on the website say what this product does. The pages are read anew each time, so there is nothing here to keep up to date.
+ *
+ * <p>The website is a repository of its own: {@code DOCS_SITE} is its folder. Where it is not said, on a computer that has only this
+ * repository, these tests are skipped; where it is said, a page that is not there is a failure. A release says it
+ * ({@code asbl/ci/dp-ci.sh}).
+ *
+ * <p>The live examples of three pages draw from a file with what the server reads in their texts. After a text has changed,
+ * {@code DOCS_WRITE=1} writes these files instead of comparing them.
+ */
+@EnabledIfEnvironmentVariable(named = "DOCS_SITE", matches = ".+", disabledReason = "DOCS_SITE does not say where the website is")
+class DocsPagesTest {
+
+	private static final String SITE = System.getenv("DOCS_SITE");
+	private static final boolean WRITES = "1".equals(System.getenv("DOCS_WRITE"));
+	private static final String SAMPLES = "../../asbl/src/main/external-resources/db-template/config/samples/_frend/";
+	private static final ObjectMapper JSON = new ObjectMapper();
+
+	/** A page with live examples: its name, the word their texts begin with, the files they are in on the website and here. */
+	private enum Live {
+		CHARTS("charts", "chart", "charts", "charts-examples/charts-examples-chart-config.groovy"),
+		TABLES("datatables", "tabulator", "tab", "tab-examples/tab-examples-tabulator-config.groovy"),
+		PIVOTS("pivottables", "pivotTable", "piv", "piv-examples/piv-examples-pivot-config.groovy");
+
+		final String page;
+		final String root;
+		final Path texts;
+		final Path options;
+		final Path sample;
+
+		Live(String page, String root, String files, String sample) {
+			this.page = page;
+			this.root = root;
+			this.texts = Path.of(SITE, "lib/mock-reporting", files + "-examples.ts");
+			this.options = Path.of(SITE, "lib/mock-reporting", files + "-options.json");
+			this.sample = Path.of(SAMPLES + sample);
+		}
+
+		/** What the server answers for a text, as its component gets it. */
+		Object optionsOf(String text) throws Exception {
+			return switch (this) {
+				case CHARTS -> ChartOptionsParser.parseGroovyChartDslCode(text).toConfigMap();
+				case TABLES -> TabulatorOptionsParser.parseGroovyTabulatorDslCode(text).getOptions();
+				case PIVOTS -> PivotTableOptionsParser.parseGroovyPivotTableDslCode(text).toConfigMap();
+			};
+		}
+	}
+
+	/** A text of the docs, and where its first line is. */
+	private record Example(Path file, int line, String text) {
+	}
+
+	// ── 1. The examples ──────────────────────────────────────────────────────
+
+	@Test
+	@DisplayName("every example on every docs page is right")
+	void everyExampleIsRight() throws Exception {
+		List<Example> examples = examplesInThePages();
+		for (Live live : Live.values())
+			examples.addAll(examplesOf(live).values());
+
+		List<String> wrong = new ArrayList<>();
+		for (Example example : examples)
+			for (Problem problem : problemsIn(example.text))
+				wrong.add(at(example.file, example.line + Math.max(problem.line(), 1) - 1) + problem.message());
+		assertNothing(wrong);
+	}
+
+	private static final Pattern ROOT = Pattern.compile("^\\s*(chart|tabulator|pivotTable|slicer|cube|reportParameters|parameter)\\b[^\\n]*\\{", Pattern.MULTILINE);
+
+	private static List<Problem> problemsIn(String text) {
+		Matcher root = ROOT.matcher(text);
+		root.find();
+		return switch (root.group(1)) {
+			case "pivotTable" -> WidgetCode.problemsIn("pivot", text, null);
+			case "reportParameters" -> DslCheck.problemsIn(ReportParametersWords.class, text, null);
+			case "parameter" -> DslCheck.problemsIn(ReportParametersWords.class, "reportParameters { " + text + "\n}", null);
+			default -> WidgetCode.problemsIn(root.group(1), text, null);
+		};
+	}
+
+	/** The groovy blocks of all docs pages that begin like one of the DSLs: the others are scripts. */
+	private static List<Example> examplesInThePages() throws IOException {
+		List<Example> examples = new ArrayList<>();
+		for (Path page : pages()) {
+			String text = Files.readString(page);
+			Matcher block = Pattern.compile("^ *```groovy[^\\n]*\\n(.*?)^ *```", Pattern.MULTILINE | Pattern.DOTALL).matcher(text);
+			while (block.find())
+				if (ROOT.matcher(block.group(1)).find())
+					examples.add(new Example(page, lineAt(text, block.start(1)), block.group(1)));
+		}
+		return examples;
+	}
+
+	/** The texts of a page's live examples by their names. */
+	private static Map<String, Example> examplesOf(Live live) throws IOException {
+		String file = Files.readString(live.texts);
+		Map<String, Example> examples = new LinkedHashMap<>();
+		Matcher example = Pattern.compile("^  (\\w+): `(" + live.root + " [^`]*)`", Pattern.MULTILINE).matcher(file);
+		while (example.find()) {
+			String text = Pattern.compile("\\\\u([0-9A-Fa-f]{4})").matcher(example.group(2)).replaceAll(c -> Character.toString(Integer.parseInt(c.group(1), 16)));
+			examples.put(example.group(1), new Example(live.texts, lineAt(file, example.start(2)), text));
+		}
+		return examples;
+	}
+
+	// ── 2. The words ─────────────────────────────────────────────────────────
+
+	/** Their words are a library's own, and the library's docs explain them. */
+	private static final Set<String> OF_A_LIBRARY = Set.of("chart.options", "chart.dataset", "table.options", "table.column");
+
+	/** A line of a table: {@code | `topN` | a whole number from 1 up | How many of them are drawn |}. */
+	private record Row(int line, String takes) {
+	}
+
+	@Test
+	@DisplayName("the tables of the four pages have every word and what it takes, and no word there is not")
+	void theTablesHaveTheWords() throws Exception {
+		List<String> wrong = new ArrayList<>();
+		compare("charts", DslWords.rootOf(ChartOptionsScript.class), wrong);
+		compare("datatables", DslWords.rootOf(TabulatorOptionsScript.class), wrong);
+		compare("pivottables", DslWords.rootOf(PivotTableOptionsScript.class), wrong);
+		compare("parameters", DslWords.rootOf(ReportParametersWords.class), wrong);
+		assertNothing(wrong);
+	}
+
+	private static void compare(String page, Block block, List<String> wrong) throws IOException {
+		Map<String, Map<String, Row>> tables = tablesOf(page);
+		Map<String, Row> rows = tables.getOrDefault(block.name(), Map.of());
+
+		for (String word : wordsOf(block)) {
+			Taken taken = block.takenBy(word);
+			Row row = rows.get(word);
+			if (row == null)
+				wrong.add(at(pageOf(page), 0) + word + " of " + block.name() + " { } is missing. It takes " + (taken.takesAnything() ? "any value" : taken.said()) + ".");
+			if (taken.block != null && taken.block.each() == null)
+				compare(page, taken.block, wrong);
+			else if (taken.block != null && taken.block.each().block != null)
+				compareWithAColumn(page, taken.block.each().block, wrong);
+			else if (row != null && row.takes.contains("](#"))
+				compareValues(page, word, taken.words, tables.getOrDefault(word, Map.of()).keySet(), wrong);
+			else if (row != null && taken.block == null && !taken.takesAnything() && !row.takes.equals(taken.said()))
+				wrong.add(at(pageOf(page), row.line) + word + " takes " + taken.said() + ". The page says: " + row.takes + ".");
+		}
+		rows.forEach((word, row) -> {
+			if (block.takenBy(word) == null)
+				wrong.add(at(pageOf(page), row.line) + word + " is not a word of " + block.name() + " { }.");
+		});
+	}
+
+	/** How the cells of a column are written has the same words everywhere, and the page of the tables explains them. */
+	private static void compareWithAColumn(String page, Block cell, List<String> wrong) throws IOException {
+		Set<String> missing = new TreeSet<>(wordsOf(cell));
+		missing.removeAll(tablesOf("datatables").getOrDefault("column", Map.of()).keySet());
+		if (!missing.isEmpty())
+			wrong.add(at(pageOf(page), 0) + cell.name() + " { } takes " + missing + " too, which column { } of the page datatables does not explain.");
+	}
+
+	private static void compareValues(String page, String word, Set<String> taken, Set<String> listed, List<String> wrong) {
+		Set<String> missing = new TreeSet<>(taken);
+		missing.removeAll(listed);
+		if (!missing.isEmpty())
+			wrong.add(at(pageOf(page), 0) + "the table of " + word + " lacks " + missing + ".");
+		Set<String> gone = new TreeSet<>(listed);
+		gone.removeAll(taken);
+		if (!gone.isEmpty())
+			wrong.add(at(pageOf(page), 0) + "the table of " + word + " has " + gone + ", which it does not take.");
+	}
+
+	private static Set<String> wordsOf(Block block) {
+		List<String> ours = block.places().stream().filter(place -> !OF_A_LIBRARY.contains(place)).toList();
+		Set<String> words = new Block(block.name(), block.setters(), ours, null, Map.of()).words();
+		words.remove("*"); // any name
+		return words;
+	}
+
+	/**
+	 * The tables of a page. Each stands under a heading in code: {@code `data { }`} is followed by the words of that block, {@code `type`}
+	 * by the values of that word. A first cell can go into the next block at once: {@code `datasets { dataset { } }`}.
+	 */
+	private static Map<String, Map<String, Row>> tablesOf(String page) throws IOException {
+		Map<String, Map<String, Row>> tables = new LinkedHashMap<>();
+		String under = null;
+		int line = 0;
+		for (String text : Files.readAllLines(pageOf(page))) {
+			line++;
+			Matcher heading = Pattern.compile("#+ (?:`(\\w+).*)?").matcher(text);
+			Matcher row = Pattern.compile("\\| *`([^`]*)` *\\|([^|]*)\\|.*").matcher(text);
+			if (heading.lookingAt()) {
+				under = heading.group(1);
+			} else if (under != null && row.matches()) {
+				String first = row.group(1);
+				String takes = row.group(2).replace("`", "").strip();
+				String block = under;
+				if (first.matches("'[^']*'"))
+					tables.computeIfAbsent(block, b -> new LinkedHashMap<>()).put(first.replace("'", ""), new Row(line, takes));
+				else
+					for (String word : first.replaceAll("'[^']*'|[(){}…,]", " ").strip().split("\\s+")) {
+						tables.computeIfAbsent(block, b -> new LinkedHashMap<>()).put(word, new Row(line, takes));
+						block = word;
+					}
+			}
+		}
+		return tables;
+	}
+
+	// ── 3. The components ────────────────────────────────────────────────────
+
+	private static final String COMPONENTS = "../../frend/rb-webcomponents/src/wc";
+	private static final String OVERVIEW = "bi-analytics/web-components/index.mdx";
+
+	/** The pages with a table of a component's attributes. */
+	private static final Map<String, String> ATTRIBUTES_ON = Map.of(
+			"rb-report", "bi-analytics/web-components/reports.mdx",
+			"rb-tabulator", "bi-analytics/web-components/datatables.mdx",
+			"rb-chart", "bi-analytics/web-components/charts.mdx",
+			"rb-pivot-table", "bi-analytics/web-components/pivottables.mdx",
+			"rb-parameters", "bi-analytics/web-components/parameters.mdx",
+			"rb-value", "bi-analytics/dashboards.mdx",
+			"rb-cube-renderer", "semantic-layer/embedding.mdx");
+
+	/** What only the product itself sets on a component: the docs do not show it. */
+	private static final Map<String, Set<String>> INTERNAL = Map.of(
+			"rb-tabulator", Set.of("interactive", "row-limit", "test-mode"),
+			"rb-chart", Set.of("cross-filter-field", "height", "loading", "responsive", "row-limit", "test-mode", "width"),
+			"rb-pivot-table", Set.of("aggregation", "currency", "interactive", "row-limit", "subtotals", "test-mode", "type"),
+			"rb-value", Set.of("test-mode"),
+			"rb-cube-renderer", Set.of("local-state", "show-hidden"));
+
+	/** HTML's own, which every tag takes. */
+	private static final Pattern OF_HTML = Pattern.compile("id|class|style|slot|title|hidden|data-.*|on.*");
+
+	@Test
+	@DisplayName("every component in the docs is there, with the attributes it has")
+	void everyTagIsRight() throws Exception {
+		Map<String, Set<String>> components = attributesOfComponents();
+		List<String> wrong = new ArrayList<>();
+		for (Path page : pages()) {
+			String text = Files.readString(page);
+			Matcher tag = Pattern.compile("<(rb-[a-z-]+)((?:\"[^\"]*\"|'[^']*'|[^<>\"'])*)>").matcher(text);
+			while (tag.find()) {
+				Set<String> attributes = components.get(tag.group(1));
+				if (attributes == null) {
+					wrong.add(at(page, lineAt(text, tag.start())) + "there is no <" + tag.group(1) + ">.");
+					continue;
+				}
+				for (String name : tag.group(2).replaceAll("=\\s*(\"[^\"]*\"|'[^']*'|[^\\s\"']+)", " ").replace("/", " ").strip().split("\\s+"))
+					if (!name.isEmpty() && !OF_HTML.matcher(name).matches())
+						checkAttribute(name, tag.group(1), attributes, at(page, lineAt(text, tag.start())), wrong);
+			}
+		}
+		assertNothing(wrong);
+	}
+
+	@Test
+	@DisplayName("the tables of attributes have every one, and none that is not")
+	void theTablesHaveTheAttributes() throws Exception {
+		Map<String, Set<String>> components = attributesOfComponents();
+		List<String> wrong = new ArrayList<>();
+		for (String tag : new TreeSet<>(ATTRIBUTES_ON.keySet())) {
+			Path page = docs(ATTRIBUTES_ON.get(tag));
+			Map<String, Integer> listed = firstCells(page, "Attributes", "`([a-z-]+)`");
+			for (String name : components.get(tag))
+				if (!listed.containsKey(name) && !INTERNAL.getOrDefault(tag, Set.of()).contains(name))
+					wrong.add(at(page, 0) + "the attribute " + name + " of <" + tag + "> is missing. (If only the product itself sets it, add it to INTERNAL in this test.)");
+			listed.forEach((name, line) -> checkAttribute(name, tag, components.get(tag), at(page, line), wrong));
+		}
+
+		// The overview: every component that shows something of a report, and the attributes that all of them have.
+		Path overview = docs(OVERVIEW);
+		Set<String> listed = firstCells(overview, "Available Components", "<(rb-[a-z-]+)>").keySet();
+		components.forEach((tag, attributes) -> {
+			if (attributes.contains("report-id") && !listed.contains(tag))
+				wrong.add(at(overview, 0) + "<" + tag + "> is missing.");
+		});
+		firstCells(overview, "Available Components", "`([a-z-]+)`").forEach((name, line) -> {
+			for (String tag : listed)
+				if (components.containsKey(tag))
+					checkAttribute(name, tag, components.get(tag), at(overview, line), wrong);
+		});
+		assertNothing(wrong);
+	}
+
+	private static void checkAttribute(String name, String tag, Set<String> attributes, String at, List<String> wrong) {
+		if (!attributes.contains(name))
+			wrong.add(at + "<" + tag + "> has no attribute " + name + ".");
+		else if (INTERNAL.getOrDefault(tag, Set.of()).contains(name))
+			wrong.add(at + name + " of <" + tag + "> is internal: only the product itself sets it. The docs do not show it.");
+	}
+
+	/**
+	 * The attributes of each component, from its source: of what a host can set ({@code export let}), what the component reads from its
+	 * tag, and what has a name of one word and a plain value, which a tag sets by itself.
+	 */
+	private static Map<String, Set<String>> attributesOfComponents() throws IOException {
+		Map<String, Set<String>> components = new TreeMap<>();
+		try (Stream<Path> files = Files.list(Path.of(COMPONENTS))) {
+			for (Path file : files.filter(one -> one.toString().endsWith(".svelte")).toList()) {
+				String source = Files.readString(file);
+				Matcher tag = Pattern.compile("<svelte:options[^>]*?\"(rb-[a-z-]+)\"").matcher(source);
+				assertTrue(tag.find(), "no tag in " + file);
+				Set<String> attributes = new TreeSet<>();
+				Matcher set = Pattern.compile("^  export let (\\w+)(?:: ([^=;\\n]+))?", Pattern.MULTILINE).matcher(source);
+				while (set.find()) {
+					String name = set.group(1).replaceAll("([A-Z])", "-$1").toLowerCase();
+					boolean isPlain = set.group(2) == null || set.group(2).matches("((string|number|boolean|undefined|'[^']*')[ |]*)+");
+					if (source.matches("(?s).*(get|has)Attribute\\(['\"]" + name + "['\"]\\).*") || isPlain && !name.contains("-"))
+						attributes.add(name);
+				}
+				components.put(tag.group(1), attributes);
+			}
+		}
+		assertTrue(components.keySet().containsAll(ATTRIBUTES_ON.keySet()), "a component is gone: " + components.keySet());
+		return components;
+	}
+
+	/** What the first cells of the tables right under a heading name, and in which line. */
+	private static Map<String, Integer> firstCells(Path page, String heading, String name) throws IOException {
+		Map<String, Integer> found = new LinkedHashMap<>();
+		boolean isUnder = false;
+		int line = 0;
+		for (String text : Files.readAllLines(page)) {
+			line++;
+			if (text.matches("##+ .*"))
+				isUnder = text.replaceFirst("#+ ", "").equals(heading);
+			Matcher cell = Pattern.compile(name).matcher(isUnder && text.startsWith("|") ? text.split("\\|")[1] : "");
+			while (cell.find())
+				found.put(cell.group(1), line);
+		}
+		assertFalse(found.isEmpty(), "no table right under " + heading + " in " + page);
+		return found;
+	}
+
+	// ── 4. The live examples ─────────────────────────────────────────────────
+
+	@Test
+	@DisplayName("a live example draws what its text says")
+	void aLiveExampleDrawsItsText() throws Exception {
+		List<String> wrong = new ArrayList<>();
+		for (Live live : Live.values()) {
+			Map<String, Example> examples = examplesOf(live);
+			assertFalse(examples.isEmpty(), "no examples in " + live.texts);
+
+			Matcher shown = Pattern.compile("componentId=\"(\\w+)\"[^>]*_DSL\\.(\\w+)").matcher(Files.readString(pageOf(live.page)));
+			while (shown.find())
+				if (!shown.group(1).equals(shown.group(2)) || !examples.containsKey(shown.group(1)))
+					wrong.add(at(pageOf(live.page), 0) + "the example " + shown.group(1) + " shows the text of " + shown.group(2) + ".");
+
+			Map<String, JsonNode> drawn = new LinkedHashMap<>();
+			for (Map.Entry<String, Example> example : examples.entrySet())
+				drawn.put(example.getKey(), JSON.readTree(JSON.writeValueAsString(live.optionsOf(example.getValue().text))));
+			if (WRITES)
+				Files.writeString(live.options, drawn.entrySet().stream().map(one -> "  \"" + one.getKey() + "\": " + one.getValue())
+						.collect(Collectors.joining(",\n", "{\n", "\n}\n")));
+
+			JsonNode options = JSON.readTree(live.options.toFile());
+			drawn.forEach((name, wanted) -> {
+				if (!wanted.equals(options.get(name)))
+					wrong.add(at(live.options, 0) + name + " is not what its text says. Run this test with DOCS_WRITE=1.");
+			});
+		}
+		assertNothing(wrong);
+	}
+
+	@Test
+	@DisplayName("an example the product ships too is the same as there")
+	void anExampleIsTheSampleOfThatName() throws Exception {
+		List<String> wrong = new ArrayList<>();
+		for (Live live : Live.values()) {
+			Map<String, Example> examples = examplesOf(live);
+			Matcher sample = Pattern.compile("^" + live.root + "\\('(\\w+)'\\) (\\{\\n.*?^\\})", Pattern.MULTILINE | Pattern.DOTALL).matcher(Files.readString(live.sample));
+			int found = 0;
+			for (; sample.find(); found++) {
+				Example example = examples.get(sample.group(1));
+				String text = live.root + " " + sample.group(2).lines().filter(line -> !line.strip().startsWith("//")).collect(Collectors.joining("\n"));
+				if (example != null && !example.text.equals(text))
+					wrong.add(at(example.file, example.line) + sample.group(1) + " is written otherwise in " + live.sample.getFileName() + ".");
+			}
+			assertFalse(found == 0, "no examples in " + live.sample);
+		}
+		assertNothing(wrong);
+	}
+
+	// ─────────────────────────────────────────────────────────────────────────
+
+	private static Path docs(String page) {
+		return Path.of(SITE, "content/docs", page);
+	}
+
+	private static List<Path> pages() throws IOException {
+		try (Stream<Path> files = Files.walk(docs(""))) {
+			return files.filter(file -> file.toString().endsWith(".mdx")).sorted().toList();
+		}
+	}
+
+	private static Path pageOf(String page) {
+		return docs("bi-analytics/web-components/" + page + ".mdx");
+	}
+
+	private static int lineAt(String text, int place) {
+		return 1 + (int) text.substring(0, place).chars().filter(c -> c == '\n').count();
+	}
+
+	private static String at(Path file, int line) {
+		return Path.of(SITE).relativize(file) + (line > 0 ? ":" + line : "") + ": ";
+	}
+
+	/** All that is wrong at once, a line each. */
+	private static void assertNothing(List<String> wrong) {
+		assertTrue(wrong.isEmpty(), () -> "Put this right on the website:\n" + String.join("\n", wrong) + "\n");
+	}
+}

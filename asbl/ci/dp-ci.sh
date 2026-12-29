@@ -196,6 +196,9 @@
 #       JUNIT_TEST [empty = every test of the module]; JUNIT_MODULE [empty = the three bkend modules]. One class 1-4 min, all
 #       about 24 min. asbl only with JUNIT_TEST: its AssemblerTest holds the four full packs, and its target/ (the package) is
 #       kept.
+#       The website's docs pages are checked too, here and by `build` (bkend/server's DocsPagesTest): a run without the
+#       website is refused (DOCS_SITE [<all-repos>/src/company-biz/flowkraft/www/reportburster.com]). DOCS_WRITE=1 with
+#       JUNIT_TEST=DocsPagesTest, after a live example's text has changed: writes what the examples draw from.
 #
 #   bash asbl/ci/dp-ci.sh quality [--without <step>] [<step>...]
 #       Argus (argus/README.md), the quality page: `npm run all` in argus/, in the CI container, with these arguments as
@@ -5786,12 +5789,19 @@ fi
 # mounted with it; a runner's lane, whose log folder is its own, mounts it read-only (the runner has it, e2e-runners.sh)
 KEPT_FLAGS=""
 case "${E2E_KEPT_BUILD:-}/" in /|"$LOG_DIR"/*) ;; *) KEPT_FLAGS="-v ${E2E_KEPT_BUILD%/}:${E2E_KEPT_BUILD%/}:ro" ;; esac
+DOCS_SITE="${DOCS_SITE:-$(dirname "$(dirname "$REPO")")/company-biz/flowkraft/www/reportburster.com}"
+DOCS_FLAGS=""
+# The docs pages, for the unit tests that check them (DocsPagesTest): these two folders only, so no settings file of the
+# website is in the container
+if [ "$TASK" = build ] || [ "$TASK" = junit ]; then
+  [ -d "$DOCS_SITE/content/docs" ] || { echo "FAIL  no docs pages at $DOCS_SITE, and the unit tests check them (set DOCS_SITE)"; exit 2; }
+  DOCS_FLAGS="-e DOCS_SITE=$DOCS_SITE -e DOCS_WRITE=${DOCS_WRITE:-} -v $DOCS_SITE/content/docs:$DOCS_SITE/content/docs:ro -v $DOCS_SITE/lib/mock-reporting:$DOCS_SITE/lib/mock-reporting"
+  [ "${DOCS_WRITE:-}" = 1 ] || DOCS_FLAGS="$DOCS_FLAGS:ro"
+fi
 # The "How it was built" pictures: the helpers write them next to the docs site checkout as it sits beside this
 # repo on a developer's machine (<parent of the repo>/kraft-src-company-biz/...); here that folder is the docs
 # site's own, mounted at that place, so the pictures land in the site and outlive the run's container.
-DOCS_FLAGS=""
 if [ "${E2E_DD_SCREENSHOTS:-}" = 1 ]; then
-  DOCS_SITE="${DOCS_SITE:-$(dirname "$(dirname "$REPO")")/company-biz/flowkraft/www/reportburster.com}"
   [ -d "$DOCS_SITE/public" ] || { echo "FAIL  E2E_DD_SCREENSHOTS=1: no docs site at $DOCS_SITE (set DOCS_SITE)"; exit 2; }
   mkdir -p "$DOCS_SITE/public/images/docs"
   DOCS_FLAGS="-v $DOCS_SITE/public/images/docs:$(dirname "$REPO")/kraft-src-company-biz/flowkraft/www/reportburster.com/public/images/docs"
