@@ -65,7 +65,7 @@ public final class CubeRules {
 	public static final Map<String, Integer> DIMENSION_KEYS = keys(
 			"name", 1, "label", 1, "description", 2, "sql", 3, "type", 3, "primaryKey", 3,
 			"cases", 2, "subQuery", 2, "latitude", 2, "longitude", 2, "order", 3,
-			"choices", 3, "format", 4, "drillDown", 4, "visible", 3, "meta", 5);
+			"choices", 3, "visible", 3, "meta", 5);
 
 	/** The keys of a {@code measure} block. */
 	public static final Map<String, Integer> MEASURE_KEYS = keys(

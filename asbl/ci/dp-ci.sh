@@ -5791,11 +5791,11 @@ KEPT_FLAGS=""
 case "${E2E_KEPT_BUILD:-}/" in /|"$LOG_DIR"/*) ;; *) KEPT_FLAGS="-v ${E2E_KEPT_BUILD%/}:${E2E_KEPT_BUILD%/}:ro" ;; esac
 DOCS_SITE="${DOCS_SITE:-$(dirname "$(dirname "$REPO")")/company-biz/flowkraft/www/reportburster.com}"
 DOCS_FLAGS=""
-# The docs pages, for the unit tests that check them (DocsPagesTest): these two folders only, so no settings file of the
+# The docs pages, for the unit tests that check them (DocsPagesTest): these three folders only, so no settings file of the
 # website is in the container
 if [ "$TASK" = build ] || [ "$TASK" = junit ]; then
   [ -d "$DOCS_SITE/content/docs" ] || { echo "FAIL  no docs pages at $DOCS_SITE, and the unit tests check them (set DOCS_SITE)"; exit 2; }
-  DOCS_FLAGS="-e DOCS_SITE=$DOCS_SITE -e DOCS_WRITE=${DOCS_WRITE:-} -v $DOCS_SITE/content/docs:$DOCS_SITE/content/docs:ro -v $DOCS_SITE/lib/mock-reporting:$DOCS_SITE/lib/mock-reporting"
+  DOCS_FLAGS="-e DOCS_SITE=$DOCS_SITE -e DOCS_WRITE=${DOCS_WRITE:-} -v $DOCS_SITE/content/docs:$DOCS_SITE/content/docs:ro -v $DOCS_SITE/public:$DOCS_SITE/public:ro -v $DOCS_SITE/lib/mock-reporting:$DOCS_SITE/lib/mock-reporting"
   [ "${DOCS_WRITE:-}" = 1 ] || DOCS_FLAGS="$DOCS_FLAGS:ro"
 fi
 # The "How it was built" pictures: the helpers write them next to the docs site checkout as it sits beside this

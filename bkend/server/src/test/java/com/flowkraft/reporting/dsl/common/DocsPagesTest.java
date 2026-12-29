@@ -1,12 +1,18 @@
 package com.flowkraft.reporting.dsl.common;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,15 +30,23 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.flowkraft.cubes.CubeSqlGenerator;
+import com.flowkraft.embed.CallerAttributes;
+import com.flowkraft.embed.UserVariables;
+import com.flowkraft.iam.Role;
 import com.flowkraft.reporting.dsl.chart.ChartOptionsParser;
 import com.flowkraft.reporting.dsl.chart.ChartOptionsScript;
 import com.flowkraft.reporting.dsl.common.DslCheck.Problem;
 import com.flowkraft.reporting.dsl.common.DslWords.Block;
 import com.flowkraft.reporting.dsl.common.DslWords.Taken;
+import com.flowkraft.reporting.dsl.cube.CubeOptions;
+import com.flowkraft.reporting.dsl.cube.CubeOptionsParser;
+import com.flowkraft.reporting.dsl.cube.CubeRules;
 import com.flowkraft.reporting.dsl.pivottable.PivotTableOptionsParser;
 import com.flowkraft.reporting.dsl.pivottable.PivotTableOptionsScript;
 import com.flowkraft.reporting.dsl.tabulator.TabulatorOptionsParser;
 import com.flowkraft.reporting.dsl.tabulator.TabulatorOptionsScript;
+import com.sourcekraft.documentburster.common.db.northwind.NorthwindFixture;
 
 /**
  * The docs on the website say what this product does. The pages are read anew each time, so there is nothing here to keep up to date.
@@ -49,6 +63,7 @@ class DocsPagesTest {
 
 	private static final String SITE = System.getenv("DOCS_SITE");
 	private static final boolean WRITES = "1".equals(System.getenv("DOCS_WRITE"));
+	private static final String FRONTEND = "../../frend/reporting/src";
 	private static final String SAMPLES = "../../asbl/src/main/external-resources/db-template/config/samples/_frend/";
 	private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -357,7 +372,7 @@ class DocsPagesTest {
 		int line = 0;
 		for (String text : Files.readAllLines(page)) {
 			line++;
-			if (text.matches("##+ .*"))
+			if (text.matches("#+ .*"))
 				isUnder = text.replaceFirst("#+ ", "").equals(heading);
 			Matcher cell = Pattern.compile(name).matcher(isUnder && text.startsWith("|") ? text.split("\\|")[1] : "");
 			while (cell.find())
@@ -415,6 +430,253 @@ class DocsPagesTest {
 			assertFalse(found == 0, "no examples in " + live.sample);
 		}
 		assertNothing(wrong);
+	}
+
+	// ── 5. The semantic layer ────────────────────────────────────────────────
+
+	private static final String REFERENCE = "semantic-layer/dsl-reference.mdx";
+	private static final String QUICKSTART = "semantic-layer/quickstart.mdx";
+	private static final String CUBES = "semantic-layer/index.mdx";
+
+	/** What a cube may say, under the headings of the reference that have a table of it. */
+	private static final Map<String, Set<String>> KEYS_UNDER = Map.of(
+			"The Cube Block", CubeRules.CUBE_KEYS.keySet(),
+			"Dimensions", CubeRules.DIMENSION_KEYS.keySet(),
+			"Measures", CubeRules.MEASURE_KEYS.keySet(),
+			"Joins", CubeRules.JOIN_KEYS.keySet(),
+			"Segments", CubeRules.SEGMENT_KEYS.keySet(),
+			"Drill Paths", CubeRules.HIERARCHY_KEYS.keySet());
+
+	private static final Pattern CUBE = Pattern.compile("^cube\\b[^\\n]*\\{", Pattern.MULTILINE);
+	private static final Pattern PART_OF_A_CUBE = Pattern.compile("\\A\\s*(dimension|measure|join|segment|hierarchy|condition|accessFilter)\\b");
+
+	@Test
+	@DisplayName("every cube in the docs is right")
+	void everyCubeIsRight() throws Exception {
+		List<String> wrong = new ArrayList<>();
+		for (Path page : pages())
+			if (!page.equals(docs(REFERENCE))) // its examples run, below
+				for (Example example : blocksOf(page, "groovy")) {
+					boolean isPart = PART_OF_A_CUBE.matcher(example.text).find();
+					if (isPart || CUBE.matcher(example.text).find())
+						for (Map<String, Object> problem : CubeOptionsParser.parseGroovyCubeDslCode(isPart ? "cube {\n" + example.text + "\n}" : example.text).getWarnings())
+							wrong.add(at(page, example.line) + problem.get("message"));
+				}
+		assertNothing(wrong);
+	}
+
+	@Test
+	@DisplayName("every example of the reference answers on the sample database, added to the cube of the first steps")
+	void everyExampleOfTheReferenceAnswers() throws Exception {
+		List<Example> examples = blocksOf(docs(REFERENCE), "groovy");
+		String cube = examples.get(0).text;
+		assertEquals(blocksOf(docs(QUICKSTART), "groovy").get(0).text, cube, "the two pages begin with the same cube");
+
+		List<String> wrong = new ArrayList<>();
+		try (Connection database = NorthwindFixture.readOnly()) {
+			for (Example example : examples) {
+				boolean isPart = PART_OF_A_CUBE.matcher(example.text).find();
+				CubeOptions file = CubeOptionsParser.parseGroovyCubeDslCode(isPart ? cube.substring(0, cube.lastIndexOf('}')) + example.text + "}" : example.text);
+				for (Map<String, Object> problem : file.getWarnings())
+					wrong.add(at(example.file, example.line) + problem.get("message"));
+				for (String question : file.getNamedOptions().isEmpty() ? questionsTo(file) : file.getNamedOptions().values().stream().flatMap(one -> questionsTo(one).stream()).toList())
+					try (Statement statement = database.createStatement(); ResultSet rows = statement.executeQuery(question)) {
+						if (!rows.next() && !question.contains("NULL"))
+							wrong.add(at(example.file, example.line) + "no rows for " + question);
+					} catch (SQLException refused) {
+						wrong.add(at(example.file, example.line) + refused.getMessage() + " in " + question);
+					}
+			}
+		}
+		assertNothing(wrong);
+	}
+
+	/** Each field of a cube on its own: a dimension with the first measure, a measure day by day, a segment, a list for a filter. */
+	private static List<String> questionsTo(CubeOptions cube) {
+		List<String> measures = namesOf(cube.getMeasures());
+		List<String> questions = new ArrayList<>();
+		for (Map<String, Object> dimension : cube.getDimensions()) {
+			if (!Boolean.FALSE.equals(dimension.get("visible")))
+				questions.add(CubeSqlGenerator.generateSql(cube, List.of((String) dimension.get("name")), measures.subList(0, 1), "duckdb"));
+			if (dimension.get("choices") != null)
+				questions.add((String) dimension.get("choices"));
+		}
+		List<String> days = cube.getDimensions().stream().filter(one -> "time".equals(one.get("type"))).map(one -> one.get("name") + ".day").limit(1).toList();
+		for (String measure : measures)
+			questions.add(CubeSqlGenerator.generateSql(cube, days, List.of(measure), "duckdb"));
+		for (String segment : namesOf(cube.getSegments()))
+			questions.add(CubeSqlGenerator.generateSql(cube, days, measures, List.of(segment), "duckdb"));
+		// Who asks, and what the dashboard says, is not known here.
+		return questions.stream().map(question -> question.replaceAll("\\$\\{\\w+\\}", "NULL")).toList();
+	}
+
+	private static List<String> namesOf(List<Map<String, Object>> members) {
+		return members.stream().map(one -> (String) one.get("name")).toList();
+	}
+
+	@Test
+	@DisplayName("the reference has every key of a cube and every value it takes, and none that is not")
+	void theReferenceHasTheKeys() throws Exception {
+		Path page = docs(REFERENCE);
+		List<String> wrong = new ArrayList<>();
+		for (String heading : new TreeSet<>(KEYS_UNDER.keySet())) {
+			Set<String> keys = new TreeSet<>(KEYS_UNDER.get(heading));
+			keys.remove("name"); // it is in the parentheses
+			compareNames(page, heading, keys, firstCells(page, heading, "`(\\w+)`").keySet(), wrong);
+		}
+
+		compareNames(page, "type of a dimension", CubeRules.DIMENSION_TYPES, codesIn(cell(page, "Dimensions", "type", 2)), wrong);
+		compareNames(page, "order of a dimension", CubeRules.ORDERS, codesIn(cell(page, "Dimensions", "order", 2)), wrong);
+		compareNames(page, "type of a measure", CubeRules.MEASURE_TYPES, codesIn(cell(page, "Measures", "type", 2)), wrong);
+		compareNames(page, "format of a measure", CubeRules.FORMATS, codesIn(cell(page, "Measures", "format", 2)), wrong);
+		compareNames(page, "relationship of a join", CubeRules.RELATIONSHIPS, codesIn(cell(page, "Joins", "relationship", 2)), wrong);
+		String periods = "Shares, Running Totals and Earlier Periods";
+		compareNames(page, "runningTotal", CubeRules.RUNNING_TOTALS, firstCells(page, periods, "runningTotal '(\\w+)'").keySet(), wrong);
+		compareNames(page, "earlierBy", CubeRules.TIME_UNITS, codesIn(cell(page, periods, "earlierBy", 2)), wrong);
+		compareNames(page, "operators of a condition", CubeRules.QUERY_OPERATORS, firstCells(page, "Dashboard Parameters", "`(\\w+)`").keySet(), wrong);
+
+		Set<String> variables = new TreeSet<>(UserVariables.FIXED_NAMES);
+		variables.add(CallerAttributes.PREFIX);
+		compareNames(page, "variables", variables, firstCells(page, "Who Sees Which Rows", "`\\$\\{(dp_\\w+)").keySet(), wrong);
+		compareNames(page, "values of dp_user_role", Stream.of(Role.values()).map(UserVariables::slugOf).toList(), codesIn(cell(page, "Who Sees Which Rows", "${dp_user_role}", 2)), wrong);
+
+		Set<String> names = new TreeSet<>();
+		JSON.valueToTree(new CubeOptions()).fieldNames().forEachRemaining(names::add);
+		compareNames(page, "parse-dsl", names, firstCells(page, "For Developers: What parse-dsl Returns", "`(\\w+)`").keySet(), wrong);
+		assertNothing(wrong);
+	}
+
+	@Test
+	@DisplayName("the first steps show the SQL that the product writes")
+	void theFirstStepsShowTheSql() throws Exception {
+		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(blocksOf(docs(QUICKSTART), "groovy").get(0).text);
+		assertEquals(CubeSqlGenerator.generateSql(cube, List.of("Country"), List.of("Revenue"), "duckdb").strip(), blocksOf(docs(QUICKSTART), "sql").get(0).text.strip());
+	}
+
+	/** What the first steps lead through, and the name of the sample database. */
+	private static final List<String> SCREENS = List.of(
+			FRONTEND + "/app/areas/top-menu-header/top-menu-header.template.html",
+			FRONTEND + "/app/components/more-settings/more-settings.template.html",
+			FRONTEND + "/app/areas/_configuration-crud/templates/_left-menu.ts",
+			FRONTEND + "/app/areas/_configuration-crud/templates/cubes/tab-cube-definitions.ts",
+			"src/main/java/com/flowkraft/reports/ReportsService.java");
+
+	@Test
+	@DisplayName("what the overview and the first steps click on is on the screen")
+	void whatIsClickedIsOnTheScreen() throws Exception {
+		JsonNode texts = JSON.readTree(Path.of(FRONTEND, "assets/i18n/en.json").toFile());
+		Set<String> labels = new TreeSet<>();
+		for (String screen : SCREENS) {
+			String template = Pattern.compile("'([A-Z][A-Z0-9_.-]+)' \\| translate").matcher(Files.readString(Path.of(screen)).replaceAll("<span class=\"badge[^>]*>[^<]*</span>", ""))
+					.replaceAll(key -> Matcher.quoteReplacement("}}>" + texts.at("/" + key.group(1).replace('.', '/')).asText() + "<{{"));
+			addAll(labels, "heading=\"([^\"]+)\"|connection\\.name = \"([^\"]+)\"|>([^<>{}]+)<", template);
+		}
+		addAll(labels, "label '([^']+)'", blocksOf(docs(QUICKSTART), "groovy").get(0).text);
+
+		// In the first steps all that is bold is on the screen; the overview has other bold words too.
+		Map<String, String> clicked = Map.of(QUICKSTART, "\\*\\*([^*]+)\\*\\*",
+				CUBES, "(?:[Cc]lick|[Oo]pen|[Tt]ick|built-in) \\*\\*([^*]+)\\*\\*");
+		List<String> wrong = new ArrayList<>();
+		for (String name : clicked.keySet()) {
+			Path page = docs(name);
+			String text = Files.readString(page);
+			Matcher bold = Pattern.compile(clicked.get(name)).matcher(text);
+			while (bold.find())
+				for (String label : bold.group(1).split(" → "))
+					if (!labels.contains(plain(label)))
+						wrong.add(at(page, lineAt(text, bold.start())) + "there is no \"" + label + "\" on the screen.");
+		}
+		assertNothing(wrong);
+	}
+
+	private static void addAll(Set<String> labels, String label, String text) {
+		Pattern.compile(label).matcher(text).results().forEach(found -> {
+			for (int group = 1; group <= found.groupCount(); group++)
+				if (found.group(group) != null)
+					labels.add(plain(found.group(group)));
+		});
+	}
+
+	private static String plain(String label) {
+		return label.replace("&amp;", "&").replaceAll("(…|\\.\\.\\.|▾|&nbsp;)\\s*$", "").strip();
+	}
+
+	private static List<Example> blocksOf(Path page, String language) throws IOException {
+		String text = Files.readString(page);
+		return Pattern.compile("^ *```" + language + "\\b[^\\n]*\\n(.*?)^ *```", Pattern.MULTILINE | Pattern.DOTALL).matcher(text).results()
+				.map(block -> new Example(page, lineAt(text, block.start(1)), block.group(1))).toList();
+	}
+
+	private static void compareNames(Path page, String what, Collection<String> wanted, Collection<String> listed, List<String> wrong) {
+		Set<String> missing = new TreeSet<>(wanted);
+		missing.removeAll(listed);
+		if (!missing.isEmpty())
+			wrong.add(at(page, 0) + what + ": " + missing + " is missing.");
+		Set<String> gone = new TreeSet<>(listed);
+		gone.removeAll(wanted);
+		if (!gone.isEmpty())
+			wrong.add(at(page, 0) + what + ": there is no " + gone + ".");
+	}
+
+	private static Set<String> codesIn(String text) {
+		return Pattern.compile("`([\\w-]+)`").matcher(text).results().map(code -> code.group(1)).collect(Collectors.toCollection(TreeSet::new));
+	}
+
+	/** A cell of the row that begins with this word, in a table right under a heading. */
+	private static String cell(Path page, String heading, String word, int column) throws IOException {
+		boolean isUnder = false;
+		for (String line : Files.readAllLines(page)) {
+			if (line.matches("#+ .*"))
+				isUnder = line.replaceFirst("#+ ", "").equals(heading);
+			if (isUnder && line.matches("\\| *`" + Pattern.quote(word) + "[ `].*"))
+				return line.split("\\|")[column];
+		}
+		throw new AssertionError("no row of " + word + " under " + heading + " in " + page);
+	}
+
+	// ── 6. Links, pictures and live demos ────────────────────────────────────
+
+	@Test
+	@DisplayName("every link, picture and live demo in the docs is there")
+	void everyLinkLeadsSomewhere() throws Exception {
+		List<String> wrong = new ArrayList<>();
+		for (Path page : pages()) {
+			String text = withoutCode(page);
+			Matcher link = Pattern.compile("(?:\\]\\(|(?:href|src)=[\"'])((?:/docs|/images|#)[^)\"'\\s]*)").matcher(text);
+			while (link.find()) {
+				String[] address = link.group(1).split("#", 2);
+				String path = address[0].replaceFirst("\\?.*", "");
+				Path target = path.isEmpty() ? page : Stream.of("content" + path + ".mdx", "content" + path + "/index.mdx", "public" + path)
+						.map(one -> Path.of(SITE, one)).filter(Files::isRegularFile).findFirst().orElse(null);
+				if (target == null || address.length > 1 && !anchorsOf(target).contains(address[1]))
+					wrong.add(at(page, lineAt(text, link.start())) + link.group(1) + " leads nowhere.");
+			}
+			// A demo that is not there shows nothing at all on the page, not even an error.
+			Matcher demo = Pattern.compile("<DemoFrame\\s+id=\"([^\"]+)\"").matcher(text);
+			while (demo.find())
+				if (!Files.isDirectory(Path.of(SAMPLES).resolveSibling(demo.group(1))))
+					wrong.add(at(page, lineAt(text, demo.start())) + "DataPallas ships no " + demo.group(1) + ".");
+		}
+		assertNothing(wrong);
+	}
+
+	/** Where a link to a part of this page may lead: its headings, by the names the website gives them, and what has a name of its own. */
+	private static Set<String> anchorsOf(Path page) throws IOException {
+		Set<String> anchors = new TreeSet<>(Set.of("")); // "#" alone is the top of the page
+		String text = withoutCode(page);
+		Pattern.compile("^#{1,6} +(.+?) *$", Pattern.MULTILINE).matcher(text).results().forEach(heading -> {
+			String anchor = heading.group(1).replaceAll("\\[([^\\]]*)]\\([^)]*\\)", "$1").toLowerCase().replaceAll("[^\\p{L}\\p{N}_ -]", "").replace(' ', '-');
+			String first = anchor;
+			for (int again = 1; !anchors.add(anchor); again++)
+				anchor = first + "-" + again;
+		});
+		addAll(anchors, "\\b(?:id|anchor)=\"([^\"]+)\"", text);
+		return anchors;
+	}
+
+	/** The text of a page with blanks for its code, so that every line is where it was. */
+	private static String withoutCode(Path page) throws IOException {
+		return Pattern.compile("^ *```.*?^ *```", Pattern.MULTILINE | Pattern.DOTALL).matcher(Files.readString(page)).replaceAll(code -> code.group().replaceAll("[^\\n]", " "));
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────
