@@ -5,7 +5,7 @@ services:
     # Python — check quay.io/repository/jupyter/scipy-notebook?tab=tags when bumping this.
     #
     # scipy-notebook, not minimal: pandas, numpy, matplotlib and scipy are already in it,
-    # which is everything Python for Data Series 1 needs on the first run. Verified against
+    # which is what Learn Python needs for its pandas and plotting episodes. Verified against
     # this exact tag on 2026-08-24 — pandas 3.0.5, numpy 2.5.2, matplotlib 3.11.1, scipy
     # 1.18.0, plus scikit-learn, seaborn, statsmodels, SQLAlchemy and openpyxl.
     # datascience-notebook would add R and Julia for nothing.
