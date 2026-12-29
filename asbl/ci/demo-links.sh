@@ -166,7 +166,9 @@ for id in $IDS; do
   for old in $(curl -s -H "X-API-Key: $K" "$API/api/embed/share-link?reportId=$id" | grep -o '"id":[0-9]*' | cut -d: -f2); do
     curl -s -o /dev/null -X DELETE -H "X-API-Key: $K" "$API/api/embed/share-link/$old"
   done
-  body=$(curl -s -X POST -H "X-API-Key: $K" -H 'Content-Type: application/json' -d "{\"reportId\":\"$id\"}" "$API/api/embed/share-link")
+  # the page's Support Desk cube shows its tickets to a link only on this grant (its accessFilter); to any other it says 0
+  grant=""; [ "$id" != g-cube-stories ] || grant=',"attributes":{"desk":"all"}'
+  body=$(curl -s -X POST -H "X-API-Key: $K" -H 'Content-Type: application/json' -d "{\"reportId\":\"$id\"$grant}" "$API/api/embed/share-link")
   tok=$(printf '%s' "$body" | grep -o '"token":"[^"]*"' | head -1 | cut -d'"' -f4)
   [ -n "$tok" ] || { echo "MINT_FAILED $id"; exit 1; }
   echo "TOKEN $id $tok"

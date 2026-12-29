@@ -41,7 +41,7 @@ import {
 const DOCS_PAGE = 'https://datapallas.com/docs/bi-analytics/dashboard-examples';
 const DEMO_ORIGIN = 'https://demo.datapallas.com';
 const GALLERY_PATH = '/dashboard/g-dashboard-demos';
-const IFRAME = 'iframe[title="Dashboard Demos"]';
+const IFRAME = 'iframe[title="Dashboard Examples"]';
 
 /** A story whose filters are plain values: what the filter bar must then say, with no date to resolve. */
 const plainStory = (demoId: string) =>
@@ -80,7 +80,7 @@ test.describe('Dashboard Demos on datapallas.com', () => {
     await expect(inside.locator('#dashboardDemosRoot'),
       'the browser let the site frame the page').toBeVisible({ timeout: 90_000 });
 
-    const frame = page.frames().find((one) => one.url().includes(GALLERY_PATH)) as Frame;
+    const frame = await (await iframe.elementHandle())!.contentFrame() as Frame;
     expect(frame, 'the framed page is a frame of this page').toBeTruthy();
 
     // ── The page inside it, card for card ───────────────────────────────────

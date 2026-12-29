@@ -56,7 +56,7 @@ test.describe('Cube Stories on datapallas.com', () => {
     await page.goto(DOCS_PAGE, { waitUntil: 'domcontentloaded' });
 
     // ── The frame itself: the one claim only the real site can make ─────────
-    const iframe = page.locator('iframe[title="Cube Stories"]');
+    const iframe = page.locator('iframe[title="Cube Examples"]');
     await expect(iframe, 'the docs page shows the dashboard').toBeVisible({ timeout: 60_000 });
 
     const source = (await iframe.getAttribute('src')) ?? '';
@@ -66,11 +66,11 @@ test.describe('Cube Stories on datapallas.com', () => {
 
     // A browser that refused the frame leaves an element with nothing in it, so the frame is not
     // asserted by its tag but by what is inside it.
-    const inside = page.frameLocator('iframe[title="Cube Stories"]');
+    const inside = page.frameLocator('iframe[title="Cube Examples"]');
     await expect(inside.locator('.rb-cube-stories-root'),
       'the browser let the site frame the page').toBeVisible({ timeout: 90_000 });
 
-    const frame = page.frames().find((one) => one.url().includes('/dashboard/g-cube-stories')) as Frame;
+    const frame = await (await iframe.elementHandle())!.contentFrame() as Frame;
     expect(frame, 'the framed page is a frame of this page').toBeTruthy();
 
     // ── The page inside it, card for card ───────────────────────────────────
