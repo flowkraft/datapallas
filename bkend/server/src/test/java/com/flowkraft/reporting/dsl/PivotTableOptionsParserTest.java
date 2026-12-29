@@ -724,7 +724,7 @@ public class PivotTableOptionsParserTest {
 	//     each named block independently in namedOptions, leaving the unnamed
 	//     defaults empty.
 	//     Used by: Multi-component reports, aggregator dashboards — see
-	//     /docs/bi-analytics/dashboards#multi-component-reports
+	//     /docs/bi-analytics/performance-real-time#multi-component-reports
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
 	public void testNamedPivotTableBlocks() throws Exception {

@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -33,6 +35,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowkraft.cubes.CubeSqlGenerator;
 import com.flowkraft.embed.CallerAttributes;
 import com.flowkraft.embed.UserVariables;
+import com.flowkraft.exploredata.export.PublishedDataScript;
 import com.flowkraft.iam.Role;
 import com.flowkraft.reporting.dsl.chart.ChartOptionsParser;
 import com.flowkraft.reporting.dsl.chart.ChartOptionsScript;
@@ -47,6 +50,9 @@ import com.flowkraft.reporting.dsl.pivottable.PivotTableOptionsScript;
 import com.flowkraft.reporting.dsl.tabulator.TabulatorOptionsParser;
 import com.flowkraft.reporting.dsl.tabulator.TabulatorOptionsScript;
 import com.sourcekraft.documentburster.common.db.northwind.NorthwindFixture;
+import com.sourcekraft.documentburster.scripting.Scripting;
+
+import groovy.lang.GroovyShell;
 
 /**
  * The docs on the website say what this product does. The pages are read anew each time, so there is nothing here to keep up to date.
@@ -267,7 +273,7 @@ class DocsPagesTest {
 			"rb-chart", "bi-analytics/web-components/charts.mdx",
 			"rb-pivot-table", "bi-analytics/web-components/pivottables.mdx",
 			"rb-parameters", "bi-analytics/web-components/parameters.mdx",
-			"rb-value", "bi-analytics/dashboards.mdx",
+			"rb-value", "bi-analytics/web-components/values.mdx",
 			"rb-cube-renderer", "semantic-layer/embedding.mdx");
 
 	/** What only the product itself sets on a component: the docs do not show it. */
@@ -437,6 +443,7 @@ class DocsPagesTest {
 	private static final String REFERENCE = "semantic-layer/dsl-reference.mdx";
 	private static final String QUICKSTART = "semantic-layer/quickstart.mdx";
 	private static final String CUBES = "semantic-layer/index.mdx";
+	private static final Path CUBE_EXAMPLES = Path.of(SAMPLES).resolveSibling("g-cube-stories/g-cube-stories-template.html");
 
 	/** What a cube may say, under the headings of the reference that have a table of it. */
 	private static final Map<String, Set<String>> KEYS_UNDER = Map.of(
@@ -469,8 +476,8 @@ class DocsPagesTest {
 	@DisplayName("every example of the reference answers on the sample database, added to the cube of the first steps")
 	void everyExampleOfTheReferenceAnswers() throws Exception {
 		List<Example> examples = blocksOf(docs(REFERENCE), "groovy");
-		String cube = examples.get(0).text;
-		assertEquals(blocksOf(docs(QUICKSTART), "groovy").get(0).text, cube, "the two pages begin with the same cube");
+		String cube = blocksOf(docs(QUICKSTART), "groovy").get(0).text;
+		assertTrue(examples.stream().anyMatch(example -> example.text.equals(cube)), "the reference has the cube of the first steps");
 
 		List<String> wrong = new ArrayList<>();
 		try (Connection database = NorthwindFixture.readOnly()) {
@@ -547,6 +554,43 @@ class DocsPagesTest {
 	}
 
 	@Test
+	@DisplayName("the examples of a common task are sample cubes that use its keyword")
+	void theExamplesOfATaskUseItsKeyword() throws Exception {
+		Map<String, String> cubes = sampleCubes();
+		String cards = Files.readString(CUBE_EXAMPLES);
+		Path page = docs(REFERENCE);
+		List<String> lines = Files.readAllLines(page);
+		List<String> wrong = new ArrayList<>();
+		int examples = 0;
+		for (int line = lines.indexOf("# Common Tasks") + 1; !lines.get(line).startsWith("# "); line++) {
+			Matcher example = Pattern.compile("<SampleCube id=\"([^\"]+)\">([^<]+)<").matcher(lines.get(line));
+			while (example.find()) {
+				examples++;
+				if (!cards.contains("id=\"cube-" + example.group(1) + "-title\">" + example.group(2) + "<"))
+					wrong.add(at(page, line + 1) + "no cube on the page of the examples is called " + example.group(2) + ".");
+				for (String keyword : codesIn(lines.get(line).split("\\|")[2]))
+					if (!Pattern.compile("(?m)(^|[;{])\\s*" + keyword + "\\b").matcher(cubes.getOrDefault(example.group(1), "")).find())
+						wrong.add(at(page, line + 1) + example.group(2) + " does not use " + keyword + ".");
+			}
+		}
+		assertFalse(examples == 0, "no examples under Common Tasks");
+		assertNothing(wrong);
+	}
+
+	/** The text of each cube that ships as a sample, without its comments. A cube with no name of its own has the name of its file. */
+	private static Map<String, String> sampleCubes() throws IOException {
+		Map<String, String> cubes = new TreeMap<>();
+		try (Stream<Path> files = Files.walk(Path.of(PRODUCT + "config/samples-cubes"))) {
+			for (Path file : files.filter(one -> one.toString().endsWith("-cube-config.groovy")).toList())
+				for (String cube : Files.readString(file).split("(?m)^(?=cube\\b)")) {
+					Matcher name = Pattern.compile("\\Acube\\('([^']+)'\\)").matcher(cube);
+					cubes.put(name.find() ? name.group(1) : file.getFileName().toString().replace("-cube-config.groovy", ""), cube.replaceAll("(?m)^\\s*//.*", ""));
+				}
+		}
+		return cubes;
+	}
+
+	@Test
 	@DisplayName("the first steps show the SQL that the product writes")
 	void theFirstStepsShowTheSql() throws Exception {
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(blocksOf(docs(QUICKSTART), "groovy").get(0).text);
@@ -564,29 +608,42 @@ class DocsPagesTest {
 	@Test
 	@DisplayName("what the overview and the first steps click on is on the screen")
 	void whatIsClickedIsOnTheScreen() throws Exception {
-		JsonNode texts = JSON.readTree(Path.of(FRONTEND, "assets/i18n/en.json").toFile());
-		Set<String> labels = new TreeSet<>();
-		for (String screen : SCREENS) {
-			String template = Pattern.compile("'([A-Z][A-Z0-9_.-]+)' \\| translate").matcher(Files.readString(Path.of(screen)).replaceAll("<span class=\"badge[^>]*>[^<]*</span>", ""))
-					.replaceAll(key -> Matcher.quoteReplacement("}}>" + texts.at("/" + key.group(1).replace('.', '/')).asText() + "<{{"));
-			addAll(labels, "heading=\"([^\"]+)\"|connection\\.name = \"([^\"]+)\"|>([^<>{}]+)<", template);
-		}
+		Set<String> labels = labelsOn(SCREENS, "heading=\"([^\"]+)\"|connection\\.name = \"([^\"]+)\"|>([^<>{}]+)<");
 		addAll(labels, "label '([^']+)'", blocksOf(docs(QUICKSTART), "groovy").get(0).text);
 
 		// In the first steps all that is bold is on the screen; the overview has other bold words too.
-		Map<String, String> clicked = Map.of(QUICKSTART, "\\*\\*([^*]+)\\*\\*",
-				CUBES, "(?:[Cc]lick|[Oo]pen|[Tt]ick|built-in) \\*\\*([^*]+)\\*\\*");
 		List<String> wrong = new ArrayList<>();
-		for (String name : clicked.keySet()) {
-			Path page = docs(name);
-			String text = Files.readString(page);
-			Matcher bold = Pattern.compile(clicked.get(name)).matcher(text);
-			while (bold.find())
-				for (String label : bold.group(1).split(" → "))
-					if (!labels.contains(plain(label)))
-						wrong.add(at(page, lineAt(text, bold.start())) + "there is no \"" + label + "\" on the screen.");
-		}
+		compareLabels(QUICKSTART, BOLD, labels, wrong);
+		compareLabels(CUBES, "(?:[Cc]lick|[Oo]pen|[Tt]ick|built-in) " + BOLD, labels, wrong);
 		assertNothing(wrong);
+	}
+
+	private static final String BOLD = "\\*\\*([^*]+)\\*\\*";
+
+	private static void compareLabels(String name, String bold, Set<String> labels, List<String> wrong) throws IOException {
+		Path page = docs(name);
+		String text = Files.readString(page);
+		Pattern.compile(bold).matcher(text).results().forEach(found -> {
+			for (String label : found.group(1).split(" → "))
+				if (!labels.contains(plain(label)))
+					wrong.add(at(page, lineAt(text, found.start())) + "there is no \"" + label + "\" on the screen.");
+		});
+	}
+
+	/** What these files and folders write on the screen: of a text that is translated, its English. */
+	private static Set<String> labelsOn(List<String> screens, String... written) throws IOException {
+		JsonNode texts = JSON.readTree(Path.of(FRONTEND, "assets/i18n/en.json").toFile());
+		Set<String> labels = new TreeSet<>();
+		for (String screen : screens)
+			try (Stream<Path> files = Files.walk(Path.of(screen))) {
+				for (Path file : files.filter(one -> one.toString().matches(".*\\.(html|java|groovy|svelte|tsx?)") && !one.toString().contains(".test.")).toList()) {
+					String text = Pattern.compile("'([A-Z][A-Z0-9_-]*(?:\\.[A-Z0-9_-]+)+)'(?: \\| translate)?").matcher(Files.readString(file).replaceAll("<span class=\"badge[^>]*>[^<]*</span>", ""))
+							.replaceAll(key -> Matcher.quoteReplacement("}}>" + texts.at("/" + key.group(1).replace('.', '/')).asText() + "<{{"));
+					for (String label : written)
+						addAll(labels, label, text);
+				}
+			}
+		return labels;
 	}
 
 	private static void addAll(Set<String> labels, String label, String text) {
@@ -634,7 +691,182 @@ class DocsPagesTest {
 		throw new AssertionError("no row of " + word + " under " + heading + " in " + page);
 	}
 
-	// ── 6. Links, pictures and live demos ────────────────────────────────────
+	// ── 6. The dashboards ────────────────────────────────────────────────────
+
+	private static final String DASHBOARDS = "bi-analytics/dashboards.mdx";
+	private static final String PERFORMANCE = "bi-analytics/performance-real-time.mdx";
+	private static final String VALUES = "bi-analytics/web-components/values.mdx";
+
+	private static final String PRODUCT = "../../asbl/src/main/external-resources/db-template/";
+	private static final String CANVAS = PRODUCT + "_apps/flowkraft/agora/ui-startpage/";
+	private static final String ONLINE_SALES = PRODUCT + "config/samples-cubes/retail-ecommerce/online-sales-cube-config.groovy";
+	private static final Path SALES_DASHBOARD = Path.of(PRODUCT + "config/samples/g-dashboard");
+	private static final String E2E = "../../frend/reporting/e2e/";
+
+	/** What the pages of the dashboards lead through. */
+	private static final List<String> DASHBOARD_SCREENS = List.of(
+			FRONTEND + "/app/areas/top-menu-header", FRONTEND + "/app/components/more-settings",
+			FRONTEND + "/app/areas/_configuration", FRONTEND + "/app/areas/_configuration-crud/templates", FRONTEND + "/app/areas/_processing/templates",
+			FRONTEND + "/app/components/apps-manager", FRONTEND + "/app/components/starter-packs", FRONTEND + "/app/providers/samples.service.ts",
+			CANVAS + "app/explore-data", CANVAS + "components/explore-data", CANVAS + "lib/explore-data",
+			COMPONENTS + "/RbCubeRenderer.wc.svelte", COMPONENTS + "/RbParameters.wc.svelte", ONLINE_SALES);
+
+	@Test
+	@DisplayName("what is bold on the pages of the dashboards is on the screen")
+	void whatIsBoldOnTheDashboardPagesIsOnTheScreen() throws Exception {
+		Set<String> labels = labelsOn(DASHBOARD_SCREENS, "\"([A-Z][^\"\\n]*)\"", "'([A-Z][^'\\n]*)'", "`([A-Z][^`$(\\n]*)", "'\\d+\\. ([^'(\\n]+)", "[>}]([^<>{}]+)[<{]");
+		List<String> wrong = new ArrayList<>();
+		for (String page : List.of(DASHBOARDS, PERFORMANCE, VALUES))
+			compareLabels(page, BOLD, labels, wrong);
+		for (String page : List.of("bi-analytics/index.mdx", OVERVIEW)) // they have other bold words too
+			compareLabels(page, "(?i:click|open|tick|select|the) " + BOLD, labels, wrong);
+		assertNothing(wrong);
+	}
+
+	@Test
+	@DisplayName("the page of the dashboards has every widget, chart, filter and file, and none that is not")
+	void theDashboardPageHasEveryKind() throws Exception {
+		Path page = docs(DASHBOARDS);
+		String text = Files.readString(page);
+		List<String> wrong = new ArrayList<>();
+		String panels = "components/explore-data/config-panels/";
+		compareNames(page, "widgets", listIn(panels + "VisualizeAs.tsx", "const TYPES", "label: \"([^\"]+)\""), firstCells(page, "Choose How to Show It", BOLD).keySet(), wrong);
+		compareNames(page, "charts", listIn(panels + "ChartConfig.tsx", "const CHART_TYPES", "label: \"([^\"]+)\""), all(BOLD, lineWith(text, "A chart can be ").replaceFirst("\\. You pick.*", "")), wrong);
+		compareNames(page, "filters", listIn("lib/explore-data/filter-kinds.ts", "const FILTER_KINDS", "label: \"([^\"]+)\""), firstCells(page, "Filters", BOLD).keySet(), wrong);
+
+		String names = Files.readString(Path.of(CANVAS, "components/explore-data/widget-names.ts"));
+		Set<String> elements = listIn("components/explore-data/SchemaBrowser.tsx", "activeTab === \"elements\" && (", "type: \"(\\w+)\"").stream()
+				.map(type -> all("\\b" + type + ": \"([^\"]+)\"", names).iterator().next()).collect(Collectors.toCollection(TreeSet::new));
+		compareNames(page, "UI elements", elements, all(BOLD, lineWith(text, "Four more are under ").split(" on the left: ")[1]), wrong);
+
+		try (Stream<Path> files = Files.list(SALES_DASHBOARD)) {
+			compareNames(page, "files", files.map(file -> file.getFileName().toString()).filter(file -> file.startsWith("g-dashboard")).map(file -> file.substring("g-dashboard".length())).toList(),
+					all("(?m)^\\|[^|]*\\| `([^`]+)`", text.split("\n## A Dashboard as Files\n")[1]), wrong);
+		}
+		assertNothing(wrong);
+	}
+
+	/** The names in a list of the canvas' source, which begins with these words. */
+	private static Set<String> listIn(String file, String from, String name) throws IOException {
+		Matcher list = Pattern.compile(Pattern.quote(from) + ".*?\\n\\s*[\\]}](?:;| as)", Pattern.DOTALL).matcher(Files.readString(Path.of(CANVAS, file)));
+		assertTrue(list.find(), "no " + from + " in " + file);
+		return all(name, list.group());
+	}
+
+	@Test
+	@DisplayName("the first dashboard is the sample Country Sales, which an e2e test builds the same way")
+	void theFirstDashboardIsCountrySales() throws Exception {
+		String text = Files.readString(docs(DASHBOARDS));
+		String steps = text.substring(text.indexOf("\n## Your First Dashboard\n"), text.indexOf("\n## Day to Day\n"));
+		String recipe = Files.readString(Path.of(E2E, "dashboard-demos/recipes/cube-country-sales.recipe.ts"));
+		String cube = Files.readString(Path.of(ONLINE_SALES));
+
+		List<String> said = new ArrayList<>();
+		for (String member : all("(?:dimensions: \\[|measures: \\[|member: )'(\\w+)'", recipe))
+			said.add("**" + all("(?s)\\('" + member + "'\\) \\{\\s*label '([^']+)'", cube).iterator().next() + "**");
+		for (String value : all("values: \\[([^\\]]+)\\]", recipe))
+			said.addAll(List.of(value.replace('\'', '`').split(", ")));
+		for (String word : all("(?:currency|label|title): '([^']+)'", recipe))
+			said.add("`" + word + "`");
+		for (String column : all("column: '([^']+)'", recipe))
+			said.add("`" + column.substring(column.lastIndexOf('.') + 1) + "` of `" + column.substring(0, column.lastIndexOf('.')) + "`");
+		List<String> wrong = new ArrayList<>();
+		for (String words : said)
+			if (!steps.contains(words))
+				wrong.add(at(docs(DASHBOARDS), 0) + "the first dashboard does not say " + words + ", which the sample Country Sales has.");
+
+		// Its numbers are the ones that test sees on the published dashboard.
+		String test = Files.readString(Path.of(E2E, "specs/features/canvas-dashboard-demos.spec.ts"));
+		for (String number : all("(€?\\d+(?:,\\d{3})+(?:\\.\\d+)?|€\\d[\\d,.]*\\d)", steps))
+			if (!test.contains("'" + number + "'"))
+				wrong.add(at(docs(DASHBOARDS), 0) + "no test sees " + number + " on Country Sales.");
+		assertNothing(wrong);
+	}
+
+	@Test
+	@DisplayName("what the pages show of the sample Sales Dashboard is in its files")
+	void whatIsShownOfTheSampleIsInItsFiles() throws Exception {
+		StringBuilder sample = new StringBuilder();
+		try (Stream<Path> files = Files.list(SALES_DASHBOARD)) {
+			for (Path file : files.sorted().toList())
+				sample.append(Files.readString(file)).append('\n');
+		}
+		List<String> wrong = new ArrayList<>();
+		for (String page : List.of(DASHBOARDS, VALUES)) {
+			for (Example code : blocksOf(docs(page), "groovy"))
+				if (!sample.toString().contains("\n" + code.text))
+					wrong.add(at(code.file, code.line) + "this is not in the files of the sample.");
+			for (Example html : blocksOf(docs(page), "html"))
+				for (String shown : all("(component-id=\"\\w+\"(?: field=\"\\w+\")?)", html.text))
+					if (!sample.toString().contains(shown))
+						wrong.add(at(html.file, html.line) + "the sample has no " + shown + ".");
+		}
+		assertNothing(wrong);
+	}
+
+	@Test
+	@DisplayName("the queries of the dashboard pages answer on the sample databases")
+	void theQueriesOfTheDashboardPagesAnswer() throws Exception {
+		List<Map<String, Object>> country = List.of(Map.of("id", "country", "type", "String"));
+		List<Example> scripts = blocksOf(docs(PERFORMANCE), "groovy").stream().filter(example -> !ROOT.matcher(example.text).find()).toList();
+		assertEquals(3, scripts.size(), "components, two databases, Redis");
+
+		try (Connection duckDb = NorthwindFixture.readOnly(); Connection sqlite = DriverManager.getConnection("jdbc:sqlite:" + NorthwindFixture.sqliteFile())) {
+			// In a widget a filter is ${country}, in a script :country. Nothing picked, its line is left out.
+			String sql = blocksOf(docs(DASHBOARDS), "sql").get(0).text.replace("${country}", ":country");
+			String widget = "component('one') { ctx.reportData = query('''\n" + sql + "''') }";
+			int[] places = new int[2];
+			for (String picked : List.of("", "Germany")) {
+				List<Map<String, Object>> rows = PublishedDataScript.run(widget, duckDb, Map.of("country", picked), country).get("one");
+				assertEquals(List.of("category", "product", "units"), rows.isEmpty() ? List.of() : List.copyOf(rows.get(0).keySet()));
+				places[picked.isEmpty() ? 0 : 1] = rows.stream().mapToInt(row -> ((Number) row.get("units")).intValue()).sum();
+			}
+			assertTrue(places[1] < places[0], "Germany sells less than all of them");
+
+			// Every component answers, with the columns its chart or its table shows.
+			Map<String, List<Map<String, Object>>> rows = PublishedDataScript.run(scripts.get(0).text, sqlite, Map.of(), List.of());
+			List<String> wrong = new ArrayList<>();
+			for (Example look : blocksOf(docs(PERFORMANCE), "groovy"))
+				if (ROOT.matcher(look.text).find()) {
+					String component = all("^\\w+\\('(\\w+)'\\)", look.text).iterator().next();
+					Set<String> columns = rows.getOrDefault(component, List.of()).stream().flatMap(row -> row.keySet().stream()).collect(Collectors.toSet());
+					for (String field : all("(?:field|labelField) ['\"](\\w+)['\"]", look.text))
+						if (!columns.contains(field))
+							wrong.add(at(look.file, look.line) + component + " has no column " + field + ": " + columns);
+				}
+			assertNothing(wrong);
+
+			String another = "ctx.getConnection('rbt-sample-northwind-duckdb-4f2')";
+			assertTrue(scripts.get(1).text.contains(another), "the other database is the sample");
+			PublishedDataScript.run(scripts.get(1).text.replace(another + ", ", ""), duckDb, Map.of(), List.of())
+					.forEach((component, answer) -> assertTrue(((Number) answer.get(0).get(component)).intValue() > 0, component));
+		}
+	}
+
+	@Test
+	@DisplayName("Redis is where the page says, and the script for it compiles")
+	void redisIsWhereThePageSays() throws Exception {
+		String page = Files.readString(docs(PERFORMANCE));
+		String script = blocksOf(docs(PERFORMANCE), "groovy").stream().map(Example::text).filter(text -> text.contains("RedisClient")).findFirst().orElseThrow();
+		new GroovyShell(getClass().getClassLoader(), Scripting.dataScriptConfiguration()).parse(script);
+
+		String pack = Files.readString(Path.of(PRODUCT, "db/docker-compose.yml"));
+		String port = all("\\$\\{REDIS_PORT:-(\\d+)}", pack).iterator().next();
+		assertTrue(script.contains("redis://:" + all("requirepass \\$\\{REDIS_PASSWORD:-(\\w+)}", pack).iterator().next() + "@localhost:" + port + "'"), "the address in the script");
+		assertTrue(page.contains("`" + all("(?s)\n  redis:\n.*?container_name: (\\S+)", pack).iterator().next() + ":" + port + "`"), "the address in Docker");
+		assertTrue(Files.readString(Path.of(COMPONENTS, "../shared/auto-refresh.ts")).contains(all("(data-[a-z-]+)=", blocksOf(docs(PERFORMANCE), "html").get(0).text).iterator().next()), "the attribute that refreshes");
+	}
+
+	/** Every place where a text has this, by its first group. */
+	private static Set<String> all(String pattern, String text) {
+		return Pattern.compile(pattern).matcher(text).results().map(found -> found.group(1)).collect(Collectors.toCollection(TreeSet::new));
+	}
+
+	private static String lineWith(String text, String words) {
+		return text.lines().filter(line -> line.contains(words)).findFirst().orElseThrow(() -> new AssertionError("no \"" + words + "\""));
+	}
+
+	// ── 7. Links, pictures and live demos ────────────────────────────────────
 
 	@Test
 	@DisplayName("every link, picture and live demo in the docs is there")
@@ -646,8 +878,7 @@ class DocsPagesTest {
 			while (link.find()) {
 				String[] address = link.group(1).split("#", 2);
 				String path = address[0].replaceFirst("\\?.*", "");
-				Path target = path.isEmpty() ? page : Stream.of("content" + path + ".mdx", "content" + path + "/index.mdx", "public" + path)
-						.map(one -> Path.of(SITE, one)).filter(Files::isRegularFile).findFirst().orElse(null);
+				Path target = path.isEmpty() ? page : fileAt(path);
 				if (target == null || address.length > 1 && !anchorsOf(target).contains(address[1]))
 					wrong.add(at(page, lineAt(text, link.start())) + link.group(1) + " leads nowhere.");
 			}
@@ -658,6 +889,32 @@ class DocsPagesTest {
 					wrong.add(at(page, lineAt(text, demo.start())) + "DataPallas ships no " + demo.group(1) + ".");
 		}
 		assertNothing(wrong);
+	}
+
+	@Test
+	@DisplayName("every link from the product to the docs leads somewhere")
+	void everyLinkOfTheProductLeadsSomewhere() throws Exception {
+		List<String> wrong = new ArrayList<>();
+		for (String folder : List.of("../../README.md", "src/main", FRONTEND, PRODUCT))
+			try (Stream<Path> files = Files.walk(Path.of(folder))) {
+				for (Path file : files.filter(one -> one.toString().matches(".*\\.(md|java|groovy|html|json|tsx?)") && !one.toString().contains("node_modules")).toList()) {
+					String text = Files.readString(file, StandardCharsets.ISO_8859_1);
+					Matcher link = Pattern.compile("datapallas\\.com(/docs/[\\w/.-]*\\w)(?:#([\\w-]+))?").matcher(text);
+					while (link.find()) {
+						Path target = fileAt(link.group(1));
+						// The pages of some demos have new names, and a redirect from the old ones.
+						if (!link.group(1).contains("/dashboard-examples/") && (target == null || link.group(2) != null && !anchorsOf(target).contains(link.group(2))))
+							wrong.add(file.normalize() + ":" + lineAt(text, link.start()) + ": " + link.group() + " leads nowhere.");
+					}
+				}
+			}
+		assertTrue(wrong.isEmpty(), () -> "Put this right in the product:\n" + String.join("\n", wrong) + "\n");
+	}
+
+	/** The page or the file at an address of the website, or null. */
+	private static Path fileAt(String path) {
+		return Stream.of("content" + path + ".mdx", "content" + path + "/index.mdx", "public" + path)
+				.map(one -> Path.of(SITE, one)).filter(Files::isRegularFile).findFirst().orElse(null);
 	}
 
 	/** Where a link to a part of this page may lead: its headings, by the names the website gives them, and what has a name of its own. */

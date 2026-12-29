@@ -119,7 +119,7 @@ Full documentation is available at **[datapallas.com/docs](https://datapallas.co
 
 Everything above is the doing side — install DataPallas and build the real dashboards, reports, customer portals and automations your business needs. But here's what sets DataPallas apart: it's also one of the best places to learn and master data itself — SQL, data modeling, ETL/ELT — on real, production-like data, with AI to guide you and your data never leaving your machine. So it isn't "data platform or learning platform" — it's both at once: ship production work today, and become a sharper data professional while you do it.
 
-<a href="https://datapallas.com/docs/quickstart#find-mnemosyne" target="_blank" rel="noopener noreferrer">Find Mnemosyne →</a>
+<a href="https://datapallas.com/docs/quickstart#finding-mnemosyne" target="_blank" rel="noopener noreferrer">Find Mnemosyne →</a>
 
 ### Learn Data
 
