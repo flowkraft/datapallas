@@ -24,14 +24,8 @@ const SAMPLE_IDS: DashboardComponentIds = {
   orderExplorer:   'orderExplorer',
 };
 
-/** What the page says it is: the title and a piece of the purpose line under it. */
-export interface DashboardHeader {
-  title: string;
-  subtitle: string;
-}
-
-/** The shipped g-dashboard sample's own title and purpose line. */
-const SAMPLE_HEADER: DashboardHeader = {
+/** The shipped g-dashboard sample's own title and a piece of the purpose line under it. */
+const SAMPLE_HEADER = {
   title: 'Sales Performance',
   subtitle: 'revenue, orders and average order value',
 };
@@ -71,7 +65,6 @@ export async function assertDashboardRendersCorrectly(
   reportCode: string,
   country?: string,
   componentIds?: DashboardComponentIds,
-  header: DashboardHeader = SAMPLE_HEADER,
 ) {
   const ids = componentIds ?? SAMPLE_IDS;
   const countryParam = country ? `&country=${encodeURIComponent(country)}` : '';
@@ -79,9 +72,9 @@ export async function assertDashboardRendersCorrectly(
   // ── 1. Header & layout (g-dashboard sample HTML template only) ──
   if (!componentIds) {
     // The page says what it is for before it says anything else (D2).
-    await expect(page.locator('#dashTitle')).toHaveText(header.title, { timeout: 30000 });
+    await expect(page.locator('#dashTitle')).toHaveText(SAMPLE_HEADER.title, { timeout: 30000 });
     await expect(page.locator('#dashSubtitle'))
-      .toContainText(header.subtitle, { timeout: 10000 });
+      .toContainText(SAMPLE_HEADER.subtitle, { timeout: 10000 });
     // Each tile by its own id; the four numbers share one data call, so one component id.
     await expect(page.locator('[id="widgetValue-atomicValues"]')).toHaveCount(4, { timeout: 15000 });
     await expect(page.locator('[id="widgetChart-revenueTrend"]')).toHaveCount(1, { timeout: 15000 });

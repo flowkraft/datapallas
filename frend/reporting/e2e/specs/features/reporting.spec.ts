@@ -1671,7 +1671,8 @@ function configureAndRunReportGeneration2(
       ft = ft.dropDownSelectOptionHavingValue('#dsTypes', 'ds.scriptfile');
       if (params.dataSourceConfig?.groovyScript) {
         ft = ft
-          .waitOnElementToBecomeVisible(ids.codeEditor)
+          // The empty script the app loads after the choice of the data source: pasted before it, the script would be lost
+          .waitOnElementToContainText(ids.codeEditor, '// Groovy Datasource Script')
           .setCodeJarContentSingleShot(
             ids.codeEditor,
             params.dataSourceConfig.groovyScript,

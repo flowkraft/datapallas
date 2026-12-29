@@ -719,7 +719,8 @@ log.info("Invoice data ready: {} invoices", ctx.reportData.size())
 `;
 
       ft = ft
-        .waitOnElementToBecomeVisible('#groovyScriptEditor')
+        // The empty script the app loads after the choice of the data source: pasted before it, the script would be lost
+        .waitOnElementToContainText('#groovyScriptEditor', '// Groovy Datasource Script')
         .setCodeJarContentSingleShot('#groovyScriptEditor', groovyScript);
 
       // Verify we see 3 invoices

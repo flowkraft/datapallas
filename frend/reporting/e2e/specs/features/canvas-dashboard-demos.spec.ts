@@ -20,7 +20,8 @@
 //   E2E_SPEC='canvas-dashboard-demos' E2E_GREP='DD14' bash asbl/ci/dp-ci.sh e2e        (one demo)
 //   E2E_DD_SCREENSHOTS=1 E2E_SPEC='canvas-dashboard-demos' bash asbl/ci/dp-ci.sh e2e
 //       (also takes the "How it was built" pictures, build-shots.ts: into the docs site's
-//        public/images/docs/dashboard-demos/<nn>-<id>/, with a steps.json beside them)
+//        public/images/docs/dashboard-demos/<nn>-<id>/, with a steps.json beside them; Country Sales
+//        takes the pictures of the docs page "Dashboards", docs-shots.ts)
 //   E2E_DD_WRITE_CANVASES=1 E2E_SPEC='canvas-dashboard-demos' bash asbl/ci/dp-ci.sh e2e
 //       (after a change in the Canvas that is meant to be: writes the canvases that ship, canvas-parity.ts)
 //
@@ -46,6 +47,7 @@ import {
 import { assertSameCanvas, stateOf } from '../../helpers/dashboard-demos/canvas-parity';
 import { runRecipe } from '../../helpers/dashboard-demos/recipe-runner';
 import { createBuildShots } from '../../helpers/dashboard-demos/build-shots';
+import { createDocsShots } from '../../helpers/dashboard-demos/docs-shots';
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 import { COUNTRY_SALES, RECIPES } from '../../dashboard-demos/recipes';
 import {
@@ -171,7 +173,8 @@ test.describe('Dashboard Demos rebuilt in the Canvas', () => {
 
     try {
       await withFreshCanvas(page, 'E2E Country Sales', async (canvasId) => {
-        const published = await runRecipe(page, COUNTRY_SALES);
+        const shots = createDocsShots(page);
+        const published = await runRecipe(page, COUNTRY_SALES, { capture: shots.capture });
         reportId = published.reportId;
 
         // The canvas is the one that ships. Which of the cube's ready-made questions the page offers is said in the file only: the
@@ -206,6 +209,7 @@ test.describe('Dashboard Demos rebuilt in the Canvas', () => {
         await expect(byCategory, "Germany's Displays").toContainText('€261,897.29');
         await expect(cube.locator('#chipDashFilter-Country'), 'the cube follows too').toContainText('Country: Germany', { timeout: 60_000 });
         watch.assertNone('Country Sales rebuilt, on its own page');
+        await shots.finish();
       });
     } finally {
       if (reportId) await deleteReportAsAdmin(reportId);

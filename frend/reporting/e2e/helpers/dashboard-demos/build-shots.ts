@@ -299,7 +299,7 @@ async function noWidgetInError(page: Page): Promise<void> {
 }
 
 /** The Canvas' own toasts (success, info) are not part of a step; an error toast stays. */
-async function hideCanvasToasts(page: Page): Promise<void> {
+export async function hideCanvasToasts(page: Page): Promise<void> {
   await page.evaluate(() => {
     if (document.getElementById('__hide_canvas_toasts_for_screenshots')) return;
     const style = document.createElement('style');
