@@ -8,7 +8,7 @@
  * Pure, so `npm test` asks it directly - see chart-build.test.ts.
  */
 import { boxPlotFromDrawn, boxTooltipLines } from './box-plot.ts';
-import { applyBubbleRoom, applyDateLabels, applyShareStackMax } from './chart-axes.ts';
+import { applyBubbleRoom, applyDateLabels, applyShareStackMax, inPageColors } from './chart-axes.ts';
 import { colorAt, seenThrough } from './chart-colors.ts';
 import { applyGoal, isGoal } from './chart-goal.ts';
 import { legendShown, readableLegend } from './chart-legend.ts';
@@ -17,6 +17,7 @@ import { isSlices } from './chart-parts.ts';
 import { asPoints, isTrendLine } from './chart-points.ts';
 import { chartRows, OTHER_COLOR, type DataSettings, type DrawnRows } from './chart-rows.ts';
 import { asFunnel, asWaterfall } from './chart-steps.ts';
+import type { PageColors } from './color-under.ts';
 import { nameForReader } from './column-titles.ts';
 import { numberFormatOf } from './number-settings.ts';
 import { writeNumber, writtenLike, type DashboardNumbers, type NumberFormat } from './number-format.ts';
@@ -43,9 +44,7 @@ export interface ChartSettings extends DataSettings, NumberFormat {
 }
 
 /** What a chart takes from the page it is on. */
-export interface ChartHost {
-  text: string;
-  grid: string;
+export interface ChartHost extends PageColors {
   colors: readonly string[];
   /** The box has a height of its own, and the chart takes it. */
   fills?: boolean;
@@ -96,7 +95,9 @@ export function buildChart(settings: ChartSettings, given: ChartGiven, host: Cha
   const datasets = drawn.datasets.map((ds) => (isRow && ds.yAxisID === RIGHT_AXIS ? { ...ds, yAxisID: undefined, xAxisID: 'x1' } : { ...ds }));
 
   const options = merged(defaultsOf(type, isRow, datasets, settings, host), own);
-  if (isSlices(type)) delete options.scales;
+  // Slices have no axis, but for the one that goes round under a polar area.
+  if (type === 'polarArea') options.scales = { r: options.scales?.r ?? {} };
+  else if (isSlices(type)) delete options.scales;
   if (settings.stacked === 'percent') options[STACK_PERCENT_KEY] = true;
   const text = labelsOf(settings, type);
   if (text) options.plugins = { ...options.plugins, [VALUE_LABELS_PLUGIN_ID]: { display: true, text } };
@@ -224,7 +225,8 @@ function asBoxPlot({ data, options }: Built): Dict {
 
 const isNegative = (point: any): boolean => (typeof point === 'number' ? point < 0 : typeof point?.y === 'number' && point.y < 0);
 
-function applyColors(config: Dict, type: string, { text, grid, colors }: ChartHost): void {
+function applyColors(config: Dict, type: string, host: ChartHost): void {
+  const { text, grid, colors } = host;
   const datasets: any[] = config.data.datasets;
   const labels: unknown[] = config.data.labels ?? [];
   datasets.forEach((ds, i) => {
@@ -264,15 +266,10 @@ function applyColors(config: Dict, type: string, { text, grid, colors }: ChartHo
   options.color ??= text;
   options.plugins = { ...options.plugins, title: { color: text, ...options.plugins?.title } };
   const hasNegative = datasets.some((ds) => Array.isArray(ds.data) && ds.data.some(isNegative));
+  // Bars go up and down from the zero: it stands out among the lines.
+  const line = hasNegative ? (at: any) => (at?.tick?.value === 0 ? seenThrough(text, 0.45) : grid) : grid;
   for (const key of Object.keys(options.scales ?? {})) {
-    const scale = { ...options.scales[key] };
-    scale.ticks = { color: text, ...scale.ticks };
-    scale.border = { color: grid, ...scale.border };
-    // Bars go up and down from the zero: it stands out among the lines.
-    const line = hasNegative ? (at: any) => (at?.tick?.value === 0 ? seenThrough(text, 0.45) : grid) : grid;
-    scale.grid = { color: line, ...scale.grid };
-    if (scale.title) scale.title = { color: text, ...scale.title };
-    options.scales = { ...options.scales, [key]: scale };
+    options.scales = { ...options.scales, [key]: inPageColors(options.scales[key], host, line) };
   }
 }
 

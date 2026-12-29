@@ -9,6 +9,7 @@
   import { NO_NAME, summaryOf } from '../shared/pivot-fields';
   import { nameForReader } from '../shared/column-titles';
   import type { CellFormat } from '../shared/cell-format';
+  import { onThemeChange, pageColors } from '../shared/color-under';
   import { followDashboard, type DashboardValues } from '../shared/dashboard-values';
   import { writeNumber } from '../shared/number-format';
   import { PivotData, aggregators as defaultAggregators, aggregationLabel, getSort, sortAs } from './services/pivot-data';
@@ -167,6 +168,7 @@
   /** What the dashboard around it says for all its widgets. */
   let dashboard: DashboardValues = {};
   let stopFollowing: (() => void) | undefined;
+  let stopWatchingTheme: (() => void) | undefined;
   let outputContainer: HTMLDivElement;
   let chartCanvas: HTMLCanvasElement;
   let chartInstance: any = null;
@@ -381,6 +383,7 @@
   
   onMount(async () => {
     stopFollowing = followDashboard(container, (values) => { dashboard = values; });
+    stopWatchingTheme = onThemeChange(takePageColors);
     await tick();
     injectStyles();
     
@@ -469,6 +472,7 @@
 
   onDestroy(() => {
     stopFollowing?.();
+    stopWatchingTheme?.();
     destroyChart();
   });
 
@@ -551,7 +555,7 @@
           showColTotals: colTotals,
           showSubtotals: subtotals,
         });
-        container.style.setProperty('--pvt-surface', colourBehind(container));
+        takePageColors();
       } else if (isChartRenderer) {
         renderChart();
       }
@@ -562,6 +566,11 @@
     }
   }
   
+  function takePageColors() {
+    container.style.setProperty('--pvt-surface', colourBehind(container));
+    if (chartInstance) renderChart();
+  }
+
   /** The colour the table lies on: the names that stay in sight cover the numbers that pass under them. */
   function colourBehind(element: Element): string {
     for (let at: Element | null = element; at; at = at.parentElement ?? at.assignedSlot ?? (at.getRootNode() as ShadowRoot).host ?? null) {
@@ -582,7 +591,7 @@
     }
 
     const [value] = tableNow().values;
-    const config = getChartConfigForRenderer(type, value.pivot, value.title);
+    const config = getChartConfigForRenderer(type, value.pivot, value.title, pageColors(container));
     
     try {
       const mod = await import('chart.js/auto');
@@ -1080,7 +1089,7 @@
   {#if !fieldList}
     <div class="pvtOutput" bind:this={outputContainer}></div>
   {:else}
-    <table class="pvtUi">
+    <table class="pvtUi" class:pvtWithChart={isChartRenderer}>
       <tbody>
         {#if horizUnused}
           <tr>{@render typeCell()}{@render zone('pvtUnused pvtHorizList', unusedAttrs, onDropUnused)}</tr>
@@ -1127,6 +1136,13 @@
 }
 .pvtUi td.pvtOutput {
   vertical-align: top;
+}
+/* A chart has no width of its own: it takes all that the fields around it leave. */
+.pvtUi.pvtWithChart, .pvtUi.pvtWithChart td.pvtOutput {
+  width: 100%;
+}
+.pvtUi.pvtWithChart .pvtDropdownCurrent {
+  min-width: max-content;
 }
 /* The names stay in sight while the numbers pass under them, so they lie on the colour behind the table; and lines that
    move with a cell belong to it, which only separate borders do. */

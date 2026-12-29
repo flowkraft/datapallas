@@ -15,7 +15,7 @@ const rows = [
   { product: 'Chair', kind: 'home', rating: null, units_sold: 10, revenue: 50 },
   { product: 'Shelf', kind: 'home', rating: 3, units_sold: 0, revenue: 0 },
 ];
-const host: ChartHost = { text: '#111111', grid: '#eeeeee', colors: ['#0000aa', '#00aa00', '#aa0000'] };
+const host: ChartHost = { text: '#111111', grid: '#eeeeee', page: '#ffffff', colors: ['#0000aa', '#00aa00', '#aa0000'] };
 const build = (settings: ChartSettings, data: any[] = rows) =>
   buildChart({ type: 'scatter', labelField: 'rating', datasets: [{ field: 'units_sold' }], ...settings }, { rows: data }, host);
 const config = (settings: ChartSettings, data?: any[]) => build(settings, data).config;

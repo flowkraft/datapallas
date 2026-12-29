@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { buildChart, type ChartHost, type ChartSettings } from './chart-build.ts';
 import { areShares, shareOf } from './chart-parts.ts';
 
-const host: ChartHost = { text: '#111111', grid: '#eeeeee', colors: ['#0000aa', '#00aa00', '#aa0000'] };
+const host: ChartHost = { text: '#111111', grid: '#eeeeee', page: '#ffffff', colors: ['#0000aa', '#00aa00', '#aa0000'] };
 const build = (settings: ChartSettings, rows: any[]) =>
   buildChart({ labelField: 'step', datasets: [{ field: 'revenue' }], ...settings }, { rows }, host);
 const config = (settings: ChartSettings, rows: any[]) => build(settings, rows).config;

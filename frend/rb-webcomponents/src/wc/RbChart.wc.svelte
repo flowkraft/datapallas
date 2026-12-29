@@ -9,8 +9,8 @@
   import { VALUE_LABELS_PLUGIN_ID, valueLabelsPlugin } from '../shared/value-labels';
   import { goalLinePlugin } from '../shared/chart-goal';
   import { buildChart, type ChartGiven, type ChartSettings } from '../shared/chart-build';
-  import { PALETTES, paletteOf, seenThrough } from '../shared/chart-colors';
-  import { onThemeChange } from '../shared/color-under';
+  import { PALETTES, paletteOf } from '../shared/chart-colors';
+  import { onThemeChange, pageColors } from '../shared/color-under';
   import { followDashboard, type DashboardValues } from '../shared/dashboard-values';
   import { numberSettings } from '../shared/number-settings';
   import { rbClient } from '../shared/rb-client';
@@ -159,16 +159,16 @@
   function hostOf(ChartJs: any) {
     const styles = getComputedStyle(container);
     const said = (name: string) => styles.getPropertyValue(name).trim();
-    const text = styles.color.trim() || '#333';
-    const pageColors = said('--rb-chart-palette').split(',').map((color) => color.trim()).filter(Boolean);
+    const page = pageColors(container);
+    const hostPalette = said('--rb-chart-palette').split(',').map((color) => color.trim()).filter(Boolean);
     const legendOf = (options: any) => options?.plugins?.legend?.labels?.generateLabels;
     return {
-      text,
-      grid: said('--rb-chart-grid') || seenThrough(text, 0.12),
+      ...page,
+      grid: said('--rb-chart-grid') || page.grid,
       // The author's own pick first: a named set beats the host's CSS contract and the house colours,
       // because it is this chart's own setting rather than the page's. A chart that names none is
       // drawn in the set its dashboard names for all its charts (#31), if any.
-      colors: paletteOf(settings.palette) ?? paletteOf(dashboard.palette) ?? (pageColors.length ? pageColors : PALETTES[0].colors),
+      colors: paletteOf(settings.palette) ?? paletteOf(dashboard.palette) ?? (hostPalette.length ? hostPalette : PALETTES[0].colors),
       fills: fillHeight,
       isWide: container.clientWidth > 1.4 * container.clientHeight,
       // A report opens with a movement; a chart its host is changing answers at once.

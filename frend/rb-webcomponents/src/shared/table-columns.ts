@@ -104,9 +104,11 @@ function tabulatorColumn(column: Column, rows: () => Row[], { totals, currency, 
   }
   if (out.formatter === undefined) {
     out.formatter = write;
+    // Tabulator finds the editor of a column by the name of its formatter, and this one has none.
+    if (out.editor === true) out.editor = 'input';
     if (isWrittenAsNumber(formatIn(rows()), held[0])) {
       out.hozAlign ??= 'right';
-      out.headerHozAlign ??= 'right';
+      out.headerHozAlign ??= out.hozAlign;
     }
   }
   if (totals && out.bottomCalc === undefined && total !== 'none' && (total || hasTotal(field, formatIn(rows())))) {

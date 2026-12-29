@@ -14,7 +14,7 @@ const rows = [
   { channel: 'web', revenue: 50, orders: 5, target: 60 }, { channel: 'store', revenue: 120, orders: 9, target: 100 }, { channel: 'phone', revenue: 80, orders: 2, target: 90 },
 ];
 const months = ['2024-01-01', '2024-02-01', '2024-03-01'].map((month, i) => ({ month, revenue: 10 * i + 5, orders: i + 1 }));
-const host: ChartHost = { text: '#111111', grid: '#eeeeee', colors: ['#0000aa', '#00aa00', '#aa0000'] };
+const host: ChartHost = { text: '#111111', grid: '#eeeeee', page: '#ffffff', colors: ['#0000aa', '#00aa00', '#aa0000'] };
 const build = (settings: ChartSettings, data: any[] = rows, on: Partial<ChartHost> = {}) =>
   buildChart({ labelField: 'channel', datasets: [{ field: 'revenue' }], ...settings }, { rows: data }, { ...host, ...on });
 const config = (settings: ChartSettings, data?: any[], on?: Partial<ChartHost>) => build(settings, data, on).config;
@@ -186,6 +186,27 @@ describe('a radar', () => {
     const { type, data } = config({ type: 'radar', datasets: [{ field: 'revenue' }, { field: 'orders' }] }, rows);
     assert.equal(type, 'radar');
     for (const ds of data.datasets) assert.equal(ds.backgroundColor, seenThrough(ds.borderColor, 0.25));
+  });
+
+  test('and a polar area have a round axis in the colors of the page, a dark one too', () => {
+    const dark = { text: '#eeeeee', grid: '#333333', page: '#101010' };
+    for (const type of ['radar', 'polarArea']) {
+      const { r, ...others } = config({ type }, rows, dark).options.scales;
+      assert.deepEqual(others, {}, type);
+      assert.equal(r.ticks.color, '#eeeeee', type);
+      assert.equal(r.ticks.backdropColor, seenThrough('#101010', 0.75), type);
+      assert.equal(r.pointLabels.color, '#eeeeee', type);
+      assert.equal(r.grid.color, '#333333', type);
+      assert.equal(r.angleLines.color, '#333333', type);
+    }
+  });
+
+  test('keeps what its author says of that axis', () => {
+    const { r } = config({ type: 'polarArea', options: { scales: { r: { min: 50, ticks: { color: 'red' } }, y: { min: 0 } } } }).options.scales;
+    assert.equal(r.min, 50);
+    assert.equal(r.ticks.color, 'red');
+    assert.equal(config({ type: 'polarArea', options: { scales: { y: { min: 0 } } } }).options.scales.y, undefined);
+    assert.equal(config({ type: 'pie', options: { scales: { y: { min: 0 } } } }).options.scales, undefined);
   });
 });
 

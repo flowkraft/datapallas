@@ -77,6 +77,21 @@ describe('how the cells of a column are written', () => {
     assert.equal(shown(group.columns[1], 2253), '2,253');
   });
 
+  test('its title stands over its numbers, where the author put them too', () => {
+    const at = (column: any) => [column.hozAlign, column.headerHozAlign];
+    assert.deepEqual(at(made(said({ field: 'quantity' }))[1]), ['right', 'right']);
+    assert.deepEqual(at(made(said({ field: 'quantity', hozAlign: 'left' }))[1]), ['left', 'left']);
+    assert.deepEqual(at(made(said({ field: 'quantity', hozAlign: 'left', headerHozAlign: 'center' }))[1]), ['left', 'center']);
+  });
+
+  test('one that can be edited opens a field to type in, unless its author says which editor', () => {
+    const editor = (column: any) => made(said({ field: 'quantity', ...column }))[1].editor;
+    assert.equal(editor({ editor: true }), 'input');
+    assert.equal(editor({ editor: 'number' }), 'number');
+    assert.equal(editor({ editor: true, formatter: 'star' }), true, 'Tabulator knows the editor of its own formatters');
+    assert.equal(editor({}), undefined);
+  });
+
   test('the numbers of one column have the same decimals', () => {
     const [weight] = made({}, [{ weight: 1 }, { weight: 2.5 }]);
     assert.equal(shown(weight, 1), '1.0');

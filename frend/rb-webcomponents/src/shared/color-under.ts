@@ -1,3 +1,5 @@
+import { seenThrough } from './chart-colors.ts';
+
 /**
  * The color of the page where an element stands: every layer behind it, painted one over the other. A table that takes the look of
  * its page has no ground of its own, and a column that stays while the others scroll needs one, or they show through it.
@@ -13,6 +15,14 @@ export function colorUnder(element: Element): string {
   }
   const [red, green, blue] = paint.getImageData(0, 0, 1, 1).data;
   return `rgb(${red}, ${green}, ${blue})`;
+}
+
+/** What a drawing takes from the page it stands on: a canvas knows no `currentColor`. */
+export interface PageColors { text: string; grid: string; page: string }
+
+export function pageColors(element: Element): PageColors {
+  const text = getComputedStyle(element).color.trim() || '#333';
+  return { text, grid: seenThrough(text, 0.12), page: colorUnder(element) };
 }
 
 /** Calls back once the page has changed its colors: a theme is an attribute of the page, and one that fades from the old colors to the new

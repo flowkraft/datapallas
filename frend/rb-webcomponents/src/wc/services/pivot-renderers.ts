@@ -4,6 +4,9 @@
 
 import type { PivotData } from './pivot-data.ts';
 import type { ChartJSData, ChartJSDataset, HeatmapMode } from './pivot-types.ts';
+import { inPageColors } from '../../shared/chart-axes.ts';
+import { isSlices } from '../../shared/chart-parts.ts';
+import type { PageColors } from '../../shared/color-under.ts';
 import { NO_NAME } from '../../shared/pivot-fields.ts';
 
 // ============================================================================
@@ -73,7 +76,8 @@ export function transformPivotDataToChartJS(
 export function getChartConfigForRenderer(
   type: string,
   pivotData: PivotData,
-  valueTitle: string
+  valueTitle: string,
+  page: PageColors
 ): { type: string; data: ChartJSData; options: any } {
   const rendererConfigs: Record<string, ChartRenderOptions & { chartType: string; chartOptions?: any }> = {
     groupedColumnChart: { chartType: 'bar', transpose: false },
@@ -95,13 +99,12 @@ export function getChartConfigForRenderer(
   const chartOptions: any = {
     responsive: true,
     maintainAspectRatio: false,
+    color: page.text,
   };
 
-  if (config.stacked) {
-    chartOptions.scales = {
-      x: { stacked: true },
-      y: { stacked: true },
-    };
+  if (!isSlices(config.chartType)) {
+    const axis = config.stacked ? { stacked: true } : {};
+    chartOptions.scales = { x: inPageColors(axis, page), y: inPageColors(axis, page) };
   }
 
   if (config.horizontal) {

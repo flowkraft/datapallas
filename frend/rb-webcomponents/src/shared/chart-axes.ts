@@ -15,10 +15,14 @@
  * Large numbers. An axis that reaches a million writes its numbers short, €500K and €4M: €4,000,000 takes a third of a small
  * chart, and the exact number is in the tooltip. An axis of smaller ones writes them out.
  *
+ * Colors. Those of the page: Chart.js's own are for a white one.
+ *
  * Pure, so `npm test` asks it directly - see chart-axes.test.ts.
  */
 
 import { readableName, writeDate, writeName } from './cell-format.ts';
+import { seenThrough } from './chart-colors.ts';
+import type { PageColors } from './color-under.ts';
 import { numberIn, writeTick, type NumberFormat } from './number-format.ts';
 import { stepOf } from './time-line.ts';
 
@@ -48,6 +52,19 @@ export function tickWriter(how: NumberFormat): (value: unknown, index?: number, 
     const all = ticks.map((tick) => numberIn(tick?.value)).filter((n): n is number => n !== null);
     const isLong = how.compact === undefined && all.some((n) => Math.abs(n) >= LONG_NUMBER);
     return writeTick(value, isLong && new Set(all.map((n) => writeTick(n, short))).size === new Set(all).size ? short : how);
+  };
+}
+
+/** An axis in the colors of its page. One that goes round names its corners too, and its numbers stand on the drawing, on a piece of the page. */
+export function inPageColors(axis: Record<string, any>, { text, grid, page }: PageColors, line: unknown = grid): Record<string, any> {
+  return {
+    ...axis,
+    ticks: { color: text, backdropColor: seenThrough(page, 0.75), ...axis.ticks },
+    border: { color: grid, ...axis.border },
+    grid: { color: line, ...axis.grid },
+    angleLines: { color: grid, ...axis.angleLines },
+    pointLabels: { color: text, ...axis.pointLabels },
+    ...(axis.title ? { title: { color: text, ...axis.title } } : {}),
   };
 }
 
