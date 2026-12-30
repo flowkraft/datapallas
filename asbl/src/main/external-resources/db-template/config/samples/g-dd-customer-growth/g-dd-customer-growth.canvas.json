@@ -5,35 +5,6 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-customer-growth",
   "state": {
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "segment",
-          "label": "Segment",
-          "type": "string",
-          "control": "radio",
-          "choices": "SELECT DISTINCT \"segment\" FROM \"dash_demo\".\"customers\" WHERE \"segment\" IS NOT NULL ORDER BY \"segment\""
-        },
-        {
-          "id": "acquisitionChannel",
-          "label": "Acquisition channel",
-          "type": "string",
-          "control": "multiselect",
-          "choices": "SELECT DISTINCT \"acquisition_channel\" FROM \"dash_demo\".\"customers\" WHERE \"acquisition_channel\" IS NOT NULL ORDER BY \"acquisition_channel\"",
-          "defaultValue": []
-        }
-      ],
-      "columns": {
-        "segment": {
-          "table": "dash_demo.customers",
-          "column": "segment"
-        },
-        "acquisitionChannel": {
-          "table": "dash_demo.customers",
-          "column": "acquisition_channel"
-        }
-      }
-    },
     "widgets": [
       {
         "id": "w-dd09-text-title",
@@ -286,11 +257,66 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(1.0 * count(CASE WHEN b.orders > 1 THEN 1 END) / count(*), 4) AS repeat_buyer_pct\nFROM (SELECT (SELECT count(*) FROM dash_demo.orders o\n              WHERE o.customer_id = c.customer_id\n                AND o.status <> 'cancelled') AS orders\n      FROM dash_demo.customers c\n      WHERE true\n        AND c.segment = ${segment}\n        AND c.acquisition_channel IN (${acquisitionChannel})\n     ) b",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "customer_segment",
+                "operator": "equals",
+                "value": "${segment}"
+              },
+              {
+                "column": "customer_acquisition_channel",
+                "operator": "in",
+                "value": "${acquisitionChannel}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "customer_segment",
+                "column": "segment",
+                "way": [
+                  {
+                    "from": [
+                      "customer_id"
+                    ],
+                    "table": "customers",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "customer_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "customer_acquisition_channel",
+                "column": "acquisition_channel",
+                "way": [
+                  {
+                    "from": [
+                      "customer_id"
+                    ],
+                    "table": "customers",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "customer_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT \"orders\".\"order_id\" AS \"order_id\", \"orders\".\"customer_id\" AS \"customer_id\", \"orders\".\"order_ts\" AS \"order_ts\", \"orders\".\"channel\" AS \"channel\", \"orders\".\"device\" AS \"device\", \"orders\".\"status\" AS \"status\", \"orders\".\"country_code\" AS \"country_code\", \"orders\".\"city_id\" AS \"city_id\", \"orders\".\"subtotal\" AS \"subtotal\", \"orders\".\"discount_amount\" AS \"discount_amount\", \"orders\".\"shipping_fee\" AS \"shipping_fee\", \"orders\".\"tax_amount\" AS \"tax_amount\", \"orders\".\"total_amount\" AS \"total_amount\", \"orders\".\"warehouse_id\" AS \"warehouse_id\", \"orders\".\"carrier\" AS \"carrier\", \"orders\".\"shipped_ts\" AS \"shipped_ts\", \"orders\".\"promised_date\" AS \"promised_date\", \"orders\".\"delivered_ts\" AS \"delivered_ts\"\nFROM \"dash_demo\".\"orders\" \"orders\"\nLEFT JOIN \"dash_demo\".\"customers\" \"customer\" ON \"orders\".\"customer_id\" = \"customer\".\"customer_id\"\nWHERE \"customer\".\"segment\" = ${segment}\n  AND \"customer\".\"acquisition_channel\" IN (${acquisitionChannel})\nLIMIT 500",
           "tables": [
             "dash_demo.orders",
             "dash_demo.customers"
-          ]
+          ],
+          "sql": "SELECT round(1.0 * count(CASE WHEN b.orders > 1 THEN 1 END) / count(*), 4) AS repeat_buyer_pct\nFROM (SELECT (SELECT count(*) FROM dash_demo.orders o\n              WHERE o.customer_id = c.customer_id\n                AND o.status <> 'cancelled') AS orders\n      FROM dash_demo.customers c\n      WHERE true\n        AND c.segment = ${segment}\n        AND c.acquisition_channel IN (${acquisitionChannel})\n     ) b"
         },
         "displayConfig": {
           "_auto_type": true,
@@ -650,11 +676,66 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT b.bucket AS lifetime_orders,\n       count(*) AS customers\nFROM (SELECT CASE WHEN n.orders = 0 THEN 'none'\n                  WHEN n.orders = 1 THEN '1'\n                  WHEN n.orders <= 3 THEN '2-3'\n                  WHEN n.orders <= 5 THEN '4-5'\n                  WHEN n.orders <= 9 THEN '6-9'\n                  ELSE '10 or more' END AS bucket,\n             CASE WHEN n.orders = 0 THEN 0\n                  WHEN n.orders = 1 THEN 1\n                  WHEN n.orders <= 3 THEN 2\n                  WHEN n.orders <= 5 THEN 3\n                  WHEN n.orders <= 9 THEN 4\n                  ELSE 5 END AS sort_key\n      FROM (SELECT (SELECT count(*) FROM dash_demo.orders o\n                    WHERE o.customer_id = c.customer_id\n                      AND o.status <> 'cancelled') AS orders\n            FROM dash_demo.customers c\n            WHERE true\n              AND c.segment = ${segment}\n              AND c.acquisition_channel IN (${acquisitionChannel})\n           ) n\n     ) b\nGROUP BY 1, b.sort_key\nORDER BY b.sort_key",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "customer_segment",
+                "operator": "equals",
+                "value": "${segment}"
+              },
+              {
+                "column": "customer_acquisition_channel",
+                "operator": "in",
+                "value": "${acquisitionChannel}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "customer_segment",
+                "column": "segment",
+                "way": [
+                  {
+                    "from": [
+                      "customer_id"
+                    ],
+                    "table": "customers",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "customer_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "customer_acquisition_channel",
+                "column": "acquisition_channel",
+                "way": [
+                  {
+                    "from": [
+                      "customer_id"
+                    ],
+                    "table": "customers",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "customer_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT \"orders\".\"order_id\" AS \"order_id\", \"orders\".\"customer_id\" AS \"customer_id\", \"orders\".\"order_ts\" AS \"order_ts\", \"orders\".\"channel\" AS \"channel\", \"orders\".\"device\" AS \"device\", \"orders\".\"status\" AS \"status\", \"orders\".\"country_code\" AS \"country_code\", \"orders\".\"city_id\" AS \"city_id\", \"orders\".\"subtotal\" AS \"subtotal\", \"orders\".\"discount_amount\" AS \"discount_amount\", \"orders\".\"shipping_fee\" AS \"shipping_fee\", \"orders\".\"tax_amount\" AS \"tax_amount\", \"orders\".\"total_amount\" AS \"total_amount\", \"orders\".\"warehouse_id\" AS \"warehouse_id\", \"orders\".\"carrier\" AS \"carrier\", \"orders\".\"shipped_ts\" AS \"shipped_ts\", \"orders\".\"promised_date\" AS \"promised_date\", \"orders\".\"delivered_ts\" AS \"delivered_ts\"\nFROM \"dash_demo\".\"orders\" \"orders\"\nLEFT JOIN \"dash_demo\".\"customers\" \"customer\" ON \"orders\".\"customer_id\" = \"customer\".\"customer_id\"\nWHERE \"customer\".\"segment\" = ${segment}\n  AND \"customer\".\"acquisition_channel\" IN (${acquisitionChannel})\nLIMIT 500",
           "tables": [
             "dash_demo.orders",
             "dash_demo.customers"
-          ]
+          ],
+          "sql": "SELECT b.bucket AS lifetime_orders,\n       count(*) AS customers\nFROM (SELECT CASE WHEN n.orders = 0 THEN 'none'\n                  WHEN n.orders = 1 THEN '1'\n                  WHEN n.orders <= 3 THEN '2-3'\n                  WHEN n.orders <= 5 THEN '4-5'\n                  WHEN n.orders <= 9 THEN '6-9'\n                  ELSE '10 or more' END AS bucket,\n             CASE WHEN n.orders = 0 THEN 0\n                  WHEN n.orders = 1 THEN 1\n                  WHEN n.orders <= 3 THEN 2\n                  WHEN n.orders <= 5 THEN 3\n                  WHEN n.orders <= 9 THEN 4\n                  ELSE 5 END AS sort_key\n      FROM (SELECT (SELECT count(*) FROM dash_demo.orders o\n                    WHERE o.customer_id = c.customer_id\n                      AND o.status <> 'cancelled') AS orders\n            FROM dash_demo.customers c\n            WHERE true\n              AND c.segment = ${segment}\n              AND c.acquisition_channel IN (${acquisitionChannel})\n           ) n\n     ) b\nGROUP BY 1, b.sort_key\nORDER BY b.sort_key"
         },
         "displayConfig": {
           "_auto_chartX": true,
@@ -702,19 +783,40 @@
         "id": "w-dd09-table-newest-customers",
         "type": "tabulator",
         "gridPosition": {
-          "x": 0,
-          "y": 13,
           "w": 12,
-          "h": 4
+          "h": 4,
+          "x": 0,
+          "y": 13
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT c.name AS customer,\n       c.segment AS segment,\n       c.acquisition_channel AS acquisition_channel,\n       g.country AS country,\n       c.signup_date AS signup_date,\n       (SELECT round(o.total_amount, 2) FROM dash_demo.orders o\n        WHERE o.customer_id = c.customer_id\n          AND o.status <> 'cancelled'\n        ORDER BY o.order_ts\n        LIMIT 1) AS first_order_value\nFROM dash_demo.customers c\nJOIN dash_demo.geo_cities g ON g.city_id = c.city_id\nWHERE true\n  AND c.segment = ${segment}\n  AND c.acquisition_channel IN (${acquisitionChannel})\nORDER BY c.signup_date DESC\nLIMIT 200",
+          "visualQuery": {
+            "kind": "table",
+            "table": "customers",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "segment",
+                "operator": "equals",
+                "value": "${segment}"
+              },
+              {
+                "column": "acquisition_channel",
+                "operator": "in",
+                "value": "${acquisitionChannel}"
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nLIMIT 500",
           "tables": [
             "dash_demo.orders",
             "dash_demo.customers",
             "dash_demo.geo_cities"
-          ]
+          ],
+          "sql": "SELECT c.name AS customer,\n       c.segment AS segment,\n       c.acquisition_channel AS acquisition_channel,\n       g.country AS country,\n       c.signup_date AS signup_date,\n       (SELECT round(o.total_amount, 2) FROM dash_demo.orders o\n        WHERE o.customer_id = c.customer_id\n          AND o.status <> 'cancelled'\n        ORDER BY o.order_ts\n        LIMIT 1) AS first_order_value\nFROM dash_demo.customers c\nJOIN dash_demo.geo_cities g ON g.city_id = c.city_id\nWHERE true\n  AND c.segment = ${segment}\n  AND c.acquisition_channel IN (${acquisitionChannel})\nORDER BY c.signup_date DESC\nLIMIT 200"
         },
         "displayConfig": {
           "dslConfig": {
@@ -791,6 +893,35 @@
           ]
         }
       }
-    ]
+    ],
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "segment",
+          "label": "Segment",
+          "type": "string",
+          "control": "radio",
+          "choices": "SELECT DISTINCT \"segment\" FROM \"dash_demo\".\"customers\" WHERE \"segment\" IS NOT NULL ORDER BY \"segment\""
+        },
+        {
+          "id": "acquisitionChannel",
+          "label": "Acquisition channel",
+          "type": "string",
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT \"acquisition_channel\" FROM \"dash_demo\".\"customers\" WHERE \"acquisition_channel\" IS NOT NULL ORDER BY \"acquisition_channel\"",
+          "defaultValue": []
+        }
+      ],
+      "columns": {
+        "segment": {
+          "table": "dash_demo.customers",
+          "column": "segment"
+        },
+        "acquisitionChannel": {
+          "table": "dash_demo.customers",
+          "column": "acquisition_channel"
+        }
+      }
+    }
   }
 }

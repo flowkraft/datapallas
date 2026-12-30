@@ -1,4 +1,4 @@
-tabulator('tabulator_dd19-table-stock-by-sku') {
+tabulator('tabulator_stock_levels_sku') {
   options {
     layout 'fitColumns'
     autoColumns true

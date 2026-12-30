@@ -64,13 +64,24 @@ class DashboardFramingTest {
 	}
 
 	@Test
-	@DisplayName("A dashboard of the Gallery is not itself framable")
+	@DisplayName("The two dashboards of the Gallery that the documentation builds name the same origins")
+	void theTwoOfTheDocumentationAreFramable() {
+
+		for (String id : new String[] { "g-dd-sales-overview", "g-dd-web-funnel" }) {
+			MockHttpServletResponse response = headersFor("/dashboard/" + id);
+			assertEquals(DashboardFraming.FRAME_ANCESTORS, response.getHeader("Content-Security-Policy"), id);
+			assertNull(response.getHeader("X-Frame-Options"), id);
+		}
+	}
+
+	@Test
+	@DisplayName("Any other dashboard of the Gallery is not itself framable")
 	void aGalleryDashboardIsDenied() {
 
-		// The Gallery page is the only door: one of the dashboards it shows, and a page whose id
+		// The Gallery page is the only door to it: one of the dashboards it shows, and a page whose id
 		// merely starts with the Gallery's, are two other pages.
-		assertEquals("DENY", headersFor("/dashboard/g-dd-sales-overview").getHeader("X-Frame-Options"));
-		assertNull(headersFor("/dashboard/g-dd-sales-overview").getHeader("Content-Security-Policy"));
+		assertEquals("DENY", headersFor("/dashboard/g-dd-executive-overview").getHeader("X-Frame-Options"));
+		assertNull(headersFor("/dashboard/g-dd-executive-overview").getHeader("Content-Security-Policy"));
 		assertEquals("DENY", headersFor("/dashboard/g-dashboard-demos-copy").getHeader("X-Frame-Options"));
 		assertNull(headersFor("/dashboard/g-dashboard-demos-copy").getHeader("Content-Security-Policy"));
 	}

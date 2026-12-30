@@ -58,7 +58,7 @@ Orders peak on Monday evenings, 19:00-21:00, with Monday 20:00 the busiest hour 
     { kind: 'place', grid: { x: 0, y: 6, w: 6, h: 4 } },
 
     // Average orders per day, by day of month (SQL: an average of the counts per day)
-    { kind: 'startQuery', key: 'w-dd06-chart-average-by-day-of-month' },
+    { kind: 'pickTable', key: 'w-dd06-chart-average-by-day-of-month', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `WITH per_day AS (

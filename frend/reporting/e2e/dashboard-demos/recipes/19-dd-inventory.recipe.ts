@@ -30,7 +30,7 @@ The money in stock, the size of today's ordering job and the money stuck, then w
     { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
 
     // Stock value (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd19-kpi-stock-value' },
+    { kind: 'pickTable', key: 'w-dd19-kpi-stock-value', table: 'dash_demo.stock_levels' },
     {
       kind: 'sql',
       sql: `SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS stock_value
@@ -45,7 +45,7 @@ WHERE true
     { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 2 } },
 
     // SKUs below reorder level (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd19-kpi-skus-below-reorder' },
+    { kind: 'pickTable', key: 'w-dd19-kpi-skus-below-reorder', table: 'dash_demo.stock_levels' },
     {
       kind: 'sql',
       sql: `SELECT count(*) AS skus_below_reorder
@@ -61,7 +61,7 @@ WHERE true
     { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 2 } },
 
     // Slow-mover value, no sale in 90 days (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd19-kpi-slow-mover-value' },
+    { kind: 'pickTable', key: 'w-dd19-kpi-slow-mover-value', table: 'dash_demo.stock_levels' },
     {
       kind: 'sql',
       sql: `SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS slow_mover_value
@@ -77,7 +77,7 @@ WHERE true
     { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 2 } },
 
     // Space used by warehouse, % of capacity (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd19-chart-space-used-by-warehouse' },
+    { kind: 'pickTable', key: 'w-dd19-chart-space-used-by-warehouse', table: 'dash_demo.stock_levels' },
     {
       kind: 'sql',
       sql: `SELECT w.name AS warehouse,
@@ -101,7 +101,7 @@ ORDER BY capacity_pct DESC`,
     { kind: 'place', grid: { x: 0, y: 3, w: 6, h: 5 } },
 
     // Slow movers by value, no sale in 90 days (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd19-chart-slow-movers-by-value' },
+    { kind: 'pickTable', key: 'w-dd19-chart-slow-movers-by-value', table: 'dash_demo.stock_levels' },
     {
       kind: 'sql',
       sql: `SELECT pr.sku || ' ' || pr.name AS product,
@@ -125,7 +125,7 @@ LIMIT 10`,
     { kind: 'place', grid: { x: 6, y: 3, w: 6, h: 5 } },
 
     // Stock by SKU (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd19-table-stock-by-sku' },
+    { kind: 'pickTable', key: 'w-dd19-table-stock-by-sku', table: 'dash_demo.stock_levels' },
     {
       kind: 'sql',
       sql: `SELECT pr.sku AS sku,

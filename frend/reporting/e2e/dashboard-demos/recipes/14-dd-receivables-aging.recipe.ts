@@ -38,7 +38,7 @@ The call list is read from the top: how bad it is and which way it is going, the
     { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
 
     // Overdue 90+ days (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd14-kpi-overdue-90-plus' },
+    { kind: 'pickTable', key: 'w-dd14-kpi-overdue-90-plus', table: 'dash_demo.invoices' },
     {
       kind: 'sql',
       sql: `SELECT round(coalesce(sum(i.amount + i.tax_amount), 0), 2) AS overdue_90_plus
@@ -54,7 +54,7 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
     { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 3 } },
 
     // Current, not overdue (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd14-gauge-current-not-overdue' },
+    { kind: 'pickTable', key: 'w-dd14-gauge-current-not-overdue', table: 'dash_demo.invoices' },
     {
       kind: 'sql',
       sql: `SELECT round(sum(CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a)
@@ -71,7 +71,7 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
     { kind: 'place', grid: { x: 3, y: 1, w: 3, h: 3 } },
 
     // DSO per month, days (SQL: what was open at the end of each month)
-    { kind: 'startQuery', key: 'w-dd14-trend-dso' },
+    { kind: 'pickTable', key: 'w-dd14-trend-dso', table: 'dash_demo.invoices' },
     {
       kind: 'sql',
       sql: `WITH months AS (
@@ -101,7 +101,7 @@ ORDER BY m.month`,
     { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 3 } },
 
     // Customers overdue (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd14-kpi-customers-overdue' },
+    { kind: 'pickTable', key: 'w-dd14-kpi-customers-overdue', table: 'dash_demo.invoices' },
     {
       kind: 'sql',
       sql: `SELECT count(DISTINCT i.customer_id) AS customers_overdue
@@ -115,7 +115,7 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
     { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 3 } },
 
     // Aging buckets: current, 1-30, 31-60, 61-90, 90+ (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd14-chart-aging-buckets' },
+    { kind: 'pickTable', key: 'w-dd14-chart-aging-buckets', table: 'dash_demo.invoices' },
     {
       kind: 'sql',
       sql: `WITH aged AS (
@@ -148,7 +148,7 @@ ORDER BY ord`,
     { kind: 'place', grid: { x: 0, y: 4, w: 6, h: 4 } },
 
     // Aging by segment (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd14-chart-aging-by-segment' },
+    { kind: 'pickTable', key: 'w-dd14-chart-aging-by-segment', table: 'dash_demo.invoices' },
     {
       kind: 'sql',
       sql: `WITH aged AS (
@@ -177,7 +177,7 @@ ORDER BY ord, segment`,
     { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 4 } },
 
     // Top 10 overdue customers (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd14-chart-top-10-overdue-customers' },
+    { kind: 'pickTable', key: 'w-dd14-chart-top-10-overdue-customers', table: 'dash_demo.invoices' },
     {
       kind: 'sql',
       sql: `SELECT c.name AS customer,
@@ -196,7 +196,7 @@ LIMIT 10`,
     { kind: 'place', grid: { x: 0, y: 8, w: 5, h: 4 } },
 
     // Overdue invoices (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd14-table-overdue-invoices' },
+    { kind: 'pickTable', key: 'w-dd14-table-overdue-invoices', table: 'dash_demo.invoices' },
     {
       kind: 'sql',
       sql: `SELECT i.invoice_no AS invoice_no,

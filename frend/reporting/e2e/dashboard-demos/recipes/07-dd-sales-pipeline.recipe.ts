@@ -66,7 +66,7 @@ Referral deals win about twice as often as paid-search deals (51% against 25%), 
     { kind: 'place', grid: { x: 3, y: 1, w: 3, h: 3 } },
 
     // Quota attainment this quarter (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd07-gauge-quota-attainment' },
+    { kind: 'pickTable', key: 'w-dd07-gauge-quota-attainment', table: 'dash_demo.crm_opportunities' },
     {
       kind: 'sql',
       sql: `SELECT round(
@@ -87,7 +87,7 @@ Referral deals win about twice as often as paid-search deals (51% against 25%), 
     { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 3 } },
 
     // Next quarter's pipeline / its quota (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd07-kpi-next-quarter-cover' },
+    { kind: 'pickTable', key: 'w-dd07-kpi-next-quarter-cover', table: 'dash_demo.crm_opportunities' },
     {
       kind: 'sql',
       sql: `SELECT round(

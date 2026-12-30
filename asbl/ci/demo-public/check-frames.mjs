@@ -1,4 +1,4 @@
-// Opens the three framed dashboards of the demo the way a visitor does and presses every control, then walks the tour.
+// Opens the framed dashboards of the demo the way a visitor does and presses every control, then walks the tour.
 // Fails (exit 1) when a request to the demo itself is answered with anything but 200 - which is how a missing allowlist line,
 // a refused origin or a dead share link shows up - or when the Country Sales page has no "Take the Tour" button.
 //
@@ -14,6 +14,9 @@ const base = (process.env.DEMO_BASE || "").replace(/\/$/, "");
 const pages = [
   ["g-cube-country-sales", process.env.DEMO_TOKEN_COUNTRY_SALES, true],
   ["g-dashboard-demos", process.env.DEMO_TOKEN_DASHBOARD_DEMOS, false],
+  // the link of the Gallery opens the dashboards it shows
+  ["g-dd-sales-overview", process.env.DEMO_TOKEN_DASHBOARD_DEMOS, false],
+  ["g-dd-web-funnel", process.env.DEMO_TOKEN_DASHBOARD_DEMOS, false],
   ["g-cube-stories", process.env.DEMO_TOKEN_CUBE_STORIES, false],
 ];
 if (!base || pages.some(([, t]) => !t)) {
@@ -59,6 +62,7 @@ for (const [id, token, wantTour] of pages) {
 
   const tour = page.locator("rb-dashboard-tour");
   if (wantTour && (await tour.count()) === 0) failures.push(`${id}: no "Take the Tour" button on the page`);
+  if (wantTour && (await page.locator("#btnShowBuildTour").count()) === 0) failures.push(`${id}: no "Show Me How To Build It" button on the page`);
   const start = tour.locator("button, a").first();
   if (await start.count()) {
     await start.click({ timeout: 2000 }).catch(() => {});

@@ -101,8 +101,8 @@ LIMIT 10000
 ''')
 }
 
-// ─── Widget: tabulator_dd17-table-cost-change-by-department (type=tabulator, dataSource=sql) ───
-component('tabulator_dd17-table-cost-change-by-department') {
+// ─── Widget: tabulator_payroll_lines_department (type=tabulator, dataSource=sql) ───
+component('tabulator_payroll_lines_department') {
     ctx.reportData = query('''
 WITH lines AS (
   SELECT d.name AS department,

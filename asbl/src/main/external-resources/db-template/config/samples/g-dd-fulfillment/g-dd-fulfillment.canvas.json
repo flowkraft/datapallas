@@ -5,38 +5,6 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-fulfillment",
   "state": {
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "dateFrom",
-          "label": "From",
-          "type": "date",
-          "required": true,
-          "defaultValue": "{dataToday:minus 90 days}"
-        },
-        {
-          "id": "dateTo",
-          "label": "To",
-          "type": "date",
-          "required": true,
-          "defaultValue": "{dataToday}"
-        },
-        {
-          "id": "carrier",
-          "label": "Carrier",
-          "type": "string",
-          "control": "multiselect",
-          "choices": "SELECT DISTINCT \"carrier\" FROM \"dash_demo\".\"orders\" WHERE \"carrier\" IS NOT NULL ORDER BY \"carrier\"",
-          "defaultValue": []
-        }
-      ],
-      "columns": {
-        "carrier": {
-          "table": "dash_demo.orders",
-          "column": "carrier"
-        }
-      }
-    },
     "widgets": [
       {
         "id": "w-dd20-text-title",
@@ -58,10 +26,10 @@
         "id": "w-dd20-gauge-on-time-delivery",
         "type": "gauge",
         "gridPosition": {
-          "x": 0,
-          "y": 1,
           "w": 3,
-          "h": 3
+          "h": 3,
+          "x": 0,
+          "y": 1
         },
         "dataSource": {
           "mode": "visual",
@@ -381,10 +349,10 @@
         "id": "w-dd20-chart-late-by-carrier",
         "type": "chart",
         "gridPosition": {
-          "x": 0,
-          "y": 4,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 0,
+          "y": 4
         },
         "dataSource": {
           "mode": "visual",
@@ -492,10 +460,10 @@
         "id": "w-dd20-chart-boxplot-delivery-days-by-carrier",
         "type": "chart",
         "gridPosition": {
-          "x": 6,
-          "y": 4,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 6,
+          "y": 4
         },
         "dataSource": {
           "mode": "visual",
@@ -847,11 +815,27 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT g.country AS country,\n       round(100.0 * count(CASE WHEN o.delivered_ts::DATE > o.promised_date THEN 1 END) / count(*), 2) AS late_pct,\n       count(*) AS deliveries\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\nGROUP BY g.country\nHAVING count(*) >= 60\nORDER BY g.country",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "carrier",
+                "operator": "in",
+                "value": "${carrier}"
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"orders\"\nWHERE \"carrier\" IN (${carrier})\nLIMIT 500",
           "tables": [
             "dash_demo.orders",
             "dash_demo.geo_cities"
-          ]
+          ],
+          "sql": "SELECT g.country AS country,\n       round(100.0 * count(CASE WHEN o.delivered_ts::DATE > o.promised_date THEN 1 END) / count(*), 2) AS late_pct,\n       count(*) AS deliveries\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\nGROUP BY g.country\nHAVING count(*) >= 60\nORDER BY g.country"
         },
         "displayConfig": {
           "_auto_type": true,
@@ -913,11 +897,27 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT o.order_id AS order_id,\n       o.carrier AS carrier,\n       o.promised_date AS promised_date,\n       o.delivered_ts AS delivered_ts,\n       g.country AS country,\n       date_diff('day', o.promised_date, o.delivered_ts::DATE) AS days_late\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\n  AND o.delivered_ts::DATE > o.promised_date\nORDER BY days_late DESC, o.delivered_ts DESC",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "carrier",
+                "operator": "in",
+                "value": "${carrier}"
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"orders\"\nWHERE \"carrier\" IN (${carrier})\nLIMIT 500",
           "tables": [
             "dash_demo.orders",
             "dash_demo.geo_cities"
-          ]
+          ],
+          "sql": "SELECT o.order_id AS order_id,\n       o.carrier AS carrier,\n       o.promised_date AS promised_date,\n       o.delivered_ts AS delivered_ts,\n       g.country AS country,\n       date_diff('day', o.promised_date, o.delivered_ts::DATE) AS days_late\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\n  AND o.delivered_ts::DATE > o.promised_date\nORDER BY days_late DESC, o.delivered_ts DESC"
         },
         "displayConfig": {
           "dslConfig": {
@@ -1003,6 +1003,38 @@
           ]
         }
       }
-    ]
+    ],
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "dateFrom",
+          "label": "From",
+          "type": "date",
+          "required": true,
+          "defaultValue": "{dataToday:minus 90 days}"
+        },
+        {
+          "id": "dateTo",
+          "label": "To",
+          "type": "date",
+          "required": true,
+          "defaultValue": "{dataToday}"
+        },
+        {
+          "id": "carrier",
+          "label": "Carrier",
+          "type": "string",
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT \"carrier\" FROM \"dash_demo\".\"orders\" WHERE \"carrier\" IS NOT NULL ORDER BY \"carrier\"",
+          "defaultValue": []
+        }
+      ],
+      "columns": {
+        "carrier": {
+          "table": "dash_demo.orders",
+          "column": "carrier"
+        }
+      }
+    }
   }
 }

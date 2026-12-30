@@ -78,7 +78,7 @@ export function CubeQuestion({ widgetId, query, connectionId, bindings: offers }
     const { widgets, updateWidgetDataSource, updateWidgetPosition, updateWidgetDisplayConfig } = useCanvasStore.getState();
     const widget = widgets.find((w) => w.id === widgetId);
     if (!widget?.dataSource) return;
-    updateWidgetDataSource(widgetId, { ...widget.dataSource, visualQuery: { ...query, showInDashboard: showInDashboard || undefined } });
+    updateWidgetDataSource(widgetId, { ...widget.dataSource, visualQuery: { ...query, showInDashboard: showInDashboard || undefined, showHints: showInDashboard || undefined } });
     const isGrowing = showInDashboard && !widget.displayConfig.cubeGrown;
     asDerivedWrite(() => {
       // Also when nothing in them changes: the settings that follow the data are worked out again, the title among them.

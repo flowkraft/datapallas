@@ -1,4 +1,15 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import { expect, type Locator, Page } from '@playwright/test';
+import { E2E_ASSEMBLY_EXTERNAL_RESOURCES_FOLDER_PATH } from '../utils/paths';
+
+/** The dashboard of the docs page (`bi-analytics/dashboards.mdx`, "Fully Configure Every Aspect of the Dashboards"). */
+export const SALES_DASHBOARD = { name: 'Northwind Sales Dashboard', code: 'northwind-sales-dashboard' };
+
+/** A file of the shipped sample Sales Dashboard, for the report the docs page makes. `DocsPagesTest` compares the page with the same files. */
+export const salesDashboardFile = (name: string): string =>
+  fs.readFileSync(path.join(E2E_ASSEMBLY_EXTERNAL_RESOURCES_FOLDER_PATH, 'db-template/config/samples/g-dashboard', `g-dashboard-${name}`), 'utf8')
+    .replace(/g-dashboard/g, SALES_DASHBOARD.code);
 
 /** Named component IDs used by the dashboard data API. */
 export interface DashboardComponentIds {

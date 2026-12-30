@@ -34,7 +34,7 @@ Pick a metric on the left and the page asks it the review's six questions: where
     { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
 
     // Per month (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd24-trend-metric-per-month' },
+    { kind: 'pickTable', key: 'w-dd24-trend-metric-per-month', table: 'dash_demo.order_lines' },
     {
       kind: 'sql',
       sql: `WITH line_totals AS (
@@ -91,7 +91,7 @@ ORDER BY month`,
     { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 3 } },
 
     // Year to date (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd24-kpi-metric-ytd' },
+    { kind: 'pickTable', key: 'w-dd24-kpi-metric-ytd', table: 'dash_demo.order_lines' },
     {
       kind: 'sql',
       sql: `WITH line_totals AS (
@@ -145,7 +145,7 @@ WHERE f.metric = \${metric}
     { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 3 } },
 
     // vs last year (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd24-kpi-vs-last-year' },
+    { kind: 'pickTable', key: 'w-dd24-kpi-vs-last-year', table: 'dash_demo.order_lines' },
     {
       kind: 'sql',
       sql: `WITH line_totals AS (
@@ -205,7 +205,7 @@ WHERE f.metric = \${metric}
     { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 3 } },
 
     // The metric over time (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd24-chart-metric-over-time' },
+    { kind: 'pickTable', key: 'w-dd24-chart-metric-over-time', table: 'dash_demo.order_lines' },
     {
       kind: 'sql',
       sql: `WITH line_totals AS (
@@ -260,7 +260,7 @@ ORDER BY month`,
     { kind: 'place', grid: { x: 0, y: 4, w: 12, h: 4 } },
 
     // What it is made of (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd24-chart-what-it-is-made-of' },
+    { kind: 'pickTable', key: 'w-dd24-chart-what-it-is-made-of', table: 'dash_demo.order_lines' },
     {
       kind: 'sql',
       sql: `WITH line_totals AS (
@@ -321,7 +321,7 @@ ORDER BY value DESC`,
     { kind: 'place', grid: { x: 0, y: 8, w: 4, h: 4 } },
 
     // By month of year (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd24-chart-by-month-of-year' },
+    { kind: 'pickTable', key: 'w-dd24-chart-by-month-of-year', table: 'dash_demo.order_lines' },
     {
       kind: 'sql',
       sql: `WITH line_totals AS (
@@ -380,7 +380,7 @@ ORDER BY month_of_year`,
     { kind: 'place', grid: { x: 4, y: 8, w: 4, h: 4 } },
 
     // By country, top 10 (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd24-chart-by-country-top-10' },
+    { kind: 'pickTable', key: 'w-dd24-chart-by-country-top-10', table: 'dash_demo.order_lines' },
     {
       kind: 'sql',
       sql: `WITH line_totals AS (

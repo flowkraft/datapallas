@@ -67,8 +67,8 @@ ORDER BY orders DESC
 ''')
 }
 
-// ─── Widget: tabulator_dd03-table-country-growth (type=tabulator, dataSource=sql) ───
-component('tabulator_dd03-table-country-growth') {
+// ─── Widget: tabulator_orders_growth (type=tabulator, dataSource=sql) ───
+component('tabulator_orders_growth') {
     ctx.reportData = query('''
 SELECT bucket AS country,
        round(revenue_this_year, 2) AS revenue_this_year,

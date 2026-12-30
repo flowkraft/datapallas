@@ -47,7 +47,7 @@ The size and the flow first: how many people there are, how many joined this yea
     { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 2 } },
 
     // Hires YTD (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd18-kpi-hires-ytd' },
+    { kind: 'pickTable', key: 'w-dd18-kpi-hires-ytd', table: 'dash_demo.employees' },
     {
       kind: 'sql',
       sql: `SELECT count(*) AS hires_ytd
@@ -65,7 +65,7 @@ WHERE true
     { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 2 } },
 
     // Leavers YTD (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd18-kpi-leavers-ytd' },
+    { kind: 'pickTable', key: 'w-dd18-kpi-leavers-ytd', table: 'dash_demo.employees' },
     {
       kind: 'sql',
       sql: `SELECT count(*) AS leavers_ytd
@@ -82,7 +82,7 @@ WHERE true
     { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 2 } },
 
     // Headcount over time (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd18-chart-headcount-over-time' },
+    { kind: 'pickTable', key: 'w-dd18-chart-headcount-over-time', table: 'dash_demo.employees' },
     {
       kind: 'sql',
       sql: `WITH months AS (
@@ -107,7 +107,7 @@ ORDER BY m.month`,
     { kind: 'place', grid: { x: 0, y: 3, w: 8, h: 4 } },
 
     // Attrition a year, over the 33 months (leavers in brackets) (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd18-chart-attrition-by-department' },
+    { kind: 'pickTable', key: 'w-dd18-chart-attrition-by-department', table: 'dash_demo.employees' },
     {
       kind: 'sql',
       sql: `WITH scope AS (
@@ -171,7 +171,7 @@ ORDER BY attrition_pct DESC`,
     { kind: 'place', grid: { x: 8, y: 3, w: 4, h: 4 } },
 
     // Salary by level: Customer Support against everyone else (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd18-chart-boxplot-salary-by-level' },
+    { kind: 'pickTable', key: 'w-dd18-chart-boxplot-salary-by-level', table: 'dash_demo.employees' },
     {
       kind: 'sql',
       sql: `SELECT e.level || ' - ' || CASE WHEN d.name = 'Customer Support'
@@ -200,7 +200,7 @@ ORDER BY level_and_side, base_salary_annual`,
     { kind: 'place', grid: { x: 0, y: 7, w: 6, h: 4 } },
 
     // How long people have stayed (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd18-chart-tenure-bins' },
+    { kind: 'pickTable', key: 'w-dd18-chart-tenure-bins', table: 'dash_demo.employees' },
     {
       kind: 'sql',
       sql: `SELECT CASE WHEN (SELECT a.as_of FROM dash_demo.as_of a) - e.hire_date < 365 THEN '0-1 years'

@@ -14,6 +14,8 @@
  *   (none of these)   print the patched page on stdout
  *   --label <text>    the button's words (default "Take the Tour")
  *   --into <id>       the element to put the button in (default pageBar, the page's top bar)
+ *   --build-tour <url>  a second button beside it, "Show Me How To Build It": a website that frames the page is
+ *                     told (dp-demo-build-tour) and shows that tour; on the page alone the button opens <url>
  *   --check           change nothing; exit 1 if a page could not be patched
  *
  * Where the button goes, in this order:
@@ -21,7 +23,7 @@
  *   2. else in a bar of its own, just above the parameter bar, or above the grid if there is none;
  *   3. else in a bar of its own, first thing inside the page's root (`rb-dashboard-root`), for a page laid
  *      out by hand.
- * A page that already has the button is left as it is, and a page with no place for it is an error
+ * A page that already has a button is not given it twice, and a page with no place for it is an error
  * (exit 1) - never a page that silently lacks the button.
  */
 
@@ -30,19 +32,54 @@ import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const TAG = 'rb-dashboard-tour';
+const BUILD_TOUR = 'btnShowBuildTour';
 
 /** The attribute text for a label: only the button's words, so quotes and markup are made harmless. */
 function attr(text) {
   return String(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+/** Puts "Show Me How To Build It" beside the tour button. */
+function withBuildTour(html, url) {
+  const side = ' style="margin-right:auto"';
+  return html.replace(new RegExp(`<${TAG}\\b([^>]*)></${TAG}>`), (_, attributes) => `<div class="tour-buttons"${attributes.includes(side) ? side : ''}>
+        <style>
+          .tour-buttons { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 8px; }
+          #${BUILD_TOUR} {
+            display: inline-flex; align-items: center; gap: 12px; padding: 14px 24px 14px 26px; border-radius: 999px;
+            color: #ecd9a6; font: 18px/1.1 Georgia, 'Times New Roman', serif; letter-spacing: 0.02em; text-decoration: none; white-space: nowrap;
+            background: linear-gradient(105deg, transparent 46%, rgba(236, 217, 166, 0.4) 50%, transparent 54%) 100% 0 / 300% 100% no-repeat, linear-gradient(#1c3039, #101c22);
+            box-shadow: inset 0 0 0 1px #d4b56f, inset 0 0 0 4px #14242b, inset 0 0 0 5px rgba(212, 181, 111, 0.45), 0 6px 22px rgba(0, 0, 0, 0.22), 0 0 26px rgba(212, 181, 111, 0.22);
+            animation: build-tour-gleam 7s ease-in-out 1.8s infinite; transition: transform 0.2s, filter 0.2s;
+          }
+          #${BUILD_TOUR} svg { width: 20px; height: 20px; transition: transform 0.2s; }
+          #${BUILD_TOUR}:hover { transform: translateY(-1px); filter: brightness(1.12); animation: none; }
+          #${BUILD_TOUR}:hover svg { transform: translateX(4px); }
+          @keyframes build-tour-gleam { 35%, to { background-position: 0 0, 0 0; } }
+          @media (prefers-reduced-motion: reduce) { #${BUILD_TOUR} { animation: none; } }
+        </style>
+        <${TAG}${attributes.replace(side, '')}></${TAG}>
+        <a id="${BUILD_TOUR}" href="${attr(url)}" target="_blank" rel="noopener"
+           onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour' }, '*'); return false; }">
+          Show Me How To Build It
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18M15 6l6 6-6 6" /></svg>
+        </a>
+      </div>`);
+}
+
 /**
  * @param {string} html the dashboard page
- * @param {{ label?: string, into?: string }} [options]
- * @returns {{ html: string, changed: boolean, where: 'already' | 'bar' | 'own-bar' | 'root' }}
+ * @param {{ label?: string, into?: string, buildTour?: string }} [options]
+ * @returns {{ html: string, changed: boolean, where: 'already' | 'beside' | 'bar' | 'own-bar' | 'root' }}
  * @throws when the page has no place for the button
  */
 export function patchTour(html, options = {}) {
+  const result = withTour(html, options);
+  if (!options.buildTour || result.html.includes(`id="${BUILD_TOUR}"`)) return result;
+  return { html: withBuildTour(result.html, options.buildTour), changed: true, where: result.changed ? result.where : 'beside' };
+}
+
+function withTour(html, options) {
   const label = options.label ?? 'Take the Tour';
   const into = options.into ?? 'pageBar';
   if (html.includes('<' + TAG)) return { html, changed: false, where: 'already' };
@@ -78,7 +115,7 @@ export function patchTour(html, options = {}) {
 }
 
 function parseArgs(argv) {
-  const o = { inputs: [], out: '', outDir: '', inPlace: false, check: false, label: undefined, into: undefined };
+  const o = { inputs: [], out: '', outDir: '', inPlace: false, check: false, label: undefined, into: undefined, buildTour: undefined };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const value = () => {
@@ -91,6 +128,7 @@ function parseArgs(argv) {
     else if (a === '--check') o.check = true;
     else if (a === '--label') o.label = value();
     else if (a === '--into') o.into = value();
+    else if (a === '--build-tour') o.buildTour = value();
     else if (a.startsWith('--')) throw new Error(`unknown option ${a}`);
     else o.inputs.push(a);
   }
@@ -110,7 +148,7 @@ function main() {
   let failed = 0;
   for (const input of o.inputs) {
     try {
-      const result = patchTour(readFileSync(input, 'utf8'), { label: o.label, into: o.into });
+      const result = patchTour(readFileSync(input, 'utf8'), { label: o.label, into: o.into, buildTour: o.buildTour });
       if (o.check) {
         console.error(`${input}: ok (${result.where})`);
         continue;

@@ -1,4 +1,4 @@
-tabulator('tabulator_dd17-table-cost-change-by-department') {
+tabulator('tabulator_payroll_lines_department') {
   options {
     layout 'fitColumns'
     autoColumns true

@@ -666,20 +666,20 @@ test.describe('', async () => {
             `${demo.id}'s card carries its own dashboard`,
           ).toHaveCount(1);
 
-        // Every card says how it was built, below its dashboard, on a page of its own.
+        // Every card says how it was built, above its dashboard, on a page of its own.
         for (const demo of DEMOS) {
           const built = page.locator(`#lnkHowBuilt-${demo.id}`);
           await expect(built, `${demo.id} says how it was built`)
             .toHaveAttribute('href', demo.howItWasBuiltUrl);
           await expect(built, 'and that page opens beside the Gallery, not over it')
             .toHaveAttribute('target', '_blank');
-          const below = await page.evaluate((id) => {
+          const above = await page.evaluate((id) => {
             const dashboard = document.querySelector(`#${id} [id^="dashboard-"]`);
             const link = document.querySelector(`#lnkHowBuilt-${id}`);
             if (!dashboard || !link) return false;
-            return link.getBoundingClientRect().top >= dashboard.getBoundingClientRect().top;
+            return link.getBoundingClientRect().top < dashboard.getBoundingClientRect().top;
           }, demo.id);
-          expect(below, `${demo.id}'s "how it was built" sits below its dashboard`).toBe(true);
+          expect(above, `${demo.id}'s "how it was built" sits above its dashboard`).toBe(true);
         }
 
         // The first card, in full: the dashboard loaded, showing the numbers its checks hold it

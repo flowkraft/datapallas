@@ -1,4 +1,4 @@
-tabulator('tabulator_dd21-table-open-urgent-and-high') {
+tabulator('tabulator_support_tickets_high') {
   options {
     layout 'fitColumns'
     autoColumns true

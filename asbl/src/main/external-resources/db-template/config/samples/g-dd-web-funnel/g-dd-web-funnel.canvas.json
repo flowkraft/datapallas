@@ -5,43 +5,6 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-web-funnel",
   "state": {
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "dateFrom",
-          "label": "Period",
-          "type": "date",
-          "control": "dateRange",
-          "required": true,
-          "defaultValue": "{dataToday:minus 11 months, startOf month}"
-        },
-        {
-          "id": "dateTo",
-          "label": "To",
-          "type": "date",
-          "required": true,
-          "defaultValue": "{dataToday}"
-        },
-        {
-          "id": "device",
-          "label": "Device",
-          "type": "string",
-          "control": "multiselect",
-          "choices": "SELECT DISTINCT \"device\" FROM \"dash_demo\".\"web_sessions\" WHERE \"device\" IS NOT NULL ORDER BY \"device\"",
-          "defaultValue": []
-        }
-      ],
-      "columns": {
-        "dateFrom": {
-          "table": "dash_demo.web_sessions",
-          "column": "started_ts"
-        },
-        "device": {
-          "table": "dash_demo.web_sessions",
-          "column": "device"
-        }
-      }
-    },
     "widgets": [
       {
         "id": "w-dd12-text-title",
@@ -70,11 +33,33 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT count(*) * (SELECT a.web_session_sample_rate FROM dash_demo.as_of a) AS estimated_sessions\nFROM dash_demo.web_sessions s\nWHERE true\n  AND s.started_ts >= ${dateFrom}\n  AND s.started_ts < ${dateTo__next_day}\n  AND s.device IN (${device})",
+          "visualQuery": {
+            "kind": "table",
+            "table": "web_sessions",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "started_ts",
+                "operator": "between",
+                "value": "${dateFrom}",
+                "valueTo": "${dateTo}"
+              },
+              {
+                "column": "device",
+                "operator": "in",
+                "value": "${device}"
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})\nLIMIT 500",
           "tables": [
             "dash_demo.as_of",
             "dash_demo.web_sessions"
-          ]
+          ],
+          "sql": "SELECT count(*) * (SELECT a.web_session_sample_rate FROM dash_demo.as_of a) AS estimated_sessions\nFROM dash_demo.web_sessions s\nWHERE true\n  AND s.started_ts >= ${dateFrom}\n  AND s.started_ts < ${dateTo__next_day}\n  AND s.device IN (${device})"
         },
         "displayConfig": {
           "_auto_type": true,
@@ -104,10 +89,10 @@
         "id": "w-dd12-gauge-conversion-rate",
         "type": "gauge",
         "gridPosition": {
-          "x": 4,
-          "y": 1,
           "w": 3,
-          "h": 3
+          "h": 3,
+          "x": 4,
+          "y": 1
         },
         "dataSource": {
           "mode": "visual",
@@ -283,10 +268,32 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH scope AS (\n  SELECT s.reached_product AS reached_product,\n         s.reached_cart AS reached_cart,\n         s.reached_checkout AS reached_checkout,\n         s.purchased AS purchased\n  FROM dash_demo.web_sessions s\n  WHERE true\n    AND s.started_ts >= ${dateFrom}\n    AND s.started_ts < ${dateTo__next_day}\n    AND s.device IN (${device})\n),\nsteps AS (\n  SELECT 1 AS ord, 'Session' AS step, count(*) AS sessions FROM scope\n  UNION ALL SELECT 2, 'Reached product', count(CASE WHEN reached_product THEN 1 END) FROM scope\n  UNION ALL SELECT 3, 'Reached cart', count(CASE WHEN reached_cart THEN 1 END) FROM scope\n  UNION ALL SELECT 4, 'Reached checkout', count(CASE WHEN reached_checkout THEN 1 END) FROM scope\n  UNION ALL SELECT 5, 'Purchased', count(CASE WHEN purchased THEN 1 END) FROM scope\n)\nSELECT step AS step,\n       sessions AS sessions,\n       round(100.0 * sessions / (SELECT max(sessions) FROM steps), 2) AS pct_of_sessions\nFROM steps\nORDER BY ord",
+          "visualQuery": {
+            "kind": "table",
+            "table": "web_sessions",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "started_ts",
+                "operator": "between",
+                "value": "${dateFrom}",
+                "valueTo": "${dateTo}"
+              },
+              {
+                "column": "device",
+                "operator": "in",
+                "value": "${device}"
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})\nLIMIT 500",
           "tables": [
             "dash_demo.web_sessions"
-          ]
+          ],
+          "sql": "WITH scope AS (\n  SELECT s.reached_product AS reached_product,\n         s.reached_cart AS reached_cart,\n         s.reached_checkout AS reached_checkout,\n         s.purchased AS purchased\n  FROM dash_demo.web_sessions s\n  WHERE true\n    AND s.started_ts >= ${dateFrom}\n    AND s.started_ts < ${dateTo__next_day}\n    AND s.device IN (${device})\n),\nsteps AS (\n  SELECT 1 AS ord, 'Session' AS step, count(*) AS sessions FROM scope\n  UNION ALL SELECT 2, 'Reached product', count(CASE WHEN reached_product THEN 1 END) FROM scope\n  UNION ALL SELECT 3, 'Reached cart', count(CASE WHEN reached_cart THEN 1 END) FROM scope\n  UNION ALL SELECT 4, 'Reached checkout', count(CASE WHEN reached_checkout THEN 1 END) FROM scope\n  UNION ALL SELECT 5, 'Purchased', count(CASE WHEN purchased THEN 1 END) FROM scope\n)\nSELECT step AS step,\n       sessions AS sessions,\n       round(100.0 * sessions / (SELECT max(sessions) FROM steps), 2) AS pct_of_sessions\nFROM steps\nORDER BY ord"
         },
         "displayConfig": {
           "_auto_chartX": true,
@@ -461,10 +468,10 @@
         "id": "w-dd12-chart-mobile-checkout-per-month",
         "type": "chart",
         "gridPosition": {
-          "x": 0,
-          "y": 9,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 0,
+          "y": 9
         },
         "dataSource": {
           "mode": "visual",
@@ -794,6 +801,43 @@
           ]
         }
       }
-    ]
+    ],
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "dateFrom",
+          "label": "Period",
+          "type": "date",
+          "control": "dateRange",
+          "required": true,
+          "defaultValue": "{dataToday:minus 11 months, startOf month}"
+        },
+        {
+          "id": "dateTo",
+          "label": "To",
+          "type": "date",
+          "required": true,
+          "defaultValue": "{dataToday}"
+        },
+        {
+          "id": "device",
+          "label": "Device",
+          "type": "string",
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT \"device\" FROM \"dash_demo\".\"web_sessions\" WHERE \"device\" IS NOT NULL ORDER BY \"device\"",
+          "defaultValue": []
+        }
+      ],
+      "columns": {
+        "dateFrom": {
+          "table": "dash_demo.web_sessions",
+          "column": "started_ts"
+        },
+        "device": {
+          "table": "dash_demo.web_sessions",
+          "column": "device"
+        }
+      }
+    }
   }
 }

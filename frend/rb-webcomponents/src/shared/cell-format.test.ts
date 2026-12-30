@@ -138,6 +138,7 @@ async function inNewYork(check: (page: typeof import('./cell-format.ts')) => voi
 describe('a date', () => {
   test('is as fine as asked, and its day without asking', () => {
     assert.equal(writeDate('2026-05-15T00:00:00'), 'May 15, 2026');
+    assert.equal(writeDate('2024-03-15'), 'Mar 15, 2024'); // the example of the docs page of rb-value
     assert.equal(writeDate('2026-05-01T00:00:00', 'month'), 'May 2026');
     assert.equal(writeDate('2026-05-01T00:00:00', 'quarter'), 'Q2 2026');
     assert.equal(writeDate('2026-05-01T00:00:00', 'year'), '2026');

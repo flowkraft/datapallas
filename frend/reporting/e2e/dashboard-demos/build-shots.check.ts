@@ -49,9 +49,9 @@ function stubPage() {
 }
 
 function recorder() {
-  const taken: Array<{ file: string; outDir: string; ringed: boolean; callout?: string }> = [];
+  const taken: Array<{ file: string; outDir: string; ringed: boolean }> = [];
   const shooter: Shooter = {
-    async take(_page, file, outDir, ring, callout) { taken.push({ file, outDir, ringed: !!ring, callout }); },
+    async take(_page, file, outDir, ring) { taken.push({ file, outDir, ringed: !!ring }); },
   };
   return { taken, shooter };
 }
@@ -96,7 +96,6 @@ async function main(): Promise<void> {
       expect(entry.image.endsWith(taken[i].file) && entry.image.startsWith('/images/docs/dashboard-demos/'), `${demo.id}: entry ${entry.n}'s image is ${entry.image}`);
       expect(taken[i].file.startsWith(String(i + 1).padStart(2, '0') + '-') && taken[i].file.endsWith('.png'), `${demo.id}: ${taken[i].file} is not numbered ${i + 1}`);
       expect(entry.title.length > 0 && entry.caption.length > 0, `${demo.id}: entry ${entry.n} has no title or caption`);
-      expect(!(taken[i].callout ?? '').includes('**'), `${demo.id}: entry ${entry.n}'s callout still has markdown marks`);
     });
     expect(new Set(taken.map((t) => t.file)).size === taken.length, `${demo.id}: two pictures share a file name`);
 

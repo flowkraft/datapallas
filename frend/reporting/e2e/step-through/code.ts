@@ -35,8 +35,8 @@ export function lastLineOfTest(lines: string[], line: number): number {
 }
 
 /** Where each step of a dashboard demo's recipe is written. */
-export function placesOfRecipe({ nn, id }: { nn: number; id: string }): Place[] {
-  const file = path.join('dashboard-demos', 'recipes', `${String(nn).padStart(2, '0')}-${id}.recipe.ts`);
+export function placesOfRecipe({ nn, id }: { nn?: number; id: string }): Place[] {
+  const file = path.join('dashboard-demos', 'recipes', `${nn === undefined ? '' : `${String(nn).padStart(2, '0')}-`}${id}.recipe.ts`);
   const source = ts.createSourceFile(file, fs.readFileSync(path.join(E2E, file), 'utf8'), ts.ScriptTarget.Latest);
   const lineAt = (position: number): number => source.getLineAndCharacterOfPosition(position).line + 1;
   let places: Place[] = [];

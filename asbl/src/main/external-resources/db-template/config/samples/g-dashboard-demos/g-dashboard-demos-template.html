@@ -187,44 +187,86 @@
     .rb-dashboard-demos-root .card-links a:hover {
       text-decoration: underline;
     }
-    /* "How was this dashboard built?" is the way from looking at a dashboard to making one, so it
-       is a band of its own under the dashboard, with a real button, and not a line of small text. */
+    /* The way from looking at a dashboard to making one: the tour that builds it, above the dashboard.
+       On the website the page around the frame says for which dashboards it is offered. */
     .rb-dashboard-demos-root .card-build {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px 20px;
-      margin: 8px 0 0 0;
-      padding: 14px 16px;
-      background: var(--color-base-200, #f0f4f8);
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--accent);
-      border-radius: 0 var(--radius) var(--radius) 0;
-    }
-    .rb-dashboard-demos-root .card-build-text {
-      flex: 1 1 260px;
-      margin: 0;
-      font-size: 14px;
-      color: var(--text-secondary);
-    }
-    .rb-dashboard-demos-root .card-build-text strong {
-      color: var(--text-primary);
-      font-size: 15px;
+      margin: 0 0 14px 0;
     }
     .rb-dashboard-demos-root .card-build a {
       display: inline-block;
-      padding: 10px 18px;
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--color-primary-content, #ffffff);
-      background: var(--accent-dark);
-      border-radius: 8px;
+      padding: 14px 26px;
+      font: 18px/1.1 Georgia, 'Times New Roman', serif;
+      letter-spacing: 0.02em;
+      color: #ecd9a6;
+      background: linear-gradient(105deg, transparent 46%, rgba(236, 217, 166, 0.4) 50%, transparent 54%) 100% 0 / 300% 100% no-repeat, linear-gradient(#1c3039, #101c22);
+      box-shadow: inset 0 0 0 1px #d4b56f, inset 0 0 0 4px #14242b, inset 0 0 0 5px rgba(212, 181, 111, 0.45), 0 6px 22px rgba(0, 0, 0, 0.22), 0 0 26px rgba(212, 181, 111, 0.22);
+      border-radius: 999px;
       text-decoration: none;
       white-space: nowrap;
+      animation: card-build 7s ease-in-out 1s infinite;
+    }
+    .rb-dashboard-demos-root .card-build span {
+      margin-left: 6px;
     }
     .rb-dashboard-demos-root .card-build a:hover {
       filter: brightness(1.12);
+      animation: none;
+    }
+    @media (max-width: 480px) {
+      .rb-dashboard-demos-root .card-build a { padding: 11px 12px; font-size: 14px; letter-spacing: 0; }
+    }
+    @keyframes card-build {
+      35%, to { background-position: 0 0, 0 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .rb-dashboard-demos-root .card-build a { animation: none; }
+    }
+    /* The tabs of a card are there on the website alone. It has the steps that build the dashboard, and lays them over
+       the place the card keeps for them. Behind "Step by Step Instructions" the dashboard keeps its width, as its charts need it. */
+    .rb-dashboard-demos-root .card-tabs:not([hidden]) {
+      display: inline-flex;
+      gap: 4px;
+      margin: 0 0 16px 0;
+      padding: 4px;
+      background: var(--color-base-200, #f0f4f8);
+      border-radius: 8px;
+    }
+    .rb-dashboard-demos-root .card-tabs button {
+      padding: 8px 16px;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      background: none;
+      border: 0;
+      border-radius: 6px;
+      opacity: 0.7;
+      cursor: pointer;
+    }
+    @media (max-width: 480px) {
+      .rb-dashboard-demos-root .card-tabs button { padding: 8px 10px; }
+    }
+    .rb-dashboard-demos-root .card-tabs button[aria-selected="true"] {
+      background: var(--color-base-100, #ffffff);
+      box-shadow: inset 0 0 0 1.5px var(--accent);
+      opacity: 1;
+    }
+    .rb-dashboard-demos-root .card-steps {
+      display: none;
+      min-height: 300px;
+    }
+    .rb-dashboard-demos-root .card[data-tab="steps"] .card-steps {
+      display: block;
+    }
+    .rb-dashboard-demos-root .card[data-tab="steps"] .card-build {
+      display: none;
+    }
+    .rb-dashboard-demos-root .card[data-tab="steps"] .card-dashboard {
+      height: 0;
+      min-height: 0 !important;
+      margin: 0;
+      overflow: hidden;
+      visibility: hidden;
     }
     /* The card keeps the dashboard's own height while it is still on its way, so the page does
        not jump under the reader as the dashboards arrive one by one. */
@@ -438,13 +480,12 @@
     <p class="card-description">Which area needs attention this week?</p>
     <p class="card-grain"><strong>Who:</strong> The CEO, every Monday. &middot; <strong>Decision:</strong> Which area needs attention this week. &middot; <strong>Finding:</strong> Revenue is up about 18% on the same nine months last year, and everything is on target except APAC sales and receivables.</p>
     <p class="card-links"><a id="lnkOpenAlone-dd-executive-overview" href="/dashboard/g-dd-executive-overview">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-executive-overview" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-executive-overview" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-executive-overview" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-executive-overview" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '01-dd-executive-overview' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1360px">
       <rb-report report-id="g-dd-executive-overview" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-executive-overview" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-executive-overview" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="01-dd-executive-overview"></div>
   </div>
   </details>
   <details name="areas" class="area" id="area-b">
@@ -473,13 +514,12 @@
       </div>
     </details>
     <p class="card-links"><a id="lnkOpenAlone-dd-sales-overview" href="/dashboard/g-dd-sales-overview">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-sales-overview" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-sales-overview" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-sales-overview" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-sales-overview" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '02-dd-sales-overview' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1520px">
       <rb-report report-id="g-dd-sales-overview" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-sales-overview" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-sales-overview" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="02-dd-sales-overview"></div>
   </div>
 
   <div class="card" id="dd-sales-by-country">
@@ -496,13 +536,12 @@
       </div>
     </details>
     <p class="card-links"><a id="lnkOpenAlone-dd-sales-by-country" href="/dashboard/g-dd-sales-by-country">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-sales-by-country" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-sales-by-country" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-sales-by-country" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-sales-by-country" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '03-dd-sales-by-country' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1440px">
       <rb-report report-id="g-dd-sales-by-country" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-sales-by-country" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-sales-by-country" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="03-dd-sales-by-country"></div>
   </div>
 
   <div class="card" id="dd-sales-channels">
@@ -519,13 +558,12 @@
       </div>
     </details>
     <p class="card-links"><a id="lnkOpenAlone-dd-sales-channels" href="/dashboard/g-dd-sales-channels">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-sales-channels" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-sales-channels" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-sales-channels" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-sales-channels" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '04-dd-sales-channels' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1360px">
       <rb-report report-id="g-dd-sales-channels" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-sales-channels" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-sales-channels" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="04-dd-sales-channels"></div>
   </div>
 
   <div class="card" id="dd-product-performance">
@@ -542,13 +580,12 @@
       </div>
     </details>
     <p class="card-links"><a id="lnkOpenAlone-dd-product-performance" href="/dashboard/g-dd-product-performance">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-product-performance" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-product-performance" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-product-performance" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-product-performance" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '05-dd-product-performance' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1360px">
       <rb-report report-id="g-dd-product-performance" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-product-performance" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-product-performance" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="05-dd-product-performance"></div>
   </div>
 
   <div class="card" id="dd-seasonality">
@@ -565,13 +602,12 @@
       </div>
     </details>
     <p class="card-links"><a id="lnkOpenAlone-dd-seasonality" href="/dashboard/g-dd-seasonality">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-seasonality" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-seasonality" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-seasonality" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-seasonality" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '06-dd-seasonality' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1360px">
       <rb-report report-id="g-dd-seasonality" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-seasonality" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-seasonality" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="06-dd-seasonality"></div>
   </div>
 
   <div class="card" id="dd-sales-pipeline">
@@ -580,13 +616,12 @@
     <p class="card-description">Will we make this quarter, and is next quarter safe?</p>
     <p class="card-grain"><strong>Who:</strong> The sales director, every week. &middot; <strong>Decision:</strong> Will we make this quarter, is next quarter safe, and which deals and sources need attention. &middot; <strong>Finding:</strong> Referral deals win about twice as often as paid-search deals (51% against 25%), and next quarter's pipeline covers 2.1 times its quota.</p>
     <p class="card-links"><a id="lnkOpenAlone-dd-sales-pipeline" href="/dashboard/g-dd-sales-pipeline">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-sales-pipeline" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-sales-pipeline" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-sales-pipeline" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-sales-pipeline" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '07-dd-sales-pipeline' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1280px">
       <rb-report report-id="g-dd-sales-pipeline" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-sales-pipeline" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-sales-pipeline" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="07-dd-sales-pipeline"></div>
   </div>
 
   <div class="card" id="dd-targets-vs-actual">
@@ -595,13 +630,12 @@
     <p class="card-description">Which region is behind plan, and since when?</p>
     <p class="card-grain"><strong>Who:</strong> The CFO and the regional directors, at month end. &middot; <strong>Decision:</strong> Which region is behind plan, and since when. &middot; <strong>Finding:</strong> EMEA is at 103% of target and APAC at 85%, with NA and LATAM on plan.</p>
     <p class="card-links"><a id="lnkOpenAlone-dd-targets-vs-actual" href="/dashboard/g-dd-targets-vs-actual">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-targets-vs-actual" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-targets-vs-actual" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-targets-vs-actual" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-targets-vs-actual" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '08-dd-targets-vs-actual' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1120px">
       <rb-report report-id="g-dd-targets-vs-actual" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-targets-vs-actual" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-targets-vs-actual" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="08-dd-targets-vs-actual"></div>
   </div>
   </details>
   <details name="areas" class="area" id="area-c">
@@ -626,13 +660,12 @@
       </div>
     </details>
     <p class="card-links"><a id="lnkOpenAlone-dd-customer-growth" href="/dashboard/g-dd-customer-growth">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-customer-growth" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-customer-growth" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-customer-growth" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-customer-growth" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '09-dd-customer-growth' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1600px">
       <rb-report report-id="g-dd-customer-growth" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-customer-growth" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-customer-growth" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="09-dd-customer-growth"></div>
   </div>
 
   <div class="card" id="dd-cohort-retention">
@@ -641,13 +674,12 @@
     <p class="card-description">Did what we changed make customers stay longer?</p>
     <p class="card-grain"><strong>Who:</strong> The CFO and the growth team, every quarter. &middot; <strong>Decision:</strong> Did what we changed make customers stay longer. &middot; <strong>Finding:</strong> Cohorts from March 2025 still have 48% of their customers ordering around month 6, about 7 points more than the cohorts before it.</p>
     <p class="card-links"><a id="lnkOpenAlone-dd-cohort-retention" href="/dashboard/g-dd-cohort-retention">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-cohort-retention" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-cohort-retention" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-cohort-retention" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-cohort-retention" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '10-dd-cohort-retention' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1120px">
       <rb-report report-id="g-dd-cohort-retention" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-cohort-retention" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-cohort-retention" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="10-dd-cohort-retention"></div>
   </div>
 
   <div class="card" id="dd-customer-360">
@@ -656,13 +688,12 @@
     <p class="card-description">What should I raise on this call?</p>
     <p class="card-grain"><strong>Who:</strong> An account manager, before a call. &middot; <strong>Decision:</strong> What to raise on the call: the money owed, the open issues, what they buy. &middot; <strong>Finding:</strong> Helix Retail Group has bought 1.6M over 31 months and pays on time 136 times out of 140 - but four invoices are overdue, the oldest of them 985 days past due.</p>
     <p class="card-links"><a id="lnkOpenAlone-dd-customer-360" href="/dashboard/g-dd-customer-360-low-code">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-customer-360" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-customer-360" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-customer-360" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-customer-360-low-code" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '11-dd-customer-360-low-code' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1280px">
       <rb-report report-id="g-dd-customer-360-low-code" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-customer-360" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-customer-360-low-code" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="11-dd-customer-360-low-code"></div>
   </div>
   </details>
   <details name="areas" class="area" id="area-d">
@@ -685,13 +716,12 @@
       </div>
     </details>
     <p class="card-links"><a id="lnkOpenAlone-dd-web-funnel" href="/dashboard/g-dd-web-funnel">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-web-funnel" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-web-funnel" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-web-funnel" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-web-funnel" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '12-dd-web-funnel' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1600px">
       <rb-report report-id="g-dd-web-funnel" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-web-funnel" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-web-funnel" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="12-dd-web-funnel"></div>
   </div>
   </details>
   <details name="areas" class="area" id="area-e">
@@ -709,13 +739,12 @@
     <p class="card-description">Is this month's billing complete and collected, and what is still open?</p>
     <p class="card-grain"><strong>Who:</strong> The accountant, at month end. &middot; <strong>Decision:</strong> Is this month's billing complete and collected, and what is still open. &middot; <strong>Finding:</strong> September billing is 1,098,189.32 - 98.9% of it from trade orders and 1.1% from Care plans - against 827,603.01 collected; 12.3% of the 1,637,606.29 still open is overdue.</p>
     <p class="card-links"><a id="lnkOpenAlone-dd-invoices" href="/dashboard/g-dd-invoices">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-invoices" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-invoices" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-invoices" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-invoices" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '13-dd-invoices' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1120px">
       <rb-report report-id="g-dd-invoices" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-invoices" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-invoices" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="13-dd-invoices"></div>
   </div>
 
   <div class="card" id="dd-receivables-aging">
@@ -724,13 +753,12 @@
     <p class="card-description">Whom do I call today, and is collection getting worse?</p>
     <p class="card-grain"><strong>Who:</strong> The credit controller, daily. &middot; <strong>Decision:</strong> Whom to call today, and whether collection is getting worse. &middot; <strong>Finding:</strong> Helix Retail Group owes 170,829.65 past 90 days - four invoices, and the whole of the 90+ bucket; DSO averages 50.3 days over 2026 against 43.4 in 2025.</p>
     <p class="card-links"><a id="lnkOpenAlone-dd-receivables-aging" href="/dashboard/g-dd-receivables-aging">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-receivables-aging" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-receivables-aging" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-receivables-aging" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-receivables-aging" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '14-dd-receivables-aging' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1200px">
       <rb-report report-id="g-dd-receivables-aging" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-receivables-aging" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-receivables-aging" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="14-dd-receivables-aging"></div>
   </div>
 
   <div class="card" id="dd-subscriptions-mrr">
@@ -739,13 +767,12 @@
     <p class="card-description">Is recurring revenue growing, and is churn under control after the price change?</p>
     <p class="card-grain"><strong>Who:</strong> The head of subscriptions, monthly. &middot; <strong>Decision:</strong> Whether recurring revenue is growing, and whether churn is under control after the price change. &middot; <strong>Finding:</strong> February 2026 was the worst month of the year for retention - every cohort kept less of itself, and price is the reason 86 subscribers gave when they left - yet MRR is at a new high of 99,781.43, with 8,102.58 of it won back by expansion over the last 12 months.</p>
     <p class="card-links"><a id="lnkOpenAlone-dd-subscriptions-mrr" href="/dashboard/g-dd-subscriptions-mrr">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-subscriptions-mrr" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-subscriptions-mrr" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-subscriptions-mrr" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-subscriptions-mrr" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '15-dd-subscriptions-mrr' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1280px">
       <rb-report report-id="g-dd-subscriptions-mrr" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-subscriptions-mrr" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-subscriptions-mrr" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="15-dd-subscriptions-mrr"></div>
   </div>
 
   <div class="card" id="dd-profit-margin">
@@ -754,13 +781,12 @@
     <p class="card-description">Is discounting worth what it costs in margin?</p>
     <p class="card-grain"><strong>Who:</strong> The CFO, quarterly board pack. &middot; <strong>Decision:</strong> Whether discounting is worth what it costs in margin. &middot; <strong>Finding:</strong> Q4 discounting costs about six points of margin every year: the discount rate runs near 6% for three quarters and 14.5% in Q4, and margin falls from 33.49% to 27.94% in 2024 and from 35.35% to 29.03% in 2025 - every category gives ground, Laptops most of all.</p>
     <p class="card-links"><a id="lnkOpenAlone-dd-profit-margin" href="/dashboard/g-dd-profit-margin">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-profit-margin" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-profit-margin" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-profit-margin" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-profit-margin" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '16-dd-profit-margin' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1200px">
       <rb-report report-id="g-dd-profit-margin" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-profit-margin" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-profit-margin" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="16-dd-profit-margin"></div>
   </div>
   </details>
   <details name="areas" class="area" id="area-f">
@@ -776,13 +802,12 @@
     <p class="card-description">Is payroll growing because of more people or higher pay, and where does overtime cost money?</p>
     <p class="card-grain"><strong>Who:</strong> The HR and finance controller, monthly. &middot; <strong>Decision:</strong> Whether payroll is growing because of more people or higher pay, and where overtime costs money. &middot; <strong>Finding:</strong> Payroll grew because Engineering hired: 20 engineers joined in 2025 against 4 who left, 40 people became 56, and of the 17,000.63 a month the department costs more than a year ago, 23,530.06 is the extra people and -6,529.43 is pay - the new engineers came in below its average. Overtime is the other pressure and it is the warehouse's: about 180 hours a month, then 539.9 in November 2025 and 531.3 in December, 2.98 times the rest of the year.</p>
     <p class="card-links"><a id="lnkOpenAlone-dd-payroll" href="/dashboard/g-dd-payroll">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-payroll" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-payroll" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-payroll" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-payroll" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '17-dd-payroll' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1120px">
       <rb-report report-id="g-dd-payroll" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-payroll" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-payroll" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="17-dd-payroll"></div>
   </div>
 
   <div class="card" id="dd-headcount">
@@ -791,13 +816,12 @@
     <p class="card-description">Where do people leave, and what would have to change to keep them?</p>
     <p class="card-grain"><strong>Who:</strong> The HR director, quarterly. &middot; <strong>Decision:</strong> Where people leave, and what to change to keep them. &middot; <strong>Finding:</strong> Customer Support is where people leave: 17.5% a year against 9.64% for the company over the 33 months, 12 leavers from a team that averaged 25 people, and the shortest median tenure of any department at 3.1 years - 8 of its 26 people have been there under a year. Pay is the likely reason: at L1, where 10 of those 26 sit, it pays 81.7% of what everyone else at that level is paid, a median of 27,891 against 32,270; pooled over L1 to L3 it is 92.02%.</p>
     <p class="card-links"><a id="lnkOpenAlone-dd-headcount" href="/dashboard/g-dd-headcount">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-headcount" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-headcount" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-headcount" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-headcount" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '18-dd-headcount' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1120px">
       <rb-report report-id="g-dd-headcount" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-headcount" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-headcount" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="18-dd-headcount"></div>
   </div>
   </details>
   <details name="areas" class="area" id="area-g">
@@ -815,13 +839,12 @@
     <p class="card-description">What do we reorder today, where does it fit, and what stock should we clear?</p>
     <p class="card-grain"><strong>Who:</strong> The purchasing manager, daily. &middot; <strong>Decision:</strong> What to reorder today, where it fits, and what stock to clear. &middot; <strong>Finding:</strong> 14 SKUs are below their reorder level, 4 of them in Rotterdam, and Rotterdam is the warehouse with no room left: 94% of capacity against 71% in Frankfurt and 52% in Sao Paulo. 62,110.83 sits in 9 slow movers that have not sold in 90 days, none of them worth more than 6,979.31 on its own, and every one of them is in a different building - so the money to free is spread thin while the space problem is in one place.</p>
     <p class="card-links"><a id="lnkOpenAlone-dd-inventory" href="/dashboard/g-dd-inventory-low-code">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-inventory" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-inventory" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-inventory" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-inventory-low-code" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '19-dd-inventory-low-code' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1200px">
       <rb-report report-id="g-dd-inventory-low-code" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-inventory" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-inventory-low-code" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="19-dd-inventory-low-code"></div>
   </div>
 
   <div class="card" id="dd-fulfillment">
@@ -830,13 +853,12 @@
     <p class="card-description">Is lateness a carrier problem or a country problem, and which orders do we chase?</p>
     <p class="card-grain"><strong>Who:</strong> The logistics manager, daily and at the carrier review. &middot; <strong>Decision:</strong> Whether lateness is a carrier problem or a country problem, and which orders to chase. &middot; <strong>Finding:</strong> Lateness is a carrier, not a country: SwiftPost is late 12.3% of the time against 4.28% for the other two over every delivery on the books - 12.38% against 4.25% and 3.05% in the last 90 days - and it is the worse carrier in all 18 countries where it delivers at least 60 parcels a year, from 7.56% in the Netherlands to 20% in Sweden. When it is late the parcel arrives 3.51 days late, against about a day and a half for the others, which is why its delivery-days box has the long tail.</p>
     <p class="card-links"><a id="lnkOpenAlone-dd-fulfillment" href="/dashboard/g-dd-fulfillment-low-code">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-fulfillment" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-fulfillment" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-fulfillment" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-fulfillment-low-code" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '20-dd-fulfillment-low-code' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1200px">
       <rb-report report-id="g-dd-fulfillment-low-code" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-fulfillment" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-fulfillment-low-code" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="20-dd-fulfillment-low-code"></div>
   </div>
 
   <div class="card" id="dd-support-operations">
@@ -853,13 +875,12 @@
       </div>
     </details>
     <p class="card-links"><a id="lnkOpenAlone-dd-support-operations" href="/dashboard/g-dd-support-operations">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-support-operations" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-support-operations" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-support-operations" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-support-operations" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '21-dd-support-operations' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1680px">
       <rb-report report-id="g-dd-support-operations" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-support-operations" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-support-operations" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="21-dd-support-operations"></div>
   </div>
 
   <div class="card" id="dd-support-quality">
@@ -868,13 +889,12 @@
     <p class="card-description">Which channel should we steer customers to, and which agents need coaching?</p>
     <p class="card-grain"><strong>Who:</strong> The head of support, at the monthly review. &middot; <strong>Decision:</strong> Which channel to steer customers to, and which agents to coach. &middot; <strong>Finding:</strong> Chat leaves people happiest and no faster: CSAT 4.4 on chat against 4.07 on the phone, 3.83 by email and 3.67 on the web form, while a ticket takes 60 to 63 hours to resolve whichever channel it arrives on - chat's median, 62.63 hours, is the longest of the four against the web form's 60.28. So chat buys satisfaction, not speed. Every team clears the 90% SLA target, from 90.5% in Billing to 91.5% in Technical, and the 32 agents sit between 3.86 and 4.13 CSAT, so there is no one to single out for coaching.</p>
     <p class="card-links"><a id="lnkOpenAlone-dd-support-quality" href="/dashboard/g-dd-support-quality">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-support-quality" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-support-quality" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-support-quality" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-support-quality" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '22-dd-support-quality' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1280px">
       <rb-report report-id="g-dd-support-quality" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-support-quality" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-support-quality" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="22-dd-support-quality"></div>
   </div>
   </details>
   <details name="areas" class="area" id="area-h">
@@ -899,13 +919,12 @@
       </div>
     </details>
     <p class="card-links"><a id="lnkOpenAlone-dd-table-profile" href="/dashboard/g-dd-table-profile">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-table-profile" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-table-profile" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-table-profile" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-table-profile" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '23-dd-table-profile' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1280px">
       <rb-report report-id="g-dd-table-profile" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-table-profile" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-table-profile" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="23-dd-table-profile"></div>
   </div>
 
   <div class="card" id="dd-metric-deep-dive">
@@ -922,13 +941,12 @@
       </div>
     </details>
     <p class="card-links"><a id="lnkOpenAlone-dd-metric-deep-dive" href="/dashboard/g-dd-metric-deep-dive">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-metric-deep-dive" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-metric-deep-dive" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-metric-deep-dive" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-metric-deep-dive" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '24-dd-metric-deep-dive' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1200px">
       <rb-report report-id="g-dd-metric-deep-dive" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-metric-deep-dive" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-metric-deep-dive" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="24-dd-metric-deep-dive"></div>
   </div>
 
   <div class="card" id="dd-segment-vs-all">
@@ -945,13 +963,12 @@
       </div>
     </details>
     <p class="card-links"><a id="lnkOpenAlone-dd-segment-vs-all" href="/dashboard/g-dd-segment-vs-all">Open on its own &rarr;</a></p>
+    <div class="card-tabs" role="tablist" hidden><button type="button" role="tab" id="tabDashboard-dd-segment-vs-all" data-tab="dashboard" aria-selected="true">Dashboard</button><button type="button" role="tab" id="tabSteps-dd-segment-vs-all" data-tab="steps" aria-selected="false">Step by Step Instructions</button></div>
+    <div class="card-build"><a id="lnkHowBuilt-dd-segment-vs-all" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-segment-vs-all" target="_blank" rel="noopener" onclick="if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '25-dd-segment-vs-all' }, '*'); return false; }">Show Me How To Build It <span aria-hidden="true">&rarr;</span></a></div>
     <div class="card-dashboard" style="min-height: 1200px">
       <rb-report report-id="g-dd-segment-vs-all" api-base-url="/api" lazy show-stories></rb-report>
     </div>
-    <div class="card-build">
-      <p class="card-build-text"><strong>Build this one yourself.</strong> Every step, from the data to this finished dashboard, in the Data Canvas.</p>
-      <a id="lnkHowBuilt-dd-segment-vs-all" href="https://datapallas.com/docs/bi-analytics/dashboard-examples/dd-segment-vs-all" target="_blank" rel="noopener">How was this dashboard built? &rarr;</a>
-    </div>
+    <div class="card-steps" data-tour="25-dd-segment-vs-all"></div>
   </div>
   </details>
 

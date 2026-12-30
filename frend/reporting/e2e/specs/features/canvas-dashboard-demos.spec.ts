@@ -21,7 +21,8 @@
 //   E2E_DD_SCREENSHOTS=1 E2E_SPEC='canvas-dashboard-demos' bash asbl/ci/dp-ci.sh e2e
 //       (also takes the "How it was built" pictures, build-shots.ts: into the docs site's
 //        public/images/docs/dashboard-demos/<nn>-<id>/, with a steps.json beside them; Country Sales
-//        takes the pictures of the docs page "Dashboards", docs-shots.ts)
+//        takes the other pictures of the docs page "Dashboards", docs-shots.ts)
+// Every run also records how each dashboard is built, click by click ("Show Me How To Build It" on the docs site), beside its results (tour-shots.ts).
 //   E2E_DD_WRITE_CANVASES=1 E2E_SPEC='canvas-dashboard-demos' bash asbl/ci/dp-ci.sh e2e
 //       (after a change in the Canvas that is meant to be: writes the canvases that ship, canvas-parity.ts)
 //
@@ -45,9 +46,10 @@ import {
   watchForErrors,
 } from '../../helpers/dashboard-demos/published-dashboard-checks';
 import { assertSameCanvas, stateOf } from '../../helpers/dashboard-demos/canvas-parity';
-import { runRecipe } from '../../helpers/dashboard-demos/recipe-runner';
+import { runRecipe, shotsEnabled } from '../../helpers/dashboard-demos/recipe-runner';
 import { createBuildShots } from '../../helpers/dashboard-demos/build-shots';
-import { createDocsShots } from '../../helpers/dashboard-demos/docs-shots';
+import { takeDocsShots } from '../../helpers/dashboard-demos/docs-shots';
+import { createTourShots, recordsTours, touredDemo, type Toured } from '../../helpers/dashboard-demos/tour-shots';
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 import { COUNTRY_SALES, RECIPES } from '../../dashboard-demos/recipes';
 import {
@@ -123,14 +125,17 @@ test.describe('Dashboard Demos rebuilt in the Canvas', () => {
     test(DD_TITLE(demo), async () => {
       test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
       const recipe = recipeOf(demo);
-      const canvasName = `E2E DD${String(demo.nn).padStart(2, '0')} ${demo.title}`;
+      // The Gallery shows some demos as their "(low-code)" twin: then that one has the tour (canvas-dashboard-demos-low-code.spec.ts).
+      const isTour = recordsTours() && !demo.galleryReportId;
+      // The docs' pictures show the canvas' name.
+      const canvasName = shotsEnabled() || isTour ? demo.title : `E2E DD${String(demo.nn).padStart(2, '0')} ${demo.title}`;
       let reportId: string | undefined;
 
       try {
+        // The same run leaves the demo's tour (tour-shots.ts), or with E2E_DD_SCREENSHOTS=1 its "How it was built" pictures (build-shots.ts).
+        const shots = isTour ? await createTourShots(page, recipe, touredDemo(demo)) : createBuildShots(page, recipe, demo);
         await withFreshCanvas(page, canvasName, async (canvasId) => {
           // 1. Everything done through the UI, as a person does it.
-          // With E2E_DD_SCREENSHOTS=1 the same run leaves the demo's "How it was built" pictures (build-shots.ts).
-          const shots = createBuildShots(page, recipe, demo);
           await shots.start();
           const published = await runRecipe(page, recipe, { capture: shots.capture });
           reportId = published.reportId;
@@ -154,11 +159,11 @@ test.describe('Dashboard Demos rebuilt in the Canvas', () => {
           await runInteractions(body, asBuilt, checks);
           watch.assertNone(`${demo.id} rebuilt, on its own page`);
 
-          // 4. Publishing again changes nothing about where it lives (DD02 only, the demo with a title to change).
-          if (demo.id === 'dd-sales-overview') await rePublishKeepsTheReport(canvasId, published.reportId, canvasName);
-
-          // 5. The last pictures: the published dashboard, and a story answered on it.
+          // 4. The last pictures: the published dashboard, and a story answered on it.
           await shots.finish(published);
+
+          // 5. Publishing again changes nothing about where it lives (DD02 only, the demo with a title to change).
+          if (demo.id === 'dd-sales-overview') await rePublishKeepsTheReport(canvasId, published.reportId, canvasName);
         });
       } finally {
         if (reportId) await deleteReportAsAdmin(reportId);
@@ -169,19 +174,25 @@ test.describe('Dashboard Demos rebuilt in the Canvas', () => {
   test('(dashboard demos) Country Sales, the sample on a cube — rebuilt in the Canvas like a user, published, same as shipped', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
     const sample = 'g-cube-country-sales';
+    const toured: Toured = {
+      name: 'cube-country-sales', title: COUNTRY_SALES.title, pick: (body, { country }) => body.locator('#country').selectOption(country),
+    };
     let reportId: string | undefined;
 
     try {
-      await withFreshCanvas(page, 'E2E Country Sales', async (canvasId) => {
-        const shots = createDocsShots(page);
-        const published = await runRecipe(page, COUNTRY_SALES, { capture: shots.capture });
+      const tour = recordsTours() ? await createTourShots(page, COUNTRY_SALES, toured) : undefined;
+      await withFreshCanvas(page, tour ? COUNTRY_SALES.title : 'E2E Country Sales', async (canvasId) => {
+        await tour?.start();
+        const published = await runRecipe(page, COUNTRY_SALES, { capture: tour?.capture });
         reportId = published.reportId;
+        const canvasUrl = page.url();
 
         // The canvas is the one that ships. Which of the cube's ready-made questions the page offers is said in the file only: the
         // Canvas has no control for it, so what is built by clicks offers them all.
         const rebuilt = await readCanvas(page, canvasId);
         const state = stateOf(rebuilt);
         const offered = stateOf(loadShippedCanvas(sample)).widgets.at(-1).dataSource.visualQuery.showHints;
+        expect(state.widgets.at(-1).dataSource.visualQuery.showHints, 'a cube readers pick from offers its ready-made questions').toBe(true);
         expect(offered, 'the sample offers six of them').toHaveLength(6);
         state.widgets.at(-1).dataSource.visualQuery.showHints = offered;
         if (writesCanvases) shipCanvas(sample, { ...rebuilt, state }, COUNTRY_SALES);
@@ -209,7 +220,8 @@ test.describe('Dashboard Demos rebuilt in the Canvas', () => {
         await expect(byCategory, "Germany's Displays").toContainText('€261,897.29');
         await expect(cube.locator('#chipDashFilter-Country'), 'the cube follows too').toContainText('Country: Germany', { timeout: 60_000 });
         watch.assertNone('Country Sales rebuilt, on its own page');
-        await shots.finish();
+        await tour?.finish(published);
+        if (shotsEnabled()) await takeDocsShots(page, canvasUrl);
       });
     } finally {
       if (reportId) await deleteReportAsAdmin(reportId);

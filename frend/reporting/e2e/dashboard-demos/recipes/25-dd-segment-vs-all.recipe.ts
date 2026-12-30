@@ -80,7 +80,7 @@ Every tile on this page is a pair: the country on the left, the whole company be
     { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 3 } },
 
     // Category share: here vs everyone (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd25-chart-category-share-here-vs-everyone' },
+    { kind: 'pickTable', key: 'w-dd25-chart-category-share-here-vs-everyone', table: 'dash_demo.order_lines' },
     {
       kind: 'sql',
       sql: `WITH per_category AS (
@@ -114,7 +114,7 @@ ORDER BY share_here_pct DESC`,
     { kind: 'place', grid: { x: 0, y: 4, w: 12, h: 4 } },
 
     // Quarterly revenue index, here vs everyone, first quarter = 100 (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd25-chart-quarterly-index' },
+    { kind: 'pickTable', key: 'w-dd25-chart-quarterly-index', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `WITH per_quarter AS (

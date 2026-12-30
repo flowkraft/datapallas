@@ -1,4 +1,4 @@
-tabulator('tabulator_dd20-table-late-orders') {
+tabulator('tabulator_orders_orders') {
   options {
     layout 'fitColumns'
     autoColumns true

@@ -5,32 +5,6 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-sales-pipeline",
   "state": {
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "repEmployeeId",
-          "label": "Rep",
-          "type": "integer",
-          "control": "select",
-          "choices": "SELECT DISTINCT e.employee_id, e.name\nFROM dash_demo.rep_quotas q\nJOIN dash_demo.employees e ON e.employee_id = q.employee_id\nORDER BY e.name"
-        },
-        {
-          "id": "closeFrom",
-          "label": "Closing from",
-          "type": "date",
-          "defaultValue": "{dataToday:startOf quarter}"
-        },
-        {
-          "id": "closeTo",
-          "label": "Closing to",
-          "type": "date",
-          "defaultValue": "{dataToday:endOf quarter}"
-        }
-      ]
-    },
-    "dashboardSettings": {
-      "currency": "EUR"
-    },
     "widgets": [
       {
         "id": "w-dd07-text-title",
@@ -212,12 +186,22 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(\n         (SELECT sum(c.amount) FROM dash_demo.crm_opportunities c\n          WHERE c.stage = 'won'\n            AND c.closed_date >= date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a))\n            AND c.closed_date <= (SELECT a.as_of FROM dash_demo.as_of a)\n            AND c.owner_employee_id = ${repEmployeeId}\n         )\n       / (SELECT sum(q.quota) FROM dash_demo.rep_quotas q\n          WHERE q.quarter_start = date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a))\n            AND q.employee_id = ${repEmployeeId}\n         ), 4) AS quota_attainment",
+          "visualQuery": {
+            "kind": "table",
+            "table": "crm_opportunities",
+            "tableSchema": "dash_demo",
+            "filters": [],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"crm_opportunities\"\nLIMIT 500",
           "tables": [
             "dash_demo.crm_opportunities",
             "dash_demo.as_of",
             "dash_demo.rep_quotas"
-          ]
+          ],
+          "sql": "SELECT round(\n         (SELECT sum(c.amount) FROM dash_demo.crm_opportunities c\n          WHERE c.stage = 'won'\n            AND c.closed_date >= date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a))\n            AND c.closed_date <= (SELECT a.as_of FROM dash_demo.as_of a)\n            AND c.owner_employee_id = ${repEmployeeId}\n         )\n       / (SELECT sum(q.quota) FROM dash_demo.rep_quotas q\n          WHERE q.quarter_start = date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a))\n            AND q.employee_id = ${repEmployeeId}\n         ), 4) AS quota_attainment"
         },
         "displayConfig": {
           "field": "quota_attainment",
@@ -262,12 +246,22 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(\n         (SELECT sum(c.amount) FROM dash_demo.crm_opportunities c\n          WHERE c.stage NOT IN ('won', 'lost')\n            AND c.expected_close_date >= date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a)) + INTERVAL 3 MONTH\n            AND c.expected_close_date < date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a)) + INTERVAL 6 MONTH\n            AND c.owner_employee_id = ${repEmployeeId}\n         )\n       / (SELECT sum(q.quota) FROM dash_demo.rep_quotas q\n          WHERE q.quarter_start = date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a)) + INTERVAL 3 MONTH\n            AND q.employee_id = ${repEmployeeId}\n         ), 2) AS next_quarter_cover",
+          "visualQuery": {
+            "kind": "table",
+            "table": "crm_opportunities",
+            "tableSchema": "dash_demo",
+            "filters": [],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"crm_opportunities\"\nLIMIT 500",
           "tables": [
             "dash_demo.crm_opportunities",
             "dash_demo.as_of",
             "dash_demo.rep_quotas"
-          ]
+          ],
+          "sql": "SELECT round(\n         (SELECT sum(c.amount) FROM dash_demo.crm_opportunities c\n          WHERE c.stage NOT IN ('won', 'lost')\n            AND c.expected_close_date >= date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a)) + INTERVAL 3 MONTH\n            AND c.expected_close_date < date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a)) + INTERVAL 6 MONTH\n            AND c.owner_employee_id = ${repEmployeeId}\n         )\n       / (SELECT sum(q.quota) FROM dash_demo.rep_quotas q\n          WHERE q.quarter_start = date_trunc('quarter', (SELECT a.as_of FROM dash_demo.as_of a)) + INTERVAL 3 MONTH\n            AND q.employee_id = ${repEmployeeId}\n         ), 2) AS next_quarter_cover"
         },
         "displayConfig": {
           "_auto_type": true,
@@ -714,6 +708,32 @@
           ]
         }
       }
-    ]
+    ],
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "repEmployeeId",
+          "label": "Rep",
+          "type": "integer",
+          "control": "select",
+          "choices": "SELECT DISTINCT e.employee_id, e.name\nFROM dash_demo.rep_quotas q\nJOIN dash_demo.employees e ON e.employee_id = q.employee_id\nORDER BY e.name"
+        },
+        {
+          "id": "closeFrom",
+          "label": "Closing from",
+          "type": "date",
+          "defaultValue": "{dataToday:startOf quarter}"
+        },
+        {
+          "id": "closeTo",
+          "label": "Closing to",
+          "type": "date",
+          "defaultValue": "{dataToday:endOf quarter}"
+        }
+      ]
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
+    }
   }
 }

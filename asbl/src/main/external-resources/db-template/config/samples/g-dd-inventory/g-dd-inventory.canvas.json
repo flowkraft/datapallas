@@ -33,12 +33,67 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS stock_value\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})",
+          "visualQuery": {
+            "kind": "table",
+            "table": "stock_levels",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "warehouse_name",
+                "operator": "equals",
+                "value": "${warehouse}"
+              },
+              {
+                "column": "product_category",
+                "operator": "in",
+                "value": "${category}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "warehouse_name",
+                "column": "name",
+                "way": [
+                  {
+                    "from": [
+                      "warehouse_id"
+                    ],
+                    "table": "warehouses",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "warehouse_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "product_category",
+                "column": "category",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT \"stock_levels\".\"product_id\" AS \"product_id\", \"stock_levels\".\"warehouse_id\" AS \"warehouse_id\", \"stock_levels\".\"qty_on_hand\" AS \"qty_on_hand\", \"stock_levels\".\"reorder_level\" AS \"reorder_level\", \"stock_levels\".\"reorder_qty\" AS \"reorder_qty\", \"stock_levels\".\"last_received_date\" AS \"last_received_date\", \"stock_levels\".\"last_sold_date\" AS \"last_sold_date\"\nFROM \"dash_demo\".\"stock_levels\" \"stock_levels\"\nLEFT JOIN \"dash_demo\".\"warehouses\" \"warehouse\" ON \"stock_levels\".\"warehouse_id\" = \"warehouse\".\"warehouse_id\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"stock_levels\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"warehouse\".\"name\" = ${warehouse}\n  AND \"product\".\"category\" IN (${category})\nLIMIT 500",
           "tables": [
             "dash_demo.stock_levels",
             "dash_demo.products",
             "dash_demo.warehouses"
-          ]
+          ],
+          "sql": "SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS stock_value\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})"
         },
         "displayConfig": {
           "_auto_type": true,
@@ -76,12 +131,67 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT count(*) AS skus_below_reorder\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND sl.qty_on_hand < sl.reorder_level",
+          "visualQuery": {
+            "kind": "table",
+            "table": "stock_levels",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "warehouse_name",
+                "operator": "equals",
+                "value": "${warehouse}"
+              },
+              {
+                "column": "product_category",
+                "operator": "in",
+                "value": "${category}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "warehouse_name",
+                "column": "name",
+                "way": [
+                  {
+                    "from": [
+                      "warehouse_id"
+                    ],
+                    "table": "warehouses",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "warehouse_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "product_category",
+                "column": "category",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT \"stock_levels\".\"product_id\" AS \"product_id\", \"stock_levels\".\"warehouse_id\" AS \"warehouse_id\", \"stock_levels\".\"qty_on_hand\" AS \"qty_on_hand\", \"stock_levels\".\"reorder_level\" AS \"reorder_level\", \"stock_levels\".\"reorder_qty\" AS \"reorder_qty\", \"stock_levels\".\"last_received_date\" AS \"last_received_date\", \"stock_levels\".\"last_sold_date\" AS \"last_sold_date\"\nFROM \"dash_demo\".\"stock_levels\" \"stock_levels\"\nLEFT JOIN \"dash_demo\".\"warehouses\" \"warehouse\" ON \"stock_levels\".\"warehouse_id\" = \"warehouse\".\"warehouse_id\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"stock_levels\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"warehouse\".\"name\" = ${warehouse}\n  AND \"product\".\"category\" IN (${category})\nLIMIT 500",
           "tables": [
             "dash_demo.stock_levels",
             "dash_demo.products",
             "dash_demo.warehouses"
-          ]
+          ],
+          "sql": "SELECT count(*) AS skus_below_reorder\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND sl.qty_on_hand < sl.reorder_level"
         },
         "displayConfig": {
           "_auto_type": true,
@@ -149,6 +259,22 @@
           "sort": [],
           "linked": [
             {
+              "name": "warehouse_name",
+              "column": "name",
+              "way": [
+                {
+                  "from": [
+                    "warehouse_id"
+                  ],
+                  "table": "warehouses",
+                  "tableSchema": "dash_demo",
+                  "key": [
+                    "warehouse_id"
+                  ]
+                }
+              ]
+            },
+            {
               "name": "product_category",
               "column": "category",
               "way": [
@@ -176,22 +302,6 @@
                   "tableSchema": "dash_demo",
                   "key": [
                     "product_id"
-                  ]
-                }
-              ]
-            },
-            {
-              "name": "warehouse_name",
-              "column": "name",
-              "way": [
-                {
-                  "from": [
-                    "warehouse_id"
-                  ],
-                  "table": "warehouses",
-                  "tableSchema": "dash_demo",
-                  "key": [
-                    "warehouse_id"
                   ]
                 }
               ]
@@ -227,13 +337,68 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS slow_mover_value\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND (sl.last_sold_date IS NULL OR sl.last_sold_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY)",
+          "visualQuery": {
+            "kind": "table",
+            "table": "stock_levels",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "warehouse_name",
+                "operator": "equals",
+                "value": "${warehouse}"
+              },
+              {
+                "column": "product_category",
+                "operator": "in",
+                "value": "${category}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "warehouse_name",
+                "column": "name",
+                "way": [
+                  {
+                    "from": [
+                      "warehouse_id"
+                    ],
+                    "table": "warehouses",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "warehouse_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "product_category",
+                "column": "category",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT \"stock_levels\".\"product_id\" AS \"product_id\", \"stock_levels\".\"warehouse_id\" AS \"warehouse_id\", \"stock_levels\".\"qty_on_hand\" AS \"qty_on_hand\", \"stock_levels\".\"reorder_level\" AS \"reorder_level\", \"stock_levels\".\"reorder_qty\" AS \"reorder_qty\", \"stock_levels\".\"last_received_date\" AS \"last_received_date\", \"stock_levels\".\"last_sold_date\" AS \"last_sold_date\"\nFROM \"dash_demo\".\"stock_levels\" \"stock_levels\"\nLEFT JOIN \"dash_demo\".\"warehouses\" \"warehouse\" ON \"stock_levels\".\"warehouse_id\" = \"warehouse\".\"warehouse_id\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"stock_levels\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"warehouse\".\"name\" = ${warehouse}\n  AND \"product\".\"category\" IN (${category})\nLIMIT 500",
           "tables": [
             "dash_demo.stock_levels",
             "dash_demo.products",
             "dash_demo.warehouses",
             "dash_demo.as_of"
-          ]
+          ],
+          "sql": "SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS slow_mover_value\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND (sl.last_sold_date IS NULL OR sl.last_sold_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY)"
         },
         "displayConfig": {
           "_auto_type": true,
@@ -272,11 +437,66 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT w.name AS warehouse,\n       round(100.0 * sum(sl.qty_on_hand) / max(w.capacity_units), 2) AS capacity_pct\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\nGROUP BY w.name\nORDER BY capacity_pct DESC",
+          "visualQuery": {
+            "kind": "table",
+            "table": "stock_levels",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "warehouse_name",
+                "operator": "equals",
+                "value": "${warehouse}"
+              },
+              {
+                "column": "product_category",
+                "operator": "in",
+                "value": "${category}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "warehouse_name",
+                "column": "name",
+                "way": [
+                  {
+                    "from": [
+                      "warehouse_id"
+                    ],
+                    "table": "warehouses",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "warehouse_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "product_category",
+                "column": "category",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT \"stock_levels\".\"product_id\" AS \"product_id\", \"stock_levels\".\"warehouse_id\" AS \"warehouse_id\", \"stock_levels\".\"qty_on_hand\" AS \"qty_on_hand\", \"stock_levels\".\"reorder_level\" AS \"reorder_level\", \"stock_levels\".\"reorder_qty\" AS \"reorder_qty\", \"stock_levels\".\"last_received_date\" AS \"last_received_date\", \"stock_levels\".\"last_sold_date\" AS \"last_sold_date\"\nFROM \"dash_demo\".\"stock_levels\" \"stock_levels\"\nLEFT JOIN \"dash_demo\".\"warehouses\" \"warehouse\" ON \"stock_levels\".\"warehouse_id\" = \"warehouse\".\"warehouse_id\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"stock_levels\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"warehouse\".\"name\" = ${warehouse}\n  AND \"product\".\"category\" IN (${category})\nLIMIT 500",
           "tables": [
             "dash_demo.stock_levels",
             "dash_demo.warehouses"
-          ]
+          ],
+          "sql": "SELECT w.name AS warehouse,\n       round(100.0 * sum(sl.qty_on_hand) / max(w.capacity_units), 2) AS capacity_pct\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\nGROUP BY w.name\nORDER BY capacity_pct DESC"
         },
         "displayConfig": {
           "_auto_chartType": true,
@@ -340,13 +560,68 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT pr.sku || ' ' || pr.name AS product,\n       round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS stuck_value\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND (sl.last_sold_date IS NULL OR sl.last_sold_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY)\nGROUP BY pr.sku, pr.name\nORDER BY stuck_value DESC\nLIMIT 10",
+          "visualQuery": {
+            "kind": "table",
+            "table": "stock_levels",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "warehouse_name",
+                "operator": "equals",
+                "value": "${warehouse}"
+              },
+              {
+                "column": "product_category",
+                "operator": "in",
+                "value": "${category}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "warehouse_name",
+                "column": "name",
+                "way": [
+                  {
+                    "from": [
+                      "warehouse_id"
+                    ],
+                    "table": "warehouses",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "warehouse_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "product_category",
+                "column": "category",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT \"stock_levels\".\"product_id\" AS \"product_id\", \"stock_levels\".\"warehouse_id\" AS \"warehouse_id\", \"stock_levels\".\"qty_on_hand\" AS \"qty_on_hand\", \"stock_levels\".\"reorder_level\" AS \"reorder_level\", \"stock_levels\".\"reorder_qty\" AS \"reorder_qty\", \"stock_levels\".\"last_received_date\" AS \"last_received_date\", \"stock_levels\".\"last_sold_date\" AS \"last_sold_date\"\nFROM \"dash_demo\".\"stock_levels\" \"stock_levels\"\nLEFT JOIN \"dash_demo\".\"warehouses\" \"warehouse\" ON \"stock_levels\".\"warehouse_id\" = \"warehouse\".\"warehouse_id\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"stock_levels\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"warehouse\".\"name\" = ${warehouse}\n  AND \"product\".\"category\" IN (${category})\nLIMIT 500",
           "tables": [
             "dash_demo.stock_levels",
             "dash_demo.products",
             "dash_demo.warehouses",
             "dash_demo.as_of"
-          ]
+          ],
+          "sql": "SELECT pr.sku || ' ' || pr.name AS product,\n       round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS stuck_value\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND (sl.last_sold_date IS NULL OR sl.last_sold_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY)\nGROUP BY pr.sku, pr.name\nORDER BY stuck_value DESC\nLIMIT 10"
         },
         "displayConfig": {
           "_auto_chartType": true,
@@ -403,12 +678,67 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT pr.sku AS sku,\n       pr.name AS product,\n       pr.category AS category,\n       w.name AS warehouse,\n       sl.qty_on_hand AS qty_on_hand,\n       sl.reorder_level AS reorder_level,\n       greatest(sl.reorder_level - sl.qty_on_hand, sl.reorder_qty) AS suggested_order\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND (sl.qty_on_hand < sl.reorder_level OR NOT ${belowReorderOnly})\nORDER BY suggested_order DESC, pr.sku, w.name",
+          "visualQuery": {
+            "kind": "table",
+            "table": "stock_levels",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "warehouse_name",
+                "operator": "equals",
+                "value": "${warehouse}"
+              },
+              {
+                "column": "product_category",
+                "operator": "in",
+                "value": "${category}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "warehouse_name",
+                "column": "name",
+                "way": [
+                  {
+                    "from": [
+                      "warehouse_id"
+                    ],
+                    "table": "warehouses",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "warehouse_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "product_category",
+                "column": "category",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT \"stock_levels\".\"product_id\" AS \"product_id\", \"stock_levels\".\"warehouse_id\" AS \"warehouse_id\", \"stock_levels\".\"qty_on_hand\" AS \"qty_on_hand\", \"stock_levels\".\"reorder_level\" AS \"reorder_level\", \"stock_levels\".\"reorder_qty\" AS \"reorder_qty\", \"stock_levels\".\"last_received_date\" AS \"last_received_date\", \"stock_levels\".\"last_sold_date\" AS \"last_sold_date\"\nFROM \"dash_demo\".\"stock_levels\" \"stock_levels\"\nLEFT JOIN \"dash_demo\".\"warehouses\" \"warehouse\" ON \"stock_levels\".\"warehouse_id\" = \"warehouse\".\"warehouse_id\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"stock_levels\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"warehouse\".\"name\" = ${warehouse}\n  AND \"product\".\"category\" IN (${category})\nLIMIT 500",
           "tables": [
             "dash_demo.stock_levels",
             "dash_demo.products",
             "dash_demo.warehouses"
-          ]
+          ],
+          "sql": "SELECT pr.sku AS sku,\n       pr.name AS product,\n       pr.category AS category,\n       w.name AS warehouse,\n       sl.qty_on_hand AS qty_on_hand,\n       sl.reorder_level AS reorder_level,\n       greatest(sl.reorder_level - sl.qty_on_hand, sl.reorder_qty) AS suggested_order\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND (sl.qty_on_hand < sl.reorder_level OR NOT ${belowReorderOnly})\nORDER BY suggested_order DESC, pr.sku, w.name"
         },
         "displayConfig": {
           "dslConfig": {

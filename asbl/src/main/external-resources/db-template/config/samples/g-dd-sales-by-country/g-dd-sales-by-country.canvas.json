@@ -323,11 +323,66 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT g.city AS city,\n       g.country AS country,\n       g.latitude AS latitude,\n       g.longitude AS longitude,\n       count(*) AS orders\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.status <> 'cancelled'\n  AND g.region = ${region}\n  AND g.country IN (${countries})\nGROUP BY 1, 2, 3, 4\nORDER BY orders DESC",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "city_region",
+                "operator": "equals",
+                "value": "${region}"
+              },
+              {
+                "column": "city_country",
+                "operator": "in",
+                "value": "${countries}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "city_region",
+                "column": "region",
+                "way": [
+                  {
+                    "from": [
+                      "city_id"
+                    ],
+                    "table": "geo_cities",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "city_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "city_country",
+                "column": "country",
+                "way": [
+                  {
+                    "from": [
+                      "city_id"
+                    ],
+                    "table": "geo_cities",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "city_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT \"orders\".\"order_id\" AS \"order_id\", \"orders\".\"customer_id\" AS \"customer_id\", \"orders\".\"order_ts\" AS \"order_ts\", \"orders\".\"channel\" AS \"channel\", \"orders\".\"device\" AS \"device\", \"orders\".\"status\" AS \"status\", \"orders\".\"country_code\" AS \"country_code\", \"orders\".\"city_id\" AS \"city_id\", \"orders\".\"subtotal\" AS \"subtotal\", \"orders\".\"discount_amount\" AS \"discount_amount\", \"orders\".\"shipping_fee\" AS \"shipping_fee\", \"orders\".\"tax_amount\" AS \"tax_amount\", \"orders\".\"total_amount\" AS \"total_amount\", \"orders\".\"warehouse_id\" AS \"warehouse_id\", \"orders\".\"carrier\" AS \"carrier\", \"orders\".\"shipped_ts\" AS \"shipped_ts\", \"orders\".\"promised_date\" AS \"promised_date\", \"orders\".\"delivered_ts\" AS \"delivered_ts\"\nFROM \"dash_demo\".\"orders\" \"orders\"\nLEFT JOIN \"dash_demo\".\"geo_cities\" \"city\" ON \"orders\".\"city_id\" = \"city\".\"city_id\"\nWHERE \"city\".\"region\" = ${region}\n  AND \"city\".\"country\" IN (${countries})\nLIMIT 500",
           "tables": [
             "dash_demo.orders",
             "dash_demo.geo_cities"
-          ]
+          ],
+          "sql": "SELECT g.city AS city,\n       g.country AS country,\n       g.latitude AS latitude,\n       g.longitude AS longitude,\n       count(*) AS orders\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.status <> 'cancelled'\n  AND g.region = ${region}\n  AND g.country IN (${countries})\nGROUP BY 1, 2, 3, 4\nORDER BY orders DESC"
         },
         "displayConfig": {
           "_auto_type": true,
@@ -455,7 +510,7 @@
               "value": "${region}"
             },
             {
-              "column": "country",
+              "column": "city_country",
               "operator": "in",
               "value": "${countries}"
             },
@@ -474,7 +529,7 @@
           ],
           "groupBy": [
             "city",
-            "country",
+            "city_country",
             "latitude",
             "longitude"
           ],
@@ -484,10 +539,13 @@
               "direction": "DESC"
             }
           ],
+          "names": {
+            "city_country": "country"
+          },
           "linked": [
             {
-              "name": "city",
-              "column": "city",
+              "name": "city_region",
+              "column": "region",
               "way": [
                 {
                   "from": [
@@ -502,8 +560,24 @@
               ]
             },
             {
-              "name": "country",
+              "name": "city_country",
               "column": "country",
+              "way": [
+                {
+                  "from": [
+                    "city_id"
+                  ],
+                  "table": "geo_cities",
+                  "tableSchema": "dash_demo",
+                  "key": [
+                    "city_id"
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "city",
+              "column": "city",
               "way": [
                 {
                   "from": [
@@ -550,22 +624,6 @@
               ]
             },
             {
-              "name": "city_region",
-              "column": "region",
-              "way": [
-                {
-                  "from": [
-                    "city_id"
-                  ],
-                  "table": "geo_cities",
-                  "tableSchema": "dash_demo",
-                  "key": [
-                    "city_id"
-                  ]
-                }
-              ]
-            },
-            {
               "name": "city_city_id",
               "column": "city_id",
               "way": [
@@ -596,12 +654,67 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT bucket AS country,\n       round(revenue_this_year, 2) AS revenue_this_year,\n       round(revenue_same_period_last_year, 2) AS revenue_same_period_last_year,\n       round(100.0 * (revenue_this_year / nullif(revenue_same_period_last_year, 0) - 1), 2) AS growth_pct\nFROM (SELECT CASE WHEN c.orders_this_year >= 150 THEN c.country ELSE 'Other countries' END AS bucket,\n             sum(c.revenue_this_year) AS revenue_this_year,\n             sum(c.revenue_same_period_last_year) AS revenue_same_period_last_year\n      FROM (SELECT g.country AS country,\n                   count(CASE WHEN o.order_ts >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) THEN 1 END) AS orders_this_year,\n                   sum(CASE WHEN o.order_ts >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) THEN o.total_amount ELSE 0 END) AS revenue_this_year,\n                   sum(CASE WHEN o.order_ts >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 1 YEAR AND o.order_ts < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 1 YEAR + INTERVAL 1 DAY THEN o.total_amount ELSE 0 END) AS revenue_same_period_last_year\n            FROM dash_demo.orders o\n            JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n            WHERE o.status <> 'cancelled'\n              AND g.region = ${region}\n              AND g.country IN (${countries})\n            GROUP BY 1) c\n      GROUP BY 1) f\nORDER BY CASE WHEN bucket = 'Other countries' THEN 1 ELSE 0 END, growth_pct DESC",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "city_region",
+                "operator": "equals",
+                "value": "${region}"
+              },
+              {
+                "column": "city_country",
+                "operator": "in",
+                "value": "${countries}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "city_region",
+                "column": "region",
+                "way": [
+                  {
+                    "from": [
+                      "city_id"
+                    ],
+                    "table": "geo_cities",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "city_id"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "city_country",
+                "column": "country",
+                "way": [
+                  {
+                    "from": [
+                      "city_id"
+                    ],
+                    "table": "geo_cities",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "city_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT \"orders\".\"order_id\" AS \"order_id\", \"orders\".\"customer_id\" AS \"customer_id\", \"orders\".\"order_ts\" AS \"order_ts\", \"orders\".\"channel\" AS \"channel\", \"orders\".\"device\" AS \"device\", \"orders\".\"status\" AS \"status\", \"orders\".\"country_code\" AS \"country_code\", \"orders\".\"city_id\" AS \"city_id\", \"orders\".\"subtotal\" AS \"subtotal\", \"orders\".\"discount_amount\" AS \"discount_amount\", \"orders\".\"shipping_fee\" AS \"shipping_fee\", \"orders\".\"tax_amount\" AS \"tax_amount\", \"orders\".\"total_amount\" AS \"total_amount\", \"orders\".\"warehouse_id\" AS \"warehouse_id\", \"orders\".\"carrier\" AS \"carrier\", \"orders\".\"shipped_ts\" AS \"shipped_ts\", \"orders\".\"promised_date\" AS \"promised_date\", \"orders\".\"delivered_ts\" AS \"delivered_ts\"\nFROM \"dash_demo\".\"orders\" \"orders\"\nLEFT JOIN \"dash_demo\".\"geo_cities\" \"city\" ON \"orders\".\"city_id\" = \"city\".\"city_id\"\nWHERE \"city\".\"region\" = ${region}\n  AND \"city\".\"country\" IN (${countries})\nLIMIT 500",
           "tables": [
             "dash_demo.as_of",
             "dash_demo.orders",
             "dash_demo.geo_cities"
-          ]
+          ],
+          "sql": "SELECT bucket AS country,\n       round(revenue_this_year, 2) AS revenue_this_year,\n       round(revenue_same_period_last_year, 2) AS revenue_same_period_last_year,\n       round(100.0 * (revenue_this_year / nullif(revenue_same_period_last_year, 0) - 1), 2) AS growth_pct\nFROM (SELECT CASE WHEN c.orders_this_year >= 150 THEN c.country ELSE 'Other countries' END AS bucket,\n             sum(c.revenue_this_year) AS revenue_this_year,\n             sum(c.revenue_same_period_last_year) AS revenue_same_period_last_year\n      FROM (SELECT g.country AS country,\n                   count(CASE WHEN o.order_ts >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) THEN 1 END) AS orders_this_year,\n                   sum(CASE WHEN o.order_ts >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) THEN o.total_amount ELSE 0 END) AS revenue_this_year,\n                   sum(CASE WHEN o.order_ts >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 1 YEAR AND o.order_ts < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 1 YEAR + INTERVAL 1 DAY THEN o.total_amount ELSE 0 END) AS revenue_same_period_last_year\n            FROM dash_demo.orders o\n            JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n            WHERE o.status <> 'cancelled'\n              AND g.region = ${region}\n              AND g.country IN (${countries})\n            GROUP BY 1) c\n      GROUP BY 1) f\nORDER BY CASE WHEN bucket = 'Other countries' THEN 1 ELSE 0 END, growth_pct DESC"
         },
         "displayConfig": {
           "dslConfig": {

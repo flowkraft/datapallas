@@ -28,9 +28,8 @@
 //     bi-analytics/093-rb-dash-northwind-try-it.png       The sample's table row (cropped)
 //     bi-analytics/095-rb-dash-northwind-final-browser.png The live dashboard, Country=Germany
 //
-//   BLOCK 3 — Sales PivotTable, sample #22 (external browser; needs the RB backend)
+//   BLOCK 3 — Sales PivotTable, sample #22 (Electron only; the table itself is drawn on the page, components/sales-pivot-picture.tsx)
 //     bi-analytics/036-rb-pivottable-duckdb-try-it.png    The sample's table row (cropped)
-//     bi-analytics/037-rb-pivottable-duckdb.png           The live DuckDB pivot table
 //
 //   BLOCK 4 — BI Analytics App (Docker: flowkraft-grails playground)
 //     bi-analytics/015-bi-analytics-app-started.png       The app card, running (cropped)
@@ -41,9 +40,9 @@
 //     webportal/020-quickstart-portal-start-running.png   The app card mid-start ("Starting")
 //     webportal/010-quickstart-tab-webportal-2.png        The WebPortal app card, running (cropped)
 //     webportal/025-quickstart-portal-launch.png          Running card, Launch action ringed
-//     webportal/045-quickstart-portal-my-documents-paystubs.png  Employee "My Documents" page
 //   (015/020/025 are DataPallas.exe desktop-app shots refreshed to the new card UI;
-//    045 is the WordPress portal frontend. The other document-portal images are
+//    the "My Documents" page is drawn on the pages, components/portal-documents-picture.tsx.
+//    The other document-portal images are
 //    WordPress/OS screenshots — deliberately NOT retaken. The Generate-Reports
 //    "…2Portal Burst" shots need those sample reports to exist first — see NOTE below.)
 //
@@ -74,6 +73,7 @@ import * as path from 'path';
 
 import { electronBeforeAfterAllTest } from '../../../utils/common-setup';
 import { Constants } from '../../../utils/constants';
+import { Helpers } from '../../../utils/helpers';
 import { FluentTester } from '../../../helpers/fluent-tester';
 import { SelfServicePortalsTestHelper } from '../../../helpers/areas/self-service-portals-test-helper';
 import { assertDashboardRendersCorrectly } from '../../../helpers/dashboard-test-helper';
@@ -103,7 +103,6 @@ const SAMPLE_PIVOTTABLE = 'NORTHWIND-SALES-PIVOTTABLE'; // #22 Sales PivotTable
 
 // ── LIVE DASHBOARD URLS (served by the RB backend on 9090 — see samples.spec.ts) ─
 const DASHBOARD_URL = 'http://localhost:9090/dashboard/g-dashboard';
-const PIVOTTABLE_URL = 'http://localhost:9090/dashboard/g-pivottable';
 
 // ── BI ANALYTICS APP ────────────────────────────────────────────────────────────
 // The original 015/100_10 shots are the "DataPallas Grails App" (the default-stack
@@ -279,9 +278,10 @@ electronBeforeAfterAllTest(
       externalBrowser = ext.browser;
       const page = ext.page;
 
-      await SelfServicePortalsTestHelper.waitForServerReady(page, DASHBOARD_URL, 30, 2000);
-      await page.goto(DASHBOARD_URL, { timeout: 30000, waitUntil: 'networkidle' });
-      await expect(page.locator('rb-report')).toBeVisible({ timeout: 10000 });
+      const dashboardUrl = await Helpers.tryItDashboardUrl(ext.context, DASHBOARD_URL);
+      await SelfServicePortalsTestHelper.waitForServerReady(page, dashboardUrl, 30, 2000);
+      await page.goto(dashboardUrl, { timeout: 30000, waitUntil: 'networkidle' });
+      await expect(page.locator('#dashboard-g-dashboard')).toBeVisible({ timeout: 10000 });
 
       // ── Exercise the Country filter → Germany (the frame the doc shows) ───────
       await page.selectOption('#country', 'Germany');
@@ -307,67 +307,31 @@ electronBeforeAfterAllTest(
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
-// BLOCK 3 — Sales PivotTable (sample #22): row crop + live DuckDB pivot table
+// BLOCK 3 — Sales PivotTable (sample #22): row crop
 // ─────────────────────────────────────────────────────────────────────────────
-// Mirrors samples.spec.ts "(19_northwind_sales_pivottable)". Served by the RB
-// backend on :9090 (no Docker). The saved g-pivottable already carries its layout
-// (customer_country × year_quarter, Sum net_revenue), so we just open and capture.
 electronBeforeAfterAllTest(
   'Samples — Sales PivotTable sample #22 (samples.mdx)',
   async ({ beforeAfterEach: firstPage }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
     const ft = new FluentTester(firstPage);
-    let externalBrowser: Browser | null = null;
 
-    try {
-      await ft
-        .gotoBurstScreen()
-        .waitOnElementToBecomeVisible('#btnBurstSamples')
-        .click('#btnBurstSamples')
-        .waitOnElementToBecomeVisible('#samplesTable')
-        .scrollIntoViewIfNeeded(`#tr${SAMPLE_PIVOTTABLE}`)
-        .waitOnElementToContainText(`#td${SAMPLE_PIVOTTABLE}`, 'Sales PivotTable');
-      await hideToastsForScreenshots(firstPage);
+    await ft
+      .gotoBurstScreen()
+      .waitOnElementToBecomeVisible('#btnBurstSamples')
+      .click('#btnBurstSamples')
+      .waitOnElementToBecomeVisible('#samplesTable')
+      .scrollIntoViewIfNeeded(`#tr${SAMPLE_PIVOTTABLE}`)
+      .waitOnElementToContainText(`#td${SAMPLE_PIVOTTABLE}`, 'Sales PivotTable');
+    await hideToastsForScreenshots(firstPage);
 
-      // ── 036 — the sample's table row, cropped.
-      await captureDocsScreenshotOfElement(
-        firstPage,
-        dp('036-rb-pivottable-duckdb-try-it'),
-        `#tr${SAMPLE_PIVOTTABLE}`,
-        { outDir: BI_DIR },
-      );
-      console.log(`[capture] bi-analytics/${dp('036-rb-pivottable-duckdb-try-it')}`);
-
-      // ── Try It → provisions + opens the pivot table.
-      await ft
-        .click(`#tr${SAMPLE_PIVOTTABLE}`)
-        .click(`#btnSampleTryIt${SAMPLE_PIVOTTABLE}`);
-
-      const ext = await SelfServicePortalsTestHelper.createExternalBrowser(false, {
-        viewport: EXT_VIEWPORT,
-      });
-      externalBrowser = ext.browser;
-      const page = ext.page;
-
-      await SelfServicePortalsTestHelper.waitForServerReady(page, PIVOTTABLE_URL, 30, 2000);
-      await page.goto(PIVOTTABLE_URL, { timeout: 30000, waitUntil: 'networkidle' });
-
-      // ASSERT the "meat": the pivot host + the DuckDB pivot table actually rendered.
-      await expect(page.locator('rb-report')).toBeVisible({ timeout: 10000 });
-      await expect(page.locator('text=Northwind Sales PivotTable')).toBeVisible({ timeout: 30000 });
-      await expect(page.locator('rb-pivot-table')).toHaveCount(1, { timeout: 15000 });
-      await page.waitForTimeout(2500); // let the grid finish aggregating server-side
-
-      // ── 037 — the live DuckDB pivot table.
-      await captureDocsScreenshot(page, dp('037-rb-pivottable-duckdb'), BI_DIR);
-      console.log(`[capture] bi-analytics/${dp('037-rb-pivottable-duckdb')}`);
-    } finally {
-      if (externalBrowser) {
-        await SelfServicePortalsTestHelper.closeExternalBrowser(externalBrowser).catch((e) =>
-          console.error('[CLEANUP] Failed to close external browser:', e),
-        );
-      }
-    }
+    // ── 036 — the sample's table row, cropped.
+    await captureDocsScreenshotOfElement(
+      firstPage,
+      dp('036-rb-pivottable-duckdb-try-it'),
+      `#tr${SAMPLE_PIVOTTABLE}`,
+      { outDir: BI_DIR },
+    );
+    console.log(`[capture] bi-analytics/${dp('036-rb-pivottable-duckdb-try-it')}`);
   },
 );
 
@@ -459,19 +423,15 @@ electronBeforeAfterAllTest(
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
-// BLOCK 5 — Document Portal: WebPortal app card + the employee "My Documents" page
+// BLOCK 5 — Document Portal: WebPortal app card
 // ─────────────────────────────────────────────────────────────────────────────
 // REALLY starts the cms-webportal (WordPress) playground (needs Docker). Mirrors
-// apps-cms-wordpress.spec.ts: reach the CMS Web Portal tab, start the app, then open
-// an external browser and log in as an EMPLOYEE (clyde.grew) to show the self-service
-// "My Documents" paystubs page — the doc's "users log in to view their private
-// documents" story. (Log in as the admin u2changeme + assertWpMyDocumentsAsAdmin for
-// the all-documents unfiltered view instead.) Graceful stopApp in finally.
+// apps-cms-wordpress.spec.ts: reach the CMS Web Portal tab and start the app.
+// Graceful stopApp on the happy path + nuclear down in finally.
 electronBeforeAfterAllTest(
   'Samples — Document Portal / WordPress (samples.mdx)',
   async ({ beforeAfterEach: firstPage }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    let externalBrowser: Browser | null = null;
 
     try {
       // ── Reach the CMS Web Portal tab, then drive the start lifecycle BY HAND —
@@ -574,56 +534,13 @@ electronBeforeAfterAllTest(
       );
       console.log(`[capture] webportal/${dp('010-quickstart-tab-webportal-2')}`);
 
-      // ── Open an external browser, wait for WordPress to answer, log in as the
-      //    employee, and land on My Documents.
-      const ext = await SelfServicePortalsTestHelper.createExternalBrowser(false, {
-        viewport: EXT_VIEWPORT,
-      });
-      externalBrowser = ext.browser;
-      const page = ext.page;
-
-      await SelfServicePortalsTestHelper.waitForServerReady(
-        page,
-        SelfServicePortalsTestHelper.WP_LOGIN_URL,
-        30,
-        2000,
-      );
-      await SelfServicePortalsTestHelper.wpLoginFrontend(
-        page,
-        SelfServicePortalsTestHelper.WP_ADMIN_USER,
-        SelfServicePortalsTestHelper.WP_ADMIN_PASSWORD,
-      );
-
-      // ASSERT the "meat": the admin sees ALL employees' paystubs (unfiltered) — the
-      // 3-paystub "My Documents" view the original 045 screenshot shows. (For the
-      // single-employee filtered view instead, log in as 'clyde.grew' / 'demo1234'
-      // and use assertWpMyDocumentsAsEmployee(page, 'Clyde Grew', [...]).)
-      await SelfServicePortalsTestHelper.assertWpMyDocumentsAsAdmin(page);
-      await page.waitForTimeout(800);
-
-      // ── 045 — the employee's "My Documents" paystubs page.
-      await captureDocsScreenshot(
-        page,
-        dp('045-quickstart-portal-my-documents-paystubs'),
-        WEBPORTAL_DIR,
-      );
-      console.log(`[capture] webportal/${dp('045-quickstart-portal-my-documents-paystubs')}`);
-
-      // ── Teardown (happy path): close the browser, then stop the app the user way.
+      // ── Teardown (happy path): stop the app the user way.
       //    The nuclear `docker compose down -v` in finally ALWAYS runs too.
-      await SelfServicePortalsTestHelper.closeExternalBrowser(externalBrowser);
-      externalBrowser = null;
       await SelfServicePortalsTestHelper.stopApp(
         new FluentTester(firstPage).gotoCmsWebPortal(),
         WP_APP_ID,
       );
     } finally {
-      // Close the external browser if an error above left it open.
-      if (externalBrowser) {
-        await SelfServicePortalsTestHelper.closeExternalBrowser(externalBrowser).catch((e) =>
-          console.error('[CLEANUP] Failed to close external browser:', e),
-        );
-      }
       // NUCLEAR STOP — ALWAYS runs (happy path OR any exception above): a synchronous
       // `docker compose down -v` in _apps/cms-webportal-playground force-removes the
       // WordPress container + volumes, so it can NEVER be left running after this

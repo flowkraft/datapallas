@@ -121,7 +121,7 @@ Are we on time and which way it is going, then whether it is one carrier and how
     { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 4 } },
 
     // Late deliveries by country, % (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd20-map-late-by-country' },
+    { kind: 'pickTable', key: 'w-dd20-map-late-by-country', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `SELECT g.country AS country,
@@ -142,7 +142,7 @@ ORDER BY g.country`,
     { kind: 'place', grid: { x: 0, y: 8, w: 5, h: 4 } },
 
     // Late orders (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd20-table-late-orders' },
+    { kind: 'pickTable', key: 'w-dd20-table-late-orders', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `SELECT o.order_id AS order_id,

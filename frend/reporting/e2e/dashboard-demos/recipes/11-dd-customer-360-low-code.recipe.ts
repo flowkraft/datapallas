@@ -26,7 +26,7 @@ One record, read across departments: the profile and what is open at the top, ho
     { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
 
     // Customer profile (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd11-detail-customer-profile' },
+    { kind: 'pickTable', key: 'w-dd11-detail-customer-profile', table: 'dash_demo.customers' },
     {
       kind: 'sql',
       sql: `SELECT c.name AS customer,
@@ -105,7 +105,7 @@ WHERE c.customer_id = \${customerId}`,
     { kind: 'place', grid: { x: 4, y: 3, w: 4, h: 2 } },
 
     // Care plan MRR (SQL: a zero for a customer without one)
-    { kind: 'startQuery', key: 'w-dd11-kpi-care-plan-mrr' },
+    { kind: 'pickTable', key: 'w-dd11-kpi-care-plan-mrr', table: 'dash_demo.subscriptions' },
     {
       kind: 'sql',
       sql: `SELECT round(coalesce(sum(mrr), 0), 2) AS care_plan_mrr

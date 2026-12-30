@@ -70,6 +70,16 @@ describe('a percentage', () => {
   test('has no short form', () => reads(2500, { format: 'percent100', compact: true }, '2,500%'));
 });
 
+test('the examples of the docs page of rb-value are written as it says', () => {
+  reads(58153, { format: 'currency' }, '58,153.00');
+  reads(58153, { format: 'currency', currency: 'USD' }, '$58,153.00');
+  reads(1234, { format: 'number' }, '1,234');
+  reads(0.73, { format: 'percent' }, '73%');
+  reads(73, { format: 'percent100' }, '73%');
+  reads(1234, { compact: true }, '1.2K');
+  reads(3400000, { compact: true }, '3.4M');
+});
+
 describe('what is no number', () => {
   test('is shown as it came, and nothing stays nothing', () => {
     reads(null, { format: 'currency' }, '');

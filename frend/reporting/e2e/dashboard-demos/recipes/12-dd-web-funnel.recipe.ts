@@ -28,7 +28,7 @@ Mobile checkout to purchase fell from about 62% to 41% in June 2026 - a checkout
     { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
 
     // Estimated sessions (sampled 1 in 8) (SQL: the count, times the sampling)
-    { kind: 'startQuery', key: 'w-dd12-kpi-estimated-sessions' },
+    { kind: 'pickTable', key: 'w-dd12-kpi-estimated-sessions', table: 'dash_demo.web_sessions' },
     {
       kind: 'sql',
       sql: `SELECT count(*) * (SELECT a.web_session_sample_rate FROM dash_demo.as_of a) AS estimated_sessions
@@ -64,7 +64,7 @@ WHERE true
     { kind: 'place', grid: { x: 7, y: 1, w: 5, h: 3 } },
 
     // Session to product to cart to checkout to purchase (SQL: the five steps are five columns of one row)
-    { kind: 'startQuery', key: 'w-dd12-chart-funnel' },
+    { kind: 'pickTable', key: 'w-dd12-chart-funnel', table: 'dash_demo.web_sessions' },
     {
       kind: 'sql',
       sql: `WITH scope AS (

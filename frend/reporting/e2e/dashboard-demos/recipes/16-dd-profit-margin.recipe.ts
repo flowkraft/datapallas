@@ -73,7 +73,7 @@ The board pack, in reading order: what the margin is, what it left and how much 
     { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 2 } },
 
     // Revenue and margin % per month (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd16-chart-revenue-and-margin-per-month' },
+    { kind: 'pickTable', key: 'w-dd16-chart-revenue-and-margin-per-month', table: 'dash_demo.order_lines' },
     {
       kind: 'sql',
       sql: `SELECT strftime(date_trunc('month', o.order_ts), '%Y-%m') AS month,
@@ -93,7 +93,7 @@ ORDER BY month`,
     { kind: 'place', grid: { x: 0, y: 3, w: 12, h: 4 } },
 
     // From list price to gross profit: discounts and cost of goods (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd16-chart-waterfall-list-price-to-gross-profit' },
+    { kind: 'pickTable', key: 'w-dd16-chart-waterfall-list-price-to-gross-profit', table: 'dash_demo.order_lines' },
     {
       kind: 'sql',
       sql: `WITH scope AS (

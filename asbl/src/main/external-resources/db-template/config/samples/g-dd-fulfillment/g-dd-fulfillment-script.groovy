@@ -102,8 +102,8 @@ ORDER BY g.country
 ''')
 }
 
-// ─── Widget: tabulator_dd20-table-late-orders (type=tabulator, dataSource=sql) ───
-component('tabulator_dd20-table-late-orders') {
+// ─── Widget: tabulator_orders_orders (type=tabulator, dataSource=sql) ───
+component('tabulator_orders_orders') {
     ctx.reportData = query('''
 SELECT o.order_id AS order_id,
        o.carrier AS carrier,

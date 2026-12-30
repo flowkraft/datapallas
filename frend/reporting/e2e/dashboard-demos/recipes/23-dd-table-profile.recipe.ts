@@ -38,7 +38,7 @@ Size, freshness and gaps first, then what every column holds, then the one colum
     { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
 
     // Rows (a script: which table it reads is a filter)
-    { kind: 'startQuery', key: 'w-dd23-kpi-rows' },
+    { kind: 'pickTable', key: 'w-dd23-kpi-rows', table: 'dash_demo.support_tickets' },
     {
       kind: 'script',
       script: `// Groovy, not SQL: the table comes from a filter, and a table name cannot be a SQL parameter.
@@ -53,7 +53,7 @@ FROM dash_demo.\${params.tableName}""", [])`,
     { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 3 } },
 
     // Columns (SQL: the database is asked about itself)
-    { kind: 'startQuery', key: 'w-dd23-kpi-columns' },
+    { kind: 'pickTable', key: 'w-dd23-kpi-columns', table: 'dash_demo.support_tickets' },
     {
       kind: 'sql',
       sql: `SELECT count(*) AS column_count
@@ -65,7 +65,7 @@ WHERE table_schema = 'dash_demo'
     { kind: 'place', grid: { x: 3, y: 1, w: 3, h: 3 } },
 
     // Rows added in the last 30 days (a script: which table it reads is a filter)
-    { kind: 'startQuery', key: 'w-dd23-kpi-rows-added-last-30-days' },
+    { kind: 'pickTable', key: 'w-dd23-kpi-rows-added-last-30-days', table: 'dash_demo.support_tickets' },
     {
       kind: 'script',
       script: `// Groovy, not SQL: the table comes from a filter and its date column is found at runtime; neither name can be a SQL parameter.
@@ -85,7 +85,7 @@ WHERE \${created} >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY
     { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 3 } },
 
     // Columns with NULLs (a script: which table it reads is a filter)
-    { kind: 'startQuery', key: 'w-dd23-kpi-columns-with-nulls' },
+    { kind: 'pickTable', key: 'w-dd23-kpi-columns-with-nulls', table: 'dash_demo.support_tickets' },
     {
       kind: 'script',
       script: `// Groovy, not SQL: SUMMARIZE takes the filter's table by name, and a table name cannot be a SQL parameter.
@@ -100,7 +100,7 @@ WHERE null_percentage > 0""", [])`,
     { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 3 } },
 
     // Column profile (a script: which table it reads is a filter)
-    { kind: 'startQuery', key: 'w-dd23-table-column-profile' },
+    { kind: 'pickTable', key: 'w-dd23-table-column-profile', table: 'dash_demo.support_tickets' },
     {
       kind: 'script',
       script: `// Groovy, not SQL: SUMMARIZE takes the filter's table by name, and a table name cannot be a SQL parameter.
@@ -148,7 +148,7 @@ ORDER BY c.ordinal_position""", [params.tableName])`,
     { kind: 'place', grid: { x: 0, y: 4, w: 12, h: 5 } },
 
     // Distribution of the chosen column (a script: which table and column it reads are filters)
-    { kind: 'startQuery', key: 'w-dd23-chart-distribution' },
+    { kind: 'pickTable', key: 'w-dd23-chart-distribution', table: 'dash_demo.support_tickets' },
     {
       kind: 'script',
       script: `// Groovy, not SQL: the table and the column both come from filters, and neither name can be a SQL parameter.

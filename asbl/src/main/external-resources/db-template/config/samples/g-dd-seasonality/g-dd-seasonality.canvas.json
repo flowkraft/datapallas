@@ -5,23 +5,6 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-seasonality",
   "state": {
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "channel",
-          "label": "Channel",
-          "type": "string",
-          "control": "select",
-          "choices": "SELECT DISTINCT \"channel\" FROM \"dash_demo\".\"orders\" WHERE \"channel\" IS NOT NULL ORDER BY \"channel\""
-        }
-      ],
-      "columns": {
-        "channel": {
-          "table": "dash_demo.orders",
-          "column": "channel"
-        }
-      }
-    },
     "widgets": [
       {
         "id": "w-dd06-text-title",
@@ -43,10 +26,10 @@
         "id": "w-dd06-pivot-weekday-hour",
         "type": "pivot",
         "gridPosition": {
-          "x": 0,
-          "y": 1,
           "w": 12,
-          "h": 5
+          "h": 5,
+          "x": 0,
+          "y": 1
         },
         "dataSource": {
           "mode": "visual",
@@ -155,10 +138,10 @@
         "id": "w-dd06-chart-orders-by-month-of-year",
         "type": "chart",
         "gridPosition": {
-          "x": 0,
-          "y": 6,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 0,
+          "y": 6
         },
         "dataSource": {
           "mode": "visual",
@@ -244,17 +227,33 @@
         "id": "w-dd06-chart-average-by-day-of-month",
         "type": "chart",
         "gridPosition": {
-          "x": 6,
-          "y": 6,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 6,
+          "y": 6
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH per_day AS (\n  SELECT date_trunc('month', o.order_ts) AS month,\n         day(o.order_ts) AS day_of_month,\n         count(*) AS n\n  FROM dash_demo.orders o\n  WHERE o.channel = ${channel}\n  GROUP BY 1, 2\n), month_average AS (\n  SELECT month, avg(n) AS avg_n FROM per_day GROUP BY 1\n)\nSELECT p.day_of_month AS day_of_month,\n       round(avg(p.n), 2) AS avg_orders,\n       round(100.0 * avg(p.n / m.avg_n), 4) AS pct_of_daily_average\nFROM per_day p\nJOIN month_average m USING (month)\nGROUP BY 1\nORDER BY 1",
+          "visualQuery": {
+            "kind": "table",
+            "table": "orders",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "channel",
+                "operator": "equals",
+                "value": "${channel}"
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"orders\"\nWHERE \"channel\" = ${channel}\nLIMIT 500",
           "tables": [
             "dash_demo.orders"
-          ]
+          ],
+          "sql": "WITH per_day AS (\n  SELECT date_trunc('month', o.order_ts) AS month,\n         day(o.order_ts) AS day_of_month,\n         count(*) AS n\n  FROM dash_demo.orders o\n  WHERE o.channel = ${channel}\n  GROUP BY 1, 2\n), month_average AS (\n  SELECT month, avg(n) AS avg_n FROM per_day GROUP BY 1\n)\nSELECT p.day_of_month AS day_of_month,\n       round(avg(p.n), 2) AS avg_orders,\n       round(100.0 * avg(p.n / m.avg_n), 4) AS pct_of_daily_average\nFROM per_day p\nJOIN month_average m USING (month)\nGROUP BY 1\nORDER BY 1"
         },
         "displayConfig": {
           "_auto_chartX": true,
@@ -407,6 +406,23 @@
           ]
         }
       }
-    ]
+    ],
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "channel",
+          "label": "Channel",
+          "type": "string",
+          "control": "select",
+          "choices": "SELECT DISTINCT \"channel\" FROM \"dash_demo\".\"orders\" WHERE \"channel\" IS NOT NULL ORDER BY \"channel\""
+        }
+      ],
+      "columns": {
+        "channel": {
+          "table": "dash_demo.orders",
+          "column": "channel"
+        }
+      }
+    }
   }
 }

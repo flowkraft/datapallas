@@ -14,8 +14,8 @@ import jakarta.servlet.http.HttpServletResponse;
  * reporting tool wants: a dashboard of somebody's own numbers has no business being framed by a
  * page they did not open. That stays true of every response here but one.
  *
- * <p>The exceptions are the two sample pages shown on datapallas.com (design part 8): Cube Stories
- * and the Dashboard Demos gallery. Both are published sample dashboards shown inside an iframe,
+ * <p>The exceptions are the sample pages shown on datapallas.com (design part 8): Cube Stories, the
+ * Dashboard Demos gallery, and three dashboards that the documentation shows how to build. All are published sample dashboards shown inside an iframe,
  * through an ordinary share link, so the docs pages can show the components working on the real
  * backend. For those paths {@code X-Frame-Options} is not sent at all — it has no origin list, so it could only say DENY or SAMEORIGIN, neither of
  * which lets the site frame the page — and a {@code frame-ancestors} policy names the two origins
@@ -31,11 +31,13 @@ public final class DashboardFraming implements HeaderWriter {
 
 	/**
 	 * The pages that may be framed: the Cube Stories sample dashboard, the Dashboard Demos
-	 * gallery, and the Country Sales cube dashboard. Exact paths, and a closed list: a page is framed because it was put on the site on
+	 * gallery, the Country Sales cube dashboard, and the gallery's Sales Overview and Website
+	 * Traffic &amp; Conversion. Exact paths, and a closed list: a page is framed because it was put on the site on
 	 * purpose, never because of what it is named or where it lives.
 	 */
 	static final Set<String> FRAMED_PATHS = Set.of("/dashboard/g-cube-stories",
-			"/dashboard/g-dashboard-demos", "/dashboard/g-cube-country-sales");
+			"/dashboard/g-dashboard-demos", "/dashboard/g-cube-country-sales", "/dashboard/g-dd-sales-overview",
+			"/dashboard/g-dd-web-funnel");
 
 	/**
 	 * Who may frame it: DataPallas itself, the two spellings of the site, and the development

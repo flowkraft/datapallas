@@ -35,7 +35,7 @@ EMEA is at 103% of target and APAC at 85%, with NA and LATAM on plan.`,
     { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
 
     // EMEA vs target (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd08-progress-emea' },
+    { kind: 'pickTable', key: 'w-dd08-progress-emea', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target
@@ -117,7 +117,7 @@ WHERE year(t.month) = year(CAST(\${year} AS DATE))
     { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 2 } },
 
     // Monthly revenue vs target (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd08-chart-monthly-revenue-vs-target' },
+    { kind: 'pickTable', key: 'w-dd08-chart-monthly-revenue-vs-target', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `SELECT strftime(t.month, '%Y-%m') AS month,
@@ -150,7 +150,7 @@ ORDER BY 1`,
     { kind: 'place', grid: { x: 0, y: 3, w: 8, h: 4 } },
 
     // YTD attainment (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd08-gauge-ytd-attainment' },
+    { kind: 'pickTable', key: 'w-dd08-gauge-ytd-attainment', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target
@@ -171,7 +171,7 @@ WHERE year(t.month) = year(CAST(\${year} AS DATE))
     { kind: 'place', grid: { x: 8, y: 3, w: 4, h: 4 } },
 
     // Variance to target by region and month, % (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd08-pivot-variance-by-region-month' },
+    { kind: 'pickTable', key: 'w-dd08-pivot-variance-by-region-month', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `SELECT t.region AS region,

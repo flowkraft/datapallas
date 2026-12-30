@@ -3,24 +3,14 @@ import { electronBeforeAfterAllTest } from '../../utils/common-setup';
 import { Constants } from '../../utils/constants';
 import { FluentTester } from '../../helpers/fluent-tester';
 import { Helpers } from '../../utils/helpers';
-import { E2E_ASSEMBLY_EXTERNAL_RESOURCES_FOLDER_PATH } from '../../utils/paths';
 import { ConfTemplatesTestHelper } from '../../helpers/areas/conf-templates-test-helper';
 import _ from 'lodash';
-import * as fs from 'fs';
-import * as path from 'path';
 import { ConnectionsTestHelper } from '../../helpers/areas/connections-test-helper';
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
-import { assertDashboardRendersCorrectly } from '../../helpers/dashboard-test-helper';
+import { assertDashboardRendersCorrectly, SALES_DASHBOARD, salesDashboardFile } from '../../helpers/dashboard-test-helper';
 
-// A dashboard as files, built the way the docs page says (`bi-analytics/dashboards.mdx`, "A Dashboard as Files"): each file of the
-// shipped sample Sales Dashboard goes into its tab of a new report, and the report is that dashboard. The page shows excerpts of the
-// same files, and `DocsPagesTest` compares them.
-
-const SAMPLE = path.join(E2E_ASSEMBLY_EXTERNAL_RESOURCES_FOLDER_PATH, 'db-template/config/samples/g-dashboard');
-
-/** A file of the sample, for the report of this test. */
-const fileOf = (name: string) =>
-  fs.readFileSync(path.join(SAMPLE, `g-dashboard-${name}`), 'utf8').replace(/g-dashboard/g, 'my-dashboard');
+// The dashboard of the docs page (`bi-analytics/dashboards.mdx`, "Fully Configure Every Aspect of the Dashboards"), built step by step as the
+// page says: each file of the shipped sample Sales Dashboard goes into its tab of a new report, and the report is that dashboard.
 
 const DASHBOARD_BASE_URL = 'http://localhost:9090';
 
@@ -74,10 +64,10 @@ test.describe('DataPallas - Dashboard Report E2E', async () => {
         .click('#btnCloseDbConnectionModal')
         .waitOnElementToBecomeInvisible('#btnCloseDbConnectionModal');
 
-      ft = ConfTemplatesTestHelper.createNewTemplate(ft, 'My Dashboard', 'enableMailMergeCapability');
+      ft = ConfTemplatesTestHelper.createNewTemplate(ft, SALES_DASHBOARD.name, 'enableMailMergeCapability');
 
       // ── Phase 2: Configure Report ──
-      // Already on My Dashboard config page after template creation
+      // Already on the config page of the report after template creation
 
       ft = ft
         .waitOnElementToBecomeVisible('#leftMenuReportingSettings')
@@ -94,7 +84,7 @@ test.describe('DataPallas - Dashboard Report E2E', async () => {
       ft = ft
         // The empty script the app loads after the choice of the data source: pasted before it, the script would be lost
         .waitOnElementToContainText('#groovyScriptEditor', '// Groovy Datasource Script')
-        .setCodeJarContentSingleShot('#groovyScriptEditor', fileOf('script.groovy'));
+        .setCodeJarContentSingleShot('#groovyScriptEditor', salesDashboardFile('script.groovy'));
 
       // Set report parameters spec (country filter)
       ft = ft
@@ -102,7 +92,7 @@ test.describe('DataPallas - Dashboard Report E2E', async () => {
         .click('#tab-btn-tabScriptReportParameters')
         .sleep(Constants.DELAY_ONE_SECOND)
         .waitOnElementToBecomeVisible('#paramsSpecEditor')
-        .setCodeJarContentSingleShot('#paramsSpecEditor', fileOf('report-parameters-spec.groovy'))
+        .setCodeJarContentSingleShot('#paramsSpecEditor', salesDashboardFile('report-parameters-spec.groovy'))
         .sleep(Constants.DELAY_ONE_SECOND)
         .click('#tab-btn-tabScriptCode')
         .waitOnElementToBecomeVisible('#groovyScriptEditor')
@@ -135,7 +125,7 @@ test.describe('DataPallas - Dashboard Report E2E', async () => {
         .click('#tab-btn-reportingTemplateOutputTab')
         .waitOnElementToBecomeVisible('#codeJarHtmlTemplateEditor')
         .sleep(3 * Constants.DELAY_ONE_SECOND)
-        .setCodeJarContentSingleShot('#codeJarHtmlTemplateEditor', fileOf('template.html'));
+        .setCodeJarContentSingleShot('#codeJarHtmlTemplateEditor', salesDashboardFile('template.html'));
 
       // Configure Tabulator DSL — click main Tabulator tab, then "Tabulator Options" sub-tab
       ft = ft
@@ -144,7 +134,7 @@ test.describe('DataPallas - Dashboard Report E2E', async () => {
         .sleep(Constants.DELAY_ONE_SECOND)
         .click('#tab-btn-tabulatorOptionsTab')
         .waitOnElementToBecomeVisible('#tabulatorConfigEditor')
-        .setCodeJarContentSingleShot('#tabulatorConfigEditor', fileOf('tabulator-config.groovy'));
+        .setCodeJarContentSingleShot('#tabulatorConfigEditor', salesDashboardFile('tabulator-config.groovy'));
 
       // Configure Chart DSL — click main Chart tab, then "Chart Options" sub-tab
       ft = ft
@@ -153,7 +143,7 @@ test.describe('DataPallas - Dashboard Report E2E', async () => {
         .sleep(Constants.DELAY_ONE_SECOND)
         .click('#tab-btn-chartOptionsTab')
         .waitOnElementToBecomeVisible('#chartConfigEditor')
-        .setCodeJarContentSingleShot('#chartConfigEditor', fileOf('chart-config.groovy'));
+        .setCodeJarContentSingleShot('#chartConfigEditor', salesDashboardFile('chart-config.groovy'));
 
       // Configure Pivot Table DSL — click main Pivot Table tab, then "Pivot Table Options" sub-tab
       ft = ft
@@ -162,7 +152,7 @@ test.describe('DataPallas - Dashboard Report E2E', async () => {
         .sleep(Constants.DELAY_ONE_SECOND)
         .click('#tab-btn-pivotTableOptionsTab')
         .waitOnElementToBecomeVisible('#pivotTableConfigEditor')
-        .setCodeJarContentSingleShot('#pivotTableConfigEditor', fileOf('pivot-config.groovy'));
+        .setCodeJarContentSingleShot('#pivotTableConfigEditor', salesDashboardFile('pivot-config.groovy'));
 
       // Wait for all configs to save
       ft = ft.sleep(3 * Constants.DELAY_ONE_SECOND);
@@ -178,24 +168,24 @@ test.describe('DataPallas - Dashboard Report E2E', async () => {
         try {
           await SelfServicePortalsTestHelper.waitForServerReady(
             page,
-            `${DASHBOARD_BASE_URL}/dashboard/my-dashboard`,
+            `${DASHBOARD_BASE_URL}/dashboard/${SALES_DASHBOARD.code}`,
             30,
             2000,
           );
 
-          await page.goto(`${DASHBOARD_BASE_URL}/dashboard/my-dashboard`, {
+          await page.goto(`${DASHBOARD_BASE_URL}/dashboard/${SALES_DASHBOARD.code}`, {
             timeout: 30000,
             waitUntil: 'networkidle',
           });
 
           // Assert page title matches report code
-          await expect(page).toHaveTitle('my-dashboard');
+          await expect(page).toHaveTitle(SALES_DASHBOARD.code);
 
           // Assert the dashboard is on the page
           await expect(page.locator('#publishedDashboard')).toBeVisible({ timeout: 10000 });
 
           // Run shared dashboard assertions — default "-- All --" (unfiltered)
-          await assertDashboardRendersCorrectly(page, 'my-dashboard');
+          await assertDashboardRendersCorrectly(page, SALES_DASHBOARD.code);
 
           // ── Exercise the country parameter filter ──
 
@@ -210,7 +200,7 @@ test.describe('DataPallas - Dashboard Report E2E', async () => {
           await page.waitForTimeout(5000);
 
           // Assert Germany-filtered data across all components
-          await assertDashboardRendersCorrectly(page, 'my-dashboard', 'Germany');
+          await assertDashboardRendersCorrectly(page, SALES_DASHBOARD.code, 'Germany');
         } finally {
           await SelfServicePortalsTestHelper.closeExternalBrowser(browser);
         }
@@ -223,7 +213,7 @@ test.describe('DataPallas - Dashboard Report E2E', async () => {
         await Helpers.signInBrowserContext(context);
 
         try {
-          const viewUrl = `${DASHBOARD_BASE_URL}/api/reports/preview-template?path=templates/reports/my-dashboard/my-dashboard-dashboard.html`;
+          const viewUrl = `${DASHBOARD_BASE_URL}/api/reports/preview-template?path=templates/reports/${SALES_DASHBOARD.code}/${SALES_DASHBOARD.code}-dashboard.html`;
 
           await SelfServicePortalsTestHelper.waitForServerReady(
             page,
@@ -238,7 +228,7 @@ test.describe('DataPallas - Dashboard Report E2E', async () => {
           });
 
           // Run shared dashboard assertions (DOM + API)
-          await assertDashboardRendersCorrectly(page, 'my-dashboard');
+          await assertDashboardRendersCorrectly(page, SALES_DASHBOARD.code);
         } finally {
           await SelfServicePortalsTestHelper.closeExternalBrowser(browser);
         }
@@ -246,7 +236,7 @@ test.describe('DataPallas - Dashboard Report E2E', async () => {
 
       // ── Phase 4: Cleanup ──
 
-      ft = ConfTemplatesTestHelper.deleteTemplate(ft, 'my-dashboard');
+      ft = ConfTemplatesTestHelper.deleteTemplate(ft, SALES_DASHBOARD.code);
 
       ft = ConnectionsTestHelper.deleteAndAssertDatabaseConnection(
         ft,

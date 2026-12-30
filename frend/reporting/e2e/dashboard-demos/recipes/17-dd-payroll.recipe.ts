@@ -89,7 +89,7 @@ The month first: what it cost, what a person was paid on average, and how many o
     { kind: 'place', grid: { x: 0, y: 3, w: 8, h: 4 } },
 
     // What the cost is made of (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd17-chart-cost-components' },
+    { kind: 'pickTable', key: 'w-dd17-chart-cost-components', table: 'dash_demo.payroll_lines' },
     {
       kind: 'sql',
       sql: `WITH scope AS (
@@ -139,7 +139,7 @@ ORDER BY ord`,
     { kind: 'place', grid: { x: 0, y: 7, w: 6, h: 4 } },
 
     // Cost change by department (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd17-table-cost-change-by-department' },
+    { kind: 'pickTable', key: 'w-dd17-table-cost-change-by-department', table: 'dash_demo.payroll_lines' },
     {
       kind: 'sql',
       sql: `WITH lines AS (

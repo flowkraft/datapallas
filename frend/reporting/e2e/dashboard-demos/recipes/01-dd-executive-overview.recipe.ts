@@ -35,7 +35,7 @@ Revenue is up about 18% on the same nine months last year, and everything is on 
     { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
 
     // Revenue YTD vs last year (SQL: the same days of two years)
-    { kind: 'startQuery', key: 'w-dd01-kpi-revenue' },
+    { kind: 'pickTable', key: 'w-dd01-kpi-revenue', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `SELECT date_trunc('year', o.order_ts) AS year_start,
@@ -53,7 +53,7 @@ ORDER BY 1`,
     { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 2 } },
 
     // Revenue vs annual target (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd01-kpi-revenue-vs-target' },
+    { kind: 'pickTable', key: 'w-dd01-kpi-revenue-vs-target', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `SELECT round((SELECT sum(o.total_amount) FROM dash_demo.orders o
@@ -67,7 +67,7 @@ ORDER BY 1`,
     { kind: 'place', grid: { x: 3, y: 1, w: 3, h: 2 } },
 
     // MRR (SQL: the subscriptions of one day, the last one of the year)
-    { kind: 'startQuery', key: 'w-dd01-kpi-mrr' },
+    { kind: 'pickTable', key: 'w-dd01-kpi-mrr', table: 'dash_demo.subscriptions' },
     {
       kind: 'sql',
       sql: `SELECT round(sum(s.mrr), 2) AS mrr
@@ -79,7 +79,7 @@ WHERE s.start_date <= least(make_date(year(CAST(\${year} AS DATE)), 12, 31), (SE
     { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 2 } },
 
     // DSO, days (SQL: what is owed against what was billed)
-    { kind: 'startQuery', key: 'w-dd01-kpi-dso' },
+    { kind: 'pickTable', key: 'w-dd01-kpi-dso', table: 'dash_demo.invoices' },
     {
       kind: 'sql',
       sql: `SELECT round(365.0
@@ -94,7 +94,7 @@ WHERE s.start_date <= least(make_date(year(CAST(\${year} AS DATE)), 12, 31), (SE
     { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 2 } },
 
     // On-time delivery % (SQL: the year is one choice in the filter, and two ends in the question)
-    { kind: 'startQuery', key: 'w-dd01-kpi-on-time' },
+    { kind: 'pickTable', key: 'w-dd01-kpi-on-time', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `SELECT round(1.0 * count(CASE WHEN CAST(o.delivered_ts AS DATE) <= o.promised_date THEN 1 END) / count(*), 4) AS on_time_pct
@@ -107,7 +107,7 @@ WHERE o.delivered_ts IS NOT NULL
     { kind: 'place', grid: { x: 0, y: 3, w: 3, h: 3 } },
 
     // Headcount (SQL: who was there on one day, the last one of the year)
-    { kind: 'startQuery', key: 'w-dd01-kpi-headcount' },
+    { kind: 'pickTable', key: 'w-dd01-kpi-headcount', table: 'dash_demo.employees' },
     {
       kind: 'sql',
       sql: `SELECT count(*) AS headcount
@@ -118,7 +118,7 @@ WHERE e.hire_date <= least(make_date(year(CAST(\${year} AS DATE)), 12, 31), (SEL
     { kind: 'place', grid: { x: 3, y: 3, w: 3, h: 2 } },
 
     // Gross margin % (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd01-kpi-gross-margin' },
+    { kind: 'pickTable', key: 'w-dd01-kpi-gross-margin', table: 'dash_demo.order_lines' },
     {
       kind: 'sql',
       sql: `SELECT round(sum(l.line_amount - l.line_cost) / sum(l.line_amount), 4) AS gross_margin_pct
@@ -130,7 +130,7 @@ WHERE o.status <> 'cancelled'
     { kind: 'place', grid: { x: 6, y: 3, w: 3, h: 2 } },
 
     // SLA met % (SQL: the year is one choice in the filter, and two ends in the question)
-    { kind: 'startQuery', key: 'w-dd01-kpi-sla-met' },
+    { kind: 'pickTable', key: 'w-dd01-kpi-sla-met', table: 'dash_demo.support_tickets' },
     {
       kind: 'sql',
       sql: `SELECT round(1.0 * count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*), 4) AS sla_met_pct
@@ -142,7 +142,7 @@ WHERE year(t.opened_ts) = year(CAST(\${year} AS DATE))`,
     { kind: 'place', grid: { x: 9, y: 3, w: 3, h: 3 } },
 
     // Revenue actual vs target per month (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd01-chart-revenue-vs-target' },
+    { kind: 'pickTable', key: 'w-dd01-chart-revenue-vs-target', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `SELECT strftime(a.month, '%Y-%m') AS month,
@@ -174,7 +174,7 @@ ORDER BY a.month`,
     { kind: 'place', grid: { x: 0, y: 10, w: 12, h: 1 } },
 
     // KPIs against their targets (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd01-table-off-target' },
+    { kind: 'pickTable', key: 'w-dd01-table-off-target', table: 'dash_demo.kpi_targets' },
     {
       kind: 'sql',
       sql: `WITH picked AS (

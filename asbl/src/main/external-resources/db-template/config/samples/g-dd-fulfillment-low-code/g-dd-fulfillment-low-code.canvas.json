@@ -5,38 +5,6 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-fulfillment-low-code",
   "state": {
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "dateFrom",
-          "label": "From",
-          "type": "date",
-          "required": true,
-          "defaultValue": "{dataToday:minus 90 days}"
-        },
-        {
-          "id": "dateTo",
-          "label": "To",
-          "type": "date",
-          "required": true,
-          "defaultValue": "{dataToday}"
-        },
-        {
-          "id": "carrier",
-          "label": "Carrier",
-          "type": "string",
-          "control": "multiselect",
-          "choices": "SELECT DISTINCT \"carrier\" FROM \"dash_demo\".\"orders\" WHERE \"carrier\" IS NOT NULL ORDER BY \"carrier\"",
-          "defaultValue": []
-        }
-      ],
-      "columns": {
-        "carrier": {
-          "table": "dash_demo.orders",
-          "column": "carrier"
-        }
-      }
-    },
     "widgets": [
       {
         "id": "w-dd20-text-title",
@@ -58,10 +26,10 @@
         "id": "w-dd20-gauge-on-time-delivery",
         "type": "gauge",
         "gridPosition": {
-          "x": 0,
-          "y": 1,
           "w": 3,
-          "h": 3
+          "h": 3,
+          "x": 0,
+          "y": 1
         },
         "dataSource": {
           "mode": "visual",
@@ -381,10 +349,10 @@
         "id": "w-dd20-chart-late-by-carrier",
         "type": "chart",
         "gridPosition": {
-          "x": 0,
-          "y": 4,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 0,
+          "y": 4
         },
         "dataSource": {
           "mode": "visual",
@@ -492,10 +460,10 @@
         "id": "w-dd20-chart-boxplot-delivery-days-by-carrier",
         "type": "chart",
         "gridPosition": {
-          "x": 6,
-          "y": 4,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 6,
+          "y": 4
         },
         "dataSource": {
           "mode": "visual",
@@ -1188,6 +1156,38 @@
           ]
         }
       }
-    ]
+    ],
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "dateFrom",
+          "label": "From",
+          "type": "date",
+          "required": true,
+          "defaultValue": "{dataToday:minus 90 days}"
+        },
+        {
+          "id": "dateTo",
+          "label": "To",
+          "type": "date",
+          "required": true,
+          "defaultValue": "{dataToday}"
+        },
+        {
+          "id": "carrier",
+          "label": "Carrier",
+          "type": "string",
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT \"carrier\" FROM \"dash_demo\".\"orders\" WHERE \"carrier\" IS NOT NULL ORDER BY \"carrier\"",
+          "defaultValue": []
+        }
+      ],
+      "columns": {
+        "carrier": {
+          "table": "dash_demo.orders",
+          "column": "carrier"
+        }
+      }
+    }
   }
 }

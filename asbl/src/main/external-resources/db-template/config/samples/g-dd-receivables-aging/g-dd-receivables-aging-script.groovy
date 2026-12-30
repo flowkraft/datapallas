@@ -143,8 +143,8 @@ LIMIT 10
 ''')
 }
 
-// ─── Widget: tabulator_dd14-table-overdue-invoices (type=tabulator, dataSource=sql) ───
-component('tabulator_dd14-table-overdue-invoices') {
+// ─── Widget: tabulator_invoices_invoices (type=tabulator, dataSource=sql) ───
+component('tabulator_invoices_invoices') {
     ctx.reportData = query('''
 SELECT i.invoice_no AS invoice_no,
        c.name AS customer,

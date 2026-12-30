@@ -1,4 +1,4 @@
-tabulator('tabulator_dd09-table-newest-customers') {
+tabulator('tabulator_customers_customers') {
   options {
     layout 'fitColumns'
     autoColumns true

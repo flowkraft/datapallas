@@ -16,7 +16,7 @@ const zlib = require('zlib');
 
 import { Helpers } from '../../utils/helpers';
 import { E2E_ASSEMBLY_EXTERNAL_RESOURCES_FOLDER_PATH } from '../../utils/paths';
-import { createFreshCanvas } from '../explore-data-test-helper';
+import { createFreshCanvas, nameCanvas } from '../explore-data-test-helper';
 import { DASH_DEMO_CONNECTION } from './demo-catalog';
 
 export const AGORA_APP_ID = 'flowkraft-data-canvas';
@@ -118,8 +118,9 @@ export async function withFreshCanvas(
   fn: (canvasId: string) => Promise<void>,
   connectionCode: string = DASH_DEMO_CONNECTION,
 ): Promise<void> {
-  await createFreshCanvas(page, CANVAS_LIST_URL, name);
+  await createFreshCanvas(page, CANVAS_LIST_URL);
   await selectConnectionByCode(page, connectionCode);
+  await nameCanvas(page, name);
   const canvasId = canvasIdOf(page);
   try {
     await fn(canvasId);

@@ -42,7 +42,7 @@ Quality over time first - CSAT month by month, the SLA against its target from \
     { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 3 } },
 
     // Team SLA vs target (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd22-progress-team-sla' },
+    { kind: 'pickTable', key: 'w-dd22-progress-team-sla', table: 'dash_demo.support_tickets' },
     {
       kind: 'sql',
       sql: `SELECT round(count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*)::DOUBLE
@@ -71,7 +71,7 @@ WHERE true
     { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 3 } },
 
     // Resolution hours by channel (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd22-chart-boxplot-resolution-hours-by-channel' },
+    { kind: 'pickTable', key: 'w-dd22-chart-boxplot-resolution-hours-by-channel', table: 'dash_demo.support_tickets' },
     {
       kind: 'sql',
       sql: `SELECT t.channel AS channel,
@@ -108,7 +108,7 @@ ORDER BY t.channel, resolution_hours`,
     { kind: 'place', grid: { x: 6, y: 4, w: 6, h: 4 } },
 
     // Agent leaderboard (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd22-table-agent-leaderboard' },
+    { kind: 'pickTable', key: 'w-dd22-table-agent-leaderboard', table: 'dash_demo.support_tickets' },
     {
       kind: 'sql',
       sql: `SELECT sa.name AS agent,

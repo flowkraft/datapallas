@@ -5,57 +5,15 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-product-performance",
   "state": {
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "category",
-          "label": "Category",
-          "type": "string",
-          "control": "select",
-          "choices": "SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\""
-        },
-        {
-          "id": "topN",
-          "label": "How many",
-          "type": "integer",
-          "control": "select",
-          "choices": [
-            {
-              "value": 5,
-              "label": "5"
-            },
-            {
-              "value": 10,
-              "label": "10"
-            },
-            {
-              "value": 25,
-              "label": "25"
-            }
-          ],
-          "defaultValue": 10,
-          "required": true
-        }
-      ],
-      "columns": {
-        "category": {
-          "table": "dash_demo.products",
-          "column": "category"
-        }
-      }
-    },
-    "dashboardSettings": {
-      "currency": "EUR"
-    },
     "widgets": [
       {
         "id": "w-dd05-text-title",
         "type": "text",
         "gridPosition": {
-          "w": 12,
-          "h": 1,
           "x": 0,
-          "y": 0
+          "y": 0,
+          "w": 12,
+          "h": 1
         },
         "dataSource": null,
         "displayConfig": {
@@ -75,12 +33,46 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT p.rating AS rating,\n       sum(l.qty) AS units,\n       p.name AS product\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND p.category = ${category}\nGROUP BY 1, 3\nORDER BY rating",
+          "visualQuery": {
+            "kind": "table",
+            "table": "order_lines",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "product_category",
+                "operator": "equals",
+                "value": "${category}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "product_category",
+                "column": "category",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT \"order_lines\".\"order_id\" AS \"order_id\", \"order_lines\".\"line_no\" AS \"line_no\", \"order_lines\".\"product_id\" AS \"product_id\", \"order_lines\".\"qty\" AS \"qty\", \"order_lines\".\"unit_price\" AS \"unit_price\", \"order_lines\".\"discount_pct\" AS \"discount_pct\", \"order_lines\".\"line_amount\" AS \"line_amount\", \"order_lines\".\"line_cost\" AS \"line_cost\"\nFROM \"dash_demo\".\"order_lines\" \"order_lines\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"order_lines\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"product\".\"category\" = ${category}\nLIMIT 500",
           "tables": [
             "dash_demo.order_lines",
             "dash_demo.orders",
             "dash_demo.products"
-          ]
+          ],
+          "sql": "SELECT p.rating AS rating,\n       sum(l.qty) AS units,\n       p.name AS product\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND p.category = ${category}\nGROUP BY 1, 3\nORDER BY rating"
         },
         "displayConfig": {
           "_auto_chartX": true,
@@ -144,13 +136,47 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT p.name AS product,\n       round(avg(l.discount_pct), 2) AS discount_pct,\n       round(100.0 * count(DISTINCT CASE WHEN o.status = 'returned' THEN o.order_id END)\n             / count(DISTINCT o.order_id), 2) AS return_rate_pct,\n       round(sum(l.line_amount), 2) AS revenue\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.order_ts >= date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 5 MONTH\n  AND p.category = ${category}\nGROUP BY 1\nORDER BY return_rate_pct DESC",
+          "visualQuery": {
+            "kind": "table",
+            "table": "order_lines",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "product_category",
+                "operator": "equals",
+                "value": "${category}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "product_category",
+                "column": "category",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT \"order_lines\".\"order_id\" AS \"order_id\", \"order_lines\".\"line_no\" AS \"line_no\", \"order_lines\".\"product_id\" AS \"product_id\", \"order_lines\".\"qty\" AS \"qty\", \"order_lines\".\"unit_price\" AS \"unit_price\", \"order_lines\".\"discount_pct\" AS \"discount_pct\", \"order_lines\".\"line_amount\" AS \"line_amount\", \"order_lines\".\"line_cost\" AS \"line_cost\"\nFROM \"dash_demo\".\"order_lines\" \"order_lines\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"order_lines\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"product\".\"category\" = ${category}\nLIMIT 500",
           "tables": [
             "dash_demo.order_lines",
             "dash_demo.orders",
             "dash_demo.products",
             "dash_demo.as_of"
-          ]
+          ],
+          "sql": "SELECT p.name AS product,\n       round(avg(l.discount_pct), 2) AS discount_pct,\n       round(100.0 * count(DISTINCT CASE WHEN o.status = 'returned' THEN o.order_id END)\n             / count(DISTINCT o.order_id), 2) AS return_rate_pct,\n       round(sum(l.line_amount), 2) AS revenue\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.order_ts >= date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 5 MONTH\n  AND p.category = ${category}\nGROUP BY 1\nORDER BY return_rate_pct DESC"
         },
         "displayConfig": {
           "_auto_chartX": true,
@@ -756,6 +782,48 @@
           ]
         }
       }
-    ]
+    ],
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "category",
+          "label": "Category",
+          "type": "string",
+          "control": "select",
+          "choices": "SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\""
+        },
+        {
+          "id": "topN",
+          "label": "How many",
+          "type": "integer",
+          "control": "select",
+          "choices": [
+            {
+              "value": 5,
+              "label": "5"
+            },
+            {
+              "value": 10,
+              "label": "10"
+            },
+            {
+              "value": 25,
+              "label": "25"
+            }
+          ],
+          "defaultValue": 10,
+          "required": true
+        }
+      ],
+      "columns": {
+        "category": {
+          "table": "dash_demo.products",
+          "column": "category"
+        }
+      }
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
+    }
   }
 }

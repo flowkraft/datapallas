@@ -112,8 +112,8 @@ ORDER BY a.month
 ''')
 }
 
-// ─── Widget: tabulator_dd01-table-off-target (type=tabulator, dataSource=sql) ───
-component('tabulator_dd01-table-off-target') {
+// ─── Widget: tabulator_kpi_targets_target (type=tabulator, dataSource=sql) ───
+component('tabulator_kpi_targets_target') {
     ctx.reportData = query('''
 WITH picked AS (
   SELECT CASE WHEN count(*) = 1 THEN min(r.y)

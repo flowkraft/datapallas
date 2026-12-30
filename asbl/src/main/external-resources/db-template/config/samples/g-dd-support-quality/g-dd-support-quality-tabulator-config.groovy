@@ -1,4 +1,4 @@
-tabulator('tabulator_dd22-table-agent-leaderboard') {
+tabulator('tabulator_support_tickets_leaderboard') {
   options {
     layout 'fitColumns'
     autoColumns true

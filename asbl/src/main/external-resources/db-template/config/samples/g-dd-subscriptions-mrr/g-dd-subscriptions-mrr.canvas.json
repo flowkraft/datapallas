@@ -5,27 +5,6 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-subscriptions-mrr",
   "state": {
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "plan",
-          "label": "Plan",
-          "type": "string",
-          "control": "multiselect",
-          "choices": "SELECT DISTINCT \"plan\" FROM \"dash_demo\".\"subscriptions\" WHERE \"plan\" IS NOT NULL ORDER BY \"plan\"",
-          "defaultValue": []
-        }
-      ],
-      "columns": {
-        "plan": {
-          "table": "dash_demo.subscriptions",
-          "column": "plan"
-        }
-      }
-    },
-    "dashboardSettings": {
-      "currency": "EUR"
-    },
     "widgets": [
       {
         "id": "w-dd15-text-title",
@@ -54,11 +33,27 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(g.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 11) AS g(i)\n),\nmonth_end AS (\n  SELECT month,\n         CAST(least(month + to_months(1) - to_days(1), (SELECT a.as_of FROM dash_demo.as_of a)) AS DATE) AS read_at\n  FROM months\n)\nSELECT m.month AS month,\n       round(sum(s.mrr), 2) AS mrr\nFROM month_end m\nJOIN dash_demo.subscriptions s\n  ON s.start_date <= m.read_at\n AND (s.cancel_date IS NULL OR s.cancel_date > m.read_at)\nWHERE true\n  AND s.plan IN (${plan})\nGROUP BY m.month\nORDER BY m.month",
+          "visualQuery": {
+            "kind": "table",
+            "table": "subscriptions",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "plan",
+                "operator": "in",
+                "value": "${plan}"
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"subscriptions\"\nWHERE \"plan\" IN (${plan})\nLIMIT 500",
           "tables": [
             "dash_demo.as_of",
             "dash_demo.subscriptions"
-          ]
+          ],
+          "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(g.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 11) AS g(i)\n),\nmonth_end AS (\n  SELECT month,\n         CAST(least(month + to_months(1) - to_days(1), (SELECT a.as_of FROM dash_demo.as_of a)) AS DATE) AS read_at\n  FROM months\n)\nSELECT m.month AS month,\n       round(sum(s.mrr), 2) AS mrr\nFROM month_end m\nJOIN dash_demo.subscriptions s\n  ON s.start_date <= m.read_at\n AND (s.cancel_date IS NULL OR s.cancel_date > m.read_at)\nWHERE true\n  AND s.plan IN (${plan})\nGROUP BY m.month\nORDER BY m.month"
         },
         "displayConfig": {
           "dateField": "month",
@@ -173,11 +168,27 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(count(*) FILTER (WHERE date_trunc('month', s.cancel_date) = date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)))\n             / count(*)::DOUBLE, 4) AS churn_last_month\nFROM dash_demo.subscriptions s\nWHERE true\n  AND s.plan IN (${plan})\n  AND s.start_date < date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a))\n  AND (s.cancel_date IS NULL OR s.cancel_date >= date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)))",
+          "visualQuery": {
+            "kind": "table",
+            "table": "subscriptions",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "plan",
+                "operator": "in",
+                "value": "${plan}"
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"subscriptions\"\nWHERE \"plan\" IN (${plan})\nLIMIT 500",
           "tables": [
             "dash_demo.as_of",
             "dash_demo.subscriptions"
-          ]
+          ],
+          "sql": "SELECT round(count(*) FILTER (WHERE date_trunc('month', s.cancel_date) = date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)))\n             / count(*)::DOUBLE, 4) AS churn_last_month\nFROM dash_demo.subscriptions s\nWHERE true\n  AND s.plan IN (${plan})\n  AND s.start_date < date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a))\n  AND (s.cancel_date IS NULL OR s.cancel_date >= date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)))"
         },
         "displayConfig": {
           "field": "churn_last_month",
@@ -226,12 +237,46 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT CASE ch.change_type\n         WHEN 'new' THEN 'New'\n         WHEN 'expansion' THEN 'Expansion'\n         WHEN 'reactivation' THEN 'Reactivation'\n         WHEN 'contraction' THEN 'Contraction'\n         ELSE 'Churn' END AS movement,\n       round(sum(ch.mrr_delta), 2) AS mrr_delta\nFROM dash_demo.subscription_changes ch\nJOIN dash_demo.subscriptions s ON s.subscription_id = ch.subscription_id\nWHERE ch.change_date > (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 12 MONTH\n  AND s.plan IN (${plan})\nGROUP BY movement\nORDER BY CASE movement\n           WHEN 'New' THEN 1\n           WHEN 'Expansion' THEN 2\n           WHEN 'Reactivation' THEN 3\n           WHEN 'Contraction' THEN 4\n           ELSE 5 END",
+          "visualQuery": {
+            "kind": "table",
+            "table": "subscription_changes",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "subscription_plan",
+                "operator": "in",
+                "value": "${plan}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "subscription_plan",
+                "column": "plan",
+                "way": [
+                  {
+                    "from": [
+                      "subscription_id"
+                    ],
+                    "table": "subscriptions",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "subscription_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT \"subscription_changes\".\"change_id\" AS \"change_id\", \"subscription_changes\".\"subscription_id\" AS \"subscription_id\", \"subscription_changes\".\"change_date\" AS \"change_date\", \"subscription_changes\".\"change_type\" AS \"change_type\", \"subscription_changes\".\"mrr_delta\" AS \"mrr_delta\"\nFROM \"dash_demo\".\"subscription_changes\" \"subscription_changes\"\nLEFT JOIN \"dash_demo\".\"subscriptions\" \"subscription\" ON \"subscription_changes\".\"subscription_id\" = \"subscription\".\"subscription_id\"\nWHERE \"subscription\".\"plan\" IN (${plan})\nLIMIT 500",
           "tables": [
             "dash_demo.subscription_changes",
             "dash_demo.subscriptions",
             "dash_demo.as_of"
-          ]
+          ],
+          "sql": "SELECT CASE ch.change_type\n         WHEN 'new' THEN 'New'\n         WHEN 'expansion' THEN 'Expansion'\n         WHEN 'reactivation' THEN 'Reactivation'\n         WHEN 'contraction' THEN 'Contraction'\n         ELSE 'Churn' END AS movement,\n       round(sum(ch.mrr_delta), 2) AS mrr_delta\nFROM dash_demo.subscription_changes ch\nJOIN dash_demo.subscriptions s ON s.subscription_id = ch.subscription_id\nWHERE ch.change_date > (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 12 MONTH\n  AND s.plan IN (${plan})\nGROUP BY movement\nORDER BY CASE movement\n           WHEN 'New' THEN 1\n           WHEN 'Expansion' THEN 2\n           WHEN 'Reactivation' THEN 3\n           WHEN 'Contraction' THEN 4\n           ELSE 5 END"
         },
         "displayConfig": {
           "_auto_chartX": true,
@@ -389,11 +434,27 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(g.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 11) AS g(i)\n),\nmonth_end AS (\n  SELECT month,\n         CAST(least(month + to_months(1) - to_days(1), (SELECT a.as_of FROM dash_demo.as_of a)) AS DATE) AS read_at\n  FROM months\n)\nSELECT strftime(m.month, '%Y-%m') AS month,\n       s.plan AS plan,\n       round(sum(s.mrr), 2) AS mrr\nFROM month_end m\nJOIN dash_demo.subscriptions s\n  ON s.start_date <= m.read_at\n AND (s.cancel_date IS NULL OR s.cancel_date > m.read_at)\nWHERE true\n  AND s.plan IN (${plan})\nGROUP BY m.month, s.plan\nORDER BY m.month, s.plan",
+          "visualQuery": {
+            "kind": "table",
+            "table": "subscriptions",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "plan",
+                "operator": "in",
+                "value": "${plan}"
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"subscriptions\"\nWHERE \"plan\" IN (${plan})\nLIMIT 500",
           "tables": [
             "dash_demo.as_of",
             "dash_demo.subscriptions"
-          ]
+          ],
+          "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(g.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 11) AS g(i)\n),\nmonth_end AS (\n  SELECT month,\n         CAST(least(month + to_months(1) - to_days(1), (SELECT a.as_of FROM dash_demo.as_of a)) AS DATE) AS read_at\n  FROM months\n)\nSELECT strftime(m.month, '%Y-%m') AS month,\n       s.plan AS plan,\n       round(sum(s.mrr), 2) AS mrr\nFROM month_end m\nJOIN dash_demo.subscriptions s\n  ON s.start_date <= m.read_at\n AND (s.cancel_date IS NULL OR s.cancel_date > m.read_at)\nWHERE true\n  AND s.plan IN (${plan})\nGROUP BY m.month, s.plan\nORDER BY m.month, s.plan"
         },
         "displayConfig": {
           "_auto_chartX": true,
@@ -460,11 +521,27 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(g.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 11) AS g(i)\n)\nSELECT year(s.start_date) || ' Q' || quarter(s.start_date) AS cohort,\n       strftime(m.month, '%Y-%m') AS month,\n       round(100.0 * count(*) FILTER (WHERE s.cancel_date IS NULL\n                                        OR s.cancel_date >= m.month + to_months(1))\n             / count(*), 1) AS retained_pct\nFROM months m\nJOIN dash_demo.subscriptions s\n  ON s.start_date < m.month\n AND (s.cancel_date IS NULL OR s.cancel_date >= m.month)\nWHERE true\n  AND s.plan IN (${plan})\n  AND s.start_date >= DATE '2025-01-01'\nGROUP BY cohort, m.month\nORDER BY cohort, m.month",
+          "visualQuery": {
+            "kind": "table",
+            "table": "subscriptions",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "plan",
+                "operator": "in",
+                "value": "${plan}"
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"subscriptions\"\nWHERE \"plan\" IN (${plan})\nLIMIT 500",
           "tables": [
             "dash_demo.as_of",
             "dash_demo.subscriptions"
-          ]
+          ],
+          "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(g.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 11) AS g(i)\n)\nSELECT year(s.start_date) || ' Q' || quarter(s.start_date) AS cohort,\n       strftime(m.month, '%Y-%m') AS month,\n       round(100.0 * count(*) FILTER (WHERE s.cancel_date IS NULL\n                                        OR s.cancel_date >= m.month + to_months(1))\n             / count(*), 1) AS retained_pct\nFROM months m\nJOIN dash_demo.subscriptions s\n  ON s.start_date < m.month\n AND (s.cancel_date IS NULL OR s.cancel_date >= m.month)\nWHERE true\n  AND s.plan IN (${plan})\n  AND s.start_date >= DATE '2025-01-01'\nGROUP BY cohort, m.month\nORDER BY cohort, m.month"
         },
         "displayConfig": {
           "_auto_pivotRowOrder": true,
@@ -521,6 +598,27 @@
           ]
         }
       }
-    ]
+    ],
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "plan",
+          "label": "Plan",
+          "type": "string",
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT \"plan\" FROM \"dash_demo\".\"subscriptions\" WHERE \"plan\" IS NOT NULL ORDER BY \"plan\"",
+          "defaultValue": []
+        }
+      ],
+      "columns": {
+        "plan": {
+          "table": "dash_demo.subscriptions",
+          "column": "plan"
+        }
+      }
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
+    }
   }
 }

@@ -152,7 +152,6 @@ export interface LinkingDocument {
   addEventListener(type: string, listener: (event: any) => void, capture?: boolean): void;
   removeEventListener(type: string, listener: (event: any) => void, capture?: boolean): void;
   querySelectorAll?(selector: string): ArrayLike<any>;
-  createElement?(tag: string): any;
   documentElement?: { setAttribute(name: string, value: string): void; style?: { setProperty(name: string, value: string): void } };
 }
 
@@ -199,119 +198,70 @@ export function applyTheme(doc: LinkingDocument, theme: FrameTheme): void {
 export const DEMO_HOWBUILT_TYPE = 'dp-demo-howbuilt';
 
 /**
- * Which of the "How was this dashboard built?" pages the page around the frame has published. `published` lists the
- * pages by their last path segment (dd-executive-overview); `showAll` is the development site, which shows every
- * block with a mark saying whether its page is published. `testsUrl` is sent by the development site alone: the page
- * that runs one e2e test by hand (frend/reporting/e2e/step-through). With it the button is also a menu, with "Playwright It".
+ * For which dashboards the page around the frame offers "Show Me How To Build It". `published` lists their
+ * pages by the last path segment (dd-executive-overview); `showAll` is the development site, which offers all.
  */
 export interface HowBuiltPolicy {
   showAll: boolean;
   published: string[];
-  testsUrl?: string;
 }
 
 /** Nothing is offered until the page around the frame has said what may be. */
 const OFFER_NOTHING: HowBuiltPolicy = { showAll: false, published: [] };
 
 export function parseHowBuilt(data: unknown): HowBuiltPolicy | null {
-  const d = data as { type?: unknown; showAll?: unknown; published?: unknown; testsUrl?: unknown } | null;
+  const d = data as { type?: unknown; showAll?: unknown; published?: unknown } | null;
   if (!d || d.type !== DEMO_HOWBUILT_TYPE || !Array.isArray(d.published)) return null;
-  const policy: HowBuiltPolicy = { showAll: d.showAll === true, published: d.published.filter((p): p is string => typeof p === 'string') };
-  if (typeof d.testsUrl === 'string' && /^https?:\/\/[^/]/i.test(d.testsUrl)) policy.testsUrl = d.testsUrl;
-  return policy;
+  return { showAll: d.showAll === true, published: d.published.filter((p): p is string => typeof p === 'string') };
 }
 
-/** The page a "how was this built" link opens, by its last path segment. */
+/** The page a "Show Me How To Build It" link opens, by its last path segment. */
 export function howBuiltPageOf(href: string | null | undefined): string {
   return (href ?? '').split(/[?#]/)[0].replace(/\/+$/, '').split('/').pop() ?? '';
 }
 
-/** Whether the block of that page is shown, and with which mark: none on a site that shows only what is published. */
-export function howBuiltShow(page: string, policy: HowBuiltPolicy): { visible: boolean; mark: string | null } {
-  const published = policy.published.includes(page);
-  if (published) return { visible: true, mark: policy.showAll ? '(PUBLISHED)' : null };
-  return policy.showAll ? { visible: true, mark: '(NOT PUBLISHED)' } : { visible: false, mark: null };
-}
-
-/** Where the e2e test that builds the dashboard of that page is run by hand. */
-export function howBuiltTestOf(page: string, testsUrl: string): string {
-  return `${testsUrl}${testsUrl.includes('?') ? '&' : '?'}test=${encodeURIComponent(page)}`;
-}
-
-const MORE_CLASS = 'dp-howbuilt-more';
-
-/** The arrow beside the button and its menu: the button's own page first, then "Playwright It". */
-function addHowBuiltMenu(doc: LinkingDocument, link: any, testHref: string): void {
-  const make = (tag: string, css: string, text = ''): any => {
-    const el = doc.createElement!(tag);
-    el.style.cssText = css;
-    el.textContent = text;
-    return el;
-  };
-  const more = make('details', 'position:relative;margin-left:-19px;');
-  more.className = MORE_CLASS;
-  const arrow = make('summary', 'list-style:none;cursor:pointer;user-select:none;padding:10px 12px;font-size:14px;font-weight:700;'
-    + 'color:var(--color-primary-content,#fff);background:var(--accent-dark);border-radius:0 8px 8px 0;', '\u25BE');
-  arrow.setAttribute('aria-label', 'More ways to see how this dashboard was built');
-  // upwards: the frame is exactly as tall as its page, so under the last card there is nothing to open into
-  const menu = make('div', 'position:absolute;right:0;bottom:calc(100% + 6px);z-index:1000;min-width:max-content;padding:6px;border-radius:8px;'
-    + 'background:var(--color-base-100,#fff);border:1px solid var(--color-base-300,#d0d7de);box-shadow:0 8px 24px rgba(0,0,0,.25);');
-  for (const [text, href] of [[link.textContent.replace(/\s*\u2192\s*$/, ''), link.href], ['Playwright It', testHref]]) {
-    const item = make('a', 'display:block;padding:8px 14px;border-radius:6px;color:var(--color-base-content,#1f2933);background:transparent;', text);
-    item.href = href;
-    item.target = '_blank';
-    item.rel = 'noopener';
-    item.addEventListener('click', () => { more.open = false; });
-    menu.appendChild(item);
-  }
-  more.appendChild(arrow);
-  more.appendChild(menu);
-  more.addEventListener('keydown', (e: any) => { if (e.key === 'Escape') { more.open = false; arrow.focus(); } });
-  doc.addEventListener('pointerdown', (e) => { if (!more.contains(e.target)) more.open = false; }, true);
-  link.style.borderRadius = '8px 0 0 8px';
-  link.after(more);
-}
-
-/** With a tests address the button has its menu, without one it is the single button it always was. Safe to repeat. */
-function applyHowBuiltMenu(doc: LinkingDocument, card: any, link: any, testHref: string | null): void {
-  const more = card.querySelector('.' + MORE_CLASS);
-  if (testHref && !more) addHowBuiltMenu(doc, link, testHref);
-  if (!testHref && more) {
-    more.remove();
-    link.style.borderRadius = '';
-  }
-}
-
-const BADGE_CLASS = 'dp-howbuilt-badge';
-
-/** Show, hide and mark every "Build this one yourself" block of the page, the way the policy says. Safe to repeat. */
+/** Show or hide each "Show Me How To Build It" of the page, and with it the tabs of its card, the way the policy says. Safe to repeat. */
 export function applyHowBuilt(doc: LinkingDocument, policy: HowBuiltPolicy): void {
-  if (!doc.querySelectorAll || !doc.createElement) return;
+  if (!doc.querySelectorAll) return;
   const cards = doc.querySelectorAll('.card-build');
   for (let i = 0; i < cards.length; i++) {
     const card = cards[i];
     const link = card.querySelector('a[id^="lnkHowBuilt-"]');
     if (!link) continue;
-    const page = howBuiltPageOf(link.getAttribute('href'));
-    const { visible, mark } = howBuiltShow(page, policy);
-    const display = visible ? '' : 'none';
+    const display = policy.showAll || policy.published.includes(howBuiltPageOf(link.getAttribute('href'))) ? '' : 'none';
     if (card.style.display !== display) card.style.display = display;
-    applyHowBuiltMenu(doc, card, link, visible && policy.testsUrl ? howBuiltTestOf(page, policy.testsUrl) : null);
-    let badge = card.querySelector('.' + BADGE_CLASS);
-    if (!mark) {
-      if (badge) badge.remove();
-      continue;
-    }
-    if (!badge) {
-      badge = doc.createElement('span');
-      badge.className = BADGE_CLASS;
-      badge.style.cssText = 'margin-left:12px;padding:3px 12px;border-radius:999px;font:700 12px/1.4 sans-serif;letter-spacing:.05em;color:#fff;white-space:nowrap;';
-      card.appendChild(badge);
-    }
-    if (badge.textContent !== mark) badge.textContent = mark;
-    const colour = mark === '(PUBLISHED)' ? '#2e7d32' : '#c62828';
-    if (badge.style.background !== colour) badge.style.background = colour;
+    const tabs = card.parentElement?.querySelector('.card-tabs');
+    if (tabs) tabs.hidden = display === 'none';
   }
+}
+
+export const DEMO_STEPS_TYPE = 'dp-demo-steps';
+export const DEMO_STEPS_HEIGHT_TYPE = 'dp-demo-steps-height';
+
+/** The place a card keeps for the steps that build its dashboard: of which tour, and where in this page. */
+export interface StepsPlace {
+  tour: string;
+  left: number;
+  top: number;
+  width: number;
+}
+
+/** The places that are open now: of the cards with "Step by Step Instructions" in front, in an area that is open (a closed one still has its boxes). */
+export function stepsPlacesOf(doc: LinkingDocument): StepsPlace[] {
+  return Array.from(doc.querySelectorAll?.('.card[data-tab="steps"] .card-steps') ?? [])
+    .filter((place) => !place.closest('details:not([open])'))
+    .map((place) => ({ tour: place.dataset.tour, box: place.getBoundingClientRect() }))
+    .filter(({ box }) => box.width > 0)
+    .map(({ tour, box }) => ({ tour, left: Math.round(box.left), top: Math.round(box.top), width: Math.round(box.width) }));
+}
+
+/** A click on a tab of a card puts that tab in front. Returns whether it was one. */
+function openTabOf(target: any): boolean {
+  const tab = target?.closest?.('.card-tabs [role="tab"]');
+  if (!tab) return false;
+  tab.closest('.card').dataset.tab = tab.dataset.tab;
+  for (const one of tab.parentElement.children) one.setAttribute('aria-selected', String(one === tab));
+  return true;
 }
 
 /** The slice of a window the framed page's two-way talk needs, so a test can stand in for it. */
@@ -331,14 +281,15 @@ export interface TalkingWindow extends FramedWindow {
  * It says how tall it is, each time that changes, so the frame can be exactly as tall as the dashboard
  * and the page around it has the only scroll bar. It hears which part of itself the reader can see, so a
  * card that has no target (the tour's first) is drawn in what is seen, not in the middle of a page that
- * may be thousands of pixels tall. Only the page's own dashboard does either, and only when framed;
- * nothing is said or heard otherwise. Returns what stops it, or null when it did not start.
+ * may be thousands of pixels tall. The steps that build a dashboard are the matter of the page around it: a card
+ * keeps a place for them, says where that is, and hears how tall they are. Only the page's own dashboard does any
+ * of this, and only when framed; nothing is said or heard otherwise. Returns what stops it, or null when it did not start.
  */
 export function watchFramedPage(win: TalkingWindow & object, host: { getBoundingClientRect(): { height: number }; firstElementChild?: unknown } | null,
     hostId: string | null | undefined): (() => void) | null {
   if (!host || hostId !== PAGE_DASHBOARD_ID || win.parent === win) return null;
 
-  // Until the page around the frame says which pages are published, no "how was this built" block is offered.
+  // Until the page around the frame says which pages are published, no "Show Me How To Build It" is offered.
   let howBuilt: HowBuiltPolicy = OFFER_NOTHING;
   // The page's own colours stay until the page around the frame has sent its own.
   let theme: FrameTheme | null = null;
@@ -357,7 +308,15 @@ export function watchFramedPage(win: TalkingWindow & object, host: { getBounding
     // Not said (the page around has not spoken yet): not remembered either, so it is said as soon as it has.
     if (tellFramingPage(win, { type: DEMO_HEIGHT_TYPE, height })) last = height;
   };
-  const observer = win.ResizeObserver ? new win.ResizeObserver(sayHeight) : null;
+  let lastPlaces = '[]';
+  const sayPlaces = () => {
+    if (!win.document) return;
+    const places = stepsPlacesOf(win.document);
+    const now = JSON.stringify(places);
+    if (now !== lastPlaces && tellFramingPage(win, { type: DEMO_STEPS_TYPE, places })) lastPlaces = now;
+  };
+  const saySizes = () => { sayHeight(); sayPlaces(); };
+  const observer = win.ResizeObserver ? new win.ResizeObserver(saySizes) : null;
   // The block inside the host is what is watched: an inline host is never reported as resized. That block is
   // replaced while the page loads (a placeholder, then the dashboard), so what is watched follows it.
   let watched: unknown = null;
@@ -375,10 +334,17 @@ export function watchFramedPage(win: TalkingWindow & object, host: { getBounding
   // A browser does not run resize observers of a frame that is out of sight (a frame of another origin, below
   // the fold), yet the page inside goes on growing as its tiles load. A light timer covers exactly that.
   // The same beat re-applies the blocks, which the Gallery draws a little after it says it is ready.
-  const poll = win.setInterval ? win.setInterval(() => { showHowBuilt(); sayHeight(); }, 250) : null;
+  const poll = win.setInterval ? win.setInterval(() => { showHowBuilt(); saySizes(); }, 250) : null;
 
   const hear = (event: { source: unknown; data: unknown; origin?: string }) => {
     if (event.source !== win.parent) return;
+    const steps = event.data as { type?: unknown; tour?: unknown; height?: unknown } | null;
+    if (steps?.type === DEMO_STEPS_HEIGHT_TYPE) {
+      const place = Array.from(win.document?.querySelectorAll?.('.card-steps') ?? []).find((one) => one.dataset.tour === steps.tour);
+      if (place && Number.isFinite(steps.height)) place.style.height = `${steps.height}px`;
+      saySizes();
+      return;
+    }
     const dressed = parseTheme(event.data);
     const policy = dressed ? null : parseHowBuilt(event.data);
     const seen = dressed || policy ? null : parseVisibleWindow(event.data);
@@ -416,12 +382,13 @@ export function watchFramedPage(win: TalkingWindow & object, host: { getBounding
 
   // Opening one area of an accordion closes the open one, and when that was above, the area just opened moves up and
   // out of the reader's sight. This page cannot scroll the one around it, so it says where the area is now.
-  const opening = (event: { composedPath?: () => any[]; target?: any }) => {
+  const onClick = (event: { composedPath?: () => any[]; target?: any }) => {
     const path = event.composedPath ? event.composedPath() : [event.target];
+    if (openTabOf(path[0])) return saySizes();
     const area = path.find((node) => node && node.tagName === 'DETAILS' && node.name);
     if (area && !area.open) area.addEventListener('toggle', () => announceTourView(win, area.getBoundingClientRect(), null), { once: true });
   };
-  linking?.addEventListener('click', opening, true);
+  linking?.addEventListener('click', onClick, true);
 
   return () => {
     observer?.disconnect();
@@ -429,7 +396,7 @@ export function watchFramedPage(win: TalkingWindow & object, host: { getBounding
     if (poll !== null) win.clearInterval?.(poll);
     win.removeEventListener('message', hear);
     for (const type of ['mouseover', 'pointerdown', 'focusin']) linking?.removeEventListener(type, retarget, true);
-    linking?.removeEventListener('click', opening, true);
+    linking?.removeEventListener('click', onClick, true);
     visibleWindow = null;
     docsOrigin = null;
     framingOrigin = null;

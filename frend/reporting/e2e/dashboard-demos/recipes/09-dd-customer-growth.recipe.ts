@@ -65,7 +65,7 @@ Referral signups more than doubled after the loyalty programme of March 2025, fr
     { kind: 'place', grid: { x: 6, y: 1, w: 3, h: 3 } },
 
     // Repeat buyers (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd09-kpi-repeat-buyers' },
+    { kind: 'pickTable', key: 'w-dd09-kpi-repeat-buyers', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `SELECT round(1.0 * count(CASE WHEN b.orders > 1 THEN 1 END) / count(*), 4) AS repeat_buyer_pct
@@ -130,7 +130,7 @@ FROM (SELECT (SELECT count(*) FROM dash_demo.orders o
     { kind: 'place', grid: { x: 0, y: 8, w: 6, h: 5 } },
 
     // Customers by lifetime orders (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd09-chart-customers-by-lifetime-orders' },
+    { kind: 'pickTable', key: 'w-dd09-chart-customers-by-lifetime-orders', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `SELECT b.bucket AS lifetime_orders,
@@ -163,7 +163,7 @@ ORDER BY b.sort_key`,
     { kind: 'place', grid: { x: 6, y: 8, w: 6, h: 5 } },
 
     // Newest customers (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd09-table-newest-customers' },
+    { kind: 'pickTable', key: 'w-dd09-table-newest-customers', table: 'dash_demo.customers' },
     {
       kind: 'sql',
       sql: `SELECT c.name AS customer,

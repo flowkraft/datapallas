@@ -5,27 +5,6 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-receivables-aging",
   "state": {
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "minAmount",
-          "label": "Minimum amount",
-          "type": "decimal",
-          "required": true,
-          "defaultValue": 0
-        },
-        {
-          "id": "accountManagerId",
-          "label": "Account manager",
-          "type": "integer",
-          "control": "select",
-          "choices": "SELECT e.employee_id, e.name\nFROM dash_demo.employees e\nWHERE EXISTS (SELECT 1 FROM dash_demo.customers c WHERE c.account_manager_id = e.employee_id)\nORDER BY e.name"
-        }
-      ]
-    },
-    "dashboardSettings": {
-      "currency": "EUR"
-    },
     "widgets": [
       {
         "id": "w-dd14-text-title",
@@ -54,12 +33,22 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(coalesce(sum(i.amount + i.tax_amount), 0), 2) AS overdue_90_plus\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY",
+          "visualQuery": {
+            "kind": "table",
+            "table": "invoices",
+            "tableSchema": "dash_demo",
+            "filters": [],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"invoices\"\nLIMIT 500",
           "tables": [
             "dash_demo.invoices",
             "dash_demo.customers",
             "dash_demo.as_of"
-          ]
+          ],
+          "sql": "SELECT round(coalesce(sum(i.amount + i.tax_amount), 0), 2) AS overdue_90_plus\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY"
         },
         "displayConfig": {
           "field": "overdue_90_plus",
@@ -96,12 +85,22 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(sum(CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a)\n                      THEN i.amount + i.tax_amount ELSE 0 END)\n             / sum(i.amount + i.tax_amount), 4) AS current_not_overdue\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}",
+          "visualQuery": {
+            "kind": "table",
+            "table": "invoices",
+            "tableSchema": "dash_demo",
+            "filters": [],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"invoices\"\nLIMIT 500",
           "tables": [
             "dash_demo.as_of",
             "dash_demo.invoices",
             "dash_demo.customers"
-          ]
+          ],
+          "sql": "SELECT round(sum(CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a)\n                      THEN i.amount + i.tax_amount ELSE 0 END)\n             / sum(i.amount + i.tax_amount), 4) AS current_not_overdue\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}"
         },
         "displayConfig": {
           "field": "current_not_overdue",
@@ -148,11 +147,21 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a))\n              - to_months(CAST(s.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 23) AS s(i)\n),\nmonth_end AS (\n  SELECT month,\n         CAST(least(month + to_months(1) - to_days(1),\n                    (SELECT a.as_of FROM dash_demo.as_of a)) AS DATE) AS read_at\n  FROM months\n)\nSELECT m.month AS month,\n       round(365.0\n             * (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n                WHERE i.issue_date <= m.read_at\n                  AND (i.last_paid_date IS NULL OR i.last_paid_date > m.read_at))\n             / (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n                WHERE i.issue_date > m.read_at - to_days(365)\n                  AND i.issue_date <= m.read_at), 2) AS dso_days\nFROM month_end m\nORDER BY m.month",
+          "visualQuery": {
+            "kind": "table",
+            "table": "invoices",
+            "tableSchema": "dash_demo",
+            "filters": [],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"invoices\"\nLIMIT 500",
           "tables": [
             "dash_demo.as_of",
             "dash_demo.invoices"
-          ]
+          ],
+          "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a))\n              - to_months(CAST(s.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 23) AS s(i)\n),\nmonth_end AS (\n  SELECT month,\n         CAST(least(month + to_months(1) - to_days(1),\n                    (SELECT a.as_of FROM dash_demo.as_of a)) AS DATE) AS read_at\n  FROM months\n)\nSELECT m.month AS month,\n       round(365.0\n             * (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n                WHERE i.issue_date <= m.read_at\n                  AND (i.last_paid_date IS NULL OR i.last_paid_date > m.read_at))\n             / (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n                WHERE i.issue_date > m.read_at - to_days(365)\n                  AND i.issue_date <= m.read_at), 2) AS dso_days\nFROM month_end m\nORDER BY m.month"
         },
         "displayConfig": {
           "dateField": "month",
@@ -202,12 +211,22 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT count(DISTINCT i.customer_id) AS customers_overdue\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a)",
+          "visualQuery": {
+            "kind": "table",
+            "table": "invoices",
+            "tableSchema": "dash_demo",
+            "filters": [],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"invoices\"\nLIMIT 500",
           "tables": [
             "dash_demo.invoices",
             "dash_demo.customers",
             "dash_demo.as_of"
-          ]
+          ],
+          "sql": "SELECT count(DISTINCT i.customer_id) AS customers_overdue\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a)"
         },
         "displayConfig": {
           "_auto_type": true,
@@ -243,12 +262,22 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH aged AS (\n  SELECT CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) THEN 0\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY THEN 1\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 60 DAY THEN 2\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY THEN 3\n              ELSE 4 END AS ord,\n         c.segment AS segment,\n         i.amount + i.tax_amount AS owed\n  FROM dash_demo.invoices i\n  JOIN dash_demo.customers c ON c.customer_id = i.customer_id\n  WHERE i.status IN ('open', 'overdue', 'partially_paid')\n    AND i.amount + i.tax_amount >= ${minAmount}\n    AND c.account_manager_id = ${accountManagerId}\n)\nSELECT CASE ord WHEN 0 THEN 'Current' WHEN 1 THEN '1-30 days' WHEN 2 THEN '31-60 days'\n         WHEN 3 THEN '61-90 days' ELSE '90+ days' END AS bucket,\n       round(sum(owed), 2) AS owed,\n       count(*) AS invoices\nFROM aged\nGROUP BY ord\nORDER BY ord",
+          "visualQuery": {
+            "kind": "table",
+            "table": "invoices",
+            "tableSchema": "dash_demo",
+            "filters": [],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"invoices\"\nLIMIT 500",
           "tables": [
             "dash_demo.as_of",
             "dash_demo.invoices",
             "dash_demo.customers"
-          ]
+          ],
+          "sql": "WITH aged AS (\n  SELECT CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) THEN 0\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY THEN 1\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 60 DAY THEN 2\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY THEN 3\n              ELSE 4 END AS ord,\n         c.segment AS segment,\n         i.amount + i.tax_amount AS owed\n  FROM dash_demo.invoices i\n  JOIN dash_demo.customers c ON c.customer_id = i.customer_id\n  WHERE i.status IN ('open', 'overdue', 'partially_paid')\n    AND i.amount + i.tax_amount >= ${minAmount}\n    AND c.account_manager_id = ${accountManagerId}\n)\nSELECT CASE ord WHEN 0 THEN 'Current' WHEN 1 THEN '1-30 days' WHEN 2 THEN '31-60 days'\n         WHEN 3 THEN '61-90 days' ELSE '90+ days' END AS bucket,\n       round(sum(owed), 2) AS owed,\n       count(*) AS invoices\nFROM aged\nGROUP BY ord\nORDER BY ord"
         },
         "displayConfig": {
           "_auto_chartX": true,
@@ -310,12 +339,22 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH aged AS (\n  SELECT CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) THEN 0\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY THEN 1\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 60 DAY THEN 2\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY THEN 3\n              ELSE 4 END AS ord,\n         c.segment AS segment,\n         i.amount + i.tax_amount AS owed\n  FROM dash_demo.invoices i\n  JOIN dash_demo.customers c ON c.customer_id = i.customer_id\n  WHERE i.status IN ('open', 'overdue', 'partially_paid')\n    AND i.amount + i.tax_amount >= ${minAmount}\n    AND c.account_manager_id = ${accountManagerId}\n)\nSELECT CASE ord WHEN 0 THEN 'Current' WHEN 1 THEN '1-30 days' WHEN 2 THEN '31-60 days'\n         WHEN 3 THEN '61-90 days' ELSE '90+ days' END AS bucket,\n       segment AS segment,\n       round(sum(owed), 2) AS owed\nFROM aged\nGROUP BY ord, segment\nORDER BY ord, segment",
+          "visualQuery": {
+            "kind": "table",
+            "table": "invoices",
+            "tableSchema": "dash_demo",
+            "filters": [],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"invoices\"\nLIMIT 500",
           "tables": [
             "dash_demo.as_of",
             "dash_demo.invoices",
             "dash_demo.customers"
-          ]
+          ],
+          "sql": "WITH aged AS (\n  SELECT CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) THEN 0\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY THEN 1\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 60 DAY THEN 2\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY THEN 3\n              ELSE 4 END AS ord,\n         c.segment AS segment,\n         i.amount + i.tax_amount AS owed\n  FROM dash_demo.invoices i\n  JOIN dash_demo.customers c ON c.customer_id = i.customer_id\n  WHERE i.status IN ('open', 'overdue', 'partially_paid')\n    AND i.amount + i.tax_amount >= ${minAmount}\n    AND c.account_manager_id = ${accountManagerId}\n)\nSELECT CASE ord WHEN 0 THEN 'Current' WHEN 1 THEN '1-30 days' WHEN 2 THEN '31-60 days'\n         WHEN 3 THEN '61-90 days' ELSE '90+ days' END AS bucket,\n       segment AS segment,\n       round(sum(owed), 2) AS owed\nFROM aged\nGROUP BY ord, segment\nORDER BY ord, segment"
         },
         "displayConfig": {
           "_auto_type": true,
@@ -385,12 +424,22 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT c.name AS customer,\n       round(sum(i.amount + i.tax_amount), 2) AS owed\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a)\nGROUP BY c.name\nORDER BY owed DESC\nLIMIT 10",
+          "visualQuery": {
+            "kind": "table",
+            "table": "invoices",
+            "tableSchema": "dash_demo",
+            "filters": [],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"invoices\"\nLIMIT 500",
           "tables": [
             "dash_demo.invoices",
             "dash_demo.customers",
             "dash_demo.as_of"
-          ]
+          ],
+          "sql": "SELECT c.name AS customer,\n       round(sum(i.amount + i.tax_amount), 2) AS owed\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a)\nGROUP BY c.name\nORDER BY owed DESC\nLIMIT 10"
         },
         "displayConfig": {
           "_auto_type": true,
@@ -447,12 +496,22 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT i.invoice_no AS invoice_no,\n       c.name AS customer,\n       i.issue_date AS issued,\n       i.due_date AS due,\n       CAST((SELECT a.as_of FROM dash_demo.as_of a) - i.due_date AS INTEGER) AS days_overdue,\n       round(i.amount + i.tax_amount, 2) AS owed,\n       i.status AS status\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a)\nORDER BY days_overdue DESC",
+          "visualQuery": {
+            "kind": "table",
+            "table": "invoices",
+            "tableSchema": "dash_demo",
+            "filters": [],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"invoices\"\nLIMIT 500",
           "tables": [
             "dash_demo.as_of",
             "dash_demo.invoices",
             "dash_demo.customers"
-          ]
+          ],
+          "sql": "SELECT i.invoice_no AS invoice_no,\n       c.name AS customer,\n       i.issue_date AS issued,\n       i.due_date AS due,\n       CAST((SELECT a.as_of FROM dash_demo.as_of a) - i.due_date AS INTEGER) AS days_overdue,\n       round(i.amount + i.tax_amount, 2) AS owed,\n       i.status AS status\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a)\nORDER BY days_overdue DESC"
         },
         "displayConfig": {
           "dslConfig": {
@@ -541,6 +600,27 @@
           ]
         }
       }
-    ]
+    ],
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "minAmount",
+          "label": "Minimum amount",
+          "type": "decimal",
+          "required": true,
+          "defaultValue": 0
+        },
+        {
+          "id": "accountManagerId",
+          "label": "Account manager",
+          "type": "integer",
+          "control": "select",
+          "choices": "SELECT e.employee_id, e.name\nFROM dash_demo.employees e\nWHERE EXISTS (SELECT 1 FROM dash_demo.customers c WHERE c.account_manager_id = e.employee_id)\nORDER BY e.name"
+        }
+      ]
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
+    }
   }
 }

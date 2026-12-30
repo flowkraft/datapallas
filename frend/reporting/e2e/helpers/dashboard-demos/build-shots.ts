@@ -15,8 +15,8 @@
 // WHICH PICTURES, IN WHICH ORDER
 //
 //   1. `start`:   the empty canvas with the connection picked, before the first step;
-//   2. `capture`: one picture per recipe step that has words (`step-words.ts`): the step's result, ringed,
-//                 with the step's title and caption as its callout. One user intention, one picture;
+//   2. `capture`: one picture per recipe step that has words (`step-words.ts`): the step's result, ringed.
+//                 The words stand above it on the page. One user intention, one picture;
 //   3. `finish`:  the published dashboard on its own page, then the demo's first story answered - the
 //                 dashboard opened with the story's values in its URL (TODO 5f), the same view Show Me gives
 //                 on the Gallery. A demo with no story ends on its first interaction's filters instead.
@@ -61,8 +61,8 @@ export interface StepEntry {
 
 /** What takes the picture: the docs helpers by default, a recorder in `build-shots.check.ts`. */
 export interface Shooter {
-  /** `ring` is the control the step used; `callout` is its words. Without a ring, a plain picture. */
-  take(page: Page, file: string, outDir: string, ring?: Locator, callout?: string): Promise<void>;
+  /** `ring` is what the step changed. Without one, a plain picture. */
+  take(page: Page, file: string, outDir: string, ring?: Locator): Promise<void>;
 }
 
 export interface BuildShots {
@@ -92,8 +92,8 @@ export interface BuildShotsOptions {
 const PUBLIC_ROOT = '/images/docs/dashboard-demos';
 
 const docsShooter: Shooter = {
-  async take(page, file, outDir, ring, callout) {
-    if (ring) await captureDocsScreenshotWithHighlight(page, file, { target: ring, calloutText: callout }, outDir);
+  async take(page, file, outDir, ring) {
+    if (ring) await captureDocsScreenshotWithHighlight(page, file, { target: ring }, outDir);
     else await captureDocsScreenshot(page, file, outDir);
   },
 };
@@ -125,8 +125,17 @@ export function createBuildShots(
   ): Promise<void> {
     const n = entries.length + 1;
     const file = `${String(n).padStart(2, '0')}-${slug(title)}.png`;
-    await shooter.take(page, file, outDir, ring, `${title}\n${plain(caption)}`);
+    await shooter.take(page, file, outDir, ring);
     entries.push({ n, title, caption, image: `${PUBLIC_ROOT}/${folder}/${file}`, ...(code ? { code } : {}) });
+  }
+
+  /** The published dashboard from its first tile to its last, not only what the window shows. */
+  async function shootWhole(title: string, caption: string): Promise<void> {
+    const height = await page.evaluate(() => document.scrollingElement!.scrollHeight);
+    await page.setViewportSize({ ...SHOT_VIEWPORT, height });
+    await waitForRbChartsRendered(page);
+    await shoot(title, caption);
+    await page.setViewportSize(SHOT_VIEWPORT);
   }
 
   return {
@@ -170,7 +179,7 @@ export function createBuildShots(
       // 1. The published dashboard, on its own page.
       const body = await openPublished(page, published.reportId);
       await waitForChartsIn(body);
-      await shoot(
+      await shootWhole(
         'The published dashboard',
         'The dashboard has its own page, with its filters on top. Anyone you share it with sees this.',
       );
@@ -186,7 +195,7 @@ export function createBuildShots(
           if (standing[name] !== asStanding(demo, name, value))
             throw new Error(`${recipe.id}: the link set ${name}=${String(value)}, the dashboard's bar says '${standing[name]}'`);
         }
-        await shoot(answer.title, answer.caption);
+        await shootWhole(answer.title, answer.caption);
       }
       watch.assertNone(`${recipe.id}, published and answered, for its pictures`);
 
@@ -261,7 +270,7 @@ export function answerOf(demo: Demo): Answer | undefined {
  * shipped dashboard's config (`resolveRelativeStoryParams`), so the filter bar in the picture shows
  * the days its tiles answer for - and is checked for them like every other value.
  */
-async function asServed(page: Page, answer: Answer): Promise<Record<string, unknown>> {
+export async function asServed(page: Page, answer: Pick<Answer, 'params' | 'story'>): Promise<Record<string, unknown>> {
   const relative = Object.values(answer.params).some((value) => String(value).includes('{'));
   if (!relative || !answer.story) return answer.params;
   const { reportId, id } = answer.story;
@@ -285,7 +294,8 @@ async function widgetDrawn(page: Page, id: string, timeout = 30_000): Promise<vo
       if (!widget) return false;
       if (document.getElementById(`widgetError-${wid}`)) return true; // reported by noWidgetInError
       if (document.getElementById(`widgetLoading-${wid}`)) return false;
-      return document.getElementById(`widgetViz-${wid}`) !== null;
+      // Or it says why it draws nothing yet, and the next step puts that right.
+      return document.getElementById(`widgetViz-${wid}`) !== null || document.getElementById(`widgetNeeds-${wid}`) !== null;
     },
     id,
     { timeout, polling: 300 },
@@ -298,20 +308,20 @@ async function noWidgetInError(page: Page): Promise<void> {
   if (errors.length > 0) throw new Error(`a widget shows an error: ${errors[0].trim().slice(0, 200)}`);
 }
 
-/** The Canvas' own toasts (success, info) are not part of a step; an error toast stays. */
+/** The Canvas' own toasts (success, info) and the badge of a development server are not part of a step; an error toast stays. */
 export async function hideCanvasToasts(page: Page): Promise<void> {
   await page.evaluate(() => {
     if (document.getElementById('__hide_canvas_toasts_for_screenshots')) return;
     const style = document.createElement('style');
     style.id = '__hide_canvas_toasts_for_screenshots';
-    style.textContent = '#app-toaster [data-sonner-toast]:not([data-type="error"]) { display: none !important; }';
+    style.textContent = '#app-toaster [data-sonner-toast]:not([data-type="error"]), nextjs-portal { display: none !important; }';
     document.head.appendChild(style);
   });
 }
 
 // ── Words ─────────────────────────────────────────────────────────────────────
 
-/** `Pick **orders**` as the callout writes it: no markdown marks. */
+/** `Pick **orders**` without its markdown marks. */
 export function plain(text: string): string {
   return text.replace(/\*\*/g, '').replace(/`/g, '').replace(/\s+/g, ' ').trim();
 }

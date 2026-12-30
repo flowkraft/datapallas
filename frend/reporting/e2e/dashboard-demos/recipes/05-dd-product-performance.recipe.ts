@@ -27,7 +27,7 @@ Products rated under 3.5 stars sell about 40% fewer units per product; the AeroD
     { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
 
     // Rating against units sold, one dot per product (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd05-chart-rating-vs-units' },
+    { kind: 'pickTable', key: 'w-dd05-chart-rating-vs-units', table: 'dash_demo.order_lines' },
     {
       kind: 'sql',
       sql: `SELECT p.rating AS rating,
@@ -55,7 +55,7 @@ ORDER BY rating`,
     { kind: 'place', grid: { x: 0, y: 1, w: 6, h: 4 } },
 
     // Discount % against return rate, sized by revenue, last six months (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd05-chart-discount-vs-return-rate' },
+    { kind: 'pickTable', key: 'w-dd05-chart-discount-vs-return-rate', table: 'dash_demo.order_lines' },
     {
       kind: 'sql',
       sql: `SELECT p.name AS product,

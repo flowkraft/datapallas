@@ -6,8 +6,8 @@
 // reader of datapallas.com does: the docs page at /docs/bi-analytics/dashboard-examples, with the Gallery inside its
 // iframe, served by demo.datapallas.com. That is the one thing the local spec cannot prove - that a browser
 // really lets the site frame the page (the deployed `frame-ancestors`, no `X-Frame-Options` on the
-// Gallery) through the share link the docs page holds, and that the 25 "How was this dashboard built?"
-// links lead to pages that exist.
+// Gallery) through the share link the docs page holds, that the site lays the
+// steps that build a dashboard into its card, and that the 25 links of "Show Me How To Build It" lead to pages that exist.
 //
 // Everything inside the iframe is the same helper, on the iframe's Frame: the first card drawn, one story
 // shown and reset, the last card loaded when it is scrolled to.
@@ -105,6 +105,18 @@ test.describe('Dashboard Demos on datapallas.com', () => {
     await assertDemoDrawn(firstCard, first);
     await assertUniqueIds(firstCard);
 
+    // ── Its second tab: the site's own steps, in the place the card keeps for them ──
+    await firstCard.getByRole('tab', { name: 'Step by Step Instructions' }).click();
+    const steps = page.getByRole('heading', { name: 'Step 1: ' });
+    await expect(steps, 'the steps are there').toBeVisible({ timeout: 30_000 });
+    await expect(firstCard.locator('.card-dashboard'), 'instead of the dashboard').toBeHidden();
+    const [step, cardBox] = [(await steps.boundingBox())!, (await firstCard.boundingBox())!];
+    expect(step.y, 'inside the card').toBeGreaterThan(cardBox.y);
+    expect(step.y + step.height).toBeLessThan(cardBox.y + cardBox.height);
+    await firstCard.getByRole('tab', { name: 'Dashboard' }).click();
+    await expect(steps, 'and gone with the tab').toHaveCount(0);
+    await assertDemoDrawn(firstCard, first);
+
     // ── A story: Show Me changes the filters it says it changes, Reset puts them back ──
     const withStory = DEMOS.find((demo) => plainStory(demo.id));
     expect(withStory, 'at least one demo ships a story with plain filter values').toBeTruthy();
@@ -138,7 +150,7 @@ test.describe('Dashboard Demos on datapallas.com', () => {
     await assertDemoDrawn(lastCard, last);
   });
 
-  test('(dashboard demos public) every "How was this dashboard built?" link opens a page that exists',
+  test('(dashboard demos public) every "Show Me How To Build It" link opens a page that exists',
     async ({ request }) => {
       test.setTimeout(10 * 60_000);
 

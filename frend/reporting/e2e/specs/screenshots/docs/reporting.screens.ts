@@ -21,12 +21,12 @@
 // 300_07_canvas-landing.png — the /explore-data landing page (dashboards list
 // with the two bundled samples). Needs Docker (Agora); see the block.
 //
-// ── BLOCK 1 — dashboards.mdx, "Approach 2: Fully Configure Every Aspect" ──────
+// ── BLOCK 1 — dashboards.mdx, "Fully Configure Every Aspect of the Dashboards" ─
 //
 // Builds the Northwind Sales Dashboard report exactly as the doc describes —
 // same scripts and component configurations as the shipped Sales Dashboard
-// sample (config/samples/g-dashboard/*, the source of truth for the payloads
-// embedded below), against the bundled Northwind SQLite database.
+// sample (config/samples/g-dashboard/*, read from its files), against the
+// bundled Northwind SQLite database.
 //
 // Every PNG is written with the SAME name as the existing manual image plus a
 // `-dp` suffix, into the SAME docs sub-folder (bi-analytics/), so the automated
@@ -107,6 +107,7 @@ import { FluentTester } from '../../../helpers/fluent-tester';
 import { ConnectionsTestHelper } from '../../../helpers/areas/connections-test-helper';
 import { ConfTemplatesTestHelper } from '../../../helpers/areas/conf-templates-test-helper';
 import { ConfigurationTestHelper } from '../../../helpers/areas/configuration-test-helper';
+import { SALES_DASHBOARD, salesDashboardFile } from '../../../helpers/dashboard-test-helper';
 import * as PATHS from '../../../utils/paths';
 import { SelfServicePortalsTestHelper } from '../../../helpers/areas/self-service-portals-test-helper';
 import {
@@ -141,6 +142,13 @@ async function scrollPromptPlaceholderIntoView(page: Page): Promise<void> {
   });
 }
 
+// A code editor stands at the end of what was pasted: back to its first line, for the picture.
+async function fromTheFirstLine(page: Page, editor: string): Promise<void> {
+  await page.locator(editor).evaluate((el) => {
+    for (let box: HTMLElement | null = el as HTMLElement; box; box = box.parentElement) box.scrollTop = 0;
+  });
+}
+
 // ── CONSTANTS ─────────────────────────────────────────────────────────────────
 //
 // SQLite: file-based, no Docker, and the bundled Northwind sample DB is exactly
@@ -152,8 +160,7 @@ const CONNECTION_CODE = `db-${_.kebabCase(CONNECTION_NAME)}-${DB_VENDOR}`;
 
 // The report the doc builds. Folder name (kebab) doubles as the report code the
 // rb-* web components reference via report-id.
-const REPORT_NAME = 'Northwind Sales Dashboard';
-const REPORT_CODE = _.kebabCase(REPORT_NAME); // northwind-sales-dashboard
+const { name: REPORT_NAME, code: REPORT_CODE } = SALES_DASHBOARD;
 
 // ── AGORA / EXPLORE DATA (BLOCK 2) ───────────────────────────────────────────
 // Same constants as canvas-dashboard.screens.ts — the Explore Data Canvas app
@@ -163,436 +170,6 @@ const AGORA_APP_ID = 'flowkraft-data-canvas';
 const AGORA_BASE_URL = 'http://localhost:8440';
 const DATA_CANVAS_URL = `${AGORA_BASE_URL}/explore-data`;
 const CANVAS_VIEWPORT = { width: 1500, height: 900 };
-
-// ── PAYLOAD FIXTURES ──────────────────────────────────────────────────────────
-// Copied from the shipped Sales Dashboard sample — the on-disk source of truth:
-//   asbl/.../db-template/config/samples/g-dashboard/g-dashboard-script.groovy
-//   asbl/.../db-template/config/samples/g-dashboard/g-dashboard-report-parameters-spec.groovy
-//   asbl/.../db-template/config/samples/g-dashboard/g-dashboard-template.html
-//   asbl/.../db-template/config/samples/g-dashboard/g-dashboard-{tabulator,chart,pivot}-config.groovy
-// Only deviation: the template's report-id points at THIS report (not
-// g-dashboard) so the live preview fetches the report we just configured.
-// The Groovy GString \${country} occurrences are escaped for the TS literal.
-
-/** Data script — one `if (!componentId || componentId == '…')` block per
- *  dashboard component: atomicValues (KPIs), revenueTrend + revenueByCategory
- *  (charts), topCustomers (tabulator), orderExplorer (pivot). */
-const DASHBOARD_DATA_SCRIPT = `import groovy.sql.Sql
-
-def dbSql = ctx.dbSql
-def componentId = ctx.variables?.get('componentId')
-
-// Get filter parameters from ctx.variables (the correct API for accessing report parameters)
-// Note: ctx.token may be null during data fetch, so use empty string as fallback
-def userVars = ctx.variables.getUserVariables(ctx.token ?: '')
-def country = userVars?.get('country')?.toString()
-def filterByCountry = country && country != 'null' && country != 'All' && country != '-- All --' && country.trim() != ''
-
-log.info("Dashboard params - componentId: {}, country: {}, filterByCountry: {}", componentId, country, filterByCountry)
-
-// KPI base query (shared WHERE clause)
-def kpiBase = """
-    FROM Orders o
-    JOIN "Order Details" od ON o.OrderID = od.OrderID
-"""
-if (filterByCountry) kpiBase += " WHERE o.ShipCountry = '\${country}'"
-
-// Component: atomicValues — single query returning all 4 KPI values as columns
-if (!componentId || componentId == 'atomicValues') {
-    def data = dbSql.rows("""
-        SELECT
-            ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 0) AS revenue,
-            COUNT(DISTINCT o.OrderID) AS orders,
-            ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) / COUNT(DISTINCT o.OrderID), 0) AS avgOrderValue,
-            COUNT(DISTINCT o.CustomerID) AS customers
-    """ + kpiBase)
-    ctx.reportData('atomicValues', data)
-}
-
-// Component: revenueTrend (Chart — monthly revenue)
-if (!componentId || componentId == 'revenueTrend') {
-    def sql = """
-        SELECT
-            STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') AS month,
-            ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 0) AS revenue
-        FROM Orders o
-        JOIN "Order Details" od ON o.OrderID = od.OrderID
-        WHERE o.OrderDate IS NOT NULL
-    """
-    if (filterByCountry) sql += " AND o.ShipCountry = '\${country}'"
-    sql += " GROUP BY STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') ORDER BY month"
-    def data = dbSql.rows(sql)
-    ctx.reportData('revenueTrend', data)
-}
-
-// Component: revenueByCategory (Chart — revenue per product category)
-if (!componentId || componentId == 'revenueByCategory') {
-    def sql = """
-        SELECT
-            c.CategoryName AS category,
-            ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 0) AS revenue
-        FROM "Order Details" od
-        JOIN Products p ON od.ProductID = p.ProductID
-        JOIN Categories c ON p.CategoryID = c.CategoryID
-        JOIN Orders o ON od.OrderID = o.OrderID
-    """
-    if (filterByCountry) sql += " WHERE o.ShipCountry = '\${country}'"
-    sql += " GROUP BY c.CategoryName ORDER BY revenue DESC"
-    def data = dbSql.rows(sql)
-    ctx.reportData('revenueByCategory', data)
-}
-
-// Component: topCustomers (Tabulator — top 10 by revenue)
-if (!componentId || componentId == 'topCustomers') {
-    def sql = """
-        SELECT
-            cu.CompanyName AS company,
-            cu.Country AS country,
-            cu.ContactName AS contact,
-            COUNT(DISTINCT o.OrderID) AS orders,
-            ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS revenue
-        FROM Customers cu
-        JOIN Orders o ON cu.CustomerID = o.CustomerID
-        JOIN "Order Details" od ON o.OrderID = od.OrderID
-    """
-    if (filterByCountry) sql += " WHERE o.ShipCountry = '\${country}'"
-    sql += " GROUP BY cu.CustomerID, cu.CompanyName, cu.Country, cu.ContactName ORDER BY revenue DESC LIMIT 10"
-    def data = dbSql.rows(sql)
-    ctx.reportData('topCustomers', data)
-}
-
-// Component: orderExplorer (Pivot Table — orders by country, category, year)
-if (!componentId || componentId == 'orderExplorer') {
-    def sql = """
-        SELECT
-            o.ShipCountry AS country,
-            c.CategoryName AS category,
-            STRFTIME('%Y', o.OrderDate / 1000, 'unixepoch') AS year,
-            ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 2) AS revenue,
-            SUM(od.Quantity) AS quantity
-        FROM Orders o
-        JOIN "Order Details" od ON o.OrderID = od.OrderID
-        JOIN Products p ON od.ProductID = p.ProductID
-        JOIN Categories c ON p.CategoryID = c.CategoryID
-        WHERE o.OrderDate IS NOT NULL
-    """
-    if (filterByCountry) sql += " AND o.ShipCountry = '\${country}'"
-    sql += " GROUP BY o.ShipCountry, c.CategoryName, STRFTIME('%Y', o.OrderDate / 1000, 'unixepoch') ORDER BY country, category, year"
-    def data = dbSql.rows(sql)
-    ctx.reportData('orderExplorer', data)
-}
-`;
-
-/** Country dropdown filter — options populated live from the database. */
-const PARAMS_SPEC = `reportParameters {
-    parameter('country') {
-        type 'string'
-        label 'Country'
-        defaultValue '-- All --'
-        required false
-        control 'select'
-        choices "SELECT '-- All --' AS ShipCountry UNION ALL SELECT DISTINCT ShipCountry FROM Orders WHERE ShipCountry IS NOT NULL ORDER BY ShipCountry"
-    }
-}
-`;
-
-const TABULATOR_CONFIG = `tabulator('topCustomers') {
-  options {
-    layout "fitColumns"
-  }
-  columns {
-    column { label "Company"; field "company"; headerFilter "input"; widthGrow 2 }
-    column { label "Country"; field "country"; headerFilter "list" }
-    column { label "Contact"; field "contact" }
-    column { label "Orders"; field "orders"; hozAlign "right"; sorter "number" }
-    column { label "Revenue"; field "revenue"; sorter "number"; format "currency" }
-  }
-}
-`;
-
-const CHART_CONFIG = `chart('revenueTrend') {
-  type 'line'
-
-  data {
-    labelField 'month'
-
-    datasets {
-      dataset {
-        field 'revenue'
-        label 'Revenue'
-        backgroundColor 'rgba(15, 118, 110, 0.1)'
-        borderColor '#0f766e'
-        borderWidth 2
-        fill true
-        tension 0.3
-        pointRadius 3
-        pointBackgroundColor '#0f766e'
-      }
-    }
-  }
-
-  options {
-    plugins {
-      legend { display false }
-    }
-    scales {
-      y {
-        beginAtZero true
-        title { display true; text 'Revenue ($)' }
-      }
-      x {
-        title { display true; text 'Month' }
-      }
-    }
-  }
-}
-chart('revenueByCategory') {
-  type 'doughnut'
-
-  data {
-    labelField 'category'
-
-    datasets {
-      dataset {
-        field 'revenue'
-        label 'Revenue'
-        backgroundColor(['#0f766e', '#e15759', '#4e79a7', '#f28e2b', '#76b7b2', '#59a14f', '#edc949', '#af7aa1'])
-        borderColor '#ffffff'
-        borderWidth 2
-      }
-    }
-  }
-
-  options {
-    plugins {
-      legend { position 'right' }
-    }
-  }
-}
-`;
-
-const PIVOT_CONFIG = `pivotTable('orderExplorer') {
-  rows 'country'
-  cols 'year'
-  values 'revenue'
-  aggregation 'sum'
-  type 'heatmap'
-  rowOrder 'value_z_to_a'
-}
-`;
-
-/** Dashboard HTML template — the sample's template with report-id pointed at
- *  THIS report so the live preview resolves against the config we just built. */
-const DASHBOARD_TEMPLATE_HTML = `<meta charset="utf-8">
-<div class="rb-dashboard-root" data-currency="USD">
-  <style>
-    .rb-dashboard-root {
-      all: initial;
-      display: block;
-      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-      box-sizing: border-box;
-      color: #1e293b;
-      background: #f8fafc;
-      padding: 24px;
-    }
-    .rb-dashboard-root *, .rb-dashboard-root *::before, .rb-dashboard-root *::after {
-      box-sizing: inherit;
-    }
-
-    /* Color palette — warm teal for a wholesale/trade feel */
-    .rb-dashboard-root {
-      --accent: #0f766e;
-      --accent-light: #ccfbf1;
-      --accent-dark: #064e3b;
-      --surface: #ffffff;
-      --border: #e2e8f0;
-      --text-primary: #0f172a;
-      --text-secondary: #475569;
-      --text-muted: #94a3b8;
-      --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
-      --radius: 10px;
-    }
-
-    /* Header */
-    .rb-dashboard-root .dash-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      margin-bottom: 28px;
-      padding-bottom: 16px;
-      border-bottom: 2px solid var(--accent);
-    }
-    .rb-dashboard-root .dash-title {
-      font-size: 22px;
-      font-weight: 700;
-      color: var(--text-primary);
-      letter-spacing: -0.3px;
-      margin: 0;
-    }
-    .rb-dashboard-root .dash-subtitle {
-      font-size: 13px;
-      color: var(--text-secondary);
-      margin: 4px 0 0 0;
-      font-weight: 400;
-    }
-
-    /* Parameters */
-    .rb-dashboard-root .params-bar {
-      margin-bottom: 24px;
-    }
-
-    /* KPI row */
-    .rb-dashboard-root .kpi-row {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 16px;
-      margin-bottom: 28px;
-    }
-    .rb-dashboard-root .kpi-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px 22px;
-      box-shadow: var(--shadow);
-      position: relative;
-      overflow: hidden;
-    }
-    .rb-dashboard-root .kpi-card::before {
-      content: '';
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 3px;
-      background: var(--accent);
-    }
-    .rb-dashboard-root .kpi-label {
-      font-size: 11px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      color: var(--text-muted);
-      margin: 0 0 6px 0;
-    }
-    .rb-dashboard-root .kpi-value {
-      font-size: 28px;
-      font-weight: 800;
-      color: var(--accent-dark);
-      margin: 0;
-      line-height: 1.1;
-    }
-
-    /* Charts row */
-    .rb-dashboard-root .charts-row {
-      display: grid;
-      grid-template-columns: 2fr 1fr;
-      gap: 20px;
-      margin-bottom: 28px;
-    }
-    .rb-dashboard-root .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px;
-      box-shadow: var(--shadow);
-    }
-    .rb-dashboard-root .card-title {
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--text-primary);
-      margin: 0 0 16px 0;
-      letter-spacing: -0.2px;
-    }
-
-    /* Table section */
-    .rb-dashboard-root .table-section {
-      margin-bottom: 28px;
-    }
-
-    /* Pivot section */
-    .rb-dashboard-root .pivot-section {
-      margin-bottom: 12px;
-    }
-
-    /* Responsive */
-    @media (max-width: 900px) {
-      .rb-dashboard-root .kpi-row { grid-template-columns: repeat(2, 1fr); }
-      .rb-dashboard-root .charts-row { grid-template-columns: 1fr; }
-    }
-    @media (max-width: 500px) {
-      .rb-dashboard-root .kpi-row { grid-template-columns: 1fr; }
-      .rb-dashboard-root { padding: 12px; }
-    }
-  </style>
-
-  <!-- Header -->
-  <div class="dash-header">
-    <div>
-      <h1 class="dash-title">Northwind Sales Dashboard</h1>
-      <p class="dash-subtitle">Wholesale distribution - revenue, customers &amp; product performance</p>
-    </div>
-  </div>
-
-  <!-- Parameters -->
-  <div class="params-bar">
-    <rb-parameters report-id="${REPORT_CODE}" api-base-url="http://localhost:9090/api" show-reload="true"></rb-parameters>
-  </div>
-
-  <!-- KPI Cards — all 4 share component-id="atomicValues" (1 fetch, cached), each picks a different field -->
-  <div class="kpi-row">
-    <div class="kpi-card">
-      <p class="kpi-label">Revenue</p>
-      <p class="kpi-value">
-        <rb-value report-id="${REPORT_CODE}" api-base-url="http://localhost:9090/api" component-id="atomicValues" field="revenue" format="currency"></rb-value>
-      </p>
-    </div>
-    <div class="kpi-card">
-      <p class="kpi-label">Orders</p>
-      <p class="kpi-value">
-        <rb-value report-id="${REPORT_CODE}" api-base-url="http://localhost:9090/api" component-id="atomicValues" field="orders" format="number"></rb-value>
-      </p>
-    </div>
-    <div class="kpi-card">
-      <p class="kpi-label">Avg Order Value</p>
-      <p class="kpi-value">
-        <rb-value report-id="${REPORT_CODE}" api-base-url="http://localhost:9090/api" component-id="atomicValues" field="avgOrderValue" format="currency"></rb-value>
-      </p>
-    </div>
-    <div class="kpi-card">
-      <p class="kpi-label">Customers</p>
-      <p class="kpi-value">
-        <rb-value report-id="${REPORT_CODE}" api-base-url="http://localhost:9090/api" component-id="atomicValues" field="customers" format="number"></rb-value>
-      </p>
-    </div>
-  </div>
-
-  <!-- Charts -->
-  <div class="charts-row">
-    <div class="card">
-      <h2 class="card-title">Revenue Trend</h2>
-      <rb-chart report-id="${REPORT_CODE}" api-base-url="http://localhost:9090/api" component-id="revenueTrend"></rb-chart>
-    </div>
-    <div class="card">
-      <h2 class="card-title">Revenue by Category</h2>
-      <rb-chart report-id="${REPORT_CODE}" api-base-url="http://localhost:9090/api" component-id="revenueByCategory"></rb-chart>
-    </div>
-  </div>
-
-  <!-- Top Customers Table -->
-  <div class="table-section">
-    <div class="card">
-      <h2 class="card-title">Top 10 Customers</h2>
-      <rb-tabulator report-id="${REPORT_CODE}" api-base-url="http://localhost:9090/api" component-id="topCustomers"></rb-tabulator>
-    </div>
-  </div>
-
-  <!-- Order Explorer Pivot -->
-  <div class="pivot-section">
-    <div class="card">
-      <h2 class="card-title">Order Explorer</h2>
-      <rb-pivot-table report-id="${REPORT_CODE}" api-base-url="http://localhost:9090/api" component-id="orderExplorer"></rb-pivot-table>
-    </div>
-  </div>
-</div>
-`;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // BLOCK 1 — Northwind Sales Dashboard, Approach 2 (dashboards.mdx)
@@ -650,7 +227,7 @@ electronBeforeAfterAllTest(
       await captureDocsScreenshotWithHighlights(
         firstPage,
         dp('060-rb-dash-northwind-create-report'),
-        ['#spanCapReportGenerationMailMerge'],
+        ['#templateName', '#spanCapReportGenerationMailMerge'],
         BI_DIR,
       );
       console.log(`[capture] bi-analytics/${dp('060-rb-dash-northwind-create-report')}`);
@@ -679,9 +256,12 @@ electronBeforeAfterAllTest(
       await new FluentTester(firstPage)
         .dropDownSelectOptionHavingValue('#dsTypes', 'ds.dashboard')
         .waitOnElementToBecomeVisible('#groovyScriptEditor')
-        .waitOnElementToContainText('#databaseConnection', CONNECTION_NAME)
-        .setCodeJarContentSingleShot('#groovyScriptEditor', DASHBOARD_DATA_SCRIPT)
+        .dropDownSelectOptionHavingValue('#databaseConnection', CONNECTION_CODE)
+        // The empty script the app loads after the choice of the data source: pasted before it, the script would be lost
+        .waitOnElementToContainText('#groovyScriptEditor', '// Groovy Datasource Script')
+        .setCodeJarContentSingleShot('#groovyScriptEditor', salesDashboardFile('script.groovy'))
         .sleep(Constants.DELAY_ONE_SECOND);
+      await fromTheFirstLine(firstPage, '#groovyScriptEditor');
       await firstPage.waitForTimeout(500);
       await captureDocsScreenshotWithHighlights(
         firstPage,
@@ -689,7 +269,7 @@ electronBeforeAfterAllTest(
         // "Hey AI, Help Me Build This Dashboard ..." — inset ring: the button's
         // left edge is flush with the grid column and its right edge abuts the
         // ▼ dropdown toggle, so an outside ring would clip/overlap.
-        [{ selector: '#btnHelpWithScriptAI', inset: true }],
+        ['#leftMenuReportingSettings', '#dsTypes', '#databaseConnection', '#groovyScriptEditor', { selector: '#btnHelpWithScriptAI', inset: true }],
         BI_DIR,
       );
       console.log(`[capture] bi-analytics/${dp('065-rb-dash-northwind-datasource-script')}`);
@@ -700,15 +280,16 @@ electronBeforeAfterAllTest(
         .click('#tab-btn-tabScriptReportParameters')
         .sleep(Constants.DELAY_ONE_SECOND)
         .waitOnElementToBecomeVisible('#paramsSpecEditor')
-        .setCodeJarContentSingleShot('#paramsSpecEditor', PARAMS_SPEC)
+        .setCodeJarContentSingleShot('#paramsSpecEditor', salesDashboardFile('report-parameters-spec.groovy'))
         .sleep(Constants.DELAY_ONE_SECOND);
+      await fromTheFirstLine(firstPage, '#paramsSpecEditor');
       await firstPage.waitForTimeout(500);
       await captureDocsScreenshotWithHighlights(
         firstPage,
         dp('067-rb-dash-northwind-parameters-config'),
         // "Hey AI, Help Me Configure These Report Parameters ..." — inset ring:
         // w-full button, flush against both container edges.
-        [{ selector: '#btnAiHelpParamsSpecScriptInTab', inset: true }],
+        [{ selector: '#tab-btn-tabScriptReportParameters', inset: true }, '#paramsSpecEditor', { selector: '#btnAiHelpParamsSpecScriptInTab', inset: true }],
         BI_DIR,
       );
       console.log(`[capture] bi-analytics/${dp('067-rb-dash-northwind-parameters-config')}`);
@@ -725,15 +306,16 @@ electronBeforeAfterAllTest(
         .waitOnElementToBecomeVisible('#tab-btn-tabulatorOptionsTab')
         .click('#tab-btn-tabulatorOptionsTab')
         .waitOnElementToBecomeVisible('#tabulatorConfigEditor')
-        .setCodeJarContentSingleShot('#tabulatorConfigEditor', TABULATOR_CONFIG)
+        .setCodeJarContentSingleShot('#tabulatorConfigEditor', salesDashboardFile('tabulator-config.groovy'))
         .sleep(Constants.DELAY_ONE_SECOND);
+      await fromTheFirstLine(firstPage, '#tabulatorConfigEditor');
       await firstPage.waitForTimeout(500);
       await captureDocsScreenshotWithHighlights(
         firstPage,
         dp('075-rb-dash-northwind-tabulator-config'),
         // "Hey AI, Help Me Configure This Tabulator Table ..." — inset ring:
         // w-full button, flush against both container edges.
-        [{ selector: '#btnAiHelpTabulatorConfig', inset: true }],
+        [{ selector: '#tab-btn-reportingTabulatorTab', inset: true }, { selector: '#tab-btn-tabulatorOptionsTab', inset: true }, '#tabulatorConfigEditor', { selector: '#btnAiHelpTabulatorConfig', inset: true }],
         BI_DIR,
       );
       console.log(`[capture] bi-analytics/${dp('075-rb-dash-northwind-tabulator-config')}`);
@@ -794,15 +376,16 @@ electronBeforeAfterAllTest(
         .waitOnElementToBecomeVisible('#tab-btn-chartOptionsTab')
         .click('#tab-btn-chartOptionsTab')
         .waitOnElementToBecomeVisible('#chartConfigEditor')
-        .setCodeJarContentSingleShot('#chartConfigEditor', CHART_CONFIG)
+        .setCodeJarContentSingleShot('#chartConfigEditor', salesDashboardFile('chart-config.groovy'))
         .sleep(Constants.DELAY_ONE_SECOND);
+      await fromTheFirstLine(firstPage, '#chartConfigEditor');
       await firstPage.waitForTimeout(500);
       await captureDocsScreenshotWithHighlights(
         firstPage,
         dp('080-rb-dash-northwind-chart-config'),
         // "Hey AI, Help Me Configure This Chart ..." — inset ring: w-full
         // button, flush against both container edges.
-        [{ selector: '#btnAiHelpChartConfig', inset: true }],
+        [{ selector: '#tab-btn-reportingChartTab', inset: true }, { selector: '#tab-btn-chartOptionsTab', inset: true }, '#chartConfigEditor', { selector: '#btnAiHelpChartConfig', inset: true }],
         BI_DIR,
       );
       console.log(`[capture] bi-analytics/${dp('080-rb-dash-northwind-chart-config')}`);
@@ -813,15 +396,16 @@ electronBeforeAfterAllTest(
         .waitOnElementToBecomeVisible('#tab-btn-pivotTableOptionsTab')
         .click('#tab-btn-pivotTableOptionsTab')
         .waitOnElementToBecomeVisible('#pivotTableConfigEditor')
-        .setCodeJarContentSingleShot('#pivotTableConfigEditor', PIVOT_CONFIG)
+        .setCodeJarContentSingleShot('#pivotTableConfigEditor', salesDashboardFile('pivot-config.groovy'))
         .sleep(Constants.DELAY_ONE_SECOND);
+      await fromTheFirstLine(firstPage, '#pivotTableConfigEditor');
       await firstPage.waitForTimeout(500);
       await captureDocsScreenshotWithHighlights(
         firstPage,
         dp('085-rb-dash-northwind-pivot-config'),
         // "Hey AI, Help Me Configure This Pivot Table ..." — inset ring: w-full
         // button, flush against both container edges.
-        [{ selector: '#btnAiHelpPivotTableConfig', inset: true }],
+        [{ selector: '#tab-btn-reportingPivotTableTab', inset: true }, { selector: '#tab-btn-pivotTableOptionsTab', inset: true }, '#pivotTableConfigEditor', { selector: '#btnAiHelpPivotTableConfig', inset: true }],
         BI_DIR,
       );
       console.log(`[capture] bi-analytics/${dp('085-rb-dash-northwind-pivot-config')}`);
@@ -853,7 +437,7 @@ electronBeforeAfterAllTest(
       }
 
       await new FluentTester(firstPage)
-        .setCodeJarContentSingleShot('#codeJarHtmlTemplateEditor', DASHBOARD_TEMPLATE_HTML)
+        .setCodeJarContentSingleShot('#codeJarHtmlTemplateEditor', salesDashboardFile('template.html'))
         .sleep(2 * Constants.DELAY_ONE_SECOND) // let the debounced template save flush
         .click('#btnToggleHtmlPreviewShow')
         .waitOnElementToBecomeVisible('#reportPreviewPane')
@@ -865,7 +449,7 @@ electronBeforeAfterAllTest(
         // "Hey AI, Help Me Build This DASHBOARD Template!" — inset ring: w-full
         // button in the last grid column, flush right; the outside ring's right
         // bar was clipped off the frame.
-        [{ selector: '#btnAskAiForHelpOutput', inset: true }],
+        [{ selector: '#tab-btn-reportingTemplateOutputTab', inset: true }, '#codeJarHtmlTemplateEditor', { selector: '#btnAskAiForHelpOutput', inset: true }],
         BI_DIR,
       );
       console.log(`[capture] bi-analytics/${dp('070-rb-dash-northwind-template-preview')}`);
@@ -876,7 +460,7 @@ electronBeforeAfterAllTest(
         dp('090-rb-dash-northwind-template-alt'),
         // Inset ring: w-full button at the bottom edge of the preview
         // split-pane, flush right + bottom — an outside ring would be clipped.
-        [{ selector: '#btnViewHtmlInBrowser', inset: true }],
+        [{ selector: '#tab-btn-reportingTemplateOutputTab', inset: true }, { selector: '#btnViewHtmlInBrowser', inset: true }],
         BI_DIR,
       );
       console.log(`[capture] bi-analytics/${dp('090-rb-dash-northwind-template-alt')}`);
@@ -893,7 +477,7 @@ electronBeforeAfterAllTest(
       await captureDocsScreenshotWithHighlights(
         firstPage,
         dp('100-rb-dash-northwind-usage-share'),
-        [{ selector: '#divUsageShareableDashboardUrl', inset: true }],
+        [{ selector: '#tab-btn-reportingUsageTab', inset: true }, { selector: '#divUsageShareableDashboardUrl', inset: true }],
         BI_DIR,
       );
       console.log(`[capture] bi-analytics/${dp('100-rb-dash-northwind-usage-share')}`);

@@ -5,40 +5,6 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-profit-margin",
   "state": {
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "dateFrom",
-          "label": "From",
-          "type": "date",
-          "required": true,
-          "defaultValue": "{dataToday:minus 7 quarters, startOf quarter}"
-        },
-        {
-          "id": "dateTo",
-          "label": "To",
-          "type": "date",
-          "required": true,
-          "defaultValue": "{dataToday}"
-        },
-        {
-          "id": "category",
-          "label": "Category",
-          "type": "string",
-          "control": "select",
-          "choices": "SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\""
-        }
-      ],
-      "columns": {
-        "category": {
-          "table": "dash_demo.products",
-          "column": "category"
-        }
-      }
-    },
-    "dashboardSettings": {
-      "currency": "EUR"
-    },
     "widgets": [
       {
         "id": "w-dd16-text-title",
@@ -365,12 +331,46 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT strftime(date_trunc('month', o.order_ts), '%Y-%m') AS month,\n       round(sum(l.line_amount), 2) AS revenue,\n       round(100.0 * sum(l.line_amount - l.line_cost) / sum(l.line_amount), 2) AS margin_pct\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND o.order_ts >= ${dateFrom}\n  AND o.order_ts < ${dateTo__next_day}\n  AND p.category = ${category}\nGROUP BY month\nORDER BY month",
+          "visualQuery": {
+            "kind": "table",
+            "table": "order_lines",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "product_category",
+                "operator": "equals",
+                "value": "${category}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "product_category",
+                "column": "category",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT \"order_lines\".\"order_id\" AS \"order_id\", \"order_lines\".\"line_no\" AS \"line_no\", \"order_lines\".\"product_id\" AS \"product_id\", \"order_lines\".\"qty\" AS \"qty\", \"order_lines\".\"unit_price\" AS \"unit_price\", \"order_lines\".\"discount_pct\" AS \"discount_pct\", \"order_lines\".\"line_amount\" AS \"line_amount\", \"order_lines\".\"line_cost\" AS \"line_cost\"\nFROM \"dash_demo\".\"order_lines\" \"order_lines\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"order_lines\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"product\".\"category\" = ${category}\nLIMIT 500",
           "tables": [
             "dash_demo.order_lines",
             "dash_demo.orders",
             "dash_demo.products"
-          ]
+          ],
+          "sql": "SELECT strftime(date_trunc('month', o.order_ts), '%Y-%m') AS month,\n       round(sum(l.line_amount), 2) AS revenue,\n       round(100.0 * sum(l.line_amount - l.line_cost) / sum(l.line_amount), 2) AS margin_pct\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND o.order_ts >= ${dateFrom}\n  AND o.order_ts < ${dateTo__next_day}\n  AND p.category = ${category}\nGROUP BY month\nORDER BY month"
         },
         "displayConfig": {
           "_auto_chartX": true,
@@ -440,12 +440,46 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "WITH scope AS (\n  SELECT l.qty * l.unit_price AS list_amount,\n         l.qty * l.unit_price * l.discount_pct / 100.0 AS discount_amount,\n         l.line_amount AS revenue,\n         l.line_cost AS cost\n  FROM dash_demo.order_lines l\n  JOIN dash_demo.orders o ON o.order_id = l.order_id\n  JOIN dash_demo.products p ON p.product_id = l.product_id\n  WHERE o.status <> 'cancelled'\n    AND o.order_ts >= ${dateFrom}\n    AND o.order_ts < ${dateTo__next_day}\n    AND p.category = ${category}\n)\nSELECT 1 AS ord, 'Revenue at list price' AS step, round(sum(list_amount), 2) AS amount FROM scope\nUNION ALL SELECT 2, 'Discounts', -round(sum(discount_amount), 2) FROM scope\nUNION ALL SELECT 3, 'Cost of goods sold', -round(sum(cost), 2) FROM scope\nORDER BY ord",
+          "visualQuery": {
+            "kind": "table",
+            "table": "order_lines",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "product_category",
+                "operator": "equals",
+                "value": "${category}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "product_category",
+                "column": "category",
+                "way": [
+                  {
+                    "from": [
+                      "product_id"
+                    ],
+                    "table": "products",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "product_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT \"order_lines\".\"order_id\" AS \"order_id\", \"order_lines\".\"line_no\" AS \"line_no\", \"order_lines\".\"product_id\" AS \"product_id\", \"order_lines\".\"qty\" AS \"qty\", \"order_lines\".\"unit_price\" AS \"unit_price\", \"order_lines\".\"discount_pct\" AS \"discount_pct\", \"order_lines\".\"line_amount\" AS \"line_amount\", \"order_lines\".\"line_cost\" AS \"line_cost\"\nFROM \"dash_demo\".\"order_lines\" \"order_lines\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"order_lines\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"product\".\"category\" = ${category}\nLIMIT 500",
           "tables": [
             "dash_demo.order_lines",
             "dash_demo.orders",
             "dash_demo.products"
-          ]
+          ],
+          "sql": "WITH scope AS (\n  SELECT l.qty * l.unit_price AS list_amount,\n         l.qty * l.unit_price * l.discount_pct / 100.0 AS discount_amount,\n         l.line_amount AS revenue,\n         l.line_cost AS cost\n  FROM dash_demo.order_lines l\n  JOIN dash_demo.orders o ON o.order_id = l.order_id\n  JOIN dash_demo.products p ON p.product_id = l.product_id\n  WHERE o.status <> 'cancelled'\n    AND o.order_ts >= ${dateFrom}\n    AND o.order_ts < ${dateTo__next_day}\n    AND p.category = ${category}\n)\nSELECT 1 AS ord, 'Revenue at list price' AS step, round(sum(list_amount), 2) AS amount FROM scope\nUNION ALL SELECT 2, 'Discounts', -round(sum(discount_amount), 2) FROM scope\nUNION ALL SELECT 3, 'Cost of goods sold', -round(sum(cost), 2) FROM scope\nORDER BY ord"
         },
         "displayConfig": {
           "_auto_chartX": true,
@@ -615,6 +649,40 @@
           ]
         }
       }
-    ]
+    ],
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "dateFrom",
+          "label": "From",
+          "type": "date",
+          "required": true,
+          "defaultValue": "{dataToday:minus 7 quarters, startOf quarter}"
+        },
+        {
+          "id": "dateTo",
+          "label": "To",
+          "type": "date",
+          "required": true,
+          "defaultValue": "{dataToday}"
+        },
+        {
+          "id": "category",
+          "label": "Category",
+          "type": "string",
+          "control": "select",
+          "choices": "SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\""
+        }
+      ],
+      "columns": {
+        "category": {
+          "table": "dash_demo.products",
+          "column": "category"
+        }
+      }
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
+    }
   }
 }

@@ -41,7 +41,7 @@ How much is open, what came in this week and how fast we answer, then when the l
     { kind: 'place', grid: { x: 0, y: 1, w: 3, h: 3 } },
 
     // Opened in the last 7 days (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd21-kpi-opened-last-7-days' },
+    { kind: 'pickTable', key: 'w-dd21-kpi-opened-last-7-days', table: 'dash_demo.support_tickets' },
     {
       kind: 'sql',
       sql: `SELECT count(*) AS opened_last_7_days
@@ -115,7 +115,7 @@ WHERE true
     { kind: 'place', grid: { x: 0, y: 4, w: 12, h: 5 } },
 
     // Created vs resolved per week (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd21-chart-created-vs-resolved-per-week' },
+    { kind: 'pickTable', key: 'w-dd21-chart-created-vs-resolved-per-week', table: 'dash_demo.support_tickets' },
     {
       kind: 'sql',
       sql: `SELECT week,
@@ -146,7 +146,7 @@ ORDER BY week`,
     { kind: 'place', grid: { x: 0, y: 9, w: 8, h: 4 } },
 
     // Open backlog by priority (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd21-chart-open-backlog-by-priority' },
+    { kind: 'pickTable', key: 'w-dd21-chart-open-backlog-by-priority', table: 'dash_demo.support_tickets' },
     {
       kind: 'sql',
       sql: `SELECT CASE WHEN date_diff('day', t.opened_ts, (SELECT a.as_of FROM dash_demo.as_of a)) <= 2 THEN '1 up to 2 days'
@@ -167,7 +167,7 @@ ORDER BY 1, 2`,
     { kind: 'place', grid: { x: 8, y: 9, w: 4, h: 4 } },
 
     // Open urgent and high tickets (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd21-table-open-urgent-and-high' },
+    { kind: 'pickTable', key: 'w-dd21-table-open-urgent-and-high', table: 'dash_demo.support_tickets' },
     {
       kind: 'sql',
       sql: `SELECT t.ticket_id AS ticket_id,

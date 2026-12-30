@@ -645,7 +645,7 @@ async function actionText(call: Call): Promise<string> {
     case 'click': return `Click ${it}`;
     case 'dblclick': return `Double-click ${it}`;
     case 'tap': return `Tap ${it}`;
-    case 'hover': return `Point at ${it}`;
+    case 'hover': return `Hover over ${it}`;
     case 'focus': return `Go to ${it}`;
     case 'check': return `Tick ${it}`;
     case 'uncheck': return `Untick ${it}`;

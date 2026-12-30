@@ -255,6 +255,8 @@ test.describe('Dashboard Demos — the gallery of 25 dashboards', () => {
         .toHaveAttribute('target', '_blank');
     }
 
+    await expect(page.locator('.card-tabs:visible'), 'the tabs with the steps are the website\'s: it has the steps').toHaveCount(0);
+
     // And the list at the top of each area says the same thing, in its own area: every link leads to
     // a card of the area it is in, which is open when the link is clicked.
     for (const demo of DEMOS) {

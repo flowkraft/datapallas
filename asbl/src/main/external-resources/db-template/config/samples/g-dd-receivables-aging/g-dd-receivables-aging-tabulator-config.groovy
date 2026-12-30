@@ -1,4 +1,4 @@
-tabulator('tabulator_dd14-table-overdue-invoices') {
+tabulator('tabulator_invoices_invoices') {
   options {
     layout 'fitColumns'
     autoColumns true

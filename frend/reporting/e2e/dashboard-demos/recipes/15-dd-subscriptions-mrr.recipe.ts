@@ -23,7 +23,7 @@ Recurring revenue from the top: where MRR is and which way it is going, how many
     { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
 
     // MRR per month (SQL: what was active at the end of each month)
-    { kind: 'startQuery', key: 'w-dd15-trend-mrr' },
+    { kind: 'pickTable', key: 'w-dd15-trend-mrr', table: 'dash_demo.subscriptions' },
     {
       kind: 'sql',
       sql: `WITH months AS (
@@ -65,7 +65,7 @@ ORDER BY m.month`,
     { kind: 'place', grid: { x: 5, y: 1, w: 4, h: 3 } },
 
     // Churn last month (SQL: who left, of those who were there)
-    { kind: 'startQuery', key: 'w-dd15-gauge-churn-last-month' },
+    { kind: 'pickTable', key: 'w-dd15-gauge-churn-last-month', table: 'dash_demo.subscriptions' },
     {
       kind: 'sql',
       sql: `SELECT round(count(*) FILTER (WHERE date_trunc('month', s.cancel_date) = date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)))
@@ -81,7 +81,7 @@ WHERE true
     { kind: 'place', grid: { x: 9, y: 1, w: 3, h: 3 } },
 
     // MRR movement over the last 12 months (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd15-chart-waterfall-mrr-movement' },
+    { kind: 'pickTable', key: 'w-dd15-chart-waterfall-mrr-movement', table: 'dash_demo.subscription_changes' },
     {
       kind: 'sql',
       sql: `SELECT CASE ch.change_type
@@ -121,7 +121,7 @@ ORDER BY CASE movement
     { kind: 'place', grid: { x: 8, y: 4, w: 4, h: 5 } },
 
     // MRR by plan (SQL: what was active at the end of each month)
-    { kind: 'startQuery', key: 'w-dd15-chart-mrr-by-plan' },
+    { kind: 'pickTable', key: 'w-dd15-chart-mrr-by-plan', table: 'dash_demo.subscriptions' },
     {
       kind: 'sql',
       sql: `WITH months AS (
@@ -149,7 +149,7 @@ ORDER BY m.month, s.plan`,
     { kind: 'place', grid: { x: 0, y: 9, w: 6, h: 4 } },
 
     // Subscribers still active, by cohort, % (SQL: what is left of each month's starters, month by month)
-    { kind: 'startQuery', key: 'w-dd15-pivot-subscriber-cohorts' },
+    { kind: 'pickTable', key: 'w-dd15-pivot-subscriber-cohorts', table: 'dash_demo.subscriptions' },
     {
       kind: 'sql',
       sql: `WITH months AS (

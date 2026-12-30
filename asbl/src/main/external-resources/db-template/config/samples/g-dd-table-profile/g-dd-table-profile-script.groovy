@@ -52,8 +52,8 @@ component('value_columns_with_nulls_nulls') {
     WHERE null_percentage > 0""", [])
 }
 
-// ─── Widget: tabulator_dd23-table-column-profile (type=tabulator, dataSource=script) ───
-component('tabulator_dd23-table-column-profile') {
+// ─── Widget: tabulator_support_tickets_profile (type=tabulator, dataSource=script) ───
+component('tabulator_support_tickets_profile') {
     // Groovy, not SQL: SUMMARIZE takes the filter's table by name, and a table name cannot be a SQL parameter.
     // Whitelisted, never trusted: the name must be a table of dash_demo before it goes
     // anywhere near a query, because it lands in FROM where no bind can carry it.

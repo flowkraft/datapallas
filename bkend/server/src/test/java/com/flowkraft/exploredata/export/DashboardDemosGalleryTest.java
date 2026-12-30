@@ -54,13 +54,16 @@ class DashboardDemosGalleryTest {
 				wrong.add(id + " has no card of its own");
 				continue;
 			}
-			// The card, the two links and the dashboard: one of each, named the way the e2e names them.
+			// The card, its links and the dashboard: one of each, named the way the e2e names them.
 			for (String needed : List.of(
 					"<p class=\"card-area\" id=\"" + id + "-area\">",
 					"<a id=\"lnkOpenAlone-" + id + "\" href=\"/dashboard/" + demo.galleryReportId() + "\">",
 					"<a id=\"lnkHowBuilt-" + id + "\" href=\""
 							+ DashboardDemosGallery.field(demo, "howItWasBuiltUrl")
-							+ "\" target=\"_blank\" rel=\"noopener\">",
+							+ "\" target=\"_blank\" rel=\"noopener\" onclick=",
+					"<div class=\"card-tabs\" role=\"tablist\" hidden>", "id=\"tabDashboard-" + id + "\"", "id=\"tabSteps-" + id + "\"",
+					"<div class=\"card-steps\" data-tour=\"" + DashboardDemosGallery.tourOf(demo) + "\">",
+					"{ type: 'dp-demo-build-tour', tour: '" + DashboardDemosGallery.tourOf(demo) + "' }",
 					"<rb-report report-id=\"" + demo.galleryReportId()
 							+ "\" api-base-url=\"/api\" lazy show-stories></rb-report>",
 					"style=\"min-height: " + demo.index().get("heightPx") + "px\""))

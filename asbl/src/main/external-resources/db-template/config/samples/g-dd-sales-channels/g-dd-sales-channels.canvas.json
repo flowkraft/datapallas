@@ -5,19 +5,6 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-sales-channels",
   "state": {
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "includeReturns",
-          "label": "Include returns",
-          "type": "boolean",
-          "defaultValue": false
-        }
-      ]
-    },
-    "dashboardSettings": {
-      "currency": "EUR"
-    },
     "widgets": [
       {
         "id": "w-dd04-text-title",
@@ -39,10 +26,10 @@
         "id": "w-dd04-chart-revenue-mix-by-channel",
         "type": "chart",
         "gridPosition": {
-          "x": 0,
-          "y": 1,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 0,
+          "y": 1
         },
         "dataSource": {
           "mode": "visual",
@@ -142,10 +129,10 @@
         "id": "w-dd04-chart-average-order-value-per-channel",
         "type": "chart",
         "gridPosition": {
-          "x": 6,
-          "y": 1,
           "w": 6,
-          "h": 4
+          "h": 4,
+          "x": 6,
+          "y": 1
         },
         "dataSource": {
           "mode": "visual",
@@ -536,6 +523,19 @@
           ]
         }
       }
-    ]
+    ],
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "includeReturns",
+          "label": "Include returns",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
+    }
   }
 }

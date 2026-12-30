@@ -50,8 +50,9 @@ final class DashboardDemosGallery {
 	 * a time, the first open when the page loads. An area's bar says its name and how many dashboards
 	 * it holds; under the bar is the list of its dashboards (the links jump to their cards, which are
 	 * in the same open area), and then the cards. Each card says what the demo is, the line that says
-	 * who reads it and what they decide, a link to its own page, the dashboard itself, and the page
-	 * that shows how it was built.
+	 * who reads it and what they decide, a link to its own page, the button that shows how it is built (a
+	 * website that frames the page is told, and shows that tour; on the page alone it opens the page of the
+	 * link), the dashboard itself, and the page that shows how it was built.
 	 *
 	 * <p>The dashboard is the very one the Canvas published, named only by its report id:
 	 * {@code lazy} so it fetches nothing until the reader scrolls to it, {@code show-stories} so its
@@ -140,6 +141,12 @@ final class DashboardDemosGallery {
 				+ "    </details>\n";
 	}
 
+	/** The name of a demo's tour on the documentation site: its number, and the page that shows how it was built. */
+	static String tourOf(Demo demo) {
+		String page = field(demo, "howItWasBuiltUrl");
+		return String.format("%02d-%s", demo.nn(), page.substring(page.lastIndexOf('/') + 1));
+	}
+
 	private static String card(Demo demo, String area) {
 		String id = demo.id();
 		return "\n  <div class=\"card\" id=\"" + id + "\">\n"
@@ -152,17 +159,19 @@ final class DashboardDemosGallery {
 				+ patternBlock(demo)
 				+ "    <p class=\"card-links\"><a id=\"lnkOpenAlone-" + id + "\" href=\"/dashboard/"
 				+ demo.galleryReportId() + "\">Open on its own &rarr;</a></p>\n"
+				+ "    <div class=\"card-tabs\" role=\"tablist\" hidden>"
+				+ "<button type=\"button\" role=\"tab\" id=\"tabDashboard-" + id + "\" data-tab=\"dashboard\" aria-selected=\"true\">Dashboard</button>"
+				+ "<button type=\"button\" role=\"tab\" id=\"tabSteps-" + id + "\" data-tab=\"steps\" aria-selected=\"false\">Step by Step Instructions</button></div>\n"
+				+ "    <div class=\"card-build\"><a id=\"lnkHowBuilt-" + id + "\" href=\""
+				+ html(field(demo, "howItWasBuiltUrl")) + "\" target=\"_blank\" rel=\"noopener\""
+				+ " onclick=\"if (parent !== window) { parent.postMessage({ type: 'dp-demo-build-tour', tour: '"
+				+ tourOf(demo) + "' }, '*'); return false; }\">Show Me How To Build It"
+				+ " <span aria-hidden=\"true\">&rarr;</span></a></div>\n"
 				+ "    <div class=\"card-dashboard\" style=\"min-height: " + height(demo) + "px\">\n"
 				+ "      <rb-report report-id=\"" + demo.galleryReportId()
 				+ "\" api-base-url=\"/api\" lazy show-stories></rb-report>\n"
 				+ "    </div>\n"
-				+ "    <div class=\"card-build\">\n"
-				+ "      <p class=\"card-build-text\"><strong>Build this one yourself.</strong> Every step, from the data"
-				+ " to this finished dashboard, in the Data Canvas.</p>\n"
-				+ "      <a id=\"lnkHowBuilt-" + id + "\" href=\""
-				+ html(field(demo, "howItWasBuiltUrl"))
-				+ "\" target=\"_blank\" rel=\"noopener\">How was this dashboard built? &rarr;</a>\n"
-				+ "    </div>\n"
+				+ "    <div class=\"card-steps\" data-tour=\"" + tourOf(demo) + "\"></div>\n"
 				+ "  </div>\n";
 	}
 

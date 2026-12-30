@@ -60,38 +60,36 @@
 
 <button bind:this={button} type="button" id="btnShowTour" class="rbdt-btn" disabled={open} on:click={startTour}
         title="A short guided tour of what this dashboard can do">
-  <svg class="rbdt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" /><path d="M10 7.5v9l7-4.5z" /></svg>
+  <svg class="rbdt-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" /><path d="M10 8v8l6-4z" /></svg>
   {label}
 </button>
 
 <style>
   /*
-   * Made to be found: a warm amber against the page's cool accent, with a soft ring that breathes
-   * until the reader has seen it (it stops on hover, and for readers who ask for less motion).
-   * Amber with dark text reads on a light page and on a dark one.
+   * Made to be found, quietly: gold leaf with a double frame, and a gleam of light that passes over it
+   * every few seconds (none on hover, and none for readers who ask for less motion).
+   * It reads on a light page and on a dark one.
    */
   .rbdt-btn {
     display: inline-flex;
     align-items: center;
-    gap: 9px;
-    padding: 10px 22px 10px 16px;
+    gap: 12px;
+    padding: 14px 26px 14px 22px;
     border: none;
     border-radius: 999px;
-    background: linear-gradient(135deg, #fcd34d, #f59e0b);
-    color: #2b1a00;
-    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-    font-size: 15px;
-    font-weight: 700;
-    line-height: 1;
+    background: linear-gradient(105deg, transparent 46%, rgba(255, 251, 238, 0.85) 50%, transparent 54%) 100% 0 / 300% 100% no-repeat, linear-gradient(#f1e2bb, #d8bb7a);
+    color: #241c0e;
+    font: 18px/1.1 Georgia, 'Times New Roman', serif;
+    letter-spacing: 0.02em;
     white-space: nowrap;
     cursor: pointer;
-    box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35);
-    animation: rbdt-ring 2.6s ease-out infinite;
-    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: inset 0 0 0 1px #c9a860, inset 0 0 0 3px #e9d6a6, inset 0 0 0 4px rgba(120, 88, 30, 0.35), 0 6px 22px rgba(0, 0, 0, 0.22), 0 0 26px rgba(212, 181, 111, 0.22);
+    animation: rbdt-gleam 7s ease-in-out 1s infinite;
+    transition: transform 0.2s, filter 0.2s;
   }
   .rbdt-btn:hover:not(:disabled) {
     transform: translateY(-1px);
-    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.55);
+    filter: brightness(1.05);
     animation: none;
   }
   .rbdt-btn:focus-visible {
@@ -109,14 +107,15 @@
     flex: none;
   }
   .rbdt-icon circle {
-    fill: #2b1a00;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
   }
   .rbdt-icon path {
-    fill: #fcd34d;
+    fill: currentColor;
   }
-  @keyframes rbdt-ring {
-    0% { box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35), 0 0 0 0 rgba(245, 158, 11, 0.55); }
-    70%, 100% { box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35), 0 0 0 12px rgba(245, 158, 11, 0); }
+  @keyframes rbdt-gleam {
+    35%, to { background-position: 0 0, 0 0; }
   }
   @media (prefers-reduced-motion: reduce) {
     .rbdt-btn {

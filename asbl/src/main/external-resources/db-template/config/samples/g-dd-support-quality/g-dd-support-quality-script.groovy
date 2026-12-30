@@ -80,8 +80,8 @@ ORDER BY
 ''')
 }
 
-// ─── Widget: tabulator_dd22-table-agent-leaderboard (type=tabulator, dataSource=sql) ───
-component('tabulator_dd22-table-agent-leaderboard') {
+// ─── Widget: tabulator_support_tickets_leaderboard (type=tabulator, dataSource=sql) ───
+component('tabulator_support_tickets_leaderboard') {
     ctx.reportData = query('''
 SELECT sa.name AS agent,
        sa.team AS team,

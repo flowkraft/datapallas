@@ -54,8 +54,9 @@ import {
   watchForErrors,
 } from '../../helpers/dashboard-demos/published-dashboard-checks';
 import { assertSameCanvas, assertTwin, stateOf } from '../../helpers/dashboard-demos/canvas-parity';
-import { runRecipe } from '../../helpers/dashboard-demos/recipe-runner';
+import { runRecipe, shotsEnabled } from '../../helpers/dashboard-demos/recipe-runner';
 import { createBuildShots } from '../../helpers/dashboard-demos/build-shots';
+import { createTourShots, recordsTours, touredDemo } from '../../helpers/dashboard-demos/tour-shots';
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 import { LOW_CODE_RECIPES } from '../../dashboard-demos/recipes';
 import {
@@ -122,13 +123,17 @@ test.describe('Dashboard Demos (low-code) twins rebuilt in the Canvas', () => {
       const original = demoOf(recipe.id.replace(/-low-code$/, ''));
       expect(recipe.nn, `${recipe.id} carries its original's number`).toBe(original.nn);
       const twinReportId = `g-${recipe.id}`;
-      const canvasName = `E2E DD${pad(recipe.nn!)} ${recipe.title}`;
+      // The docs' pictures show the canvas' name.
+      const canvasName = shotsEnabled() || recordsTours() ? original.title : `E2E DD${pad(recipe.nn!)} ${recipe.title}`;
       let reportId: string | undefined;
 
       try {
+        // The same run leaves the twin's tour (tour-shots.ts), or with E2E_DD_SCREENSHOTS=1 its "How it was built" pictures (build-shots.ts).
+        const shots = recordsTours()
+          ? await createTourShots(page, recipe, touredDemo(original, recipe.id))
+          : createBuildShots(page, recipe, original, { folder: `${pad(recipe.nn!)}-${recipe.id}` });
         await withFreshCanvas(page, canvasName, async (canvasId) => {
           // 1. Everything done through the UI, as a person does it.
-          const shots = createBuildShots(page, recipe, original, { folder: `${pad(recipe.nn!)}-${recipe.id}` });
           await shots.start();
           const published = await runRecipe(page, recipe, { capture: shots.capture });
           reportId = published.reportId;

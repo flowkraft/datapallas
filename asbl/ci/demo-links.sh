@@ -1,16 +1,17 @@
 #!/bin/bash
-# Keeps what a website needs from ONE DataPallas instance alive: the three demo share links and the "Take the Tour" button.
+# Keeps what a website needs from ONE DataPallas instance alive: the three demo share links and the buttons
+# "Take the Tour" and "Show Me How To Build It".
 #
 # A website (the dev one, the public one) frames three dashboards of an instance (g-cube-country-sales, g-dashboard-demos,
 # g-cube-stories) through share links, and reads their tokens from its settings file (DEMO_URL + DEMO_TOKEN_*). The links live in the
 # instance's own database, and anything that wipes or re-seeds the instance (an e2e run on dp-dev, `publish-demo-datapallas.com --reset`)
-# takes them away: the frames then stay hidden and say nothing. The "Take the Tour" button is not in the product's own dashboard template
-# (a dashboard published from its canvas keeps its tests): frend/rb-webcomponents/scripts/tour-patch.mjs puts it on the instance's copy,
-# so a re-seed takes that away too.
+# takes them away: the frames then stay hidden and say nothing. The two buttons are not in the product's own dashboard template
+# (a dashboard published from its canvas keeps its tests): frend/rb-webcomponents/scripts/tour-patch.mjs puts them on the instance's copy,
+# so a re-seed takes them away too.
 #
 # This script puts both back. It is safe to run at any time:
 #   1. waits until the instance answers (a restart compiles for a few minutes);
-#   2. runs tour-patch on the Country Sales template (a page that already has the button is left exactly as it is);
+#   2. runs tour-patch on the Country Sales template (a page that already has the buttons is left exactly as it is);
 #   3. opens each of the three links the way the website does; when all three still work it stops there;
 #   4. otherwise revokes what links those three dashboards have and mints one new link each, with the instance's own API key
 #      (config/_internal/api-key.txt: no password, nothing to keep in step with a test that changes users);
@@ -34,6 +35,8 @@
 #   DEMO_LINKS_KEYFILE     the instance's api-key.txt, as that container sees it   (default: dp-dev's testground)
 #   DEMO_TOUR_TEMPLATES    templates that get the tour button, as paths on THIS host, space-separated
 #                          (default: the Country Sales template in this checkout's testground/e2e)
+#   DEMO_BUILD_TOUR_URL    where "Show Me How To Build It" leads on the page alone, with no website around it
+#                          (default https://datapallas.com/docs/bi-analytics/dashboards)
 #   DEMO_LINKS_WAIT_SECS   how long to wait for the instance to answer             (default 1800)
 #   the website's settings file:
 #     DEMO_SITE_ENV        its path                                                (default: the dev site's .env.local under DOCS_SITE)
@@ -59,6 +62,7 @@ DEMO_URL=${DEMO_URL:-https://dp-dev.bkstg.flowkraft.com}
 DOCS_SITE=${DOCS_SITE:-$(dirname "$(dirname "$REPO")")/company-biz/flowkraft/www/reportburster.com}
 WEBSITE_CONTAINER=${DEMO_WEBSITE_CONTAINER:-www-datapallas-com-dev}
 WAIT_SECS=${DEMO_LINKS_WAIT_SECS:-1800}
+BUILD_TOUR_URL=${DEMO_BUILD_TOUR_URL:-https://datapallas.com/docs/bi-analytics/dashboards}
 if [ -n "${TARGET_APP:-}" ]; then   # a published instance: its files are where the image puts them, its data folder is on this host
   KEYFILE=${DEMO_LINKS_KEYFILE:-/app/config/_internal/api-key.txt}
   TOUR_TEMPLATES=${DEMO_TOUR_TEMPLATES:-$TARGET_DATA_DIR/samples/reports/cubes/g-cube-country-sales-template.html}
@@ -107,9 +111,9 @@ tour_patch() {  # $1 = template, a path on this host
   local dir; dir=$(dirname "$1")
   [ -f "$1" ] || { echo "no such template"; return 1; }
   if command -v node >/dev/null 2>&1; then
-    node "$REPO/frend/rb-webcomponents/scripts/tour-patch.mjs" "$1" --in-place 2>&1
+    node "$REPO/frend/rb-webcomponents/scripts/tour-patch.mjs" "$1" --in-place --build-tour "$BUILD_TOUR_URL" 2>&1
   else
-    docker run --rm -v "$REPO:$REPO" -v "$dir:$dir" -w "$REPO" "$CI_IMAGE" node "$REPO/frend/rb-webcomponents/scripts/tour-patch.mjs" "$1" --in-place 2>&1
+    docker run --rm -v "$REPO:$REPO" -v "$dir:$dir" -w "$REPO" "$CI_IMAGE" node "$REPO/frend/rb-webcomponents/scripts/tour-patch.mjs" "$1" --in-place --build-tour "$BUILD_TOUR_URL" 2>&1
   fi
 }
 for template in $TOUR_TEMPLATES; do

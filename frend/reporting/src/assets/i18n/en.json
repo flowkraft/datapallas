@@ -1043,7 +1043,7 @@
     },
     "NORTHWIND-SALES-DASHBOARD": {
       "NOTES": {
-        "INNER-HTML": "This is a ready-to-use <strong>Northwind Sales Dashboard</strong>, written <a href='https://datapallas.com/docs/bi-analytics/dashboards#a-dashboard-as-files' target='_blank'>as files</a>. It combines <strong>KPI cards</strong>, <strong>charts</strong>, a <strong>data table</strong>, and a <strong>pivot table</strong> into a single interactive view powered by the <em>Sample Northwind SQLite</em> database. A <strong>Country</strong> filter lets you drill down by region. <br/><br/>Click <strong>Try It</strong> to open the live dashboard in your browser. To build your own by clicks, follow <a href='https://datapallas.com/docs/bi-analytics/dashboards#your-first-dashboard' target='_blank'>Your First Dashboard</a>."
+        "INNER-HTML": "This is a ready-to-use <strong>Northwind Sales Dashboard</strong>, the same dashboard as in the step-by-step <a href='https://datapallas.com/docs/bi-analytics/dashboards#fully-configure-every-aspect-of-the-dashboards' target='_blank'>tutorial</a>. It combines <strong>KPI cards</strong>, <strong>charts</strong>, a <strong>data table</strong>, and a <strong>pivot table</strong> into a single interactive view powered by the <em>Sample Northwind SQLite</em> database. A <strong>Country</strong> filter lets you drill down by region. <br/><br/>Click <strong>Try It</strong> to open the live dashboard in your browser. To build your own by clicks, follow <a href='https://datapallas.com/docs/bi-analytics/dashboards#your-first-dashboard' target='_blank'>Your First Dashboard</a>."
       }
     },
     "NORTHWIND-SALES-PIVOTTABLE": {

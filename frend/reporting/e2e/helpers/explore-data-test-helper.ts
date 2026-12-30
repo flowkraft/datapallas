@@ -101,13 +101,15 @@ export async function createFreshCanvas(
   await page.waitForURL(/\/explore-data\/[^/]+$/, { timeout: 15_000 });
   await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
   await page.locator('#selectConnection').waitFor({ state: 'visible', timeout: 10_000 });
-  if (name) {
-    await page.locator('#btnCanvasName').click();
-    await page.locator('#txtDashboardName').waitFor({ state: 'visible', timeout: 3_000 });
-    await page.locator('#txtDashboardName').fill(name);
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(200);
-  }
+  if (name) await nameCanvas(page, name);
+}
+
+export async function nameCanvas(page: Page, name: string): Promise<void> {
+  await page.locator('#btnCanvasName').click();
+  await page.locator('#txtDashboardName').waitFor({ state: 'visible', timeout: 3_000 });
+  await page.locator('#txtDashboardName').fill(name);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(200);
 }
 
 /** Click a table in SchemaBrowser: the canvas gets a widget that shows it.

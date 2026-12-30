@@ -5,37 +5,15 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-customer-360-low-code",
   "state": {
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "customerId",
-          "label": "Customer",
-          "type": "integer",
-          "control": "select",
-          "choices": "SELECT DISTINCT \"customer_id\", \"name\" FROM \"dash_demo\".\"customers\" WHERE \"customer_id\" IS NOT NULL ORDER BY \"name\"",
-          "required": true,
-          "defaultValue": 1017
-        }
-      ],
-      "columns": {
-        "customerId": {
-          "table": "dash_demo.customers",
-          "column": "customer_id"
-        }
-      }
-    },
-    "dashboardSettings": {
-      "currency": "EUR"
-    },
     "widgets": [
       {
         "id": "w-dd11-text-title",
         "type": "text",
         "gridPosition": {
-          "w": 12,
-          "h": 1,
           "x": 0,
-          "y": 0
+          "y": 0,
+          "w": 12,
+          "h": 1
         },
         "dataSource": null,
         "displayConfig": {
@@ -55,13 +33,29 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT c.name AS customer,\n       c.company_name AS company,\n       c.customer_type AS type,\n       c.segment AS segment,\n       c.acquisition_channel AS acquired_through,\n       c.signup_date AS customer_since,\n       (SELECT count(*) FROM dash_demo.orders o WHERE o.customer_id = c.customer_id) AS orders,\n       g.city AS city,\n       g.country AS country,\n       c.payment_terms_days AS payment_terms_days,\n       c.credit_limit AS credit_limit,\n       e.name AS account_manager\nFROM dash_demo.customers c\nJOIN dash_demo.geo_cities g ON g.city_id = c.city_id\nLEFT JOIN dash_demo.employees e ON e.employee_id = c.account_manager_id\nWHERE c.customer_id = ${customerId}",
+          "visualQuery": {
+            "kind": "table",
+            "table": "customers",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "customer_id",
+                "operator": "equals",
+                "value": "${customerId}"
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"customers\"\nWHERE \"customer_id\" = ${customerId}\nLIMIT 500",
           "tables": [
             "dash_demo.orders",
             "dash_demo.customers",
             "dash_demo.geo_cities",
             "dash_demo.employees"
-          ]
+          ],
+          "sql": "SELECT c.name AS customer,\n       c.company_name AS company,\n       c.customer_type AS type,\n       c.segment AS segment,\n       c.acquisition_channel AS acquired_through,\n       c.signup_date AS customer_since,\n       (SELECT count(*) FROM dash_demo.orders o WHERE o.customer_id = c.customer_id) AS orders,\n       g.city AS city,\n       g.country AS country,\n       c.payment_terms_days AS payment_terms_days,\n       c.credit_limit AS credit_limit,\n       e.name AS account_manager\nFROM dash_demo.customers c\nJOIN dash_demo.geo_cities g ON g.city_id = c.city_id\nLEFT JOIN dash_demo.employees e ON e.employee_id = c.account_manager_id\nWHERE c.customer_id = ${customerId}"
         },
         "displayConfig": {
           "columnSettings": {
@@ -398,10 +392,26 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(coalesce(sum(mrr), 0), 2) AS care_plan_mrr\nFROM dash_demo.subscriptions\nWHERE cancel_date IS NULL\n  AND customer_id = ${customerId}",
+          "visualQuery": {
+            "kind": "table",
+            "table": "subscriptions",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "customer_id",
+                "operator": "equals",
+                "value": "${customerId}"
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT *\nFROM \"dash_demo\".\"subscriptions\"\nWHERE \"customer_id\" = ${customerId}\nLIMIT 500",
           "tables": [
             "dash_demo.subscriptions"
-          ]
+          ],
+          "sql": "SELECT round(coalesce(sum(mrr), 0), 2) AS care_plan_mrr\nFROM dash_demo.subscriptions\nWHERE cancel_date IS NULL\n  AND customer_id = ${customerId}"
         },
         "displayConfig": {
           "_auto_type": true,
@@ -1106,6 +1116,28 @@
           ]
         }
       }
-    ]
+    ],
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "customerId",
+          "label": "Customer",
+          "type": "integer",
+          "control": "select",
+          "choices": "SELECT DISTINCT \"customer_id\", \"name\" FROM \"dash_demo\".\"customers\" WHERE \"customer_id\" IS NOT NULL ORDER BY \"name\"",
+          "required": true,
+          "defaultValue": 1017
+        }
+      ],
+      "columns": {
+        "customerId": {
+          "table": "dash_demo.customers",
+          "column": "customer_id"
+        }
+      }
+    },
+    "dashboardSettings": {
+      "currency": "EUR"
+    }
   }
 }

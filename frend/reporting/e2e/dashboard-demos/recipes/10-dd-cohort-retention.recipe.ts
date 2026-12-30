@@ -35,7 +35,7 @@ A cohort counts as retained at a period when it ordered in the window around it:
     { kind: 'place', grid: { x: 0, y: 0, w: 12, h: 1 } },
 
     // Retention by cohort (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd10-pivot-cohorts' },
+    { kind: 'pickTable', key: 'w-dd10-pivot-cohorts', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `WITH base AS (
@@ -80,7 +80,7 @@ ORDER BY 1, 2`,
     { kind: 'place', grid: { x: 0, y: 1, w: 12, h: 6 } },
 
     // Retention curve: the ten months either side of March 2025 (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd10-chart-retention-curve' },
+    { kind: 'pickTable', key: 'w-dd10-chart-retention-curve', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `WITH base AS (
@@ -113,7 +113,7 @@ ORDER BY 1, 2`,
     { kind: 'place', grid: { x: 0, y: 7, w: 8, h: 4 } },
 
     // Average 6-month retention (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd10-value-average-6-month-retention' },
+    { kind: 'pickTable', key: 'w-dd10-value-average-6-month-retention', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `SELECT round(1.0 * count(CASE WHEN EXISTS (SELECT 1 FROM dash_demo.orders o

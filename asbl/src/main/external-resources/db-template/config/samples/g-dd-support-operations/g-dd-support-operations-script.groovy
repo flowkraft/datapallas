@@ -114,8 +114,8 @@ ORDER BY 1, 2
 ''')
 }
 
-// ─── Widget: tabulator_dd21-table-open-urgent-and-high (type=tabulator, dataSource=sql) ───
-component('tabulator_dd21-table-open-urgent-and-high') {
+// ─── Widget: tabulator_support_tickets_high (type=tabulator, dataSource=sql) ───
+component('tabulator_support_tickets_high') {
     ctx.reportData = query('''
 SELECT t.ticket_id AS ticket_id,
        t.priority AS priority,

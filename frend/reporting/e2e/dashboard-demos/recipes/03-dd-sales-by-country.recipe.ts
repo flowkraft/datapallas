@@ -66,7 +66,7 @@ Germany is the largest market, Canada grows fastest (about +49%), and Japan has 
     { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 5 } },
 
     // Orders by city (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd03-map-orders-by-city' },
+    { kind: 'pickTable', key: 'w-dd03-map-orders-by-city', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `SELECT g.city AS city,
@@ -85,7 +85,7 @@ ORDER BY orders DESC`,
     { kind: 'place', grid: { x: 0, y: 6, w: 12, h: 5 } },
 
     // Growth by country (SQL: it reads several tables together)
-    { kind: 'startQuery', key: 'w-dd03-table-country-growth' },
+    { kind: 'pickTable', key: 'w-dd03-table-country-growth', table: 'dash_demo.orders' },
     {
       kind: 'sql',
       sql: `SELECT bucket AS country,

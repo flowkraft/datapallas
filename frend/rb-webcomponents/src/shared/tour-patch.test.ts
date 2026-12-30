@@ -47,6 +47,15 @@ describe('the tour button put on a dashboard page', () => {
     assert.match(patchTour(WITH_BAR, { label: '"><script>x</script>' }).html, /label="&quot;&gt;&lt;script&gt;x&lt;\/script&gt;"/);
   });
 
+  test('"Show Me How To Build It" stands beside it, on a new page and on one that has the tour button already, and once', () => {
+    const buildTour = 'https://example.org/how?a=1&b=2';
+    const both = patchTour(WITH_BAR, { buildTour });
+    assert.equal(both.html, patchTour(patchTour(WITH_BAR).html, { buildTour }).html);
+    assert.match(both.html, /<div class="tour-buttons" style="margin-right:auto">[\s\S]*<rb-dashboard-tour><\/rb-dashboard-tour>\s*<a id="btnShowBuildTour" href="https:\/\/example\.org\/how\?a=1&amp;b=2"/);
+    assert.equal(patchTour(both.html, { buildTour }).changed, false);
+    assert.match(patchTour(NO_BAR, { label: 'Tour', buildTour }).html, /<div class="tour-buttons">[\s\S]*<rb-dashboard-tour label="Tour"><\/rb-dashboard-tour>/);
+  });
+
   test('another bar can be named, and a page with no place for the button is an error', () => {
     const custom = '<header id="top"></header><div class="dashboard-grid"></div>';
     assert.equal(patchTour(custom, { into: 'top' }).where, 'bar');

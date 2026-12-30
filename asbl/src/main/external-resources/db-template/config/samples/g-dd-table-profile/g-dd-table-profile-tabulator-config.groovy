@@ -1,4 +1,4 @@
-tabulator('tabulator_dd23-table-column-profile') {
+tabulator('tabulator_support_tickets_profile') {
   options {
     layout 'fitColumns'
     autoColumns true

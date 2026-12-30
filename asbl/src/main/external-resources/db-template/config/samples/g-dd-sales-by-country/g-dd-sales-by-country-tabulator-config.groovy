@@ -1,4 +1,4 @@
-tabulator('tabulator_dd03-table-country-growth') {
+tabulator('tabulator_orders_growth') {
   options {
     layout 'fitColumns'
     autoColumns true

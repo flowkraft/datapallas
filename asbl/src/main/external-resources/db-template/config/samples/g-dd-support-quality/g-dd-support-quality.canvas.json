@@ -5,42 +5,6 @@
   "connection_id": "rbt-sample-northwind-duckdb-4f2",
   "exported_report_code": "g-dd-support-quality",
   "state": {
-    "parametersConfig": {
-      "parameters": [
-        {
-          "id": "team",
-          "label": "Team",
-          "type": "string",
-          "control": "radio",
-          "choices": "SELECT DISTINCT \"team\" FROM \"dash_demo\".\"support_agents\" WHERE \"team\" IS NOT NULL ORDER BY \"team\""
-        },
-        {
-          "id": "dateFrom",
-          "label": "Period",
-          "type": "date",
-          "control": "dateRange",
-          "required": true,
-          "defaultValue": "{dataToday:minus 11 months, startOf month}"
-        },
-        {
-          "id": "dateTo",
-          "label": "To",
-          "type": "date",
-          "required": true,
-          "defaultValue": "{dataToday}"
-        }
-      ],
-      "columns": {
-        "team": {
-          "table": "dash_demo.support_agents",
-          "column": "team"
-        },
-        "dateFrom": {
-          "table": "dash_demo.support_tickets",
-          "column": "opened_ts"
-        }
-      }
-    },
     "widgets": [
       {
         "id": "w-dd22-text-title",
@@ -168,12 +132,52 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT round(count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*)::DOUBLE\n             * 100.0 / (SELECT k.target FROM dash_demo.kpi_targets k WHERE k.area = 'Support' AND k.kpi = 'sla_met'), 4) AS pct_of_target\nFROM dash_demo.support_tickets t\nWHERE true\n  AND t.opened_ts >= ${dateFrom}\n  AND t.opened_ts < ${dateTo__next_day}\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})",
+          "visualQuery": {
+            "kind": "table",
+            "table": "support_tickets",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "agent_team",
+                "operator": "equals",
+                "value": "${team}"
+              },
+              {
+                "column": "opened_ts",
+                "operator": "between",
+                "value": "${dateFrom}",
+                "valueTo": "${dateTo}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "agent_team",
+                "column": "team",
+                "way": [
+                  {
+                    "from": [
+                      "agent_id"
+                    ],
+                    "table": "support_agents",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "agent_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT \"support_tickets\".\"ticket_id\" AS \"ticket_id\", \"support_tickets\".\"customer_id\" AS \"customer_id\", \"support_tickets\".\"order_id\" AS \"order_id\", \"support_tickets\".\"agent_id\" AS \"agent_id\", \"support_tickets\".\"opened_ts\" AS \"opened_ts\", \"support_tickets\".\"first_response_ts\" AS \"first_response_ts\", \"support_tickets\".\"resolved_ts\" AS \"resolved_ts\", \"support_tickets\".\"status\" AS \"status\", \"support_tickets\".\"priority\" AS \"priority\", \"support_tickets\".\"channel\" AS \"channel\", \"support_tickets\".\"category\" AS \"category\", \"support_tickets\".\"sla_hours\" AS \"sla_hours\", \"support_tickets\".\"sla_breached\" AS \"sla_breached\", \"support_tickets\".\"csat_score\" AS \"csat_score\", \"support_tickets\".\"reopened\" AS \"reopened\"\nFROM \"dash_demo\".\"support_tickets\" \"support_tickets\"\nLEFT JOIN \"dash_demo\".\"support_agents\" \"agent\" ON \"support_tickets\".\"agent_id\" = \"agent\".\"agent_id\"\nWHERE \"agent\".\"team\" = ${team}\n  AND \"support_tickets\".\"opened_ts\" >= ${dateFrom} AND \"support_tickets\".\"opened_ts\" < ${dateTo__next_day}\nLIMIT 500",
           "tables": [
             "dash_demo.kpi_targets",
             "dash_demo.support_tickets",
             "dash_demo.support_agents"
-          ]
+          ],
+          "sql": "SELECT round(count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*)::DOUBLE\n             * 100.0 / (SELECT k.target FROM dash_demo.kpi_targets k WHERE k.area = 'Support' AND k.kpi = 'sla_met'), 4) AS pct_of_target\nFROM dash_demo.support_tickets t\nWHERE true\n  AND t.opened_ts >= ${dateFrom}\n  AND t.opened_ts < ${dateTo__next_day}\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})"
         },
         "displayConfig": {
           "field": "pct_of_target",
@@ -300,11 +304,51 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT t.channel AS channel,\n       round(date_diff('minute', t.opened_ts, t.resolved_ts) / 60.0, 2) AS resolution_hours\nFROM dash_demo.support_tickets t\nWHERE true\n  AND t.opened_ts >= ${dateFrom}\n  AND t.opened_ts < ${dateTo__next_day}\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})\n  AND t.resolved_ts IS NOT NULL\nORDER BY t.channel, resolution_hours",
+          "visualQuery": {
+            "kind": "table",
+            "table": "support_tickets",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "agent_team",
+                "operator": "equals",
+                "value": "${team}"
+              },
+              {
+                "column": "opened_ts",
+                "operator": "between",
+                "value": "${dateFrom}",
+                "valueTo": "${dateTo}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "agent_team",
+                "column": "team",
+                "way": [
+                  {
+                    "from": [
+                      "agent_id"
+                    ],
+                    "table": "support_agents",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "agent_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT \"support_tickets\".\"ticket_id\" AS \"ticket_id\", \"support_tickets\".\"customer_id\" AS \"customer_id\", \"support_tickets\".\"order_id\" AS \"order_id\", \"support_tickets\".\"agent_id\" AS \"agent_id\", \"support_tickets\".\"opened_ts\" AS \"opened_ts\", \"support_tickets\".\"first_response_ts\" AS \"first_response_ts\", \"support_tickets\".\"resolved_ts\" AS \"resolved_ts\", \"support_tickets\".\"status\" AS \"status\", \"support_tickets\".\"priority\" AS \"priority\", \"support_tickets\".\"channel\" AS \"channel\", \"support_tickets\".\"category\" AS \"category\", \"support_tickets\".\"sla_hours\" AS \"sla_hours\", \"support_tickets\".\"sla_breached\" AS \"sla_breached\", \"support_tickets\".\"csat_score\" AS \"csat_score\", \"support_tickets\".\"reopened\" AS \"reopened\"\nFROM \"dash_demo\".\"support_tickets\" \"support_tickets\"\nLEFT JOIN \"dash_demo\".\"support_agents\" \"agent\" ON \"support_tickets\".\"agent_id\" = \"agent\".\"agent_id\"\nWHERE \"agent\".\"team\" = ${team}\n  AND \"support_tickets\".\"opened_ts\" >= ${dateFrom} AND \"support_tickets\".\"opened_ts\" < ${dateTo__next_day}\nLIMIT 500",
           "tables": [
             "dash_demo.support_tickets",
             "dash_demo.support_agents"
-          ]
+          ],
+          "sql": "SELECT t.channel AS channel,\n       round(date_diff('minute', t.opened_ts, t.resolved_ts) / 60.0, 2) AS resolution_hours\nFROM dash_demo.support_tickets t\nWHERE true\n  AND t.opened_ts >= ${dateFrom}\n  AND t.opened_ts < ${dateTo__next_day}\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})\n  AND t.resolved_ts IS NOT NULL\nORDER BY t.channel, resolution_hours"
         },
         "displayConfig": {
           "_auto_chartX": true,
@@ -468,11 +512,51 @@
         },
         "dataSource": {
           "mode": "sql",
-          "sql": "SELECT sa.name AS agent,\n       sa.team AS team,\n       count(*) AS tickets,\n       round(avg(date_diff('minute', t.opened_ts, t.resolved_ts) / 60.0), 2) AS avg_resolution_hours,\n       round(avg(t.csat_score), 2) AS avg_csat,\n       round(100.0 * count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*), 2) AS sla_met_pct\nFROM dash_demo.support_tickets t\nJOIN dash_demo.support_agents sa ON sa.agent_id = t.agent_id\nWHERE true\n  AND t.opened_ts >= ${dateFrom}\n  AND t.opened_ts < ${dateTo__next_day}\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})\nGROUP BY sa.name, sa.team\nORDER BY tickets DESC, agent",
+          "visualQuery": {
+            "kind": "table",
+            "table": "support_tickets",
+            "tableSchema": "dash_demo",
+            "filters": [
+              {
+                "column": "agent_team",
+                "operator": "equals",
+                "value": "${team}"
+              },
+              {
+                "column": "opened_ts",
+                "operator": "between",
+                "value": "${dateFrom}",
+                "valueTo": "${dateTo}"
+              }
+            ],
+            "linked": [
+              {
+                "name": "agent_team",
+                "column": "team",
+                "way": [
+                  {
+                    "from": [
+                      "agent_id"
+                    ],
+                    "table": "support_agents",
+                    "tableSchema": "dash_demo",
+                    "key": [
+                      "agent_id"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "summarize": [],
+            "groupBy": [],
+            "sort": []
+          },
+          "generatedSql": "SELECT \"support_tickets\".\"ticket_id\" AS \"ticket_id\", \"support_tickets\".\"customer_id\" AS \"customer_id\", \"support_tickets\".\"order_id\" AS \"order_id\", \"support_tickets\".\"agent_id\" AS \"agent_id\", \"support_tickets\".\"opened_ts\" AS \"opened_ts\", \"support_tickets\".\"first_response_ts\" AS \"first_response_ts\", \"support_tickets\".\"resolved_ts\" AS \"resolved_ts\", \"support_tickets\".\"status\" AS \"status\", \"support_tickets\".\"priority\" AS \"priority\", \"support_tickets\".\"channel\" AS \"channel\", \"support_tickets\".\"category\" AS \"category\", \"support_tickets\".\"sla_hours\" AS \"sla_hours\", \"support_tickets\".\"sla_breached\" AS \"sla_breached\", \"support_tickets\".\"csat_score\" AS \"csat_score\", \"support_tickets\".\"reopened\" AS \"reopened\"\nFROM \"dash_demo\".\"support_tickets\" \"support_tickets\"\nLEFT JOIN \"dash_demo\".\"support_agents\" \"agent\" ON \"support_tickets\".\"agent_id\" = \"agent\".\"agent_id\"\nWHERE \"agent\".\"team\" = ${team}\n  AND \"support_tickets\".\"opened_ts\" >= ${dateFrom} AND \"support_tickets\".\"opened_ts\" < ${dateTo__next_day}\nLIMIT 500",
           "tables": [
             "dash_demo.support_tickets",
             "dash_demo.support_agents"
-          ]
+          ],
+          "sql": "SELECT sa.name AS agent,\n       sa.team AS team,\n       count(*) AS tickets,\n       round(avg(date_diff('minute', t.opened_ts, t.resolved_ts) / 60.0), 2) AS avg_resolution_hours,\n       round(avg(t.csat_score), 2) AS avg_csat,\n       round(100.0 * count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*), 2) AS sla_met_pct\nFROM dash_demo.support_tickets t\nJOIN dash_demo.support_agents sa ON sa.agent_id = t.agent_id\nWHERE true\n  AND t.opened_ts >= ${dateFrom}\n  AND t.opened_ts < ${dateTo__next_day}\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})\nGROUP BY sa.name, sa.team\nORDER BY tickets DESC, agent"
         },
         "displayConfig": {
           "dslConfig": {
@@ -553,6 +637,42 @@
           ]
         }
       }
-    ]
+    ],
+    "parametersConfig": {
+      "parameters": [
+        {
+          "id": "team",
+          "label": "Team",
+          "type": "string",
+          "control": "radio",
+          "choices": "SELECT DISTINCT \"team\" FROM \"dash_demo\".\"support_agents\" WHERE \"team\" IS NOT NULL ORDER BY \"team\""
+        },
+        {
+          "id": "dateFrom",
+          "label": "Period",
+          "type": "date",
+          "control": "dateRange",
+          "required": true,
+          "defaultValue": "{dataToday:minus 11 months, startOf month}"
+        },
+        {
+          "id": "dateTo",
+          "label": "To",
+          "type": "date",
+          "required": true,
+          "defaultValue": "{dataToday}"
+        }
+      ],
+      "columns": {
+        "team": {
+          "table": "dash_demo.support_agents",
+          "column": "team"
+        },
+        "dateFrom": {
+          "table": "dash_demo.support_tickets",
+          "column": "opened_ts"
+        }
+      }
+    }
   }
 }

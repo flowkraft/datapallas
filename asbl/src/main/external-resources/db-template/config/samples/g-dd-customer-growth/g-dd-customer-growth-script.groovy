@@ -135,8 +135,8 @@ ORDER BY b.sort_key
 ''')
 }
 
-// ─── Widget: tabulator_dd09-table-newest-customers (type=tabulator, dataSource=sql) ───
-component('tabulator_dd09-table-newest-customers') {
+// ─── Widget: tabulator_customers_customers (type=tabulator, dataSource=sql) ───
+component('tabulator_customers_customers') {
     ctx.reportData = query('''
 SELECT c.name AS customer,
        c.segment AS segment,
