@@ -72,8 +72,10 @@
 #              and pushed, then the night's pair runs first the next night. abort: nothing reaches main
 #   plan       the switch, the next 16 nights' pairs, in the order they run, then the next night's sets and each
 #              build's answer, reuse or rebuild. Runs nothing
-#   clean      the Playwright HTML reports older than 14 days go: the *-playwright-html folders at the top of LOG_DIR,
-#              never anything under evidence/, runs/, release-artifacts/ or another folder, and no log or report file
+#   clean      the Playwright HTML reports older than 14 days go: the *-playwright-html folders at the top of LOG_DIR, and
+#              the dashboard tours runs recorded, *-tours, there and in the runners' log folders (a release's are kept with
+#              its files: asbl/ci/release-tours.py); never anything under evidence/, runs/, release-artifacts/ or another
+#              folder, and no log or report file
 #   help       this header
 #
 # INPUTS (environment; the job's parameters, the same names and defaults):
@@ -362,13 +364,14 @@ night() {
 
 # ---- the subcommands ----
 clean_html_reports() {
-  local found=0 dir
+  local found=0 dir old=+$((HTML_REPORTS_KEPT_DAYS * 24 * 60))
   while IFS= read -r dir; do
     [ -n "$dir" ] || continue
     found=$((found + 1))
     if [ "$DRY_RUN" = yes ]; then echo "WOULD   delete $dir"; else rm -rf -- "$dir" && echo "DELETED $dir"; fi
-  done < <(find "$LOG_DIR" -mindepth 1 -maxdepth 1 -type d -name '*-playwright-html' -mmin +$((HTML_REPORTS_KEPT_DAYS * 24 * 60)) 2>/dev/null | sort)
-  echo "CLEAN   $found Playwright HTML report(s) older than $HTML_REPORTS_KEPT_DAYS days $([ "$DRY_RUN" = yes ] && echo "would go (dry run)" || echo gone) (the top of $LOG_DIR only)"
+  done < <({ find "$LOG_DIR" -mindepth 1 -maxdepth 1 -type d -name '*-playwright-html' -mmin "$old"
+             find "$LOG_DIR" "$LOG_DIR"/runners/* -mindepth 1 -maxdepth 1 -type d -name '*-tours' -mmin "$old"; } 2>/dev/null | sort)
+  echo "CLEAN   $found Playwright HTML report(s) and folder(s) of tours older than $HTML_REPORTS_KEPT_DAYS days $([ "$DRY_RUN" = yes ] && echo "would go (dry run)" || echo gone)"
 }
 
 # ---- the nights' switch ----

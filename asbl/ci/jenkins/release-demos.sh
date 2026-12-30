@@ -10,6 +10,9 @@
 #                        (its folders and its two vhosts), asbl/ci/demo-public/install-release.sh (newest/datapallas-server-docker.zip,
 #                        its own folder per version, the data carried over, rolled back when it does not answer; nothing to do
 #                        when it already runs the released version), setup.sh --check (must end with DEMO_SETUP result=ok).
+#   the website's tours  then, whatever the demo said, the dashboard tours of the newest public release on the website
+#                        (asbl/ci/website-tours.sh, its last line WEBSITE_TOURS PASS|FAIL; nothing to do when the live site has them).
+#                        release-docker.sh runs that part itself and passes WEBSITE_TOURS=no.
 # RESET_DEMO_DATA=yes: demo.datapallas.com's next release starts from the bundle's own data, not the previous version's (what
 # visitors made stays in the previous folder). DRY_RUN=yes builds nothing and changes nothing: it says what each part would do.
 # Every part is marked START/END with its time (asbl/ci/marks.sh). The output is masked the way the Rundeck ops jobs mask theirs.
@@ -67,7 +70,17 @@ main() {
   mark_end 0
 }
 
-mark_run main 2>&1 | python3 -u -c "$MASK_PY"
+both() {
+  local rc=0 rt=0
+  mark_run main || rc=$?
+  [ "${WEBSITE_TOURS:-yes}" = yes ] || return "$rc"
+  mark_start "WEBSITE TOURS" "the website gets the dashboard tours of the newest public release (asbl/ci/website-tours.sh)"
+  DRY_RUN=$DRY bash asbl/ci/website-tours.sh; rt=$?
+  mark_end "$rt"
+  return $((rc ? rc : rt))
+}
+
+both 2>&1 | python3 -u -c "$MASK_PY"
 rc=${PIPESTATUS[0]}
 if [ "$rc" -eq 0 ]; then echo "DEMOS_RESULT=SUCCESS demo=$DEMO dry_run=$DRY"; else echo "DEMOS_RESULT=FAILED demo=$DEMO dry_run=$DRY"; fi
 exit "$rc"

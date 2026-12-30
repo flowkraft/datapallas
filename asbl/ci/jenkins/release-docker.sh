@@ -78,6 +78,10 @@
 #   fails leaves the release public (public=PASS stays): one DOCKER_RELEASE_DEMO FAIL line says so and names the job to run
 #   it again, dp-ci-release-step4-demo-public, and the run ends non-zero. DRY_RUN=yes runs nothing of the demo: it says what
 #   the demo would get.
+#   DOCKER PUBLIC TOURS, after the demo, whatever the demo said (owner, 2026-12-30: "make sure this will happen automatically"):
+#   the website gets the dashboard tours this release's own full set recorded (asbl/ci/website-tours.sh: commit, deploy, a look
+#   at the live site). One WEBSITE_TOURS PASS or FAIL line; a FAIL leaves the release public and ends the run non-zero, and the
+#   same step 4 job runs it again. DRY_RUN=yes runs nothing of it either.
 # DRY_RUN=yes, all modes: builds, proves, keeps, pushes, uploads and copies nothing: the gate, the prerequisites (UPLOAD=yes:
 # the bucket listed, not written), the guards, which rehearsal it would copy or that it would rehearse first, and what each
 # part would do. One Windows run at a time: part 4 refuses to start while another Windows run is going (the prerequisites check
@@ -92,7 +96,7 @@
 # later parts prove and keep exactly the build they recorded (.docker-proven). Empty (the default) = the whole step, as the
 # job runs it. RELEASE_PIN (dp-ci.sh) keeps every part on one commit.
 set -uo pipefail
-case "${1:-}" in -h|--help|help) sed -n '2,80p' "$0"; exit 0 ;; esac
+case "${1:-}" in -h|--help|help) sed -n '2,84p' "$0"; exit 0 ;; esac
 cd "$(dirname "$0")/../../.." || exit 2
 . asbl/ci/marks.sh
 
@@ -161,7 +165,7 @@ main() {
   rehearse "$v" "$c" || return 1
   [ "$MODE" = public ] || return 0
   if [ "$DRY" = yes ]; then
-    echo "dry run: then would copy that rehearsal to the public places (release-publish.sh publish docker $v ${c:0:8}) and install $v on demo.datapallas.com (release-demos.sh)"
+    echo "dry run: then would copy that rehearsal to the public places (release-publish.sh publish docker $v ${c:0:8}), install $v on demo.datapallas.com (release-demos.sh) and bring its dashboard tours to the website (website-tours.sh)"
     return 0
   fi
   copy "$v" "$c"
@@ -403,7 +407,8 @@ finish_red() {
   $KEEP finish docker "$1" "$2" FAIL "${RELEASE_LOG:-}"
 }
 
-# copy <version> <commit>: MODE=public's copy of the rehearsal that passed on <commit>, then the public demo (demo)
+# copy <version> <commit>: MODE=public's copy of the rehearsal that passed on <commit>, then the public demo (demo) and the
+# website's dashboard tours (tours)
 copy() {
   local rc
   mark_start "DOCKER PUBLIC" "the rehearsal of $1 on ${2:0:8} copied to the public places (release-publish.sh publish docker)"
@@ -412,7 +417,8 @@ copy() {
   if [ "$rc" != 0 ]; then echo "DOCKER_RELEASE_RESULT commit=${2:0:8} version=$1 public=FAIL"; return "$rc"
   elif [ "$DRY" = yes ]; then echo "DOCKER_RELEASE_RESULT commit=${2:0:8} version=$1 public=DRY_RUN (nothing copied)"
   else echo "DOCKER_RELEASE_RESULT commit=${2:0:8} version=$1 public=PASS"; fi
-  demo "$1"
+  demo "$1"; rc=$?
+  tours "$1" "$2" && return "$rc"
 }
 
 # demo <version>: DOCKER PUBLIC DEMO (the header): demo.datapallas.com installs the release the copy just made public
@@ -424,10 +430,20 @@ demo() {
     mark_end 0
     return 0
   fi
-  DEMO=demo.datapallas.com RESET_DEMO_DATA=yes DRY_RUN=no bash asbl/ci/jenkins/release-demos.sh; rc=$?
+  WEBSITE_TOURS=no DEMO=demo.datapallas.com RESET_DEMO_DATA=yes DRY_RUN=no bash asbl/ci/jenkins/release-demos.sh; rc=$?
   mark_end "$rc"
   if [ "$rc" = 0 ]; then echo "DOCKER_RELEASE_DEMO PASS version=$1: demo.datapallas.com runs it"
   else echo "DOCKER_RELEASE_DEMO FAIL version=$1: the release IS public; only demo.datapallas.com did not take it (above). Run it again: Jenkins job dp-ci-release-step4-demo-public, RESET_DEMO_DATA=yes"; fi
+  return "$rc"
+}
+
+# tours <version> <commit>: DOCKER PUBLIC TOURS (the header): the website's dashboard tours become this release's
+tours() {
+  local rc=0
+  mark_start "DOCKER PUBLIC TOURS" "the website gets the dashboard tours of $1 (asbl/ci/website-tours.sh)"
+  if [ "$DRY" = yes ]; then echo "dry run: would bring the dashboard tours of $1 to the website once it is public (bash asbl/ci/website-tours.sh $1 ${2:0:8}): nothing run"
+  else DRY_RUN=no bash asbl/ci/website-tours.sh "$1" "$2"; rc=$?; fi
+  mark_end "$rc"
   return "$rc"
 }
 

@@ -243,7 +243,9 @@ check "on: its line, by whom; status on" bash -c 'SCHEDULED_STARTED_BY=erin bash
   bash "$0" status | grep -q " switch=on"' "$NIGHT_SCRIPT"
 rm -f "$SW" "$LOG_DIR/scheduled-e2e-rotation"
 
-echo "---- the clean-up of old HTML reports ----"
+echo "---- the clean-up of old HTML reports and tours ----"
+OLD_TOURS="$LOG_DIR/runners/1/20261001T000000Z-e2e-aaaa-tours"; KEPT_TOURS="$RELEASE_ARTIFACTS_DIR/16.6.0-x/tours"
+mkdir -p "$OLD_TOURS" "$KEPT_TOURS" "$LOG_DIR/runners/1/20261030T000000Z-e2e-bbbb-tours"; touch -d '20 days ago' "$OLD_TOURS" "$KEPT_TOURS"
 mkdir -p "$LOG_DIR/20261001T000000Z-e2e-aaaa-playwright-html" "$LOG_DIR/win-docker-e2e-20261002T000000Z-playwright-html" \
   "$LOG_DIR/20261030T000000Z-e2e-bbbb-playwright-html" "$LOG_DIR/20260916T223230Z-evidence/x/old-playwright-html" \
   "$RUN_RECORD_DIR/20261001T000000Z-step-1-web/reports/20261001T000000Z-playwright-html" "$RELEASE_ARTIFACTS_DIR/16.6.0-x/y-playwright-html"
@@ -255,18 +257,20 @@ for d in "$LOG_DIR/20261001T000000Z-e2e-aaaa-playwright-html" "$LOG_DIR/win-dock
 done
 touch -d '13 days ago' "$LOG_DIR/20261030T000000Z-e2e-bbbb-playwright-html"
 out=$(DRY_RUN=yes night clean)
-check "a dry clean-up lists the two old ones, deletes nothing" \
-  bash -c 'grep -q "2 Playwright HTML report(s) older than 14 days would go" <<< "$0" && [ -d "$1/20261001T000000Z-e2e-aaaa-playwright-html" ]' "$out" "$LOG_DIR"
+check "a dry clean-up lists the two old ones and the old tours, deletes nothing" \
+  bash -c 'grep -q "3 Playwright HTML report(s) and folder(s) of tours older than 14 days would go" <<< "$0" && [ -d "$1/20261001T000000Z-e2e-aaaa-playwright-html" ]' "$out" "$LOG_DIR"
 out=$(night clean)
 check "the clean-up: the two HTML reports older than 14 days at the top of LOG_DIR go" \
   bash -c '[ ! -e "$0/20261001T000000Z-e2e-aaaa-playwright-html" ] && [ ! -e "$0/win-docker-e2e-20261002T000000Z-playwright-html" ]' "$LOG_DIR"
 check "  one 13 days old stays" test -d "$LOG_DIR/20261030T000000Z-e2e-bbbb-playwright-html"
+check "  a runner's old tours go; new ones and a release's kept ones stay" \
+  bash -c '[ ! -e "$0" ] && [ -d "$1" ] && [ -d "$2" ]' "$OLD_TOURS" "$KEPT_TOURS" "$LOG_DIR/runners/1/20261030T000000Z-e2e-bbbb-tours"
 check "  nothing in evidence/, runs/ or release-artifacts/" bash -c '[ -d "$0/20260916T223230Z-evidence/x/old-playwright-html" ] &&
   [ -d "$1/20261001T000000Z-step-1-web/reports/20261001T000000Z-playwright-html" ] && [ -d "$2/16.6.0-x/y-playwright-html" ]' "$LOG_DIR" "$RUN_RECORD_DIR" "$RELEASE_ARTIFACTS_DIR"
 check "  no file: the old log and JSON stay" bash -c '[ -f "$0/20261001T000000Z-e2e-aaaa-playwright.json" ] && [ -f "$0/20261001T000000Z-e2e-aaaa.log" ]' "$LOG_DIR"
 mkdir -p "$LOG_DIR/20261002T000000Z-e2e-cccc-playwright-html"; touch -d '20 days ago' "$LOG_DIR/20261002T000000Z-e2e-cccc-playwright-html"
 echo "BUSY a dp-ci run is going" > "$STUB/busy-answer"
-check "a skipped night cleans up too" has "CLEAN   1 Playwright HTML report(s) older than 14 days gone" "$(night start)"
+check "a skipped night cleans up too" has "CLEAN   1 Playwright HTML report(s) and folder(s) of tours older than 14 days gone" "$(night start)"
 rm -f "$STUB/busy-answer"
 
 echo "---- nights with the stub lane ----"
