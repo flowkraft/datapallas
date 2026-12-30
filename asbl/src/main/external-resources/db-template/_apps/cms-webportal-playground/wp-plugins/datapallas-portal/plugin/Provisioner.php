@@ -342,7 +342,7 @@ class Provisioner
                 'post_title' => 'March 2024 Paystub - Alfreda Waldback',
                 'employee'   => 'Alfreda Waldback',
                 'period'     => 'March 2024',
-                'gross_amount' => 3500,
+                'gross_amount' => 4000,
                 'net_amount'   => 3590,
                 'associated_user_login' => 'alfreda.waldback',
             ],
