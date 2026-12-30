@@ -33,6 +33,7 @@ const categories: Category[] = [
       { id: "topCustomersByRevenue", title: "Horizontal Bar Chart", desc: "CRM ranking reports: Top 10 Customers, Top Products by Units Sold, Sales Leaderboard by Rep. Horizontal bars are the natural choice for ranked lists where category labels (company names) are long. Sorted descending so the biggest customer is on top." },
       { id: "employeePerformance", title: "Radar Chart", desc: "HR: comparing an employee's scores across 6-8 skill dimensions against the team average. This employee excels at Technical Skills and Problem Solving but falls below team average on Communication and Time Management — a realistic review profile. Also used for supplier evaluation scorecards and product feature comparison matrices." },
       { id: "customerSatisfaction", title: "Polar Area Chart", desc: "Customer success / quality teams: NPS or CSAT scores broken down by support channel (phone, email, chat, in-person). Each wedge's radius shows the score magnitude — useful when categories are not parts of a whole but each has an independent score. Live Chat scores highest, Social Media lowest — typical CSAT pattern where newer channels still lag traditional support." },
+      { id: "salesVsGoal", title: "Goal Line and Value Labels", desc: "Who reached the target? goal draws one line across the chart and goalLabel names it, valueLabels writes each number on its bar, and sort makes it a ranking." },
     ],
   },
 ]

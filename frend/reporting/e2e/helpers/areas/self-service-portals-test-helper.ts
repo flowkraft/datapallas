@@ -826,6 +826,12 @@ export class SelfServicePortalsTestHelper {
     console.log('Grails Charts: Usage - HTML snippet valid ✓');
   }
 
+  /** The examples a gallery page shows are the ones the test lists, in that order: a new example is tested, or this fails. */
+  static async assertGalleryShows(page: Page, examples: string[]): Promise<void> {
+    const shown = await page.locator('[id^="example-"]').evaluateAll((cards) => cards.map((card) => card.id.slice('example-'.length)));
+    expect(shown, 'the examples of the page').toEqual(examples);
+  }
+
   /**
    * Assert that an rb-chart holds values to draw, and return what it holds.
    * The drawn data is the Chart.js instance's (`getChartInstance().data`), which is where the product's

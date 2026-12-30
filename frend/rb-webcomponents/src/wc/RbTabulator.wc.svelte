@@ -391,7 +391,7 @@
   // place as drawn on the page (0 is the top row, after the table's own sort and filter), and
   // tabLink-<cid>-<n>-<field> is the link a cell shows. A row
   // is named when Tabulator first lays it out (rowFormatter), and the drawn rows again after every
-  // render and scroll, since Tabulator keeps a row's element when it sorts, filters or scrolls.
+  // render, scroll and row added, taken away or moved, since Tabulator keeps a row's element.
   // Only a table with a component id. Ids only — no class, listener, order or option changes.
   const drawnRows = new WeakMap<Element, any>();
   function tagRow(row: any, el: Element): void {
@@ -802,6 +802,10 @@
         if (fitPending) requestAnimationFrame(fitToContent);
       });
       made.on('scrollVertical', tagRows);
+      made.on('rowDeleted', tagRows);
+      made.on('rowMoved', tagRows);
+      // A row that came by itself (reactive data, one dragged in from another table) has no place until Tabulator counts again.
+      made.on('rowAdded', () => queueMicrotask(() => { made.rowManager.regenerateRowPositions(); tagRows(); }));
       made.on('scrollHorizontal', coverWhatScrolls);
       made.on('columnResized', (column: any) => {
         if (!interactive) { readerSized = true; return; }

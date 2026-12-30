@@ -987,6 +987,138 @@ tabulator('rtlTextDirection') {
 // DATA
 // ═══════════════════════════════════════════════════════════════════════════════
 
+// Money, Percentages and Totals: how the values of a column are written, a bar behind
+// each revenue, a red margin below 20%, and a total under each column that adds up.
+tabulator('formattedNumbers') {
+  currency "USD"
+  totals true
+  columns {
+    column {
+      label "Product"
+      field "product"
+    }
+    column {
+      label "Revenue"
+      field "revenue"
+      format "currency"
+      decimals 0
+      highlight { kind "bars" }
+    }
+    column {
+      label "Margin"
+      field "margin"
+      format "percent"
+      highlight { kind "below"; value 0.2; color "red" }
+      total "avg"
+    }
+    column {
+      label "Visits"
+      field "visits"
+      compact true
+    }
+    column {
+      label "Last Order"
+      field "last_order"
+      format "date"
+      dateUnit "month"
+    }
+  }
+}
+
+// AJAX Progressive Loading: With progressiveLoad the table asks the server for its rows
+// page by page, and adds the next page as the user scrolls down.
+tabulator('ajaxProgressiveLoading') {
+  height "311px"
+  options {
+    layout "fitColumns"
+    progressiveLoad "scroll"
+    placeholder "No Data Set"
+  }
+  columns {
+    column {
+      label "Name"
+      field "name"
+      sorter "string"
+      width 200
+    }
+    column {
+      label "Progress"
+      field "progress"
+      formatter "progress"
+    }
+    column {
+      label "Gender"
+      field "gender"
+      sorter "string"
+    }
+    column {
+      label "Rating"
+      field "rating"
+      formatter "star"
+      hozAlign "center"
+      width 100
+    }
+    column {
+      label "Favourite Color"
+      field "col"
+      sorter "string"
+    }
+    column {
+      label "Date Of Birth"
+      field "dob"
+      sorter "date"
+      hozAlign "center"
+    }
+    column {
+      label "Driver"
+      field "car"
+      hozAlign "center"
+      formatter "tickCross"
+      sorter "boolean"
+    }
+  }
+}
+
+// Data Reactivity: With reactiveData a change to the array of rows itself (a row added,
+// removed or changed) shows in the table at once.
+tabulator('dataReactivity') {
+  height "311px"
+  options {
+    layout "fitColumns"
+    reactiveData true
+  }
+  columns {
+    column {
+      label "Name"
+      field "name"
+      sorter "string"
+      width 200
+    }
+    column {
+      label "Progress"
+      field "progress"
+      formatter "progress"
+    }
+    column {
+      label "Gender"
+      field "gender"
+      sorter "string"
+    }
+    column {
+      label "Rating"
+      field "rating"
+      formatter "star"
+      hozAlign "center"
+      width 100
+    }
+    column {
+      label "Favourite Color"
+      field "col"
+      sorter "string"
+    }
+  }
+}
+
 // Editable Data: Using the editable setting on each column, you can make a
 // user editable table.
 tabulator('editableData') {
@@ -1318,6 +1450,60 @@ tabulator('pagination') {
   }
 }
 
+// Server-Side Pagination: With paginationMode, sortMode and filterMode "remote" the server
+// pages, sorts and filters, and the browser gets only the rows of one page.
+tabulator('serverSidePagination') {
+  options {
+    layout "fitColumns"
+    pagination true
+    paginationMode "remote"
+    sortMode "remote"
+    filterMode "remote"
+    paginationSize 10
+    paginationSizeSelector([5, 10, 25, 50])
+    paginationCounter "rows"
+  }
+  columns {
+    column {
+      label "ID"
+      field "id"
+      headerFilter true
+    }
+    column {
+      label "Name"
+      field "name"
+      headerFilter true
+    }
+    column {
+      label "Progress"
+      field "progress"
+      formatter "progress"
+    }
+    column {
+      label "Gender"
+      field "gender"
+      headerFilter "list"
+      headerFilterParams([values: ["male", "female"]])
+    }
+    column {
+      label "Rating"
+      field "rating"
+      formatter "star"
+      hozAlign "center"
+    }
+    column {
+      label "Favourite Color"
+      field "col"
+    }
+    column {
+      label "Date Of Birth"
+      field "dob"
+      hozAlign "center"
+      sorter "date"
+    }
+  }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // INTERACTION
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -1532,6 +1718,95 @@ tabulator('selectableCellRangeWithClipboard') {
   }
 }
 
+// Spreadsheet: The spreadsheet module will create a standard grid of numbered
+// rows and lettered columns. Double click a cell to type in it.
+tabulator('spreadsheet') {
+  height "311px"
+  options {
+    spreadsheet true
+    spreadsheetRows 10
+    spreadsheetColumns 10
+    spreadsheetColumnDefinition([editor: "input"])
+    spreadsheetData([
+      [9937, "", "", 7749, 9816, 4355, 8279],
+      [2380, "", 6977, 8896, 4012, 3803, 5408],
+      [9180, "", 39, 9445, 3917, "", 18],
+      [1924, 8734, 1819, 1838, 2330, 7921, 9219],
+      ["", 8665, 5875, 9732, 1926, "", 9743]
+    ])
+    rowHeader([field: "_id", hozAlign: "center", headerSort: false, frozen: true])
+  }
+}
+
+// Multisheet Spreadsheet: By using the spreadsheetSheets option, we can pass in
+// several sheets, each with a tab at the bottom of the table.
+tabulator('multisheetSpreadsheet') {
+  height "311px"
+  options {
+    spreadsheet true
+    spreadsheetRows 10
+    spreadsheetColumns 10
+    spreadsheetColumnDefinition([editor: "input"])
+    spreadsheetSheetTabs true
+    spreadsheetSheets([
+      [title: "First Sheet", key: "first", rows: 20, columns: 20, data: [
+        [9937, "", "", 7749, 9816, 4355, 8279],
+        [2380, "", 6977, 8896, 4012, 3803, 5408],
+        [9180, "", 39, 9445, 3917, "", 18]
+      ]],
+      [title: "Second Sheet", key: "second", data: [
+        ["", 8665, 5875, 9732, 1926],
+        [7040, 4861, 2988, 5584, 2344]
+      ]],
+      [title: "Third Sheet", key: "third", rows: 5, columns: 5, data: [
+        [6359, "", 2580],
+        [7278, 6971, 2232]
+      ]]
+    ])
+    rowHeader([field: "_id", hozAlign: "center", headerSort: false, frozen: true])
+  }
+}
+
+// Spreadsheet with Clipboard: By using the spreadsheet option, along with the
+// clipboard, and edit modules you can create a fully functional spreadsheet.
+tabulator('spreadsheetWithClipboard') {
+  height "311px"
+  options {
+    spreadsheet true
+    spreadsheetRows 50
+    spreadsheetColumns 50
+    spreadsheetColumnDefinition([editor: "input", resizable: "header"])
+    spreadsheetSheetTabs true
+    spreadsheetSheets([
+      [title: "First Sheet", key: "first", rows: 20, columns: 20, data: [
+        [9937, "", "", 7749, 9816, 4355, 8279],
+        [2380, "", 6977, 8896, 4012, 3803, 5408],
+        [9180, "", 39, 9445, 3917, "", 18]
+      ]],
+      [title: "Second Sheet", key: "second", data: [
+        ["", 8665, 5875, 9732, 1926],
+        [7040, 4861, 2988, 5584, 2344]
+      ]],
+      [title: "Third Sheet", key: "third", rows: 5, columns: 5, data: [
+        [6359, "", 2580],
+        [7278, 6971, 2232]
+      ]]
+    ])
+    rowHeader([field: "_id", hozAlign: "center", headerSort: false, frozen: true])
+    editTriggerEvent "dblclick"
+    selectableRange 1
+    selectableRangeColumns true
+    selectableRangeRows true
+    selectableRangeClearCells true
+    clipboard true
+    clipboardCopyStyled false
+    clipboardCopyConfig([rowHeaders: false, columnHeaders: false])
+    clipboardCopyRowRange "range"
+    clipboardPasteParser "range"
+    clipboardPasteAction "range"
+  }
+}
+
 // Movable Rows: Using the movableRows property you can allow the user to move
 // rows around the table by clicking and dragging.
 tabulator('movableRows') {
@@ -1635,4 +1910,714 @@ tabulator('movableRowsWithGroups') {
   }
 }
 
+// Movable Rows Between Tables: movableRowsConnectedTables names the table that takes
+// the rows dragged out of this one, as a CSS selector: ".tabulator" inside its element.
+tabulator('movableRowsBetweenTables') {
+  height "311px"
+  options {
+    layout "fitColumns"
+    movableRows true
+    movableRowsConnectedTables "#receiver .tabulator"
+    movableRowsSender "delete"
+    placeholder "All Rows Moved"
+  }
+  columns {
+    column {
+      label "Name"
+      field "name"
+    }
+  }
+}
 
+// The table that receives them: <rb-tabulator id="receiver" component-id="movableRowsBetweenTablesReceiver">.
+tabulator('movableRowsBetweenTablesReceiver') {
+  height "311px"
+  options {
+    layout "fitColumns"
+    movableRowsReceiver "add"
+    placeholder "Drag Rows Here"
+  }
+  columns {
+    column {
+      label "Name"
+      field "name"
+    }
+  }
+}
+
+// Movable Rows Between Elements: movableRowsConnectedElements names an element of the page
+// that takes the rows. The page says what a drop does: the table's "movableRowsElementDrop" event.
+tabulator('movableRowsBetweenElements') {
+  height "311px"
+  options {
+    layout "fitColumns"
+    movableRows true
+    movableRowsConnectedElements "#drop-element"
+  }
+  columns {
+    column {
+      label "Name"
+      field "name"
+    }
+  }
+}
+
+// Clipboard: Using the clipboard option, you can allow users to copy and paste
+// from and to the table.
+tabulator('clipboard') {
+  height "311px"
+  options {
+    clipboard true
+    clipboardPasteAction "replace"
+  }
+  columns {
+    column {
+      label "Name"
+      field "name"
+      width 200
+    }
+    column {
+      label "Progress"
+      field "progress"
+      width 100
+    }
+    column {
+      label "Gender"
+      field "gender"
+    }
+    column {
+      label "Rating"
+      field "rating"
+      width 80
+    }
+    column {
+      label "Favourite Color"
+      field "col"
+    }
+    column {
+      label "Date Of Birth"
+      field "dob"
+      hozAlign "center"
+      sorter "date"
+    }
+    column {
+      label "Driver"
+      field "car"
+      hozAlign "center"
+      formatter "tickCross"
+    }
+  }
+}
+
+// Interaction History: By setting the history option to true, you can make the
+// table keep the edits of the user, to undo and redo them.
+tabulator('interactionHistory') {
+  height "311px"
+  options {
+    layout "fitColumns"
+    history true
+  }
+  columns {
+    column {
+      label "Name"
+      field "name"
+      width 200
+      editor "input"
+    }
+    column {
+      label "Progress"
+      field "progress"
+      editor "input"
+    }
+    column {
+      label "Gender"
+      field "gender"
+      editor "input"
+    }
+    column {
+      label "Rating"
+      field "rating"
+      hozAlign "center"
+      width 100
+    }
+    column {
+      label "Favourite Color"
+      field "col"
+    }
+    column {
+      label "Date Of Birth"
+      field "dob"
+      sorter "date"
+      hozAlign "center"
+    }
+    column {
+      label "Driver"
+      field "car"
+      hozAlign "center"
+      sorter "boolean"
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ADVANCED
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// Localization: You can localize the content of your tables to meet the needs
+// of your users: langs has the headings and the page buttons in each language.
+tabulator('localization') {
+  height "311px"
+  options {
+    layout "fitColumns"
+    pagination true
+    paginationSize 5
+    langs(["fr-fr": [columns: [name: "Nom", progress: "Progression", gender: "Genre", rating: "Évaluation", col: "Couleur", dob: "Date de Naissance"], pagination: [first: "Premier", first_title: "Première Page", last: "Dernier", last_title: "Dernière Page", prev: "Précédent", prev_title: "Page Précédente", next: "Suivant", next_title: "Page Suivante", all: "Toute"]], "de-de": [columns: [name: "Name", progress: "Fortschritt", gender: "Geschlecht", rating: "Bewertung", col: "Farbe", dob: "Geburtsdatum"], pagination: [first: "Erste", first_title: "Erste Seite", last: "Letzte", last_title: "Letzte Seite", prev: "Vorige", prev_title: "Vorige Seite", next: "Nächste", next_title: "Nächste Seite", all: "Alle"]]])
+  }
+  columns {
+    column {
+      label "Name"
+      field "name"
+    }
+    column {
+      label "Progress"
+      field "progress"
+    }
+    column {
+      label "Gender"
+      field "gender"
+    }
+    column {
+      label "Rating"
+      field "rating"
+    }
+    column {
+      label "Favourite Color"
+      field "col"
+    }
+    column {
+      label "Date Of Birth"
+      field "dob"
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// THEMING
+// theme in options { } gives a table one of the looks of Tabulator.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// Default: without a theme a table takes the colors and the font of its page.
+tabulator('themeDefault') {
+  height "311px"
+  options {
+    layout "fitColumns"
+  }
+  columns {
+    column {
+      label "Name"
+      field "name"
+      width 150
+    }
+    column {
+      label "Progress"
+      field "progress"
+      formatter "progress"
+    }
+    column {
+      label "Gender"
+      field "gender"
+    }
+    column {
+      label "Rating"
+      field "rating"
+      formatter "star"
+      hozAlign "center"
+    }
+    column {
+      label "Colour"
+      field "col"
+    }
+    column {
+      label "Date Of Birth"
+      field "dob"
+      sorter "date"
+      hozAlign "center"
+    }
+    column {
+      label "Driver"
+      field "car"
+      formatter "tickCross"
+      hozAlign "center"
+    }
+  }
+}
+
+// Simple
+tabulator('themeSimple') {
+  options {
+    theme "simple"
+    layout "fitColumns"
+  }
+  height "311px"
+  columns {
+    column {
+      label "Name"
+      field "name"
+      width 150
+    }
+    column {
+      label "Progress"
+      field "progress"
+      formatter "progress"
+    }
+    column {
+      label "Gender"
+      field "gender"
+    }
+    column {
+      label "Rating"
+      field "rating"
+      formatter "star"
+      hozAlign "center"
+    }
+    column {
+      label "Colour"
+      field "col"
+    }
+    column {
+      label "Date Of Birth"
+      field "dob"
+      sorter "date"
+      hozAlign "center"
+    }
+    column {
+      label "Driver"
+      field "car"
+      formatter "tickCross"
+      hozAlign "center"
+    }
+  }
+}
+
+// Midnight
+tabulator('themeMidnight') {
+  options {
+    theme "midnight"
+    layout "fitColumns"
+  }
+  height "311px"
+  columns {
+    column {
+      label "Name"
+      field "name"
+      width 150
+    }
+    column {
+      label "Progress"
+      field "progress"
+      formatter "progress"
+    }
+    column {
+      label "Gender"
+      field "gender"
+    }
+    column {
+      label "Rating"
+      field "rating"
+      formatter "star"
+      hozAlign "center"
+    }
+    column {
+      label "Colour"
+      field "col"
+    }
+    column {
+      label "Date Of Birth"
+      field "dob"
+      sorter "date"
+      hozAlign "center"
+    }
+    column {
+      label "Driver"
+      field "car"
+      formatter "tickCross"
+      hozAlign "center"
+    }
+  }
+}
+
+// Modern
+tabulator('themeModern') {
+  options {
+    theme "modern"
+    layout "fitColumns"
+  }
+  height "311px"
+  columns {
+    column {
+      label "Name"
+      field "name"
+      width 150
+    }
+    column {
+      label "Progress"
+      field "progress"
+      formatter "progress"
+    }
+    column {
+      label "Gender"
+      field "gender"
+    }
+    column {
+      label "Rating"
+      field "rating"
+      formatter "star"
+      hozAlign "center"
+    }
+    column {
+      label "Colour"
+      field "col"
+    }
+    column {
+      label "Date Of Birth"
+      field "dob"
+      sorter "date"
+      hozAlign "center"
+    }
+    column {
+      label "Driver"
+      field "car"
+      formatter "tickCross"
+      hozAlign "center"
+    }
+  }
+}
+
+// Site Dark
+tabulator('themeSiteDark') {
+  options {
+    theme "site-dark"
+    layout "fitColumns"
+  }
+  height "311px"
+  columns {
+    column {
+      label "Name"
+      field "name"
+      width 150
+    }
+    column {
+      label "Progress"
+      field "progress"
+      formatter "progress"
+    }
+    column {
+      label "Gender"
+      field "gender"
+    }
+    column {
+      label "Rating"
+      field "rating"
+      formatter "star"
+      hozAlign "center"
+    }
+    column {
+      label "Colour"
+      field "col"
+    }
+    column {
+      label "Date Of Birth"
+      field "dob"
+      sorter "date"
+      hozAlign "center"
+    }
+    column {
+      label "Driver"
+      field "car"
+      formatter "tickCross"
+      hozAlign "center"
+    }
+  }
+}
+
+// Bootstrap 3
+tabulator('themeBootstrap3') {
+  options {
+    theme "bootstrap3"
+    layout "fitColumns"
+  }
+  height "311px"
+  columns {
+    column {
+      label "Name"
+      field "name"
+      width 150
+    }
+    column {
+      label "Progress"
+      field "progress"
+      formatter "progress"
+    }
+    column {
+      label "Gender"
+      field "gender"
+    }
+    column {
+      label "Rating"
+      field "rating"
+      formatter "star"
+      hozAlign "center"
+    }
+    column {
+      label "Colour"
+      field "col"
+    }
+    column {
+      label "Date Of Birth"
+      field "dob"
+      sorter "date"
+      hozAlign "center"
+    }
+    column {
+      label "Driver"
+      field "car"
+      formatter "tickCross"
+      hozAlign "center"
+    }
+  }
+}
+
+// Bootstrap 4
+tabulator('themeBootstrap4') {
+  options {
+    theme "bootstrap4"
+    layout "fitColumns"
+  }
+  height "311px"
+  columns {
+    column {
+      label "Name"
+      field "name"
+      width 150
+    }
+    column {
+      label "Progress"
+      field "progress"
+      formatter "progress"
+    }
+    column {
+      label "Gender"
+      field "gender"
+    }
+    column {
+      label "Rating"
+      field "rating"
+      formatter "star"
+      hozAlign "center"
+    }
+    column {
+      label "Colour"
+      field "col"
+    }
+    column {
+      label "Date Of Birth"
+      field "dob"
+      sorter "date"
+      hozAlign "center"
+    }
+    column {
+      label "Driver"
+      field "car"
+      formatter "tickCross"
+      hozAlign "center"
+    }
+  }
+}
+
+// Bootstrap 5
+tabulator('themeBootstrap5') {
+  options {
+    theme "bootstrap5"
+    layout "fitColumns"
+  }
+  height "311px"
+  columns {
+    column {
+      label "Name"
+      field "name"
+      width 150
+    }
+    column {
+      label "Progress"
+      field "progress"
+      formatter "progress"
+    }
+    column {
+      label "Gender"
+      field "gender"
+    }
+    column {
+      label "Rating"
+      field "rating"
+      formatter "star"
+      hozAlign "center"
+    }
+    column {
+      label "Colour"
+      field "col"
+    }
+    column {
+      label "Date Of Birth"
+      field "dob"
+      sorter "date"
+      hozAlign "center"
+    }
+    column {
+      label "Driver"
+      field "car"
+      formatter "tickCross"
+      hozAlign "center"
+    }
+  }
+}
+
+// Semantic UI
+tabulator('themeSemanticUi') {
+  options {
+    theme "semanticui"
+    layout "fitColumns"
+  }
+  height "311px"
+  columns {
+    column {
+      label "Name"
+      field "name"
+      width 150
+    }
+    column {
+      label "Progress"
+      field "progress"
+      formatter "progress"
+    }
+    column {
+      label "Gender"
+      field "gender"
+    }
+    column {
+      label "Rating"
+      field "rating"
+      formatter "star"
+      hozAlign "center"
+    }
+    column {
+      label "Colour"
+      field "col"
+    }
+    column {
+      label "Date Of Birth"
+      field "dob"
+      sorter "date"
+      hozAlign "center"
+    }
+    column {
+      label "Driver"
+      field "car"
+      formatter "tickCross"
+      hozAlign "center"
+    }
+  }
+}
+
+// Bulma
+tabulator('themeBulma') {
+  options {
+    theme "bulma"
+    layout "fitColumns"
+  }
+  height "311px"
+  columns {
+    column {
+      label "Name"
+      field "name"
+      width 150
+    }
+    column {
+      label "Progress"
+      field "progress"
+      formatter "progress"
+    }
+    column {
+      label "Gender"
+      field "gender"
+    }
+    column {
+      label "Rating"
+      field "rating"
+      formatter "star"
+      hozAlign "center"
+    }
+    column {
+      label "Colour"
+      field "col"
+    }
+    column {
+      label "Date Of Birth"
+      field "dob"
+      sorter "date"
+      hozAlign "center"
+    }
+    column {
+      label "Driver"
+      field "car"
+      formatter "tickCross"
+      hozAlign "center"
+    }
+  }
+}
+
+// Materialize
+tabulator('themeMaterialize') {
+  options {
+    theme "materialize"
+    layout "fitColumns"
+  }
+  height "311px"
+  columns {
+    column {
+      label "Name"
+      field "name"
+      width 150
+    }
+    column {
+      label "Progress"
+      field "progress"
+      formatter "progress"
+    }
+    column {
+      label "Gender"
+      field "gender"
+    }
+    column {
+      label "Rating"
+      field "rating"
+      formatter "star"
+      hozAlign "center"
+    }
+    column {
+      label "Colour"
+      field "col"
+    }
+    column {
+      label "Date Of Birth"
+      field "dob"
+      sorter "date"
+      hozAlign "center"
+    }
+    column {
+      label "Driver"
+      field "car"
+      formatter "tickCross"
+      hozAlign "center"
+    }
+  }
+}

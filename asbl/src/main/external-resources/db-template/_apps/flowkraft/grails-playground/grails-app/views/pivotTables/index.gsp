@@ -136,6 +136,7 @@
 
                         <g:render template="example" model="[id: 'derivedAttributes', title: 'Derived Attributes (Year from Date)', desc: 'derivedAttributes (inside options) creates new dimensions from existing fields at render time — year and quarter extracted from raw orderDate timestamps.']" />
                         <g:render template="example" model="[id: 'fieldVisibility', title: 'Field Visibility Controls', desc: 'Three levels, all inside options: hiddenAttributes removes fields entirely (IDs), hiddenFromAggregators prevents sum/avg (names), hiddenFromDragDrop locks fields in place.']" />
+                        <g:render template="example" model="[id: 'titlesAndSubtotals', title: 'Titles, Formats and Subtotals', desc: 'A pivot to be read rather than explored: columnTitles gives the fields their business names, columnFormats and currency write the amounts as money, subtotals adds up each region, and fieldList false shows the table alone.']" />
 
                         <h5 class="category-header">Putting It All Together</h5>
 

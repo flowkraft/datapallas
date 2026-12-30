@@ -46,15 +46,11 @@ import com.flowkraft.reporting.dsl.tabulator.TabulatorOptionsParser;
  *
  * <hr/>
  *
- * Every test mirrors one of the 45 named tabulator blocks in
+ * Every test mirrors one of the named tabulator blocks in
  * tab-examples-tabulator-config.groovy, using the UNNAMED syntax
  * ({@code tabulator &#123; ... &#125;}) as the default parsing form.
  *
- * The 45 examples are organized into 4 categories that match the Groovy file:
- *   LAYOUT       (23 tests: #1 – #23)
- *   DATA         ( 8 tests: #24 – #31)
- *   INTERACTION  (13 tests: #32 – #44)
- *   ADVANCED     ( 1 test:  #45)
+ * They are organized into the categories of the Groovy file: LAYOUT, DATA, INTERACTION, ADVANCED.
  *
  * Plus edge-case tests and named-block tests at the end.
  *
@@ -2448,8 +2444,7 @@ public class TabulatorOptionsParserTest {
 			"  options {\n" +
 			"    layout \"fitColumns\"\n" +
 			"    movableRows true\n" +
-			"    movableRowsConnectedTables \"#example-table-receiver\"\n" +
-			"    movableRowsReceiver \"add\"\n" +
+			"    movableRowsConnectedTables \"#receiver .tabulator\"\n" +
 			"    movableRowsSender \"delete\"\n" +
 			"    placeholder \"All Rows Moved\"\n" +
 			"  }\n" +
@@ -2465,8 +2460,7 @@ public class TabulatorOptionsParserTest {
 		Map<String, Object> opts = result.getOptions();
 		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("#example-table-receiver", settings.get("movableRowsConnectedTables"));
-		assertEquals("add", settings.get("movableRowsReceiver"));
+		assertEquals("#receiver .tabulator", settings.get("movableRowsConnectedTables"));
 		assertEquals("delete", settings.get("movableRowsSender"));
 		assertEquals("All Rows Moved", settings.get("placeholder"));
 

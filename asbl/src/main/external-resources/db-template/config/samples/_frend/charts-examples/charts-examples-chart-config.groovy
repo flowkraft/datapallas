@@ -334,3 +334,26 @@ chart('customerSatisfaction') {
     plugins { title { display true; text 'Customer Satisfaction by Support Channel' } }
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// #12 Goal Line and Value Labels — Bar Chart
+//    Who reached the target? goal draws one line across the chart, goalLabel names it,
+//    valueLabels writes each number on its bar and sort makes it a ranking.
+//    Used by: CRM, Finance, Operations — sales targets, quotas, service levels
+// ─────────────────────────────────────────────────────────────────────────────
+chart('salesVsGoal') {
+  type 'bar'
+  data {
+    labelField 'Rep'
+    datasets {
+      dataset { field 'Sales'; label 'Sales' }
+    }
+  }
+  sort 'largest'
+  goal 50000; goalLabel 'Goal'
+  valueLabels true
+  format 'currency'; currency 'USD'; compact true
+  options {
+    plugins { title { display true; text 'Sales by Rep against the Goal' } }
+  }
+}

@@ -1,7 +1,7 @@
 /*
  * Pivot Table Examples Showcase
  *
- * All 15 examples use named pivotTable('id') { ... } blocks because they are
+ * All examples use named pivotTable('id') { ... } blocks because they are
  * packed into a SINGLE report file so they can all be previewed in one place.
  *
  * In real-world usage, the typical case is ONE pivot table per report.
@@ -188,6 +188,26 @@ pivotTable('fieldVisibility') {
     hiddenFromAggregators 'employeeName', 'notes'
     hiddenFromDragDrop 'department'
   }
+}
+
+// Titles, Formats and Subtotals — a pivot to be read rather than explored
+pivotTable('titlesAndSubtotals') {
+  rows 'region', 'country'
+  cols 'quarter'
+  values 'net_amount'
+  aggregation 'sum'
+  subtotals true
+  fieldList false
+  columnTitles {
+    region 'Region'
+    country 'Country'
+    quarter 'Quarter'
+    net_amount 'Net Revenue'
+  }
+  columnFormats {
+    net_amount { format 'currency'; decimals 0 }
+  }
+  currency 'EUR'
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════

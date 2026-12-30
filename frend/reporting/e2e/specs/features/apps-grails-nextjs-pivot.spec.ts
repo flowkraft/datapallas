@@ -10,7 +10,7 @@ import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-p
 // Verifies:
 //   1. Sales Overview section with inner tabs
 //      (Pivot Table → Raw Data → Configuration → Usage)
-//   2. All 15 gallery examples render with data
+//   2. All gallery examples render with data
 //   3. Page-level Configuration and Usage tabs
 //
 // Scope: Our web component fetches data and renders a pivot.
@@ -31,7 +31,7 @@ const PLAYGROUND_APPS = [
 ];
 
 /**
- * 15 gallery pivot examples in UI rendering order.
+ * All the gallery pivot examples of the page, in its order.
  * salesOverview is tested separately (it has its own inner tabs section).
  * Order matches: Fundamentals → Filtering & Sorting → Renderers →
  *                Aggregators → Advanced
@@ -61,6 +61,7 @@ const EXAMPLES: { id: string; desc: string; renderer?: 'chart' }[] = [
   // Advanced
   { id: 'derivedAttributes', desc: 'Derived attributes — year/quarter from date' },
   { id: 'fieldVisibility', desc: 'Field visibility — three restriction levels' },
+  { id: 'titlesAndSubtotals', desc: 'Business names, money and subtotals, without the field list' },
 ];
 
 /**
@@ -130,8 +131,9 @@ test.describe('Pivot Table Gallery Tests', () => {
           console.log(`${app.name}: Pivot Tables page loaded ✓`);
 
           // ════════════════════════════════════════════════════════
-          // GALLERY EXAMPLES (15) — within the Examples tab
+          // GALLERY EXAMPLES — within the Examples tab
           // ════════════════════════════════════════════════════════
+          await SelfServicePortalsTestHelper.assertGalleryShows(page, EXAMPLES.map((example) => example.id));
           for (const example of EXAMPLES) {
             await assertPivotRendered(page, example.id, example.renderer);
           }
@@ -185,6 +187,19 @@ test.describe('Pivot Table Gallery Tests', () => {
             expect(fieldVisText).not.toContain('created_at');
             console.log('  #example-fieldVisibility hidden fields not visible PASSED');
           }
+
+          // titlesAndSubtotals: names a reader knows, each region added up, amounts as money
+          const titled = page.locator('#example-titlesAndSubtotals');
+          const lineOf = (name: string) => titled.locator('.pvtTable tr').filter({ has: page.getByText(name, { exact: true }) }).locator('td');
+          for (const heading of ['Net Revenue', 'Region', 'Country', 'Quarter']) {
+            await expect(titled.locator('.pvtTable').getByText(heading, { exact: true })).toBeVisible();
+          }
+          await expect(lineOf('Germany')).toHaveText(['€48,250', '€52,311', '€100,561']);
+          await expect(lineOf('Europe total')).toHaveText(['€98,451', '€104,867', '€203,318']);
+          await expect(lineOf('North America total')).toHaveText(['€89,431', '€95,581', '€185,012']);
+          await expect(titled.locator('.pvtGrandTotal')).toHaveText('€388,330');
+          await expect(titled.locator('.pvtAttr'), 'no field list').toHaveCount(0);
+          console.log('  #example-titlesAndSubtotals names, money and subtotals PASSED');
 
           // ════════════════════════════════════════════════════════
           // SALES OVERVIEW — inner tabs (Pivot Table → Raw Data →

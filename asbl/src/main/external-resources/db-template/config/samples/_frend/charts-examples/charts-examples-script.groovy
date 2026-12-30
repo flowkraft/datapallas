@@ -1,7 +1,7 @@
 /*
  * Chart Examples - Sample Data Generator
  *
- * This script provides IN-MEMORY SAMPLE DATA for the 11 chart examples.
+ * This script provides IN-MEMORY SAMPLE DATA for the chart examples.
  * Each dataset is carefully crafted to demonstrate the specific chart type's
  * strengths: trends for line charts, comparisons for bar charts, proportions
  * for pie/doughnut, etc.
@@ -220,6 +220,21 @@ component('customerSatisfaction') {
         [Channel: 'Social Media', SatisfactionScore: 58]    // lowest
     ].collect { new LinkedHashMap(it) }
     ctx.reportData = satisfactionData
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// #12 Sales by Rep against the Goal — BAR CHART
+// Purpose: four of the six reps are above the goal of 50000, two below.
+// ─────────────────────────────────────────────────────────────────────────────
+component('salesVsGoal') {
+    ctx.reportData = [
+        [Rep: 'Nora', Sales: 71400],
+        [Rep: 'Marco', Sales: 38900],
+        [Rep: 'Priya', Sales: 64200],
+        [Rep: 'Leo', Sales: 52700],
+        [Rep: 'Clara', Sales: 45300],
+        [Rep: 'Tomas', Sales: 58100]
+    ].collect { new LinkedHashMap(it) }
 }
 
 log.info("Finished charts-examples data generation.")

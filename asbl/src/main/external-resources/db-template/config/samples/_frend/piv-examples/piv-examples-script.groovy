@@ -1,7 +1,7 @@
 /*
  * Pivot Table Examples - Sample Data Generator
  *
- * This script provides IN-MEMORY SAMPLE DATA for the 15 pivot table examples.
+ * This script provides IN-MEMORY SAMPLE DATA for the pivot table examples.
  * Each dataset is carefully crafted to demonstrate the specific pivot table
  * feature's strengths: aggregation for sum/count, cross-tabulation for
  * multi-dimension analysis, filtering for status exclusion, etc.
@@ -322,6 +322,24 @@ component('fieldVisibility') {
         [employee_id: 1008, manager_id: 503, department: 'Finance',     employeeName: 'Amara Osei',    salary: 92000,  notes: '',             created_at: '2020-08-12']
     ].collect { new LinkedHashMap(it) }
     ctx.reportData = fieldVisibilityData
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// titlesAndSubtotals — 10 rows (2 regions, 5 countries × 2 quarters)
+// ─────────────────────────────────────────────────────────────────────────────
+component('titlesAndSubtotals') {
+    ctx.reportData = [
+        [region: 'Europe', country: 'Germany', quarter: 'Q1', net_amount: 48250.4],
+        [region: 'Europe', country: 'Germany', quarter: 'Q2', net_amount: 52310.9],
+        [region: 'Europe', country: 'France', quarter: 'Q1', net_amount: 31780.25],
+        [region: 'Europe', country: 'France', quarter: 'Q2', net_amount: 29940.6],
+        [region: 'Europe', country: 'Spain', quarter: 'Q1', net_amount: 18420.75],
+        [region: 'Europe', country: 'Spain', quarter: 'Q2', net_amount: 22615.3],
+        [region: 'North America', country: 'Canada', quarter: 'Q1', net_amount: 21890.1],
+        [region: 'North America', country: 'Canada', quarter: 'Q2', net_amount: 24375.55],
+        [region: 'North America', country: 'United States', quarter: 'Q1', net_amount: 67540.8],
+        [region: 'North America', country: 'United States', quarter: 'Q2', net_amount: 71205.35]
+    ].collect { new LinkedHashMap(it) }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

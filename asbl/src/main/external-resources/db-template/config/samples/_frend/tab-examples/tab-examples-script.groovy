@@ -1,7 +1,7 @@
 /*
  * Tabulator Examples - Sample Data Generator
  *
- * This script provides IN-MEMORY SAMPLE DATA for the 45 tabulator examples.
+ * This script provides IN-MEMORY SAMPLE DATA for the tabulator examples.
  * Each named dataset is crafted to properly demonstrate the specific
  * tabulator feature it accompanies. Data shape, volume, and values
  * are chosen to make the example visually meaningful.
@@ -67,7 +67,7 @@ def smallTableData = [
 ].collect { new LinkedHashMap(it) }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// LAYOUT (23 examples)
+// LAYOUT
 // ═══════════════════════════════════════════════════════════════════════════════
 
 // #1 Virtual DOM — Vertical — 200 rows, deterministic
@@ -279,9 +279,45 @@ component('rtlTextDirection') {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// DATA (8 examples)
+// DATA
 // ═══════════════════════════════════════════════════════════════════════════════
 
+
+// Money, Percentages and Totals — amounts, shares, large counts and dates
+component('formattedNumbers') {
+    ctx.reportData = [
+        [product: 'Laptop', revenue: 184200.5, margin: 0.31, visits: 48210, last_order: '2026-11-18'],
+        [product: 'Monitor', revenue: 96750, margin: 0.24, visits: 27340, last_order: '2026-10-02'],
+        [product: 'Headset', revenue: 41380.75, margin: 0.17, visits: 61875, last_order: '2026-11-27'],
+        [product: 'Keyboard', revenue: 23990.2, margin: 0.38, visits: 15460, last_order: '2026-09-14'],
+        [product: 'Webcam', revenue: 12460, margin: 0.12, visits: 9820, last_order: '2026-08-30']
+    ].collect { new LinkedHashMap(it) }
+}
+
+// #24 AJAX Progressive Loading — 40 rows, read page by page
+component('ajaxProgressiveLoading') {
+    def progressiveNames = [
+        'Kai Lindgren', 'Mina Zhao', 'Ezra Bloom', 'Yara Hadid', 'Finn Callahan',
+        'Zuri Mbeki', 'Owen Sinclair', 'Lena Kowalski', 'Dante Moretti', 'Reva Joshi'
+    ]
+    def progressiveColors = ['teal', 'orange', 'green', 'blue', 'red', 'purple', 'cyan', 'pink', 'brown', 'yellow']
+    ctx.reportData = (0..39).collect { i ->
+        new LinkedHashMap([
+            name: progressiveNames[i % progressiveNames.size()],
+            progress: (i * 11 + 5) % 101,
+            gender: ['male', 'female'][i % 2],
+            rating: 1 + (i % 5),
+            col: progressiveColors[i % progressiveColors.size()],
+            dob: "${1970 + (i % 40)}-${String.format('%02d', 1 + (i % 12))}-${String.format('%02d', 1 + (i % 28))}",
+            car: i % 3 != 0
+        ])
+    }
+}
+
+// #25 Data Reactivity
+component('dataReactivity') {
+    ctx.reportData = fillData
+}
 
 // #26 Inline Editing — 5 rows with location field
 component('editableData') {
@@ -381,8 +417,31 @@ component('pagination') {
     ctx.reportData = paginationData
 }
 
+// Server-Side Pagination — 500 rows, of which the browser gets one page at a time
+component('serverSidePagination') {
+    def serverSideNames = [
+        'Nora Keane', 'Marco Vidal', 'Priya Sharma', 'Leo Tanaka', 'Clara Jensen',
+        'Dmitri Novak', 'Suki Hayashi', 'Amara Osei', 'Rhys Keller', 'Isla Fernandez',
+        'Tomás Reyes', 'Nina Petrova', 'Kai Lindgren', 'Mina Zhao', 'Ezra Bloom',
+        'Yara Hadid', 'Finn Callahan', 'Zuri Mbeki', 'Owen Sinclair', 'Lena Kowalski',
+        'Dante Moretti', 'Reva Joshi', 'Kieran Byrne', 'Mei-Lin Chow', 'Anika Strand'
+    ]
+    def serverSideColors = ['teal', 'orange', 'green', 'blue', 'red', 'purple', 'cyan', 'pink', 'brown', 'yellow']
+    ctx.reportData = (0..499).collect { i ->
+        new LinkedHashMap([
+            id: i + 1,
+            name: serverSideNames[i % serverSideNames.size()],
+            progress: (i * 7 + 3) % 101,
+            gender: ['male', 'female'][i % 2],
+            rating: 1 + (i % 5),
+            col: serverSideColors[i % serverSideColors.size()],
+            dob: "${1970 + (i % 40)}-${String.format('%02d', 1 + (i % 12))}-${String.format('%02d', 1 + (i % 28))}"
+        ])
+    }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
-// INTERACTION (13 examples)
+// INTERACTION
 // ═══════════════════════════════════════════════════════════════════════════════
 
 // #32 Selectable Rows
@@ -405,6 +464,9 @@ component('selectableCellRangeWithClipboard') {
     ctx.reportData = smallTableData
 }
 
+// #36 Spreadsheet, #37 Multisheet Spreadsheet, #38 Spreadsheet with Clipboard: their cells are in the
+// configuration (spreadsheetData, spreadsheetSheets)
+
 // #39 Movable Rows
 component('movableRows') {
     ctx.reportData = resizeGuidesData
@@ -413,6 +475,65 @@ component('movableRows') {
 // #40 Movable Rows With Groups
 component('movableRowsWithGroups') {
     ctx.reportData = resizeGuidesData
+}
+
+// #41 Movable Rows Between Tables: the rows start in the first table, the second has none
+component('movableRowsBetweenTables') {
+    ctx.reportData = fillData
+}
+component('movableRowsBetweenTablesReceiver') {
+    ctx.reportData = []
+}
+
+// #42 Movable Rows Between Elements
+component('movableRowsBetweenElements') {
+    ctx.reportData = fillData
+}
+
+// #43 Clipboard
+component('clipboard') {
+    ctx.reportData = fillData
+}
+
+// #44 Interaction History
+component('interactionHistory') {
+    ctx.reportData = fillData
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ADVANCED
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// #45 Localization — 15 rows, 5 to a page, so that the page buttons show their language too
+component('localization') {
+    ctx.reportData = [
+        [name: 'Anke Bergmann', progress: 48, gender: 'female', rating: 3, col: 'teal', dob: '1981-04-19'],
+        [name: 'Stefan Voigt', progress: 35, gender: 'male', rating: 4, col: 'orange', dob: '1993-09-02'],
+        [name: 'Petra Hartmann', progress: 62, gender: 'female', rating: 2, col: 'green', dob: '1968-01-28'],
+        [name: 'Uwe Brandt', progress: 21, gender: 'male', rating: 5, col: 'blue', dob: '1999-07-11'],
+        [name: 'Kirsten Lange', progress: 57, gender: 'female', rating: 1, col: 'red', dob: '1965-06-30'],
+        [name: 'Rolf Seidel', progress: 43, gender: 'male', rating: 3, col: 'purple', dob: '1987-03-14'],
+        [name: 'Gisela Neumann', progress: 54, gender: 'female', rating: 4, col: 'cyan', dob: '1974-10-22'],
+        [name: 'Thorsten Krug', progress: 19, gender: 'male', rating: 2, col: 'pink', dob: '2002-12-05'],
+        [name: 'Heidi Dietrich', progress: 71, gender: 'female', rating: 5, col: 'brown', dob: '1979-08-17'],
+        [name: 'Volker Hahn', progress: 33, gender: 'male', rating: 1, col: 'yellow', dob: '1990-02-09'],
+        [name: 'Silke Ritter', progress: 66, gender: 'female', rating: 3, col: 'teal', dob: '1963-11-03'],
+        [name: 'Norbert Busch', progress: 44, gender: 'male', rating: 4, col: 'orange', dob: '1985-05-26'],
+        [name: 'Marlene Frank', progress: 58, gender: 'female', rating: 2, col: 'green', dob: '1971-08-14'],
+        [name: 'Karsten Engel', progress: 27, gender: 'male', rating: 5, col: 'blue', dob: '1996-01-07'],
+        [name: 'Birgit Lorenz', progress: 50, gender: 'female', rating: 3, col: 'red', dob: '1977-11-29']
+    ].collect { new LinkedHashMap(it) }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// THEMING
+// ═══════════════════════════════════════════════════════════════════════════════
+
+['themeDefault', 'themeSimple', 'themeMidnight', 'themeModern', 'themeSiteDark', 'themeBootstrap3', 'themeBootstrap4',
+ 'themeBootstrap5', 'themeSemanticUi', 'themeBulma', 'themeMaterialize'].each { theme ->
+    component(theme) {
+        ctx.reportData = fillData
+    }
 }
 
 log.info("Finished tab-examples data generation.")

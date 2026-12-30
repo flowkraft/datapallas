@@ -30,7 +30,7 @@ const PLAYGROUND_APPS = [
 ];
 
 /**
- * All 11 chart examples in UI rendering order.
+ * All the chart examples of the page, in its order.
  * IDs match component-id values in charts-examples-script.groovy.
  */
 const EXAMPLES = [
@@ -45,6 +45,7 @@ const EXAMPLES = [
   { id: 'topCustomersByRevenue', desc: 'Horizontal Bar Chart — 10 customers' },
   { id: 'employeePerformance', desc: 'Radar Chart — 7 skill dimensions' },
   { id: 'customerSatisfaction', desc: 'Polar Area Chart — 5 support channels' },
+  { id: 'salesVsGoal', desc: 'Goal line and value labels — 6 reps against one goal' },
 ];
 
 /**
@@ -82,6 +83,21 @@ async function assertChartRendered(page: Page, id: string): Promise<void> {
   console.log(`  #example-${id} chart data: ${dataInfo.datasets} dataset(s), ${dataInfo.labels} labels, ${dataInfo.points} data points PASSED`);
 }
 
+/** The goal is a line really drawn across the chart, with its name, and the bars are ranked. */
+async function assertGoalLine(page: Page): Promise<void> {
+  const drawn = await page.locator('#rb-salesVsGoal').evaluate((el: any) => {
+    const chart = el.getChartInstance(), { left, width } = chart.chartArea, density = chart.currentDevicePixelRatio;
+    const pixels = (y: number) => chart.ctx.getImageData(left * density, Math.round(y * density), width * density, 1).data;
+    const y = chart.scales.y.getPixelForValue(50000), [line, below] = [pixels(y), pixels(y + 5)];
+    const other = line.filter((_: number, i: number) => i % 4 === 0 && Math.abs(line[i] - below[i]) > 40).length;
+    const { rbGoalLine, rbValueLabels } = chart.options.plugins;
+    return { reps: chart.data.labels, goal: rbGoalLine.text, numbersOnBars: rbValueLabels.display, share: other / (line.length / 4) };
+  });
+  expect(drawn).toMatchObject({ reps: ['Nora', 'Priya', 'Tomas', 'Leo', 'Clara', 'Marco'], goal: 'Goal $50K', numbersOnBars: true });
+  expect(drawn.share, 'the part of the width the dashes of the line take').toBeGreaterThan(0.3);
+  console.log('  #example-salesVsGoal goal line across the ranked bars PASSED');
+}
+
 // ============================================================
 // TEST SUITE
 // ============================================================
@@ -89,7 +105,7 @@ async function assertChartRendered(page: Page, id: string): Promise<void> {
 test.describe('Chart Gallery Tests', () => {
   for (const app of PLAYGROUND_APPS) {
     electronBeforeAfterAllTest(
-      `${app.name}: All 11 chart examples render with canvas`,
+      `${app.name}: All chart examples render with canvas`,
       async ({ beforeAfterEach: firstPage }) => {
         test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
         let externalBrowser = null;
@@ -115,7 +131,7 @@ test.describe('Chart Gallery Tests', () => {
 
           // ── Navigate to /charts gallery ──
           console.log(
-            `\n=== [${app.name}] Chart Gallery: Testing 11 examples ===\n`,
+            `\n=== [${app.name}] Chart Gallery: Testing ${EXAMPLES.length} examples ===\n`,
           );
           await page.goto(`${baseUrl}/charts`, { timeout: 30000 });
           await page.waitForLoadState('networkidle');
@@ -123,9 +139,11 @@ test.describe('Chart Gallery Tests', () => {
           console.log(`${app.name}: Charts page loaded ✓`);
 
           // ── Examples tab: test each chart ──
+          await SelfServicePortalsTestHelper.assertGalleryShows(page, EXAMPLES.map((example) => example.id));
           for (const example of EXAMPLES) {
             await assertChartRendered(page, example.id);
           }
+          await assertGoalLine(page);
 
           // ── Configuration tab ──
           console.log('\n  --- Page Tabs ---');
@@ -146,7 +164,7 @@ test.describe('Chart Gallery Tests', () => {
 
           // ── All examples verified ──
           console.log(
-            `\n=== [${app.name}] Chart Gallery: ALL 11 PASSED ✓ ===\n`,
+            `\n=== [${app.name}] Chart Gallery: ALL ${EXAMPLES.length} PASSED ✓ ===\n`,
           );
         } finally {
           if (externalBrowser) {

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { rbConfig } from "@/lib/rb-config"
 import { useEmbedToken } from "@/lib/use-embed-token"
 import { CodeBlock } from "@/components/CodeBlock"
@@ -12,6 +12,27 @@ interface Example {
   title: string
   desc: string
   theme?: string
+}
+
+/** What a button above an example does: `el` is its <rb-tabulator>, `table` the Tabulator in it. */
+type Action = (table: any, el: any) => void
+
+const buttons: Record<string, { id: string; text: string; run: Action }[]> = {
+  // reactiveData: the rows themselves are changed, not the table
+  dataReactivity: [
+    { id: "btnAddRow", text: "Add New Row", run: (_table, el) => el.data.push({ name: "Tomás Reyes", progress: 72, gender: "male", rating: 2, col: "brown" }) },
+    { id: "btnRemoveRow", text: "Remove Row", run: (_table, el) => el.data.pop() },
+    { id: "btnRenameFirstRow", text: "Update First Row Name", run: (_table, el) => { el.data[0].name = "Updated " + el.data[0].name } },
+  ],
+  interactionHistory: [
+    { id: "btnUndo", text: "Undo", run: (table) => table.undo() },
+    { id: "btnRedo", text: "Redo", run: (table) => table.redo() },
+  ],
+  localization: [
+    { id: "btnEnglish", text: "Default (English)", run: (table) => table.setLocale(true) },
+    { id: "btnFrench", text: "French", run: (table) => table.setLocale("fr-fr") },
+    { id: "btnGerman", text: "German", run: (table) => table.setLocale("de-de") },
+  ],
 }
 
 interface Category {
@@ -52,12 +73,16 @@ const categories: Category[] = [
   {
     name: "Data",
     examples: [
+      { id: "formattedNumbers", title: "Money, Percentages and Totals", desc: "How the values of a column are written, a bar behind each revenue, every margin below 20% marked, and a total under each column that adds up." },
+      { id: "ajaxProgressiveLoading", title: "Progressive Data Loading", desc: "Data is fetched in pages from the server and appended to the table as the user scrolls down, keeping the initial load fast even for large datasets." },
+      { id: "dataReactivity", title: "Live Data Updates", desc: "When reactive mode is enabled, modifications to the underlying data array — adding, removing, or updating objects — are reflected in the table instantly without any manual refresh calls." },
       { id: "editableData", title: "Inline Editing", desc: "Individual columns can be marked as editable, turning cells into inline input fields. Every edit fires a callback, and the full dataset (including changes) can be retrieved at any time via the API." },
       { id: "validateUserInput", title: "Input Validation", desc: "Validation rules can be attached to editable columns so that user-entered values are checked before being accepted — for example, requiring a non-empty string, a number within a range, or a value matching a pattern." },
       { id: "filterDataInHeader", title: "Header Filters", desc: "Each column header can include a built-in filter input, letting users narrow down the displayed rows by typing directly into the header area." },
       { id: "sorters", title: "Column Sorting", desc: "Clicking a column header sorts the table by that column. The engine automatically detects the appropriate sort method (text, number, date, etc.) based on the data, and custom sorters can be supplied for specialised ordering." },
       { id: "groupingData", title: "Row Grouping", desc: "Rows can be organised into collapsible groups based on the value of a shared field, making it easy to browse categorised datasets." },
       { id: "pagination", title: "Pagination", desc: "Large datasets can be split across numbered pages with configurable page size and navigation controls, reducing the amount of data shown at once." },
+      { id: "serverSidePagination", title: "Server-Side Pagination", desc: "Pagination, sorting, and filtering are handled entirely on the server: only the rows of one page are returned, however many there are." },
     ],
   },
   {
@@ -67,8 +92,38 @@ const categories: Category[] = [
       { id: "selectableRowsWithTickbox", title: "Checkbox Row Selection", desc: "A checkbox column in the row header provides a familiar, explicit way to select one or more rows, including a header-level select-all toggle." },
       { id: "selectableCellRange", title: "Cell Range Selection", desc: "Spreadsheet-style range selection lets users click and drag to highlight a rectangular block of cells rather than whole rows." },
       { id: "selectableCellRangeWithClipboard", title: "Cell Range with Copy & Paste", desc: "Combining range selection with clipboard support enables users to select, copy, and paste blocks of cells — much like working in a spreadsheet application." },
+      { id: "spreadsheet", title: "Spreadsheet Grid", desc: "An editable grid with numbered rows and lettered columns is generated automatically. Double-click any cell to start typing." },
+      { id: "multisheetSpreadsheet", title: "Multi-Tab Spreadsheet", desc: "Multiple sheets can be defined, each with its own dimensions and data. Tab buttons at the bottom of the table let users switch between sheets." },
+      { id: "spreadsheetWithClipboard", title: "Spreadsheet with Copy & Paste", desc: "Combines the spreadsheet grid with full clipboard support — select a range, copy with Ctrl+C, and paste with Ctrl+V, just like a desktop spreadsheet." },
       { id: "movableRows", title: "Drag-to-Reorder Rows", desc: "Rows can be reordered by dragging the handle icon on the left edge. A drag handle column is added automatically via the row header configuration." },
       { id: "movableRowsWithGroups", title: "Drag Rows Across Groups", desc: "When rows are organised into groups, dragging a row across group boundaries moves it into the target group, providing a visual drag-and-drop categorisation workflow." },
+      { id: "movableRowsBetweenTables", title: "Cross-Table Row Transfer", desc: "Two table instances can be linked so that dragging a row out of the first table drops it into the second. The first deletes the row on release, and the second adds it." },
+      { id: "movableRowsBetweenElements", title: "Drag Rows to External Elements", desc: "Rows can be dragged from the table onto an external DOM element. An event fires on drop, letting you process the row data in any way you like — here we append the name to a list." },
+      { id: "clipboard", title: "Copy & Paste", desc: "Users can copy the current table data to the clipboard and paste external data into the table, enabling quick data exchange with other applications." },
+      { id: "interactionHistory", title: "Undo & Redo", desc: "Every user edit is tracked in an internal history stack. Undo and redo operations let users step backward and forward through their changes." },
+    ],
+  },
+  {
+    name: "Advanced",
+    examples: [
+      { id: "localization", title: "Multi-Language Support", desc: "Column headers, pagination labels, and other UI text can be translated into any language. Switch between locales at runtime using the buttons below." },
+    ],
+  },
+  {
+    name: "Theming",
+    introText: "theme in the options of the configuration gives a table one of the looks of Tabulator, each kept to its own table.",
+    examples: [
+      { id: "themeDefault", title: "Default", desc: "Without a theme, a table takes the colors and the font of the page it stands on, light or dark." },
+      { id: "themeSimple", title: "Simple", desc: "A minimal theme with reduced borders and lighter visual weight." },
+      { id: "themeMidnight", title: "Midnight", desc: "A dark theme with deep blue-black tones and subtle borders." },
+      { id: "themeModern", title: "Modern", desc: "A contemporary theme with a fresh, updated visual style." },
+      { id: "themeSiteDark", title: "Site Dark", desc: "A dark theme designed for integration with dark-mode websites, featuring muted contrast and soft edges." },
+      { id: "themeBootstrap3", title: "Bootstrap 3", desc: "Styled to match the Bootstrap 3 component library aesthetic." },
+      { id: "themeBootstrap4", title: "Bootstrap 4", desc: "Updated styling aligned with Bootstrap 4 conventions." },
+      { id: "themeBootstrap5", title: "Bootstrap 5", desc: "Matches the current Bootstrap 5 design system." },
+      { id: "themeSemanticUi", title: "Semantic UI", desc: "Adopts the Semantic UI visual language — rounded corners and clean spacing." },
+      { id: "themeBulma", title: "Bulma", desc: "Themed to match the Bulma CSS framework appearance." },
+      { id: "themeMaterialize", title: "Materialize", desc: "Applies Material Design styling consistent with the Materialize CSS framework." },
     ],
   },
 ]
@@ -111,6 +166,32 @@ export default function TabulatorPage() {
     el.addEventListener("configLoaded", handler)
     return () => el.removeEventListener("configLoaded", handler)
   }, [isReady])
+
+  // The table inside a component is there once it says so: the buttons above the examples work on it.
+  const tables = useRef<Record<string, any>>({})
+  useEffect(() => {
+    if (!isReady || activeTab !== "examples") return
+    const listeners = Array.from(document.querySelectorAll('rb-tabulator[report-id="tab-examples"]'), (el) => {
+      const listener = (e: Event) => {
+        const table = (e as CustomEvent).detail?.table
+        if (!table) return
+        tables.current[el.id] = table
+        if (el.id === "rb-movableRowsBetweenElements") {
+          table.on("movableRowsElementDrop", (_e: Event, list: Element, row: any) => {
+            list.appendChild(document.createElement("li")).textContent = row.getData().name
+          })
+        }
+      }
+      el.addEventListener("ready", listener)
+      return () => el.removeEventListener("ready", listener)
+    })
+    return () => listeners.forEach((stop) => stop())
+  }, [isReady, activeTab])
+
+  const run = (example: string, action: Action) => {
+    const id = `rb-${example}`
+    if (tables.current[id]) action(tables.current[id], document.getElementById(id))
+  }
 
   const copyToClipboard = useCallback(async (text: string, key: string) => {
     try {
@@ -160,15 +241,43 @@ export default function TabulatorPage() {
                     <div key={example.id} id={`example-${example.id}`} className="border border-base-300 rounded-lg mb-4 overflow-hidden p-4">
                       <h6 className="font-semibold text-sm mb-1">{example.title}</h6>
                       <p className="text-xs text-base-content/60 mb-3">{example.desc}</p>
-                      {/* @ts-expect-error - Web component custom element */}
-                      <rb-tabulator
-                        id={`rb-${example.id}`}
-                        report-id="tab-examples"
-                        component-id={example.id}
-                        api-base-url={rbConfig.apiBaseUrl}
-                        embed-token={embedToken}
-                        {...(example.theme ? { theme: example.theme } : {})}
-                      />
+                      {buttons[example.id] && (
+                        <div className="flex flex-wrap gap-2 mb-3">
+                          {buttons[example.id].map((button) => (
+                            <button key={button.id} id={button.id} onClick={() => run(example.id, button.run)} className="btn btn-outline btn-sm">
+                              {button.text}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <div className={example.id.startsWith("movableRowsBetween") ? "grid gap-4 md:grid-cols-2" : undefined}>
+                        <div>
+                          {/* @ts-expect-error - Web component custom element */}
+                          <rb-tabulator
+                            id={`rb-${example.id}`}
+                            report-id="tab-examples"
+                            component-id={example.id}
+                            api-base-url={rbConfig.apiBaseUrl}
+                            embed-token={embedToken}
+                            {...(example.theme ? { theme: example.theme } : {})}
+                          />
+                        </div>
+                        {example.id === "movableRowsBetweenTables" && (
+                          <div>
+                            {/* @ts-expect-error - Web component custom element */}
+                            <rb-tabulator
+                              id="receiver"
+                              report-id="tab-examples"
+                              component-id="movableRowsBetweenTablesReceiver"
+                              api-base-url={rbConfig.apiBaseUrl}
+                              embed-token={embedToken}
+                            />
+                          </div>
+                        )}
+                        {example.id === "movableRowsBetweenElements" && (
+                          <ul id="drop-element" className="min-h-24 list-disc empty:before:content-['Drag_Rows_Here'] rounded border border-base-300 bg-base-200 p-4 pl-8 text-sm" />
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
