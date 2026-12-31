@@ -1,0 +1,68 @@
+# Sales by Country
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Sales by Country`
+  says Give your dashboard a name
+## Settings of the dashboard
+- **Dashboard settings** (the gear) → Currency: **EUR Euro** → **Close**
+  says All amounts are in euros: say it once
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → search `geo_cities region` → **region** (under *dash_demo.geo_cities*) → Readers pick: **One, as buttons**
+  says Let your readers choose what they see
+- **Add a filter** → search `geo_cities country` → **country** (under *dash_demo.geo_cities*) → Label: `Countries` → Readers pick: **Several**
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste 915ba4fe10b1
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Revenue by country
+- Tables: **orders**
+  says Click a table, and it becomes a widget
+- **Filter +** → **status** → **is not** → **cancelled**
+  says Keep only the rows that count
+- **Summarize +** → **Sum**
+  says Say what to add up or count
+- Group by: **15 more** → **country** (under *City*)
+  says Split it: one row for each
+- **Sort +**
+  says Say what comes first
+- **Display** → Title: `Revenue by country`
+  says Give it a name people know
+- Pull its lower right corner: **8 of the 12 columns, 5 rows high**
+## Average order value by country, top 10
+- Tables: **orders**
+- **Filter +** → **status** → **is not** → **cancelled**
+- **Summarize +** → **Average**
+- Group by: **15 more** → **country** (under *City*)
+- **Sort +**
+- **Limit +** → How many rows at most: `10`
+  says Keep only the first rows
+- Visualize as: **Chart**
+  says Want another look? One click
+- **Display** → Chart type: **Row** → Value name: `Average order` → Title: `Average order value by country, top 10`
+- Pull its lower right corner: **4 of the 12 columns, 5 rows high** → Drag its title bar to **column 9, row 2**
+## Orders by city
+- Tables: **orders**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 2c2b90f60a1a
+  says Need more than clicks? Write your own SQL
+- Pull its lower right corner: **the whole width, 5 rows high**
+## Growth by country
+- Tables: **orders**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 3029f6d4b9c2
+- Visualize as: **Table**
+- **Display** → **More options** → Rows per page: `10` → Title: `Growth by country`
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

@@ -1,0 +1,91 @@
+# Executive Overview
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Executive Overview`
+  says Give your dashboard a name
+## Settings of the dashboard
+- **Dashboard settings** (the gear) → Currency: **EUR Euro** → **Close**
+  says All amounts are in euros: say it once
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → **List of choices** → Label: `Year` → Choices from: **SQL** → SQL: paste this → **More options** → The values are: **Days** → **One has to be picked (no “All”)** on → Starts with: **First day of this year**
+  paste a0abb9c9a887
+  says Let your readers choose what they see
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste 6d3084cf6e82
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Revenue YTD vs last year
+- Tables: **orders**
+  says Click a table, and it becomes a widget
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 1a9c74750128
+  says Need more than clicks? Write your own SQL
+- Visualize as: **Trend**
+  says Want another look? One click
+- **Display** → Title: `Revenue YTD vs last year`
+  says Give it a name people know
+## Revenue vs annual target
+- Tables: **orders**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 3947c7cf0b84
+- Visualize as: **Progress**
+- **Display** → Title: `Revenue vs annual target`
+- Pull its lower right corner: **3 of the 12 columns, 2 rows high**
+## MRR
+- Tables: **subscriptions**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste a384feb7337f
+- **Display** → Title: `MRR`
+## DSO, days
+- Tables: **invoices**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 48184c0e6502
+- **Display** → Title: `DSO, days`
+## On-time delivery %
+- Tables: **orders**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 71ef9a39cd73
+- Visualize as: **Gauge**
+- **Display** → Colored ranges: **2** → up to: `92.5` → Title: `On-time delivery %`
+## Headcount
+- Tables: **employees**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 7d68cad65e1a
+## Gross margin
+- Tables: **order_lines**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste f8e031f77ccd
+## SLA met
+- Tables: **support_tickets** (in *dash_demo*)
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste b76b22cd9dc3
+- Visualize as: **Gauge**
+- **Display** → Colored ranges: **2** → up to: `90`
+## Revenue actual vs target per month
+- Tables: **orders**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste ac66126817fa
+- **Display** → Chart type: **Combo** → **+ Another number** → Value name (the 2nd): `Target` → Title: `Revenue actual vs target per month`
+- Pull its lower right corner: **the whole width, 4 rows high**
+## A line between them
+- **UI Elements** → **Divider** → back to **Data Source**
+## KPIs against their targets
+- Tables: **kpi_targets**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste cac5d2811a0b
+- **Display** → Title: `KPIs against their targets`
+- Pull its lower right corner: **the whole width, 3 rows high**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

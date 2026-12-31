@@ -14,7 +14,7 @@ import type { Page } from '@playwright/test';
 import { addDashboardFilters } from '../dashboard-filters-helper';
 import {
   addAggregation, addComputedColumn, addCubeToCanvas, addFormula, addGroupBy, addPercentageOfRows, addTableToCanvas, addUIElement, addVisualFilter, addVisualSort,
-  addWidgetFromQuery, askCube, bindCubeMember, bindVisualFilterToParam, changeAggregation, conditionColumns, duplicateWidget, glanceAtFinetune, glanceAtVisual, matchAnyFilter, pickColumn, publishDashboard, runGroovyScript,
+  addWidgetFromQuery, askCube, bindCubeMember, bindVisualFilterToParam, changeAggregation, conditionColumns, duplicateWidget, glanceAtFinetune, glanceAtVisual, matchAnyFilter, pickColumn, pickOption, publishDashboard, runGroovyScript,
   runSqlQuery, setAggregationCondition, setConditionValue, setTimeBucket, setVisualLimit, showAggregationAs, showColumns, showTheCubeItself, switchToWidget, unbindCubeMember, waitForAnswer,
 } from '../explore-data-test-helper';
 import { placeWidget } from '../widget-place-helper';
@@ -148,7 +148,7 @@ async function addFilter(page: Page, index: number, { column, operator, value, v
     if (filter) await bindVisualFilterToParam(page, index, filter, box);
     else await setConditionValue(page, `inputFilterValue${box === 'value' ? '' : 'To'}-${index}`, wanted);
   }
-  if (onlyWhile) await page.locator(`#selectFilterSwitch-${index}`).selectOption(`${onlyWhile.is}:${onlyWhile.filter}`);
+  if (onlyWhile) await pickOption(page.locator(`#selectFilterSwitch-${index}`), `${onlyWhile.is}:${onlyWhile.filter}`);
 }
 
 async function askTheCube(page: Page, cube: CubeAsk): Promise<void> {

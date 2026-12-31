@@ -54,10 +54,6 @@ class CubeCountrySalesDashboardTest {
 	/** What the filter bar sends for "All": nothing is picked. */
 	private static final String ALL = "";
 
-	/** The stories the live tile offers, in the order it offers them (D7). */
-	private static final List<String> STORIES = List.of("revenue-mix", "sales-by-month",
-			"sales-by-city", "discount-by-category", "category-margin", "sales-for-a-period");
-
 	private static final ObjectMapper JSON = new ObjectMapper();
 
 	@TempDir
@@ -185,11 +181,10 @@ class CubeCountrySalesDashboardTest {
 		assertTrue(template.contains("Ask your own questions"), template);
 		assertFalse(template.contains("Net Sales by channel"), template);
 
-		// The live tile offers exactly these six stories, in this order (D7): a reader opening the
-		// dashboard cold is told what the cube can answer. The ones left out would fight this dashboard:
-		// the two that group by Country would answer in one row.
+		// The live tile offers the stories of its cube (D7), as every tile readers pick from does: a reader opening the
+		// dashboard cold is told what the cube can answer.
 		Map<?, ?> entry = (Map<?, ?>) JSON.readValue(cubeWidgets, Map.class).get("tabulator_live-shop");
-		assertEquals(STORIES, entry.get("showHints"));
+		assertEquals(true, entry.get("showHints"));
 
 		// The binding rides in the entry, never in the markup and never in a request; and what the cube
 		// opens with is the author's own question, with no name of a filter in it.

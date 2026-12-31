@@ -307,27 +307,31 @@ test.describe('', async () => {
         await expect(page.locator('#cubeSqlVendor'),
           'a dashboard whose cube shows no SQL has nothing to pick a database for').toHaveCount(0);
 
-        // ── D7: the six stories this dashboard chose, in D9's layout ──
-        // A reader opening a dashboard cold is told what the cube can answer, in this dashboard's
-        // own words: six of the Online Sales cube's ten questions, the ones that still mean
-        // something once a country is picked at the top of the page, each with its variants under
-        // it. The entry names them, in this order, and the order is the author's.
+        // ── D7: the stories of the cube, in D9's layout ──
+        // A reader opening a dashboard cold is told what the cube can answer: the ten questions of the Online
+        // Sales cube, each with its variants under it, in the order the cube has them.
         await expect(page.locator('#cubeHints'), 'the tile offers its stories')
           .toHaveCount(1, { timeout: 60000 });
         const storyIds = await page.locator('#cubeHints [id^="hint-"]').evaluateAll((cards) =>
           cards.map((card) => card.id));
-        expect(storyIds, 'exactly these six ids, in this order, with their variants under them')
+        expect(storyIds, 'the ten questions of the cube, in its order, with their variants under them')
           .toEqual([
-            'hint-revenue-mix',
-            'hint-revenue-mix--by-channel',
+            'hint-sales-by-country',
+            'hint-sales-by-country--totals',
+            'hint-customers-by-country',
+            'hint-customers-by-country--totals',
+            'hint-customers-by-category',
+            'hint-what-sells',
             'hint-sales-by-month',
             'hint-sales-by-city',
             'hint-discount-by-category',
-            'hint-category-margin',
-            'hint-category-margin--in-all',
             'hint-sales-for-a-period',
             'hint-sales-for-a-period--previous-quarter',
             'hint-sales-for-a-period--same-quarter-last-year',
+            'hint-revenue-mix',
+            'hint-revenue-mix--by-channel',
+            'hint-category-margin',
+            'hint-category-margin--in-all',
           ]);
         // Each one is a question a reader reads, with a Show Me of its own.
         await expect(page.locator('#hint-sales-by-month'), 'the new month-by-month story')
@@ -338,15 +342,7 @@ test.describe('', async () => {
         await expect(page.locator('#btnShowMe-sales-by-city')).toBeVisible();
         await expect(page.locator('#btnShowMe-sales-for-a-period')).toBeVisible();
 
-        // The negative half, twice over. The stories this dashboard left out are offered nowhere -
-        // the two that group by Country would answer in one row now that a country is picked, and
-        // two more repeat the tiles above.
-        for (const left of ['sales-by-country', 'customers-by-country', 'what-sells',
-          'customers-by-category']) {
-          await expect(page.locator(`#hint-${left}`), `${left} is not one of this dashboard's six`)
-            .toHaveCount(0);
-        }
-        // And the one story that would fight the filter bar is dropped by the server, although its
+        // The one story that would fight the filter bar is dropped by the server, although its
         // own hint is offered: `revenue-mix` is on the tile, its `germany` variant is not, because
         // a Show Me that filtered Germany while the reader picked another country is a broken
         // promise. Drop that rule and this is the line that goes red.

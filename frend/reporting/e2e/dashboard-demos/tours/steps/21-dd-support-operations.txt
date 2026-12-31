@@ -1,0 +1,91 @@
+# Support Operations
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas. If it comes with the currency of your last one, set that to None (the gear)
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Support Operations`
+  says Give your dashboard a name
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → **List of choices** → Label: `Priority` → Choices from: **My own** → Choices: `urgent=Urgent, high=High, normal=Normal, low=Low` → Readers pick: **Several**
+  says Let your readers choose what they see
+- **Add a filter** → **List of choices** → Label: `Team` → Choices from: **My own** → Choices: `Tier 1, Technical, Billing, Returns`
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste d6c90f793e7c
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Open tickets
+- Cubes: **Demo Support**
+  says Click a cube: it knows what each number means
+- tick **Open Tickets**
+- **Let a filter of the dashboard narrow this cube** → **Let a filter of the dashboard narrow this cube** → **=**
+- **Display** → Title: `Open tickets`
+  says Give it a name people know
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## Opened in the last 7 days
+- Tables: **support_tickets** (in *dash_demo*)
+  says Click a table, and it becomes a widget
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste eecc201d0843
+  says Need more than clicks? Write your own SQL
+- **Display** → Title: `Opened in the last 7 days`
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## Average first response, minutes
+- Cubes: **Demo Support**
+- tick **Average First Response Minutes**
+- **Let a filter of the dashboard narrow this cube** → **Let a filter of the dashboard narrow this cube** → **=**
+- **Display** → Title: `Average first response, minutes`
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## SLA met
+- Tables: **support_tickets** (in *dash_demo*)
+- **Filter +** → **priority** → **is one of** → the link icon → **Priority**
+  says Keep only the rows that count
+- **Filter +** → **team** (under *Agent*) → the link icon → **Team**
+- **Summarize +** → **Percentage of rows** → **no**
+  says Say what to add up or count
+- Visualize as: **Gauge**
+  says Want another look? One click
+- **Display** → Minimum: `75` → Colored ranges: **3** → up to (the 1st): `85` → up to (the 2nd): `90` → Title: `SLA met`
+## Tickets by weekday and hour
+- Tables: **support_tickets** (in *dash_demo*)
+- **Filter +** → **priority** → **is one of** → the link icon → **Priority**
+- **Filter +** → **team** (under *Agent*) → the link icon → **Team**
+- **Summarize +**
+- Group by: **opened_ts** → **by day of the week**
+  says Split it: one row for each
+- Group by: **opened_ts**
+- Visualize as: **Pivot**
+- **Display** → **Swap rows and columns** → **Heat map** on → **Column totals** off → Title: `Tickets by weekday and hour`
+  says The stronger the color, the higher the number
+## Created vs resolved per week
+- Tables: **support_tickets** (in *dash_demo*)
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste f71e2485144a
+- **Display** → Title: `Created vs resolved per week`
+- Pull its lower right corner: **8 of the 12 columns, 4 rows high**
+## Open backlog by priority
+- Tables: **support_tickets** (in *dash_demo*)
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 3393239b9d70
+- **Display** → Title: `Open backlog by priority`
+- Pull its lower right corner: **4 of the 12 columns, 4 rows high** → Drag its title bar to **column 9, row 10**
+## Open urgent and high tickets
+- Tables: **support_tickets** (in *dash_demo*)
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste efebf4b96be4
+- **Display** → **More options** → Rows per page: `10`
+- Columns: **Ticket ID** → Title: `Ticket` → **Back to all columns**
+- Columns: **Opened date** → Title: `Opened` → **Back to all columns**
+- Title: `Open urgent and high tickets`
+- Pull its lower right corner: **the whole width, 5 rows high**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

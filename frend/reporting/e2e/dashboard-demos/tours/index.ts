@@ -6,30 +6,33 @@ export interface Note {
   /** The chapter; without it, the first stop of the tour where it fits. */
   in?: string;
   does: string;
+  /** Only in a tour that does not have this chapter. */
+  without?: string;
   /** It is about what comes of the click, and is said there. */
   came?: true;
   say: string;
 }
 
-/** The widget on which the panel on the right is explained, once it is made, and a type that does not fit it. */
-export interface Panels { lookAt: string; tooMuchFor: string }
-
-export interface TourNotes {
-  /** Not there: the tour takes the panels of the Canvas for known. */
-  panels?: Panels;
-  says: Note[];
-  /** What a reader picks on the published dashboard, and the widget to look at then: said when it is picked, and when the answer is there. */
+/** What the tour in brief of the home page explains besides: the panels of the Canvas, and what readers do on the published dashboard. */
+export interface InBrief {
+  /** The widget on which the panel on the right is explained, once it is made, and a type that does not fit it. */
+  lookAt: string;
+  tooMuchFor: string;
   reader: {
-    picks: Record<string, unknown>; at?: string; says: [string, string];
+    /** The country they pick, and the widget to look at then: said when it is picked, and when the answer is there. */
+    country: string; at: string; says: [string, string];
     /** What is worth a closer look there, part by part; a part is a selector within its widget. After them the page is seen from its top again. */
-    near?: { looks: Array<{ at: string; part?: string; say: string }>; then: string };
+    looks: Array<{ at: string; part?: string; say: string }>; then: string;
   };
 }
 
+export interface TourNotes { says: Note[]; inBrief?: InBrief }
+
 /** Said on every dashboard that has such a stop, unless its own notes say something there. */
 export const ALWAYS: Note[] = [
+  { without: 'Settings of the dashboard', does: '**New Canvas**', say: 'Start with a new canvas. If it comes with the currency of your last one, set that to None (the gear)' },
   { does: '**New Canvas**', say: 'Start with a new canvas' },
-  { does: 'pick the connection', say: 'First, pick your database' },
+  { does: 'pick the connection', say: 'First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”' },
   { does: '**Untitled Canvas**', say: 'Give your dashboard a name' },
   { in: 'Settings of the dashboard', does: 'EUR Euro', say: 'All amounts are in euros: say it once' },
   { does: '**Configure dashboard filters**', say: 'Let your readers choose what they see' },
@@ -56,7 +59,6 @@ export const ALWAYS: Note[] = [
 /** A dashboard without notes of its own has a tour too, with the ones above. */
 export const TOURS: Record<string, TourNotes | undefined> = {
   'cube-country-sales': {
-    panels: { lookAt: 'Net Sales', tooMuchFor: 'chart' },
     says: [
       { in: 'Filters for the readers', does: '**country**', say: 'Let your readers choose the country' },
       { in: 'Filters for the readers', does: '**Done**', came: true, say: 'There it is, above your dashboard' },
@@ -70,9 +72,10 @@ export const TOURS: Record<string, TourNotes | undefined> = {
       { in: 'Ask your own questions', does: 'Cubes:', say: 'One more thing: let your readers ask their own questions' },
       { in: 'Ask your own questions', does: '**Viewers pick the fields**', say: 'Now they pick what they want to see' },
     ],
-    reader: {
-      picks: { country: 'Germany' }, at: 'Orders by Channel', says: ['They pick Germany…', '…and everything follows'],
-      near: {
+    inBrief: {
+      lookAt: 'Net Sales', tooMuchFor: 'chart',
+      reader: {
+        country: 'Germany', at: 'Orders by Channel', says: ['They pick Germany…', '…and everything follows'],
         looks: [
           { at: 'Ask your own questions', say: 'Here they ask their own: tick, and the cube answers' },
           { at: 'Ask your own questions', part: '#cubeStoriesHalf', say: 'No idea what to ask? Data Stories, one click on Show Me' },
@@ -82,7 +85,6 @@ export const TOURS: Record<string, TourNotes | undefined> = {
     },
   },
   '02-dd-sales-overview': {
-    panels: { lookAt: 'Revenue', tooMuchFor: 'chart' },
     says: [
       { in: 'Filters for the readers', does: '`From`', say: 'Let your readers choose the first day…' },
       { in: 'Filters for the readers', does: '`To`', say: '…the last day…' },
@@ -105,10 +107,8 @@ export const TOURS: Record<string, TourNotes | undefined> = {
       { in: 'Top products', does: '**Table**', say: 'Much to read? Make it a table' },
       { in: 'Top products', does: '`Product`', say: 'Give the columns names people know' },
     ],
-    reader: { picks: { country: 'DE' }, at: 'Revenue per month', says: ['They pick Germany…', '…and everything follows'] },
   },
   '12-dd-web-funnel': {
-    panels: { lookAt: 'Conversion rate', tooMuchFor: 'chart' },
     says: [
       { in: 'Filters for the readers', does: '`Period`', say: 'Let your readers choose the period…' },
       { in: 'Filters for the readers', does: 'Readers pick: **Several**', say: '…and the devices, more than one if they like' },
@@ -130,10 +130,5 @@ export const TOURS: Record<string, TourNotes | undefined> = {
       { in: 'Conversion rate by traffic source', does: '**Duplicate**', say: 'Now copy the gauge' },
       { in: 'Conversion rate by traffic source', does: '**traffic_source**', say: 'Which source brings buyers?' },
     ],
-    reader: {
-      picks: { device: ['mobile'] },
-      at: 'Checkout to purchase % per month - filter to mobile for the June story',
-      says: ['They pick mobile…', '…and see where the drop comes from'],
-    },
   },
 };

@@ -3,16 +3,20 @@
 // The "Show Me How It's Done" tour of a dashboard: every click of the rebuild, told and photographed while it is done.
 //
 // `canvas-dashboard-demos.spec.ts` rebuilds a demo in the Canvas and proves it the same as the one that ships. This module listens to that same
-// run. Nobody writes the steps of a tour: what the test does in the browser is the tour.
+// run, where Playwright hands each action to the browser: no helper can go round it, and none has to think of it. Nobody writes the steps of a tour:
+// what the test does in the browser is the tour. Whoever follows it gets the same dashboard, and does nothing in vain:
 //
-//   - each click, choice and text is told in the words that stand on the screen (`tour-words.ts`). With one that has none there is no tour, so a
-//     tour never leaves out a step;
+//   - each click, choice and text is told in the words that stand on the screen (`tour-words.ts`), and they fit one control only. What has none, or is
+//     done in a way this module does not know, stops the run: a tour never leaves out a step;
+//   - after each stop it is read what the Canvas keeps of the dashboard now. A stop that changed nothing, or only what a later one changes again,
+//     stops the run: a tour has no step that is not needed;
 //   - what belongs together (a row of the filter: plus, column, comparison, value) is one stop, told in one line;
 //   - a stop is seen in views. A click is shown before it is done, with a ring around what is clicked: so one sees where every menu, list and window
 //     comes from. What is typed, chosen or ticked is shown after it is done, with a ring around it: so one sees every value;
 //   - a value that is not to be seen on its view stops the run;
 //   - what only helps to understand is said in `dashboard-demos/tours/`: a short note that names the stop it belongs to, or the run stops;
-//   - the files are written by `finish`, after the checks of the spec: a rebuild that differs from the shipped dashboard leaves no tour.
+//   - the files are written by `finish`, after the checks of the spec: a rebuild that differs from the shipped dashboard leaves no tour;
+//   - the steps are the ones in `dashboard-demos/tours/steps/`, or the run stops.
 //
 // Every e2e run leaves its tours beside its results, in `<its log>-tours/`, the ones of a release too. The docs site takes them from there
 // (its scripts/dashboard-tours/make.sh).
@@ -27,19 +31,20 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import { createHash } from 'crypto';
 import * as path from 'path';
+import { isDeepStrictEqual } from 'util';
 
 import * as jetpack from 'fs-jetpack';
 import { expect, type CDPSession, type Locator, type Page } from '@playwright/test';
 
 import { waitForRbChartsRendered } from '../../utils/docs-screenshot-helper';
-import { ALWAYS, TOURS, type Note, type Panels } from '../../dashboard-demos/tours';
+import { ALWAYS, TOURS, type InBrief, type Note } from '../../dashboard-demos/tours';
 import { getLastWidgetId, waitForAnswer } from '../explore-data-test-helper';
-import { asServed, hideCanvasToasts, SHOT_VIEWPORT, type BuildShots } from './build-shots';
-import { demoOf, loadStories, pad, type Demo } from './demo-catalog';
-import { openPublished, reloadDashboard, setParams, waitForChartsIn, watchForErrors } from './published-dashboard-checks';
+import { hideCanvasToasts, SHOT_VIEWPORT, type BuildShots } from './build-shots';
+import { pad, writesCanvases, type Demo } from './demo-catalog';
+import { openPublished, reloadDashboard, waitForChartsIn, watchForErrors } from './published-dashboard-checks';
 import type { Recipe, Step } from './recipe';
 import { shotsEnabled } from './recipe-runner';
-import { begins, factsInPage, isOnOffer, opensAList, placeInWords, saysItself, saysNothing, wordsOf, type Action } from './tour-words';
+import { begins, factsInPage, fits, isInItsRow, isLeftAlone, isOnOffer, openedInVain, opensAList, placeInWords, saysItself, saysNothing, setsAgain, standsAlready, wordsOf, type Action } from './tour-words';
 
 export interface Box { x: number; y: number; w: number; h: number }
 
@@ -71,6 +76,8 @@ export interface View {
 
 /** One stop of the tour, as `tour.json` has it. */
 export interface Stop {
+  /** It explains, and nothing is done: only the tour in brief of the home page has it. */
+  isForBrief?: true;
   /** What to do, in the words of the screen: `**Filter +**`, `**status**`, `**is not**`, `**cancelled**`. */
   clicks?: string[];
   /** What to paste. */
@@ -232,6 +239,10 @@ const holdStill = () => {
 const VALUES = new Set(['check', 'fill', 'keyboardInsertText', 'keyboardType', 'selectOption', 'type', 'uncheck']);
 const ON_AN_ELEMENT = new Set(['check', 'click', 'dblclick', 'dispatchEvent', 'dragAndDrop', 'fill', 'hover', 'press', 'selectOption', 'setInputFiles', 'tap', 'type', 'uncheck']);
 const ON_THE_PAGE = new Set(['keyboardInsertText', 'keyboardPress', 'keyboardType', 'mouseClick', 'mouseDown', 'mouseMove']);
+/** These only look, wait or scroll, open a page, or end what `mouseDown` began. */
+const ONLY_LOOKS = /^(goto$|waitFor|is[A-Z]|query|expect|evalOn|evaluate|inner|(textC|c)ontent$|title$|get[A-Z]|input|boundingBox|scroll|screenshot|jsonValue|dispose|mouse(Up|Wheel)$|set(Default|Network)|updateSubscription$)/;
+/** An `evaluate` that does more than look. */
+const DOES_MORE = /\.(click|submit|dispatchEvent|requestSubmit|setItem)\(|\.(value|checked)\s*=[^=]|\bmethod:/;
 
 /** The folder the tours of this run go to. A test that is only played has no results to put them beside. */
 const toursDir = (): string | undefined => process.env.E2E_JSON_REPORT?.replace(/playwright\.json$/, 'tours');
@@ -241,32 +252,25 @@ export interface Toured {
   /** Its folder, and its notes in `dashboard-demos/tours/`. */
   name: string;
   title: string;
-  /** What a reader picks on the published page, before it is asked again. */
-  pick(body: Locator, picks: Record<string, any>): Promise<unknown>;
-  /** The first question its own page answers: the end of a tour that has no notes. */
-  story?: { question: string; params: Record<string, unknown> };
 }
-export function touredDemo(demo: Demo, id = demo.id, title = demo.title): Toured {
-  const story = loadStories(demo.id)[0];
-  return {
-    name: `${pad(demo.nn)}-${id}`, title, story,
-    pick: async (body, params) => setParams(body, demo, await asServed(body.page(), { params, story: story && { reportId: demoOf(demo.id).reportId, id: story.id } })),
-  };
-}
+export const touredDemo = (demo: Demo, id = demo.id): Toured => ({ name: `${pad(demo.nn)}-${id}`, title: demo.title });
 
 /** Every run records, except the ones that take the still pictures of a docs page. */
 export const recordsTours = (): boolean => toursDir() !== undefined && !shotsEnabled();
 
 /** To be made before the canvas is: the tour begins with its first click. */
-export async function createTourShots(page: Page, recipe: Recipe, { name: folder, title: dashboard, pick, story }: Toured): Promise<BuildShots> {
+export async function createTourShots(page: Page, recipe: Recipe, { name: folder, title: dashboard }: Toured): Promise<BuildShots> {
   const notes = TOURS[folder];
   const chapterOf = chaptersOf(recipe);
   const chapters: Chapter[] = [];
   const files = new Map<string, Buffer>();
   const pictures: Part[][] = [];
   const pasted: string[] = [];
-  /** What the screen has no words for, and what is not to be seen: told all together at the end, and then there is no tour. */
+  /** What the screen has no words for, what is not to be seen, and what was done in vain: told all together at the end, and then there is no tour. */
   const missing: string[] = [];
+  /** What each stop has set, value by value, to be looked at again when all is done. */
+  const set: Array<{ name: string; values: Map<string, string> }> = [];
+  let before: Kept = { values: new Map(), dialog: '' };
 
   /** What is being done now, told once it is done. */
   let now: { chapter: string; actions: Action[]; clicks: string[]; clicked?: Locator; views: View[]; uses: Use[]; values: { from: number; at: Locator[] } | null; dragged: Set<string> } | null = null;
@@ -403,11 +407,35 @@ export async function createTourShots(page: Page, recipe: Recipe, { name: folder
     now.views.push(seen);
   }
 
+  /** What the Canvas keeps of the dashboard now, and what stands in the window that is open over it. Ctrl+S has it saved at once. */
+  async function keptNow(): Promise<Kept> {
+    const [asked] = await Promise.all([page.waitForRequest((one) => one.method() === 'PUT' && /\/canvases\/[^/]+$/.test(one.url())), page.keyboard.press('Control+s')]);
+    const { name, connectionId, state } = asked.postDataJSON();
+    const dialog = await openDialog();
+    return { values: valuesOf({ name, connectionId, ...JSON.parse(state) }), dialog: (await dialog?.evaluate(textInPage)) ?? '' };
+  }
+
+  async function assertNothingChanged(name: string): Promise<void> {
+    const { values } = await keptNow();
+    if (!isDeepStrictEqual(values, before.values)) missing.push(`${name} changes the dashboard, and no stop tells it`);
+  }
+
+  /** A stop is there because it changes something: what the Canvas keeps, or the window over it, which it opens, fills or closes. */
+  async function assertItWasNeeded(name: string): Promise<void> {
+    const kept = await keptNow();
+    const changed = [...kept.values].filter(([way, value]) => before.values.get(way) !== value);
+    const isGone = [...before.values.keys()].some((way) => !kept.values.has(way));
+    if (changed.length === 0 && !isGone && kept.dialog === before.dialog) missing.push(`${name} changes nothing`);
+    if (!isGone) set.push({ name, values: new Map(changed) });
+    before = kept;
+  }
+
   /** The stop that is on is over: its words and its views. */
   async function close(): Promise<void> {
     if (!now) return;
     const { chapter, actions, clicks, clicked, views, dragged, uses: used } = now;
-    const done = (stop: Stop): void => {
+    const done = async (stop: Stop): Promise<void> => {
+      await assertItWasNeeded(`'${stop.clicks!.join(' → ')}' in '${chapter}'`);
       for (const one of used) one.stop = stop;
       add(chapter, stop);
     };
@@ -420,9 +448,11 @@ export async function createTourShots(page: Page, recipe: Recipe, { name: folder
     }
     await showValues();
     now = null;
-    // After a click one looks at what came of it. Without a note to say there, the next stop shows it too.
-    if (views[views.length - 1]?.isClick) {
-      const came = await whatCameOf(actions);
+    if (clicks.length === 0) return;
+    if (openedInVain(actions)) missing.push(`'${clicks[clicks.length - 1]}' in '${chapter}' is opened, and nothing is done there`);
+    // After a click one looks at what came of it, where something did: an empty canvas has nothing to show.
+    const came = views[views.length - 1]?.isClick ? await whatCameOf(actions) : [];
+    if (came.length > 0) {
       const look = () => view(came, {}, clicked ? [clicked] : []);
       const seen = await look();
       // A widget that took another place may have gone out of sight.
@@ -435,7 +465,7 @@ export async function createTourShots(page: Page, recipe: Recipe, { name: folder
     const [copy, ...more] = actions.flatMap(({ pasted: text }) => text ?? []);
     if (copy) pasted.push(copy);
     if (more.length > 0) missing.push(`'${clicks.join(' → ')}' in '${chapter}' pastes more than one text, and a stop has one to copy`);
-    done({ clicks, ...(copy ? { copy } : {}), views });
+    await done({ clicks, ...(copy ? { copy } : {}), views });
   }
 
   /** What the last click opened or changed. */
@@ -479,7 +509,7 @@ export async function createTourShots(page: Page, recipe: Recipe, { name: folder
       if (method === 'mouseDown') return grabbed();
       return onAction({ do: method, id: '', words: '', label: '', name: '', group: '', value: params.text ?? params.key }, page.locator(':focus').first());
     }
-    if (object._type !== 'Frame' || !ON_AN_ELEMENT.has(method)) return;
+    if (object._type !== 'Frame' || !ON_AN_ELEMENT.has(method)) return assertItOnlyLooks(object._type, method, params);
     const element = page.locator(params.selector).first();
     await element.waitFor({ state: 'attached', timeout: 60_000 });
     const chosen = (params.options ?? []).map((o: any) => o.valueOrLabel ?? o.label ?? o.value);
@@ -493,7 +523,17 @@ export async function createTourShots(page: Page, recipe: Recipe, { name: folder
       facts.id ? page.locator(`[data-told="${mark}"], [id="${facts.id}"]`).first() : element);
   }
 
+  /** What is not told changes nothing. */
+  function assertItOnlyLooks(on: string, method: string, params: any): void {
+    const isAsking = on === 'APIRequestContext';
+    if (!isAsking && !/^(Page|Frame|ElementHandle|JSHandle)$/.test(on)) return;
+    const onlyLooks = isAsking ? method !== 'fetch' || /^(get|head)$/i.test(params?.method ?? 'get')
+      : ONLY_LOOKS.test(method) && !DOES_MORE.test(params?.expression ?? '');
+    if (!onlyLooks) throw new Error(`${recipe.id}, step ${at + 1}: the tour cannot tell what '${method}' on a ${on} does: ${JSON.stringify(params ?? '').slice(0, 200)}`);
+  }
+
   async function onAction(action: Action, element: Locator): Promise<void> {
+    if (isLeftAlone(action)) return;
     const step = recipe.steps[at];
     // The title bar says what a widget is drawn as; which one is meant, its title says.
     if (step?.kind === 'duplicate' && action.id.startsWith('widgetHeader-')) action.words = step.of;
@@ -504,10 +544,16 @@ export async function createTourShots(page: Page, recipe: Recipe, { name: folder
     }
     if (now && begins(action, now.actions)) await close();
     now ??= { chapter: at < 0 ? 'A new canvas' : chapterOf[at], actions: [], clicks: [], views: [], uses: [], values: null, dragged: new Set() };
+    action.isInItsRow = isInItsRow(action, now.actions);
     // A question that goes away with its answer is seen before it is answered.
     const isValue = VALUES.has(action.do) && !action.isGoneOnceDone && !saysNothing(action);
     if (now.values && !(isValue && (await areSeenTogether([...now.values.at, element])))) await showValues();
     const words = said(action);
+    const many = words ? fits(action, words, now.clicks.length === 0) : 1;
+    if (many > 1) missing.push(`'${words}' in '${now.chapter}' fits ${many} controls`);
+    if (words && standsAlready(action, now.actions)) missing.push(`'${words}' in '${now.chapter}' stands there already`);
+    if (words && setsAgain(action, words, now.actions, now.clicks)) missing.push(`'${words}' in '${now.chapter}' sets again what '${now.clicks.join(' → ')}' has set already`);
+    if (openedInVain(now.actions, action)) missing.push(`'${now.clicks[now.clicks.length - 1]}' in '${now.chapter}' is opened, and '${words}' comes next`);
     if (words || opensAList(action)) await use(element, now.chapter, now.clicks.length, !words);
     if (isValue) {
       now.values ??= { from: now.clicks.length, at: [] };
@@ -616,14 +662,14 @@ export async function createTourShots(page: Page, recipe: Recipe, { name: folder
     });
   }
 
-  /** A stop that is told and not done: it changes nothing. */
-  async function show(chapter: string, note: string, elements: Locator[], { whole = [], tab, hover }: Around = {}): Promise<void> {
+  /** What there is to see, where nothing is done. */
+  async function show(chapter: string, note: string, elements: Locator[], { whole = [], tab, hover, isForBrief }: Around = {}): Promise<void> {
     const before = pictures.length - 1;
     const seen = await view(elements, {}, [], whole);
     if (hover) seen.hover = { ...(await boxOf([hover]))!, before };
     if (tab) seen.tab = await boxOf([tab]);
     seen.note = note;
-    add(chapter, { views: [seen] });
+    add(chapter, { ...(isForBrief ? { isForBrief } : {}), views: [seen] });
   }
 
   const begin = (index: number): void => {
@@ -633,6 +679,7 @@ export async function createTourShots(page: Page, recipe: Recipe, { name: folder
   };
 
   begin(-1);
+  const explain = (chapter: string): Tell => (note, elements, around) => show(chapter, note, elements, { ...around, isForBrief: true });
 
   return {
     enabled: true,
@@ -642,7 +689,7 @@ export async function createTourShots(page: Page, recipe: Recipe, { name: folder
       await quietly(async () => {
         await page.mouse.move(SHOT_VIEWPORT.width / 2, SHOT_VIEWPORT.height / 2);
         await close();
-        if (notes?.panels) await whatIsOnTheCanvas(page, (...about) => show('A new canvas', ...about));
+        if (notes?.inBrief) await whatIsOnTheCanvas(page, explain('A new canvas'));
       });
       begin(0);
     },
@@ -651,7 +698,8 @@ export async function createTourShots(page: Page, recipe: Recipe, { name: folder
       listening = null;
       await quietly(async () => {
         await close();
-        if (step.kind === 'place' && chapterOf[index] === notes?.panels?.lookAt) await whatIsOnTheRight(page, notes.panels, (...about) => show(RIGHT_PANEL, ...about));
+        if (step.kind === 'look') await assertNothingChanged(`a look at the other side in '${chapterOf[index]}'`);
+        if (step.kind === 'place' && chapterOf[index] === notes?.inBrief?.lookAt) await whatIsOnTheRight(page, notes.inBrief, explain(RIGHT_PANEL));
       });
       begin(index + 1);
     },
@@ -670,39 +718,21 @@ export async function createTourShots(page: Page, recipe: Recipe, { name: folder
         await size();
         await show(SEEN_BY_READERS, 'This is what your readers see', []);
 
-        const reader = notes?.reader ?? (story && { picks: story.params, says: [story.question, 'And there is the answer'] });
-        if (reader) {
-          await pick(body, reader.picks);
-          await show(SEEN_BY_READERS, reader.says[0], [filtersOf(body)]);
-          await reloadDashboard(body);
-          await waitForChartsIn(body);
-          const tileOf = (widget?: string) => body.locator('.dashboard-grid > *').nth(widget ? widgetsOf(chapterOf).indexOf(widget) : 0);
-          const tile = tileOf(reader.at);
-          await tile.scrollIntoViewIfNeeded();
-          await page.waitForTimeout(800);
-          await show(SEEN_BY_READERS, reader.says[1], reader.at ? [tile] : []);
-          const near = notes?.reader.near;
-          for (const { at: widget, part, say } of near?.looks ?? []) {
-            await tileOf(widget).evaluate((el) => el.scrollIntoView({ block: 'start' }));
-            const what = part ? tileOf(widget).locator(part) : tileOf(widget);
-            await what.waitFor({ timeout: 30_000 });
-            await show(SEEN_BY_READERS, say, [what]);
-          }
-          if (near) {
-            await page.evaluate(() => document.scrollingElement!.scrollTo(0, 0));
-            await show(SEEN_BY_READERS, near.then, []);
-          }
-        }
+        if (notes?.inBrief) await whatReadersDo(body, notes.inBrief, chapterOf, explain(SEEN_BY_READERS));
         await cdp.detach();
         await page.setViewportSize(windowBefore);
         return whole;
       });
       watch.assertNone(`${recipe.id}, published, for its tour`);
 
-      if (missing.length > 0) throw new Error(`${recipe.id}: a control of the Canvas has no name to tell it by, or a value is not on its picture:\n  ${missing.join('\n  ')}`);
+      for (const { name, values } of set) {
+        const wanted = [...values].filter(([way]) => !/\.generatedSql$/.test(way));
+        if (wanted.length > 0 && !wanted.some(([way, value]) => before.values.get(way) === value)) missing.push(`${name} is changed again later: nothing of it is left`);
+      }
+      if (missing.length > 0) throw new Error(`${recipe.id}: whoever follows the tour is lost, or does something in vain:\n  ${missing.join('\n  ')}`);
       const lost = scriptsOf(recipe).find(({ code }) => !pasted.includes(code));
       if (lost) throw new Error(`${recipe.id}: no stop of the tour pastes the script of '${lost.widget}'`);
-      if (notes?.panels && !chapters.some(({ title }) => title === RIGHT_PANEL)) throw new Error(`${recipe.id} has no widget '${notes.panels.lookAt}' to explain the panel on`);
+      if (notes?.inBrief && !chapters.some(({ title }) => title === RIGHT_PANEL)) throw new Error(`${recipe.id} has no widget '${notes.inBrief.lookAt}' to explain the panel on`);
       annotate(chapters, notes?.says ?? []);
       assertAllIsShown(chapters);
       for (const chapter of chapters) chapter.shots = shotsOf(chapter);
@@ -712,6 +742,7 @@ export async function createTourShots(page: Page, recipe: Recipe, { name: folder
       const stops = chapters.flatMap((chapter) => chapter.stops);
       const kilobytes = Math.round([...files.values()].reduce((sum, { length }) => sum + length, 0) / 1024);
       console.log(`[tour] ${folder}: ${chapters.length} chapters, ${stops.length} stops, ${stops.flatMap(({ views }) => views).length} views, ${files.size} files, ${kilobytes} KB`);
+      assertStepsAreTheSavedOnes(folder, dashboard, chapters);
     },
   };
 }
@@ -728,7 +759,7 @@ const SEEN_BY_READERS = 'What your readers see';
 /** The filters above a dashboard, without the empty room beside them. */
 const filtersOf = (root: Page | Locator): Locator => root.locator('#parameterBarContainer rb-parameters').locator('label, select, input, button');
 
-interface Around { whole?: Locator[]; tab?: Locator; hover?: Locator }
+interface Around { whole?: Locator[]; tab?: Locator; hover?: Locator; isForBrief?: true }
 type Tell = (note: string, elements: Locator[], more?: Around) => Promise<void>;
 
 /** The canvas while there is nothing on it. */
@@ -740,7 +771,7 @@ async function whatIsOnTheCanvas(page: Page, tell: Tell): Promise<void> {
 }
 
 /** What a widget can be drawn as and what its two tabs hold, on the widget that was just made. All stays as it is. */
-async function whatIsOnTheRight(page: Page, { lookAt, tooMuchFor }: Panels, tell: Tell): Promise<void> {
+async function whatIsOnTheRight(page: Page, { lookAt, tooMuchFor }: InBrief, tell: Tell): Promise<void> {
   const by = (id: string) => page.locator(`[id="${id}"]`);
   const wasOnDisplay = (await by('btnDisplayTab').getAttribute('aria-pressed')) === 'true';
   await by('btnDataTab').click();
@@ -759,26 +790,13 @@ async function whatIsOnTheRight(page: Page, { lookAt, tooMuchFor }: Panels, tell
 
   const question = by('widgetQuestion');
   await tell('Data: what the widget shows', [by('btnDataTab'), question], { tab: by('btnDataTab') });
-  if (await by('cubeQueryBuilderRenderer').isVisible()) {
-    await tell('Measures are the numbers', [by('grp-measures'), question.locator('[id^="meas-"]')]);
-    await by('grp-main').evaluate((folder) => folder.scrollIntoView({ block: 'center' }));
-    await tell('Group by splits them: per channel, per country…', [by('grp-main'), question.locator('[id^="dim-"], [id^="grp-join-"]')]);
-    await tell('▽ beside a field keeps only what you want of it', [question.locator('[id^="btnFilter-"]').first()]);
-    const sorts = question.locator('[id^="btnOrder-"]').first();
-    await sorts.scrollIntoViewIfNeeded();
-    await tell('⇅ beside what you ticked sorts by it', [sorts]);
-  } else {
-    for (const [group, says] of [
-      ['Filter', 'Filter: which rows count'],
-      ['Summarize', 'Summarize: what to add up or count'],
-      ['Group by', 'Group by: per month, per country…'],
-    ]) {
-      const step = question.getByRole('group', { name: group, exact: true }).first();
-      if (!(await step.isVisible())) continue; // one number may have no use for it
-      await step.scrollIntoViewIfNeeded();
-      await tell(says, [step]);
-    }
-  }
+  await tell('Measures are the numbers', [by('grp-measures'), question.locator('[id^="meas-"]')]);
+  await by('grp-main').evaluate((folder) => folder.scrollIntoView({ block: 'center' }));
+  await tell('Group by splits them: per channel, per country…', [by('grp-main'), question.locator('[id^="dim-"], [id^="grp-join-"]')]);
+  await tell('▽ beside a field keeps only what you want of it', [question.locator('[id^="btnFilter-"]').first()]);
+  const sorts = question.locator('[id^="btnOrder-"]').first();
+  await sorts.scrollIntoViewIfNeeded();
+  await tell('⇅ beside what you ticked sorts by it', [sorts]);
   const finetune = by('btnQueryTab-finetune');
   await finetune.scrollIntoViewIfNeeded();
   await tell('Finetune: the same in SQL, when clicks are not enough', [finetune]);
@@ -787,6 +805,27 @@ async function whatIsOnTheRight(page: Page, { lookAt, tooMuchFor }: Panels, tell
   await settle(page);
   await tell('Display: how it looks. Its title, how its numbers are written, and more', [by('btnDisplayTab'), by('widgetSettings')], { tab: by('btnDisplayTab') });
   if (!wasOnDisplay) await by('btnDataTab').click();
+}
+
+/** The published dashboard in the hands of its readers. */
+async function whatReadersDo(body: Locator, { reader: { country, at, says, looks, then } }: InBrief, chapterOf: string[], tell: Tell): Promise<void> {
+  const page = body.page();
+  const tileOf = (widget: string) => body.locator('.dashboard-grid > *').nth(widgetsOf(chapterOf).indexOf(widget));
+  await body.locator('#country').selectOption(country);
+  await tell(says[0], [filtersOf(body)]);
+  await reloadDashboard(body);
+  await waitForChartsIn(body);
+  await tileOf(at).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(800);
+  await tell(says[1], [tileOf(at)]);
+  for (const { at: widget, part, say } of looks) {
+    await tileOf(widget).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    const what = part ? tileOf(widget).locator(part) : tileOf(widget);
+    await what.waitFor({ timeout: 30_000 });
+    await tell(say, [what]);
+  }
+  await page.evaluate(() => document.scrollingElement!.scrollTo(0, 0));
+  await tell(then, []);
 }
 
 const settle = (page: Page): Promise<void> => page.waitForTimeout(400);
@@ -857,7 +896,7 @@ function annotate(chapters: Chapter[], says: Note[]): void {
   if (lost.length > 0) throw new Error(`notes of the tour whose click is not there:\n  ${lost.join('\n  ')}`);
   // The first stop of a kind has its note once, here or in the dashboard's own.
   const own = new Set(chapters.flatMap(({ stops }) => stops).filter(isNoted));
-  for (const note of ALWAYS) {
+  for (const note of ALWAYS.filter(({ without }) => !chapters.some(({ title }) => title === without))) {
     const place = placeOf(note, () => true);
     if (place && !own.has(place.stop)) place.view.note ??= note.say;
   }
@@ -872,6 +911,41 @@ function assertAllIsShown(chapters: Chapter[]): void {
   const hidden = chapters.flatMap(({ title, stops }) => stops.flatMap(({ clicks = [], views }) =>
     clicks.filter((_, i) => !views.some(({ shows, spot }) => spot && shows && shows[0] <= i && i < shows[1])).map((click) => `'${click}' in '${title}'`)));
   if (hidden.length > 0) throw new Error(`steps of the tour that no view shows:\n  ${hidden.join('\n  ')}`);
+}
+
+// ── What a stop does ──────────────────────────────────────────────────────────
+
+/** What the Canvas keeps of a dashboard, each value by its way there, and what stands in the window that is open over it. */
+interface Kept { values: Map<string, string>; dialog: string }
+
+/** The values of a saved canvas. What the Canvas marks as its own choice (`_auto_type`) is nothing a person sees or sets. */
+function valuesOf(saved: unknown, way = '', values = new Map<string, string>()): Map<string, string> {
+  if (typeof saved !== 'object' || saved === null) return values.set(way, JSON.stringify(saved));
+  for (const [key, value] of Object.entries(saved)) if (!key.startsWith('_auto_')) valuesOf(value, `${way}.${Array.isArray(saved) ? value?.id ?? key : key}`, values);
+  return values;
+}
+
+/** Runs in the page: all that a window says, and what is typed, chosen and ticked in it. */
+const textInPage = (el: Element): string =>
+  JSON.stringify([(el as HTMLElement).innerText, ...Array.from(el.querySelectorAll('input, select, textarea')).map((one) => [(one as HTMLInputElement).value, (one as HTMLInputElement).checked])]);
+
+/** The steps of a tour to read, and to compare. */
+const stepsOf = (dashboard: string, chapters: Chapter[]): string => [`# ${dashboard}`, ...chapters.flatMap(({ title, stops }) => [`## ${title}`, ...stops.flatMap(({ clicks, copy, isForBrief, views }) => [
+  clicks ? `- ${clicks.join(' → ')}` : isForBrief ? '- (in brief only)' : '-',
+  ...(copy ? [`  paste ${createHash('sha1').update(copy).digest('hex').slice(0, 12)}`] : []),
+  ...views.flatMap(({ note }) => (note ? [`  says ${note}`] : [])),
+])])].join('\n') + '\n';
+
+/** The steps are the ones saved in this file: they change only when it is meant. */
+function assertStepsAreTheSavedOnes(folder: string, dashboard: string, chapters: Chapter[]): void {
+  const file = path.join(__dirname, '../../dashboard-demos/tours/steps', `${folder}.txt`);
+  const now = stepsOf(dashboard, chapters);
+  if (writesCanvases) return jetpack.write(file, now);
+  const was = jetpack.read(file) ?? '';
+  if (was === now) return;
+  const not = (some: string, others: string, sign: string) => some.split('\n').filter((line) => !others.split('\n').includes(line)).map((line) => `${sign} ${line}`);
+  throw new Error(`the tour of '${dashboard}' does not have the steps of ${path.basename(file)}:\n  ${[...not(was, now, '-'), ...not(now, was, '+')].join('\n  ') || 'the same steps in another order'}
+When it is meant to be: E2E_DD_WRITE_CANVASES=1 writes the file anew. The docs site gets the new tour when the next release is public (asbl/ci/website-tours.sh).`);
 }
 
 // ── Pictures ──────────────────────────────────────────────────────────────────

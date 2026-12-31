@@ -1,0 +1,82 @@
+# Segment vs Everyone
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Segment vs Everyone`
+  says Give your dashboard a name
+## Settings of the dashboard
+- **Dashboard settings** (the gear) → Currency: **EUR Euro** → **Close**
+  says All amounts are in euros: say it once
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → **List of choices** → Label: `Country` → Choices from: **SQL** → SQL: paste this → **More options** → **One has to be picked (no “All”)** on → Starts with: **Poland**
+  paste b081a0d4beea
+  says Let your readers choose what they see
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste dc3b42fae245
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Average order here
+- Tables: **orders**
+  says Click a table, and it becomes a widget
+- **Filter +** → **status** → **is not** → **cancelled**
+  says Keep only the rows that count
+- **Filter +** → **country** (under *City*) → the link icon → **Country**
+- **Summarize +** → **Average**
+  says Say what to add up or count
+- **Display** → Title: `Average order here`
+  says Give it a name people know
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## Average order everywhere
+- Tables: **orders**
+- **Filter +** → **status** → **is not** → **cancelled**
+- **Summarize +** → **Average**
+- **Display** → Title: `Average order everywhere`
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## Return rate here
+- Cubes: **Demo Delivery**
+  says Click a cube: it knows what each number means
+- tick **Return Rate**
+- **Let a filter of the dashboard narrow this cube** → **=**
+- **Display** → Title: `Return rate here`
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## Return rate everywhere
+- Cubes: **Demo Delivery**
+- tick **Return Rate**
+- **Display** → Title: `Return rate everywhere`
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## Category share: here vs everyone
+- Tables: **order_lines**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 9f85bfac87c2
+  says Need more than clicks? Write your own SQL
+- **Display** → Value name (the 1st): `Here, % of revenue` → Value name (the 2nd): `Everywhere, % of revenue` → Title: `Category share: here vs everyone`
+- Pull its lower right corner: **the whole width, 4 rows high**
+## Quarterly revenue index, here vs everyone, first quarter = 100
+- Tables: **orders**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 867669db14e8
+- **Display** → Value name (the 1st): `Here` → Value name (the 2nd): `Everywhere` → Title: `Quarterly revenue index, here vs everyone, first quarter = 100`
+- Pull its lower right corner: **8 of the 12 columns, 4 rows high**
+## Channel mix here
+- Tables: **orders**
+- **Filter +** → **country** (under *City*) → the link icon → **Country**
+- **Summarize +**
+- Group by: **channel**
+  says Split it: one row for each
+- **Sort +**
+  says Say what comes first
+- **Display** → Chart type: **Pie** → Title: `Channel mix here`
+- Pull its lower right corner: **4 of the 12 columns, 4 rows high** → Drag its title bar to **column 9, row 9**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

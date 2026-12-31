@@ -1,0 +1,70 @@
+# Support Quality & Agents
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas. If it comes with the currency of your last one, set that to None (the gear)
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Support Quality & Agents`
+  says Give your dashboard a name
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → search `support_agents team` → **team** (under *dash_demo.support_agents*) → Readers pick: **One, as buttons**
+  says Let your readers choose what they see
+- **Add a filter** → search `support_tickets opened_ts` → **opened_ts** (under *dash_demo.support_tickets*) → Label: `Period` → **More options** → **Has to be filled in** on → Name in SQL: `dateFrom` → Starts with: **Last 12 months**
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste b422ae7dd782
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## CSAT per month
+- Cubes: **Demo Support**
+  says Click a cube: it knows what each number means
+- tick **Opened** → tick **Average CSAT**
+- Visualize as: **Trend**
+  says Want another look? One click
+- **Display** → Title: `CSAT per month`
+  says Give it a name people know
+- Pull its lower right corner: **4 of the 12 columns, 3 rows high**
+## Team SLA vs target
+- Tables: **support_tickets** (in *dash_demo*)
+  says Click a table, and it becomes a widget
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 84b166182d89
+  says Need more than clicks? Write your own SQL
+- Visualize as: **Progress**
+- **Display** → Title: `Team SLA vs target`
+- Pull its lower right corner: **4 of the 12 columns, 3 rows high**
+## Reopened %
+- Tables: **support_tickets** (in *dash_demo*)
+- **Summarize +** → **Percentage of rows** → **reopened**
+  says Say what to add up or count
+- **Display** → Title: `Reopened %`
+- Pull its lower right corner: **4 of the 12 columns, 3 rows high**
+## Resolution hours by channel
+- Tables: **support_tickets** (in *dash_demo*)
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 55510441744d
+- **Display** → Chart type: **Box** → Value name: `Hours to resolve`
+## CSAT by channel
+- Cubes: **Demo Support**
+- tick **Channel** → tick **Average CSAT**
+- **Display** → Value name: `CSAT`
+## Agent leaderboard
+- Tables: **support_tickets** (in *dash_demo*)
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 5ddfbaebf62a
+- Visualize as: **Table**
+- **Display** → **More options** → Rows per page: `10`
+- Columns: **Avg resolution hours** → Title: `Average resolution, hours` → **Back to all columns**
+- Columns: **Avg CSAT** → Title: `CSAT` → **Back to all columns**
+- Title: `Agent leaderboard`
+- Pull its lower right corner: **the whole width, 5 rows high**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

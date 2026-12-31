@@ -1,0 +1,78 @@
+# Targets vs Actual
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas. If it comes with the currency of your last one, set that to None (the gear)
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Targets vs Actual`
+  says Give your dashboard a name
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → **List of choices** → Label: `Year` → Choices from: **SQL** → SQL: paste this → **More options** → The values are: **Days** → **One has to be picked (no “All”)** on → Starts with: **First day of this year**
+  paste 6fe751f4e266
+  says Let your readers choose what they see
+- **Add a filter** → search `sales_targets region` → **region** (under *dash_demo.sales_targets*) → Readers pick: **One, as buttons**
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste f39a7bb5ccbf
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## EMEA vs target
+- Tables: **orders**
+  says Click a table, and it becomes a widget
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste d56ffac93390
+  says Need more than clicks? Write your own SQL
+- Visualize as: **Progress**
+  says Want another look? One click
+- **Display** → Title: `EMEA vs target`
+  says Give it a name people know
+- Pull its lower right corner: **3 of the 12 columns, 2 rows high**
+## NA vs target
+- **EMEA vs target** → **⋯** in its title bar → **Duplicate**
+  says The next one is almost the same: copy it
+- **Data** → **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 81b3db0bf501
+- **Display** → Title: `NA vs target`
+## APAC vs target
+- **EMEA vs target** → **⋯** in its title bar → **Duplicate**
+- **Data** → **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste e131f9d9c9a9
+- **Display** → Title: `APAC vs target`
+- Drag its title bar to **column 7, row 2**
+## LATAM vs target
+- **EMEA vs target** → **⋯** in its title bar → **Duplicate**
+- **Data** → **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 19b502285ab2
+- **Display** → Title: `LATAM vs target`
+- Drag its title bar to **column 10, row 2**
+## Monthly revenue vs target
+- Tables: **orders**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 2c6c003a4e86
+- **Display** → Chart type: **Combo** → **+ Another number** → Currency: **EUR Euro** → Value name (the 2nd): `Target` → Title: `Monthly revenue vs target`
+- Pull its lower right corner: **8 of the 12 columns, 4 rows high**
+## YTD attainment
+- Tables: **orders**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste ab4689935504
+- Visualize as: **Gauge**
+- **Display** → Maximum: `150` → Colored ranges: **2** → up to: `100` → Title: `YTD attainment`
+- Pull its lower right corner: **4 of the 12 columns, 4 rows high**
+## Variance to target by region and month, %
+- Tables: **orders**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 5e50af22ac16
+- Visualize as: **Pivot**
+- **Display** → **Swap rows and columns** → **Heat map** on → Title: `Variance to target by region and month, %`
+  says The stronger the color, the higher the number
+- Pull its lower right corner: **the whole width, 4 rows high**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

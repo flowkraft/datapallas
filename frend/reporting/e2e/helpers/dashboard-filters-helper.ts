@@ -9,6 +9,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { FilterKind } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/filter-kinds';
 import { readDay } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/filter-days';
+import { pickOption } from './explore-data-test-helper';
 
 export interface DashboardFilter {
   /** What its reader sees next to it. */
@@ -100,12 +101,12 @@ export async function addFilter(page: Page, filter: DashboardFilter): Promise<st
     await box.fill(choices);
     await box.press('Tab');
   }
-  if (shown !== undefined) await row.locator(`#selectParamShown-${id}`).selectOption(shown);
+  if (shown !== undefined) await pickOption(row.locator(`#selectParamShown-${id}`), shown);
   if (pick && pick !== 'one') await row.locator(`#btnParamPick-${id}-${pick === 'several' ? 'multiselect' : 'radio'}`).click();
 
   if ((filter.id !== undefined && filter.id !== id) || required || values) {
     await row.locator('#btnMoreFilterOptions').click();
-    if (values) await row.locator(`#selectParamType-${id}`).selectOption(values);
+    if (values) await pickOption(row.locator(`#selectParamType-${id}`), values);
     if (required) await row.locator(`#inputParamRequired-${id}`).check();
     if (filter.id !== undefined && filter.id !== id) {
       await row.locator(`#inputParamId-${id}`).fill(filter.id);
@@ -125,14 +126,14 @@ async function startWith(row: Locator, id: string, start: string | number | bool
   const kind = await row.locator(`#selectParamKind-${id}`).inputValue();
   if (kind === 'yesno') return box.setChecked(start === true);
   if (kind === 'list') {
-    if (!Array.isArray(start)) { await box.selectOption(String(start)); return; }
-    await box.selectOption('some');
+    if (!Array.isArray(start)) { await pickOption(box, String(start)); return; }
+    await pickOption(box, 'some');
     for (const value of start) await row.locator(`[id="inputParamDefault-${id}-${value}"]`).check();
     return;
   }
   if (kind === 'period') {
-    if (!Array.isArray(start)) { await box.selectOption(String(start)); return; }
-    await box.selectOption('own');
+    if (!Array.isArray(start)) { await pickOption(box, String(start)); return; }
+    await pickOption(box, 'own');
     await row.locator(`#inputParamDefault-${id}-from`).fill(start[0]);
     await row.locator(`#inputParamDefault-${id}-to`).fill(start[1]);
     return;
@@ -147,15 +148,15 @@ async function startOnDay(row: Locator, id: string, stored: string): Promise<voi
   const box = row.locator(`#inputParamDefault-${id}`);
   const day = readDay(stored);
   if (day.is === 'own') {
-    await box.selectOption('own');
+    await pickOption(box, 'own');
     await row.locator(`#inputParamDefault-${id}-day`).fill(day.day);
   } else if (day.is === 'ago') {
-    await box.selectOption('ago');
+    await pickOption(box, 'ago');
     await row.locator(`#inputParamDefault-${id}-many`).fill(String(day.many));
     await row.locator(`#inputParamDefault-${id}-many`).press('Tab');
-    await row.locator(`#inputParamDefault-${id}-unit`).selectOption(day.unit);
-    if (day.unit !== 'day') await row.locator(`#inputParamDefault-${id}-at`).selectOption(day.at);
+    await pickOption(row.locator(`#inputParamDefault-${id}-unit`), day.unit);
+    if (day.unit !== 'day') await pickOption(row.locator(`#inputParamDefault-${id}-at`), day.at);
   } else {
-    await box.selectOption(stored);
+    await pickOption(box, stored);
   }
 }

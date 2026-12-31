@@ -195,7 +195,7 @@ export async function askCube(page: Page, ask: CubeQuestion): Promise<void> {
     await openCubeFolders(page, [id]);
     await page.locator(`[id="${id}"]`).check();
   }
-  for (const [member, part] of Object.entries(ask.granularities ?? {})) await page.locator(`[id="gran-${member}"]`).selectOption(part);
+  for (const [member, part] of Object.entries(ask.granularities ?? {})) await pickOption(page.locator(`[id="gran-${member}"]`), part);
   for (const filter of ask.filters ?? []) await filterCubeField(page, filter.member, filter.operator, filter.values);
   if (ask.order) {
     // Each click goes on to the next way: none, largest first, smallest first.
@@ -309,9 +309,24 @@ export async function addSlicer(page: Page, table: string, field: string): Promi
   await pick.waitFor({ state: 'visible', timeout: 10_000 });
   // The field list is the table's columns, and they arrive with the schema.
   await pick.locator(`option[value="${field}"]`).waitFor({ state: 'attached', timeout: 30_000 });
-  await pick.selectOption(field);
+  await pickOption(pick, field);
   await page.locator(`[id="slicer-${id}"]`).waitFor({ state: 'visible', timeout: 30_000 });
   return id;
+}
+
+// ── One list ──────────────────────────────────────────────────────────────────
+
+/** Chooses in a list of the Canvas, as a person does: what stands there already is left alone. A value that is not there is a failure that says
+ *  what the list does offer. */
+export async function pickOption(select: Locator, value: string): Promise<void> {
+  await select.waitFor({ state: 'visible', timeout: 10_000 });
+  if ((await select.inputValue()) === value) return;
+  try {
+    await select.selectOption(value, { timeout: 10_000 });
+  } catch (e) {
+    const offered = await select.locator('option').evaluateAll((options) => options.map((o) => (o as HTMLOptionElement).value)).catch(() => [] as string[]);
+    throw new Error(`cannot pick '${value}' in ${select}: it offers [${offered.join(', ')}]\n${(e as Error).message}`);
+  }
 }
 
 // ── Editor helpers ────────────────────────────────────────────────────────────
@@ -539,11 +554,15 @@ async function openColumns(page: Page, opener: string): Promise<Locator> {
   return list;
 }
 
+/** Whether this is in the box already, by itself or from before: then nobody opens its list. */
+const isIn = async (page: Page, box: string, value: string): Promise<boolean> => (await page.locator(`[id="${box}"]`).getAttribute('value')) === value;
+
 /**
  * Picks a column in the list behind `opener`, the id of a box or a button: `country_code` of the table itself, `customer.country_code` of a table
  * it is linked with. What is not in sight is searched for, as a person does.
  */
 export async function pickColumn(page: Page, opener: string, column: string): Promise<void> {
+  if (await isIn(page, opener, column)) return;
   const list = await openColumns(page, opener);
   const item = page.locator(`[id="itemColumn-${column}"]`);
   if (!(await item.isVisible())) await list.locator('input').fill(column.split('.').pop()!);
@@ -553,6 +572,7 @@ export async function pickColumn(page: Page, opener: string, column: string): Pr
 
 /** Picks what that list has beside the columns: `*` for all rows, `(a number)`, the id of a filter of the dashboard. */
 export async function pickInstead(page: Page, opener: string, value: string): Promise<void> {
+  if (await isIn(page, opener, value)) return;
   const list = await openColumns(page, opener);
   await page.locator(`[id="itemInstead-${value}"]`).click();
   await list.waitFor({ state: 'detached', timeout: 5_000 });
@@ -579,7 +599,7 @@ export async function setConditionValue(page: Page, id: string, value: string): 
   await box.waitFor({ state: 'visible', timeout: 5_000 });
   await page.waitForTimeout(700);
   const tag = await box.evaluate((el) => el.tagName);
-  if (tag === 'SELECT') await box.selectOption(value);
+  if (tag === 'SELECT') await pickOption(box, value);
   else if (tag === 'INPUT') { await box.fill(value); await box.press('Enter'); }
   else for (const one of value.split(',').map((v) => v.trim())) await page.locator(`[id="${id}-${one}"]`).check();
 }
@@ -599,7 +619,7 @@ export async function addAggregation(
 /** Asks for another number in the place of the one at `index`. */
 export async function changeAggregation(page: Page, index: number, func: string, field: string): Promise<void> {
   await openDataTab(page);
-  await page.locator(`#selectAggFunc-${index}`).selectOption(func);
+  await pickOption(page.locator(`#selectAggFunc-${index}`), func);
   if (field === '*') await pickInstead(page, `selectAggField-${index}`, '*');
   else await pickColumn(page, `selectAggField-${index}`, field);
   await page.waitForTimeout(300);
@@ -656,7 +676,7 @@ export async function addVisualSort(
   await openDataTab(page);
   await (await reach(page, '#btnAddSort')).click();
   await pickColumn(page, `selectSortCol-${index}`, column);
-  await page.locator(`#selectSortDir-${index}`).selectOption(direction);
+  await pickOption(page.locator(`#selectSortDir-${index}`), direction);
   await page.waitForTimeout(300);
 }
 
@@ -673,7 +693,7 @@ export async function setAggregationCondition(
   value: string,
 ): Promise<void> {
   await openAggregation(page, index);
-  await page.locator(`#selectHavingOp-${index}`).selectOption(operator);
+  await pickOption(page.locator(`#selectHavingOp-${index}`), operator);
   await page.locator(`#inputHavingValue-${index}`).fill(value);
   await page.locator(`#inputHavingValue-${index}`).press('Enter');
   await page.waitForTimeout(300);
@@ -684,7 +704,7 @@ export async function aggregateOnlyWhere(page: Page, index: number, column: stri
   await openAggregation(page, index);
   await page.locator(`#btnAggWhere-${index}`).click();
   await pickColumn(page, `selectAggWhereCol-${index}`, column);
-  await page.locator(`#selectAggWhereOp-${index}`).selectOption(operator);
+  await pickOption(page.locator(`#selectAggWhereOp-${index}`), operator);
   if (value !== undefined) await setConditionValue(page, `inputAggWhereValue-${index}`, value);
   await page.waitForTimeout(300);
 }
@@ -696,9 +716,9 @@ export async function aggregateOnlyWhere(page: Page, index: number, column: stri
 export async function addPercentageOfRows(page: Page, index: number, column: string, operator: string, value?: string | { column: string }): Promise<void> {
   await openDataTab(page);
   await (await reach(page, '#btnAddAggregation')).click();
-  await page.locator(`#selectAggFunc-${index}`).selectOption('PERCENT');
+  await pickOption(page.locator(`#selectAggFunc-${index}`), 'PERCENT');
   await pickColumn(page, `selectAggWhereCol-${index}`, column);
-  await page.locator(`#selectAggWhereOp-${index}`).selectOption(operator);
+  await pickOption(page.locator(`#selectAggWhereOp-${index}`), operator);
   if (typeof value === 'object') await pickColumn(page, `inputAggWhereValue-${index}-with`, value.column);
   else if (value !== undefined) await setConditionValue(page, `inputAggWhereValue-${index}`, value);
   await page.waitForTimeout(300);
@@ -722,7 +742,7 @@ export async function matchAnyFilter(page: Page): Promise<void> {
 /** What a number of the question is shown as: itself, its share of the whole, a running total, a moving average, its change or its rank. */
 export async function showAggregationAs(page: Page, index: number, reading: Reading): Promise<void> {
   await openAggregation(page, index);
-  await page.locator(`#selectShowAs-${index}`).selectOption(reading);
+  await pickOption(page.locator(`#selectShowAs-${index}`), reading);
   await page.waitForTimeout(300);
 }
 
@@ -738,7 +758,7 @@ export async function setTimeBucket(
   await openDataTab(page);
   const parts = page.locator(`[id="selectTimeBucket-${column}"]`);
   await parts.waitFor({ state: 'visible', timeout: 10_000 });
-  if ((await parts.inputValue()) !== bucket) await parts.selectOption(bucket);
+  await pickOption(parts, bucket);
   await page.waitForTimeout(300);
 }
 
@@ -760,7 +780,7 @@ export async function addComputedColumn(
   await openDataTab(page);
   await (await reach(page, '#btnAddComputed')).click();
   await page.locator(`#inputComputedName-${index}`).fill(name);
-  await page.locator(`#selectComputedOp-${index}`).selectOption(operator);
+  await pickOption(page.locator(`#selectComputedOp-${index}`), operator);
   for (const [suffix, value] of [['Left', left], ['Right', right]] as const) {
     if (/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(value.trim())) {
       // "a number" stands below the columns: it clears the side and opens the box for the number.
@@ -806,7 +826,7 @@ export async function addVisualFilter(
   await openDataTab(page);
   await (await reach(page, '#btnAddFilter')).click();
   await pickColumn(page, `selectFilterCol-${index}`, column);
-  await page.locator(`#selectFilterOp-${index}`).selectOption(operator);
+  await pickOption(page.locator(`#selectFilterOp-${index}`), operator);
   if (value !== undefined) await setConditionValue(page, `inputFilterValue-${index}`, value);
   await page.waitForTimeout(300);
 }
@@ -1022,11 +1042,11 @@ export async function bindCubeMember(page: Page, binding: { member: string; oper
   const index = (await boundCubeMembers(page)).length;
   const cubeAnswered = watchCubeSql(page);
   await page.locator('#btnAddCubeBind').click();
-  await page.locator(`#selectCubeBindMember-${index}`).selectOption(binding.member);
-  await page.locator(`#selectCubeBindOp-${index}`).selectOption(binding.operator);
-  await page.locator(`#selectCubeBindParam-${index}`).selectOption(binding.param);
+  await pickOption(page.locator(`#selectCubeBindMember-${index}`), binding.member);
+  await pickOption(page.locator(`#selectCubeBindOp-${index}`), binding.operator);
+  await pickOption(page.locator(`#selectCubeBindParam-${index}`), binding.param);
   if (binding.paramTo !== undefined) {
-    await page.locator(`#selectCubeBindParamTo-${index}`).selectOption(binding.paramTo);
+    await pickOption(page.locator(`#selectCubeBindParamTo-${index}`), binding.paramTo);
   }
   await cubeAnswered();
 }

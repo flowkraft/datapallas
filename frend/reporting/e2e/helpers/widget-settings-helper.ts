@@ -10,21 +10,9 @@
 
 import type { Locator, Page } from '@playwright/test';
 
-import { enterTextIntoEditor, openDisplayTab, reach, savedWidget, type WidgetType } from './explore-data-test-helper';
+import { enterTextIntoEditor, openDisplayTab, pickOption, reach, savedWidget, type WidgetType } from './explore-data-test-helper';
 
 // ── One control ───────────────────────────────────────────────────────────────
-
-/** Chooses in a list of the panel. A value that is not there is a failure that says what the list does offer. */
-export async function pickOption(select: Locator, value: string): Promise<void> {
-  await select.waitFor({ state: 'visible', timeout: 10_000 });
-  if ((await select.inputValue()) === value) return;
-  try {
-    await select.selectOption(value, { timeout: 10_000 });
-  } catch (e) {
-    const offered = await select.locator('option').evaluateAll((options) => options.map((o) => (o as HTMLOptionElement).value)).catch(() => [] as string[]);
-    throw new Error(`cannot pick '${value}' in ${select}: it offers [${offered.join(', ')}]\n${(e as Error).message}`);
-  }
-}
 
 /** Types into a box of the panel, over what is there. Enter ends it, as leaving the box does. */
 async function type(box: Locator, text: string): Promise<void> {

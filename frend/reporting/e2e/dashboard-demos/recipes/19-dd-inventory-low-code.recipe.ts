@@ -39,7 +39,6 @@ The money in stock, the size of today's ordering job and the money stuck, then w
       },
     },
     { kind: 'look', at: 'finetune', sees: ['LEFT JOIN "dash_demo"."products"', 'LEFT JOIN "dash_demo"."warehouses"'] },
-    { kind: 'displayConfig', widget: 'value', config: { title: 'Stock value' } },
     { kind: 'place', grid: { x: 0, y: 1, w: 4, h: 2 } },
 
     // SKUs below reorder level
@@ -130,7 +129,6 @@ LIMIT 10`,
         limit: 5000,
       },
     },
-    { kind: 'visualizeAs', widget: 'tabulator' },
     {
       kind: 'displayConfig',
       widget: 'tabulator',

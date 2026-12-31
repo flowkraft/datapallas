@@ -1,0 +1,78 @@
+# Profit & Margin
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Profit & Margin`
+  says Give your dashboard a name
+## Settings of the dashboard
+- **Dashboard settings** (the gear) → Currency: **EUR Euro** → **Close**
+  says All amounts are in euros: say it once
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → **One day** → Label: `From` → **More options** → **Has to be filled in** on → Name in SQL: `dateFrom` → Starts with: **Some time ago** → How many: `7` → **quarters ago** → **first day of that quarter**
+  says Let your readers choose what they see
+- **Add a filter** → **One day** → Label: `To` → **More options** → **Has to be filled in** on → Name in SQL: `dateTo` → Starts with: **Today**
+- **Add a filter** → search `products category` → **category** (under *dash_demo.products*)
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste a090aff062a3
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Gross margin %
+- Cubes: **Demo Sales**
+  says Click a cube: it knows what each number means
+- tick **Margin %**
+- **Let a filter of the dashboard narrow this cube** → **between**
+- **Display** → Title: `Gross margin %`
+  says Give it a name people know
+- Pull its lower right corner: **4 of the 12 columns, 2 rows high**
+## Gross profit
+- Cubes: **Demo Sales**
+- tick **Gross Profit**
+- **Let a filter of the dashboard narrow this cube** → **between**
+- **Display** → Title: `Gross profit`
+- Pull its lower right corner: **4 of the 12 columns, 2 rows high**
+## Discounts given
+- Tables: **order_lines**
+  says Click a table, and it becomes a widget
+- Calculated columns: **Write a formula** → Its name: `discount` → Formula: `qty * unit_price * discount_pct / 100`
+- **Filter +** → **status** (under *Order*) → **is not** → **cancelled**
+  says Keep only the rows that count
+- **Filter +** → search `order_ts` → **order_ts** (under *Order*) → the link icon → **From** → the link icon → **To**
+- **Summarize +** → **Sum** → **discount**
+  says Say what to add up or count
+- **Display** → Title: `Discounts given`
+- Pull its lower right corner: **4 of the 12 columns, 2 rows high**
+## Revenue and margin per month
+- Tables: **order_lines**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 38c67efa2d31
+  says Need more than clicks? Write your own SQL
+- **Display** → Chart type: **Combo**
+- Pull its lower right corner: **the whole width, 4 rows high**
+## From list price to gross profit: discounts and cost of goods
+- Tables: **order_lines**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste d7a1cadfe776
+- **Display** → Chart type: **Waterfall** → Y axis: **amount** → Title: `From list price to gross profit: discounts and cost of goods`
+- Pull its lower right corner: **6 of the 12 columns, 5 rows high**
+## Margin by category and quarter
+- Cubes: **Demo Sales**
+- open **Products** → tick **Category** → open **Orders** → tick **Ordered** → tick **Margin %** → **Quarter**
+- **Let a filter of the dashboard narrow this cube** → **between**
+- Visualize as: **Pivot**
+  says Want another look? One click
+- **Display** → **Swap rows and columns** → **Heat map** on → Title: `Margin by category and quarter`
+  says The stronger the color, the higher the number
+- Pull its lower right corner: **6 of the 12 columns, 5 rows high** → Drag its title bar to **column 7, row 8**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

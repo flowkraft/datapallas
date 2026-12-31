@@ -886,6 +886,7 @@
           ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "mapType": "region",
           "_auto_mapType": true,
           "regionField": "city_country",
@@ -1033,6 +1034,7 @@
           ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "widgetTitle": "Late orders",
           "dslConfig": {
             "options": {

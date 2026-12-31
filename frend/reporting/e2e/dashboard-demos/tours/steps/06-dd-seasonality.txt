@@ -1,0 +1,57 @@
+# Seasonality & Peak Times
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas. If it comes with the currency of your last one, set that to None (the gear)
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Seasonality & Peak Times`
+  says Give your dashboard a name
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → search `orders channel` → **channel** (under *dash_demo.orders*)
+  says Let your readers choose what they see
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste 43ede45a316e
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Orders by weekday and hour
+- Tables: **orders**
+  says Click a table, and it becomes a widget
+- **Summarize +**
+  says Say what to add up or count
+- Group by: **order_ts** → **by day of the week**
+  says Split it: one row for each
+- Group by: **order_ts**
+- Visualize as: **Pivot**
+  says Want another look? One click
+- **Display** → **Swap rows and columns** → **Heat map** on → **Row totals** off → **Column totals** off → Title: `Orders by weekday and hour`
+  says Give it a name people know
+## Orders by month of year
+- Tables: **orders**
+- **Summarize +**
+- Group by: **order_ts** → **by month of the year**
+- **Display** → Value name: `Orders` → Title: `Orders by month of year`
+## Average orders per day, by day of month
+- Tables: **orders**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 18248d5f6f88
+  says Need more than clicks? Write your own SQL
+- **Display** → Chart type: **Bar** → **Take pct_of_daily_average out** → Value name: `Average orders` → Title: `Average orders per day, by day of month`
+## Daily orders around last year's Black Friday, 1 November - 15 December
+- Tables: **orders**
+- **Filter +** → **order_ts** → from: `2025-11-01` → to: `2025-12-15`
+  says Keep only the rows that count
+- **Summarize +**
+- Group by: **order_ts** → **by day**
+- **Display** → Value name: `Orders` → Title: `Daily orders around last year's Black Friday, 1 November - 15 December`
+- Pull its lower right corner: **the whole width, 4 rows high**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

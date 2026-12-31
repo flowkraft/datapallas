@@ -791,6 +791,27 @@ class DocsPagesTest {
 		assertNothing(wrong);
 	}
 
+	@Test
+	@DisplayName("the data patterns are the dashboards that are one, by their names")
+	void theDataPatternsAreTheDashboardsThatAreOne() throws Exception {
+		Set<String> patterns = new TreeSet<>();
+		for (JsonNode demo : JSON.readTree(Path.of(PRODUCT + "config/samples/dashboard-demos.json").toFile()).findParents("pattern"))
+			patterns.add(demo.get("id").asText() + " " + demo.get("title").asText());
+		List<String> wrong = new ArrayList<>();
+		// The same table stands on three pages.
+		Set<String> tables = new TreeSet<>();
+		for (Path page : List.of(docs(DASHBOARDS), docs("bi-analytics/index.mdx"), docs("bi-analytics/dashboard-examples/index.mdx"))) {
+			String text = Files.readString(page);
+			Set<String> listed = Pattern.compile("<SampleDashboard id=\"([^\"]+)\">([^<]+)<").matcher(text).results()
+					.map(link -> "dd-" + link.group(1) + " " + link.group(2)).collect(Collectors.toCollection(TreeSet::new));
+			compareNames(page, "data patterns", patterns, listed, wrong);
+			tables.add(String.join("\n", text.lines().filter(line -> line.startsWith("| Data Pattern |") || line.contains("<SampleDashboard ")).toList()));
+		}
+		if (tables.size() > 1)
+			wrong.add("The table of the data patterns is not the same on its three pages.");
+		assertNothing(wrong);
+	}
+
 	/** The names in a list of the canvas' source, which begins with these words. */
 	private static Set<String> listIn(String file, String from, String name) throws IOException {
 		Matcher list = Pattern.compile(Pattern.quote(from) + ".*?\\n\\s*[\\]}](?:;| as)", Pattern.DOTALL).matcher(Files.readString(Path.of(CANVAS, file)));

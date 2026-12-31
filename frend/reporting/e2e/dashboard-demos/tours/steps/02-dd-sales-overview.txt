@@ -1,0 +1,122 @@
+# Sales Overview
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Sales Overview`
+  says Give your dashboard a name
+## Settings of the dashboard
+- **Dashboard settings** (the gear) → Currency: **EUR Euro** → **Close**
+  says All amounts are in euros: say it once
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → **One day** → Label: `From` → **More options** → Name in SQL: `dateFrom` → Starts with: **Some time ago** → How many: `1` → **years ago** → **first day of that year**
+  says Let your readers choose the first day…
+- **Add a filter** → **One day** → Label: `To` → **More options** → Name in SQL: `dateTo` → Starts with: **Today**
+  says …the last day…
+- **Add a filter** → search `geo_cities country_code` → **country_code** (under *dash_demo.geo_cities*)
+  says …the country…
+- **Add a filter** → search `orders channel` → **channel** (under *dash_demo.orders*) → Readers pick: **Several**
+  says …and the channels, more than one if they like
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste 37e15b2e06ab
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Revenue
+- Tables: **orders**
+  says Now your first number. Click a table
+- **Filter +** → **status** → **is not** → **cancelled**
+  says Cancelled orders do not count
+- **Filter +** → **order_ts** → the link icon → **From** → the link icon → **To**
+  says Follow the days your readers choose
+- **Summarize +** → **Sum**
+  says Add up the amounts
+- **Display** → Title: `Revenue`
+  says There it is. Give it a name
+## Orders
+- **Revenue** → **⋯** in its title bar → **Duplicate**
+  says The next one is almost the same: copy it
+- **Data** → **Count** → **all rows**
+  says This time, count the orders
+- **Display** → Title: `Orders`
+## Average order value
+- **Orders** → **⋯** in its title bar → **Duplicate**
+- **Data** → **Average**
+  says Now the average
+- **Display** → Title: `Average order value`
+## Customers who ordered
+- **Average order value** → **⋯** in its title bar → **Duplicate**
+- **Data** → **Count distinct** → **customer_id**
+  says And count each customer once
+- **Display** → Title: `Customers who ordered`
+## Revenue per month
+- Tables: **orders**
+- **Filter +** → **status** → **is not** → **cancelled**
+- **Filter +** → **order_ts** → the link icon → **From** → the link icon → **To**
+- **Summarize +** → **Sum**
+- Group by: **order_ts** → **by month**
+  says Split it by month, and it becomes a line
+- **Display** → Value name: `Revenue`
+- Pull its lower right corner: **the whole width, 4 rows high**
+## Revenue by category
+- Tables: **order_lines**
+  says What was sold is in another table
+- **Filter +** → **status** (under *Order*) → **is not** → **cancelled**
+  says The status is in a linked table. Just pick it
+- **Filter +** → search `order_ts` → **order_ts** (under *Order*) → the link icon → **From** → the link icon → **To**
+- **Summarize +** → **Sum** → **line_amount**
+- Group by: **9 more** → **category** (under *Product*)
+- **Sort +**
+  says Say what comes first
+- **Display** → Chart type: **Row** → Value name: `Revenue` → Title: `Revenue by category`
+  says Lay the bars down: room for long names
+## Revenue by channel
+- Tables: **orders**
+- **Filter +** → **status** → **is not** → **cancelled**
+- **Filter +** → **order_ts** → the link icon → **From** → the link icon → **To**
+- **Summarize +** → **Sum**
+- Group by: **channel**
+- **Sort +**
+- **Display** → Chart type: **Row** → Value name: `Revenue`
+## Revenue by country
+- Tables: **orders**
+- **Filter +** → **status** → **is not** → **cancelled**
+- **Filter +** → **order_ts** → the link icon → **From** → the link icon → **To**
+- **Summarize +** → **Sum**
+- Group by: **country_code**
+  says Split it by country, and it becomes a map
+- **Sort +**
+- **Display** → Title: `Revenue by country`
+- Pull its lower right corner: **6 of the 12 columns, 5 rows high**
+## Top products
+- Tables: **order_lines**
+- **Filter +** → **status** (under *Order*) → **is not** → **cancelled**
+- **Filter +** → search `order_ts` → **order_ts** (under *Order*) → the link icon → **From** → the link icon → **To**
+- **Summarize +** → **Sum**
+- **Summarize +** → **Sum** → **line_amount**
+- Group by: **9 more** → **name** (under *Product*)
+- Group by: **9 more** → **category** (under *Product*)
+- **Sort +** → **line_amount_sum**
+- **Limit +** → How many rows at most: `20`
+  says Keep the best 20
+- Visualize as: **Table**
+  says Much to read? Make it a table
+- **Display** → **More options** → Rows per page: `10`
+- Columns: **Product name** → Title: `Product` → **Back to all columns**
+  says Give the columns names people know
+- Columns: **Product category** → Title: `Category` → **Back to all columns**
+- Columns: **Qty** → Title: `Quantity` → **Back to all columns**
+- Columns: **Line amount** → Title: `Revenue` → **Back to all columns**
+- Title: `Top products`
+- Pull its lower right corner: **6 of the 12 columns, 5 rows high** → Drag its title bar to **column 7, row 12**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

@@ -1,0 +1,101 @@
+# Fulfillment & Delivery
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas. If it comes with the currency of your last one, set that to None (the gear)
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Fulfillment & Delivery`
+  says Give your dashboard a name
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → **One day** → Label: `From` → **More options** → **Has to be filled in** on → Name in SQL: `dateFrom` → Starts with: **Some time ago** → How many: `90`
+  says Let your readers choose what they see
+- **Add a filter** → **One day** → Label: `To` → **More options** → **Has to be filled in** on → Name in SQL: `dateTo` → Starts with: **Today**
+- **Add a filter** → search `orders carrier` → **carrier** (under *dash_demo.orders*) → Readers pick: **Several**
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste 23549af16dcd
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## On-time delivery
+- Tables: **orders**
+  says Click a table, and it becomes a widget
+- **Filter +** → **delivered_ts** → the link icon → **From** → the link icon → **To**
+  says Keep only the rows that count
+- **Summarize +** → **Percentage of rows** → **delivered_ts** → **on or before** → the link icon → **promised_date**
+  says Say what to add up or count
+- Visualize as: **Gauge**
+  says Want another look? One click
+- **Display** → Minimum: `80` → Colored ranges: **3** → up to (the 1st): `90` → Title: `On-time delivery`
+  says Give it a name people know
+## Average days to deliver
+- Tables: **orders**
+- Calculated columns: **Write a formula** → Its name: `days_to_deliver` → Formula: `DAYS(order_ts, delivered_ts)`
+- **Filter +** → **delivered_ts** → the link icon → **From** → the link icon → **To**
+- **Summarize +** → **Average** → **days_to_deliver**
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## Late orders
+- Tables: **orders**
+- **Filter +** → **delivered_ts** → the link icon → **From** → the link icon → **To**
+- **Filter +** → **delivered_ts** → **after** → the link icon → **promised_date**
+- **Summarize +**
+- **Display** → Title: `Late orders`
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## On-time % per week
+- **On-time delivery** → **⋯** in its title bar → **Duplicate**
+  says The next one is almost the same: copy it
+- **Data** → **More options** → Group by: **13 more** → **delivered_ts** → **by week**
+  says Split it: one row for each
+- Visualize as: **Trend**
+- **Display** → Title: `On-time % per week`
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high** → Drag its title bar to **column 10, row 2**
+## Late % by carrier
+- Tables: **orders**
+- **Filter +** → **delivered_ts** → the link icon → **From** → the link icon → **To**
+- **Summarize +** → **Percentage of rows** → **delivered_ts** → **after** → the link icon → **promised_date**
+- Group by: **13 more** → **carrier**
+- **Sort +**
+  says Say what comes first
+- **Display** → Value name: `Late %`
+## Delivery days by carrier
+- Tables: **orders**
+- Calculated columns: **Write a formula** → Its name: `days_to_deliver` → Formula: `DAYS(order_ts, delivered_ts)`
+- **Filter +** → **delivered_ts** → the link icon → **From** → the link icon → **To**
+- **Limit +** → How many rows at most: `10000`
+  says Keep only the first rows
+- Visualize as: **Chart**
+- **Display** → Chart type: **Box** → X axis: **carrier** → Y axis: **days_to_deliver** → Title: `Delivery days by carrier`
+## Late deliveries by country, %
+- Tables: **orders**
+- **Filter +** → **delivered_ts** → the link icon → **From** → the link icon → **To**
+- **Summarize +** → **Percentage of rows** → **delivered_ts** → **after** → the link icon → **promised_date**
+- **Summarize +**
+- Group by: **13 more** → **country** (under *City*)
+- **More about this number** (the 2nd) → Keep only: **at least** → This number: `60`
+- **Sort +** → **country** → **A to Z**
+- **Display** → Title: `Late deliveries by country, %`
+- Pull its lower right corner: **5 of the 12 columns, 4 rows high**
+## Late orders
+- Tables: **orders**
+- Calculated columns: **Write a formula** → Its name: `days_late` → Formula: `DAYS(promised_date, delivered_ts)`
+- **Filter +** → **delivered_ts** → the link icon → **From** → the link icon → **To**
+- **Filter +** → **delivered_ts** → **after** → the link icon → **promised_date**
+- **Sort +** → **days_late**
+- **Sort +** → **delivered_ts**
+- **Limit +** → How many rows at most: `5000`
+- **Only one** → Raw data: **carrier** → Raw data: **promised_date** → Raw data: **delivered_ts** → Raw data: **of Customer, City and Warehouse** → **country** (under *City*)
+- **Display** → **More options** → Rows per page: `10`
+- Columns: **Order ID** → Title: `Order` → **Back to all columns**
+- Columns: **Promised date** → Title: `Promised` → **Back to all columns**
+- Columns: **Delivered date** → Title: `Delivered` → Date format: **Sep 21, 2026** → **Back to all columns**
+- Title: `Late orders`
+- Pull its lower right corner: **7 of the 12 columns, 4 rows high** → Drag its title bar to **column 6, row 9**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

@@ -430,14 +430,7 @@
               ]
             },
             "showInDashboard": true,
-            "showHints": [
-              "revenue-mix",
-              "sales-by-month",
-              "sales-by-city",
-              "discount-by-category",
-              "category-margin",
-              "sales-for-a-period"
-            ]
+            "showHints": true
           },
           "generatedSql": "SELECT\n  cube_demo.shop_orders.channel AS \"Channel\",\n  CAST(SUM(CASE WHEN (cube_demo.shop_orders.status NOT IN ('Cancelled', 'Returned')) THEN cube_demo.shop_order_lines.qty * cube_demo.shop_order_lines.unit_price * (100 - cube_demo.shop_order_lines.discount_pct) * 0.01 END) AS DECIMAL(31,4)) AS \"NetSales\"\nFROM cube_demo.shop_orders\nLEFT JOIN cube_demo.shop_order_lines ON cube_demo.shop_orders.order_id = cube_demo.shop_order_lines.order_id\nLEFT JOIN cube_demo.shop_customers ON cube_demo.shop_orders.customer_id = cube_demo.shop_customers.customer_id\nWHERE cube_demo.shop_orders.status NOT IN ('Cancelled', 'Returned')\n  AND cube_demo.shop_customers.country = ${country}\nGROUP BY\n  cube_demo.shop_orders.channel\nORDER BY\n  \"NetSales\" DESC",
           "tables": [
@@ -454,14 +447,14 @@
               "currency": "EUR"
             }
           },
-          "widgetTitle": "Ask your own questions",
           "dslConfig": {
             "options": {
               "layout": "fitColumns",
               "autoColumns": true
             }
           },
-          "cubeGrown": true
+          "cubeGrown": true,
+          "widgetTitle": "Ask your own questions"
         },
         "columns": [
           {

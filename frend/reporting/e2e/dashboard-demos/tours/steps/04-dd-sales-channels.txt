@@ -1,0 +1,72 @@
+# Sales Channels
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Sales Channels`
+  says Give your dashboard a name
+## Settings of the dashboard
+- **Dashboard settings** (the gear) → Currency: **EUR Euro** → **Close**
+  says All amounts are in euros: say it once
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → **Yes / no** → Label: `Include returns` → **More options** → Name in SQL: `includeReturns`
+  says Let your readers choose what they see
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste 5ac2c60f4d37
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Revenue mix by channel
+- Tables: **orders**
+  says Click a table, and it becomes a widget
+- **Filter +** → **status** → **is not** → **cancelled**
+  says Keep only the rows that count
+- **Filter +** → **status** → **is not** → **returned** → **while “Include returns” is not ticked**
+- **Summarize +** → **Sum**
+  says Say what to add up or count
+- Group by: **channel**
+  says Split it: one row for each
+- **Sort +**
+  says Say what comes first
+- **Display** → Chart type: **Pie** → Title: `Revenue mix by channel`
+  says Give it a name people know
+## Average order value per channel
+- Tables: **orders**
+- **Filter +** → **status** → **is not** → **cancelled**
+- **Filter +** → **status** → **is not** → **returned** → **while “Include returns” is not ticked**
+- **Summarize +** → **Average**
+- Group by: **channel**
+- **Sort +**
+- **Display** → Value name: `Average order` → Title: `Average order value per channel`
+## Channel share of orders per month
+- Tables: **orders**
+- **Filter +** → **status** → **is not** → **cancelled**
+- **Filter +** → **status** → **is not** → **returned** → **while “Include returns” is not ticked**
+- **Summarize +**
+- Group by: **order_ts** → **by month**
+- Group by: **channel**
+- **Display** → Chart type: **Area** → Stacked: **100 %** → Title: `Channel share of orders per month`
+- Pull its lower right corner: **the whole width, 4 rows high**
+## Revenue from channel to category
+- Tables: **order_lines**
+- **Filter +** → **status** (under *Order*) → **is not** → **cancelled**
+- **Filter +** → **status** (under *Order*) → **is not** → **returned** → **while “Include returns” is not ticked**
+- **Summarize +** → **Sum** → **line_amount**
+- Group by: **8 more** → **channel** (under *Order*)
+- Group by: **8 more** → **category** (under *Product*)
+- **Sort +**
+- Visualize as: **Sankey**
+  says Want another look? One click
+- **Display** → Title: `Revenue from channel to category`
+- Pull its lower right corner: **the whole width, 5 rows high**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

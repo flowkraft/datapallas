@@ -1,0 +1,74 @@
+# One Metric, Every Angle
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas. If it comes with the currency of your last one, set that to None (the gear)
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `One Metric, Every Angle`
+  says Give your dashboard a name
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → **List of choices** → Label: `Metric` → Choices from: **My own** → Choices: `Revenue, Orders, New customers, Tickets, Payroll cost` → Readers pick: **One, as buttons** → **More options** → **One has to be picked (no “All”)** on
+  says Let your readers choose what they see
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste 04cdb419f3fd
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Per month
+- Tables: **order_lines**
+  says Click a table, and it becomes a widget
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste d79647713715
+  says Need more than clicks? Write your own SQL
+- Visualize as: **Trend**
+  says Want another look? One click
+- **Display** → Title: `Per month`
+  says Give it a name people know
+- Pull its lower right corner: **4 of the 12 columns, 3 rows high**
+## Year to date
+- Tables: **order_lines**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 017e9a254ef5
+- **Display** → Title: `Year to date`
+- Pull its lower right corner: **4 of the 12 columns, 3 rows high**
+## vs last year
+- Tables: **order_lines**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 254fce93721a
+- **Display** → Title: `vs last year`
+- Pull its lower right corner: **4 of the 12 columns, 3 rows high**
+## The metric over time
+- Tables: **order_lines**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste d79647713715
+- **Display** → Value name: `Per month` → Title: `The metric over time`
+- Pull its lower right corner: **the whole width, 4 rows high**
+## What it is made of
+- Tables: **order_lines**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 89243c5c7895
+- **Display** → Chart type: **Row** → Value name: `Year to date` → Title: `What it is made of`
+- Pull its lower right corner: **4 of the 12 columns, 4 rows high**
+## By month of year
+- Tables: **order_lines**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 8da02cb50a8a
+- **Display** → Value name: `All years together` → Title: `By month of year`
+- Pull its lower right corner: **4 of the 12 columns, 4 rows high**
+## By country, top 10
+- Tables: **order_lines**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste c030a19d4d33
+- Visualize as: **Chart**
+- **Display** → Chart type: **Row** → Value name: `Year to date` → Title: `By country, top 10`
+- Pull its lower right corner: **4 of the 12 columns, 4 rows high** → Drag its title bar to **column 9, row 9**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

@@ -11,5 +11,6 @@ exec docker run --rm --init --name "datapallas-tours-$$" --network bridge_curren
   -v "$REPO:$REPO" -v "$OUT:/out" -w "$REPO/frend/reporting" \
   ${NODE_MODULES:+-v "$NODE_MODULES:$REPO/frend/reporting/node_modules:ro"} \
   -e PORTABLE_EXECUTABLE_DIR=/tmp/none -e TEST_ENV=web -e RUNNING_IN_E2E=true -e E2E_JSON_REPORT=/out/playwright.json -e E2E_GREP="${2:-DD02|DD12|Country Sales}" \
+  -e E2E_DD_WRITE_CANVASES="${E2E_DD_WRITE_CANVASES:-}" \
   -e E2E_CHROMIUM_EXECUTABLE=/opt/chrome-for-testing/chrome-linux64/chrome \
   datapallas-ci node_modules/.bin/ts-node -T --project e2e/tsconfig.e2e.json e2e/dashboard-demos/tours/run.ts

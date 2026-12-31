@@ -1,0 +1,71 @@
+# Headcount & Attrition
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas. If it comes with the currency of your last one, set that to None (the gear)
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Headcount & Attrition`
+  says Give your dashboard a name
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → search `departments name` → **name** (under *dash_demo.departments*) → Label: `Department`
+  says Let your readers choose what they see
+- **Add a filter** → **List of choices** → Label: `Country` → Choices from: **SQL** → SQL: paste this
+  paste 158242d0767b
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste e706d1aa90b4
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Headcount
+- Cubes: **Demo People**
+  says Click a cube: it knows what each number means
+- tick **Headcount**
+- **Let a filter of the dashboard narrow this cube** → **=**
+- Pull its lower right corner: **4 of the 12 columns, 2 rows high**
+## Hires YTD
+- Tables: **employees**
+  says Click a table, and it becomes a widget
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste f0723cea571c
+  says Need more than clicks? Write your own SQL
+- **Display** → Title: `Hires YTD`
+  says Give it a name people know
+- Pull its lower right corner: **4 of the 12 columns, 2 rows high**
+## Leavers YTD
+- Tables: **employees**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 7cf366c493ab
+- **Display** → Title: `Leavers YTD`
+- Pull its lower right corner: **4 of the 12 columns, 2 rows high**
+## Headcount over time
+- Tables: **employees**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste e5eca5f131b5
+- **Display** → Title: `Headcount over time`
+- Pull its lower right corner: **8 of the 12 columns, 4 rows high**
+## Attrition a year, over the 33 months (leavers in brackets)
+- Tables: **employees**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 60a1e79508f0
+- **Display** → Chart type: **Row** → Value name: `Attrition % a year` → Title: `Attrition a year, over the 33 months (leavers in brackets)`
+- Pull its lower right corner: **4 of the 12 columns, 4 rows high** → Drag its title bar to **column 9, row 4**
+## Salary by level: Customer Support against everyone else
+- Tables: **employees**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste d82b4ac74b79
+- **Display** → Chart type: **Box** → Currency: **EUR Euro** → Value name: `Base salary` → Title: `Salary by level: Customer Support against everyone else`
+## How long people have stayed
+- Tables: **employees**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste bfe33b38ebb6
+- **Display** → Title: `How long people have stayed`
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

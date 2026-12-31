@@ -1,0 +1,72 @@
+# Product Performance
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Product Performance`
+  says Give your dashboard a name
+## Settings of the dashboard
+- **Dashboard settings** (the gear) → Currency: **EUR Euro** → **Close**
+  says All amounts are in euros: say it once
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → search `products category` → **category** (under *dash_demo.products*)
+  says Let your readers choose what they see
+- **Add a filter** → **List of choices** → Label: `How many` → Choices from: **My own** → Choices: `5, 10, 25` → **More options** → **One has to be picked (no “All”)** on → Name in SQL: `topN` → Starts with: **10**
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste fcf68da40c93
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Rating against units sold, one dot per product
+- Tables: **order_lines**
+  says Click a table, and it becomes a widget
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 6ebb698c581d
+  says Need more than clicks? Write your own SQL
+- **Display** → Chart type: **Scatter** → Value name: `Units sold` → Title: `Rating against units sold, one dot per product`
+  says Give it a name people know
+## Discount % against return rate, sized by revenue, last six months
+- Tables: **order_lines**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 221c090cbfb0
+- **Display** → Chart type: **Bubble** → Title: `Discount % against return rate, sized by revenue, last six months`
+## Top by gross margin
+- Tables: **order_lines**
+- **Add a column calculated from others** → Its name: `gross_margin` → **−** → Calculated columns: **qty** → **line_amount** → Calculated columns: **unit_price** → **line_cost**
+- **Filter +** → **status** (under *Order*) → **is not** → **cancelled**
+  says Keep only the rows that count
+- **Summarize +** → **Sum** → **gross_margin**
+  says Say what to add up or count
+- Group by: **9 more** → **name** (under *Product*)
+  says Split it: one row for each
+- **Sort +**
+  says Say what comes first
+- **Limit +** → the link icon → **How many**
+  says Keep only the first rows
+- **Display** → Value name: `Gross margin` → Title: `Top by gross margin`
+## Bottom by gross margin
+- Tables: **order_lines**
+- **Add a column calculated from others** → Its name: `gross_margin` → **−** → Calculated columns: **qty** → **line_amount** → Calculated columns: **unit_price** → **line_cost**
+- **Filter +** → **status** (under *Order*) → **is not** → **cancelled**
+- **Summarize +** → **Sum** → **gross_margin**
+- Group by: **9 more** → **name** (under *Product*)
+- **Sort +** → **smallest first**
+- **Limit +** → the link icon → **How many**
+- **Display** → Value name: `Gross margin` → Title: `Bottom by gross margin`
+## All products
+- Tables: **products**
+- **Sort +** → **name** → **A to Z**
+- Raw data: **product_id** → Raw data: **subcategory**
+- **Display** → **More options** → Rows per page: `25` → Title: `All products`
+- Pull its lower right corner: **the whole width, 5 rows high**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

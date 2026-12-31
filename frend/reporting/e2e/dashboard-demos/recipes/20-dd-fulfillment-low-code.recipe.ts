@@ -137,7 +137,6 @@ Are we on time and which way it is going, then whether it is one carrier and how
       },
     },
     { kind: 'look', at: 'finetune', sees: ['LEFT JOIN "dash_demo"."geo_cities"', 'HAVING COUNT(*) >= 60'] },
-    { kind: 'visualizeAs', widget: 'map' },
     { kind: 'displayConfig', widget: 'map', config: { title: 'Late deliveries by country, %' } },
     { kind: 'place', grid: { x: 0, y: 8, w: 5, h: 4 } },
 
@@ -156,7 +155,6 @@ Are we on time and which way it is going, then whether it is one carrier and how
         limit: 5000,
       },
     },
-    { kind: 'visualizeAs', widget: 'tabulator' },
     {
       kind: 'displayConfig',
       widget: 'tabulator',

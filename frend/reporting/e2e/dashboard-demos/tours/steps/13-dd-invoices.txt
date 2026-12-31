@@ -1,0 +1,94 @@
+# Invoices & Billing
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Invoices & Billing`
+  says Give your dashboard a name
+## Settings of the dashboard
+- **Dashboard settings** (the gear) → Currency: **EUR Euro** → **Close**
+  says All amounts are in euros: say it once
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → search `invoices status` → **status** (under *dash_demo.invoices*) → Readers pick: **Several**
+  says Let your readers choose what they see
+- **Add a filter** → **List of choices** → Label: `Customer` → Choices from: **SQL** → SQL: paste this → **More options** → The values are: **Whole numbers** → Name in SQL: `customerId`
+  paste 78a8fbe4bb09
+- **Add a filter** → search `invoices issue_date` → **issue_date** (under *dash_demo.invoices*) → Label: `Issued` → **More options** → **Has to be filled in** on → Name in SQL: `issuedFrom` → Starts with: **Year to date**
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste 8c1fdf984fed
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Billed this month
+- Tables: **invoices**
+  says Click a table, and it becomes a widget
+- Calculated columns: **Write a formula** → Its name: `billed` → Formula: `amount + tax_amount`
+- **Remove this filter** (the 1st) → **Remove this filter**
+- **Filter +** → **issue_date** → **this month**
+  says Keep only the rows that count
+- **Summarize +** → **Sum** → **billed**
+  says Say what to add up or count
+- **Display** → Title: `Billed this month`
+  says Give it a name people know
+## Collected this month
+- Tables: **invoice_payments**
+- **Remove this filter** (the 1st) → **Remove this filter**
+- **Filter +** → **paid_date** → **this month**
+- **Summarize +** → **Sum**
+- **Display** → Title: `Collected this month`
+## Open amount
+- Cubes: **Demo Finance**
+  says Click a cube: it knows what each number means
+- tick **Open Amount**
+- **This filter does not narrow the cube** (the 1st) → **This filter does not narrow the cube**
+- **Display** → Title: `Open amount`
+## Overdue amount
+- Cubes: **Demo Finance**
+- tick **Overdue Amount**
+- **This filter does not narrow the cube** (the 1st) → **This filter does not narrow the cube**
+- **Display** → Title: `Overdue amount`
+## Billed by Status, Issued At
+- Cubes: **Demo Finance**
+- tick **Status** → tick **Issued** → tick **Billed**
+- **Display** → Chart type: **Bar**
+- Pull its lower right corner: **8 of the 12 columns, 4 rows high**
+## Billed by source: trade orders vs Care plans
+- Tables: **invoices**
+- Calculated columns: **Write a formula** → Its name: `billed` → Formula: `amount + tax_amount`
+- **Filter +** → **customer_id** → **=** → the link icon → **Customer**
+- **Summarize +** → **Sum** → **billed**
+- Group by: **source**
+  says Split it: one row for each
+- **More about this number** → Show as: **% of the total**
+- **Sort +**
+  says Say what comes first
+- **Display** → Chart type: **Donut** → Title: `Billed by source: trade orders vs Care plans`
+- Pull its lower right corner: **4 of the 12 columns, 4 rows high** → Drag its title bar to **column 9, row 4**
+## Top 10 customers by billed amount
+- Cubes: **Demo Finance**
+- open **Customers** → tick **Customer** → tick **Billed**
+- first rows: `10`
+- **Display** → Title: `Top 10 customers by billed amount`
+## Invoices
+- Tables: **invoices**
+- **Filter +** → **customer_id** → **=** → the link icon → **Customer**
+- **Sort +**
+- **Limit +** → How many rows at most: `5000`
+  says Keep only the first rows
+- **Display** → **More options** → Rows per page: `12`
+- Columns: **Invoice no** → Title: `Invoice` → **Back to all columns**
+- Columns: **Issue date** → Title: `Issued` → **Back to all columns**
+- Columns: **Due date** → Title: `Due` → **Back to all columns**
+- Columns: **Tax amount** → Title: `Tax` → **Back to all columns**
+- Pull its lower right corner: **6 of the 12 columns, 4 rows high** → Drag its title bar to **column 7, row 8**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

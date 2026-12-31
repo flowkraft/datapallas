@@ -1,0 +1,105 @@
+# Customer 360
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Customer 360`
+  says Give your dashboard a name
+## Settings of the dashboard
+- **Dashboard settings** (the gear) → Currency: **EUR Euro** → **Close**
+  says All amounts are in euros: say it once
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → search `customers customer_id` → **customer_id** (under *dash_demo.customers*) → **More options** → **One has to be picked (no “All”)** on → Name in SQL: `customerId` → Starts with: **Helix Retail Group**
+  says Let your readers choose what they see
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste 21f2971daacd
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Customer profile
+- Tables: **customers**
+  says Click a table, and it becomes a widget
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste adabfc54e964
+  says Need more than clicks? Write your own SQL
+- Visualize as: **Detail**
+  says Want another look? One click
+- **Display** → Columns: **Credit limit** → Number format: **Currency (€49,000.00)**
+- **More options** → Decimals: `0` → **Back to all columns**
+- Columns: **Payment terms days** → Title: `Payment terms (days)` → **Back to all columns**
+  says Give it a name people know
+- Title: `Customer profile`
+## Lifetime revenue
+- Tables: **orders**
+- **Filter +** → **status** → **is not** → **cancelled**
+  says Keep only the rows that count
+- **Summarize +** → **Sum**
+  says Say what to add up or count
+- **Display** → Title: `Lifetime revenue`
+- Pull its lower right corner: **4 of the 12 columns, 2 rows high**
+## Open invoices
+- Tables: **invoices**
+- **Filter +** → **status** (under *invoices*) → **is one of** → **open** on → **overdue** on → **partially_paid** on
+- **Summarize +**
+- **Display** → Title: `Open invoices`
+- Pull its lower right corner: **4 of the 12 columns, 2 rows high**
+## Tickets not closed
+- Tables: **support_tickets** (in *dash_demo*)
+- **Filter +** → **is not** → **closed**
+- **Summarize +**
+- **Display** → Title: `Tickets not closed`
+- Pull its lower right corner: **4 of the 12 columns, 2 rows high**
+## Care plan MRR
+- Tables: **subscriptions**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 27338837cfeb
+- **Display** → Title: `Care plan MRR`
+- Pull its lower right corner: **4 of the 12 columns, 2 rows high**
+## Orders per month
+- Tables: **orders**
+- **Filter +** → **status** → **is not** → **cancelled**
+- **Summarize +**
+- **Summarize +**
+- Group by: **order_ts** → **by month**
+  says Split it: one row for each
+- **Display** → Chart type: **Combo** → Value name (the 1st): `Orders` → Value name (the 2nd): `Revenue` → Title: `Orders per month`
+- Pull its lower right corner: **8 of the 12 columns, 4 rows high**
+## Spend by category
+- Tables: **order_lines**
+- **Filter +** → **status** (under *Order*) → **is not** → **cancelled**
+- **Summarize +** → **Sum** → **line_amount**
+- Group by: **9 more** → **category** (under *Product*)
+- **Sort +**
+  says Say what comes first
+- **Display** → Chart type: **Donut** → Title: `Spend by category`
+- Pull its lower right corner: **4 of the 12 columns, 4 rows high** → Drag its title bar to **column 9, row 6**
+## Last 20 orders
+- Tables: **orders**
+- **Sort +**
+- **Limit +** → How many rows at most: `20`
+  says Keep only the first rows
+- **Only one** → Raw data: **order_ts** → Raw data: **channel** → Raw data: **status** → Raw data: **total_amount** → Raw data: **carrier** → Raw data: **promised_date** → Raw data: **delivered_ts**
+- **Display** → Columns: **Order date** → Title: `Ordered` → Date format: **Sep 10, 2026** → **Back to all columns**
+- Columns: **Total amount** → Title: `Total` → **Back to all columns**
+- Columns: **Promised date** → Title: `Promised` → **Back to all columns**
+- Columns: **Delivered date** → Title: `Delivered` → Date format: **Sep 13, 2026** → **Back to all columns**
+- Title: `Last 20 orders`
+- Pull its lower right corner: **6 of the 12 columns, 4 rows high**
+## Tickets
+- Tables: **support_tickets** (in *dash_demo*)
+- **Sort +**
+- Raw data: **customer_id** → Raw data: **order_id** → Raw data: **agent_id** → Raw data: **first_response_ts** → Raw data: **resolved_ts** → Raw data: **sla_hours** → Raw data: **reopened**
+- **Display** → Columns: **Opened date** → Title: `Opened` → Date format: **Sep 16, 2026** → **Back to all columns**
+- Columns: **CSAT score** → Title: `CSAT` → **Back to all columns**
+- Pull its lower right corner: **6 of the 12 columns, 4 rows high** → Drag its title bar to **column 7, row 10**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

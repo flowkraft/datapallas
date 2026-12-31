@@ -1,0 +1,83 @@
+# Subscriptions: MRR & Churn
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Subscriptions: MRR & Churn`
+  says Give your dashboard a name
+## Settings of the dashboard
+- **Dashboard settings** (the gear) → Currency: **EUR Euro** → **Close**
+  says All amounts are in euros: say it once
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → search `subscriptions plan` → **plan** (under *dash_demo.subscriptions*) → Readers pick: **Several**
+  says Let your readers choose what they see
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste af57511c9420
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## MRR per month
+- Tables: **subscriptions**
+  says Click a table, and it becomes a widget
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste b6a3722412c3
+  says Need more than clicks? Write your own SQL
+- Visualize as: **Trend**
+  says Want another look? One click
+- **Display** → Title: `MRR per month`
+  says Give it a name people know
+- Pull its lower right corner: **5 of the 12 columns, 3 rows high**
+## Active subscribers
+- Tables: **subscriptions**
+- **Filter +** → **cancel_date** → **is empty**
+  says Keep only the rows that count
+- **Summarize +**
+  says Say what to add up or count
+- **Display** → Title: `Active subscribers`
+- Pull its lower right corner: **4 of the 12 columns, 3 rows high**
+## Churn last month
+- Tables: **subscriptions**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 326000b3accb
+- Visualize as: **Gauge**
+- **Display** → Maximum: `5` → Colored ranges: **3** → up to (the 1st): `1` → up to (the 2nd): `2`
+## MRR movement over the last 12 months
+- Tables: **subscription_changes**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste faca7e2a4aec
+- **Display** → Chart type: **Waterfall** → Title: `MRR movement over the last 12 months`
+- Pull its lower right corner: **8 of the 12 columns, 5 rows high**
+## Churn reasons
+- Tables: **subscriptions**
+- **Filter +** → **status** → **cancelled**
+- **Summarize +**
+- Group by: **cancel_reason**
+  says Split it: one row for each
+- **Sort +**
+  says Say what comes first
+- **Display** → Value name: `Subscribers` → Title: `Churn reasons`
+- Pull its lower right corner: **4 of the 12 columns, 5 rows high** → Drag its title bar to **column 9, row 5**
+## MRR by plan
+- Tables: **subscriptions**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste fd293315d848
+- **Display** → Chart type: **Area** → Title: `MRR by plan`
+## Subscribers still active, by cohort, %
+- Tables: **subscriptions**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste dbd869242762
+- Visualize as: **Pivot**
+- **Display** → **Swap rows and columns** → **Heat map** on → Title: `Subscribers still active, by cohort, %`
+  says The stronger the color, the higher the number
+- Pull its lower right corner: **6 of the 12 columns, 4 rows high** → Drag its title bar to **column 7, row 10**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

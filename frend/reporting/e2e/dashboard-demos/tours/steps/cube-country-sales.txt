@@ -1,0 +1,102 @@
+# Country Sales
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Country Sales`
+  says Give your dashboard a name
+- (in brief only)
+  says On the left, your data: tables, and cubes made from them
+- (in brief only)
+  says In the middle, your dashboard. Still empty
+## Settings of the dashboard
+- **Dashboard settings** (the gear) → Currency: **EUR Euro** → **Close**
+  says All amounts are in euros: say it once
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → search `shop_customers country` → **country** (under *cube_demo.shop_customers*)
+  says Let your readers choose the country
+- **Done**
+  says There it is, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste f2cff71b469d
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Net Sales
+- Cubes: **Online Sales**
+  says Now the numbers. We have a good cube, built exactly for sales
+- tick **Net Sales**
+  says Tick one, and it is there
+- Pull its lower right corner: **6 of the 12 columns, 2 rows high**
+## The panel on the right
+- (in brief only)
+  says On the right, how to draw it
+- (in brief only)
+  says The orange dot is the Smart Default: what fits your data best
+- (in brief only)
+  says The greyed out ones do not fit. Hover over them to see why: “Chart needs a name or a date, and a number”
+- (in brief only)
+  says Want another one? Click it
+- (in brief only)
+  says Data: what the widget shows
+- (in brief only)
+  says Measures are the numbers
+- (in brief only)
+  says Group by splits them: per channel, per country…
+- (in brief only)
+  says ▽ beside a field keeps only what you want of it
+- (in brief only)
+  says ⇅ beside what you ticked sorts by it
+- (in brief only)
+  says Finetune: the same in SQL, when clicks are not enough
+- (in brief only)
+  says Display: how it looks. Its title, how its numbers are written, and more
+## Units
+- Cubes: **Online Sales**
+  says Units sold? Again our sales cube. It has them too
+- tick **Units**
+- **▽** beside **Status** → tick **Cancelled** → tick **Returned** → tick **All except the ticked ones** → **Apply**
+  says Leave out what was cancelled or returned
+- Pull its lower right corner: **6 of the 12 columns, 2 rows high**
+## Orders by Channel
+- Cubes: **Online Sales**
+- tick **Channel** → tick **Orders**
+  says Add something to compare, and it becomes a chart
+- **▽** beside **Status** → tick **Cancelled** → tick **Returned** → tick **All except the ticked ones** → **Apply**
+## Net Sales by Category
+- Cubes: **Online Sales**
+- open **Products** → tick **Category** → tick **Net Sales**
+- **⇅** beside **Net Sales**
+  says The largest first
+- Visualize as: **Table**
+  says Prefer a table? One click
+- Pull its lower right corner: **6 of the 12 columns, 4 rows high** → Drag its title bar to **column 7, row 4**
+## Ask your own questions
+- Cubes: **Online Sales**
+  says One more thing: let your readers ask their own questions
+- tick **Channel** → tick **Net Sales**
+- **▽** beside **Status** → tick **Cancelled** → tick **Returned** → tick **All except the ticked ones** → **Apply**
+- Visualize as: **Table**
+- **Viewers pick the fields** on
+  says Now they pick what they want to see
+- **Display** → Title: `Ask your own questions`
+  says Give it a name people know
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see
+- (in brief only)
+  says They pick Germany…
+- (in brief only)
+  says …and everything follows
+- (in brief only)
+  says Here they ask their own: tick, and the cube answers
+- (in brief only)
+  says No idea what to ask? Data Stories, one click on Show Me
+- (in brief only)
+  says And that is all of it

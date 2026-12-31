@@ -1,0 +1,90 @@
+# Sales Pipeline
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Sales Pipeline`
+  says Give your dashboard a name
+## Settings of the dashboard
+- **Dashboard settings** (the gear) → Currency: **EUR Euro** → **Close**
+  says All amounts are in euros: say it once
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → **List of choices** → Label: `Rep` → Choices from: **SQL** → SQL: paste this → **More options** → The values are: **Whole numbers** → Name in SQL: `repEmployeeId`
+  paste cd0ef8dd9486
+  says Let your readers choose what they see
+- **Add a filter** → **One day** → Label: `Closing from` → **More options** → Name in SQL: `closeFrom` → Starts with: **First day of this quarter**
+- **Add a filter** → **One day** → Label: `Closing to` → **More options** → Name in SQL: `closeTo` → Starts with: **Last day of this quarter**
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste e013b3152f64
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Open pipeline
+- Tables: **crm_opportunities**
+  says Click a table, and it becomes a widget
+- **Filter +** → **is not one of** → **won** on → **lost** on
+  says Keep only the rows that count
+- **Filter +** → **expected_close_date** → the link icon → **Closing from** → the link icon → **Closing to**
+- **Filter +** → **owner_employee_id** → **=** → the link icon → **Rep**
+- **Summarize +** → **Sum**
+  says Say what to add up or count
+- **Display** → Title: `Open pipeline`
+  says Give it a name people know
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## Weighted pipeline
+- **Open pipeline** → **⋯** in its title bar → **Duplicate**
+  says The next one is almost the same: copy it
+- **Data** → Calculated columns: **Write a formula** → Its name: `weighted` → Formula: `amount * probability_pct / 100` → Summarize: **amount** → **weighted**
+- **Display** → Number format: **Currency (€56,625.00)** → **More options** → Decimals: `0` → Title: `Weighted pipeline`
+## Quota attainment this quarter
+- Tables: **crm_opportunities**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste da23df404697
+  says Need more than clicks? Write your own SQL
+- Visualize as: **Gauge**
+  says Want another look? One click
+- **Display** → Maximum: `150` → Colored ranges: **2** → up to: `100` → Title: `Quota attainment this quarter`
+## Next quarter's pipeline / its quota
+- Tables: **crm_opportunities**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 9cb622696788
+- **Display** → Title: `Next quarter's pipeline / its quota`
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## Open deals by stage, any close date
+- Tables: **crm_opportunities**
+- **Filter +** → **is not one of** → **won** on → **lost** on
+- **Filter +** → **owner_employee_id** → **=** → the link icon → **Rep**
+- **Summarize +**
+- Group by: **stage**
+  says Split it: one row for each
+- **Sort +**
+  says Say what comes first
+- **Display** → Chart type: **Funnel** → Title: `Open deals by stage, any close date`
+- Pull its lower right corner: **6 of the 12 columns, 5 rows high**
+## Win rate by lead source
+- Tables: **crm_opportunities**
+- **Filter +** → **is one of** → **won** on → **lost** on
+- **Filter +** → **owner_employee_id** → **=** → the link icon → **Rep**
+- **Summarize +** → **Percentage of rows** → **won**
+- Group by: **lead_source**
+- **Sort +**
+- **Display** → Value name: `Win rate %` → Title: `Win rate by lead source`
+- Pull its lower right corner: **6 of the 12 columns, 5 rows high**
+## Open deals closing in the window
+- Tables: **crm_opportunities**
+- **Filter +** → **is not one of** → **won** on → **lost** on
+- **Filter +** → **expected_close_date** → the link icon → **Closing from** → the link icon → **Closing to**
+- **Filter +** → **owner_employee_id** → **=** → the link icon → **Rep**
+- **Sort +** → **expected_close_date** → **oldest first**
+- **Display** → Title: `Open deals closing in the window`
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

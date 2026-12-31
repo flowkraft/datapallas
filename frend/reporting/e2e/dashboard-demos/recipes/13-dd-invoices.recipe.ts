@@ -83,7 +83,7 @@ The four numbers are the position: the first two always read the data's own mont
     {
       kind: 'cubeFields',
       cube: {
-        dimensions: ['IssuedAt', 'Status'],
+        dimensions: ['Status', 'IssuedAt'],
         measures: ['Billed'],
         granularities: { IssuedAt: 'month' },
       },

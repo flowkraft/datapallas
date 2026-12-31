@@ -1,0 +1,49 @@
+# Cohort Retention
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas. If it comes with the currency of your last one, set that to None (the gear)
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Cohort Retention`
+  says Give your dashboard a name
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → **List of choices** → Label: `Customer type` → Choices from: **My own** → Choices: `all=All, business, consumer` → Readers pick: **One, as buttons** → **More options** → **One has to be picked (no “All”)** on → Name in SQL: `customerType`
+  says Let your readers choose what they see
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste 34a48187a43d
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Retention by cohort
+- Tables: **orders**
+  says Click a table, and it becomes a widget
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste d101b4fd1d54
+  says Need more than clicks? Write your own SQL
+- Visualize as: **Pivot**
+  says Want another look? One click
+- **Display** → **Heat map** on → Title: `Retention by cohort`
+  says Give it a name people know
+- Pull its lower right corner: **the whole width, 6 rows high**
+## Retention curve: the ten months either side of March 2025
+- Tables: **orders**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 8a524b561d6c
+- **Display** → Title: `Retention curve: the ten months either side of March 2025`
+- Pull its lower right corner: **8 of the 12 columns, 4 rows high**
+## Average 6-month retention
+- Tables: **orders**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 38a1926f8a33
+- **Display** → Title: `Average 6-month retention`
+- Pull its lower right corner: **4 of the 12 columns, 2 rows high**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

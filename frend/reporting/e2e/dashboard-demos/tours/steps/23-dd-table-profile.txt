@@ -1,0 +1,76 @@
+# Table Profile
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas. If it comes with the currency of your last one, set that to None (the gear)
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Table Profile`
+  says Give your dashboard a name
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → **List of choices** → Label: `Table` → Choices from: **SQL** → SQL: paste this → **More options** → **One has to be picked (no “All”)** on → Name in SQL: `tableName` → Starts with: **support_tickets**
+  paste cec8a7ec1788
+  says Let your readers choose what they see
+- **Add a filter** → **Text** → Label: `Column` → **More options** → **Has to be filled in** on → Name in SQL: `columnName` → Starts with: `priority`
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste 15eeda2c72b3
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Rows
+- Tables: **support_tickets** (in *dash_demo*)
+  says Click a table, and it becomes a widget
+- **Finetune** → Language: **Script** → paste the script → **Run Script**
+  paste 12508d4198b8
+  says Need more than SQL? Write a script
+- **Display** → Title: `Rows`
+  says Give it a name people know
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## Columns
+- Tables: **support_tickets** (in *dash_demo*)
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 06e3d528faa6
+  says Need more than clicks? Write your own SQL
+- **Display** → Title: `Columns`
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## Rows added in the last 30 days
+- Tables: **support_tickets** (in *dash_demo*)
+- **Finetune** → Language: **Script** → paste the script → **Run Script**
+  paste f6047c6bc897
+- **Display** → Title: `Rows added in the last 30 days`
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## Columns with NULLs
+- Tables: **support_tickets** (in *dash_demo*)
+- **Finetune** → Language: **Script** → paste the script → **Run Script**
+  paste 2de408f35716
+- **Display** → Title: `Columns with NULLs`
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## Column profile
+- Tables: **support_tickets** (in *dash_demo*)
+- **Finetune** → Language: **Script** → paste the script → **Run Script**
+  paste 7038bd38c25b
+- **Display** → **More options** → Rows per page: `10`
+- Columns: **Column name** → Title: `Column` → **Back to all columns**
+- Columns: **Column type** → Title: `Type` → **Back to all columns**
+- Columns: **Role guessed from the name** → Title: `Role, guessed` → **Back to all columns**
+- Columns: **Null percentage** → Title: `Nulls %` → **Back to all columns**
+- Columns: **Distinct values approx** → Title: `Distinct, approximate` → **Back to all columns**
+- Columns: **Smallest** → Title: `Min` → **Back to all columns**
+- Columns: **Largest** → Title: `Max` → **Back to all columns**
+- Title: `Column profile`
+- Pull its lower right corner: **the whole width, 5 rows high**
+## Distribution of the chosen column
+- Tables: **support_tickets** (in *dash_demo*)
+- **Finetune** → Language: **Script** → paste the script → **Run Script**
+  paste 16cd0dba0a03
+- **Display** → Value name: `Rows` → Title: `Distribution of the chosen column`
+- Pull its lower right corner: **the whole width, 4 rows high**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

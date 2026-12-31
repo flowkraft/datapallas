@@ -764,6 +764,7 @@
           ]
         },
         "displayConfig": {
+          "_auto_type": true,
           "widgetTitle": "Stock by SKU",
           "dslConfig": {
             "options": {

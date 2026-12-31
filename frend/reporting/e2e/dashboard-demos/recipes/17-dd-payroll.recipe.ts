@@ -60,7 +60,6 @@ The month first: what it cost, what a person was paid on average, and how many o
         summarize: [{ aggregation: 'AVG', field: 'gross_pay' }],
       },
     },
-    { kind: 'displayConfig', widget: 'value', config: { title: 'Average gross pay', format: 'currency' } },
     { kind: 'place', grid: { x: 4, y: 1, w: 4, h: 2 } },
 
     // Overtime hours
@@ -72,7 +71,6 @@ The month first: what it cost, what a person was paid on average, and how many o
         summarize: [{ aggregation: 'SUM', field: 'overtime_hours' }],
       },
     },
-    { kind: 'displayConfig', widget: 'value', config: { title: 'Overtime hours' } },
     { kind: 'place', grid: { x: 8, y: 1, w: 4, h: 2 } },
 
     // Cost per month by department

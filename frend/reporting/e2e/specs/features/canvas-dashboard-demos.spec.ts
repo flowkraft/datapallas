@@ -49,7 +49,7 @@ import { assertSameCanvas, stateOf } from '../../helpers/dashboard-demos/canvas-
 import { runRecipe, shotsEnabled } from '../../helpers/dashboard-demos/recipe-runner';
 import { createBuildShots } from '../../helpers/dashboard-demos/build-shots';
 import { takeDocsShots } from '../../helpers/dashboard-demos/docs-shots';
-import { createTourShots, recordsTours, touredDemo, type Toured } from '../../helpers/dashboard-demos/tour-shots';
+import { createTourShots, recordsTours, touredDemo } from '../../helpers/dashboard-demos/tour-shots';
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 import { COUNTRY_SALES, RECIPES } from '../../dashboard-demos/recipes';
 import {
@@ -174,32 +174,22 @@ test.describe('Dashboard Demos rebuilt in the Canvas', () => {
   test('(dashboard demos) Country Sales, the sample on a cube — rebuilt in the Canvas like a user, published, same as shipped', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
     const sample = 'g-cube-country-sales';
-    const toured: Toured = {
-      name: 'cube-country-sales', title: COUNTRY_SALES.title, pick: (body, { country }) => body.locator('#country').selectOption(country),
-    };
     let reportId: string | undefined;
 
     try {
-      const tour = recordsTours() ? await createTourShots(page, COUNTRY_SALES, toured) : undefined;
+      const tour = recordsTours() ? await createTourShots(page, COUNTRY_SALES, { name: 'cube-country-sales', title: COUNTRY_SALES.title }) : undefined;
       await withFreshCanvas(page, tour ? COUNTRY_SALES.title : 'E2E Country Sales', async (canvasId) => {
         await tour?.start();
         const published = await runRecipe(page, COUNTRY_SALES, { capture: tour?.capture });
         reportId = published.reportId;
         const canvasUrl = page.url();
 
-        // The canvas is the one that ships. Which of the cube's ready-made questions the page offers is said in the file only: the
-        // Canvas has no control for it, so what is built by clicks offers them all.
         const rebuilt = await readCanvas(page, canvasId);
-        const state = stateOf(rebuilt);
-        const offered = stateOf(loadShippedCanvas(sample)).widgets.at(-1).dataSource.visualQuery.showHints;
-        expect(state.widgets.at(-1).dataSource.visualQuery.showHints, 'a cube readers pick from offers its ready-made questions').toBe(true);
-        expect(offered, 'the sample offers six of them').toHaveLength(6);
-        state.widgets.at(-1).dataSource.visualQuery.showHints = offered;
-        if (writesCanvases) shipCanvas(sample, { ...rebuilt, state }, COUNTRY_SALES);
-        assertSameCanvas({ ...rebuilt, state }, loadShippedCanvas(sample));
+        if (writesCanvases) shipCanvas(sample, rebuilt, COUNTRY_SALES);
+        assertSameCanvas(rebuilt, loadShippedCanvas(sample));
 
         // And it works: the numbers of the whole shop, then of the one country a reader picks.
-        const [, net, units, byChannel, byCategory] = (state.widgets as WidgetState[]).map((w) => publishedTile(page, w.type, canvasComponentId(w)));
+        const [, net, units, byChannel, byCategory] = (stateOf(rebuilt).widgets as WidgetState[]).map((w) => publishedTile(page, w.type, canvasComponentId(w)));
         const watch = watchForErrors(page);
         const body = await openPublished(page, published.reportId);
         await expect(net, 'the shop, in money').toHaveText('€3,571,890', { timeout: 60_000 });

@@ -1,0 +1,94 @@
+# Customer Base & Growth
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas. If it comes with the currency of your last one, set that to None (the gear)
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Customer Base & Growth`
+  says Give your dashboard a name
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → search `customers segment` → **segment** (under *dash_demo.customers*) → Readers pick: **One, as buttons**
+  says Let your readers choose what they see
+- **Add a filter** → search `customers acquisition_channel` → **acquisition_channel** (under *dash_demo.customers*) → Readers pick: **Several** → **More options** → Name in SQL: `acquisitionChannel`
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste 958101ee4a61
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Customers
+- Tables: **customers**
+  says Click a table, and it becomes a widget
+- **Summarize +**
+  says Say what to add up or count
+- **Display** → Title: `Customers`
+  says Give it a name people know
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## New in the last 30 days
+- Tables: **customers**
+- **Filter +** → **signup_date** → **in the last … days** → value: `30`
+  says Keep only the rows that count
+- **Summarize +**
+- **Display** → Title: `New in the last 30 days`
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## New customers per month
+- Tables: **customers**
+- **Summarize +**
+- Group by: **7 more** → **signup_date** → **by month**
+  says Split it: one row for each
+- Visualize as: **Trend**
+  says Want another look? One click
+- **Display** → Title: `New customers per month`
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## Repeat buyers
+- Tables: **orders**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 1aa2a4ee530a
+  says Need more than clicks? Write your own SQL
+- **Display** → Title: `Repeat buyers`
+- Pull its lower right corner: **3 of the 12 columns, 3 rows high**
+## New customers per month by channel
+- Tables: **customers**
+- Calculated columns: **Write a formula** → Its name: `channel` → Formula: paste this
+  paste e4e3aabb33d9
+- **Filter +** → **signup_date** → **on or after** → value: `2024-01-01`
+- **Summarize +**
+- Group by: **8 more** → **signup_date** → **by month**
+- Group by: **8 more** → **channel**
+- **Display** → Title: `New customers per month by channel`
+- Pull its lower right corner: **8 of the 12 columns, 4 rows high**
+## Segment mix
+- Tables: **customers**
+- **Summarize +**
+- Group by: **segment**
+- **Sort +**
+  says Say what comes first
+- **Display** → Chart type: **Donut** → Title: `Segment mix`
+- Pull its lower right corner: **4 of the 12 columns, 4 rows high** → Drag its title bar to **column 9, row 5**
+## Customers by country
+- Tables: **customers**
+- **Summarize +**
+- Group by: **country_code**
+- **Sort +**
+- **Display** → Title: `Customers by country`
+- Pull its lower right corner: **6 of the 12 columns, 5 rows high**
+## Customers by lifetime orders
+- Tables: **orders**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 1794786c681b
+- **Display** → Chart type: **Bar** → Title: `Customers by lifetime orders`
+- Pull its lower right corner: **6 of the 12 columns, 5 rows high**
+## Newest customers
+- Tables: **customers**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 5d90954eac28
+- **Display** → **More options** → Rows per page: `10` → Title: `Newest customers`
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

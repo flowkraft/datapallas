@@ -1,0 +1,100 @@
+# Website Traffic & Conversion
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas. If it comes with the currency of your last one, set that to None (the gear)
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Website Traffic & Conversion`
+  says Give your dashboard a name
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → search `web_sessions started_ts` → **started_ts** (under *dash_demo.web_sessions*) → Label: `Period` → **More options** → **Has to be filled in** on → Name in SQL: `dateFrom` → Starts with: **Last 12 months**
+  says Let your readers choose the period…
+- **Add a filter** → search `web_sessions device` → **device** (under *dash_demo.web_sessions*) → Readers pick: **Several**
+  says …and the devices, more than one if they like
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste 8faf19a0cfee
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Estimated sessions (sampled 1 in 8)
+- Tables: **web_sessions**
+  says Click a table, and it becomes a widget
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 50e83b613046
+  says ${dateFrom}, ${dateTo} and ${device} are the filters you just made
+- **Display** → Title: `Estimated sessions (sampled 1 in 8)`
+  says Give it a name people know
+- Pull its lower right corner: **4 of the 12 columns, 3 rows high**
+## Conversion rate
+- Tables: **web_sessions**
+- **Summarize +** → **Percentage of rows** → **purchased**
+  says How many visits ended in a purchase?
+- Visualize as: **Gauge**
+  says A rate with a target: show it on a gauge
+- **Display** → Maximum: `8` → Colored ranges: **3** → up to (the 1st): `3` → up to (the 2nd): `5` → Title: `Conversion rate`
+  says Change its color at 3 and at 5
+## Sessions per week (sampled 1 in 8)
+- Tables: **web_sessions**
+- **Summarize +**
+- Group by: **started_ts** → **by week**
+  says Now the visits, week by week
+- Visualize as: **Trend**
+  says Was the last week better? A trend says it
+- **Display** → Title: `Sessions per week (sampled 1 in 8)`
+- Pull its lower right corner: **5 of the 12 columns, 3 rows high**
+## Session to product to cart to checkout to purchase
+- Tables: **web_sessions**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 9f94559ff036
+  says Count the five steps of a visit
+- **Display** → Chart type: **Funnel** → Title: `Session to product to cart to checkout to purchase`
+  says Where do visitors leave? A funnel shows it
+- Pull its lower right corner: **6 of the 12 columns, 5 rows high**
+## Sessions per week by device (sampled 1 in 8)
+- **Sessions per week (sampled 1 in 8)** → **⋯** in its title bar → **Duplicate**
+  says The next one is almost the same: copy it
+- **Data** → Group by: **another column** → **device** (under *web_sessions*)
+  says Split it by device
+- Visualize as: **Chart**
+  says And draw a line for each
+- **Display** → Title: `Sessions per week by device (sampled 1 in 8)`
+- Drag its title bar to **column 7, row 5** → Pull its lower right corner: **6 of the 12 columns, 5 rows high**
+## Checkout to purchase % per month - filter to mobile for the June story
+- Tables: **web_sessions**
+- **Filter +** → **reached_checkout**
+  says Only visits that reached the checkout
+- **Summarize +** → **Percentage of rows** → **purchased**
+  says How many of them bought?
+- Group by: **started_ts** → **by month**
+- **Display** → Value name: `Checkout to purchase %` → Title: `Checkout to purchase % per month - filter to mobile for the June story`
+## Sessions by weekday and hour
+- Tables: **web_sessions**
+- **Summarize +**
+- Group by: **started_ts** → **by day of the week**
+  says When do they come? Split it by weekday
+- Group by: **started_ts**
+- Visualize as: **Pivot**
+  says Days and hours together: a pivot table
+- **Display** → **Swap rows and columns** → **Heat map** on → **Column totals** off → Title: `Sessions by weekday and hour`
+  says The stronger the color, the more visits
+- Pull its lower right corner: **6 of the 12 columns, 4 rows high** → Drag its title bar to **column 7, row 10**
+## Conversion rate by traffic source
+- **Conversion rate** → **⋯** in its title bar → **Duplicate**
+  says Now copy the gauge
+- **Data** → **More options** → Group by: **traffic_source**
+  says Which source brings buyers?
+- **Sort +**
+  says Say what comes first
+- Visualize as: **Chart**
+- **Display** → Value name: `Conversion %` → Title: `Conversion rate by traffic source`
+- Drag its title bar to **the left edge, row 14** → Pull its lower right corner: **the whole width, 4 rows high**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

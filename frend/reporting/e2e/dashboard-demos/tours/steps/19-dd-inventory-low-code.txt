@@ -1,0 +1,84 @@
+# Inventory & Stock Health
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Inventory & Stock Health`
+  says Give your dashboard a name
+## Settings of the dashboard
+- **Dashboard settings** (the gear) → Currency: **EUR Euro** → **Close**
+  says All amounts are in euros: say it once
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → search `warehouses name` → **name** (under *dash_demo.warehouses*) → Label: `Warehouse`
+  says Let your readers choose what they see
+- **Add a filter** → **Yes / no** → Label: `Below reorder level only` → **More options** → Name in SQL: `belowReorderOnly` → **Starts switched on** on
+- **Add a filter** → search `products category` → **category** (under *dash_demo.products*) → Readers pick: **Several**
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste 32e4246cd6e9
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Stock value
+- Tables: **stock_levels**
+  says Click a table, and it becomes a widget
+- **Add a column calculated from others** → Its name: `stock_value` → Calculated columns: **reorder_level** → **unit_cost** (under *Product*)
+- **Summarize +** → **Sum** → **stock_value**
+  says Say what to add up or count
+- Pull its lower right corner: **4 of the 12 columns, 2 rows high**
+## SKUs below reorder level
+- Tables: **stock_levels**
+- **Filter +** → **qty_on_hand** → **<** → the link icon → **reorder_level**
+  says Keep only the rows that count
+- **Summarize +**
+- **Display** → Title: `SKUs below reorder level`
+  says Give it a name people know
+- Pull its lower right corner: **4 of the 12 columns, 2 rows high**
+## Slow-mover value, no sale in 90 days
+- Tables: **stock_levels**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 477bec224cfb
+  says Need more than clicks? Write your own SQL
+- **Display** → Title: `Slow-mover value, no sale in 90 days`
+- Pull its lower right corner: **4 of the 12 columns, 2 rows high**
+## Space used by warehouse, % of capacity
+- Tables: **stock_levels**
+- Calculated columns: **Write a formula** → Its name: `capacity_pct` → Formula: `100 * qty_on_hand / ` → Calculated columns: **column** → **capacity_units** (under *Warehouse*)
+- **Remove this filter** (the 2nd)
+- **Summarize +** → **Sum** → **capacity_pct**
+- Group by: **7 more** → **name** (under *Warehouse*)
+  says Split it: one row for each
+- **Sort +**
+  says Say what comes first
+- **Display** → Value name: `% of capacity` → **More options** → Axis maximum: `100` → Title: `Space used by warehouse, % of capacity`
+- Pull its lower right corner: **6 of the 12 columns, 5 rows high**
+## Slow movers by value, no sale in 90 days
+- Tables: **stock_levels**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 31a36cafc0ed
+- **Display** → Value name: `Value stuck` → Title: `Slow movers by value, no sale in 90 days`
+- Pull its lower right corner: **6 of the 12 columns, 5 rows high**
+## Stock by SKU
+- Tables: **stock_levels**
+- Calculated columns: **Write a formula** → Its name: `suggested_order` → Formula: paste this
+  paste 4411d38e7a31
+- **Filter +** → **qty_on_hand** → **<** → the link icon → **reorder_level** → **while “Below reorder level only” is ticked**
+- **Sort +** → **suggested_order**
+- **Sort +** → search `sku` → **sku** (under *Product*) → **A to Z**
+- **Sort +** → **name** (under *Warehouse*) → **A to Z**
+- **Limit +** → How many rows at most: `5000`
+  says Keep only the first rows
+- Raw data: **of Product and Warehouse** → **sku** (under *Product*) → Raw data: **product_id** → Raw data: **warehouse_id** → Raw data: **qty_on_hand** → Raw data: **reorder_level** → Raw data: **reorder_qty** → Raw data: **last_received_date** → Raw data: **last_sold_date** → Raw data: **of Product and Warehouse** → **name** (under *Product*) → Raw data: **of Product and Warehouse** → **category** (under *Product*) → Raw data: **of Product and Warehouse** → **name** (under *Warehouse*) → Raw data: **qty_on_hand** → Raw data: **reorder_level**
+- **Display** → **More options** → Rows per page: `10`
+- Columns: **Qty on hand** → Title: `On hand` → **Back to all columns**
+- Title: `Stock by SKU`
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

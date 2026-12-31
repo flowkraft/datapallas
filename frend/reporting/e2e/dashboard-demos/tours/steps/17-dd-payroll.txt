@@ -1,0 +1,86 @@
+# Payroll Cost
+## A new canvas
+- **New Canvas** → pick the connection **rbt-sample-northwind-duckdb-4f2 (duckdb)**
+  says Start with a new canvas
+  says First, pick the sample database. Not there? Configuration, More Settings, “Show sample connections”
+- **Untitled Canvas** (top left) → name it `Payroll Cost`
+  says Give your dashboard a name
+## Settings of the dashboard
+- **Dashboard settings** (the gear) → Currency: **EUR Euro** → **Close**
+  says All amounts are in euros: say it once
+## Filters for the readers
+- **Configure dashboard filters** (top right) → **Add a filter** → **List of choices** → Label: `Period` → Choices from: **SQL** → SQL: paste this → **More options** → The values are: **Days** → **One has to be picked (no “All”)** on → Starts with: **First day of this month**
+  paste 3e4fd893eb66
+  says Let your readers choose what they see
+- **Add a filter** → search `departments name` → **name** (under *dash_demo.departments*) → Label: `Department` → Readers pick: **Several**
+- **Done**
+  says There they are, above your dashboard
+## The heading
+- **UI Elements** → **Text Block**
+  says Start with a heading, so everyone knows what this is
+- Text: paste this → back to **Data Source**
+  paste 7955589dae09
+- Pull its lower right corner: **the whole width, 1 row high**
+  says Give it the room it needs
+## Payroll cost in the period
+- Tables: **payroll_lines**
+  says Click a table, and it becomes a widget
+- Calculated columns: **Write a formula** → Its name: `cost` → Formula: `gross_pay + employer_taxes + benefits`
+- **Filter +** → **on** → the link icon → **Period**
+  says Keep only the rows that count
+- **Summarize +** → **Sum** → **cost**
+  says Say what to add up or count
+- **Display** → Title: `Payroll cost in the period`
+  says Give it a name people know
+- Pull its lower right corner: **4 of the 12 columns, 2 rows high**
+## Average gross pay
+- Tables: **payroll_lines**
+- **Filter +** → **on** → the link icon → **Period**
+- **Summarize +** → **Average**
+- Pull its lower right corner: **4 of the 12 columns, 2 rows high**
+## Overtime hours
+- Tables: **payroll_lines**
+- **Filter +** → **on** → the link icon → **Period**
+- **Summarize +** → **Sum** → **overtime_hours**
+- Pull its lower right corner: **4 of the 12 columns, 2 rows high**
+## Cost per month by department
+- Tables: **payroll_lines**
+- Calculated columns: **Write a formula** → Its name: `cost` → Formula: `gross_pay + employer_taxes + benefits`
+- **Summarize +** → **Sum** → **cost**
+- Group by: **period_month** → **by month**
+  says Split it: one row for each
+- Group by: **9 more** → **name** (under *Employee › Department*)
+- **Display** → Chart type: **Bar** → Title: `Cost per month by department`
+- Pull its lower right corner: **8 of the 12 columns, 4 rows high**
+## What the cost is made of
+- Tables: **payroll_lines**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 76db8d36f7d8
+  says Need more than clicks? Write your own SQL
+- **Display** → Chart type: **Donut** → Title: `What the cost is made of`
+- Pull its lower right corner: **4 of the 12 columns, 4 rows high** → Drag its title bar to **column 9, row 4**
+## Warehouse overtime hours per month
+- Tables: **payroll_lines**
+- **Remove this filter**
+- **Filter +** → search `name` → **name** (under *Employee › Department*) → **Warehouse**
+- **Summarize +** → **Sum** → **overtime_hours**
+- Group by: **period_month** → **by month**
+- **Display** → Value name: `Overtime hours` → Title: `Warehouse overtime hours per month`
+## Cost change by department
+- Tables: **payroll_lines**
+- **Finetune** → Language: **SQL** → paste the SQL → **Run Query**
+  paste 484adbba6f12
+- Visualize as: **Table**
+  says Want another look? One click
+- **Display** → Columns: **People change** → Title: `People` → **Back to all columns**
+- Columns: **From more people** → Number format: **Currency (€23,530.06)** → **Back to all columns**
+- Columns: **From higher pay** → Number format: **Currency (-€8,289.20)** → **Back to all columns**
+- Title: `Cost change by department`
+- Pull its lower right corner: **6 of the 12 columns, 4 rows high** → Drag its title bar to **column 7, row 8**
+## Publish
+- **Publish Dashboard** → **Publish**
+  says Happy with it? Publish it
+  says It has its own page now. Share its address
+## What your readers see
+-
+  says This is what your readers see

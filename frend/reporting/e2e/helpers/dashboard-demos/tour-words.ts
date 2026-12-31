@@ -32,6 +32,12 @@ export interface Action {
   isGoneOnceDone?: boolean;
   /** What is typed, the key that is pressed, or the option that is chosen, as it is shown. */
   value?: string;
+  /** The other controls that are called the same and stand in the same list, window or panel. */
+  alike?: Array<Omit<Action, 'do'>>;
+  /** What stands in it before: its text, the option or the column that is chosen, or for a box to tick `true` or `false`. */
+  stood?: string;
+  /** It is in the row of the panel that was added or used just before: nobody has to be told where it is. */
+  isInItsRow?: boolean;
   /** Set by `wordsOf`: what is pasted. */
   pasted?: string;
 }
@@ -41,16 +47,16 @@ export const isOnOffer = (el: Element, chosen: string[]) =>
   chosen.every((value) => Array.from((el as HTMLSelectElement).options).some((o) => o.value === value || o.label === value));
 
 /** Runs in the page. */
-export const factsInPage = (el: Element, chosen: string[]) => {
+export const factsInPage = (used: Element, chosen: string[]) => {
   const clean = (text: string | null | undefined): string => (text ?? '').replace(/\s+/g, ' ').trim();
-  const isField = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || (el as HTMLElement).isContentEditable;
-  const options = Array.from((el as HTMLSelectElement).options ?? []);
+  const isAField = (of: Element): boolean => /^(INPUT|SELECT|TEXTAREA)$/.test(of.tagName) || (of as HTMLElement).isContentEditable;
   // A button that also explains itself ("Text Block", and below it "Notes, headings, captions") is told by its first words.
-  const row = el.closest('.rb-tree-row');
   const firstText = (of: Element): string => {
     const texts = document.createTreeWalker(of, NodeFilter.SHOW_TEXT);
+    // "of Customer, City" is one text on the screen, and two in the page.
+    const whole = (text: Node | null): string => (text?.nodeType === Node.TEXT_NODE ? text.nodeValue + whole(text.nextSibling) : '');
     let first = '';
-    while (!first && texts.nextNode()) first = clean(texts.currentNode.nodeValue);
+    while (!first && texts.nextNode()) first = clean(whole(texts.currentNode));
     return first;
   };
   const nameOf = (of: Element): string => clean(of.getAttribute('aria-label')) || clean(of.getAttribute('title'));
@@ -59,38 +65,54 @@ export const factsInPage = (el: Element, chosen: string[]) => {
     const label = (of as HTMLInputElement).labels?.[0];
     return of.tagName === 'SELECT' && label?.contains(of) ? firstText(label) : clean(label?.innerText);
   };
-  const group = el.closest('[role="group"][aria-label]');
-  // In a panel or a window: a part of it, a field by its label, a button by its text.
-  const nthOf = (one: Element, like: string, called: (of: Element) => string): number => {
-    if (!called(one) || el.closest('[cmdk-list]')) return 0;
-    const same = Array.from(el.closest('#configPanel, [role="dialog"]')?.querySelectorAll(like) ?? []).filter((of) => of.getClientRects().length > 0 && called(of) === called(one));
-    return same.length > 1 ? same.indexOf(one) + 1 : 0;
+  const isSeen = (of: Element): boolean => of.getClientRects().length > 0;
+  const factsOf = (el: Element) => {
+    const isField = isAField(el);
+    const options = Array.from((el as HTMLSelectElement).options ?? []);
+    const row = el.closest('.rb-tree-row');
+    const group = el.closest('[role="group"][aria-label]');
+    // In a panel or a window: a part of it, a field by its label, a button by its text.
+    const nthOf = (one: Element, like: string, called: (of: Element) => string): number => {
+      if (!called(one) || el.closest('[cmdk-list]')) return 0;
+      const same = Array.from(el.closest('#configPanel, [role="dialog"]')?.querySelectorAll(like) ?? []).filter((of) => isSeen(of) && called(of) === called(one));
+      return same.length > 1 ? same.indexOf(one) + 1 : 0;
+    };
+    const isOneOfMany = /^btnTable-/.test(el.id) && Array.from(document.querySelectorAll('[id^="btnTable-"]')).filter((one) => firstText(one) === firstText(el)).length > 1;
+    return {
+      id: el.id,
+      words: isField ? '' : firstText(el),
+      label: labelOf(el),
+      name: nameOf(el),
+      nth: isField ? nthOf(el, 'input, select, textarea', (of) => labelOf(of) || nameOf(of)) : group && firstText(el) ? nthOf(group, '[role="group"][aria-label]', nameOf) : nthOf(el, 'button', (of) => firstText(of) || nameOf(of)),
+      isInColumns: el.closest('#pickColumn') !== null,
+      group: group ? nameOf(group) : '',
+      heading: clean(isOneOfMany ? el.querySelector('span + span')?.textContent : el.closest('[cmdk-group]')?.querySelector('[cmdk-group-heading]')?.textContent),
+      field: clean((row?.querySelector('label') ?? (row?.lastElementChild as HTMLElement | null))?.innerText),
+      isCut: [el, ...Array.from(el.querySelectorAll('*'))].some((one) => one.children.length === 0 && clean(one.textContent) === firstText(el) && one.scrollWidth > one.clientWidth && one.clientWidth > 0),
+      isGoneOnceDone: options.some((o) => o.selected && o.label === 'Which one?'),
+      chosen: chosen.map((value) => options.find((o) => o.value === value || o.label === value)?.label ?? '').join(', '),
+    };
   };
-  const isOneOfMany = /^btnTable-/.test(el.id) && Array.from(document.querySelectorAll('[id^="btnTable-"]')).filter((one) => firstText(one) === firstText(el)).length > 1;
-  return {
-    id: el.id,
-    words: isField ? '' : firstText(el),
-    label: labelOf(el),
-    name: nameOf(el),
-    nth: isField ? nthOf(el, 'input, select, textarea', (of) => labelOf(of) || nameOf(of)) : group && firstText(el) ? nthOf(group, '[role="group"][aria-label]', nameOf) : nthOf(el, 'button', (of) => firstText(of) || nameOf(of)),
-    isInColumns: el.closest('#pickColumn') !== null,
-    group: group ? nameOf(group) : '',
-    heading: clean(isOneOfMany ? el.querySelector('span + span')?.textContent : el.closest('[cmdk-group]')?.querySelector('[cmdk-group-heading]')?.textContent),
-    field: clean((row?.querySelector('label') ?? (row?.lastElementChild as HTMLElement | null))?.innerText),
-    isCut: [el, ...Array.from(el.querySelectorAll('*'))].some((one) => one.children.length === 0 && clean(one.textContent) === firstText(el) && one.scrollWidth > one.clientWidth && one.clientWidth > 0),
-    isGoneOnceDone: options.some((o) => o.selected && o.label === 'Which one?'),
-    chosen: chosen.map((value) => options.find((o) => o.value === value || o.label === value)?.label ?? '').join(', '),
-  };
+  const placeOf = (of: Element): Element | null => of.closest('[cmdk-list], [role="dialog"], #configPanel');
+  const called = (of: Element): string => (isAField(of) ? labelOf(of) : firstText(of)) || nameOf(of);
+  const alike = called(used) === '' ? [] : Array.from((placeOf(used) ?? document).querySelectorAll(isAField(used) ? 'input, select, textarea' : 'button, a, [role="menuitem"], [cmdk-item]'))
+    .filter((of) => of !== used && !of.contains(used) && !used.contains(of) && called(of) === called(used) && placeOf(of) === placeOf(used) && isSeen(of));
+  const field = used as HTMLInputElement & HTMLSelectElement;
+  const stood = /^(checkbox|radio)$/.test(field.type) ? String(field.checked) : field.options ? field.selectedOptions[0]?.label : field.value;
+  // In a list the name of an entry, and its id, stand inside of it.
+  return { ...factsOf(used), alike: alike.map((of) => factsOf((of.matches('[cmdk-item]') && of.querySelector('[id^="item"]')) || of)), stood };
 };
 
 /** Done, and nothing a person needs to be told: it only opens the list in which the next thing is picked, or says "that is all". */
 const UNSAID: Array<(a: Action) => boolean> = [
-  ({ do: does, id }) => does === 'click' && /^select(FilterCol|AggField|AggWhereCol|SortCol)-/.test(id),
+  ({ do: does, id, isInItsRow }) => does === 'click' && /^select(FilterCol|AggField|AggWhereCol|SortCol)-/.test(id) && isInItsRow === true,
   // Into the editor, everything there marked, and what is pasted takes its place.
   ({ do: does, id }) => does === 'click' && /EditorInput$/.test(id),
   ({ do: does, value }) => /press$/i.test(does) && /^(Enter|Tab|Escape|End|Control\+a)$/.test(value ?? ''),
   // Nothing comes after the column that was picked into a formula.
   ({ do: does, value }) => does === 'type' && value === '',
+  // The dashboard is published, and all is done.
+  ({ id }) => id === 'btnPublishClose',
 ];
 export const saysNothing = (action: Action): boolean => UNSAID.some((is) => is(action));
 /** Of these a tour shows where they are, with the words of what is picked in the list. */
@@ -106,8 +128,12 @@ export const saysItself = (action: Action, said: string): boolean =>
 const BY_ID: Array<[RegExp, (a: Action) => string]> = [
   [/^btnAdd(Filter|Aggregation|Sort|Limit)$/, ({ group }) => `**${group} +**`],
   [/^btnGroupBy-/, ({ words }) => `Group by: **${words}**`],
+  // "9 more, also of Order and Product"
+  [/^btnMoreGroupBy$/, ({ words }) => `Group by: **${words.split(',')[0]}**`],
   // `order.status`, `dash_demo.orders.channel`: more than one table can have a column of this name, so its table is told, as the list has it.
   [/^itemColumn-.+\./, ({ id, words, heading }) => `**${words}** (under *${heading || titled(id.slice('itemColumn-'.length).split('.')[0])}*)`],
+  // A column of the table itself has its table told only where another one is called the same.
+  [/^itemColumn-/, ({ words, heading, alike }) => `**${words}**${alike?.length && heading ? ` (under *${heading}*)` : ''}`],
   [/^selectHavingOp-/, ({ value }) => `Keep only: **${value}**`],
   [/^btnWidgetActions-/, () => '**⋯** in its title bar'],
   [/^btnTable-/, ({ words, heading }) => `Tables: **${words}**${heading ? ` (in *${heading}*)` : ''}`],
@@ -158,6 +184,43 @@ export function wordsOf(action: Action): string {
   }
 }
 
+/** A tick that is as it should be is no click: the test leaves it alone too. */
+export const isLeftAlone = ({ do: does, stood }: Action): boolean => (does === 'check' && stood === 'true') || (does === 'uncheck' && stood === 'false');
+
+/** Whether what is typed, chosen or picked stands there already: then nobody has to do it. A column is picked for the box that was clicked last. */
+export function standsAlready({ do: does, id, value, stood }: Action, before: Action[]): boolean {
+  const picked = /^item(?:Column|Instead)-(.+)$/.exec(id)?.[1];
+  return picked ? picked === before.filter((one) => one.do === 'click').pop()?.stood : /^(fill|selectOption)$/.test(does) && value === stood;
+}
+
+/** Of these more than one is chosen: the columns of a table, and what a formula is made of. */
+const OF_MANY = /^(Raw data|Calculated columns)$/;
+/** Whether it sets once more what its stop has set already: then the first time was for nothing. A box to search in is asked again and again. */
+export function setsAgain({ do: does, id, label, group, isInColumns, isGoneOnceDone }: Action, said: string, before: Action[], clicks: string[]): boolean {
+  if (does === 'click') return group !== '' && !OF_MANY.test(group) && said.startsWith(group) && clicks.some((one) => one.startsWith(said.slice(0, said.indexOf('**') + 2)));
+  const sets = /^(fill|selectOption|check|uncheck)$/;
+  return sets.test(does) && !isInColumns && !isGoneOnceDone && before.some((one) => sets.test(one.do) && one.id === id && one.label === label);
+}
+
+/** The rows of a question: a condition, a number, an order, a filter a cube follows; and those of the window of the filters. `btnAggWhere-0`,
+ *  `selectAggWhereCol-0`: Agg 0. */
+const ROW = /^(?:select|input|btn)(Filter|Agg|Sort|CubeBind|Param)[A-Za-z]*-([^-]+)/;
+
+/** Whether a control is in the row that was added or used last. What is picked in a list is no control of the panel. */
+export function isInItsRow({ id }: Action, before: Action[]): boolean {
+  const [, part, row] = ROW.exec(id) ?? [];
+  const last = before.filter((one) => /^(btn|select|input)/.test(one.id) && !one.isInColumns).pop()?.id ?? '';
+  if (!part) return /^selectTimeBucket-/.test(id) && /^btn(GroupBy-|MoreGroupBy$)/.test(last);
+  return last.startsWith(`btnAdd${part}`) || (ROW.exec(last)?.[1] === part && ROW.exec(last)?.[2] === row);
+}
+
+/** How many controls these words fit where the action is done. After another click of its stop some have their place by that one: "⋯ in its title bar",
+ *  and what has no label in the row that was just added. */
+export function fits(action: Action, said: string, isFirst: boolean): number {
+  if (!isFirst && (/ its |^the link icon$/.test(said) || (action.do === 'selectOption' && !action.label && action.isInItsRow))) return 1;
+  return 1 + (action.alike ?? []).filter((other) => wordsOf({ ...other, do: action.do, value: action.value }) === said).length;
+}
+
 function paste(action: Action, said: string): string {
   action.pasted = action.value;
   return said;
@@ -168,16 +231,21 @@ function paste(action: Action, said: string): string {
 /** They only lead to where something is done: the stop is what is done there. */
 const OPENS = /^(btnDataTab|btnDisplayTab|btnMoreOptions|btnConfigureFilters|btnMoreFilterOptions)$/;
 export const opensOnly = (actions: Action[]): boolean => actions.every((action) => OPENS.test(action.id) || saysNothing(action));
+/** Whether the last of these opened something for nothing: the stop ends there, or the next click goes to a tab. */
+export const openedInVain = (actions: Action[], next?: Action): boolean =>
+  actions.length > 0 && OPENS.test(actions[actions.length - 1].id) && (!next || /^btn(Data|Display)Tab$/.test(next.id));
 
 /** Each of these is one thing to do, with what comes after it. */
-const BEGINS = /^(btnCanvasName|btnAdd(Filter|Aggregation|Sort|Limit|Parameter|FromQuery)|btnGroupBy-.*|btnMoreGroupBy|btnFilter-.*|btnOrder-.*|btnDataTab|btnDisplayTab|btnVisualizeAs-.*|btnOneColumn|btnAggMore-.*|btnDoneFilters|btnPublishDashboard|btnPublishClose|btnEditColumn-.*|txtWidgetTextContent)$/;
-/** Done one after the other, all in one stop: the columns of a table that are renamed, the fields of a cube that are ticked. */
-const TOGETHER = [/^(btnEditColumn-.*|inputColumn.*|btnCloseColumnSettings)$/, /^(chk-(dim|meas|seg)|gran|grp-join)-/];
+const BEGINS = /^(btnCanvasName|btnAdd(Filter|Aggregation|Sort|Limit|Parameter|FromQuery)|btnGroupBy-.*|btnMoreGroupBy|btnFilter-.*|btnOrder-.*|btnDataTab|btnDisplayTab|btnVisualizeAs-.*|btnAggMore-.*|btnDoneFilters|btnPublishDashboard|btnPublishClose|btnEditColumn-.*|txtWidgetTextContent)$/;
+/** The first of these is one thing to do, with the others that come after it: the columns a table shows, the conditions that are taken away. */
+const BEGINS_ONCE = [/^(btnOneColumn$|btnColumn-|btnAddLinkedColumn$)/, /^btnRemoveFilter-/];
+/** Done one after the other, all in one stop: what is set for a column of a table, from its name to the way back; the fields of a cube that are ticked. */
+const TOGETHER = [/^(btnEditColumn-.*|(input|select|chk)Column.*|btnCloseColumnSettings)$/, /^(chk-(dim|meas|seg)|gran|grp-join)-/];
 
 export function begins(action: Action, before: Action[]): boolean {
   if (before.length === 0 || opensOnly(before)) return false;
   if (action.id !== '' && TOGETHER.some((one) => one.test(action.id) !== one.test(before[before.length - 1].id))) return true;
-  return BEGINS.test(action.id);
+  return BEGINS.test(action.id) || BEGINS_ONCE.some((one) => one.test(action.id) && !before.some(({ id }) => one.test(id)));
 }
 
 // ── Its place ─────────────────────────────────────────────────────────────────
