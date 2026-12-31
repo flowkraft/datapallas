@@ -191,7 +191,7 @@
       "decision": "Is the site converting, where do visitors drop, and which traffic sources pay back.",
       "finding": "Mobile checkout to purchase fell from about 62% to 41% in June 2026 - a checkout bug - and was back at 62% in August; email visitors convert at 6.1%, about twice paid social's 2.7%.",
       "pattern": {
-        "name": "Events, the web half",
+        "name": "Website visits",
         "shows": "Visits over time, where they come from, how many visitors drop out at each step of the funnel, and which sources lead to a purchase.",
         "dataShape": "A log of visits or clicks, each with a time, a source, a device and a yes or no for whether the visit ended in a purchase.",
         "goodFit": "you run a website or an app and want to know where visitors are lost and which sources bring the ones who buy."
@@ -316,7 +316,7 @@
       "decision": "Who works when, and which tickets get picked up today.",
       "finding": "Mondays 09:00-11:00 are the peak - 1,059 tickets in those three cells against 83.33 for an average hour of the week - and urgent SLA breaches spiked in June 2026 with the checkout bug: 26.32% of that month's urgent tickets breached against 8.64% in every other month, 3.05 times the rate. The queue itself is small and slightly growing: 127 open, of which 40 are urgent or high and the oldest has been waiting 45 days, and over the 142 full weeks 13,868 tickets came in against 13,770 resolved.",
       "pattern": {
-        "name": "Events, the tickets half",
+        "name": "Support tickets",
         "shows": "When tickets come in (weekday and hour), how many are open and for how long, and which ones are late, by priority and by team.",
         "dataShape": "A list of tickets with the time opened, the time closed (empty while still open), a priority and the team that handles it.",
         "goodFit": "you manage a queue of requests and want to know when to have people ready and which tickets are running late."
