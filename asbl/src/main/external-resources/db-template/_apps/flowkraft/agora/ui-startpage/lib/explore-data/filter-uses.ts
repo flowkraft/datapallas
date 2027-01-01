@@ -180,13 +180,15 @@ export const bindingsFor = (fields: readonly CubeBindableMember[], { parameters,
 /** A number is not compared with a day, nor a text with a number. */
 const SORT: Record<string, string> = { integer: "number", decimal: "number", date: "day", datetime: "day" };
 const sortOf = (type: string) => SORT[type] ?? type;
+/** Whether what was compared with the one can be compared with the other. */
+export const isSameSort = (one: ParamMeta, other: ParamMeta): boolean => sortOf(one.type) === sortOf(other.type);
 
 /** Other filters, each still about its column for as long as it asks for something of the same sort. `names`: the new name of each that
  *  got one. */
 export function filtersAfter({ parameters: before, columns }: ParametersConfig, parameters: ParamMeta[], names: Record<string, string>, schema: SchemaInfo | null | undefined, dialect: SqlDialect): ParametersConfig {
   const kept = entriesOf(parameters).flatMap(({ param }) => {
     const was = before.find((p) => (names[p.id] ?? p.id) === param.id);
-    const on = placeOf(param, undefined, schema, dialect) ?? (was && sortOf(was.type) === sortOf(param.type) ? placeOf(was, columns, schema, dialect) : undefined);
+    const on = placeOf(param, undefined, schema, dialect) ?? (was && isSameSort(was, param) ? placeOf(was, columns, schema, dialect) : undefined);
     return on ? [[param.id, on] as const] : [];
   });
   return { parameters, ...(kept.length > 0 ? { columns: Object.fromEntries(kept) } : {}) };

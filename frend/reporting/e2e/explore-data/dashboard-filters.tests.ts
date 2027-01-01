@@ -6,7 +6,7 @@ import {
 } from "@/lib/explore-data/filter-kinds";
 import { cubeBindableMembers } from "@/lib/explore-data/cube-selection";
 import {
-  bindingsFor, columnIn, columnOf, conditionsFor, filtersAfter, following, isSameColumn, renamedBetween, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition,
+  bindingsFor, columnIn, columnOf, conditionsFor, filtersAfter, following, isSameColumn, isSameSort, renamedBetween, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition,
   withoutFilter, type Links,
 } from "@/lib/explore-data/filter-uses";
 import { reachesOf } from "@/lib/explore-data/filter-reach";
@@ -282,6 +282,11 @@ describe("FILTERS — the widgets that follow a filter", () => {
   });
   const follows = query([{ column: "channel", operator: "equals", value: "${channel}" }, { column: "is_paid", operator: "equals", value: "true", switchParam: "only_paid" }], { limitParam: "top" });
   const reading = byClicks("reading", follows);
+  it("what it was compared with can be compared with it for as long as it asks for something of the same sort", () => {
+    const [channel] = on("channel"), asks = (kind: Parameters<typeof asKind>[1]) => asKind({ param: channel }, kind)[0];
+    expect(FILTER_KINDS.filter(({ value }) => isSameSort(channel, asks(value))).map(({ value }) => value)).toEqual(["list", "text"]);
+    expect([isSameSort(asks("day"), asks("moment")), isSameSort(asks("day"), asks("number"))]).toEqual([true, false]);
+  });
   it("a widget reads a filter in a condition, a switch, a number of rows, its SQL or its script", () => {
     const ids = (name: string) => widgetsReading([name], [reading, free, widget("sql", { mode: "sql", sql: "SELECT ${top}" }), widget("script", { mode: "script", script: "ctx.params.top" })]).map((w) => w.id);
     expect([ids("channel"), ids("only_paid"), ids("top"), ids("chan")]).toEqual([["reading"], ["reading"], ["reading", "sql", "script"], []]);

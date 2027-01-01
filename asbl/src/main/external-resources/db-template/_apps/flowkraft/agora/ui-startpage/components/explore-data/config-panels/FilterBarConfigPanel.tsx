@@ -6,7 +6,7 @@ import { asDerivedWrite, linksFor, useCanvasStore, type ParamChoice, type ParamM
 import {
   asKind, entriesOf, filterOfKind, filterOnColumn, freeId, idOfLabel, kindOfFilter, rangeToIdOf, replaced, FILTER_KINDS, type FilterEntry, type FilterKind,
 } from "@/lib/explore-data/filter-kinds";
-import { columnIn, columnOf, isSameColumn, renamedBetween, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition, filtersAfter, withoutFilter, type FilterColumn } from "@/lib/explore-data/filter-uses";
+import { columnIn, columnOf, isSameColumn, isSameSort, renamedBetween, renamedChoices, renamedIn, widgetsReading, widgetsToFilter, withColumn, withCondition, filtersAfter, withoutFilter, type FilterColumn } from "@/lib/explore-data/filter-uses";
 import { cubeBindableMembers } from "@/lib/explore-data/cube-selection";
 import { isProven } from "@/lib/explore-data/link-proof";
 import { ask, askOfCube, follow as followInQuestion, NO_FIELDS } from "@/lib/explore-data/question-clicks";
@@ -194,7 +194,8 @@ export function FilterBarConfigPanel({ open, isBeside = false, onClose, drawn, t
     const others = params.filter((p) => p !== entry.param && p !== entry.to);
     const by = asKind(entry, kind).map((p) => ({ ...p, id: others.some((o) => o.id === p.id) ? freeId(p.id, others) : p.id }));
     write(replaced(params, entry, by), { [entry.param.id]: by[0].id });
-    forget(namesOf(entry).filter((name) => !by.some((p) => p.id === name)));
+    // A question that compares it with the name of a channel has nothing to compare with a yes or no.
+    forget(namesOf(entry).filter((name) => !by.some((p) => p.id === name) || !isSameSort(entry.param, by[0])));
   };
 
   /** Every question that reads a filter reads it by its new name, SQL and scripts too. */
