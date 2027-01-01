@@ -1,6 +1,9 @@
 // The screenshots a person takes while they go through a test. An execution has a folder of its own, made with its first
 // screenshot: the pictures as they were taken, and shots.json, which says what each one is; screenshots.html shows it at
 // /shots/<execution>/. It is output of that execution like any other: gone when the next one starts.
+//
+// With "Take Screenshots" on, the recorder of the website's tours (../helpers/dashboard-demos/tour-shots.ts) leaves its own in tours/ of the
+// same folder. They are for this page alone: the website takes its tours from the e2e run of a release, and from nowhere else.
 import * as fs from 'fs';
 import * as http from 'http';
 import * as os from 'os';
@@ -26,6 +29,9 @@ export function newExecution(title: string): string {
   taken = 0;
   return `${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}-${slug(title)}`;
 }
+
+/** What the recorder takes for the results of an e2e run: it puts its tours beside them. Nothing else is written there. */
+export const filmOf = (execution: string): string => path.join(OUTPUT, execution, 'playwright.json');
 
 /** One element is cut out of the picture of the whole screen, so it is exactly what is seen. */
 function cutOut(whole: Buffer, { x, y, w, h }: { x: number; y: number; w: number; h: number }): Buffer {
@@ -67,10 +73,10 @@ export function dropShot(execution: string, title: string, shots: Shot[], file: 
 
 /** Answers /shots/<execution>/ and what that page loads from there. */
 export function serveShots(address: string, res: http.ServerResponse): void {
-  const [, execution, file] = /^\/shots\/([\w-]+)\/(\w[\w.-]*)?$/.exec(address) ?? [];
+  const [, execution, file] = /^\/shots\/([\w-]+)\/((?:tours\/[\w-]+\/)?\w[\w.-]*)?$/.exec(address) ?? [];
   const at = file ? path.join(OUTPUT, execution, file) : path.join(__dirname, 'screenshots.html');
   if (!execution || !fs.existsSync(at)) return void res.writeHead(404).end('There is no such screenshot.');
-  const type = { '.png': 'image/png', '.json': 'application/json', '.html': 'text/html; charset=utf-8' }[path.extname(at)] ?? 'text/plain';
-  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': type === 'image/png' ? 'private, max-age=86400' : 'no-store' });
+  const type = { '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json', '.html': 'text/html; charset=utf-8' }[path.extname(at)] ?? 'text/plain';
+  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': type.startsWith('image/') ? 'private, max-age=86400' : 'no-store' });
   fs.createReadStream(at).pipe(res);
 }

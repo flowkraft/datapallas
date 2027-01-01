@@ -14,6 +14,7 @@ import * as fs from 'fs';
 import Module from 'module';
 import * as path from 'path';
 
+import { notOfTheTest as tool } from '../helpers/calls-not-of-the-test';
 import { E2E, lastLineOfTest, Place, REPORTING } from './code';
 import { recipeNow, skipPreparation } from './skip-preparation';
 
@@ -56,9 +57,6 @@ interface Step { key: string; title: string; code: string; begun: boolean; place
 /** The test has a DataPallas of its own (bench.ts): its preparation is real, and worth looking at. */
 const ON_THE_BENCH = process.env.STEP_THROUGH_ON === 'bench';
 
-/** The calls of this file itself: they never wait for the person. */
-const tool = new AsyncLocalStorage<boolean>();
-
 /**
  * `action`: stand still before the next action. `step`: before the next step of the test. `end`: run it to its end.
  * `leave`: only its clean-up is left.
@@ -78,6 +76,8 @@ let back = false;
 let used = false;
 /** The next one must find everything as the file's first one did, on what is prepared: the way goes back to it, or the last one was left midway. */
 let anew = false;
+/** The browser was started with the camera on (tellTours): its tests are recorded. */
+let filmed = false;
 /** Before that Playwright cleans up completely, like after a test that failed. */
 let thorough = false;
 /** The person goes through what is done before the first test too. Otherwise that goes by itself. */
@@ -135,8 +135,8 @@ Connection.prototype.sendMessageToServer = async function (
   object: any, method: string, params: any, apiName: string, frames: Frame[], wallTime: number,
 ) {
   // what Playwright notes about a wait is no action, and has to stay in its order: one that comes too early ends the process
-  if (tool.getStore() || method === 'waitForEventInfo') return send.call(this, object, method, params, apiName, frames, wallTime);
-  const ofTheTest = await beforeCall(object, method, params, apiName, frames ?? []);
+  const isNoAction = tool.getStore() || method === 'waitForEventInfo';
+  const ofTheTest = !isNoAction && (await beforeCall(object, method, params, apiName, frames ?? []));
   const call = send.call(this, object, method, params, apiName, frames, wallTime);
   const result = await (ofTheTest ? unlessCutOff(call) : call);
   if (method === 'setViewportSize' && object === watched) await tool.run(true, showAllOfIt);
@@ -199,8 +199,9 @@ async function beforeCall(object: any, method: string, params: any, apiName: str
     if (goesOn && pace) await rest(call, step, text);
     if (isLeaving() || passing) throw passing ? passedBy() : stopped();
     if (!goesOn || pausing) await pause(call, step, text);
+    if (recorded && params.selector === '#btnPublishConfirm') await assertIsFree(); // one may have come since the test began
     used = true;
-    tell({ t: 'running', count, text, step });
+    tell({ t: 'running', count, text, step, filmed });
   } finally {
     release();
   }
@@ -228,7 +229,7 @@ const isLeaving = (): boolean => mode === 'leave'; // asked again after a wait: 
 
 /** Time to look at the screen as the last action left it; then the place of the next one is shown on it. */
 async function rest(call: Call, step: Step, text: string): Promise<void> {
-  tell({ t: 'next', count, text, step });
+  tell({ t: 'next', count, text, step, filmed });
   resting = true;
   let shown = false;
   for (const from = Date.now(); !pausing && !isLeaving() && Date.now() - from < pace; ) {
@@ -244,7 +245,7 @@ async function pause(call: Call, step: Step, text: string): Promise<void> {
   pausing = false;
   await new Promise<void>((go, stop) => {
     waiting = { call, go, stop };
-    tell({ t: 'paused', count, text, step });
+    tell({ t: 'paused', count, text, step, filmed });
   });
   waiting = null;
 }
@@ -374,11 +375,14 @@ Waiter.prototype.rejectOnTimeout = function (timeout: number, message: string) {
 };
 
 /** So many pixels of the picture, in each direction, are one of the page: a person's screen has more than one too. */
-const DENSITY = 1.5;
+let density = 1.5;
 const launch = BrowserType.prototype.launch;
-BrowserType.prototype.launch = function (options: any = {}) {
+BrowserType.prototype.launch = async function (options: any = {}) {
+  await isSetUp;
+  beginFilm();
+  density = filmed ? 1 : 1.5; // in a sharper browser the letters have other places than on the screenshots of a release
   // no window on a server, the scroll bars a person sees, and letters as sharp as on their screen
-  const args = [...(options.args ?? []), `--force-device-scale-factor=${DENSITY}`];
+  const args = [...(options.args ?? []), ...(filmed ? [] : [`--force-device-scale-factor=${density}`])];
   return launch.call(this, { ...options, args, headless: true, ignoreDefaultArgs: ['--hide-scrollbars'] });
 };
 
@@ -389,6 +393,8 @@ TestInfoImpl.prototype._addStep = function (data: any, parent: any) {
   const { complete } = step;
   if (data.title === 'Before Hooks') {
     [holding, count, stepNow] = [null, 0, ''];
+    stopTheLastTour();
+    recorded = '';
     tell({ t: 'test', ...named() });
   }
   if (data.category === 'test.step') namedSteps.push({ id: step.stepId, title: data.title });
@@ -703,6 +709,52 @@ function waitText(method: string, params: any): string {
   return '';
 }
 
+// ── The camera ───────────────────────────────────────────────────────────────
+
+/** Where the recorder of the website's tours (tour-shots.ts) is to put them; '': the camera is off. It counts from the next browser that is started. */
+let filmTo = '';
+function beginFilm(): void {
+  filmed = !!filmTo;
+  if (filmed) process.env.E2E_JSON_REPORT = filmTo;
+  else delete process.env.E2E_JSON_REPORT;
+}
+let stopTheLastTour: () => void = () => {};
+/** The title of the dashboard that is being recorded, until it is published and checked. */
+let recorded = '';
+
+/** With the camera on a test is recorded as in a release, by the same recorder. The page hears when it begins, and of every stop that has its pictures. */
+function tellTours(): void {
+  const recorder = require('../helpers/dashboard-demos/tour-shots');
+  const { createTourShots } = recorder;
+  stopTheLastTour = recorder.stopListening;
+  recorder.createTourShots = async (page: any, recipe: any, toured: { name: string; title: string }) => {
+    const folder = path.join(path.dirname(process.env.E2E_JSON_REPORT!), 'tours', toured.name);
+    const tellIt = (): void => tell({ t: 'tour', name: toured.name, dashboard: toured.title, isReady: fs.existsSync(folder) });
+    fs.rmSync(folder, { recursive: true, force: true });
+    tellIt();
+    recorded = toured.title;
+    await assertIsFree();
+    const shots = await createTourShots(page, recipe, toured, tellIt);
+    const finish = async (published: unknown): Promise<void> => {
+      try {
+        await shots.finish(published);
+      } finally {
+        recorded = '';
+        tellIt();
+      }
+    };
+    return { ...shots, finish };
+  };
+}
+
+/** Recorded, a test publishes under the name of the real dashboard: one that a person has published under it here would be replaced, and then deleted. */
+async function assertIsFree(): Promise<void> {
+  const reports = (await (await fetch('http://localhost:9090/api/reports')).json()) as Array<{ folderName: string }>;
+  const address = recorded.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); // as CanvasExportService makes it
+  if (!reports.some(({ folderName }) => folderName === address)) return;
+  throw new Error(`There is a published dashboard “${recorded}” on this DataPallas already. With Take Screenshots on, this test publishes its own under the same name and deletes it at the end: the one that is there would be lost. It was left as it is. Give that one another name, or switch Take Screenshots off.`);
+}
+
 // ── The live picture ─────────────────────────────────────────────────────────
 
 let watched: any = null;
@@ -717,7 +769,7 @@ async function watch(page: any): Promise<void> {
   session.on('Page.screencastFrame', (frame: any) => tool.run(true, () => {
     const picture = Buffer.from(frame.data, 'base64');
     picture[13] = 1; // where a JPEG says how dense it is, in dots per inch: the page that shows it reads it there
-    for (const at of [14, 16]) picture.writeUInt16BE(96 * DENSITY, at);
+    for (const at of [14, 16]) picture.writeUInt16BE(96 * density, at);
     tell({ t: 'frame', data: picture.toString('base64') });
     setTimeout(() => session.send('Page.screencastFrameAck', { sessionId: frame.sessionId }).catch(() => {}), 40);
   }));
@@ -729,7 +781,7 @@ async function watch(page: any): Promise<void> {
 async function screen(): Promise<string> {
   const size = watched.viewportSize();
   const { cssVisualViewport: { pageX: x, pageY: y } } = await cdp.send('Page.getLayoutMetrics');
-  return (await cdp.send('Page.captureScreenshot', { format: 'png', ...(size && { clip: { x, y, ...size, scale: 1 / DENSITY } }) })).data;
+  return (await cdp.send('Page.captureScreenshot', { format: 'png', ...(size && { clip: { x, y, ...size, scale: 1 / density } }) })).data;
 }
 
 /** The browser counts its own bar into the height of its window, and the page's last pixels were cut: make up for it. */
@@ -737,7 +789,7 @@ async function showAllOfIt(): Promise<void> {
   const page = watched.viewportSize();
   if (!page) return;
   const { data } = await cdp.send('Page.captureScreenshot', { format: 'png' });
-  const missing = page.height - Math.round(Buffer.from(data, 'base64').readUInt32BE(20) / DENSITY); // a PNG says its height there
+  const missing = page.height - Math.round(Buffer.from(data, 'base64').readUInt32BE(20) / density); // a PNG says its height there
   if (!missing) return;
   const { windowId, bounds } = await cdp.send('Browser.getWindowForTarget');
   await cdp.send('Browser.setWindowBounds', { windowId, bounds: { width: page.width, height: bounds.height + missing } });
@@ -752,7 +804,7 @@ const byHand = (act: () => Promise<unknown> | undefined): Promise<unknown> => (h
 async function onOrder(order: any): Promise<void> {
   try {
     if (order.t === 'setUp') {
-      [pace, throughPreparation] = [order.pace, order.preparation];
+      [pace, throughPreparation, filmTo] = [order.pace, order.preparation, order.film];
       want(order.tests);
       if (mode !== 'leave') mode = order.mode;
       setUp();
@@ -766,12 +818,14 @@ async function onOrder(order: any): Promise<void> {
     if (order.t === 'setUp' || order.t === 'leave') return;
     if (order.t === 'pause') return void (pausing = !waiting && !isLeaving());
     if (order.t === 'pace') return void (pace = order.ms);
+    if (order.t === 'film') return void (filmTo = order.to);
     if (!waiting) return; // the test is at work: only a paused test is touched
     if (order.t === 'choose') want(order.tests);
     if (order.t === 'goTo') {
       if (isEdited()) return tell({ t: 'edited' });
       const { call, go, stop } = waiting;
-      turnTo(order.tests, !!call && count > 1);
+      // the camera has changed the window already, or needs another browser
+      turnTo(order.tests, (!!call && (count > 1 || filmed)) || filmed !== !!filmTo);
       mode = order.mode;
       waiting = null;
       passing = !!call; // what is left of it is not done any more
@@ -899,6 +953,9 @@ async function mouse(order: any): Promise<void> {
 }
 
 if (ON_THE_BENCH) keepTheAgora();
-else skipPreparation();
+else {
+  skipPreparation();
+  tellTours();
+}
 rememberWhoAsks(require('../helpers/fluent-tester').FluentTester);
 rememberWhoAsks(require('../helpers/fluent-tester-agora').FluentTesterAgora);

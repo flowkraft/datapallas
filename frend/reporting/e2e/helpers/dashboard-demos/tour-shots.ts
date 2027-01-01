@@ -25,10 +25,10 @@
 //   pictures/<hash>.webp      of all tours together, each once: what is new in a picture, not the whole of it, for of one click to the next most
 //                             of the window stays as it is
 //
-// On the step-through page a test is played, not recorded: there nothing here runs and nothing of Playwright is touched.
+// On the step-through page a test is played, not recorded: there nothing here runs and nothing of Playwright is touched, unless the person switches
+// "Take Screenshots" on. Then the tour is for that page alone (step-through/screenshots.ts): no docs site takes it from there.
 // ═══════════════════════════════════════════════════════════════════════════════
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { AsyncLocalStorage } from 'async_hooks';
 import { createHash } from 'crypto';
 import * as path from 'path';
 import { isDeepStrictEqual } from 'util';
@@ -38,6 +38,7 @@ import { expect, type CDPSession, type Locator, type Page } from '@playwright/te
 
 import { waitForRbChartsRendered } from '../../utils/docs-screenshot-helper';
 import { ALWAYS, TOURS, type InBrief, type Note } from '../../dashboard-demos/tours';
+import { notOfTheTest } from '../calls-not-of-the-test';
 import { getLastWidgetId, waitForAnswer } from '../explore-data-test-helper';
 import { hideCanvasToasts, SHOT_VIEWPORT, type BuildShots } from './build-shots';
 import { pad, writesCanvases, type Demo } from './demo-catalog';
@@ -151,13 +152,17 @@ const asBox = (boxes: Edges[]): Box => {
   return { x: left, y: top, w: right - left, h: bottom - top };
 };
 
-/** Runs in the page: where a control is, if a reader sees it: nothing lies over it, and it shows. */
+/** Runs in the page: where a control is, if a reader sees it: nothing lies over it but the shade of an open window that lets it be read, and it shows. */
 const inSightInPage = (selector: string, seenOf: (el: Element) => Edges | null): Edges | null => {
   const el = document.querySelector(selector);
   const seen = el && seenOf(el);
   if (!seen) return null;
   for (let up: Element | null = el; up; up = up.parentElement) if (getComputedStyle(up).opacity === '0') return null;
-  const there = document.elementFromPoint((seen.left + seen.right) / 2, (seen.top + seen.bottom) / 2);
+  const isShade = (one: Element): boolean => {
+    const { position, backdropFilter } = getComputedStyle(one);
+    return position === 'fixed' && /^(none|blur\(1px\))$/.test(backdropFilter) && one.childElementCount === 0 && one.clientWidth === window.innerWidth && one.clientHeight === window.innerHeight;
+  };
+  const there = document.elementsFromPoint((seen.left + seen.right) / 2, (seen.top + seen.bottom) / 2).find((one) => !isShade(one));
   if (!there) return null;
   // The corner of a widget is drawn in one element and taken by another, which lies over it.
   const tileOf = (one: Element) => one.closest('[id^="widgetDragHandle-"]');
@@ -174,6 +179,12 @@ const bringIntoSight = (el: Element): void => {
     if (box.top < list.top + edge || box.bottom > list.bottom - edge) el.scrollIntoView({ block: 'center', inline: 'nearest' });
     return;
   }
+};
+
+/** Runs in the page: a long text is seen from its beginning, not from where the typing ended. */
+const fromItsStart = (el: Element): void => {
+  const text = el.closest('.cm-editor')?.querySelector('.cm-scroller') ?? el;
+  text.scrollTop = text.scrollLeft = 0;
 };
 
 /** Runs in the page: as much of it as fits into its list or its grid. true: it was not there yet. */
@@ -210,9 +221,10 @@ const letItShow = (el: Element): void => {
 };
 
 /** The calls of this file itself are not part of the tour. */
-const own = new AsyncLocalStorage<boolean>();
-const quietly = <T>(does: () => Promise<T>): Promise<T> => own.run(true, does);
+const quietly = <T>(does: () => Promise<T>): Promise<T> => notOfTheTest.run(true, does);
 let listening: ((object: any, method: string, params: any) => Promise<void>) | null = null;
+/** For the step-through page: the last test was left midway, and the next one goes on in the same process. */
+export const stopListening = (): void => void (listening = null);
 
 /** Where Playwright hands a call to the browser every action comes by, however a helper is written. */
 function listen(): void {
@@ -222,7 +234,7 @@ function listen(): void {
   const send = Connection.prototype.sendMessageToServer;
   Connection.prototype.isListenedTo = true;
   Connection.prototype.sendMessageToServer = async function (object: any, method: string, params: any, ...rest: any[]) {
-    if (listening && !own.getStore()) await quietly(() => listening!(object, method, params));
+    if (listening && !notOfTheTest.getStore()) await quietly(() => listening!(object, method, params));
     return send.call(this, object, method, params, ...rest);
   };
 }
@@ -258,8 +270,8 @@ export const touredDemo = (demo: Demo, id = demo.id): Toured => ({ name: `${pad(
 /** Every run records, except the ones that take the still pictures of a docs page. */
 export const recordsTours = (): boolean => toursDir() !== undefined && !shotsEnabled();
 
-/** To be made before the canvas is: the tour begins with its first click. */
-export async function createTourShots(page: Page, recipe: Recipe, { name: folder, title: dashboard }: Toured): Promise<BuildShots> {
+/** To be made before the canvas is: the tour begins with its first click. With `onStop` it is there after each stop as far as it goes. */
+export async function createTourShots(page: Page, recipe: Recipe, { name: folder, title: dashboard }: Toured, onStop?: () => void): Promise<BuildShots> {
   const notes = TOURS[folder];
   const chapterOf = chaptersOf(recipe);
   const chapters: Chapter[] = [];
@@ -377,6 +389,21 @@ export async function createTourShots(page: Page, recipe: Recipe, { name: folder
     if (chapters[chapters.length - 1]?.title !== chapter) chapters.push({ title: chapter, stops: [] });
     chapters[chapters.length - 1].stops.push(stop);
     console.log(`[tour] ${chapter}: ${stop.clicks?.join(' → ') ?? stop.views[0].note} (${stop.views.length})`);
+    if (onStop) {
+      chapters[chapters.length - 1].shots = shotsOf(chapters[chapters.length - 1]);
+      write();
+      onStop();
+    }
+  }
+
+  /** The finished dashboard is its `cover`. */
+  function write(cover?: { image: string; width: number; height: number }): void {
+    for (const [file, bytes] of files) {
+      const to = path.join(toursDir()!, 'pictures', file);
+      if (!jetpack.exists(to)) jetpack.write(to, bytes);
+    }
+    const tour = { title: dashboard, window: SHOT_VIEWPORT, cover, pictures, chapters };
+    jetpack.write(path.join(toursDir()!, folder, 'tour.json'), JSON.stringify(tour, null, 1) + '\n', { atomic: true });
   }
 
   function said(action: Action): string {
@@ -395,6 +422,7 @@ export async function createTourShots(page: Page, recipe: Recipe, { name: folder
     now.values = null;
     const newest = elements[elements.length - 1];
     if (await newest.isVisible()) await newest.evaluate(bringIntoSight);
+    for (const element of await each(elements)) await element.evaluate(fromItsStart);
     const ticks = elements.length > 1 ? await ticksOf(elements) : undefined;
     if (ticks) await newest.evaluate(bringToTheMiddle, (ticks.top + ticks.bottom) / 2);
     for (const [i, element] of elements.entries()) {
@@ -604,62 +632,62 @@ export async function createTourShots(page: Page, recipe: Recipe, { name: folder
   }
 
   /**
-   * The pictures of a chapter for who builds along: few, and none of the clicks without its ring. A stop has one, or as many as it takes to see all
-   * that is used in it; what is picked for a widget is seen together with what is asked of it. A click that only opens what the next picture is of
-   * is said there, and has none of its own.
+   * The pictures of a chapter for who builds along: as few as show all of it, and none of the clicks without its ring. Each has as much of what comes
+   * next as is seen at once, and what came of it: no picture is there twice, each time with another ring. A click that only opens what the next one is
+   * made in is said with that one.
    */
   function shotsOf({ title, stops }: Chapter): Shot[] {
-    const groups: Stop[][] = [];
-    for (const stop of stops.filter(({ clicks }) => clicks)) {
-      const before = groups[groups.length - 1];
-      if (before?.length === 1 && before[0].clicks!.every((words) => IS_PICKED.test(words))) before.push(stop);
-      else groups.push([stop]);
-    }
-    const said = new Set<string>();
-    const all = groups.flatMap((group) => {
-      const its = uses.filter(({ stop }) => stop && group.includes(stop));
-      const until = uses.indexOf(its[its.length - 1]) + 1;
-      const shots: Shot[] = [];
-      for (let from = 0; from < its.length;) {
-        // The picture with the most of what comes next, and of those the last: it shows what came of it too. What is done after that is not in it.
-        let best: { look: typeof looks[number]; to: number; isLater: boolean } | undefined;
-        for (const look of looks.filter((one) => one.until <= until)) {
-          let to = from;
-          while (to < its.length && (look.at.has(its[to]) || (its[to].isOpener && to + 1 < its.length))) to++;
-          // What opens a list goes with what is picked in it.
-          while (to > from && its[to - 1].isOpener && (to < its.length || !look.at.has(its[to - 1]))) to--;
-          const isLater = to < its.length && look.until > uses.indexOf(its[to]);
-          if (to > from && (!best || to > best.to || (to === best.to && (best.isLater || !isLater)))) best = { look, to, isLater };
-        }
-        if (!best) throw new Error(`${recipe.id}: '${its[from].stop!.clicks![its[from].click]}' in '${title}' is on no picture`);
-        const { look, to } = best;
-        const shown = its.slice(from, to);
-        const clicks: Array<{ stop: Stop; click: number }> = [];
-        const rings: Shot['rings'] = [];
-        for (const one of shown) {
-          const { stop, click, isOpener } = one;
-          const isTold = clicks.some((c) => c.stop === stop && c.click === click);
-          if (!isOpener && !isTold) clicks.push({ stop: stop!, click });
-          const box = look.at.get(one);
-          if (box) rings.push({ ...box, ...(isOpener ? {} : { n: clicks.length }) });
-        }
-        const copy = clicks.find(({ stop, click }) => stop.copy && /paste/.test(stop.clicks![click]))?.stop.copy;
-        const note = clicks.flatMap(({ stop, click }) => stop.views.filter(({ shows }) => shows && shows[0] <= click && click < shows[1]))
-          .map((one) => one.note).find((words) => words && !said.has(words));
-        if (note) said.add(note);
-        shots.push({ ...(note ? { note } : {}), clicks: clicks.map(({ stop, click }) => stop.clicks![click]), ...(copy ? { copy } : {}), picture: look.picture, rings });
-        from = to;
+    const its = uses.filter(({ stop }) => stop && stops.includes(stop));
+    const until = uses.indexOf(its[its.length - 1]) + 1;
+    const wordsOf = ({ stop, click }: Use): string => stop!.clicks![click];
+    const isWay = (one: Use): boolean => one.isOpener || IS_WAY.test(wordsOf(one));
+    const pastes = (one: Use): boolean => !!one.stop!.copy && /paste/.test(wordsOf(one));
+    const noted = new Set<string>();
+    const all: Use[] = [];
+    const shots: Shot[] = [];
+    for (let from = 0; from < its.length;) {
+      // The picture with the most of what comes next, and of those the last: it shows what came of it too. One with what is done after that
+      // in it is of a later moment: only where there is no other, and then the nearest.
+      let best: { look: typeof looks[number]; to: number; isLater: boolean } | undefined;
+      for (const look of looks.filter((one) => one.until <= until)) {
+        let to = from;
+        // One text to copy stands beside a picture, not two.
+        const isOneTooMany = (one: Use) => pastes(one) && its.slice(from, to).some((other) => other.stop !== one.stop && pastes(other));
+        while (to < its.length && (look.at.has(its[to]) || (isWay(its[to]) && to + 1 < its.length)) && !isOneTooMany(its[to])) to++;
+        // What opens a list goes with what is picked in it.
+        while (to > from && isWay(its[to - 1]) && (to < its.length || !look.at.has(its[to - 1]))) to--;
+        const isLater = to < its.length && look.until > uses.indexOf(its[to]);
+        if (to > from && (!best || (!isLater && (best.isLater || to >= best.to)))) best = { look, to, isLater };
       }
-      const told = shots.flatMap(({ clicks }) => clicks).join('\n');
-      const asked = group.flatMap(({ clicks }) => clicks).join('\n');
-      if (told !== asked) throw new Error(`${recipe.id}: the pictures of '${title}' tell\n${told}\nand the tour\n${asked}`);
-      return shots;
-    });
-    return all.flatMap((shot, n) => {
-      const way = all[n - 1];
-      if (IS_WAY.test(shot.clicks[0])) return [];
-      return way && IS_WAY.test(way.clicks[0]) ? [{ ...way, ...shot, clicks: [`${way.clicks[0]} → ${shot.clicks[0]}`, ...shot.clicks.slice(1)] }] : [shot];
-    });
+      if (!best) throw new Error(`${recipe.id}: '${wordsOf(its[from])}' in '${title}' is on no picture`);
+      const { look, to } = best;
+      const clicks: string[] = [];
+      const rings: Shot['rings'] = [];
+      let way = '';
+      let note: string | undefined;
+      let copy: string | undefined;
+      for (const one of its.slice(from, to)) {
+        const words = wordsOf(one);
+        if (!one.isOpener && !all.some(({ stop, click }) => stop === one.stop && click === one.click)) {
+          all.push(one);
+          if (IS_WAY.test(words)) way = `${words} → `;
+          else {
+            clicks.push(way + words);
+            way = '';
+            note ??= one.stop!.views.find(({ shows, note: said }) => said && !noted.has(said) && shows && shows[0] <= one.click && one.click < shows[1])?.note;
+            if (pastes(one)) copy = one.stop!.copy;
+          }
+        }
+        const box = look.at.get(one);
+        if (box && !IS_WAY.test(words)) rings.push({ ...box, ...(one.isOpener ? {} : { n: clicks.length }) });
+      }
+      if (note) noted.add(note);
+      shots.push({ ...(note ? { note } : {}), clicks, ...(copy ? { copy } : {}), picture: look.picture, rings });
+      from = to;
+    }
+    const [told, asked] = [all.map(wordsOf).join('\n'), stops.flatMap(({ clicks }) => clicks ?? []).join('\n')];
+    if (told !== asked) throw new Error(`${recipe.id}: the pictures of '${title}' tell\n${told}\nand the tour\n${asked}`);
+    return shots;
   }
 
   /** What there is to see, where nothing is done. */
@@ -737,8 +765,7 @@ export async function createTourShots(page: Page, recipe: Recipe, { name: folder
       assertAllIsShown(chapters);
       for (const chapter of chapters) chapter.shots = shotsOf(chapter);
 
-      for (const [file, bytes] of files) jetpack.write(path.join(toursDir()!, 'pictures', file), bytes);
-      jetpack.write(path.join(toursDir()!, folder, 'tour.json'), JSON.stringify({ title: dashboard, window: SHOT_VIEWPORT, cover, pictures, chapters }, null, 1) + '\n');
+      write(cover);
       const stops = chapters.flatMap((chapter) => chapter.stops);
       const kilobytes = Math.round([...files.values()].reduce((sum, { length }) => sum + length, 0) / 1024);
       console.log(`[tour] ${folder}: ${chapters.length} chapters, ${stops.length} stops, ${stops.flatMap(({ views }) => views).length} views, ${files.size} files, ${kilobytes} KB`);
@@ -750,8 +777,6 @@ export async function createTourShots(page: Page, recipe: Recipe, { name: folder
 // ── What is where ─────────────────────────────────────────────────────────────
 
 const RIGHT_PANEL = 'The panel on the right';
-/** A widget begins with these, and says nothing yet. */
-const IS_PICKED = /^(Cubes|Tables): |^\*\*Custom widget\*\*$/;
 /** What only opens the thing that comes next. */
 const IS_WAY = /^\*\*(New|Untitled) Canvas\*\*/;
 const SEEN_BY_READERS = 'What your readers see';

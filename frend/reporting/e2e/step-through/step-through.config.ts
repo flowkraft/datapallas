@@ -1,6 +1,6 @@
 // The e2e configuration for going through ONE test by hand (see server.ts). The tests, the window size and the
 // browser are the ones of ../playwright.config.ts; what differs is what a person at the wheel needs: nothing times
-// out while they look, and nothing is recorded.
+// out while they look, and nothing is recorded (but see "Take Screenshots", screenshots.ts).
 import * as os from 'os';
 import * as path from 'path';
 

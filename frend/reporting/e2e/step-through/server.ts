@@ -10,6 +10,9 @@
 // and beside any element, a picture of it alone. Its Code tab shows the test's code with the line that comes next, and the
 // name of the test opens the list to find another one.
 //
+// "Take Screenshots" has a test that builds a sample dashboard take the screenshots of the website's demo too, with the same recorder as in a
+// release; the page shows them in their order. They stay here: the website gets its own from a release.
+//
 // Beside it stands the list of the file's tests. The ones the person ticks there are one `playwright test`: what the file
 // prepares for them (an Agora, for one) is prepared once. They run in the order of the file; after each one the page
 // stands still until the person goes on, or goes on by itself, and the list says how each of them ended.
@@ -33,7 +36,7 @@ import * as path from 'path';
 import { CANVAS_SPECS, colouredLines, E2E, lastLineOfTest, newestChange, REPORTING } from './code';
 import { Caller, openDoor } from './doors';
 import type { ListedTest } from './list-the-tests';
-import { dropShot, keepShot, newExecution, serveShots, Shot } from './screenshots';
+import { dropShot, filmOf, keepShot, newExecution, serveShots, Shot } from './screenshots';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const { ws: WebSocket, wsServer: WebSocketServer } = require('playwright-core/lib/utilsBundle');
@@ -89,8 +92,9 @@ let series: { t: 'series'; tests: Tried[]; at: number; before: Tried[]; preparat
  * `pace`: how long the test rests between two actions while it runs, in ms; 0: not at all. `toItsEnd`: once ready, it runs by itself.
  * `since`: when the preparation began. `onward`: it is done already, only another test comes. The status is `between` when the person paused after a test that others come after.
  * `result`: `passed` or `failed`, once the test is over. `execution`: the folder of its screenshots; `shots`: the ones there are, in the order they were taken.
+ * `camera`: "Take Screenshots" is on; `filmed`: it was when this test began; `tours`: of which dashboards this execution has the website's screenshots.
  */
-let state: Record<string, unknown> = { t: 'state', status: 'idle', pace: 0 };
+let state: Record<string, unknown> = { t: 'state', status: 'idle', pace: 0, camera: false };
 let picture: Buffer | null = null;
 
 const say = (viewer: any, message: object): void => viewer.send(JSON.stringify(message));
@@ -264,6 +268,9 @@ function startOnTheBench(args: string[], env: Record<string, string>, hear: (tex
 
 const untried = (test: Test): Tried => ({ ...test, result: '', error: '' });
 const chosen = (): Test[] => series.tests.map(({ result, error, ...test }) => test);
+/** The camera takes a test from its start, or not at all: switched since this one began, it needs another beginning. */
+const isCameraAsItBegan = (): boolean => !!state.camera === !!state.filmed;
+const filmTo = (): string => (state.camera && state.execution ? filmOf(state.execution as string) : '');
 
 /** What the file prepared is still good for these, whichever of its tests they are and whatever was run before: the open one stands still, or is over. */
 const servesToo = (tests: Test[]): boolean => !!run?.link && series.preparation.result === 'passed' && ['paused', 'between', 'over'].includes(state.status as string)
@@ -271,7 +278,7 @@ const servesToo = (tests: Test[]): boolean => !!run?.link && series.preparation.
 
 /** On to these, without another preparation. Without an `order` they stand still before the first action. */
 function goOn(tests: Test[], order?: 'run' | 'step' | 'next'): void {
-  const here = isSame(tests[0], state.test as Test) && state.status === 'paused' && state.count === 1;
+  const here = isSame(tests[0], state.test as Test) && state.status === 'paused' && state.count === 1 && isCameraAsItBegan();
   const again = isSame(tests[0], state.test as Test) || series.before.some((t) => isSame(t, tests[0]));
   const before = [...series.before, ...series.tests.filter((t) => t.result)].filter((t) => !tests.some((test) => isSame(t, test)));
   setSeries({ tests: tests.map(untried), at: 0, before });
@@ -304,8 +311,8 @@ function open(tests: Test[], { toItsEnd = false, byHand = false } = {}): void {
   const again = series.tests.length === tests.length && tests.every((t, index) => isSame(t, series.tests[index]));
   setSeries({ tests: tests.map(untried), at: 0, before: [], preparation: { byHand, now: true, result: '' } });
   state = {
-    t: 'state', status: 'leaving', test, again, toItsEnd, count: 0, by: 'line', pace: state.pace, since: Date.now(),
-    execution: newExecution(test.title), shots: [], text: again ? 'Stopping it…' : 'Leaving the last test…',
+    t: 'state', status: 'leaving', test, again, toItsEnd, count: 0, by: 'line', pace: state.pace, camera: state.camera, since: Date.now(),
+    execution: newExecution(test.title), shots: [], tours: [], text: again ? 'Stopping it…' : 'Leaving the last test…',
   };
   sayAll(state);
   change(async () => {
@@ -481,7 +488,8 @@ function fromTheTest(message: any): void {
       clearTimeout(slow);
       if (message.t === 'paused' && run) run.mode = 'action';
       return setState({
-        status: message.t === 'paused' ? 'paused' : 'running', next: message.t !== 'running', count: message.count, text: message.text, step: message.step, result: '', error: '',
+        status: message.t === 'paused' ? 'paused' : 'running', next: message.t !== 'running', count: message.count, text: message.text, step: message.step, filmed: message.filmed,
+        result: '', error: '',
       });
     case 'waiting': return void (['starting', 'running'].includes(state.status as string) && setState({ text: message.text }));
     case 'check': return void (!message.ok && setState({ error: message.message }));
@@ -496,6 +504,10 @@ function fromTheTest(message: any): void {
     }
     case 'cleaned': return setTried(at, message);
     case 'onward': return onward();
+    case 'tour': {
+      const others = (state.tours as Array<{ name: string }>).filter(({ name }) => name !== message.name);
+      return setState({ filmed: true, tours: message.isReady ? [...others, { name: message.name, dashboard: message.dashboard, at: Date.now() }] : others });
+    }
     case 'shot': {
       const { execution, test, shots, next, count, text } = state as { execution: string; test: Test; shots: Shot[]; next?: boolean; count: number; text: string };
       const shot = keepShot(execution, test.title, shots, { ...message, step: next ? `${count} · Next: ${text}` : text });
@@ -560,11 +572,16 @@ async function fromAViewer(viewer: any, message: any): Promise<void> {
     setState({ pace: Math.min(Math.max(Number(message.ms) || 0, 0), 10_000) });
     return tell({ t: 'pace', ms: state.pace });
   }
+  if (message.t === 'camera') {
+    setState({ camera: !!message.on });
+    return tell({ t: 'film', to: filmTo() });
+  }
   if (message.t === 'pause' && state.status === 'running') {
     if (run) run.mode = 'action';
     setState({ status: 'pausing', text: 'Pausing before the next action…', next: false });
   }
   if (!['run', 'step', 'next'].includes(message.t)) return tell(message);
+  if (state.status === 'paused' && state.count === 1 && !series.at && !isCameraAsItBegan() && servesToo(chosen())) return goOn(chosen(), message.t);
   if (['paused', 'between'].includes(state.status as string)) press(message.t);
 }
 
@@ -576,7 +593,7 @@ const pageNow = (): string => String(fs.statSync(PAGE).mtimeMs);
 fs.watchFile(PAGE, { interval: 2000 }, () => fs.existsSync(PAGE) && sayAll({ t: 'page', version: pageNow() }));
 
 const server = http.createServer((req, res) => {
-  const address = new URL(req.url ?? '/', 'http://step-through').pathname;
+  const address = new URL(`http://step-through${req.url}`).pathname;
   if (address.startsWith('/shots/')) return serveShots(address, res);
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(fs.readFileSync(PAGE, 'utf8').replace('THIS_PAGE', pageNow()));
@@ -584,7 +601,7 @@ const server = http.createServer((req, res) => {
 
 const sockets = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 * 1024 });
 server.on('upgrade', (req, socket, head) => {
-  const url = new URL(req.url ?? '/', 'http://step-through');
+  const url = new URL(`http://step-through${req.url}`);
   const ofTheTest = url.pathname === '/in-the-test' && !!run && url.searchParams.get('key') === run.key ? run : null;
   // a page of another site must not drive this one with the person's own login
   const ofAViewer = url.pathname === '/live' && !!req.headers.origin && new URL(req.headers.origin).host === req.headers.host;
@@ -592,7 +609,7 @@ server.on('upgrade', (req, socket, head) => {
   sockets.handleUpgrade(req, socket, head, (ws: any) => {
     if (ofTheTest) {
       ofTheTest.link = ws; // the process that runs the tests that are left, after one that failed, takes the place of the first
-      ws.send(JSON.stringify({ t: 'setUp', tests: series.tests, pace: state.pace, mode: ofTheTest.mode, preparation: series.preparation.byHand && series.preparation.now }));
+      ws.send(JSON.stringify({ t: 'setUp', tests: series.tests, pace: state.pace, mode: ofTheTest.mode, film: filmTo(), preparation: series.preparation.byHand && series.preparation.now }));
       ws.on('message', (data: Buffer) => run === ofTheTest && ofTheTest.link === ws && fromTheTest(JSON.parse(String(data))));
       return;
     }

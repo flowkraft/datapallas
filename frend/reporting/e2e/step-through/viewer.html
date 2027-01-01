@@ -64,6 +64,16 @@
   .choices button[aria-checked=true] { background: #2673d9; color: #fff; font-weight: 600; }
   #speed { position: fixed; right: 12px; bottom: 6px; z-index: 1; width: var(--right); padding: 7px 12px 9px; border-radius: 9px; background: #fff; border: 1px solid #cdd2db; }
   #speed::after { display: none; }
+  /* right above the speed; lstShots ends where it begins (placeAside) */
+  #film { position: fixed; right: 12px; z-index: 1; width: var(--right); border-radius: 9px; background: #fff; border: 1px solid #cdd2db; }
+  #film label { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; font-weight: 600; cursor: pointer; }
+  #film input { appearance: none; flex: none; width: 36px; height: 20px; margin: 0; border-radius: 10px; background: #c3c9d4; cursor: pointer; transition: background .15s; }
+  #film input::before { content: ""; display: block; width: 16px; height: 16px; margin: 2px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  #film input:checked { background: #2673d9; }
+  #film input:checked::before { transform: translateX(16px); }
+  #film label:has(:disabled) { color: #8390a5; cursor: default; }
+  #film input:disabled { opacity: .5; cursor: default; }
+  #film[data-tip]:hover::after { top: auto; bottom: calc(100% + 7px); left: auto; right: 0; max-width: 340px; }
   #speed h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
   #result { --good: #146c38; --bad: #b3261e; }
   #result strong { display: flex; align-items: center; gap: 8px; }
@@ -122,7 +132,7 @@
   #btnFailed { flex: none; color: #b3261e; font-size: 12px; font-weight: 600; }
   #btnFailed:hover { text-decoration: underline; }
 
-  #shots { position: fixed; right: 12px; top: 52px; z-index: 1; max-height: calc(100vh - 138px); display: flex; flex-direction: column; border-radius: 9px; background: #fff; border: 1px solid #cdd2db; }
+  #shots { position: fixed; right: 12px; top: 52px; z-index: 1; display: flex; flex-direction: column; border-radius: 9px; background: #fff; border: 1px solid #cdd2db; }
   #shots[hidden] { display: none; }
   #shots .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; }
   #shots h2 { margin: 0; font-size: 13px; font-weight: 600; }
@@ -147,6 +157,41 @@
   #lstShots li.asked img { box-shadow: 0 0 0 2px #b3261e; }
   #lstShots img { display: block; max-width: 100%; height: auto; margin-top: 5px; box-shadow: 0 0 0 1px #cdd2db; }
   #lnkShots { color: #1a5bb3; font-size: 12px; white-space: nowrap; }
+  /* the website's, the oldest on top: a click opens them one by one */
+  #lstShots .tour { margin: 0 0 8px; padding-top: 4px; font: 600 12px/1.35 system-ui, "Segoe UI", sans-serif; }
+  #lstShots .tour small { display: block; color: #5a6374; font-size: 11.5px; font-weight: 400; }
+  #lstShots .look { font-family: system-ui, "Segoe UI", sans-serif; }
+  #lstShots .look b { display: block; font-weight: 600; }
+  #lstShots .look small { color: #5a6374; font-size: 11.5px; line-height: 1.35; }
+  #lstShots .look img { width: 100%; min-height: 20px; margin-top: 4px; cursor: zoom-in; }
+  #lstShots .look img:hover, #lstShots .look img:focus-visible { box-shadow: 0 0 0 2px var(--accent); outline: none; }
+
+  #carousel { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: #11141b; color: var(--ink); }
+  #carousel .head { flex: none; display: flex; align-items: center; gap: 16px; min-height: 58px; padding: 8px 14px; }
+  #carousel .nr { flex: none; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #carousel .words { flex: 1; min-width: 0; font-size: 15px; line-height: 1.4; }
+  #carousel .words small { display: block; color: var(--soft); font-size: 12px; }
+  #carousel .words code { padding: 1px 5px; border-radius: 4px; background: var(--line); font: .92em ui-monospace, Consolas, monospace; }
+  #carousel .words b { color: #ffc857; }
+  #carousel .words span { display: inline-block; margin-right: 16px; }
+  #carousel .words i { display: inline-block; width: 20px; margin-right: 6px; border-radius: 10px; background: #fbbf24; color: #2b1a00; font: 700 12px/20px sans-serif; text-align: center; }
+  #carousel button { border-radius: 7px; }
+  #carousel .head button { flex: none; padding: 6px 12px; background: var(--line); }
+  #carousel button:hover:not(:disabled) { background: #465064; }
+  #carousel .row { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 10px; }
+  #carousel .row > button { flex: none; display: grid; justify-items: center; gap: 4px; width: 62px; padding: 14px 0; background: #262c3a; font-weight: 600; }
+  #carousel .row > button:disabled { opacity: .3; cursor: default; }
+  #carousel .row > button svg { width: 30px; height: 30px; stroke-width: 2.4; }
+  #frame { overflow: hidden; background: #fff; cursor: pointer; }
+  #frame.tall { overflow: hidden auto; }
+  #sheet { position: relative; }
+  #sheet canvas { display: block; width: 100%; }
+  #strip { flex: none; display: flex; gap: 8px; margin: 0; padding: 10px 14px 12px; overflow: auto hidden; list-style: none; }
+  #strip li { flex: none; width: 112px; color: var(--soft); font-size: 11px; text-align: center; cursor: pointer; }
+  #strip img { display: block; width: 100%; height: 67px; object-fit: cover; object-position: top; margin-bottom: 3px; border-radius: 3px; background: #262c3a; }
+  #strip li:hover img { outline: 2px solid var(--soft); }
+  #strip li.at { color: #fff; font-weight: 600; }
+  #strip li.at img { outline: 3px solid #fbbf24; }
   #shots .top [data-tip]:hover::after { left: auto; right: 0; }
 
   /* the two other pages, one above the other */
@@ -171,7 +216,7 @@
   body.noRight #foldRight { right: 0 !important; width: 22px; background: #fff; border-left: 1px solid #cdd2db; }
   body.noLeft #foldLeft:hover, body.noRight #foldRight:hover { background: #d9dee7; }
   body.noLeft #foldLeft svg.edge, body.noRight #foldRight svg.edge { transform: scaleX(-1); }
-  body.noLeft :is(#result, #tests, #links), body.noRight :is(#shots, #speed) { display: none !important; }
+  body.noLeft :is(#result, #tests, #links), body.noRight :is(#shots, #film, #speed) { display: none !important; }
   /* the right one says it when the test is slowed down */
   body.noRight #foldRight i { display: block; position: absolute; bottom: 10px; color: #1a5bb3; font-size: 11px; font-style: normal; font-weight: 600; white-space: nowrap; }
   /* the left one says what its panels would: preparing, passed, failed */
@@ -336,6 +381,7 @@
   <p id="noShots">None yet. The camera takes one of the whole screen or of an element.</p>
   <ol id="lstShots"></ol>
 </section>
+<section id="film"><label>Take Screenshots<input id="chkFilm" type="checkbox" role="switch"></label></section>
 <section id="speed" aria-labelledby="speedTitle" data-tip="Playwright speed: the time to look after each action (key T: normal or slow)">
   <h2 id="speedTitle">Playwright speed</h2>
   <div class="choices" role="radiogroup" aria-labelledby="speedTitle"><button role="radio" value="0" title="As fast as the test goes">Normal</button><button role="radio" value="1000" title="1 s to look after each action">1 s</button><button role="radio" value="3000" title="3 s to look after each action">3 s</button><button role="radio" value="6000" title="6 s to look after each action">6 s</button></div>
@@ -351,6 +397,15 @@
 </nav>
 <button id="foldLeft" class="fold"><i></i><svg class="edge" viewBox="0 0 14 26"><path d="M9.5 7l-5 6 5 6"/></svg></button>
 <button id="foldRight" class="fold"><i></i><svg class="edge" viewBox="0 0 14 26"><path d="M4.5 7l5 6-5 6"/></svg></button>
+<div id="carousel" role="dialog" aria-modal="true" aria-label="Screenshots, from the first to the last" hidden>
+  <div class="head"><span class="nr"></span><div class="words"></div><button id="btnCopyText" hidden>Copy the text to paste</button><button id="btnCloseCarousel" title="Close (key Esc)">Close</button></div>
+  <div class="row">
+    <button id="btnBack" title="The one before (key ←)"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
+    <div id="frame" title="On to the next one"><div id="sheet"><canvas></canvas></div></div>
+    <button id="btnForward" title="The next one (key →)"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>Next</button>
+  </div>
+  <ol id="strip"></ol>
+</div>
 <div id="toast" hidden></div>
 
 <script>
@@ -474,6 +529,7 @@ function show(next) {
     : ended && several() ? `Run ${these} again, one after the other${slowly} (key R)` : ended ? `Run the whole test again, from start to end${slowly} (key R)` : between ? `Go on with the next test, and the ones after it${slowly} (key R or Space)` : `${toItsEnd}${slowly} (key R or Space)`;
   $('btnRun').ariaLabel = runs ? 'Pause' : 'Run';
   for (const choice of speeds) choice.ariaChecked = String(Number(choice.value) === (state.pace ?? 0));
+  showFilm();
   $('foldRight').firstElementChild.textContent = state.pace ? `${state.pace / 1000} s` : '';
   // the key, then what the button makes the test call
   const calls = (key, called) => `(key ${key}${called && state.status === 'paused' ? ` - ${called.by} - ${called.code}` : ''})`;
@@ -671,7 +727,9 @@ function placeAside() {
   const wide = (side, room) => `${Math.max(widthAt(side), Math.min(room - 24, 480))}px`;
   if (!isFolded('Left')) $('foldLeft').style.left = `${left - 12}px`;
   if (!isFolded('Right')) $('foldRight').style.right = `${right - 12}px`;
+  $('film').style.bottom = `${innerHeight - $('speed').offsetTop + GAP}px`;
   $('shots').hidden = !state.test;
+  $('shots').style.maxHeight = `${$('film').offsetTop - TOP - GAP}px`;
   $('shots').style.width = wide('Right', right);
 
   const bottom = innerHeight - $('links').offsetTop + GAP;
@@ -1150,25 +1208,285 @@ $('btnLarger').onclick = () => { if (level < chain.length - 1) { level++; outlin
 const elementShot = () => chain[level] && !$('outline').hidden && send({ t: 'shot', name: chain[level].name, what: $('elementId').textContent, rect: chain[level].rect });
 $('btnElementShot').onclick = elementShot;
 
-/** The screenshots of this execution, the newest on top. */
+/** The screenshots the person took in this execution, the newest on top; below them the website's, in the order they are taken. */
 let shown;
 function showShots() {
-  const { execution, shots = [] } = state;
-  const now = [execution, ...shots.map((s) => s.file)].join();
-  if (shown === now) return;
-  const place = now.length < (shown?.length ?? 0) ? $('lstShots').scrollTop : 0; // a new one is on top, a removed one leaves the list where it is
-  shown = now;
-  const all = `/shots/${execution}/`;
-  $('lnkShots').href = all;
-  $('lnkShots').hidden = !shots.length;
-  $('noShots').hidden = !!shots.length;
-  $('lstShots').replaceChildren(...shots.map(({ number, file, what, step, width, height }) => {
-    const li = Object.assign(document.createElement('li'), { title: `${step}\n${width} × ${height}` });
-    li.append(`${number}. ${what}`, Object.assign(new Image(width, height), { src: all + file, alt: what }), ...removal(li, () => send({ t: 'drop', execution, file })), copying(all + file));
-    return li;
-  }).reverse());
-  $('lstShots').scrollTop = place;
+  const { execution, shots = [], tours = [] } = state;
+  for (const [name, { folder }] of films) if (folder !== `/shots/${execution}/tours/` || !tours.some((t) => t.name === name)) films.delete(name);
+  const now = [execution, ...shots.map((s) => s.file), ...tours.map((t) => t.name)].join();
+  if (shown !== now) {
+    const place = now.length < (shown?.length ?? 0) ? $('lstShots').scrollTop : 0; // a new one is on top, a removed one leaves the list where it is
+    shown = now;
+    const all = `/shots/${execution}/`;
+    $('lnkShots').href = all;
+    $('lnkShots').hidden = !shots.length;
+    for (const { name, dashboard } of tours) if (!films.has(name)) films.set(name, newFilm(name, dashboard, `${all}tours/`));
+    $('lstShots').replaceChildren(...shots.map(({ number, file, what, step, width, height }) => {
+      const li = Object.assign(document.createElement('li'), { title: `${step}\n${width} × ${height}` });
+      li.append(`${number}. ${what}`, Object.assign(new Image(width, height), { src: all + file, alt: what }), ...removal(li, () => send({ t: 'drop', execution, file })), copying(all + file));
+      return li;
+    }).reverse(), ...tours.flatMap(({ name }) => [films.get(name).heading, ...films.get(name).looks.map((look) => look.item.li)]));
+    $('lstShots').scrollTop = place;
+  }
+  for (const { name, at } of tours) readFilm(films.get(name), at).catch((e) => toast(`The screenshots cannot be shown: ${e.message}`));
 }
+
+// ── "Take Screenshots": the ones of the website's demo ───────────────────────
+/** The dashboard a test builds: the website shows it, or its "(low-code)" version where there is one. */
+const numberOf = (test) => test.title.match(/\bDD\d+/)?.[0];
+const lowCodeOf = (test) => test.file === 'canvas-dashboard-demos.spec.ts' && all?.find((t) => t.file === 'canvas-dashboard-demos-low-code.spec.ts' && numberOf(t) === numberOf(test));
+const isOnTheWebsite = (test) => /^canvas-dashboard-demos(-low-code)?\.spec\.ts$/.test(test.file) && !lowCodeOf(test);
+$('chkFilm').onchange = () => { send({ t: 'camera', on: $('chkFilm').checked }); $('chkFilm').blur(); }; // the space bar is Play's again
+function showFilm() {
+  const { test, camera, filmed, count, status, tours = [], shots = [] } = state;
+  const can = !test || series.tests.some(isOnTheWebsite);
+  const version = test && lowCodeOf(test);
+  $('chkFilm').checked = !!camera && can;
+  $('chkFilm').disabled = !can;
+  $('film').dataset.tip = can ? 'While it builds the dashboard, the test takes the screenshots that a release takes for the website\u2019s demo. They are only for you, on this page: the website gets its own from a release.'
+    : version ? `The website shows the low-code version of this dashboard. For its screenshots open the test \u201c${short(version.title)}\u201d.` : 'The website has screenshots only of the tests that build a sample dashboard: DD01, DD02\u2026 and Country Sales.';
+  const isOver = ['over', 'ended'].includes(status);
+  const begun = isOver || count > 1;
+  const taking = 'Taking screenshots. Each comes here as soon as its step is done.';
+  const says = !can || tours.length ? ''
+    : filmed && begun ? (!isOver ? taking : state.result === 'failed' ? 'The test stopped before the first screenshot.' : '')
+    : !camera ? '' : begun ? 'The screenshots are taken from the start of the test. Play it again.'
+    : status === 'running' || state.toItsEnd ? taking : 'Play the test: the screenshots come here one by one.';
+  $('noShots').textContent = says || (shots.length || tours.length ? '' : 'None yet. The camera takes one of the whole screen or of an element.');
+  $('noShots').hidden = !$('noShots').textContent;
+  for (const film of films.values()) sayHowMany(film);
+}
+
+/** The screenshots of the website's "Step by Step Instructions" (tour-shots.ts), from the first to the last, and the finished dashboard, all of it. */
+const looksOf = ({ cover, chapters }) => [
+  ...chapters.flatMap(({ title, shots = [] }) => shots.map((shot) => ({ ...shot, title }))),
+  ...(cover ? [{ title: 'The finished dashboard', cover, clicks: [] }] : []),
+];
+const capital = (words) => words.charAt(0).toUpperCase() + words.slice(1);
+const plain = ({ clicks }) => clicks.map(capital).join(' \u00b7 ').replace(/\*\*|[*`]/g, '');
+/** `**bold**` is what stands on the screen, `code` what is typed. */
+const marked = (text) => text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/).filter(Boolean).map((part) => {
+  const [tag, cut] = part.startsWith('**') ? ['b', 2] : part.startsWith('*') ? ['em', 1] : part.startsWith('`') ? ['code', 1] : [];
+  return tag ? Object.assign(document.createElement(tag), { textContent: part.slice(cut, -cut) }) : part;
+});
+
+const images = new Map();
+const imageOf = (address) => {
+  if (!images.has(address)) {
+    const image = Object.assign(new Image(), { src: address });
+    images.set(address, image.decode().then(() => image));
+  }
+  return images.get(address);
+};
+const addressOf = (tour, src) => `${tour.folder}pictures/${src.split('/').pop()}`;
+/** A picture is what is new in it, over the ones before it, back to one that has all of the window. */
+async function compose(canvas, tour, { cover, picture }) {
+  if (cover) {
+    const image = await imageOf(addressOf(tour, cover.image));
+    Object.assign(canvas, { width: image.naturalWidth, height: image.naturalHeight });
+    return void canvas.getContext('2d').drawImage(image, 0, 0);
+  }
+  const { pictures, window: { width, height } } = tour;
+  let from = picture;
+  while (from > 0 && pictures[from][0].w * pictures[from][0].h < width * height) from--;
+  const parts = pictures.slice(from, picture + 1).flat();
+  const loaded = await Promise.all(parts.map(({ src }) => imageOf(addressOf(tour, src))));
+  const sharp = loaded[0].naturalWidth / parts[0].w;
+  Object.assign(canvas, { width: width * sharp, height: height * sharp });
+  parts.forEach(({ x, y, w, h }, i) => canvas.getContext('2d').drawImage(loaded[i], x * sharp, y * sharp, w * sharp, h * sharp));
+}
+const RING = '#fbbf24';
+/** As the website draws them (its build-tour.tsx): a ring around each control, and the number of the click beside it or on it, where nothing is written and no other ring is. */
+function drawRings(pen, scale, { width, height }, { rings = [], clicks }) {
+  const r = 10;
+  const isBlank = (x, y, from = -r) => {
+    if (x < r || y < r || x > width - r || y > height - r) return false;
+    const { data } = pen.getImageData((x + from) * scale, (y - r) * scale, (r - from) * scale, 2 * r * scale);
+    return data.every((value, i) => Math.abs(value - data[i % 4]) < 24);
+  };
+  const places = [];
+  rings.forEach(({ x, y, w, h }, i) => {
+    const [left, right, top, bottom, middle] = [x - 6 - r, x + w + 6 + r, y - 6 - r, y + h + 6 + r, y + h / 2];
+    const onIt = [Math.max(x - 4, r), middle];
+    const beside = [[left, middle], [right, middle], [x + w - r - 2, middle], [x + w - 3 * r - 4, middle], [...onIt, 4], [x + r, top], [x + w - r, top], [x + r, bottom], [x + w - r, bottom]];
+    const isItsOwn = ([cx, cy]) => {
+      const apart = cy === middle && cx > x && cx < x + w ? 0 : r + 6; // in its own row of a list it may touch the ring of the next row
+      return places.every(([px, py]) => Math.hypot(px - cx, py - cy) > 2 * r)
+        && rings.every((other, n) => n === i || (other.x === x && other.y === y) || cx + r < other.x - 6 || cx - r > other.x + other.w + 6 || cy + apart < other.y || cy - apart > other.y + other.h);
+    };
+    places.push(beside.find((place) => isItsOwn(place) && isBlank(...place)) ?? onIt);
+  });
+  pen.scale(scale, scale);
+  Object.assign(pen, { strokeStyle: RING, lineWidth: 3, textAlign: 'center', textBaseline: 'middle', font: '700 13px sans-serif' });
+  for (const { x, y, w, h } of rings) {
+    pen.beginPath();
+    pen.roundRect(x - 4, y - 4, w + 8, h + 8, 7);
+    pen.stroke();
+  }
+  rings.forEach(({ n }, i) => {
+    if (clicks.length < 2 || !n) return;
+    const [x, y] = places[i];
+    pen.fillStyle = RING;
+    pen.beginPath();
+    pen.arc(x, y, r, 0, 2 * Math.PI);
+    pen.fill();
+    pen.fillStyle = '#2b1a00';
+    pen.fillText(String(n), x, y + 1);
+  });
+}
+
+/** The tours in the list, by name. One that is being made grows with every stop: the last one shows more, or there is another. */
+const films = new Map();
+function newFilm(name, dashboard, folder) {
+  const heading = Object.assign(document.createElement('li'), { className: 'tour', textContent: dashboard });
+  heading.append(document.createElement('small'));
+  return { name, folder, heading, looks: [] };
+}
+function sayHowMany({ name, heading, looks, cover }) {
+  const isOn = state.tours.at(-1)?.name === name && !['over', 'ended'].includes(state.status);
+  const howMany = `${looks.length} screenshot${looks.length === 1 ? '' : 's'}`;
+  heading.lastChild.textContent = !looks.length ? '' : cover ? `${howMany}, from the first to the last` : isOn ? `${howMany} so far` : `${howMany}, until the test stopped`;
+}
+
+async function readFilm(film, at) {
+  if (film.at === at) return;
+  film.at = at;
+  const tour = await (await fetch(`${film.folder}${film.name}/tour.json?${at}`)).json();
+  if (film.at !== at || films.get(film.name) !== film) return; // there is more by now, or it is another test
+  const was = film.looks;
+  const before = open?.tour === film && was[open.at].drawn;
+  Object.assign(film, tour, { looks: looksOf(tour).map((look, i) => ({ ...look, drawn: JSON.stringify([look.cover, look.picture, look.rings]), item: was[i]?.item ?? newItem(film) })) });
+  for (const { item } of was.slice(film.looks.length)) item.li.remove();
+  const list = $('lstShots');
+  const isAtItsEnd = list.scrollTop + list.clientHeight > list.scrollHeight - 30;
+  film.looks.forEach((look, i) => {
+    const { li, small } = look.item;
+    small.alt = plain(look) || look.title;
+    li.firstChild.textContent = `${i + 1}. ${look.title}`;
+    small.previousSibling.textContent = plain(look);
+    small.style.aspectRatio = look.cover ? '' : `${film.window.width} / ${film.window.height}`; // its place is there before it is painted
+    const last = i ? film.looks[i - 1].item.li : film.heading;
+    if (last.nextSibling !== li) last.after(li);
+  });
+  sayHowMany(film);
+  if (isAtItsEnd) list.scrollTop = list.scrollHeight; // whoever looks at the newest goes on with it
+  if (open?.tour === film) {
+    open.at = Math.min(open.at, film.looks.length - 1);
+    fillStrip();
+    showPlace();
+    if (film.looks[open.at].drawn !== before) goTo(open.at);
+    else tellWords(film.looks[open.at]);
+  }
+  await paintFilm(film);
+}
+function newItem(film) {
+  const li = Object.assign(document.createElement('li'), { className: 'look' });
+  const item = { li, small: Object.assign(new Image(), { tabIndex: 0 }) };
+  item.small.onclick = () => openCarousel(film, film.looks.findIndex((look) => look.item === item));
+  item.small.onkeydown = (e) => e.key === 'Enter' && item.small.onclick();
+  li.append(document.createElement('b'), document.createElement('small'), item.small);
+  return item;
+}
+
+/** The small pictures, one after the other. */
+async function paintFilm(film) {
+  if (film.isPainting) return;
+  film.isPainting = true;
+  const whole = document.createElement('canvas'), small = document.createElement('canvas');
+  try {
+    for (let look; films.get(film.name) === film && (look = film.looks.find(({ item, drawn }) => item.drawn !== drawn));) {
+      await compose(whole, film, look);
+      Object.assign(small, { width: 480, height: Math.round((480 * whole.height) / whole.width) });
+      const pen = small.getContext('2d');
+      pen.imageSmoothingQuality = 'high';
+      pen.drawImage(whole, 0, 0, small.width, small.height);
+      const scale = 480 / film.window.width;
+      Object.assign(pen, { strokeStyle: RING, lineWidth: 2.5 });
+      for (const { x, y, w, h } of look.rings ?? []) pen.strokeRect((x - 5) * scale, (y - 5) * scale, (w + 10) * scale, (h + 10) * scale);
+      Object.assign(look.item, { drawn: look.drawn, address: small.toDataURL('image/webp', 0.85) });
+      look.item.small.src = look.item.address;
+      const inTheStrip = open?.tour === film && $('strip').children[film.looks.findIndex(({ item }) => item === look.item)];
+      if (inTheStrip) inTheStrip.firstElementChild.src = look.item.address;
+    }
+  } finally {
+    film.isPainting = false;
+  }
+}
+
+/** The tour that is open, and the screenshot it is at. */
+let open = null;
+function openCarousel(tour, at) {
+  open = { tour, at };
+  fillStrip();
+  $('carousel').hidden = false;
+  goTo(at);
+}
+function fillStrip() {
+  const place = $('strip').scrollLeft;
+  $('strip').replaceChildren(...open.tour.looks.map((look, i) => {
+    const li = Object.assign(document.createElement('li'), { title: look.title, onclick: () => goTo(i) });
+    li.append(Object.assign(new Image(), { alt: '', ...(look.item.address && { src: look.item.address }) }), String(i + 1));
+    return li;
+  }));
+  $('strip').scrollLeft = place;
+}
+/** Which one of how many. */
+function showPlace() {
+  const { tour: { looks }, at } = open;
+  document.querySelector('#carousel .nr').textContent = `${at + 1} / ${looks.length}`;
+  $('btnBack').disabled = at === 0;
+  $('btnForward').disabled = at === looks.length - 1;
+  for (const [i, li] of [...$('strip').children].entries()) li.classList.toggle('at', i === at);
+}
+function closeCarousel() {
+  $('carousel').hidden = true;
+  open.tour.looks[open.at].item.small.scrollIntoView({ block: 'nearest' }); // the list is where one stopped looking
+  open = null;
+}
+async function goTo(to) {
+  const { tour } = open;
+  if (!tour.looks[to]) return;
+  open.at = to;
+  const look = tour.looks[to];
+  const painted = document.createElement('canvas');
+  await compose(painted, tour, look);
+  if (open?.tour !== tour || open.at !== to) return; // clicked on meanwhile
+  if (!look.cover) drawRings(painted.getContext('2d'), painted.width / tour.window.width, tour.window, look);
+  const canvas = $('sheet').firstElementChild;
+  Object.assign(canvas, { width: painted.width, height: painted.height });
+  canvas.getContext('2d').drawImage(painted, 0, 0);
+  $('frame').classList.toggle('tall', !!look.cover);
+  $('frame').scrollTop = 0;
+  tellWords(look);
+  showPlace();
+  const here = $('strip').children[to];
+  $('strip').scrollLeft = here.offsetLeft - ($('strip').clientWidth - here.offsetWidth) / 2;
+  fitFrame();
+}
+/** What is done in it, each click with the number it has in the picture. */
+function tellWords(look) {
+  const nr = (n) => Object.assign(document.createElement('i'), { textContent: n });
+  document.querySelector('#carousel .words').replaceChildren(Object.assign(document.createElement('small'), { textContent: [look.title, look.note].filter(Boolean).join(' \u00b7 ') }),
+    ...look.clicks.map((text, i) => {
+      const span = document.createElement('span');
+      span.append(...(look.clicks.length > 1 ? [nr(i + 1)] : []), ...marked(capital(text)));
+      return span;
+    }));
+  $('btnCopyText').hidden = !look.copy;
+  $('btnCopyText').onclick = () => navigator.clipboard.writeText(look.copy).then(() => toast('Copied'), (e) => toast(`Not copied: ${e.message}`));
+}
+/** As large as the window has room for. */
+function fitFrame() {
+  if (!open) return;
+  const row = $('frame').parentElement, { width, height } = open.tour.window;
+  const scale = Math.min((row.clientWidth - 2 * 82) / width, row.clientHeight / height);
+  Object.assign($('frame').style, { width: `${Math.floor(width * scale)}px`, height: `${Math.floor(height * scale)}px` });
+}
+addEventListener('resize', fitFrame);
+$('btnBack').onclick = () => goTo(open.at - 1);
+$('btnForward').onclick = $('frame').onclick = () => goTo(open.at + 1);
+$('btnCloseCarousel').onclick = closeCarousel;
+const IN_THE_CAROUSEL = { ArrowLeft: () => goTo(open.at - 1), ArrowRight: () => goTo(open.at + 1), Home: () => goTo(0), End: () => goTo(open.tour.looks.length - 1), Escape: closeCarousel };
 
 /** Copies the screenshot itself, to paste it anywhere. A tick in its place says that it is done. */
 function copying(address) {
@@ -1233,6 +1551,7 @@ const KEYS = { s: elementShot };
 const playOrPause = () => ['running', 'paused', 'between'].includes(state.status) && $('btnRun').click();
 const ALWAYS = { r: () => state.status !== 'running' && $('btnRun').click(), n: () => $('btnNext').click(), l: () => $('btnStep').click(), h: foldBoth, c: () => look(view === 'app' ? 'code' : 'app'), '/': () => openPicker(), t: () => send({ t: 'pace', ms: state.pace ? 0 : slow }), ' ': playOrPause };
 function key(e, down) {
+  if (open) return void (down && IN_THE_CAROUSEL[e.key] && (e.preventDefault(), IN_THE_CAROUSEL[e.key]()));
   if (!$('picker').hidden) return;
   if (!$('stopIt').hidden) return void (down && e.key === 'Escape' && hide('stopIt'));
   if (e.key === 'Escape' && ['starting', 'leaving', 'running', 'pausing'].includes(state.status)) return down && $('btnStop').click();
