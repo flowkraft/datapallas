@@ -8,7 +8,7 @@ import { usePublishStatusStore, publishSignature, rememberPublished } from "@/li
 import { whatKeepsFromPublishing, type PublishStop } from "@/lib/explore-data/publish-check";
 import { asPublished } from "@/lib/explore-data/widget-request";
 import { drawsData } from "@/lib/explore-data/widget-settings";
-import { cubeSqlAnswered, ensureConnectionsLoaded, ensureDataTodayLoaded, updateCanvas } from "@/lib/rb-api";
+import { cubeSqlAnswered, ensureConnectionTypeLoaded, ensureDataTodayLoaded, updateCanvas } from "@/lib/rb-api";
 import { saveDashboardToDataPallas } from "@/lib/rb-api";
 
 interface ExportDialogProps {
@@ -45,7 +45,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
     // selection asked for has it, or the filter the author has just applied is not published.
     await cubeSqlAnswered();
     // SQL is written for the database, and a relative date counts from the data's today: both are known before any is written.
-    await Promise.all([ensureConnectionsLoaded(), ensureDataTodayLoaded(state.connectionId)]);
+    await Promise.all([ensureConnectionTypeLoaded(state.connectionId), ensureDataTodayLoaded(state.connectionId)]);
     const canvas = useCanvasStore.getState();
     // The canvas is saved with it here, not through the store: the autosave comes a moment later, and the server reads it now.
     const patchedWidgets = canvas.widgets.map((w) => asPublished(canvas, w));

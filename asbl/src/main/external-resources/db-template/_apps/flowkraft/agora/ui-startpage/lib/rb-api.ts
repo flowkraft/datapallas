@@ -187,50 +187,54 @@ export function fetchCopilotUrl(): Promise<string> {
   return _copilotUrlPromise;
 }
 
-// Module-level cache populated by the most recent successful fetchConnections() call.
-// Used by `getConnectionType(id)` so callers (e.g. SQL builder dialect picker)
-// don't need to re-fetch for every query. Gets replaced each fetch — no TTL needed
-// since SchemaBrowser re-fetches on mount and connection-picker interactions.
-let _lastConnections: ConnectionInfo[] = [];
+// The database type ("duckdb", "postgres", …) behind each connection this page has heard of, for who writes SQL for it. The list names the
+// connections a person may pick; a canvas may stand on one it leaves out, a sample while the samples are hidden, and that one is asked for by
+// its own id. Null when DataPallas answered and has no type to tell. What got no answer is not here, and is asked for again.
+const _connectionTypes = new Map<string, string | null>();
+const _connectionTypePromises = new Map<string, Promise<void>>();
+let _isConnectionListRead = false;
 
 export async function fetchConnections(): Promise<ConnectionInfo[]> {
   const res = await reads.fetch(`${RB_BASE}/connections?type=database`);
   if (!res.ok) throw new Error("Failed to load connections");
-  const list = await res.json();
-  _lastConnections = Array.isArray(list) ? list : [];
-  return _lastConnections;
+  const answer = await res.json();
+  const list: ConnectionInfo[] = Array.isArray(answer) ? answer : [];
+  for (const c of list) _connectionTypes.set(c.connectionCode, c.dbserver?.type ?? null);
+  _isConnectionListRead = true;
+  return list;
 }
 
-/**
- * Look up the dbserver type ("sqlite", "postgres", "mysql", etc.) for a given
- * connectionId from the last-fetched connection list. Returns null when the
- * connection isn't in the cache yet (callers should fall back to a sensible default).
- */
+/** The type of one connection, asked for by its id. A refusal is an answer; a DataPallas that does not answer is none (`whyNotDone`). */
+async function fetchConnectionType(connectionId: string): Promise<string | null> {
+  const res = await reads.fetch(`${RB_BASE}/connections/${encodeURIComponent(connectionId)}`);
+  if ([502, 503, 504].includes(res.status)) throw new Refused(res.status);
+  return res.ok ? (await res.json())?.connection?.databaseserver?.type ?? null : null;
+}
+
+/** The database type behind a connection ("sqlite", "postgres", "mysql", …), or null while it is not known: callers fall back to a default. */
 export function getConnectionType(connectionId: string | null | undefined): string | null {
-  if (!connectionId) return null;
-  const match = _lastConnections.find((c) => c.connectionCode === connectionId);
-  return match?.dbserver?.type ?? null;
+  return connectionId ? _connectionTypes.get(connectionId) ?? null : null;
 }
 
-/** True when the connection list has been fetched at least once and is non-empty.
- *  Used by widget data hooks to gate query firing — without this, a widget can
- *  build its SQL with the SQLite default dialect during the brief window
- *  between page mount and the connections fetch resolving, then send sqlite
- *  syntax (typeof, strftime) to whatever the actual engine is. */
-export function hasConnectionsCached(): boolean {
-  return _lastConnections.length > 0;
+/** True once the type behind this connection is known, or, with no connection to ask about, once the list is. SQL written before would be
+ *  written in the default dialect, SQLite's (typeof, strftime), and sent to whatever the database really is. */
+export function hasConnectionType(connectionId: string | null | undefined): boolean {
+  return connectionId ? _connectionTypes.has(connectionId) : _isConnectionListRead;
 }
 
-/** Idempotent: returns the in-flight or completed fetchConnections() promise.
- *  Multiple callers awaiting at startup share one network request. */
-let _connectionsPromise: Promise<ConnectionInfo[]> | null = null;
-export function ensureConnectionsLoaded(): Promise<ConnectionInfo[]> {
-  if (_lastConnections.length > 0) return Promise.resolve(_lastConnections);
-  if (_connectionsPromise) return _connectionsPromise;
-  _connectionsPromise = fetchConnections()
-    .catch(() => [] as ConnectionInfo[])
-    .finally(() => { _connectionsPromise = null; });
-  return _connectionsPromise;
+/** Idempotent: the in-flight or completed reading of what `hasConnectionType` waits for. Never rejects. */
+export function ensureConnectionTypeLoaded(connectionId: string | null | undefined): Promise<void> {
+  if (hasConnectionType(connectionId)) return Promise.resolve();
+  const key = connectionId ?? "";
+  const inFlight = _connectionTypePromises.get(key);
+  if (inFlight) return inFlight;
+  const loading = (connectionId
+    ? fetchConnectionType(connectionId).then((type) => { _connectionTypes.set(connectionId, type); })
+    : fetchConnections().then(() => {}))
+    .catch(() => {})
+    .finally(() => { _connectionTypePromises.delete(key); });
+  _connectionTypePromises.set(key, loading);
+  return loading;
 }
 
 export async function fetchSchema(connectionId: string): Promise<SchemaInfo> {

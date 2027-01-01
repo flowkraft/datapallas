@@ -3,7 +3,7 @@
  * widget goes on showing the last one that did. So half a query never empties a widget, and what is wrong is said beside the text.
  */
 import { asEndOfTyping, useCanvasStore, type DataSource, type OwnText, type Widget } from "@/lib/stores/canvas-store";
-import { ensureConnectionsLoaded, ensureDataTodayLoaded } from "@/lib/rb-api";
+import { ensureConnectionTypeLoaded, ensureDataTodayLoaded } from "@/lib/rb-api";
 import { editorText, runsByItself, toRun, typed, withText, type Language } from "./question-sides";
 import { whatIsWrong } from "./question-error";
 import { readTablesAgain } from "./use-connection-schema";
@@ -33,7 +33,7 @@ export function runText(widgetId: string, own: OwnText): Promise<string | null> 
 
 async function tryText(widgetId: string, own: OwnText): Promise<string | null> {
   const { setTrial, connectionId } = useCanvasStore.getState();
-  await Promise.all([ensureConnectionsLoaded(), ensureDataTodayLoaded(connectionId)]);
+  await Promise.all([ensureConnectionTypeLoaded(connectionId), ensureDataTodayLoaded(connectionId)]);
   const widget = widgetOf(widgetId);
   const asked = widget && requestOf(useCanvasStore.getState(), trying(widget, own));
   if (!asked) return null;

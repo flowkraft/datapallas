@@ -53,8 +53,8 @@ export function useWidgetData(widgetId: string) {
   // ConfigPanel read the same entry so they all see one execution.
   const cached = useCanvasStore((s) => s.queryResults[widgetId]);
 
-  // SQL is written for the database behind the connection, so the list of connections has to be read first.
-  const { isRead: connectionsReady } = useConnectionType(connectionId);
+  // SQL is written for the database behind the connection, so that has to be known first.
+  const { isRead: isTypeRead } = useConnectionType(connectionId);
 
   // The same wait for the data's today: a relative date filter counts from it.
   const { today, ready: todayReady } = useDataToday(connectionId);
@@ -75,7 +75,7 @@ export function useWidgetData(widgetId: string) {
   // waits until the tables are read (once per canvas).
   const schema = useConnectionSchema();
   const isSchemaRead = schema !== undefined || dataSource?.mode !== "visual";
-  const isReady = connectionsReady && todayReady && isSchemaRead;
+  const isReady = isTypeRead && todayReady && isSchemaRead;
 
   useEffect(() => {
     if (!connectionId || !dataSource || !isReady) return;

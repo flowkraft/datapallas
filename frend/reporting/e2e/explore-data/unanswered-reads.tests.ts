@@ -1,6 +1,6 @@
 // What the Canvas asks DataPallas (the real `lib/rb-api.ts`), when the network loses the request before any answer.
 
-import { deleteCanvas, duplicateCanvas, executeQuery, fetchCube, listCanvases, listDemoCanvases, Refused, updateCanvas, whyNotDone } from "@/lib/rb-api";
+import { deleteCanvas, duplicateCanvas, ensureConnectionTypeLoaded, executeQuery, fetchCube, hasConnectionType, listCanvases, listDemoCanvases, Refused, updateCanvas, whyNotDone } from "@/lib/rb-api";
 
 const LOST = "lost";
 
@@ -43,6 +43,18 @@ describe("READS — what got no answer at all is asked once more", () => {
     serverThat(LOST, 200);
     await fetchCube("sales");
     expect(asked.length).toBe(2);
+  });
+  it("the database behind a connection: no answer is asked for again by the next who needs it, a refusal is an answer", async () => {
+    const isKnownAfter = async (connection: string, ...does: (typeof LOST | number)[]) => {
+      serverThat(...does);
+      await ensureConnectionTypeLoaded(connection);
+      return [hasConnectionType(connection), asked.length];
+    };
+    expect(await isKnownAfter("a", LOST, LOST)).toEqual([false, 2]);
+    expect(await isKnownAfter("a", 503)).withContext("a proxy answers for a DataPallas that does not").toEqual([false, 1]);
+    expect(await isKnownAfter("a", 200)).toEqual([true, 1]);
+    expect(await isKnownAfter("a", 200)).withContext("known, so not asked for again").toEqual([true, 0]);
+    expect(await isKnownAfter("b", 403)).toEqual([true, 1]);
   });
   it("a canvas that was not deleted is not said to be, and demos that cannot be read are not said to be missing", async () => {
     serverThat(503, 403, LOST, 503);

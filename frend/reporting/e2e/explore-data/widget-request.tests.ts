@@ -2,7 +2,7 @@
 // (`lib/explore-data/widget-request.ts`): by clicks, by SQL and by a script, with the picks of the slicers on the canvas.
 
 import { useCanvasStore, type DataSource, type ExploreSelection, type VisualQuery, type Widget, type WidgetType } from "@/lib/stores/canvas-store";
-import { fetchConnections } from "@/lib/rb-api";
+import { ensureConnectionTypeLoaded, fetchConnections, hasConnectionType } from "@/lib/rb-api";
 import { addSlicer, askNothing, askOfCube, nameFieldsOf, NO_FIELDS } from "@/lib/explore-data/question-clicks";
 import { chartDrawnWith } from "@/lib/explore-data/dsl-sync/chart-mapping";
 import { problemOf } from "@/lib/explore-data/widget-settings";
@@ -131,6 +131,30 @@ describe("REQUEST — the server writes the SQL of a cube a moment after the cli
   });
 });
 
+describe("REQUEST — SQL is written for the database of the canvas, also when that connection is hidden", () => {
+  const { fetch } = globalThis;
+  afterEach(() => { globalThis.fetch = fetch; });
+
+  // While the samples are hidden, the list of connections leaves them out. DataPallas still answers for one that is asked for by its id.
+  for (const [among, listed] of [["no other connection", []], ["other connections", [{ connectionCode: "db-sales", dbserver: { type: "postgres" } }]]] as const)
+    it(`a sample that is hidden, with ${among} in the list`, async () => {
+      const connectionId = `hidden sample, ${among}`, asked: string[] = [];
+      globalThis.fetch = (async (url: string) => {
+        asked.push(decodeURIComponent(url));
+        return { ok: true, status: 200, json: async () => (url.includes("?type=") ? listed : { connection: { databaseserver: { type: "duckdb" } } }) };
+      }) as never;
+      await fetchConnections();
+      expect(hasConnectionType(connectionId)).withContext("its type is not in the list").toBe(false);
+      await Promise.all([ensureConnectionTypeLoaded(connectionId), ensureConnectionTypeLoaded(connectionId)]);
+      expect(hasConnectionType(connectionId)).withContext("so the widgets ask").toBe(true);
+      expect(asked).withContext("once for all widgets").toEqual(["/api/dp/connections?type=database", `/api/dp/connections/${connectionId}`]);
+      const info = { defaultSchema: "main", tables: [{ ...ORDERS, columns: [...ORDERS.columns, column("order_ts", "TIMESTAMP")] }], notes: null } as unknown as SchemaInfo;
+      const trend = widget("trend", byClicks({ groupBy: ["order_ts"], groupByBuckets: { order_ts: "month" } }));
+      const sql = requestOf({ ...canvas([trend]), connectionId, schema: { connectionId, info } }, trend)!.exec.sql!.replace(/"/g, "");
+      expect(sql).withContext("DuckDB's own words, not SQLite's").toContain("strftime(order_ts, '%Y-%m')");
+    });
+});
+
 describe("REQUEST — SQL that asks what clicks could ask is drawn as if clicks had asked it", () => {
   const { fetch } = globalThis, before = useCanvasStore.getState();
   const DATED: TableSchema = { ...ORDERS, columns: [...ORDERS.columns, column("order_ts", "TIMESTAMP")] };
@@ -142,7 +166,7 @@ describe("REQUEST — SQL that asks what clicks could ask is drawn as if clicks 
   };
   const connectionsAre = async (list: object[]) => { globalThis.fetch = (async () => ({ ok: true, json: async () => list })) as never; await fetchConnections(); };
   beforeAll(() => connectionsAre([{ connectionCode: "sample", dbserver: { type: "duckdb" } }]));
-  afterAll(async () => { await connectionsAre([]); globalThis.fetch = fetch; useCanvasStore.setState(before, true); });
+  afterAll(async () => { await connectionsAre([{ connectionCode: "sample" }]); globalThis.fetch = fetch; useCanvasStore.setState(before, true); });
 
   it("quarters stay a time line, whatever their column is called: a trend goes on", () => {
     const asClicksDo = "strftime(order_ts, '%Y') || '-Q' || CAST(quarter(order_ts) AS VARCHAR)";
