@@ -8,7 +8,7 @@
 // could not be caught being wrong. Two things read them, and both get everything from this folder:
 //  - the page that shows every state (`/explore-data/feels-just-right`, development only), to look at and to try;
 //  - `canvas-human-interactions-feel-just-right-nomore-noless.spec.ts`, which goes to each state by clicks.
-import type { DashboardSettings, DataSource, ParametersConfig, ParamMeta, TimeBucket, VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
+import type { DashboardSettings, DataSource, ParametersConfig, ParamMeta, TimeBucket, VisualQuery, Widget, WidgetType } from "@/lib/stores/canvas-store";
 import type { LinkedColumn } from "@/lib/explore-data/linked-columns";
 
 /** The data of a state, asked the way a person asks for it: a table and what is done with it, or SQL. */
@@ -92,6 +92,21 @@ export interface FilterCase {
   thenNeverSays?: string[];
 }
 
+/** A sample dashboard, as far as its filters go: read from the files it ships (`e2e/explore-data/sample-filters.ts`). */
+export interface SampleDashboard {
+  /** Its folder in `config/samples`. */
+  id: string;
+  name: string;
+  connectionId: string;
+  /** The filters as its canvas has them. None: it has no canvas, and the filters are read from the code. */
+  parametersConfig?: ParametersConfig;
+  /** The filters as code: the file `<id>-report-parameters-spec.groovy`. */
+  code: string;
+  dashboardSettings?: DashboardSettings;
+  /** For each filter a widget that asks with it. `h`: how high it stands on the dashboard. */
+  widgets: (Pick<Widget, "type" | "displayConfig"> & { dataSource: DataSource; h: number })[];
+}
+
 export interface WidgetState extends PanelContract {
   /** Stable, for an address: `bar-one-category-one-number`. */
   id: string;
@@ -119,6 +134,8 @@ export interface WidgetState extends PanelContract {
   noInternet?: true;
   /** A state of the Dashboard Filter: the widget only shows what it does, and the contract is about the filter's settings. */
   filters?: FilterCase;
+  /** The filters of a sample dashboard, with widgets of its own. */
+  sample?: SampleDashboard;
   leftOut: LeftOut[];
 }
 

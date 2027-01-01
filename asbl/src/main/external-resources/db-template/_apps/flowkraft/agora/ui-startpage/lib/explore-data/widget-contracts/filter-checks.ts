@@ -15,6 +15,10 @@ export const filterArea = (open: string | undefined): string => (open ? `${FILTE
 /** The closed part of a filter's settings. */
 export const MORE_FILTER_OPTIONS = "moreFilterOptions";
 
+const BY_TYPE: Record<string, FilterControl> = { string: "text", integer: "number", decimal: "number", boolean: "checkbox", date: "date", datetime: "datetime" };
+/** What the bar has to draw a filter as: what it says, or what its type says. */
+export const controlOf = ({ control, type }: ParamMeta): FilterControl => (control as FilterControl | undefined) ?? BY_TYPE[type];
+
 /** How the bar draws these filters; one it does not draw is not in the answer. It stands alone (no import, no outer name), so the spec can
  *  also run it inside the browser. */
 export function filtersInTheBar(ids: string[]): Record<string, string> {

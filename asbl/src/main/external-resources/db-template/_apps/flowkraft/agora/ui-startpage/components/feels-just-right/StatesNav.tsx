@@ -3,8 +3,8 @@
 // What the page shows: all, none, whole widgets, or some of their states.
 import { useState } from "react";
 import { WIDGET_NAMES } from "@/components/explore-data/widget-names";
-import { WIDGET_STATES, type WidgetState } from "@/lib/explore-data/widget-contracts";
-import { PARTS, show, showNamed, type Part } from "./shown-states";
+import type { WidgetState } from "@/lib/explore-data/widget-contracts";
+import { PARTS, ROWS, show, showNamed, type Part } from "./shown-states";
 
 export const partName = (part: Part) => (part === "any" ? "Every widget" : part === "filter" ? "Dashboard Filter" : WIDGET_NAMES[part]);
 
@@ -23,9 +23,9 @@ export function StatesNav({ shown }: { shown: Set<string> }) {
   return (
     <nav aria-label="Widgets" className="w-full shrink-0 self-start text-sm xl:sticky xl:top-24 xl:max-h-[calc(100vh-7rem)] xl:w-64 xl:overflow-y-auto">
       <div className="mb-2 flex items-baseline gap-3 px-2 text-xs">
-        <button id="btnShowAllStates" type="button" className={button} onClick={() => show(idsOf(WIDGET_STATES))}>Select all</button>
-        <button id="btnShowNoStates" type="button" className={button} onClick={() => show(idsOf(WIDGET_STATES), false)}>None</button>
-        <span id="shownStatesCount" className="ml-auto tabular-nums text-base-content/40">{shown.size} of {WIDGET_STATES.length}</span>
+        <button id="btnShowAllStates" type="button" className={button} onClick={() => show(idsOf(ROWS))}>Select all</button>
+        <button id="btnShowNoStates" type="button" className={button} onClick={() => show(idsOf(ROWS), false)}>None</button>
+        <span id="shownStatesCount" className="ml-auto tabular-nums text-base-content/40">{shown.size} of {ROWS.length}</span>
       </div>
       <ul>
         {PARTS.map(([part, states]) => {

@@ -26,6 +26,8 @@ export interface FilterReport {
   isCodeOpen: boolean;
   /** The code as it is read; null when it is wrong. */
   code: ParamMeta[] | null;
+  /** The filters as the file says them that a sample ships; null while it is not read. */
+  file?: ParamMeta[] | null;
   /** The words in the dialog. */
   dialog: string;
   rows: WidgetRows[];

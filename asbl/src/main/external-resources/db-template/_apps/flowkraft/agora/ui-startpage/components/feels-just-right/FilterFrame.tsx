@@ -2,7 +2,7 @@
 
 // One state of the Dashboard Filter: the same filters in their four forms. On the left Live, the bar as a reader has it with a widget that
 // asks with it, and under it the Values as they were sent. On the right Design, the real settings, with the Code open.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EditorView } from "@codemirror/view";
 import { Canvas } from "@/components/explore-data/Canvas";
 import { FilterBar } from "@/components/explore-data/FilterBar";
@@ -61,6 +61,7 @@ export function LiveFilter({ stateId, messages, asked }: { stateId: string; mess
   const isOpened = useRef(false);
   const looks = useRef(0);
   const firstRows = useRef<Record<string, string>>({});
+  const startedWith = useRef<ParamMeta[] | null>(null);
   const code = useRef<{ text: string; says: ParamMeta[] | null; isRead: boolean }>({ text: "", says: null, isRead: false });
 
   /** The code on the screen, read by the server; null while it is wrong, or not there. */
@@ -75,13 +76,21 @@ export function LiveFilter({ stateId, messages, asked }: { stateId: string; mess
     return code.current.isRead ? code.current.says : "reading";
   };
 
+  // A sample also ships its filters as code: what that says is compared with what the dialog writes.
+  const file = useRef<ParamMeta[] | null>(null);
+  useEffect(() => {
+    const { sample } = stateById(stateId);
+    if (sample) void parseDsl("reportparameters", sample.code).then(({ parameters: says = [], problems }) => { if (problems.length === 0) file.current = says; });
+  }, [stateId]);
+
   useLook((isTouched) => {
     const state = stateById(stateId), filters = state.filters!;
     const toggle = document.getElementById("btnFilterDslToggle");
     if (!toggle) return true;
     if (!isOpened.current) {
       isOpened.current = true;
-      [toggle, filters.open && document.getElementById(`btnOpenFilter-${filters.open}`)].forEach((button) => { if (button && button.getAttribute("aria-expanded") === "false") button.click(); });
+      const first = state.sample ? useCanvasStore.getState().parametersConfig?.parameters[0]?.id : filters.open;
+      [toggle, first && document.getElementById(`btnOpenFilter-${first}`)].forEach((button) => { if (button && button.getAttribute("aria-expanded") === "false") button.click(); });
       return true;
     }
     const { widgets, queryResults, parametersConfig, filterValues } = useCanvasStore.getState();
@@ -99,20 +108,21 @@ export function LiveFilter({ stateId, messages, asked }: { stateId: string; mess
     setShown((was) => { const is = { sent: asked.last, rows }; return JSON.stringify(is) === JSON.stringify(was) ? was : is; });
 
     const open = openFilter(now);
-    const isAnother = isTouched && (codeDifferences(filters.parameters, now).length > 0 || open !== filters.open);
+    startedWith.current ??= now;
+    const isAnother = isTouched && (codeDifferences(startedWith.current, now).length > 0 || (!state.sample && open !== filters.open));
     // Who sets up a filter wants to see all of its settings at once; the other filters and the code may be further down.
     const settings = document.getElementById(filterArea(open)) ?? document.getElementById(FILTERS_AREA)!, codeBox = document.getElementById("filterDslEditorContainer");
     tellThePage({
       stateId,
       seen: now.length > 0 && !open ? null : controlsOnScreen([filterArea(open), MORE_FILTER_OPTIONS]),
       widget: { type: widgets[0]?.type ?? "", dataSource: widgets[0]?.dataSource ?? null, displayConfig: widgets[0]?.displayConfig ?? {} },
-      now: isAnother ? filterNow(state, now, open, schema, dialectFor(connectionType)) : undefined,
+      now: isAnother ? state.sample ? null : filterNow(state, now, open, schema, dialectFor(connectionType)) : undefined,
       words: widgets.map((w) => wordsOf(`widgetDragHandle-${w.id}`)).join(" "),
       panel: { shown: ON_A_LAPTOP, needed: (open ? settings.offsetHeight : heightOf(settings) - (codeBox?.offsetHeight ?? 0)) - opened(settings, MORE_FILTER_OPTIONS) },
       messages: [...messages],
       filters: {
         parameters: now, drawn: filtersInTheBar(now.map((p) => p.id)), picked: filterValues, opened: asked.opened, sent: asked.last, code: says === "reading" ? null : says,
-        isCodeOpen: codeBox !== null, dialog: wordsOf(FILTERS_AREA), rows, today,
+        file: state.sample && file.current, isCodeOpen: codeBox !== null, dialog: wordsOf(FILTERS_AREA), rows, today,
       },
     });
     return isWaiting;

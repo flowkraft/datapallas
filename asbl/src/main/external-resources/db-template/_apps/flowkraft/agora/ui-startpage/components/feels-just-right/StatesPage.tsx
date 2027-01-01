@@ -8,7 +8,7 @@ import {
 } from "@/lib/explore-data/widget-contracts";
 import { filterLines, type FilterLine } from "./filter-lines";
 import { onReport, type FrameReport } from "./frame-report";
-import { PARTS, showNamed, useShown } from "./shown-states";
+import { PARTS, ROWS, showNamed, useShown } from "./shown-states";
 import { followsData } from "./state-now";
 import { partName, StatesNav } from "./StatesNav";
 
@@ -32,20 +32,20 @@ interface Judgement {
 type Look = Judgement | "closed" | "waiting";
 
 function judge(ofRow: WidgetState, report: FrameReport): Look {
-  if (!report.seen) return "closed";
+  if (!report.seen && !ofRow.sample) return "closed";
   if (report.now === "waiting") return "waiting";
   const isChanged = report.now !== undefined;
   const state = isChanged ? WIDGET_STATES.find((s) => s.id === report.now) ?? null : ofRow;
   const isChecked = ({ id }: { id: string }) => !isChanged || !followsData(id);
-  const list = state && { ...state, visible: state.visible.filter(isChecked), moreOptions: state.moreOptions.filter(isChecked) };
-  const seen = report.seen.filter(isChecked);
+  const list = state && !state.sample && { ...state, visible: state.visible.filter(isChecked), moreOptions: state.moreOptions.filter(isChecked) };
+  const seen = (report.seen ?? []).filter(isChecked);
   const verdicts = list ? controlVerdicts(list, seen) : [];
   const said = new Set(verdicts.map((v) => v.problem).filter(Boolean));
   const tooMuch = list ? controlDifferences(list, seen).filter((d) => !said.has(d)) : [];
   // The words and the settings of a state are those of its own data: what a widget says once a reader picked something is another thing.
   const isPicked = JSON.stringify(report.filters?.sent) !== JSON.stringify(report.filters?.opened);
   const words = isChanged ? [] : wordDifferences(isPicked ? { ...ofRow, widgetSays: undefined } : ofRow, report.words);
-  const settings = isChanged ? [] : settingDifferences(ofRow, report.widget);
+  const settings = isChanged || ofRow.sample ? [] : settingDifferences(ofRow, report.widget);
   const filters = filterLines(ofRow, report, isChanged);
   const tooLong = Math.max(0, Math.round(report.panel.needed - report.panel.shown));
   const missing = verdicts.filter((v) => v.problem && v.control.missingToday).length;
@@ -82,7 +82,7 @@ export function StatesPage() {
             what it is then. Nothing is saved, and &ldquo;Start over&rdquo; puts a state back as it was.
           </p>
           <p id="statesSummary" className="mt-3 text-sm text-base-content/60">
-            {shown.size === 0 ? "" : seen.length === 0 ? "Looking at the first ones…" : `${right} of the ${seen.length} looked at are just right. ${shown.size === WIDGET_STATES.length ? `${shown.size} in all` : `${shown.size} of ${WIDGET_STATES.length} are shown`}.`}
+            {shown.size === 0 ? "" : seen.length === 0 ? "Looking at the first ones…" : `${right} of the ${seen.length} looked at are just right. ${shown.size === ROWS.length ? `${shown.size} in all` : `${shown.size} of ${ROWS.length} are shown`}.`}
           </p>
         </header>
         {shown.size === 0 && (
@@ -192,7 +192,7 @@ function Contract({ ofRow, state, judgement }: { ofRow: WidgetState; state: Widg
   const filters = judgement?.filters ?? filterLines(ofRow, undefined, false);
   return (
     <div className="min-w-0 flex-1 text-sm leading-snug">
-      {state && (
+      {state && !state.sample && (
         <>
           <div className="flex items-start justify-between gap-2">
             <h4 className={heading}>In sight</h4>
@@ -262,7 +262,7 @@ function Contract({ ofRow, state, judgement }: { ofRow: WidgetState; state: Widg
         <Line mark={!judgement ? "waiting" : judgement.messages.length ? "wrong" : "right"}>
           {judgement?.messages.length ? `The browser complains: ${judgement.messages[0]}${judgement.messages.length > 1 ? ` (and ${judgement.messages.length - 1} more)` : ""}` : "The browser has nothing to complain about."}
         </Line>
-        {!judgement?.isChanged ? (
+        {ofRow.sample ? null : !judgement?.isChanged ? (
           <Line mark={!judgement ? "waiting" : judgement.settings.length ? "missing" : "right"}>
             {judgement?.settings.length ? `Not the state's settings any more: ${judgement.settings.join("; ")}` : "The widget has the settings of this state."}
           </Line>

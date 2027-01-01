@@ -1,0 +1,3351 @@
+[
+ {
+  "id": "g-cube-country-sales",
+  "name": "Country Sales",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('country') {\n    label 'Country'\n    type 'string'\n    control 'select'\n    choices 'SELECT DISTINCT \"country\" FROM \"cube_demo\".\"shop_customers\" WHERE \"country\" IS NOT NULL ORDER BY \"country\"'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "country",
+     "label": "Country",
+     "type": "string",
+     "control": "select",
+     "choices": "SELECT DISTINCT \"country\" FROM \"cube_demo\".\"shop_customers\" WHERE \"country\" IS NOT NULL ORDER BY \"country\""
+    }
+   ],
+   "columns": {
+    "country": {
+     "table": "cube_demo.shop_customers",
+     "column": "country"
+    }
+   }
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 4,
+    "dataSource": {
+     "mode": "visual",
+     "visualQuery": {
+      "kind": "cube",
+      "cubeId": "online-sales",
+      "table": "",
+      "filters": [],
+      "summarize": [],
+      "groupBy": [],
+      "sort": [],
+      "cubeSelection": {
+       "dimensions": [
+        "Category"
+       ],
+       "measures": [
+        "NetSales"
+       ],
+       "segments": [],
+       "filters": [],
+       "granularities": {},
+       "order": [
+        {
+         "member": "NetSales",
+         "dir": "desc"
+        }
+       ],
+       "limit": null,
+       "paramBindings": [
+        {
+         "member": "Country",
+         "param": "country",
+         "operator": "equals"
+        }
+       ]
+      }
+     },
+     "generatedSql": "SELECT\n  cube_demo.shop_products.category AS \"Category\",\n  CAST(SUM(CASE WHEN (cube_demo.shop_orders.status NOT IN ('Cancelled', 'Returned')) THEN cube_demo.shop_order_lines.qty * cube_demo.shop_order_lines.unit_price * (100 - cube_demo.shop_order_lines.discount_pct) * 0.01 END) AS DECIMAL(31,4)) AS \"NetSales\"\nFROM cube_demo.shop_orders\nLEFT JOIN cube_demo.shop_order_lines ON cube_demo.shop_orders.order_id = cube_demo.shop_order_lines.order_id\nLEFT JOIN cube_demo.shop_products ON cube_demo.shop_order_lines.product_id = cube_demo.shop_products.product_id\nLEFT JOIN cube_demo.shop_customers ON cube_demo.shop_orders.customer_id = cube_demo.shop_customers.customer_id\nWHERE cube_demo.shop_customers.country = ${country}\nGROUP BY\n  cube_demo.shop_products.category\nORDER BY\n  \"NetSales\" DESC",
+     "tables": [
+      "cube_demo.shop_orders",
+      "cube_demo.shop_order_lines",
+      "cube_demo.shop_products",
+      "cube_demo.shop_customers"
+     ]
+    },
+    "displayConfig": {
+     "columnSettings": {
+      "NetSales": {
+       "columnTitle": "Net Sales",
+       "format": "currency",
+       "currency": "EUR"
+      }
+     },
+     "widgetTitle": "Net Sales by category",
+     "_auto_widgetTitle": true,
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-cube-stories",
+  "name": "Cube Stories",
+  "code": "/*\n * The Cube Stories page's own parameters - the one place a dashboard declares them (R1).\n *\n * A cube only uses names: the Customer Statement cube writes\n *\n *     condition 'CustomerId', 'equals', customerId\n *\n * and this file says what customerId is. Left at All the whole condition is taken out of the\n * query, which is the credit controller's view of all 80 customers; answered, it is that one\n * customer's statement. A share link or an embed token can lock it (R4), and then the value comes\n * from the signed token and never from the query string - which is what makes the statement safe\n * to send to the customer it is about.\n *\n * integer, because customer_id is a number in every database the page runs on: the value is bound\n * as a number, not compared as text.\n */\nreportParameters {\n    parameter('customerId') {\n        type         'integer'\n        label        'Customer'\n        defaultValue ''\n        required     false\n        control      'select'\n        choices      \"SELECT '' AS value, '-- All customers --' AS label UNION ALL SELECT CAST(customer_id AS VARCHAR), name FROM cube_demo.erp_customers ORDER BY 2\"\n    }\n}\n",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 6,
+    "displayConfig": {
+     "widgetTitle": "Customer statement"
+    },
+    "dataSource": {
+     "mode": "visual",
+     "visualQuery": {
+      "kind": "cube",
+      "cubeId": "customer-statement",
+      "table": "",
+      "filters": [],
+      "summarize": [],
+      "groupBy": [],
+      "sort": [],
+      "cubeSelection": {
+       "segments": [],
+       "filters": [],
+       "granularities": {},
+       "order": [],
+       "limit": null,
+       "dimensions": [
+        "Status"
+       ],
+       "measures": [
+        "Invoices",
+        "Invoiced",
+        "Paid",
+        "BalanceDue"
+       ]
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dashboard",
+  "name": "Sales Performance",
+  "code": "// A filter nobody has to fill in: \"All\" is its first choice by itself, and means no value.\nreportParameters {\n  parameter('country') {\n    label 'Country'\n    type 'string'\n    control 'select'\n    choices 'SELECT DISTINCT ShipCountry FROM Orders WHERE ShipCountry IS NOT NULL ORDER BY ShipCountry'\n  }\n}\n",
+  "connectionId": "rbt-sample-northwind-sqlite-4f2",
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 6,
+    "dataSource": {
+     "mode": "script",
+     "script": "    ctx.reportData = query('''\nSELECT\n    cu.CompanyName AS company,\n    cu.Country AS country,\n    cu.ContactName AS contact,\n    COUNT(DISTINCT o.OrderID) AS orders,\n    SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) AS revenue\nFROM Customers cu\nJOIN Orders o ON cu.CustomerID = o.CustomerID\nJOIN \"Order Details\" od ON o.OrderID = od.OrderID\nWHERE o.ShipCountry = :country\nGROUP BY cu.CustomerID, cu.CompanyName, cu.Country, cu.ContactName\nORDER BY revenue DESC\nLIMIT 10\n''')"
+    },
+    "displayConfig": {
+     "widgetTitle": "Top customers"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-cohort-retention",
+  "name": "Cohort Retention",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('customerType') {\n    label 'Customer type'\n    type 'string'\n    control 'radio'\n    choices {\n      choice 'all', 'All'\n      choice 'business'\n      choice 'consumer'\n    }\n    defaultValue 'all'\n    required true\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "customerType",
+     "label": "Customer type",
+     "type": "string",
+     "control": "radio",
+     "choices": [
+      {
+       "value": "all",
+       "label": "All"
+      },
+      {
+       "value": "business",
+       "label": "business"
+      },
+      {
+       "value": "consumer",
+       "label": "consumer"
+      }
+     ],
+     "defaultValue": "all",
+     "required": true
+    }
+   ]
+  },
+  "widgets": [
+   {
+    "type": "pivot",
+    "h": 6,
+    "dataSource": {
+     "mode": "sql",
+     "visualQuery": {
+      "kind": "table",
+      "table": "orders",
+      "tableSchema": "dash_demo",
+      "filters": [],
+      "summarize": [],
+      "groupBy": [],
+      "sort": []
+     },
+     "generatedSql": "SELECT *\nFROM \"dash_demo\".\"orders\"\nLIMIT 500",
+     "tables": [
+      "dash_demo.customers",
+      "dash_demo.orders"
+     ],
+     "sql": "WITH base AS (\n  SELECT c.customer_id AS customer_id,\n         c.signup_date AS signup_date,\n         CASE WHEN ${customerType} = 'business'\n              THEN CAST(year(c.signup_date) AS VARCHAR) || ' Q' || CAST(quarter(c.signup_date) AS VARCHAR)\n              ELSE strftime(date_trunc('month', c.signup_date), '%Y-%m') END AS cohort,\n         CASE WHEN ${customerType} = 'business' THEN 3 ELSE 1 END AS step\n  FROM dash_demo.customers c\n  WHERE true\n  AND (${customerType} = 'all' OR c.customer_type = ${customerType})\n),\nperiods AS (SELECT unnest(range(1, 13)) AS n)\nSELECT b.cohort AS cohort,\n       lpad(CAST(p.n AS VARCHAR), 2, '0') AS periods_since_signup,\n       round(100.0 * count(DISTINCT CASE WHEN EXISTS (SELECT 1 FROM dash_demo.orders o\n                                  WHERE o.customer_id = b.customer_id\n                                    AND o.status <> 'cancelled'\n                                    AND o.order_ts >= b.signup_date + (p.n - 1) * b.step * INTERVAL 1 MONTH\n                                    AND o.order_ts < b.signup_date + (p.n + 1) * b.step * INTERVAL 1 MONTH)\n                                THEN b.customer_id END)\n                   / count(DISTINCT b.customer_id), 2) AS retention_pct\nFROM base b\nCROSS JOIN periods p\nGROUP BY 1, 2\nORDER BY 1, 2"
+    },
+    "displayConfig": {
+     "_auto_pivotLayout": true,
+     "_auto_pivotRowOrder": true,
+     "_auto_pivotColOrder": true,
+     "dslConfig": {
+      "rows": [
+       "cohort"
+      ],
+      "cols": [
+       "periods_since_signup"
+      ],
+      "values": [
+       "retention_pct"
+      ],
+      "type": "heatmap",
+      "rowOrder": "key_a_to_z",
+      "colOrder": "key_a_to_z"
+     },
+     "widgetTitle": "Retention by cohort"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-customer-360",
+  "name": "Customer 360",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('customerId') {\n    label 'Customer'\n    type 'integer'\n    control 'select'\n    choices 'SELECT DISTINCT \"customer_id\", \"name\" FROM \"dash_demo\".\"customers\" WHERE \"customer_id\" IS NOT NULL ORDER BY \"name\"'\n    required true\n    defaultValue 1017\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "customerId",
+     "label": "Customer",
+     "type": "integer",
+     "control": "select",
+     "choices": "SELECT DISTINCT \"customer_id\", \"name\" FROM \"dash_demo\".\"customers\" WHERE \"customer_id\" IS NOT NULL ORDER BY \"name\"",
+     "required": true,
+     "defaultValue": 1017
+    }
+   ],
+   "columns": {
+    "customerId": {
+     "table": "dash_demo.customers",
+     "column": "customer_id"
+    }
+   }
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 4,
+    "dataSource": {
+     "mode": "visual",
+     "visualQuery": {
+      "kind": "table",
+      "table": "orders",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "customer_id",
+        "operator": "equals",
+        "value": "${customerId}"
+       }
+      ],
+      "summarize": [],
+      "groupBy": [],
+      "sort": [
+       {
+        "column": "order_ts",
+        "direction": "DESC"
+       }
+      ],
+      "limit": 20,
+      "columns": [
+       "order_id",
+       "order_ts",
+       "channel",
+       "status",
+       "total_amount",
+       "carrier",
+       "promised_date",
+       "delivered_ts"
+      ]
+     },
+     "generatedSql": "SELECT \"order_id\", \"order_ts\", \"channel\", \"status\", \"total_amount\", \"carrier\", \"promised_date\", \"delivered_ts\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"customer_id\" = ${customerId}\nORDER BY CASE WHEN \"order_ts\" IS NULL THEN 1 ELSE 0 END, \"order_ts\" DESC\nLIMIT 20",
+     "tables": [
+      "dash_demo.orders"
+     ]
+    },
+    "displayConfig": {
+     "_auto_type": true,
+     "widgetTitle": "Last 20 orders",
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true
+      }
+     },
+     "columnSettings": {
+      "order_ts": {
+       "columnTitle": "Ordered",
+       "format": "date",
+       "dateUnit": "day"
+      },
+      "total_amount": {
+       "columnTitle": "Total"
+      },
+      "promised_date": {
+       "columnTitle": "Promised"
+      },
+      "delivered_ts": {
+       "columnTitle": "Delivered",
+       "format": "date",
+       "dateUnit": "day"
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-customer-360-low-code",
+  "name": "Customer 360 (low-code)",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('customerId') {\n    label 'Customer'\n    type 'integer'\n    control 'select'\n    choices 'SELECT DISTINCT \"customer_id\", \"name\" FROM \"dash_demo\".\"customers\" WHERE \"customer_id\" IS NOT NULL ORDER BY \"name\"'\n    required true\n    defaultValue 1017\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "customerId",
+     "label": "Customer",
+     "type": "integer",
+     "control": "select",
+     "choices": "SELECT DISTINCT \"customer_id\", \"name\" FROM \"dash_demo\".\"customers\" WHERE \"customer_id\" IS NOT NULL ORDER BY \"name\"",
+     "required": true,
+     "defaultValue": 1017
+    }
+   ],
+   "columns": {
+    "customerId": {
+     "table": "dash_demo.customers",
+     "column": "customer_id"
+    }
+   }
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 4,
+    "dataSource": {
+     "mode": "visual",
+     "visualQuery": {
+      "kind": "table",
+      "table": "orders",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "customer_id",
+        "operator": "equals",
+        "value": "${customerId}"
+       }
+      ],
+      "summarize": [],
+      "groupBy": [],
+      "sort": [
+       {
+        "column": "order_ts",
+        "direction": "DESC"
+       }
+      ],
+      "limit": 20,
+      "columns": [
+       "order_id",
+       "order_ts",
+       "channel",
+       "status",
+       "total_amount",
+       "carrier",
+       "promised_date",
+       "delivered_ts"
+      ]
+     },
+     "generatedSql": "SELECT \"order_id\", \"order_ts\", \"channel\", \"status\", \"total_amount\", \"carrier\", \"promised_date\", \"delivered_ts\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"customer_id\" = ${customerId}\nORDER BY CASE WHEN \"order_ts\" IS NULL THEN 1 ELSE 0 END, \"order_ts\" DESC\nLIMIT 20",
+     "tables": [
+      "dash_demo.orders"
+     ]
+    },
+    "displayConfig": {
+     "_auto_type": true,
+     "widgetTitle": "Last 20 orders",
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true
+      }
+     },
+     "columnSettings": {
+      "order_ts": {
+       "columnTitle": "Ordered",
+       "format": "date",
+       "dateUnit": "day"
+      },
+      "total_amount": {
+       "columnTitle": "Total"
+      },
+      "promised_date": {
+       "columnTitle": "Promised"
+      },
+      "delivered_ts": {
+       "columnTitle": "Delivered",
+       "format": "date",
+       "dateUnit": "day"
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-customer-growth",
+  "name": "Customer Base & Growth",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('segment') {\n    label 'Segment'\n    type 'string'\n    control 'radio'\n    choices 'SELECT DISTINCT \"segment\" FROM \"dash_demo\".\"customers\" WHERE \"segment\" IS NOT NULL ORDER BY \"segment\"'\n  }\n  parameter('acquisitionChannel') {\n    label 'Acquisition channel'\n    type 'string'\n    control 'multiselect'\n    choices 'SELECT DISTINCT \"acquisition_channel\" FROM \"dash_demo\".\"customers\" WHERE \"acquisition_channel\" IS NOT NULL ORDER BY \"acquisition_channel\"'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "segment",
+     "label": "Segment",
+     "type": "string",
+     "control": "radio",
+     "choices": "SELECT DISTINCT \"segment\" FROM \"dash_demo\".\"customers\" WHERE \"segment\" IS NOT NULL ORDER BY \"segment\""
+    },
+    {
+     "id": "acquisitionChannel",
+     "label": "Acquisition channel",
+     "type": "string",
+     "control": "multiselect",
+     "choices": "SELECT DISTINCT \"acquisition_channel\" FROM \"dash_demo\".\"customers\" WHERE \"acquisition_channel\" IS NOT NULL ORDER BY \"acquisition_channel\"",
+     "defaultValue": []
+    }
+   ],
+   "columns": {
+    "segment": {
+     "table": "dash_demo.customers",
+     "column": "segment"
+    },
+    "acquisitionChannel": {
+     "table": "dash_demo.customers",
+     "column": "acquisition_channel"
+    }
+   }
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 4,
+    "dataSource": {
+     "mode": "sql",
+     "visualQuery": {
+      "kind": "table",
+      "table": "customers",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "segment",
+        "operator": "equals",
+        "value": "${segment}"
+       },
+       {
+        "column": "acquisition_channel",
+        "operator": "in",
+        "value": "${acquisitionChannel}"
+       }
+      ],
+      "summarize": [],
+      "groupBy": [],
+      "sort": []
+     },
+     "generatedSql": "SELECT *\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nLIMIT 500",
+     "tables": [
+      "dash_demo.orders",
+      "dash_demo.customers",
+      "dash_demo.geo_cities"
+     ],
+     "sql": "SELECT c.name AS customer,\n       c.segment AS segment,\n       c.acquisition_channel AS acquisition_channel,\n       g.country AS country,\n       c.signup_date AS signup_date,\n       (SELECT round(o.total_amount, 2) FROM dash_demo.orders o\n        WHERE o.customer_id = c.customer_id\n          AND o.status <> 'cancelled'\n        ORDER BY o.order_ts\n        LIMIT 1) AS first_order_value\nFROM dash_demo.customers c\nJOIN dash_demo.geo_cities g ON g.city_id = c.city_id\nWHERE true\n  AND c.segment = ${segment}\n  AND c.acquisition_channel IN (${acquisitionChannel})\nORDER BY c.signup_date DESC\nLIMIT 200"
+    },
+    "displayConfig": {
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true,
+       "pagination": true,
+       "paginationSize": 10,
+       "paginationCounter": "rows"
+      }
+     },
+     "widgetTitle": "Newest customers"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-executive-overview",
+  "name": "Executive Overview",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('year') {\n    label 'Year'\n    type 'date'\n    control 'select'\n    choices 'SELECT DISTINCT CAST(CAST(date_trunc(\\'year\\', order_ts) AS DATE) AS VARCHAR) AS value, CAST(year(order_ts) AS VARCHAR) AS label\\nFROM dash_demo.orders\\nORDER BY value DESC'\n    required true\n    defaultValue '{dataToday:startOf year}'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "year",
+     "label": "Year",
+     "type": "date",
+     "control": "select",
+     "choices": "SELECT DISTINCT CAST(CAST(date_trunc('year', order_ts) AS DATE) AS VARCHAR) AS value, CAST(year(order_ts) AS VARCHAR) AS label\nFROM dash_demo.orders\nORDER BY value DESC",
+     "required": true,
+     "defaultValue": "{dataToday:startOf year}"
+    }
+   ]
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 3,
+    "dataSource": {
+     "mode": "sql",
+     "visualQuery": {
+      "kind": "table",
+      "table": "kpi_targets",
+      "tableSchema": "dash_demo",
+      "filters": [],
+      "summarize": [],
+      "groupBy": [],
+      "sort": []
+     },
+     "generatedSql": "SELECT *\nFROM \"dash_demo\".\"kpi_targets\"\nLIMIT 500",
+     "tables": [
+      "dash_demo.as_of",
+      "dash_demo.sales_targets",
+      "dash_demo.orders",
+      "dash_demo.geo_cities",
+      "dash_demo.order_lines",
+      "dash_demo.invoices",
+      "dash_demo.support_tickets",
+      "dash_demo.subscriptions",
+      "dash_demo.employees",
+      "dash_demo.kpi_targets"
+     ],
+     "sql": "WITH picked AS (\n  SELECT CASE WHEN count(*) = 1 THEN min(r.y)\n              ELSE (SELECT year(a.as_of) FROM dash_demo.as_of a) END AS y\n  FROM range(1, 10000) AS r(y)\n  WHERE r.y = year(CAST(${year} AS DATE))\n),\np AS (\n  SELECT k.y AS y, least(make_date(k.y, 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)) AS cutoff\n  FROM picked k\n),\nmeasured AS (\n  SELECT t.region AS area, 'revenue_vs_plan' AS kpi,\n         round(100.0 * sum(o.actual) / sum(t.revenue_target), 2) AS actual\n  FROM dash_demo.sales_targets t\n  LEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m, g.region AS region, sum(o.total_amount) AS actual\n             FROM dash_demo.orders o\n             JOIN dash_demo.geo_cities g USING (city_id)\n             WHERE o.status <> 'cancelled'\n             GROUP BY 1, 2) o ON o.m = t.month AND o.region = t.region\n  JOIN p ON year(t.month) = p.y\n  GROUP BY t.region\n  UNION ALL\n  SELECT 'Company', 'gross_margin',\n         round(100.0 * sum(l.line_amount - l.line_cost) / sum(l.line_amount), 2)\n  FROM dash_demo.order_lines l\n  JOIN dash_demo.orders o USING (order_id)\n  JOIN p ON year(o.order_ts) = p.y\n  WHERE o.status <> 'cancelled'\n  UNION ALL\n  SELECT 'Finance', 'days_sales_outstanding',\n         round(365.0\n           * (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n              WHERE i.issue_date <= p.cutoff AND (i.last_paid_date IS NULL OR i.last_paid_date > p.cutoff))\n           / (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n              WHERE i.issue_date > p.cutoff - INTERVAL 365 DAY AND i.issue_date <= p.cutoff), 2)\n  FROM p\n  UNION ALL\n  SELECT 'Operations', 'on_time_delivery',\n         round(100.0 * count(CASE WHEN CAST(o.delivered_ts AS DATE) <= o.promised_date THEN 1 END) / count(*), 2)\n  FROM dash_demo.orders o\n  JOIN p ON year(o.delivered_ts) = p.y\n  WHERE o.delivered_ts IS NOT NULL\n  UNION ALL\n  SELECT 'Support', 'sla_met',\n         round(100.0 * count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*), 2)\n  FROM dash_demo.support_tickets t\n  JOIN p ON year(t.opened_ts) = p.y\n  UNION ALL\n  SELECT 'Company', 'monthly_churn', round(avg(c.pct), 2)\n  FROM (SELECT 100.0 * count(*) /\n               (SELECT count(*) FROM dash_demo.subscriptions s2\n                WHERE s2.start_date < months.m AND (s2.cancel_date IS NULL OR s2.cancel_date >= months.m)) AS pct\n        FROM (SELECT DISTINCT date_trunc('month', s1.cancel_date) AS m\n              FROM dash_demo.subscriptions s1\n              JOIN p ON year(s1.cancel_date) = p.y) months\n        JOIN dash_demo.subscriptions s ON date_trunc('month', s.cancel_date) = months.m\n        GROUP BY months.m) c\n  UNION ALL\n  SELECT 'People', 'yearly_attrition',\n         round(100.0 * (SELECT count(*) FROM dash_demo.employees e\n                        WHERE e.termination_date >= p.cutoff - INTERVAL 365 DAY AND e.termination_date <= p.cutoff)\n               / (SELECT count(*) FROM dash_demo.employees e\n                  WHERE e.hire_date <= p.cutoff AND (e.termination_date IS NULL OR e.termination_date > p.cutoff)), 2)\n  FROM p\n),\njudged AS (\n  SELECT k.area AS area, k.kpi AS kpi, m.actual AS actual, k.target AS target, k.unit AS unit,\n         CASE WHEN m.actual IS NULL THEN 'no reading'\n              WHEN k.direction = 'higher_is_better'\n                   THEN CASE WHEN m.actual >= k.target THEN 'on track' ELSE 'off target' END\n              ELSE CASE WHEN m.actual <= k.target THEN 'on track' ELSE 'off target' END\n         END AS status\n  FROM dash_demo.kpi_targets k\n  LEFT JOIN measured m ON m.area = k.area AND m.kpi = k.kpi\n)\nSELECT j.area AS \"Area\",\n       replace(j.kpi, '_', ' ') AS \"KPI\",\n       j.actual AS \"Actual\",\n       j.target AS \"Target\",\n       j.unit AS \"Unit\",\n       j.status AS \"Status\"\nFROM judged j\nORDER BY CASE WHEN j.status = 'off target' THEN 0 ELSE 1 END, j.area, j.kpi"
+    },
+    "displayConfig": {
+     "_auto_type": true,
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true
+      }
+     },
+     "widgetTitle": "KPIs against their targets"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-fulfillment",
+  "name": "Fulfillment & Delivery",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('dateFrom') {\n    label 'From'\n    type 'date'\n    required true\n    defaultValue '{dataToday:minus 90 days}'\n  }\n  parameter('dateTo') {\n    label 'To'\n    type 'date'\n    required true\n    defaultValue '{dataToday}'\n  }\n  parameter('carrier') {\n    label 'Carrier'\n    type 'string'\n    control 'multiselect'\n    choices 'SELECT DISTINCT \"carrier\" FROM \"dash_demo\".\"orders\" WHERE \"carrier\" IS NOT NULL ORDER BY \"carrier\"'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "dateFrom",
+     "label": "From",
+     "type": "date",
+     "required": true,
+     "defaultValue": "{dataToday:minus 90 days}"
+    },
+    {
+     "id": "dateTo",
+     "label": "To",
+     "type": "date",
+     "required": true,
+     "defaultValue": "{dataToday}"
+    },
+    {
+     "id": "carrier",
+     "label": "Carrier",
+     "type": "string",
+     "control": "multiselect",
+     "choices": "SELECT DISTINCT \"carrier\" FROM \"dash_demo\".\"orders\" WHERE \"carrier\" IS NOT NULL ORDER BY \"carrier\"",
+     "defaultValue": []
+    }
+   ],
+   "columns": {
+    "carrier": {
+     "table": "dash_demo.orders",
+     "column": "carrier"
+    }
+   }
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 4,
+    "dataSource": {
+     "mode": "sql",
+     "visualQuery": {
+      "kind": "table",
+      "table": "orders",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "carrier",
+        "operator": "in",
+        "value": "${carrier}"
+       }
+      ],
+      "summarize": [],
+      "groupBy": [],
+      "sort": []
+     },
+     "generatedSql": "SELECT *\nFROM \"dash_demo\".\"orders\"\nWHERE \"carrier\" IN (${carrier})\nLIMIT 500",
+     "tables": [
+      "dash_demo.orders",
+      "dash_demo.geo_cities"
+     ],
+     "sql": "SELECT o.order_id AS order_id,\n       o.carrier AS carrier,\n       o.promised_date AS promised_date,\n       o.delivered_ts AS delivered_ts,\n       g.country AS country,\n       date_diff('day', o.promised_date, o.delivered_ts::DATE) AS days_late\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\n  AND o.delivered_ts::DATE > o.promised_date\nORDER BY days_late DESC, o.delivered_ts DESC"
+    },
+    "displayConfig": {
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true,
+       "pagination": true,
+       "paginationSize": 10,
+       "paginationCounter": "rows"
+      }
+     },
+     "columnSettings": {
+      "order_id": {
+       "columnTitle": "Order"
+      },
+      "promised_date": {
+       "columnTitle": "Promised"
+      },
+      "delivered_ts": {
+       "columnTitle": "Delivered",
+       "format": "date",
+       "dateUnit": "day"
+      }
+     },
+     "widgetTitle": "Late orders"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-fulfillment-low-code",
+  "name": "Fulfillment & Delivery (low-code)",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('dateFrom') {\n    label 'From'\n    type 'date'\n    required true\n    defaultValue '{dataToday:minus 90 days}'\n  }\n  parameter('dateTo') {\n    label 'To'\n    type 'date'\n    required true\n    defaultValue '{dataToday}'\n  }\n  parameter('carrier') {\n    label 'Carrier'\n    type 'string'\n    control 'multiselect'\n    choices 'SELECT DISTINCT \"carrier\" FROM \"dash_demo\".\"orders\" WHERE \"carrier\" IS NOT NULL ORDER BY \"carrier\"'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "dateFrom",
+     "label": "From",
+     "type": "date",
+     "required": true,
+     "defaultValue": "{dataToday:minus 90 days}"
+    },
+    {
+     "id": "dateTo",
+     "label": "To",
+     "type": "date",
+     "required": true,
+     "defaultValue": "{dataToday}"
+    },
+    {
+     "id": "carrier",
+     "label": "Carrier",
+     "type": "string",
+     "control": "multiselect",
+     "choices": "SELECT DISTINCT \"carrier\" FROM \"dash_demo\".\"orders\" WHERE \"carrier\" IS NOT NULL ORDER BY \"carrier\"",
+     "defaultValue": []
+    }
+   ],
+   "columns": {
+    "carrier": {
+     "table": "dash_demo.orders",
+     "column": "carrier"
+    }
+   }
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 4,
+    "dataSource": {
+     "mode": "visual",
+     "visualQuery": {
+      "kind": "table",
+      "table": "orders",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "carrier",
+        "operator": "in",
+        "value": "${carrier}"
+       },
+       {
+        "column": "delivered_ts",
+        "operator": "between",
+        "value": "${dateFrom}",
+        "valueTo": "${dateTo}"
+       },
+       {
+        "column": "delivered_ts",
+        "operator": "greater_than",
+        "value": "",
+        "valueColumn": "promised_date"
+       }
+      ],
+      "summarize": [],
+      "groupBy": [],
+      "sort": [
+       {
+        "column": "days_late",
+        "direction": "DESC"
+       },
+       {
+        "column": "delivered_ts",
+        "direction": "DESC"
+       }
+      ],
+      "computed": [
+       {
+        "name": "days_late",
+        "left": "",
+        "operator": "",
+        "right": "",
+        "formula": "DAYS(promised_date, delivered_ts)"
+       }
+      ],
+      "columns": [
+       "order_id",
+       "carrier",
+       "promised_date",
+       "delivered_ts",
+       "city_country"
+      ],
+      "limit": 5000,
+      "linked": [
+       {
+        "name": "city_country",
+        "column": "country",
+        "way": [
+         {
+          "from": [
+           "city_id"
+          ],
+          "table": "geo_cities",
+          "tableSchema": "dash_demo",
+          "key": [
+           "city_id"
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     "generatedSql": "SELECT \"orders\".\"order_id\" AS \"order_id\", \"orders\".\"carrier\" AS \"carrier\", \"orders\".\"promised_date\" AS \"promised_date\", \"orders\".\"delivered_ts\" AS \"delivered_ts\", \"city\".\"country\" AS \"city_country\", date_diff('day', CAST(\"orders\".\"promised_date\" AS DATE), CAST(\"orders\".\"delivered_ts\" AS DATE)) AS \"days_late\"\nFROM \"dash_demo\".\"orders\" \"orders\"\nLEFT JOIN \"dash_demo\".\"geo_cities\" \"city\" ON \"orders\".\"city_id\" = \"city\".\"city_id\"\nWHERE \"orders\".\"carrier\" IN (${carrier})\n  AND \"orders\".\"delivered_ts\" >= ${dateFrom} AND \"orders\".\"delivered_ts\" < ${dateTo__next_day}\n  AND date_diff('day', CAST(\"orders\".\"promised_date\" AS DATE), CAST(\"orders\".\"delivered_ts\" AS DATE)) > 0\nORDER BY CASE WHEN date_diff('day', CAST(\"orders\".\"promised_date\" AS DATE), CAST(\"orders\".\"delivered_ts\" AS DATE)) IS NULL THEN 1 ELSE 0 END, date_diff('day', CAST(\"orders\".\"promised_date\" AS DATE), CAST(\"orders\".\"delivered_ts\" AS DATE)) DESC, CASE WHEN \"orders\".\"delivered_ts\" IS NULL THEN 1 ELSE 0 END, \"orders\".\"delivered_ts\" DESC\nLIMIT 5000",
+     "tables": [
+      "dash_demo.orders"
+     ]
+    },
+    "displayConfig": {
+     "_auto_type": true,
+     "widgetTitle": "Late orders",
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true,
+       "pagination": true,
+       "paginationSize": 10,
+       "paginationCounter": "rows"
+      }
+     },
+     "columnSettings": {
+      "order_id": {
+       "columnTitle": "Order"
+      },
+      "promised_date": {
+       "columnTitle": "Promised"
+      },
+      "delivered_ts": {
+       "columnTitle": "Delivered",
+       "format": "date",
+       "dateUnit": "day"
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-headcount",
+  "name": "Headcount & Attrition",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('department') {\n    label 'Department'\n    type 'string'\n    control 'select'\n    choices 'SELECT DISTINCT \"name\" FROM \"dash_demo\".\"departments\" WHERE \"name\" IS NOT NULL ORDER BY \"name\"'\n  }\n  parameter('country') {\n    label 'Country'\n    type 'string'\n    control 'select'\n    choices 'SELECT DISTINCT g.country\\nFROM dash_demo.employees e\\nJOIN dash_demo.geo_cities g ON g.city_id = e.city_id\\nORDER BY g.country'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "department",
+     "label": "Department",
+     "type": "string",
+     "control": "select",
+     "choices": "SELECT DISTINCT \"name\" FROM \"dash_demo\".\"departments\" WHERE \"name\" IS NOT NULL ORDER BY \"name\""
+    },
+    {
+     "id": "country",
+     "label": "Country",
+     "type": "string",
+     "control": "select",
+     "choices": "SELECT DISTINCT g.country\nFROM dash_demo.employees e\nJOIN dash_demo.geo_cities g ON g.city_id = e.city_id\nORDER BY g.country"
+    }
+   ],
+   "columns": {
+    "department": {
+     "table": "dash_demo.departments",
+     "column": "name"
+    }
+   }
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "chart",
+    "h": 4,
+    "dataSource": {
+     "mode": "sql",
+     "visualQuery": {
+      "kind": "table",
+      "table": "employees",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "department_name",
+        "operator": "equals",
+        "value": "${department}"
+       }
+      ],
+      "linked": [
+       {
+        "name": "department_name",
+        "column": "name",
+        "way": [
+         {
+          "from": [
+           "department_id"
+          ],
+          "table": "departments",
+          "tableSchema": "dash_demo",
+          "key": [
+           "department_id"
+          ]
+         }
+        ]
+       }
+      ],
+      "summarize": [],
+      "groupBy": [],
+      "sort": []
+     },
+     "generatedSql": "SELECT \"employees\".\"employee_id\" AS \"employee_id\", \"employees\".\"name\" AS \"name\", \"employees\".\"department_id\" AS \"department_id\", \"employees\".\"job_title\" AS \"job_title\", \"employees\".\"level\" AS \"level\", \"employees\".\"country_code\" AS \"country_code\", \"employees\".\"city_id\" AS \"city_id\", \"employees\".\"hire_date\" AS \"hire_date\", \"employees\".\"termination_date\" AS \"termination_date\", \"employees\".\"termination_reason\" AS \"termination_reason\", \"employees\".\"employment_type\" AS \"employment_type\", \"employees\".\"base_salary_annual\" AS \"base_salary_annual\", \"employees\".\"manager_id\" AS \"manager_id\"\nFROM \"dash_demo\".\"employees\" \"employees\"\nLEFT JOIN \"dash_demo\".\"departments\" \"department\" ON \"employees\".\"department_id\" = \"department\".\"department_id\"\nWHERE \"department\".\"name\" = ${department}\nLIMIT 500",
+     "tables": [
+      "dash_demo.as_of",
+      "dash_demo.employees",
+      "dash_demo.departments",
+      "dash_demo.geo_cities"
+     ],
+     "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(x.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 32) AS x(i)\n)\nSELECT strftime(m.month, '%Y-%m') AS month,\n       count(*) AS headcount\nFROM months m\nJOIN dash_demo.employees e\n  ON e.hire_date <= m.month + to_months(1) - to_days(1)\n AND (e.termination_date IS NULL OR e.termination_date > m.month + to_months(1) - to_days(1))\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nJOIN dash_demo.geo_cities g ON g.city_id = e.city_id\nWHERE true\n  AND d.name = ${department}\n  AND g.country = ${country}\nGROUP BY m.month\nORDER BY m.month"
+    },
+    "displayConfig": {
+     "_auto_type": true,
+     "_auto_chartType": true,
+     "_auto_chartX": true,
+     "_auto_chartY": true,
+     "dslConfig": {
+      "type": "line",
+      "data": {
+       "datasets": [
+        {
+         "field": "headcount"
+        }
+       ],
+       "labelField": "month"
+      }
+     },
+     "widgetTitle": "Headcount over time"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-inventory",
+  "name": "Inventory & Stock Health",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('warehouse') {\n    label 'Warehouse'\n    type 'string'\n    control 'select'\n    choices 'SELECT DISTINCT \"name\" FROM \"dash_demo\".\"warehouses\" WHERE \"name\" IS NOT NULL ORDER BY \"name\"'\n  }\n  parameter('belowReorderOnly') {\n    label 'Below reorder level only'\n    type 'boolean'\n    defaultValue true\n  }\n  parameter('category') {\n    label 'Category'\n    type 'string'\n    control 'multiselect'\n    choices 'SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\"'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "warehouse",
+     "label": "Warehouse",
+     "type": "string",
+     "control": "select",
+     "choices": "SELECT DISTINCT \"name\" FROM \"dash_demo\".\"warehouses\" WHERE \"name\" IS NOT NULL ORDER BY \"name\""
+    },
+    {
+     "id": "belowReorderOnly",
+     "label": "Below reorder level only",
+     "type": "boolean",
+     "defaultValue": true
+    },
+    {
+     "id": "category",
+     "label": "Category",
+     "type": "string",
+     "control": "multiselect",
+     "choices": "SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\"",
+     "defaultValue": []
+    }
+   ],
+   "columns": {
+    "warehouse": {
+     "table": "dash_demo.warehouses",
+     "column": "name"
+    },
+    "category": {
+     "table": "dash_demo.products",
+     "column": "category"
+    }
+   }
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 4,
+    "dataSource": {
+     "mode": "sql",
+     "visualQuery": {
+      "kind": "table",
+      "table": "stock_levels",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "warehouse_name",
+        "operator": "equals",
+        "value": "${warehouse}"
+       },
+       {
+        "column": "product_category",
+        "operator": "in",
+        "value": "${category}"
+       }
+      ],
+      "linked": [
+       {
+        "name": "warehouse_name",
+        "column": "name",
+        "way": [
+         {
+          "from": [
+           "warehouse_id"
+          ],
+          "table": "warehouses",
+          "tableSchema": "dash_demo",
+          "key": [
+           "warehouse_id"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "product_category",
+        "column": "category",
+        "way": [
+         {
+          "from": [
+           "product_id"
+          ],
+          "table": "products",
+          "tableSchema": "dash_demo",
+          "key": [
+           "product_id"
+          ]
+         }
+        ]
+       }
+      ],
+      "summarize": [],
+      "groupBy": [],
+      "sort": []
+     },
+     "generatedSql": "SELECT \"stock_levels\".\"product_id\" AS \"product_id\", \"stock_levels\".\"warehouse_id\" AS \"warehouse_id\", \"stock_levels\".\"qty_on_hand\" AS \"qty_on_hand\", \"stock_levels\".\"reorder_level\" AS \"reorder_level\", \"stock_levels\".\"reorder_qty\" AS \"reorder_qty\", \"stock_levels\".\"last_received_date\" AS \"last_received_date\", \"stock_levels\".\"last_sold_date\" AS \"last_sold_date\"\nFROM \"dash_demo\".\"stock_levels\" \"stock_levels\"\nLEFT JOIN \"dash_demo\".\"warehouses\" \"warehouse\" ON \"stock_levels\".\"warehouse_id\" = \"warehouse\".\"warehouse_id\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"stock_levels\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"warehouse\".\"name\" = ${warehouse}\n  AND \"product\".\"category\" IN (${category})\nLIMIT 500",
+     "tables": [
+      "dash_demo.stock_levels",
+      "dash_demo.products",
+      "dash_demo.warehouses"
+     ],
+     "sql": "SELECT pr.sku AS sku,\n       pr.name AS product,\n       pr.category AS category,\n       w.name AS warehouse,\n       sl.qty_on_hand AS qty_on_hand,\n       sl.reorder_level AS reorder_level,\n       greatest(sl.reorder_level - sl.qty_on_hand, sl.reorder_qty) AS suggested_order\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND (sl.qty_on_hand < sl.reorder_level OR NOT ${belowReorderOnly})\nORDER BY suggested_order DESC, pr.sku, w.name"
+    },
+    "displayConfig": {
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true,
+       "pagination": true,
+       "paginationSize": 10,
+       "paginationCounter": "rows"
+      }
+     },
+     "columnSettings": {
+      "qty_on_hand": {
+       "columnTitle": "On hand"
+      }
+     },
+     "widgetTitle": "Stock by SKU"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-inventory-low-code",
+  "name": "Inventory & Stock Health (low-code)",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('warehouse') {\n    label 'Warehouse'\n    type 'string'\n    control 'select'\n    choices 'SELECT DISTINCT \"name\" FROM \"dash_demo\".\"warehouses\" WHERE \"name\" IS NOT NULL ORDER BY \"name\"'\n  }\n  parameter('belowReorderOnly') {\n    label 'Below reorder level only'\n    type 'boolean'\n    defaultValue true\n  }\n  parameter('category') {\n    label 'Category'\n    type 'string'\n    control 'multiselect'\n    choices 'SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\"'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "warehouse",
+     "label": "Warehouse",
+     "type": "string",
+     "control": "select",
+     "choices": "SELECT DISTINCT \"name\" FROM \"dash_demo\".\"warehouses\" WHERE \"name\" IS NOT NULL ORDER BY \"name\""
+    },
+    {
+     "id": "belowReorderOnly",
+     "label": "Below reorder level only",
+     "type": "boolean",
+     "defaultValue": true
+    },
+    {
+     "id": "category",
+     "label": "Category",
+     "type": "string",
+     "control": "multiselect",
+     "choices": "SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\"",
+     "defaultValue": []
+    }
+   ],
+   "columns": {
+    "warehouse": {
+     "table": "dash_demo.warehouses",
+     "column": "name"
+    },
+    "category": {
+     "table": "dash_demo.products",
+     "column": "category"
+    }
+   }
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 4,
+    "dataSource": {
+     "mode": "visual",
+     "visualQuery": {
+      "kind": "table",
+      "table": "stock_levels",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "warehouse_name",
+        "operator": "equals",
+        "value": "${warehouse}"
+       },
+       {
+        "column": "product_category",
+        "operator": "in",
+        "value": "${category}"
+       },
+       {
+        "column": "qty_on_hand",
+        "operator": "less_than",
+        "value": "",
+        "valueColumn": "reorder_level",
+        "switchParam": "belowReorderOnly",
+        "switchOn": "on"
+       }
+      ],
+      "linked": [
+       {
+        "name": "warehouse_name",
+        "column": "name",
+        "way": [
+         {
+          "from": [
+           "warehouse_id"
+          ],
+          "table": "warehouses",
+          "tableSchema": "dash_demo",
+          "key": [
+           "warehouse_id"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "product_category",
+        "column": "category",
+        "way": [
+         {
+          "from": [
+           "product_id"
+          ],
+          "table": "products",
+          "tableSchema": "dash_demo",
+          "key": [
+           "product_id"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "product_sku",
+        "column": "sku",
+        "way": [
+         {
+          "from": [
+           "product_id"
+          ],
+          "table": "products",
+          "tableSchema": "dash_demo",
+          "key": [
+           "product_id"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "product_name",
+        "column": "name",
+        "way": [
+         {
+          "from": [
+           "product_id"
+          ],
+          "table": "products",
+          "tableSchema": "dash_demo",
+          "key": [
+           "product_id"
+          ]
+         }
+        ]
+       }
+      ],
+      "summarize": [],
+      "groupBy": [],
+      "sort": [
+       {
+        "column": "suggested_order",
+        "direction": "DESC"
+       },
+       {
+        "column": "product_sku",
+        "direction": "ASC"
+       },
+       {
+        "column": "warehouse_name",
+        "direction": "ASC"
+       }
+      ],
+      "computed": [
+       {
+        "name": "suggested_order",
+        "left": "",
+        "operator": "",
+        "right": "",
+        "formula": "IF(reorder_level - qty_on_hand > reorder_qty, reorder_level - qty_on_hand, reorder_qty)"
+       }
+      ],
+      "columns": [
+       "product_sku",
+       "product_name",
+       "product_category",
+       "warehouse_name",
+       "qty_on_hand",
+       "reorder_level"
+      ],
+      "limit": 5000
+     },
+     "generatedSql": "SELECT \"product\".\"sku\" AS \"product_sku\", \"product\".\"name\" AS \"product_name\", \"product\".\"category\" AS \"product_category\", \"warehouse\".\"name\" AS \"warehouse_name\", \"stock_levels\".\"qty_on_hand\" AS \"qty_on_hand\", \"stock_levels\".\"reorder_level\" AS \"reorder_level\", (CASE WHEN ((\"stock_levels\".\"reorder_level\" - \"stock_levels\".\"qty_on_hand\") > \"stock_levels\".\"reorder_qty\") THEN (\"stock_levels\".\"reorder_level\" - \"stock_levels\".\"qty_on_hand\") ELSE \"stock_levels\".\"reorder_qty\" END) AS \"suggested_order\"\nFROM \"dash_demo\".\"stock_levels\" \"stock_levels\"\nLEFT JOIN \"dash_demo\".\"warehouses\" \"warehouse\" ON \"stock_levels\".\"warehouse_id\" = \"warehouse\".\"warehouse_id\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"stock_levels\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"warehouse\".\"name\" = ${warehouse}\n  AND \"product\".\"category\" IN (${category})\n  AND (${belowReorderOnly} IS NULL OR ${belowReorderOnly} = FALSE OR \"stock_levels\".\"qty_on_hand\" < \"stock_levels\".\"reorder_level\")\nORDER BY CASE WHEN (CASE WHEN ((\"stock_levels\".\"reorder_level\" - \"stock_levels\".\"qty_on_hand\") > \"stock_levels\".\"reorder_qty\") THEN (\"stock_levels\".\"reorder_level\" - \"stock_levels\".\"qty_on_hand\") ELSE \"stock_levels\".\"reorder_qty\" END) IS NULL THEN 1 ELSE 0 END, (CASE WHEN ((\"stock_levels\".\"reorder_level\" - \"stock_levels\".\"qty_on_hand\") > \"stock_levels\".\"reorder_qty\") THEN (\"stock_levels\".\"reorder_level\" - \"stock_levels\".\"qty_on_hand\") ELSE \"stock_levels\".\"reorder_qty\" END) DESC, CASE WHEN \"product\".\"sku\" IS NULL THEN 1 ELSE 0 END, \"product\".\"sku\" ASC, CASE WHEN \"warehouse\".\"name\" IS NULL THEN 1 ELSE 0 END, \"warehouse\".\"name\" ASC\nLIMIT 5000",
+     "tables": [
+      "dash_demo.stock_levels"
+     ]
+    },
+    "displayConfig": {
+     "_auto_type": true,
+     "widgetTitle": "Stock by SKU",
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true,
+       "pagination": true,
+       "paginationSize": 10,
+       "paginationCounter": "rows"
+      }
+     },
+     "columnSettings": {
+      "qty_on_hand": {
+       "columnTitle": "On hand"
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-invoices",
+  "name": "Invoices & Billing",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('status') {\n    label 'Status'\n    type 'string'\n    control 'multiselect'\n    choices 'SELECT DISTINCT \"status\" FROM \"dash_demo\".\"invoices\" WHERE \"status\" IS NOT NULL ORDER BY \"status\"'\n  }\n  parameter('customerId') {\n    label 'Customer'\n    type 'integer'\n    control 'select'\n    choices 'SELECT c.customer_id, c.name\\nFROM dash_demo.customers c\\nWHERE EXISTS (SELECT 1 FROM dash_demo.invoices i WHERE i.customer_id = c.customer_id)\\nORDER BY c.name'\n  }\n  parameter('issuedFrom') {\n    label 'Issued'\n    type 'date'\n    control 'dateRange'\n    required true\n    defaultValue '{dataToday:startOf year}'\n  }\n  parameter('issuedTo') {\n    label 'To'\n    type 'date'\n    required true\n    defaultValue '{dataToday}'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "status",
+     "label": "Status",
+     "type": "string",
+     "control": "multiselect",
+     "choices": "SELECT DISTINCT \"status\" FROM \"dash_demo\".\"invoices\" WHERE \"status\" IS NOT NULL ORDER BY \"status\"",
+     "defaultValue": []
+    },
+    {
+     "id": "customerId",
+     "label": "Customer",
+     "type": "integer",
+     "control": "select",
+     "choices": "SELECT c.customer_id, c.name\nFROM dash_demo.customers c\nWHERE EXISTS (SELECT 1 FROM dash_demo.invoices i WHERE i.customer_id = c.customer_id)\nORDER BY c.name"
+    },
+    {
+     "id": "issuedFrom",
+     "label": "Issued",
+     "type": "date",
+     "control": "dateRange",
+     "required": true,
+     "defaultValue": "{dataToday:startOf year}"
+    },
+    {
+     "id": "issuedTo",
+     "label": "To",
+     "type": "date",
+     "required": true,
+     "defaultValue": "{dataToday}"
+    }
+   ],
+   "columns": {
+    "status": {
+     "table": "dash_demo.invoices",
+     "column": "status"
+    },
+    "issuedFrom": {
+     "table": "dash_demo.invoices",
+     "column": "issue_date"
+    }
+   }
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 4,
+    "dataSource": {
+     "mode": "visual",
+     "visualQuery": {
+      "kind": "table",
+      "table": "invoices",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "status",
+        "operator": "in",
+        "value": "${status}"
+       },
+       {
+        "column": "issue_date",
+        "operator": "between",
+        "value": "${issuedFrom}",
+        "valueTo": "${issuedTo}"
+       },
+       {
+        "column": "customer_id",
+        "operator": "equals",
+        "value": "${customerId}"
+       }
+      ],
+      "summarize": [],
+      "groupBy": [],
+      "sort": [
+       {
+        "column": "issue_date",
+        "direction": "DESC"
+       }
+      ],
+      "limit": 5000
+     },
+     "generatedSql": "SELECT *\nFROM \"dash_demo\".\"invoices\"\nWHERE \"status\" IN (${status})\n  AND \"issue_date\" >= ${issuedFrom} AND \"issue_date\" < ${issuedTo__next_day}\n  AND \"customer_id\" = ${customerId}\nORDER BY CASE WHEN \"issue_date\" IS NULL THEN 1 ELSE 0 END, \"issue_date\" DESC\nLIMIT 5000",
+     "tables": [
+      "dash_demo.invoices"
+     ]
+    },
+    "displayConfig": {
+     "_auto_type": true,
+     "widgetTitle": "Invoices",
+     "_auto_widgetTitle": true,
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true,
+       "pagination": true,
+       "paginationSize": 12,
+       "paginationCounter": "rows"
+      }
+     },
+     "columnSettings": {
+      "invoice_no": {
+       "columnTitle": "Invoice"
+      },
+      "issue_date": {
+       "columnTitle": "Issued"
+      },
+      "due_date": {
+       "columnTitle": "Due"
+      },
+      "tax_amount": {
+       "columnTitle": "Tax"
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-metric-deep-dive",
+  "name": "One Metric, Every Angle",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('metric') {\n    label 'Metric'\n    type 'string'\n    control 'radio'\n    choices {\n      choice 'Revenue'\n      choice 'Orders'\n      choice 'New customers'\n      choice 'Tickets'\n      choice 'Payroll cost'\n    }\n    defaultValue 'Revenue'\n    required true\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "metric",
+     "label": "Metric",
+     "type": "string",
+     "control": "radio",
+     "choices": [
+      {
+       "value": "Revenue",
+       "label": "Revenue"
+      },
+      {
+       "value": "Orders",
+       "label": "Orders"
+      },
+      {
+       "value": "New customers",
+       "label": "New customers"
+      },
+      {
+       "value": "Tickets",
+       "label": "Tickets"
+      },
+      {
+       "value": "Payroll cost",
+       "label": "Payroll cost"
+      }
+     ],
+     "defaultValue": "Revenue",
+     "required": true
+    }
+   ]
+  },
+  "widgets": [
+   {
+    "type": "chart",
+    "h": 4,
+    "dataSource": {
+     "mode": "sql",
+     "visualQuery": {
+      "kind": "table",
+      "table": "order_lines",
+      "tableSchema": "dash_demo",
+      "filters": [],
+      "summarize": [],
+      "groupBy": [],
+      "sort": []
+     },
+     "generatedSql": "SELECT *\nFROM \"dash_demo\".\"order_lines\"\nLIMIT 500",
+     "tables": [
+      "dash_demo.order_lines",
+      "dash_demo.orders",
+      "dash_demo.products",
+      "dash_demo.geo_cities",
+      "dash_demo.customers",
+      "dash_demo.support_tickets",
+      "dash_demo.payroll_lines",
+      "dash_demo.employees",
+      "dash_demo.departments"
+     ],
+     "sql": "WITH line_totals AS (\n  SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total\n  FROM dash_demo.order_lines l\n  GROUP BY l.order_id\n),\nfeed AS (\n  -- Revenue at line grain: each order's own total spread over its lines in proportion to what they\n  -- cost, so the categories below add up to the number above them.\n  SELECT 'Revenue' AS metric,\n         o.order_ts AS happened_at,\n         o.total_amount * l.line_amount / t.line_total AS value,\n         p.category AS made_of,\n         g.country AS country\n  FROM dash_demo.order_lines l\n  JOIN line_totals t ON t.order_id = l.order_id\n  JOIN dash_demo.orders o ON o.order_id = l.order_id\n  JOIN dash_demo.products p ON p.product_id = l.product_id\n  JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n  WHERE o.status <> 'cancelled'\n  UNION ALL\n  SELECT 'Orders', o.order_ts, 1, o.channel, g.country\n  FROM dash_demo.orders o\n  JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n  WHERE o.status <> 'cancelled'\n  UNION ALL\n  SELECT 'New customers', c.signup_date, 1, c.acquisition_channel, g.country\n  FROM dash_demo.customers c\n  JOIN dash_demo.geo_cities g ON g.city_id = c.city_id\n  UNION ALL\n  SELECT 'Tickets', tk.opened_ts, 1, tk.category, g.country\n  FROM dash_demo.support_tickets tk\n  JOIN dash_demo.customers c ON c.customer_id = tk.customer_id\n  JOIN dash_demo.geo_cities g ON g.city_id = c.city_id\n  UNION ALL\n  SELECT 'Payroll cost', pl.period_month,\n         pl.gross_pay + pl.employer_taxes + pl.benefits, d.name, g.country\n  FROM dash_demo.payroll_lines pl\n  JOIN dash_demo.employees e ON e.employee_id = pl.employee_id\n  JOIN dash_demo.departments d ON d.department_id = e.department_id\n  JOIN dash_demo.geo_cities g ON g.city_id = e.city_id\n)\nSELECT date_trunc('month', f.happened_at)::DATE AS month,\n       round(sum(f.value), 2) AS value\nFROM feed f\nWHERE f.metric = ${metric}\nGROUP BY month\nORDER BY month"
+    },
+    "displayConfig": {
+     "_auto_chartType": true,
+     "_auto_chartX": true,
+     "_auto_chartY": true,
+     "dslConfig": {
+      "type": "line",
+      "data": {
+       "datasets": [
+        {
+         "field": "value",
+         "label": "Per month"
+        }
+       ],
+       "labelField": "month"
+      }
+     },
+     "widgetTitle": "The metric over time"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-payroll",
+  "name": "Payroll Cost",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('period') {\n    label 'Period'\n    type 'date'\n    control 'select'\n    choices 'SELECT DISTINCT CAST(period_month AS VARCHAR) AS value, strftime(period_month, \\'%Y-%m\\') AS label\\nFROM dash_demo.payroll_lines\\nORDER BY value DESC'\n    required true\n    defaultValue '{dataToday:startOf month}'\n  }\n  parameter('department') {\n    label 'Department'\n    type 'string'\n    control 'multiselect'\n    choices 'SELECT DISTINCT \"name\" FROM \"dash_demo\".\"departments\" WHERE \"name\" IS NOT NULL ORDER BY \"name\"'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "period",
+     "label": "Period",
+     "type": "date",
+     "control": "select",
+     "choices": "SELECT DISTINCT CAST(period_month AS VARCHAR) AS value, strftime(period_month, '%Y-%m') AS label\nFROM dash_demo.payroll_lines\nORDER BY value DESC",
+     "required": true,
+     "defaultValue": "{dataToday:startOf month}"
+    },
+    {
+     "id": "department",
+     "label": "Department",
+     "type": "string",
+     "control": "multiselect",
+     "choices": "SELECT DISTINCT \"name\" FROM \"dash_demo\".\"departments\" WHERE \"name\" IS NOT NULL ORDER BY \"name\"",
+     "defaultValue": []
+    }
+   ],
+   "columns": {
+    "department": {
+     "table": "dash_demo.departments",
+     "column": "name"
+    }
+   }
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 4,
+    "dataSource": {
+     "mode": "sql",
+     "visualQuery": {
+      "kind": "table",
+      "table": "payroll_lines",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "department_name",
+        "operator": "in",
+        "value": "${department}"
+       }
+      ],
+      "linked": [
+       {
+        "name": "department_name",
+        "column": "name",
+        "way": [
+         {
+          "from": [
+           "employee_id"
+          ],
+          "table": "employees",
+          "tableSchema": "dash_demo",
+          "key": [
+           "employee_id"
+          ]
+         },
+         {
+          "from": [
+           "department_id"
+          ],
+          "table": "departments",
+          "tableSchema": "dash_demo",
+          "key": [
+           "department_id"
+          ]
+         }
+        ]
+       }
+      ],
+      "summarize": [],
+      "groupBy": [],
+      "sort": []
+     },
+     "generatedSql": "SELECT \"payroll_lines\".\"period_month\" AS \"period_month\", \"payroll_lines\".\"employee_id\" AS \"employee_id\", \"payroll_lines\".\"gross_pay\" AS \"gross_pay\", \"payroll_lines\".\"base_pay\" AS \"base_pay\", \"payroll_lines\".\"bonus\" AS \"bonus\", \"payroll_lines\".\"overtime_pay\" AS \"overtime_pay\", \"payroll_lines\".\"overtime_hours\" AS \"overtime_hours\", \"payroll_lines\".\"employer_taxes\" AS \"employer_taxes\", \"payroll_lines\".\"benefits\" AS \"benefits\", \"payroll_lines\".\"net_pay\" AS \"net_pay\"\nFROM \"dash_demo\".\"payroll_lines\" \"payroll_lines\"\nLEFT JOIN \"dash_demo\".\"employees\" \"employee\" ON \"payroll_lines\".\"employee_id\" = \"employee\".\"employee_id\"\nLEFT JOIN \"dash_demo\".\"departments\" \"department\" ON \"employee\".\"department_id\" = \"department\".\"department_id\"\nWHERE \"department\".\"name\" IN (${department})\nLIMIT 500",
+     "tables": [
+      "dash_demo.payroll_lines",
+      "dash_demo.employees",
+      "dash_demo.departments"
+     ],
+     "sql": "WITH lines AS (\n  SELECT d.name AS department,\n         date_trunc('month', pl.period_month) AS month,\n         pl.gross_pay + pl.employer_taxes + pl.benefits AS cost\n  FROM dash_demo.payroll_lines pl\n  JOIN dash_demo.employees e ON e.employee_id = pl.employee_id\n  JOIN dash_demo.departments d ON d.department_id = e.department_id\n  WHERE true\n    AND pl.period_month IN (CAST(${period} AS DATE), CAST(${period} AS DATE) - INTERVAL 12 MONTH)\n    AND d.name IN (${department})\n),\nper_month AS (\n  SELECT department, month, sum(cost) AS cost, count(*) AS people\n  FROM lines\n  GROUP BY department, month\n),\npaired AS (\n  SELECT n.department AS department,\n         n.people AS people_now,\n         p.people AS people_last_year,\n         n.cost AS cost_now,\n         p.cost AS cost_last_year\n  FROM per_month n\n  JOIN per_month p\n    ON p.department = n.department\n   AND p.month = n.month - INTERVAL 12 MONTH\n)\nSELECT department,\n       people_now - people_last_year AS people_change,\n       round(cost_now - cost_last_year, 2) AS cost_change,\n       round((people_now - people_last_year) * (cost_last_year / people_last_year), 2) AS from_more_people,\n       round((cost_now / people_now - cost_last_year / people_last_year) * people_now, 2) AS from_higher_pay\nFROM paired\nORDER BY cost_change DESC"
+    },
+    "displayConfig": {
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true
+      }
+     },
+     "columnSettings": {
+      "people_change": {
+       "columnTitle": "People"
+      },
+      "from_more_people": {
+       "format": "currency"
+      },
+      "from_higher_pay": {
+       "format": "currency"
+      }
+     },
+     "widgetTitle": "Cost change by department"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-product-performance",
+  "name": "Product Performance",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('category') {\n    label 'Category'\n    type 'string'\n    control 'select'\n    choices 'SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\"'\n  }\n  parameter('topN') {\n    label 'How many'\n    type 'integer'\n    control 'select'\n    choices {\n      choice 5\n      choice 10\n      choice 25\n    }\n    defaultValue 10\n    required true\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "category",
+     "label": "Category",
+     "type": "string",
+     "control": "select",
+     "choices": "SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\""
+    },
+    {
+     "id": "topN",
+     "label": "How many",
+     "type": "integer",
+     "control": "select",
+     "choices": [
+      {
+       "value": 5,
+       "label": "5"
+      },
+      {
+       "value": 10,
+       "label": "10"
+      },
+      {
+       "value": 25,
+       "label": "25"
+      }
+     ],
+     "defaultValue": 10,
+     "required": true
+    }
+   ],
+   "columns": {
+    "category": {
+     "table": "dash_demo.products",
+     "column": "category"
+    }
+   }
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 5,
+    "dataSource": {
+     "mode": "visual",
+     "visualQuery": {
+      "kind": "table",
+      "table": "products",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "category",
+        "operator": "equals",
+        "value": "${category}"
+       }
+      ],
+      "summarize": [],
+      "groupBy": [],
+      "sort": [
+       {
+        "column": "name",
+        "direction": "ASC"
+       }
+      ],
+      "columns": [
+       "sku",
+       "name",
+       "category",
+       "brand",
+       "unit_cost",
+       "list_price",
+       "launch_date",
+       "discontinued",
+       "rating"
+      ]
+     },
+     "generatedSql": "SELECT \"sku\", \"name\", \"category\", \"brand\", \"unit_cost\", \"list_price\", \"launch_date\", \"discontinued\", \"rating\"\nFROM \"dash_demo\".\"products\"\nWHERE \"category\" = ${category}\nORDER BY CASE WHEN \"name\" IS NULL THEN 1 ELSE 0 END, \"name\" ASC\nLIMIT 500",
+     "tables": [
+      "dash_demo.products"
+     ]
+    },
+    "displayConfig": {
+     "_auto_type": true,
+     "widgetTitle": "All products",
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true,
+       "pagination": true,
+       "paginationSize": 25,
+       "paginationCounter": "rows"
+      }
+     }
+    }
+   },
+   {
+    "type": "chart",
+    "h": 4,
+    "dataSource": {
+     "mode": "visual",
+     "visualQuery": {
+      "kind": "table",
+      "table": "order_lines",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "product_category",
+        "operator": "equals",
+        "value": "${category}"
+       },
+       {
+        "column": "order_status",
+        "operator": "not_equals",
+        "value": "cancelled"
+       }
+      ],
+      "linked": [
+       {
+        "name": "product_category",
+        "column": "category",
+        "way": [
+         {
+          "from": [
+           "product_id"
+          ],
+          "table": "products",
+          "tableSchema": "dash_demo",
+          "key": [
+           "product_id"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "order_status",
+        "column": "status",
+        "way": [
+         {
+          "from": [
+           "order_id"
+          ],
+          "table": "orders",
+          "tableSchema": "dash_demo",
+          "key": [
+           "order_id"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "product_name",
+        "column": "name",
+        "way": [
+         {
+          "from": [
+           "product_id"
+          ],
+          "table": "products",
+          "tableSchema": "dash_demo",
+          "key": [
+           "product_id"
+          ]
+         }
+        ]
+       }
+      ],
+      "summarize": [
+       {
+        "aggregation": "SUM",
+        "field": "gross_margin"
+       }
+      ],
+      "groupBy": [
+       "product_name"
+      ],
+      "sort": [
+       {
+        "column": "gross_margin_sum",
+        "direction": "DESC"
+       }
+      ],
+      "computed": [
+       {
+        "name": "gross_margin",
+        "left": "line_amount",
+        "operator": "-",
+        "right": "line_cost"
+       }
+      ],
+      "limitParam": "topN"
+     },
+     "generatedSql": "SELECT \"product\".\"name\" AS \"product_name\", CAST(SUM((\"order_lines\".\"line_amount\" - \"order_lines\".\"line_cost\")) AS DECIMAL(31,4)) AS \"gross_margin_sum\"\nFROM \"dash_demo\".\"order_lines\" \"order_lines\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"order_lines\".\"product_id\" = \"product\".\"product_id\"\nLEFT JOIN \"dash_demo\".\"orders\" \"order\" ON \"order_lines\".\"order_id\" = \"order\".\"order_id\"\nWHERE \"product\".\"category\" = ${category}\n  AND \"order\".\"status\" <> 'cancelled'\nGROUP BY \"product\".\"name\"\nORDER BY CASE WHEN CAST(SUM((\"order_lines\".\"line_amount\" - \"order_lines\".\"line_cost\")) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM((\"order_lines\".\"line_amount\" - \"order_lines\".\"line_cost\")) AS DECIMAL(31,4)) DESC\nLIMIT ${topN}",
+     "rowsSql": "SELECT \"order_lines\".\"order_id\" AS \"order_id\", \"order_lines\".\"line_no\" AS \"line_no\", \"order_lines\".\"product_id\" AS \"product_id\", \"order_lines\".\"qty\" AS \"qty\", \"order_lines\".\"unit_price\" AS \"unit_price\", \"order_lines\".\"discount_pct\" AS \"discount_pct\", \"order_lines\".\"line_amount\" AS \"line_amount\", \"order_lines\".\"line_cost\" AS \"line_cost\", (\"order_lines\".\"line_amount\" - \"order_lines\".\"line_cost\") AS \"gross_margin\"\nFROM \"dash_demo\".\"order_lines\" \"order_lines\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"order_lines\".\"product_id\" = \"product\".\"product_id\"\nLEFT JOIN \"dash_demo\".\"orders\" \"order\" ON \"order_lines\".\"order_id\" = \"order\".\"order_id\"\nWHERE \"product\".\"category\" = ${category}\n  AND \"order\".\"status\" <> 'cancelled'\n  AND \"product\".\"name\" = ${__drill_product_name}\nLIMIT 500",
+     "rowsFields": [
+      "product_name"
+     ],
+     "tables": [
+      "dash_demo.order_lines"
+     ]
+    },
+    "displayConfig": {
+     "_auto_chartType": true,
+     "_auto_chartX": true,
+     "_auto_chartY": true,
+     "dslConfig": {
+      "type": "row",
+      "data": {
+       "datasets": [
+        {
+         "field": "gross_margin_sum",
+         "label": "Gross margin"
+        }
+       ],
+       "labelField": "product_name"
+      }
+     },
+     "widgetTitle": "Top by gross margin"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-profit-margin",
+  "name": "Profit & Margin",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('dateFrom') {\n    label 'From'\n    type 'date'\n    required true\n    defaultValue '{dataToday:minus 7 quarters, startOf quarter}'\n  }\n  parameter('dateTo') {\n    label 'To'\n    type 'date'\n    required true\n    defaultValue '{dataToday}'\n  }\n  parameter('category') {\n    label 'Category'\n    type 'string'\n    control 'select'\n    choices 'SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\"'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "dateFrom",
+     "label": "From",
+     "type": "date",
+     "required": true,
+     "defaultValue": "{dataToday:minus 7 quarters, startOf quarter}"
+    },
+    {
+     "id": "dateTo",
+     "label": "To",
+     "type": "date",
+     "required": true,
+     "defaultValue": "{dataToday}"
+    },
+    {
+     "id": "category",
+     "label": "Category",
+     "type": "string",
+     "control": "select",
+     "choices": "SELECT DISTINCT \"category\" FROM \"dash_demo\".\"products\" WHERE \"category\" IS NOT NULL ORDER BY \"category\""
+    }
+   ],
+   "columns": {
+    "category": {
+     "table": "dash_demo.products",
+     "column": "category"
+    }
+   }
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "pivot",
+    "h": 5,
+    "dataSource": {
+     "mode": "visual",
+     "visualQuery": {
+      "kind": "cube",
+      "cubeId": "dd-sales",
+      "table": "",
+      "filters": [],
+      "summarize": [],
+      "groupBy": [],
+      "sort": [],
+      "cubeSelection": {
+       "dimensions": [
+        "Category",
+        "OrderedAt.quarter"
+       ],
+       "measures": [
+        "MarginPct"
+       ],
+       "segments": [],
+       "filters": [],
+       "granularities": {
+        "OrderedAt": "quarter"
+       },
+       "order": [],
+       "limit": null,
+       "paramBindings": [
+        {
+         "member": "Category",
+         "param": "category",
+         "operator": "equals"
+        },
+        {
+         "member": "OrderedAt",
+         "param": "dateFrom",
+         "operator": "between",
+         "paramTo": "dateTo"
+        }
+       ]
+      }
+     },
+     "generatedSql": "SELECT\n  dash_demo.products.category AS \"Category\",\n  CAST(DATE_TRUNC('quarter', dash_demo.orders.order_ts) AS DATE) AS \"OrderedAt\",\n  1.0 * ((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4)))) / NULLIF((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))), 0) AS \"MarginPct\"\nFROM dash_demo.order_lines\nLEFT JOIN dash_demo.orders ON dash_demo.order_lines.order_id = dash_demo.orders.order_id\nLEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id\nWHERE dash_demo.products.category = ${category}\n  AND dash_demo.orders.order_ts >= ${dateFrom}\n  AND dash_demo.orders.order_ts < ${dateTo__next_day}\nGROUP BY\n  dash_demo.products.category,\n  CAST(DATE_TRUNC('quarter', dash_demo.orders.order_ts) AS DATE)\nORDER BY\n  \"OrderedAt\" ASC,\n  \"Category\" ASC",
+     "tables": [
+      "dash_demo.order_lines",
+      "dash_demo.orders",
+      "dash_demo.products"
+     ]
+    },
+    "displayConfig": {
+     "columnSettings": {
+      "OrderedAt": {
+       "columnTitle": "Ordered"
+      },
+      "MarginPct": {
+       "format": "percent"
+      }
+     },
+     "_auto_pivotRowOrder": true,
+     "_auto_pivotColOrder": true,
+     "dslConfig": {
+      "rows": [
+       "Category"
+      ],
+      "cols": [
+       "OrderedAt"
+      ],
+      "values": [
+       "MarginPct"
+      ],
+      "type": "heatmap",
+      "rowOrder": "value_z_to_a",
+      "colOrder": "key_a_to_z"
+     },
+     "widgetTitle": "Margin by category and quarter"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-receivables-aging",
+  "name": "Receivables Aging & Collections",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('minAmount') {\n    label 'Minimum amount'\n    type 'decimal'\n    required true\n    defaultValue 0\n  }\n  parameter('accountManagerId') {\n    label 'Account manager'\n    type 'integer'\n    control 'select'\n    choices 'SELECT e.employee_id, e.name\\nFROM dash_demo.employees e\\nWHERE EXISTS (SELECT 1 FROM dash_demo.customers c WHERE c.account_manager_id = e.employee_id)\\nORDER BY e.name'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "minAmount",
+     "label": "Minimum amount",
+     "type": "decimal",
+     "required": true,
+     "defaultValue": 0
+    },
+    {
+     "id": "accountManagerId",
+     "label": "Account manager",
+     "type": "integer",
+     "control": "select",
+     "choices": "SELECT e.employee_id, e.name\nFROM dash_demo.employees e\nWHERE EXISTS (SELECT 1 FROM dash_demo.customers c WHERE c.account_manager_id = e.employee_id)\nORDER BY e.name"
+    }
+   ]
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 4,
+    "dataSource": {
+     "mode": "sql",
+     "visualQuery": {
+      "kind": "table",
+      "table": "invoices",
+      "tableSchema": "dash_demo",
+      "filters": [],
+      "summarize": [],
+      "groupBy": [],
+      "sort": []
+     },
+     "generatedSql": "SELECT *\nFROM \"dash_demo\".\"invoices\"\nLIMIT 500",
+     "tables": [
+      "dash_demo.as_of",
+      "dash_demo.invoices",
+      "dash_demo.customers"
+     ],
+     "sql": "SELECT i.invoice_no AS invoice_no,\n       c.name AS customer,\n       i.issue_date AS issued,\n       i.due_date AS due,\n       CAST((SELECT a.as_of FROM dash_demo.as_of a) - i.due_date AS INTEGER) AS days_overdue,\n       round(i.amount + i.tax_amount, 2) AS owed,\n       i.status AS status\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a)\nORDER BY days_overdue DESC"
+    },
+    "displayConfig": {
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true,
+       "pagination": true,
+       "paginationSize": 12,
+       "paginationCounter": "rows"
+      }
+     },
+     "columnSettings": {
+      "invoice_no": {
+       "columnTitle": "Invoice"
+      }
+     },
+     "widgetTitle": "Overdue invoices"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-sales-by-country",
+  "name": "Sales by Country",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('region') {\n    label 'Region'\n    type 'string'\n    control 'radio'\n    choices 'SELECT DISTINCT \"region\" FROM \"dash_demo\".\"geo_cities\" WHERE \"region\" IS NOT NULL ORDER BY \"region\"'\n  }\n  parameter('countries') {\n    label 'Countries'\n    type 'string'\n    control 'multiselect'\n    choices 'SELECT DISTINCT \"country\" FROM \"dash_demo\".\"geo_cities\" WHERE \"country\" IS NOT NULL ORDER BY \"country\"'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "region",
+     "label": "Region",
+     "type": "string",
+     "control": "radio",
+     "choices": "SELECT DISTINCT \"region\" FROM \"dash_demo\".\"geo_cities\" WHERE \"region\" IS NOT NULL ORDER BY \"region\""
+    },
+    {
+     "id": "countries",
+     "label": "Countries",
+     "type": "string",
+     "control": "multiselect",
+     "choices": "SELECT DISTINCT \"country\" FROM \"dash_demo\".\"geo_cities\" WHERE \"country\" IS NOT NULL ORDER BY \"country\"",
+     "defaultValue": []
+    }
+   ],
+   "columns": {
+    "region": {
+     "table": "dash_demo.geo_cities",
+     "column": "region"
+    },
+    "countries": {
+     "table": "dash_demo.geo_cities",
+     "column": "country"
+    }
+   }
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 4,
+    "dataSource": {
+     "mode": "sql",
+     "visualQuery": {
+      "kind": "table",
+      "table": "orders",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "city_region",
+        "operator": "equals",
+        "value": "${region}"
+       },
+       {
+        "column": "city_country",
+        "operator": "in",
+        "value": "${countries}"
+       }
+      ],
+      "linked": [
+       {
+        "name": "city_region",
+        "column": "region",
+        "way": [
+         {
+          "from": [
+           "city_id"
+          ],
+          "table": "geo_cities",
+          "tableSchema": "dash_demo",
+          "key": [
+           "city_id"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "city_country",
+        "column": "country",
+        "way": [
+         {
+          "from": [
+           "city_id"
+          ],
+          "table": "geo_cities",
+          "tableSchema": "dash_demo",
+          "key": [
+           "city_id"
+          ]
+         }
+        ]
+       }
+      ],
+      "summarize": [],
+      "groupBy": [],
+      "sort": []
+     },
+     "generatedSql": "SELECT \"orders\".\"order_id\" AS \"order_id\", \"orders\".\"customer_id\" AS \"customer_id\", \"orders\".\"order_ts\" AS \"order_ts\", \"orders\".\"channel\" AS \"channel\", \"orders\".\"device\" AS \"device\", \"orders\".\"status\" AS \"status\", \"orders\".\"country_code\" AS \"country_code\", \"orders\".\"city_id\" AS \"city_id\", \"orders\".\"subtotal\" AS \"subtotal\", \"orders\".\"discount_amount\" AS \"discount_amount\", \"orders\".\"shipping_fee\" AS \"shipping_fee\", \"orders\".\"tax_amount\" AS \"tax_amount\", \"orders\".\"total_amount\" AS \"total_amount\", \"orders\".\"warehouse_id\" AS \"warehouse_id\", \"orders\".\"carrier\" AS \"carrier\", \"orders\".\"shipped_ts\" AS \"shipped_ts\", \"orders\".\"promised_date\" AS \"promised_date\", \"orders\".\"delivered_ts\" AS \"delivered_ts\"\nFROM \"dash_demo\".\"orders\" \"orders\"\nLEFT JOIN \"dash_demo\".\"geo_cities\" \"city\" ON \"orders\".\"city_id\" = \"city\".\"city_id\"\nWHERE \"city\".\"region\" = ${region}\n  AND \"city\".\"country\" IN (${countries})\nLIMIT 500",
+     "tables": [
+      "dash_demo.as_of",
+      "dash_demo.orders",
+      "dash_demo.geo_cities"
+     ],
+     "sql": "SELECT bucket AS country,\n       round(revenue_this_year, 2) AS revenue_this_year,\n       round(revenue_same_period_last_year, 2) AS revenue_same_period_last_year,\n       round(100.0 * (revenue_this_year / nullif(revenue_same_period_last_year, 0) - 1), 2) AS growth_pct\nFROM (SELECT CASE WHEN c.orders_this_year >= 150 THEN c.country ELSE 'Other countries' END AS bucket,\n             sum(c.revenue_this_year) AS revenue_this_year,\n             sum(c.revenue_same_period_last_year) AS revenue_same_period_last_year\n      FROM (SELECT g.country AS country,\n                   count(CASE WHEN o.order_ts >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) THEN 1 END) AS orders_this_year,\n                   sum(CASE WHEN o.order_ts >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) THEN o.total_amount ELSE 0 END) AS revenue_this_year,\n                   sum(CASE WHEN o.order_ts >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 1 YEAR AND o.order_ts < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 1 YEAR + INTERVAL 1 DAY THEN o.total_amount ELSE 0 END) AS revenue_same_period_last_year\n            FROM dash_demo.orders o\n            JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n            WHERE o.status <> 'cancelled'\n              AND g.region = ${region}\n              AND g.country IN (${countries})\n            GROUP BY 1) c\n      GROUP BY 1) f\nORDER BY CASE WHEN bucket = 'Other countries' THEN 1 ELSE 0 END, growth_pct DESC"
+    },
+    "displayConfig": {
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true,
+       "pagination": true,
+       "paginationSize": 10,
+       "paginationCounter": "rows"
+      }
+     },
+     "widgetTitle": "Growth by country"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-sales-channels",
+  "name": "Sales Channels",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('includeReturns') {\n    label 'Include returns'\n    type 'boolean'\n    defaultValue false\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "includeReturns",
+     "label": "Include returns",
+     "type": "boolean",
+     "defaultValue": false
+    }
+   ]
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "chart",
+    "h": 4,
+    "dataSource": {
+     "mode": "visual",
+     "visualQuery": {
+      "kind": "table",
+      "table": "orders",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "status",
+        "operator": "not_equals",
+        "value": "cancelled"
+       },
+       {
+        "column": "status",
+        "operator": "not_equals",
+        "value": "returned",
+        "switchParam": "includeReturns",
+        "switchOn": "off"
+       }
+      ],
+      "summarize": [
+       {
+        "aggregation": "SUM",
+        "field": "total_amount"
+       }
+      ],
+      "groupBy": [
+       "channel"
+      ],
+      "sort": [
+       {
+        "column": "total_amount_sum",
+        "direction": "DESC"
+       }
+      ]
+     },
+     "generatedSql": "SELECT \"channel\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND (${includeReturns} = TRUE OR \"status\" <> 'returned')\nGROUP BY \"channel\"\nORDER BY CASE WHEN CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 10000",
+     "rowsSql": "SELECT *\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND (${includeReturns} = TRUE OR \"status\" <> 'returned')\n  AND \"channel\" = ${__drill_channel}\nLIMIT 500",
+     "rowsFields": [
+      "channel"
+     ],
+     "tables": [
+      "dash_demo.orders"
+     ]
+    },
+    "displayConfig": {
+     "_auto_chartX": true,
+     "_auto_chartY": true,
+     "dslConfig": {
+      "type": "pie",
+      "data": {
+       "datasets": [
+        {
+         "field": "total_amount_sum"
+        }
+       ],
+       "labelField": "channel"
+      }
+     },
+     "widgetTitle": "Revenue mix by channel"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-sales-overview",
+  "name": "Sales Overview",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('dateFrom') {\n    label 'From'\n    type 'date'\n    defaultValue '{dataToday:minus 1 year, startOf year}'\n  }\n  parameter('dateTo') {\n    label 'To'\n    type 'date'\n    defaultValue '{dataToday}'\n  }\n  parameter('country') {\n    label 'Country'\n    type 'string'\n    control 'select'\n    choices 'SELECT DISTINCT \"country_code\", \"country\" FROM \"dash_demo\".\"geo_cities\" WHERE \"country_code\" IS NOT NULL ORDER BY \"country\"'\n  }\n  parameter('channel') {\n    label 'Channel'\n    type 'string'\n    control 'multiselect'\n    choices 'SELECT DISTINCT \"channel\" FROM \"dash_demo\".\"orders\" WHERE \"channel\" IS NOT NULL ORDER BY \"channel\"'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "dateFrom",
+     "label": "From",
+     "type": "date",
+     "defaultValue": "{dataToday:minus 1 year, startOf year}"
+    },
+    {
+     "id": "dateTo",
+     "label": "To",
+     "type": "date",
+     "defaultValue": "{dataToday}"
+    },
+    {
+     "id": "country",
+     "label": "Country",
+     "type": "string",
+     "control": "select",
+     "choices": "SELECT DISTINCT \"country_code\", \"country\" FROM \"dash_demo\".\"geo_cities\" WHERE \"country_code\" IS NOT NULL ORDER BY \"country\""
+    },
+    {
+     "id": "channel",
+     "label": "Channel",
+     "type": "string",
+     "control": "multiselect",
+     "choices": "SELECT DISTINCT \"channel\" FROM \"dash_demo\".\"orders\" WHERE \"channel\" IS NOT NULL ORDER BY \"channel\"",
+     "defaultValue": []
+    }
+   ],
+   "columns": {
+    "country": {
+     "table": "dash_demo.geo_cities",
+     "column": "country_code"
+    },
+    "channel": {
+     "table": "dash_demo.orders",
+     "column": "channel"
+    }
+   }
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 5,
+    "dataSource": {
+     "mode": "visual",
+     "visualQuery": {
+      "kind": "table",
+      "table": "order_lines",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "order_country_code",
+        "operator": "equals",
+        "value": "${country}"
+       },
+       {
+        "column": "order_channel",
+        "operator": "in",
+        "value": "${channel}"
+       },
+       {
+        "column": "order_status",
+        "operator": "not_equals",
+        "value": "cancelled"
+       },
+       {
+        "column": "order_ts",
+        "operator": "between",
+        "value": "${dateFrom}",
+        "valueTo": "${dateTo}"
+       }
+      ],
+      "linked": [
+       {
+        "name": "order_country_code",
+        "column": "country_code",
+        "way": [
+         {
+          "from": [
+           "order_id"
+          ],
+          "table": "orders",
+          "tableSchema": "dash_demo",
+          "key": [
+           "order_id"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "order_channel",
+        "column": "channel",
+        "way": [
+         {
+          "from": [
+           "order_id"
+          ],
+          "table": "orders",
+          "tableSchema": "dash_demo",
+          "key": [
+           "order_id"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "order_status",
+        "column": "status",
+        "way": [
+         {
+          "from": [
+           "order_id"
+          ],
+          "table": "orders",
+          "tableSchema": "dash_demo",
+          "key": [
+           "order_id"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "order_ts",
+        "column": "order_ts",
+        "way": [
+         {
+          "from": [
+           "order_id"
+          ],
+          "table": "orders",
+          "tableSchema": "dash_demo",
+          "key": [
+           "order_id"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "product_name",
+        "column": "name",
+        "way": [
+         {
+          "from": [
+           "product_id"
+          ],
+          "table": "products",
+          "tableSchema": "dash_demo",
+          "key": [
+           "product_id"
+          ]
+         }
+        ]
+       },
+       {
+        "name": "product_category",
+        "column": "category",
+        "way": [
+         {
+          "from": [
+           "product_id"
+          ],
+          "table": "products",
+          "tableSchema": "dash_demo",
+          "key": [
+           "product_id"
+          ]
+         }
+        ]
+       }
+      ],
+      "summarize": [
+       {
+        "aggregation": "SUM",
+        "field": "qty"
+       },
+       {
+        "aggregation": "SUM",
+        "field": "line_amount"
+       }
+      ],
+      "groupBy": [
+       "product_name",
+       "product_category"
+      ],
+      "sort": [
+       {
+        "column": "line_amount_sum",
+        "direction": "DESC"
+       }
+      ],
+      "limit": 20
+     },
+     "generatedSql": "SELECT \"product\".\"name\" AS \"product_name\", \"product\".\"category\" AS \"product_category\", CAST(SUM(\"order_lines\".\"qty\") AS DECIMAL(31,4)) AS \"qty_sum\", CAST(SUM(\"order_lines\".\"line_amount\") AS DECIMAL(31,4)) AS \"line_amount_sum\"\nFROM \"dash_demo\".\"order_lines\" \"order_lines\"\nLEFT JOIN \"dash_demo\".\"orders\" \"order\" ON \"order_lines\".\"order_id\" = \"order\".\"order_id\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"order_lines\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"order\".\"country_code\" = ${country}\n  AND \"order\".\"channel\" IN (${channel})\n  AND \"order\".\"status\" <> 'cancelled'\n  AND \"order\".\"order_ts\" >= ${dateFrom} AND \"order\".\"order_ts\" < ${dateTo__next_day}\nGROUP BY \"product\".\"name\", \"product\".\"category\"\nORDER BY CASE WHEN CAST(SUM(\"order_lines\".\"line_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"order_lines\".\"line_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 20",
+     "rowsSql": "SELECT \"order_lines\".\"order_id\" AS \"order_id\", \"order_lines\".\"line_no\" AS \"line_no\", \"order_lines\".\"product_id\" AS \"product_id\", \"order_lines\".\"qty\" AS \"qty\", \"order_lines\".\"unit_price\" AS \"unit_price\", \"order_lines\".\"discount_pct\" AS \"discount_pct\", \"order_lines\".\"line_amount\" AS \"line_amount\", \"order_lines\".\"line_cost\" AS \"line_cost\"\nFROM \"dash_demo\".\"order_lines\" \"order_lines\"\nLEFT JOIN \"dash_demo\".\"orders\" \"order\" ON \"order_lines\".\"order_id\" = \"order\".\"order_id\"\nLEFT JOIN \"dash_demo\".\"products\" \"product\" ON \"order_lines\".\"product_id\" = \"product\".\"product_id\"\nWHERE \"order\".\"country_code\" = ${country}\n  AND \"order\".\"channel\" IN (${channel})\n  AND \"order\".\"status\" <> 'cancelled'\n  AND \"order\".\"order_ts\" >= ${dateFrom} AND \"order\".\"order_ts\" < ${dateTo__next_day}\n  AND \"product\".\"name\" = ${__drill_product_name}\n  AND \"product\".\"category\" = ${__drill_product_category}\nLIMIT 500",
+     "rowsFields": [
+      "product_name",
+      "product_category"
+     ],
+     "tables": [
+      "dash_demo.order_lines"
+     ]
+    },
+    "displayConfig": {
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true,
+       "pagination": true,
+       "paginationSize": 10,
+       "paginationCounter": "rows"
+      }
+     },
+     "widgetTitle": "Top products",
+     "columnSettings": {
+      "product_name": {
+       "columnTitle": "Product"
+      },
+      "product_category": {
+       "columnTitle": "Category"
+      },
+      "qty_sum": {
+       "columnTitle": "Quantity"
+      },
+      "line_amount_sum": {
+       "columnTitle": "Revenue"
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-sales-pipeline",
+  "name": "Sales Pipeline",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('repEmployeeId') {\n    label 'Rep'\n    type 'integer'\n    control 'select'\n    choices 'SELECT DISTINCT e.employee_id, e.name\\nFROM dash_demo.rep_quotas q\\nJOIN dash_demo.employees e ON e.employee_id = q.employee_id\\nORDER BY e.name'\n  }\n  parameter('closeFrom') {\n    label 'Closing from'\n    type 'date'\n    defaultValue '{dataToday:startOf quarter}'\n  }\n  parameter('closeTo') {\n    label 'Closing to'\n    type 'date'\n    defaultValue '{dataToday:endOf quarter}'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "repEmployeeId",
+     "label": "Rep",
+     "type": "integer",
+     "control": "select",
+     "choices": "SELECT DISTINCT e.employee_id, e.name\nFROM dash_demo.rep_quotas q\nJOIN dash_demo.employees e ON e.employee_id = q.employee_id\nORDER BY e.name"
+    },
+    {
+     "id": "closeFrom",
+     "label": "Closing from",
+     "type": "date",
+     "defaultValue": "{dataToday:startOf quarter}"
+    },
+    {
+     "id": "closeTo",
+     "label": "Closing to",
+     "type": "date",
+     "defaultValue": "{dataToday:endOf quarter}"
+    }
+   ]
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 4,
+    "dataSource": {
+     "mode": "visual",
+     "visualQuery": {
+      "kind": "table",
+      "table": "crm_opportunities",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "stage",
+        "operator": "not_in",
+        "value": "lost, won"
+       },
+       {
+        "column": "expected_close_date",
+        "operator": "between",
+        "value": "${closeFrom}",
+        "valueTo": "${closeTo}"
+       },
+       {
+        "column": "owner_employee_id",
+        "operator": "equals",
+        "value": "${repEmployeeId}"
+       }
+      ],
+      "summarize": [],
+      "groupBy": [],
+      "sort": [
+       {
+        "column": "expected_close_date",
+        "direction": "ASC"
+       }
+      ]
+     },
+     "generatedSql": "SELECT *\nFROM \"dash_demo\".\"crm_opportunities\"\nWHERE \"stage\" NOT IN ('lost', 'won')\n  AND \"expected_close_date\" >= ${closeFrom} AND \"expected_close_date\" < ${closeTo__next_day}\n  AND \"owner_employee_id\" = ${repEmployeeId}\nORDER BY CASE WHEN \"expected_close_date\" IS NULL THEN 1 ELSE 0 END, \"expected_close_date\" ASC\nLIMIT 500",
+     "tables": [
+      "dash_demo.crm_opportunities"
+     ]
+    },
+    "displayConfig": {
+     "_auto_type": true,
+     "widgetTitle": "Open deals closing in the window",
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-seasonality",
+  "name": "Seasonality & Peak Times",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('channel') {\n    label 'Channel'\n    type 'string'\n    control 'select'\n    choices 'SELECT DISTINCT \"channel\" FROM \"dash_demo\".\"orders\" WHERE \"channel\" IS NOT NULL ORDER BY \"channel\"'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "channel",
+     "label": "Channel",
+     "type": "string",
+     "control": "select",
+     "choices": "SELECT DISTINCT \"channel\" FROM \"dash_demo\".\"orders\" WHERE \"channel\" IS NOT NULL ORDER BY \"channel\""
+    }
+   ],
+   "columns": {
+    "channel": {
+     "table": "dash_demo.orders",
+     "column": "channel"
+    }
+   }
+  },
+  "widgets": [
+   {
+    "type": "pivot",
+    "h": 5,
+    "dataSource": {
+     "mode": "visual",
+     "visualQuery": {
+      "kind": "table",
+      "table": "orders",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "channel",
+        "operator": "equals",
+        "value": "${channel}"
+       }
+      ],
+      "summarize": [
+       {
+        "aggregation": "COUNT",
+        "field": "*"
+       }
+      ],
+      "groupBy": [
+       "order_ts",
+       "order_hour"
+      ],
+      "sort": [],
+      "groupByBuckets": {
+       "order_ts": "day-of-week",
+       "order_hour": "hour-of-day"
+      },
+      "computed": [
+       {
+        "name": "order_hour",
+        "left": "",
+        "operator": "",
+        "right": "",
+        "formula": "order_ts"
+       }
+      ]
+     },
+     "generatedSql": "SELECT CAST(dayofweek(\"order_ts\") AS INTEGER) AS \"order_ts\", CAST(hour(\"order_ts\") AS INTEGER) AS \"order_hour\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"channel\" = ${channel}\nGROUP BY CAST(dayofweek(\"order_ts\") AS INTEGER), CAST(hour(\"order_ts\") AS INTEGER)\nLIMIT 10000",
+     "tables": [
+      "dash_demo.orders"
+     ]
+    },
+    "displayConfig": {
+     "_auto_pivotRowOrder": true,
+     "_auto_pivotColOrder": true,
+     "dslConfig": {
+      "rows": [
+       "order_ts"
+      ],
+      "cols": [
+       "order_hour"
+      ],
+      "values": [
+       "count"
+      ],
+      "type": "heatmap",
+      "rowTotals": false,
+      "colTotals": false,
+      "rowOrder": "key_a_to_z",
+      "colOrder": "key_a_to_z"
+     },
+     "widgetTitle": "Orders by weekday and hour"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-segment-vs-all",
+  "name": "Segment vs Everyone",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('country') {\n    label 'Country'\n    type 'string'\n    control 'select'\n    choices 'SELECT g.country\\nFROM dash_demo.orders o\\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\\nGROUP BY g.country\\nHAVING count(*) >= 400\\nORDER BY g.country'\n    required true\n    defaultValue 'Poland'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "country",
+     "label": "Country",
+     "type": "string",
+     "control": "select",
+     "choices": "SELECT g.country\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nGROUP BY g.country\nHAVING count(*) >= 400\nORDER BY g.country",
+     "required": true,
+     "defaultValue": "Poland"
+    }
+   ]
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "chart",
+    "h": 4,
+    "dataSource": {
+     "mode": "sql",
+     "visualQuery": {
+      "kind": "table",
+      "table": "order_lines",
+      "tableSchema": "dash_demo",
+      "filters": [],
+      "summarize": [],
+      "groupBy": [],
+      "sort": []
+     },
+     "generatedSql": "SELECT *\nFROM \"dash_demo\".\"order_lines\"\nLIMIT 500",
+     "tables": [
+      "dash_demo.order_lines",
+      "dash_demo.orders",
+      "dash_demo.geo_cities",
+      "dash_demo.products"
+     ],
+     "sql": "WITH per_category AS (\n  SELECT pr.category AS category,\n         sum(CASE WHEN g.country = ${country} THEN l.line_amount ELSE 0 END) AS here,\n         sum(l.line_amount) AS everywhere\n  FROM dash_demo.order_lines l\n  JOIN dash_demo.orders o ON o.order_id = l.order_id\n  JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n  JOIN dash_demo.products pr ON pr.product_id = l.product_id\n  WHERE o.status <> 'cancelled'\n  GROUP BY pr.category\n)\nSELECT c.category AS category,\n       round(100.0 * c.here / sum(c.here) OVER (), 2) AS share_here_pct,\n       round(100.0 * c.everywhere / sum(c.everywhere) OVER (), 2) AS share_everywhere_pct\nFROM per_category c\nORDER BY share_here_pct DESC"
+    },
+    "displayConfig": {
+     "_auto_chartType": true,
+     "_auto_chartX": true,
+     "_auto_chartY": true,
+     "dslConfig": {
+      "type": "bar",
+      "data": {
+       "datasets": [
+        {
+         "field": "share_here_pct",
+         "label": "Here, % of revenue"
+        },
+        {
+         "field": "share_everywhere_pct",
+         "label": "Everywhere, % of revenue"
+        }
+       ],
+       "labelField": "category"
+      }
+     },
+     "widgetTitle": "Category share: here vs everyone"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-subscriptions-mrr",
+  "name": "Subscriptions: MRR & Churn",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('plan') {\n    label 'Plan'\n    type 'string'\n    control 'multiselect'\n    choices 'SELECT DISTINCT \"plan\" FROM \"dash_demo\".\"subscriptions\" WHERE \"plan\" IS NOT NULL ORDER BY \"plan\"'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "plan",
+     "label": "Plan",
+     "type": "string",
+     "control": "multiselect",
+     "choices": "SELECT DISTINCT \"plan\" FROM \"dash_demo\".\"subscriptions\" WHERE \"plan\" IS NOT NULL ORDER BY \"plan\"",
+     "defaultValue": []
+    }
+   ],
+   "columns": {
+    "plan": {
+     "table": "dash_demo.subscriptions",
+     "column": "plan"
+    }
+   }
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "pivot",
+    "h": 4,
+    "dataSource": {
+     "mode": "sql",
+     "visualQuery": {
+      "kind": "table",
+      "table": "subscriptions",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "plan",
+        "operator": "in",
+        "value": "${plan}"
+       }
+      ],
+      "summarize": [],
+      "groupBy": [],
+      "sort": []
+     },
+     "generatedSql": "SELECT *\nFROM \"dash_demo\".\"subscriptions\"\nWHERE \"plan\" IN (${plan})\nLIMIT 500",
+     "tables": [
+      "dash_demo.as_of",
+      "dash_demo.subscriptions"
+     ],
+     "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(g.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 11) AS g(i)\n)\nSELECT year(s.start_date) || ' Q' || quarter(s.start_date) AS cohort,\n       strftime(m.month, '%Y-%m') AS month,\n       round(100.0 * count(*) FILTER (WHERE s.cancel_date IS NULL\n                                        OR s.cancel_date >= m.month + to_months(1))\n             / count(*), 1) AS retained_pct\nFROM months m\nJOIN dash_demo.subscriptions s\n  ON s.start_date < m.month\n AND (s.cancel_date IS NULL OR s.cancel_date >= m.month)\nWHERE true\n  AND s.plan IN (${plan})\n  AND s.start_date >= DATE '2025-01-01'\nGROUP BY cohort, m.month\nORDER BY cohort, m.month"
+    },
+    "displayConfig": {
+     "_auto_pivotRowOrder": true,
+     "_auto_pivotColOrder": true,
+     "dslConfig": {
+      "rows": [
+       "cohort"
+      ],
+      "cols": [
+       "month"
+      ],
+      "values": [
+       "retained_pct"
+      ],
+      "type": "heatmap",
+      "rowOrder": "key_a_to_z",
+      "colOrder": "key_a_to_z"
+     },
+     "widgetTitle": "Subscribers still active, by cohort, %"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-support-operations",
+  "name": "Support Operations",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('priority') {\n    label 'Priority'\n    type 'string'\n    control 'multiselect'\n    choices {\n      choice 'urgent', 'Urgent'\n      choice 'high', 'High'\n      choice 'normal', 'Normal'\n      choice 'low', 'Low'\n    }\n  }\n  parameter('team') {\n    label 'Team'\n    type 'string'\n    control 'select'\n    choices {\n      choice 'Tier 1'\n      choice 'Technical'\n      choice 'Billing'\n      choice 'Returns'\n    }\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "priority",
+     "label": "Priority",
+     "type": "string",
+     "control": "multiselect",
+     "choices": [
+      {
+       "value": "urgent",
+       "label": "Urgent"
+      },
+      {
+       "value": "high",
+       "label": "High"
+      },
+      {
+       "value": "normal",
+       "label": "Normal"
+      },
+      {
+       "value": "low",
+       "label": "Low"
+      }
+     ],
+     "defaultValue": []
+    },
+    {
+     "id": "team",
+     "label": "Team",
+     "type": "string",
+     "control": "select",
+     "choices": [
+      {
+       "value": "Tier 1",
+       "label": "Tier 1"
+      },
+      {
+       "value": "Technical",
+       "label": "Technical"
+      },
+      {
+       "value": "Billing",
+       "label": "Billing"
+      },
+      {
+       "value": "Returns",
+       "label": "Returns"
+      }
+     ]
+    }
+   ]
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 5,
+    "dataSource": {
+     "mode": "sql",
+     "visualQuery": {
+      "kind": "table",
+      "table": "support_tickets",
+      "tableSchema": "dash_demo",
+      "filters": [],
+      "summarize": [],
+      "groupBy": [],
+      "sort": []
+     },
+     "generatedSql": "SELECT *\nFROM \"dash_demo\".\"support_tickets\"\nLIMIT 500",
+     "tables": [
+      "dash_demo.as_of",
+      "dash_demo.support_tickets",
+      "dash_demo.support_agents"
+     ],
+     "sql": "SELECT t.ticket_id AS ticket_id,\n       t.priority AS priority,\n       t.status AS status,\n       t.channel AS channel,\n       t.category AS category,\n       sa.name AS agent,\n       t.opened_ts::DATE AS opened_date,\n       date_diff('day', t.opened_ts, (SELECT a.as_of FROM dash_demo.as_of a)) AS days_waiting\nFROM dash_demo.support_tickets t\nLEFT JOIN dash_demo.support_agents sa ON sa.agent_id = t.agent_id\nWHERE true\n  AND t.priority IN (${priority})\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})\n  AND t.status IN ('open', 'pending')\n  AND t.priority IN ('urgent', 'high')\nORDER BY days_waiting DESC, t.ticket_id"
+    },
+    "displayConfig": {
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true,
+       "pagination": true,
+       "paginationSize": 10,
+       "paginationCounter": "rows"
+      }
+     },
+     "columnSettings": {
+      "ticket_id": {
+       "columnTitle": "Ticket"
+      },
+      "opened_date": {
+       "columnTitle": "Opened"
+      }
+     },
+     "widgetTitle": "Open urgent and high tickets"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-support-quality",
+  "name": "Support Quality & Agents",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('team') {\n    label 'Team'\n    type 'string'\n    control 'radio'\n    choices 'SELECT DISTINCT \"team\" FROM \"dash_demo\".\"support_agents\" WHERE \"team\" IS NOT NULL ORDER BY \"team\"'\n  }\n  parameter('dateFrom') {\n    label 'Period'\n    type 'date'\n    control 'dateRange'\n    required true\n    defaultValue '{dataToday:minus 11 months, startOf month}'\n  }\n  parameter('dateTo') {\n    label 'To'\n    type 'date'\n    required true\n    defaultValue '{dataToday}'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "team",
+     "label": "Team",
+     "type": "string",
+     "control": "radio",
+     "choices": "SELECT DISTINCT \"team\" FROM \"dash_demo\".\"support_agents\" WHERE \"team\" IS NOT NULL ORDER BY \"team\""
+    },
+    {
+     "id": "dateFrom",
+     "label": "Period",
+     "type": "date",
+     "control": "dateRange",
+     "required": true,
+     "defaultValue": "{dataToday:minus 11 months, startOf month}"
+    },
+    {
+     "id": "dateTo",
+     "label": "To",
+     "type": "date",
+     "required": true,
+     "defaultValue": "{dataToday}"
+    }
+   ],
+   "columns": {
+    "team": {
+     "table": "dash_demo.support_agents",
+     "column": "team"
+    },
+    "dateFrom": {
+     "table": "dash_demo.support_tickets",
+     "column": "opened_ts"
+    }
+   }
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 5,
+    "dataSource": {
+     "mode": "sql",
+     "visualQuery": {
+      "kind": "table",
+      "table": "support_tickets",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "agent_team",
+        "operator": "equals",
+        "value": "${team}"
+       },
+       {
+        "column": "opened_ts",
+        "operator": "between",
+        "value": "${dateFrom}",
+        "valueTo": "${dateTo}"
+       }
+      ],
+      "linked": [
+       {
+        "name": "agent_team",
+        "column": "team",
+        "way": [
+         {
+          "from": [
+           "agent_id"
+          ],
+          "table": "support_agents",
+          "tableSchema": "dash_demo",
+          "key": [
+           "agent_id"
+          ]
+         }
+        ]
+       }
+      ],
+      "summarize": [],
+      "groupBy": [],
+      "sort": []
+     },
+     "generatedSql": "SELECT \"support_tickets\".\"ticket_id\" AS \"ticket_id\", \"support_tickets\".\"customer_id\" AS \"customer_id\", \"support_tickets\".\"order_id\" AS \"order_id\", \"support_tickets\".\"agent_id\" AS \"agent_id\", \"support_tickets\".\"opened_ts\" AS \"opened_ts\", \"support_tickets\".\"first_response_ts\" AS \"first_response_ts\", \"support_tickets\".\"resolved_ts\" AS \"resolved_ts\", \"support_tickets\".\"status\" AS \"status\", \"support_tickets\".\"priority\" AS \"priority\", \"support_tickets\".\"channel\" AS \"channel\", \"support_tickets\".\"category\" AS \"category\", \"support_tickets\".\"sla_hours\" AS \"sla_hours\", \"support_tickets\".\"sla_breached\" AS \"sla_breached\", \"support_tickets\".\"csat_score\" AS \"csat_score\", \"support_tickets\".\"reopened\" AS \"reopened\"\nFROM \"dash_demo\".\"support_tickets\" \"support_tickets\"\nLEFT JOIN \"dash_demo\".\"support_agents\" \"agent\" ON \"support_tickets\".\"agent_id\" = \"agent\".\"agent_id\"\nWHERE \"agent\".\"team\" = ${team}\n  AND \"support_tickets\".\"opened_ts\" >= ${dateFrom} AND \"support_tickets\".\"opened_ts\" < ${dateTo__next_day}\nLIMIT 500",
+     "tables": [
+      "dash_demo.support_tickets",
+      "dash_demo.support_agents"
+     ],
+     "sql": "SELECT sa.name AS agent,\n       sa.team AS team,\n       count(*) AS tickets,\n       round(avg(date_diff('minute', t.opened_ts, t.resolved_ts) / 60.0), 2) AS avg_resolution_hours,\n       round(avg(t.csat_score), 2) AS avg_csat,\n       round(100.0 * count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*), 2) AS sla_met_pct\nFROM dash_demo.support_tickets t\nJOIN dash_demo.support_agents sa ON sa.agent_id = t.agent_id\nWHERE true\n  AND t.opened_ts >= ${dateFrom}\n  AND t.opened_ts < ${dateTo__next_day}\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})\nGROUP BY sa.name, sa.team\nORDER BY tickets DESC, agent"
+    },
+    "displayConfig": {
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true,
+       "pagination": true,
+       "paginationSize": 10,
+       "paginationCounter": "rows"
+      }
+     },
+     "columnSettings": {
+      "avg_resolution_hours": {
+       "columnTitle": "Average resolution, hours"
+      },
+      "avg_csat": {
+       "columnTitle": "CSAT"
+      }
+     },
+     "widgetTitle": "Agent leaderboard"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-table-profile",
+  "name": "Table Profile",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('tableName') {\n    label 'Table'\n    type 'string'\n    control 'select'\n    choices 'SELECT table_name\\nFROM information_schema.tables\\nWHERE table_schema = \\'dash_demo\\'\\nORDER BY table_name'\n    required true\n    defaultValue 'support_tickets'\n  }\n  parameter('columnName') {\n    label 'Column'\n    type 'string'\n    required true\n    defaultValue 'priority'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "tableName",
+     "label": "Table",
+     "type": "string",
+     "control": "select",
+     "choices": "SELECT table_name\nFROM information_schema.tables\nWHERE table_schema = 'dash_demo'\nORDER BY table_name",
+     "required": true,
+     "defaultValue": "support_tickets"
+    },
+    {
+     "id": "columnName",
+     "label": "Column",
+     "type": "string",
+     "required": true,
+     "defaultValue": "priority"
+    }
+   ]
+  },
+  "widgets": [
+   {
+    "type": "tabulator",
+    "h": 5,
+    "dataSource": {
+     "mode": "script",
+     "visualQuery": {
+      "kind": "table",
+      "table": "support_tickets",
+      "tableSchema": "dash_demo",
+      "filters": [],
+      "summarize": [],
+      "groupBy": [],
+      "sort": []
+     },
+     "generatedSql": "SELECT *\nFROM \"dash_demo\".\"support_tickets\"\nLIMIT 500",
+     "tables": [],
+     "script": "// Groovy, not SQL: SUMMARIZE takes the filter's table by name, and a table name cannot be a SQL parameter.\n// Whitelisted, never trusted: the name must be a table of dash_demo before it goes\n// anywhere near a query, because it lands in FROM where no bind can carry it.\nif (!ctx.dbSql.firstRow(\"SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?\", [params.tableName])) return []\nctx.reportData = ctx.dbSql.rows(\"\"\"SELECT s.column_name AS column_name,\n       s.column_type AS column_type,\n       CASE WHEN right(s.column_name, 3) = '_id' THEN 'key'\n            WHEN s.column_type IN ('DATE', 'TIMESTAMP') THEN 'when'\n            WHEN s.column_type = 'BOOLEAN' THEN 'flag'\n            WHEN s.column_name LIKE '%amount%' OR s.column_name LIKE '%price%'\n                 OR s.column_name LIKE '%cost%' OR s.column_name LIKE '%pay%'\n                 OR s.column_name LIKE '%qty%' OR s.column_name LIKE '%score%'\n                 OR s.column_name LIKE '%limit%' OR s.column_name LIKE '%fee%' THEN 'measure'\n            ELSE 'attribute'\n       END AS role_guessed_from_the_name,\n       s.null_percentage AS null_percentage,\n       least(s.approx_unique, s.count) AS distinct_values_approx,\n       s.min AS smallest,\n       coalesce(CAST(round(TRY_CAST(s.avg AS DOUBLE), 2) AS VARCHAR), s.avg) AS average,\n       s.max AS largest\nFROM (SUMMARIZE dash_demo.${params.tableName}) s\nJOIN information_schema.columns c\n  ON c.table_schema = 'dash_demo' AND c.table_name = ? AND c.column_name = s.column_name\nORDER BY c.ordinal_position\"\"\", [params.tableName])"
+    },
+    "displayConfig": {
+     "dslConfig": {
+      "options": {
+       "layout": "fitColumns",
+       "autoColumns": true,
+       "pagination": true,
+       "paginationSize": 10,
+       "paginationCounter": "rows"
+      }
+     },
+     "columnSettings": {
+      "column_name": {
+       "columnTitle": "Column"
+      },
+      "column_type": {
+       "columnTitle": "Type"
+      },
+      "role_guessed_from_the_name": {
+       "columnTitle": "Role, guessed"
+      },
+      "null_percentage": {
+       "columnTitle": "Nulls %"
+      },
+      "distinct_values_approx": {
+       "columnTitle": "Distinct, approximate"
+      },
+      "smallest": {
+       "columnTitle": "Min"
+      },
+      "largest": {
+       "columnTitle": "Max"
+      }
+     },
+     "widgetTitle": "Column profile"
+    }
+   },
+   {
+    "type": "chart",
+    "h": 4,
+    "dataSource": {
+     "mode": "script",
+     "visualQuery": {
+      "kind": "table",
+      "table": "support_tickets",
+      "tableSchema": "dash_demo",
+      "filters": [],
+      "summarize": [],
+      "groupBy": [],
+      "sort": []
+     },
+     "generatedSql": "SELECT *\nFROM \"dash_demo\".\"support_tickets\"\nLIMIT 500",
+     "tables": [],
+     "script": "// Groovy, not SQL: the table and the column both come from filters, and neither name can be a SQL parameter.\n// Whitelisted, never trusted: the name must be a table of dash_demo before it goes\n// anywhere near a query, because it lands in FROM where no bind can carry it.\nif (!ctx.dbSql.firstRow(\"SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?\", [params.tableName])) return []\nif (!ctx.dbSql.firstRow(\"SELECT 1 FROM information_schema.columns WHERE table_schema = 'dash_demo' AND table_name = ? AND column_name = ?\", [params.tableName, params.columnName])) return []\nctx.reportData = ctx.dbSql.rows(\"\"\"WITH v AS (\n  SELECT CAST(${params.columnName} AS VARCHAR) AS txt,\n         TRY_CAST(CAST(${params.columnName} AS VARCHAR) AS DOUBLE) AS num\n  FROM dash_demo.${params.tableName}\n),\nshape AS (\n  SELECT count(txt) AS filled, count(num) AS numeric_rows,\n         count(DISTINCT txt) AS distinct_values,\n         min(num) AS lo, max(num) AS hi\n  FROM v\n),\nbucketed AS (\n  SELECT CASE WHEN s.numeric_rows = s.filled AND s.distinct_values > 20\n              THEN least(19, CAST(floor((v.num - s.lo) / nullif(s.hi - s.lo, 0) * 20) AS INTEGER))\n         END AS bin,\n         v.txt AS txt, v.num AS num, s.lo AS lo, s.hi AS hi\n  FROM v, shape s\n  WHERE v.txt IS NOT NULL\n)\nSELECT CASE WHEN b.bin IS NULL THEN b.txt\n            ELSE printf('%.2f - %.2f',\n                        b.lo + (b.hi - b.lo) * b.bin / 20.0,\n                        b.lo + (b.hi - b.lo) * (b.bin + 1) / 20.0)\n       END AS bucket,\n       count(*) AS rows_in_bucket\nFROM bucketed b\nGROUP BY bucket, b.bin\nORDER BY b.bin NULLS LAST, rows_in_bucket DESC, bucket\nLIMIT 20\"\"\", [])"
+    },
+    "displayConfig": {
+     "_auto_chartType": true,
+     "_auto_chartX": true,
+     "_auto_chartY": true,
+     "dslConfig": {
+      "type": "bar",
+      "data": {
+       "datasets": [
+        {
+         "field": "rows_in_bucket",
+         "label": "Rows"
+        }
+       ],
+       "labelField": "bucket"
+      }
+     },
+     "widgetTitle": "Distribution of the chosen column"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-targets-vs-actual",
+  "name": "Targets vs Actual",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('year') {\n    label 'Year'\n    type 'date'\n    control 'select'\n    choices 'SELECT DISTINCT CAST(CAST(date_trunc(\\'year\\', month) AS DATE) AS VARCHAR) AS value, CAST(year(month) AS VARCHAR) AS label\\nFROM dash_demo.sales_targets\\nORDER BY value DESC'\n    required true\n    defaultValue '{dataToday:startOf year}'\n  }\n  parameter('region') {\n    label 'Region'\n    type 'string'\n    control 'radio'\n    choices 'SELECT DISTINCT \"region\" FROM \"dash_demo\".\"sales_targets\" WHERE \"region\" IS NOT NULL ORDER BY \"region\"'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "year",
+     "label": "Year",
+     "type": "date",
+     "control": "select",
+     "choices": "SELECT DISTINCT CAST(CAST(date_trunc('year', month) AS DATE) AS VARCHAR) AS value, CAST(year(month) AS VARCHAR) AS label\nFROM dash_demo.sales_targets\nORDER BY value DESC",
+     "required": true,
+     "defaultValue": "{dataToday:startOf year}"
+    },
+    {
+     "id": "region",
+     "label": "Region",
+     "type": "string",
+     "control": "radio",
+     "choices": "SELECT DISTINCT \"region\" FROM \"dash_demo\".\"sales_targets\" WHERE \"region\" IS NOT NULL ORDER BY \"region\""
+    }
+   ],
+   "columns": {
+    "region": {
+     "table": "dash_demo.sales_targets",
+     "column": "region"
+    }
+   }
+  },
+  "dashboardSettings": {
+   "currency": "EUR"
+  },
+  "widgets": [
+   {
+    "type": "pivot",
+    "h": 4,
+    "dataSource": {
+     "mode": "sql",
+     "visualQuery": {
+      "kind": "table",
+      "table": "orders",
+      "tableSchema": "dash_demo",
+      "filters": [],
+      "summarize": [],
+      "groupBy": [],
+      "sort": []
+     },
+     "generatedSql": "SELECT *\nFROM \"dash_demo\".\"orders\"\nLIMIT 500",
+     "tables": [
+      "dash_demo.sales_targets",
+      "dash_demo.orders",
+      "dash_demo.geo_cities"
+     ],
+     "sql": "SELECT t.region AS region,\n       strftime(t.month, '%Y-%m') AS month,\n       round(100.0 * (coalesce(a.actual, 0) - t.revenue_target)\n                   / t.revenue_target, 2) AS variance_pct\nFROM dash_demo.sales_targets t\nLEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,\n                  g.region AS region,\n                  sum(o.total_amount) AS actual\n           FROM dash_demo.orders o\n           JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n           WHERE o.status <> 'cancelled'\n           GROUP BY 1, 2\n          ) a ON a.m = t.month AND a.region = t.region\nWHERE year(t.month) = year(CAST(${year} AS DATE))\nORDER BY 1, 2"
+    },
+    "displayConfig": {
+     "_auto_pivotRowOrder": true,
+     "_auto_pivotColOrder": true,
+     "dslConfig": {
+      "rows": [
+       "region"
+      ],
+      "cols": [
+       "month"
+      ],
+      "values": [
+       "variance_pct"
+      ],
+      "type": "heatmap",
+      "rowOrder": "as_in_data",
+      "colOrder": "key_a_to_z"
+     },
+     "widgetTitle": "Variance to target by region and month, %"
+    }
+   },
+   {
+    "type": "chart",
+    "h": 4,
+    "dataSource": {
+     "mode": "sql",
+     "visualQuery": {
+      "kind": "table",
+      "table": "orders",
+      "tableSchema": "dash_demo",
+      "filters": [],
+      "summarize": [],
+      "groupBy": [],
+      "sort": []
+     },
+     "generatedSql": "SELECT *\nFROM \"dash_demo\".\"orders\"\nLIMIT 500",
+     "tables": [
+      "dash_demo.sales_targets",
+      "dash_demo.orders",
+      "dash_demo.geo_cities"
+     ],
+     "sql": "SELECT strftime(t.month, '%Y-%m') AS month,\n       round(sum(a.actual), 2) AS actual,\n       round(sum(t.revenue_target), 2) AS revenue_target\nFROM dash_demo.sales_targets t\nLEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,\n                  g.region AS region,\n                  sum(o.total_amount) AS actual\n           FROM dash_demo.orders o\n           JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n           WHERE o.status <> 'cancelled'\n           GROUP BY 1, 2\n          ) a ON a.m = t.month AND a.region = t.region\nWHERE year(t.month) = year(CAST(${year} AS DATE))\n  AND t.region = ${region}\nGROUP BY 1\nORDER BY 1"
+    },
+    "displayConfig": {
+     "_auto_chartX": true,
+     "dslConfig": {
+      "type": "combo",
+      "data": {
+       "datasets": [
+        {
+         "field": "actual"
+        },
+        {
+         "field": "revenue_target",
+         "label": "Target"
+        }
+       ],
+       "labelField": "month"
+      }
+     },
+     "widgetTitle": "Monthly revenue vs target"
+    }
+   }
+  ]
+ },
+ {
+  "id": "g-dd-web-funnel",
+  "name": "Website Traffic & Conversion",
+  "connectionId": "rbt-sample-northwind-duckdb-4f2",
+  "code": "reportParameters {\n  parameter('dateFrom') {\n    label 'Period'\n    type 'date'\n    control 'dateRange'\n    required true\n    defaultValue '{dataToday:minus 11 months, startOf month}'\n  }\n  parameter('dateTo') {\n    label 'To'\n    type 'date'\n    required true\n    defaultValue '{dataToday}'\n  }\n  parameter('device') {\n    label 'Device'\n    type 'string'\n    control 'multiselect'\n    choices 'SELECT DISTINCT \"device\" FROM \"dash_demo\".\"web_sessions\" WHERE \"device\" IS NOT NULL ORDER BY \"device\"'\n  }\n}\n",
+  "parametersConfig": {
+   "parameters": [
+    {
+     "id": "dateFrom",
+     "label": "Period",
+     "type": "date",
+     "control": "dateRange",
+     "required": true,
+     "defaultValue": "{dataToday:minus 11 months, startOf month}"
+    },
+    {
+     "id": "dateTo",
+     "label": "To",
+     "type": "date",
+     "required": true,
+     "defaultValue": "{dataToday}"
+    },
+    {
+     "id": "device",
+     "label": "Device",
+     "type": "string",
+     "control": "multiselect",
+     "choices": "SELECT DISTINCT \"device\" FROM \"dash_demo\".\"web_sessions\" WHERE \"device\" IS NOT NULL ORDER BY \"device\"",
+     "defaultValue": []
+    }
+   ],
+   "columns": {
+    "dateFrom": {
+     "table": "dash_demo.web_sessions",
+     "column": "started_ts"
+    },
+    "device": {
+     "table": "dash_demo.web_sessions",
+     "column": "device"
+    }
+   }
+  },
+  "widgets": [
+   {
+    "type": "pivot",
+    "h": 4,
+    "dataSource": {
+     "mode": "visual",
+     "visualQuery": {
+      "kind": "table",
+      "table": "web_sessions",
+      "tableSchema": "dash_demo",
+      "filters": [
+       {
+        "column": "started_ts",
+        "operator": "between",
+        "value": "${dateFrom}",
+        "valueTo": "${dateTo}"
+       },
+       {
+        "column": "device",
+        "operator": "in",
+        "value": "${device}"
+       }
+      ],
+      "summarize": [
+       {
+        "aggregation": "COUNT",
+        "field": "*"
+       }
+      ],
+      "groupBy": [
+       "started_ts",
+       "started_hour"
+      ],
+      "sort": [],
+      "groupByBuckets": {
+       "started_ts": "day-of-week",
+       "started_hour": "hour-of-day"
+      },
+      "computed": [
+       {
+        "name": "started_hour",
+        "left": "",
+        "operator": "",
+        "right": "",
+        "formula": "started_ts"
+       }
+      ]
+     },
+     "generatedSql": "SELECT CAST(dayofweek(\"started_ts\") AS INTEGER) AS \"started_ts\", CAST(hour(\"started_ts\") AS INTEGER) AS \"started_hour\", COUNT(*) AS \"count\"\nFROM \"dash_demo\".\"web_sessions\"\nWHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n  AND \"device\" IN (${device})\nGROUP BY CAST(dayofweek(\"started_ts\") AS INTEGER), CAST(hour(\"started_ts\") AS INTEGER)\nLIMIT 10000",
+     "tables": [
+      "dash_demo.web_sessions"
+     ]
+    },
+    "displayConfig": {
+     "_auto_pivotRowOrder": true,
+     "_auto_pivotColOrder": true,
+     "dslConfig": {
+      "rows": [
+       "started_ts"
+      ],
+      "cols": [
+       "started_hour"
+      ],
+      "values": [
+       "count"
+      ],
+      "type": "heatmap",
+      "colTotals": false,
+      "rowOrder": "key_a_to_z",
+      "colOrder": "key_a_to_z"
+     },
+     "widgetTitle": "Sessions by weekday and hour"
+    }
+   }
+  ]
+ }
+]

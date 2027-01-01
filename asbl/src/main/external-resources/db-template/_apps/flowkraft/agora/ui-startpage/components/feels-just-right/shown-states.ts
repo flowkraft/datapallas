@@ -1,14 +1,17 @@
 // Which states the page shows. Each tab has its own choice; the last one is there again when the page is opened anew.
 import { useMemo, useSyncExternalStore } from "react";
-import { WIDGET_STATES, type WidgetState } from "@/lib/explore-data/widget-contracts";
+import { SAMPLE_STATES, WIDGET_STATES, type WidgetState } from "@/lib/explore-data/widget-contracts";
 import type { WidgetType } from "@/lib/stores/canvas-store";
 
 /** The part of the page a state stands in: the filters of the dashboard, its widget, or "any" for what is the same for every widget. */
 export type Part = WidgetType | "any" | "filter";
 export const partOf = (state: WidgetState): Part => (state.filters ? "filter" : state.isShared ? "any" : state.widget);
 
-/** The parts in the order of the page, each with its states. */
-export const PARTS: [Part, WidgetState[]][] = Array.from(WIDGET_STATES.reduce(
+/** The rows of the page: every state, and the filters of every sample dashboard. */
+export const ROWS: WidgetState[] = [...WIDGET_STATES, ...SAMPLE_STATES];
+
+/** The parts in the order of the page, each with its rows. */
+export const PARTS: [Part, WidgetState[]][] = Array.from(ROWS.reduce(
   (parts, state) => parts.set(partOf(state), [...(parts.get(partOf(state)) ?? []), state]),
   new Map<Part, WidgetState[]>(),
 ));
@@ -22,12 +25,12 @@ function toKeep(shown: Set<string>): string {
     const ids = states.map((s) => s.id).filter((id) => shown.has(id));
     return ids.length === states.length ? [allOf(part)] : ids;
   });
-  return shown.size === WIDGET_STATES.length ? ALL : words.join(" ");
+  return shown.size === ROWS.length ? ALL : words.join(" ");
 }
 
 function shownBy(kept: string): Set<string> {
   const words = new Set(kept.split(" "));
-  return new Set(WIDGET_STATES.filter((s) => words.has(ALL) || words.has(allOf(partOf(s))) || words.has(s.id)).map((s) => s.id));
+  return new Set(ROWS.filter((s) => words.has(ALL) || words.has(allOf(partOf(s))) || words.has(s.id)).map((s) => s.id));
 }
 
 const KEY = "feelsJustRight.shown";
@@ -52,7 +55,7 @@ export function show(ids: string[], isShown = true) {
 
 /** Shows the part or the state of this name, when nothing of it is shown yet. False when nothing is called that. */
 export function showNamed(name: string): boolean {
-  const states = PARTS.find(([part]) => part === name)?.[1] ?? WIDGET_STATES.filter((s) => s.id === name);
+  const states = PARTS.find(([part]) => part === name)?.[1] ?? ROWS.filter((s) => s.id === name);
   const shown = shownBy(recall());
   if (!states.some((s) => shown.has(s.id))) show(states.map((s) => s.id));
   return states.length > 0;

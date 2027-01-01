@@ -4,12 +4,12 @@
 import { useEffect, useState } from "react";
 import { Canvas } from "@/components/explore-data/Canvas";
 import { ConfigPanel } from "@/components/explore-data/ConfigPanel";
-import { generateCubeSql } from "@/lib/rb-api";
-import { useCanvasStore } from "@/lib/stores/canvas-store";
+import { generateCubeSql, parseDsl } from "@/lib/rb-api";
+import { useCanvasStore, type ParamMeta, type Widget } from "@/lib/stores/canvas-store";
 import { useCanvasHistory } from "@/lib/stores/use-canvas-history";
 import { useCanvasShortcuts } from "@/lib/stores/use-canvas-shortcuts";
 import {
-  controlsOnScreen, dataSourceOf, settingDifferences, stateById, wordsOf, MORE_OPTIONS, SAMPLE_CONNECTION, SETTINGS_AREA, type WidgetState,
+  controlsOnScreen, dataSourceOf, settingDifferences, stateById, wordsOf, MORE_OPTIONS, SAMPLE_CONNECTION, SETTINGS_AREA, type SampleDashboard, type WidgetState,
 } from "@/lib/explore-data/widget-contracts";
 import { listenToTheQuestions, LiveFilter, type Asked } from "./FilterFrame";
 import { tellThePage } from "./frame-report";
@@ -40,6 +40,19 @@ async function putOnCanvas(state: WidgetState, isGone: () => boolean) {
   }
   // As it is opened the next day: a slicer has the values picked that it starts with.
   s.loadCanvas({ ...canvas, widgets: useCanvasStore.getState().widgets, selectedWidgetId: state.filters ? null : id });
+}
+
+/** The filters of a sample dashboard, with widgets of its own under each other. */
+async function putSampleOnCanvas({ name, connectionId, code, parametersConfig, dashboardSettings = {}, widgets }: SampleDashboard, isGone: () => boolean) {
+  const filters = parametersConfig ?? { parameters: ((await parseDsl("reportparameters", code)).parameters ?? []) as ParamMeta[] };
+  const put: Widget[] = [];
+  for (const { h, dataSource, ...widget } of widgets) {
+    const { cubeId, cubeSelection } = dataSource.visualQuery ?? {};
+    const generatedSql = dataSource.generatedSql ?? (cubeId && cubeSelection ? await generateCubeSql(cubeId, connectionId, cubeSelection) : undefined);
+    put.push({ ...widget, id: `sample-${put.length}`, dataSource: { ...dataSource, generatedSql }, gridPosition: { x: 0, y: put.reduce((y, w) => y + w.gridPosition.h, 0), w: 12, h: Math.max(h, 3) }, columns: null, shape: null });
+  }
+  if (isGone()) return;
+  useCanvasStore.getState().loadCanvas({ id: "", name, description: "", connectionId, widgets: put, parametersConfig: filters, dashboardSettings, exportedReportCode: null });
 }
 
 /** The answers the sample data cannot give. Only the widget's own question is answered here, everything else goes to the server. */
@@ -92,7 +105,7 @@ export function StateFrame({ stateId }: { stateId: string }) {
     const stopReading = state.filters ? listenToTheQuestions(asked) : undefined;
     if (state.noInternet) cutTheInternet();
     let isGone = false;
-    putOnCanvas(state, () => isGone).catch((e) => messages.push(String(e))).finally(() => { if (!isGone) setReady(true); });
+    (state.sample ? putSampleOnCanvas(state.sample, () => isGone) : putOnCanvas(state, () => isGone)).catch((e) => messages.push(String(e))).finally(() => { if (!isGone) setReady(true); });
     return () => { isGone = true; stopFaking?.(); stopReading?.(); stopListening(); setReady(false); };
   }, [stateId, messages, asked]);
 
