@@ -723,6 +723,12 @@
     return !from.required && !to.required;
   }
 
+  /** What is wrong with a box is told once it was touched. On a page with Apply at once: until a filter that is needed is filled in, no widget
+   *  has an answer, and the reader has to know which one it is. */
+  function isTold(p: ParamMeta, touchedNow: { [id: string]: boolean }, errorsNow: { [id: string]: string[] }): boolean {
+    return (touchedNow[p.id] || showReload) && errorsNow[p.id]?.length > 0;
+  }
+
   // Handle blur for touched state
   function handleBlur(p: ParamMeta) {
     touched[p.id] = true;
@@ -1133,7 +1139,7 @@
                   on:blur={() => handleBlur(partner)}
                 />
               </div>
-              {#if touched[partner.id] && errors[partner.id]?.length > 0}
+              {#if isTold(partner, touched, errors)}
                 <div class="text-danger validation-errors" id={partner.id + '_errors'}>
                   {#each errors[partner.id] as err}
                     <div>{err}</div>
@@ -1360,7 +1366,7 @@
             <div class="rb-locked-note" id={p.id + '_lockedNote'}>Fixed by this link</div>
           {/if}
 
-          {#if touched[p.id] && errors[p.id]?.length > 0}
+          {#if isTold(p, touched, errors)}
             <div class="text-danger validation-errors" id={p.id + '_errors'}>
               {#each errors[p.id] as err}
                 <div>{err}</div>
