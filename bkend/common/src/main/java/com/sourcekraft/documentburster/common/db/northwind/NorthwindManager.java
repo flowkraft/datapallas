@@ -47,6 +47,13 @@ public class NorthwindManager implements AutoCloseable {
 
 	private static final String DOCKER_COMPOSE_FILENAME = "docker-compose.yml";
 	private static final String MARKER_FILENAME = ".northwind_initialized";
+	// PostgreSQL's marker names the volume it was written for (db/docker-compose.yml, postgres17_data). A new major
+	// version starts on a new, empty volume, and the old volume's marker must not skip loading Northwind into it.
+	private static final String POSTGRES_MARKER_FILENAME = MARKER_FILENAME + "_postgres17_data";
+
+	static String markerFileName(DatabaseVendor vendor) {
+		return vendor == DatabaseVendor.POSTGRES ? POSTGRES_MARKER_FILENAME : MARKER_FILENAME;
+	}
 
 	// State-tracking maps
 	private final Map<DatabaseVendor, Boolean> runningDatabases = new HashMap<>();
@@ -171,7 +178,7 @@ public class NorthwindManager implements AutoCloseable {
 			sqliteDbFile = hostDataPath.resolve("northwind.duckdb").toFile();
 			needsInitialization = !sqliteDbFile.exists() || sqliteDbFile.length() == 0;
 		} else {
-			Path markerFile = hostDataPath.resolve(MARKER_FILENAME);
+			Path markerFile = hostDataPath.resolve(markerFileName(vendor));
 			needsInitialization = !Files.exists(markerFile);
 			// Marker absent but DB may already have data (persistent container, deleted marker, CI wipe).
 			if (needsInitialization) {
@@ -763,7 +770,7 @@ public class NorthwindManager implements AutoCloseable {
             log.info("ClickHouse data warehouse created successfully");
             
             // Create marker file to prevent re-initialization
-            Path markerFilePath = hostDataPath.resolve(MARKER_FILENAME);
+            Path markerFilePath = hostDataPath.resolve(markerFileName(vendor));
             Files.createDirectories(hostDataPath);
             if (!Files.exists(markerFilePath)) {
                 Files.createFile(markerFilePath);
@@ -830,7 +837,7 @@ public class NorthwindManager implements AutoCloseable {
             log.info("[" + vendor + "] Data generation complete, creating marker file");
 
             if (vendor != DatabaseVendor.SQLITE) {
-                Path markerFilePath = hostDataPath.resolve(MARKER_FILENAME);
+                Path markerFilePath = hostDataPath.resolve(markerFileName(vendor));
                 Files.createDirectories(hostDataPath);
                 if (!Files.exists(markerFilePath)) {
                     Files.createFile(markerFilePath);

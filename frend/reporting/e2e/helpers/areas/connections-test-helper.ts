@@ -1183,8 +1183,9 @@ export class ConnectionsTestHelper {
       const entries = fs.readdirSync(dbDir, { withFileTypes: true });
       for (const entry of entries) {
         if (entry.isDirectory() && entry.name.startsWith('sample-northwind-')) {
-          const markerPath = path.join(dbDir, entry.name, '.northwind_initialized');
-          if (fs.existsSync(markerPath)) {
+          // '.northwind_initialized', or PostgreSQL's, which names its volume ('.northwind_initialized_postgres17_data')
+          for (const name of fs.readdirSync(path.join(dbDir, entry.name)).filter((f) => f.startsWith('.northwind_initialized'))) {
+            const markerPath = path.join(dbDir, entry.name, name);
             fs.unlinkSync(markerPath);
             console.log(`[ConnectionsTestHelper] Removed marker: ${markerPath}`);
           }
@@ -1258,8 +1259,9 @@ export class ConnectionsTestHelper {
         const entries = fs.readdirSync(markerDir, { withFileTypes: true });
         for (const entry of entries) {
           if (entry.isDirectory() && entry.name.startsWith('sample-northwind-')) {
-            const markerPath = path.join(markerDir, entry.name, '.northwind_initialized');
-            if (fs.existsSync(markerPath)) {
+            // '.northwind_initialized', or PostgreSQL's, which names its volume ('.northwind_initialized_postgres17_data')
+            for (const name of fs.readdirSync(path.join(markerDir, entry.name)).filter((f) => f.startsWith('.northwind_initialized'))) {
+              const markerPath = path.join(markerDir, entry.name, name);
               fs.unlinkSync(markerPath);
               console.log(`[ConnectionsTestHelper] Removed marker: ${markerPath}`);
             }

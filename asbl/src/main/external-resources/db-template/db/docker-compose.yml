@@ -3,7 +3,10 @@ name: dp-db
 
 services:
   postgres:
-    image: postgres:16.2
+    # A new PostgreSQL major version gets a new volume: 17 refuses a data folder made by 16. The old
+    # dp-db_postgres_data stays on disk, untouched; Northwind and the academy data load again into the new one
+    # (NorthwindManager's PostgreSQL marker names this volume, so the old marker does not skip that).
+    image: postgres:17.11
     container_name: dp-northwind-postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -12,7 +15,7 @@ services:
     ports:
       - "${POSTGRES_PORT}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres17_data:/var/lib/postgresql/data
     command:
       - postgres
       - -c
@@ -289,7 +292,7 @@ services:
   #     - transform
   
 volumes:
-  postgres_data:
+  postgres17_data:
   mysql_data:
   mariadb_data:
   sqlserver_data:
