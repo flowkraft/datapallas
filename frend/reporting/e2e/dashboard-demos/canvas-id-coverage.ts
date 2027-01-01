@@ -76,6 +76,8 @@ const HELPER_FILES = [
   'helpers/widget-place-helper.ts',
   'helpers/just-right-helper.ts',
   'helpers/just-right-stories.ts',
+  'helpers/just-right-filters-helper.ts',
+  'helpers/just-right-filter-stories.ts',
   'helpers/dashboard-demos-test-helper.ts',
   'helpers/dashboard-test-helper.ts',
   'helpers/dashboard-demos/recipe-runner.ts',

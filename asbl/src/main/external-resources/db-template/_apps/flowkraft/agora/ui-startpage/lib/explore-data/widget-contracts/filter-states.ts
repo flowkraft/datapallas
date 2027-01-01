@@ -52,7 +52,7 @@ const valuesOf = (table: string, column: string, shown?: string) =>
 const on = (table: string, column: string, param: ParamMeta): Pick<FilterCase, "parameters" | "columns" | "open"> =>
   ({ parameters: [param], columns: { [param.id]: { table: `dash_demo.${table}`, column } }, open: param.id });
 
-const state = (own: Omit<WidgetState, "widget" | "settings" | "leftOut"> & { filters: FilterCase; leftOut?: LeftOut[] }): WidgetState =>
+const state = (own: Omit<WidgetState, "widget" | "settings" | "leftOut"> & { filters: FilterCase; settings?: WidgetState["settings"]; leftOut?: LeftOut[] }): WidgetState =>
   ({ widget: "tabulator", settings: { dslConfig: { options: { layout: "fitColumns", autoColumns: true } } }, leftOut: LEFT_OUT, ...own });
 
 export const FILTER_STATES: WidgetState[] = [
@@ -307,6 +307,7 @@ export const FILTER_STATES: WidgetState[] = [
     name: "Filter: a value that leaves no row",
     shows: "It opens with a name no product has. The widget says that there are no rows, and has them again with another name.",
     question: NAME_HAS,
+    settings: {}, // a table with no rows has no columns to lay out yet
     widgetSays: ["No rows"],
     filters: {
       ...on("products", "name", { id: "name_has", label: "Name has", type: "string", defaultValue: "no such product" }),

@@ -194,6 +194,69 @@
           }
         }
       ]
+    },
+    {
+      "id": "issued-last-year",
+      "params": {
+        "status": [],
+        "customerId": "",
+        "customerLabel": "All",
+        "issuedFrom": "2025-01-01",
+        "issuedTo": "2025-12-31"
+      },
+      "changed": {
+        "issuedFrom": "2025-01-01",
+        "issuedTo": "2025-12-31"
+      },
+      "kpis": [
+        {
+          "widget": "kpi-billed-this-month",
+          "label": "Billed this month",
+          "format": "currency",
+          "value": 1098189.32,
+          "sql": "SELECT round(sum(amount + tax_amount), 2) FROM dash_demo.invoices WHERE date_trunc('month', issue_date) = date_trunc('month', DATE '2026-09-30')"
+        },
+        {
+          "widget": "kpi-collected-this-month",
+          "label": "Collected this month",
+          "format": "currency",
+          "value": 827603.01,
+          "sql": "SELECT round(sum(amount), 2) FROM dash_demo.invoice_payments WHERE date_trunc('month', paid_date) = date_trunc('month', DATE '2026-09-30')"
+        },
+        {
+          "widget": "kpi-open-amount",
+          "label": "Open amount",
+          "format": "currency",
+          "value": 1637606.29,
+          "sql": "SELECT round(sum(amount + tax_amount), 2) FROM dash_demo.invoices WHERE status IN ('open', 'overdue', 'partially_paid')"
+        },
+        {
+          "widget": "kpi-overdue-amount",
+          "label": "Overdue amount",
+          "format": "currency",
+          "value": 201658.32,
+          "sql": "SELECT round(sum(amount + tax_amount), 2) FROM dash_demo.invoices WHERE status = 'overdue'"
+        },
+        {
+          "widget": "table-invoices",
+          "label": "Invoices in scope",
+          "format": "number",
+          "value": 4020,
+          "sql": "SELECT count(*) FROM dash_demo.invoices i WHERE true AND i.issue_date >= DATE '2025-01-01' AND i.issue_date < DATE '2025-12-31' + INTERVAL 1 DAY",
+          "reading": "rows"
+        },
+        {
+          "widget": "chart-billed-by-source",
+          "label": "Billed from trade orders %",
+          "format": "percent",
+          "value": 98.86,
+          "sql": "SELECT round(100.0 * sum(CASE WHEN i.source = 'order' THEN i.amount + i.tax_amount ELSE 0 END) / sum(i.amount + i.tax_amount), 2) FROM dash_demo.invoices i WHERE true AND i.issue_date >= DATE '2025-01-01' AND i.issue_date < DATE '2025-12-31' + INTERVAL 1 DAY",
+          "column": "billed_sum_pct",
+          "row": {
+            "source": "order"
+          }
+        }
+      ]
     }
   ],
   "density": [

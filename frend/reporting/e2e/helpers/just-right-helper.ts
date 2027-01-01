@@ -15,6 +15,7 @@ import {
   controlDifferences, controlsOnScreen, DATA_TABS, dataSourceOf, MORE_OPTIONS, QUESTION_AREA, sameControl, SETTINGS_AREA, settingDifferences, WIDGET_STATES,
   wordDifferences, wordsOf, type ContractControl, type PanelContract, type WidgetSettings, type WidgetState,
 } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/widget-contracts';
+import type { ParametersConfig } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/stores/canvas-store';
 import {
   addAggregation,
   addComputedColumn,
@@ -79,7 +80,7 @@ async function sayTheCurrency(page: Page, currency: string): Promise<void> {
 }
 
 /** Puts the widget on the canvas and asks its question. */
-async function ask(page: Page, { question, widget, settings }: WidgetState): Promise<void> {
+export async function ask(page: Page, { question, widget, settings }: WidgetState): Promise<void> {
   if (!question || (widget === 'slicer' && 'sql' in question)) {
     await addUIElement(page, widget as 'text' | 'divider' | 'iframe' | 'slicer');
     if (!question) return;
@@ -307,7 +308,7 @@ export async function leave(page: Page, widgetId: string): Promise<void> {
 }
 
 /** Takes the selected widget off the canvas with its cross. */
-async function takeAway(page: Page, widgetId: string): Promise<void> {
+export async function takeAway(page: Page, widgetId: string): Promise<void> {
   await page.locator(`[id="btnDeleteWidget-${widgetId}"], [id="btnDeleteDivider-${widgetId}"]`).click();
   await page.locator(`[id="widget-${widgetId}"], [id="widgetDivider-${widgetId}"]`).waitFor({ state: 'detached', timeout: 10_000 });
 }
@@ -315,7 +316,9 @@ async function takeAway(page: Page, widgetId: string): Promise<void> {
 // ── What is looked at ───────────────────────────────────────────────────────
 
 /** The canvas as it is saved. */
-async function savedCanvas(page: Page): Promise<{ widgets?: (WidgetSettings & { id: string })[]; dashboardSettings?: { currency?: string } }> {
+export async function savedCanvas(page: Page): Promise<{
+  widgets?: (WidgetSettings & { id: string })[]; dashboardSettings?: { currency?: string }; parametersConfig?: ParametersConfig | null;
+}> {
   return page.evaluate(async () => {
     const canvas = await (await fetch(`/api/dp/canvases/${location.pathname.split('/').pop()}`)).json();
     return JSON.parse(canvas.state || '{}');
@@ -350,7 +353,7 @@ export async function differences(page: Page, state: WidgetState, widgetId: stri
 export const whatIsNotRight = (page: Page, state: WidgetState, widgetId: string, patience = 12_000): Promise<string[]> =>
   untilNone(page, patience, () => differences(page, state, widgetId));
 
-async function untilNone(page: Page, patience: number, read: () => Promise<string[]>): Promise<string[]> {
+export async function untilNone(page: Page, patience: number, read: () => Promise<string[]>): Promise<string[]> {
   const end = Date.now() + patience;
   let left = await read();
   while (left.length > 0 && Date.now() < end) {
@@ -383,7 +386,7 @@ const meansSomething = (state: WidgetState, { id }: ContractControl): boolean =>
  * in sight and the widget draws something, else the first where it waits under "More options".
  */
 export function usesOf<S extends PanelContract & { id: string }>(
-  states: S[], kindOf: (state: S) => string, mayUse: (state: S, control: ContractControl) => boolean = () => true,
+  states: S[], kindOf: (state: S, control: ContractControl) => string, mayUse: (state: S, control: ContractControl) => boolean = () => true,
 ): Map<string, ContractControl[]> {
   const uses = new Map<string, ContractControl[]>();
   const taken = new Set<string>();
@@ -391,7 +394,7 @@ export function usesOf<S extends PanelContract & { id: string }>(
   for (const part of ['visible', 'moreOptions'] as const) {
     for (const state of inOrder) {
       for (const control of state[part]) {
-        const once = `${kindOf(state)} ${control.id}`;
+        const once = `${kindOf(state, control)} ${control.id}`;
         if (taken.has(once) || !mayUse(state, control)) continue;
         taken.add(once);
         uses.set(state.id, [...(uses.get(state.id) ?? []), control]);
@@ -402,7 +405,7 @@ export function usesOf<S extends PanelContract & { id: string }>(
 }
 
 /** The settings of the Display tab, for each kind of widget. The states every widget has bring none of their own. */
-export const SETTINGS_USED = usesOf(WIDGET_STATES.filter((state) => !state.isShared), (state) => state.widget, meansSomething);
+export const SETTINGS_USED = usesOf(WIDGET_STATES.filter((state) => !state.isShared && !state.filters), (state) => state.widget, meansSomething);
 /** The steps of the Data tab: the same ones for every kind of widget, so each is used once in all. */
 export const STEPS_USED = usesOf(Object.entries(DATA_TABS).map(([id, tab]) => ({ id, ...tab })), () => 'Data');
 
@@ -523,7 +526,7 @@ async function isTheOne(page: Page, was: string, changed: string, now: string): 
 }
 
 /** What a part of the panel says now, one control after the other: a box and a list their value, a switch and a button whether they are on. */
-async function panel(page: Page, area: string): Promise<string[]> {
+export async function panel(page: Page, area: string): Promise<string[]> {
   return page.locator(`#${area}`).locator('button[id],input[id],select[id],textarea[id],[contenteditable=true][id]').evaluateAll((all) => all.map((e) => {
     const input = e as HTMLInputElement;
     if (input.type === 'checkbox') return `${e.id} ${input.checked}`;
@@ -536,7 +539,7 @@ async function panel(page: Page, area: string): Promise<string[]> {
 const TYPES: Record<string, string> = { inputColumnWidth: '300', htmlEditorInput: '<p>Something else</p>' };
 
 /** Another choice than the one that stands. Says in words what was done; undefined: there is no other. */
-async function change(page: Page, controls: Locator, id: string): Promise<string | undefined> {
+export async function change(page: Page, controls: Locator, id: string): Promise<string | undefined> {
   const first = controls.first();
   const kind = await first.evaluate((e) => (e.tagName === 'INPUT' ? (e as HTMLInputElement).type : e.tagName.toLowerCase()));
   if (kind === 'checkbox') {
@@ -581,7 +584,7 @@ async function change(page: Page, controls: Locator, id: string): Promise<string
 }
 
 /** What the widget says is wrong; nothing when it is well. */
-async function errorOf(page: Page, widgetId: string): Promise<string> {
+export async function errorOf(page: Page, widgetId: string): Promise<string> {
   const error = page.locator(`[id="widgetError-${widgetId}"]`);
   return (await error.count()) ? ((await error.textContent()) ?? '').trim() : '';
 }
@@ -597,7 +600,7 @@ async function broken(page: Page, area: string, widgetId: string, alreadySaid: s
 }
 
 /** True once it is there; false when it does not come. */
-const comes = (what: Locator, state: 'visible' | 'detached' = 'visible'): Promise<boolean> =>
+export const comes = (what: Locator, state: 'visible' | 'detached' = 'visible'): Promise<boolean> =>
   what.first().waitFor({ state, timeout: 5_000 }).then(() => true, () => false);
 
 /** A button that only opens or closes something: it has to, and nothing is set by that. */

@@ -257,7 +257,7 @@ export const wordsOnThePage = (page: Page): Promise<string> => page.evaluate(wor
 
 // ── The code of a widget ────────────────────────────────────────────────────
 
-const amountPerChannel = async (page: Page): Promise<void> => {
+export const amountPerChannel = async (page: Page): Promise<void> => {
   await addTableToCanvas(page, ORDERS);
   await addAggregation(page, 0, 'SUM', 'total_amount');
   await addGroupBy(page, 'channel');
@@ -347,7 +347,7 @@ function codeJourney({ of, as, make, wrong, says, right, reads }: {
 }
 
 /** What a widget looks like now: its words, and its picture where it is one. Read when it stands still. */
-async function looksLike(page: Page, widgetId: string): Promise<string> {
+export async function looksLike(page: Page, widgetId: string): Promise<string> {
   const read = async () => `${await page.evaluate(wordsOf, `widgetDragHandle-${widgetId}`)} ${await page.evaluate(pictureOf, `widgetDragHandle-${widgetId}`)}`;
   let last = await read();
   for (let i = 0; i < 12; i++) {
