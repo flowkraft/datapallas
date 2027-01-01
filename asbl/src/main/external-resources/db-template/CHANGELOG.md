@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## 16.9.1 - 2027-01-04
+
+### Changed
+
+- **PostgreSQL 17 and DuckDB 2** — The PostgreSQL starter database runs PostgreSQL 17, and DataPallas works with DuckDB 2.
+- **See how a sample dashboard is built** — 25 sample dashboards have a **Show Me How To Build It** button: it shows the clicks that build that dashboard, one by one.
+- **A command line that answers** — Every command shows its result, or why it failed, on the screen. With `--json` a script can read it.
+
+### Fixed
+
+- Charts and tables in the Grails and Next.js starter apps also show when the app is opened at another address than localhost.
+- A pivot shown as a chart takes the whole width of its box, and charts are easy to read on a dark page.
+
 ## 16.9.0 - 2026-12-30
 
 ### Added
