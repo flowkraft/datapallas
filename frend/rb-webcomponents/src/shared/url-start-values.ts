@@ -24,7 +24,7 @@
 // Plain functions in a module of their own, next to `parameter-controls.ts`, so the rules can be
 // read in one place - and so that the same acceptance check serves both the URL and Show Me.
 
-import { controlTypeOf, defaultForType } from './parameter-controls.ts';
+import { controlTypeOf, emptyValueOf } from './parameter-controls.ts';
 
 /** A parameter as the DSL declares it, as far as a starting value is concerned. */
 export interface StartValueParam {
@@ -140,7 +140,7 @@ function ownOptionValues(p: StartValueParam): any[] | null {
 
 /** What this parameter holds when nobody has touched it. */
 export function defaultValueOf(p: StartValueParam): any {
-  return p.defaultValue ?? defaultForType(p.type || '');
+  return p.defaultValue ?? emptyValueOf(p);
 }
 
 /**
@@ -328,7 +328,7 @@ export function openingValues(
       const value = locked![p.id];
       values[p.id] = Array.isArray(value) ? joinEscaped(value) : value;
     } else {
-      values[p.id] = p.defaultValue ?? defaultForType(p.type ?? '');
+      values[p.id] = defaultValueOf(p);
     }
   }
   if (location) {

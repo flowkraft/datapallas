@@ -156,7 +156,7 @@ describe("FILTERS — what a filter asks for", () => {
 describe("FILTERS — the value a filter has on the canvas", () => {
   const channel: ParamMeta = { id: "channel", type: "string", control: "select" };
   it("is what it starts with, as the text a query is sent", () => {
-    expect([startText({ type: "boolean" }), startText({ type: "string" }), startText({ type: "integer", defaultValue: 0 }), startText({ type: "string", defaultValue: ["a", "b,c"] })]).toEqual(["false", "", "0", "a,b\\,c"]);
+    expect([startText({ type: "boolean" }), startText({ type: "boolean", control: "select" }), startText({ type: "string" }), startText({ type: "integer", defaultValue: 0 }), startText({ type: "string", defaultValue: ["a", "b,c"] })]).toEqual(["false", "", "", "0", "a,b\\,c"]);
     expect([shownValue({ type: "date" }, "{dataToday}", TODAY), shownValue({ type: "datetime" }, "{dataToday}", TODAY)]).toEqual([TODAY, `${TODAY}T00:00`]);
     expect(shownValue({ type: "date" }, "{dataToday:minus 11 months, startOf month}", undefined)).withContext("until the day is known").toBe("");
   });

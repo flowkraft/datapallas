@@ -77,9 +77,10 @@ export function isTicked(value: unknown): boolean {
   return value === true || (typeof value === 'string' && value.trim().toLowerCase() === 'true');
 }
 
-/** What a parameter holds before anyone fills it in: false for a tick box, nothing for a number. */
-export function defaultForType(type: string): boolean | null | '' {
-  if (type === 'boolean') return false;
+/** What a parameter holds before anyone fills it in: false for a tick box, nothing for a number and for a yes/no in a list ("All"). */
+export function emptyValueOf(p: ParameterControlMeta): boolean | null | '' {
+  const { type } = p;
+  if (type === 'boolean') return controlTypeOf(p) === 'checkbox' ? false : null;
   if (type === 'integer' || type === 'decimal') return null;
   return '';
 }

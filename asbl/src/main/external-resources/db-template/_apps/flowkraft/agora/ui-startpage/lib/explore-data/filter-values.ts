@@ -28,10 +28,10 @@ type Filter = Pick<ParamMeta, "id" | "type" | "control" | "defaultValue">;
 const isDay = (type: string | undefined) => type === "date" || type === "datetime";
 
 /** What a filter starts with, as the text a query is sent: a list as its values with commas between them (a comma inside one is `\,`),
- *  a yes/no nobody decided as no, "" for nothing. A day counted from today stays the formula: the server reads it. */
-export function startText({ type, defaultValue }: { type?: string; defaultValue?: unknown }): string {
+ *  a box nobody ticked as no, "" for nothing: a yes/no in a list starts with "All" too. A day counted from today stays the formula: the server reads it. */
+export function startText({ type, control, defaultValue }: { type?: string; control?: string; defaultValue?: unknown }): string {
   if (Array.isArray(defaultValue)) return defaultValue.map((v) => String(v).replace(/[\\,]/g, "\\$&")).join(",");
-  if (defaultValue === undefined || defaultValue === null) return type === "boolean" ? "false" : "";
+  if (defaultValue === undefined || defaultValue === null) return type === "boolean" && (!control || control === "checkbox") ? "false" : "";
   return String(defaultValue);
 }
 

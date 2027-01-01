@@ -4,7 +4,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { controlTypeOf, defaultForType, isTicked, meansAll, resetControlWarnings, selectValueOf } from './parameter-controls.ts';
+import { controlTypeOf, emptyValueOf, isTicked, meansAll, resetControlWarnings, selectValueOf } from './parameter-controls.ts';
 
 /** Runs `body` with console.warn caught, and answers what it said. */
 function warningsDuring(body: () => void): string[] {
@@ -82,18 +82,23 @@ describe('given a parameter that names its control', () => {
 
 describe('given a parameter nobody has filled in', () => {
   test('when it is a number, then it starts empty', () => {
-    assert.equal(defaultForType('integer'), null);
-    assert.equal(defaultForType('decimal'), null);
+    assert.equal(emptyValueOf({ type: 'integer' }), null);
+    assert.equal(emptyValueOf({ type: 'decimal' }), null);
   });
 
   test('when it is a boolean, then it starts unticked', () => {
-    assert.equal(defaultForType('boolean'), false);
+    assert.equal(emptyValueOf({ type: 'boolean' }), false);
+    assert.equal(emptyValueOf({ type: 'boolean', control: 'checkbox' }), false);
+  });
+
+  test('when it is a boolean in a list, then it starts with all of them', () => {
+    for (const control of ['select', 'radio', 'multiselect']) assert.equal(emptyValueOf({ type: 'boolean', control }), null);
   });
 
   test('when it is text or a date, then it starts as the empty text', () => {
-    assert.equal(defaultForType('string'), '');
-    assert.equal(defaultForType('date'), '');
-    assert.equal(defaultForType(''), '');
+    assert.equal(emptyValueOf({ type: 'string' }), '');
+    assert.equal(emptyValueOf({ type: 'date' }), '');
+    assert.equal(emptyValueOf({}), '');
   });
 });
 
