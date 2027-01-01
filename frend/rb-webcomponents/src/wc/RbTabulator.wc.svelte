@@ -436,10 +436,11 @@
   const asksPages = () => !!(reportId && apiBaseUrl) && (settings.paginationMode === 'remote' || !!settings.progressiveLoad);
 
   let drawn: TableColumns = { columns: [], highlights: new Map() };
-  /** Its columns, or nothing where Tabulator makes them: a spreadsheet, and a table that has to ask for its rows to know them. */
+  /** Tabulator makes its columns: a spreadsheet, and a table that has to ask for its rows to know them. */
+  const makesColumns = () => isSheet() || (!said.columns?.length && (asksPages() || settings.autoColumns === false));
+  /** Its columns, or nothing where Tabulator makes them. A table with no rows has none, when they are not listed. */
   function columnsNow(): TableColumns | null {
-    const isListed = !!said.columns?.length;
-    if (isSheet() || (!isListed && (asksPages() || settings.autoColumns === false))) return null;
+    if (makesColumns()) return null;
     const next = tableColumns(said, rows);
     if (interactive) for (const c of next.columns) if (c.field) c.titleFormatter = titleWithButton;
     return next;
@@ -487,7 +488,7 @@
     const fields = fieldsOf(drawn.columns);
     return (Array.isArray(settings.initialSort) ? settings.initialSort : [])
       .map(({ column, dir }: Sort[number]) => ({ column, dir })) // entries of its own: Tabulator writes into the ones it is given
-      .filter(({ column }: Sort[number]) => fields.length === 0 || fields.includes(column));
+      .filter(({ column }: Sort[number]) => fields.includes(column) || (fields.length === 0 && makesColumns()));
   }
   const sortNow = (): Sort => table.getSorters().map((s: any) => ({ column: s.field, dir: s.dir }));
 
