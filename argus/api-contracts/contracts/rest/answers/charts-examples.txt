@@ -45,6 +45,7 @@ config namedChartOptions.quarterlyRevenueByProduct | object
 config namedChartOptions.revenueAndProfitMargin | object
 config namedChartOptions.revenueVsExpenses | object
 config namedChartOptions.salesByRegion | object
+config namedChartOptions.salesVsGoal | object
 config namedChartOptions.topCustomersByRevenue | object
 config namedDetailOptions | null
 config namedGaugeOptions | null
@@ -182,6 +183,16 @@ data?componentId=salesByRegion renderedHtml | null
 data?componentId=salesByRegion reportColumnNames | array
 data?componentId=salesByRegion totalRows | number
 data?componentId=salesByRegion truncated | boolean
+data?componentId=salesVsGoal data | array
+data?componentId=salesVsGoal data[].Rep | string
+data?componentId=salesVsGoal data[].Sales | number
+data?componentId=salesVsGoal entityCode | null
+data?componentId=salesVsGoal executionTimeMs | number
+data?componentId=salesVsGoal last_page | number
+data?componentId=salesVsGoal renderedHtml | null
+data?componentId=salesVsGoal reportColumnNames | array
+data?componentId=salesVsGoal totalRows | number
+data?componentId=salesVsGoal truncated | boolean
 data?componentId=topCustomersByRevenue data | array
 data?componentId=topCustomersByRevenue data[].Customer | string
 data?componentId=topCustomersByRevenue data[].Revenue | number

@@ -55,6 +55,7 @@ config namedPivotTableOptions.revenuePerUnit | object
 config namedPivotTableOptions.salesByRegionSum | object
 config namedPivotTableOptions.salesOverview | object
 config namedPivotTableOptions.sortedRevenue | object
+config namedPivotTableOptions.titlesAndSubtotals | object
 config namedProgressOptions | null
 config namedSankeyOptions | null
 config namedSlicerOptions | null
@@ -267,3 +268,15 @@ data?componentId=sortedRevenue renderedHtml | null
 data?componentId=sortedRevenue reportColumnNames | array
 data?componentId=sortedRevenue totalRows | number
 data?componentId=sortedRevenue truncated | boolean
+data?componentId=titlesAndSubtotals data | array
+data?componentId=titlesAndSubtotals data[].country | string
+data?componentId=titlesAndSubtotals data[].net_amount | number
+data?componentId=titlesAndSubtotals data[].quarter | string
+data?componentId=titlesAndSubtotals data[].region | string
+data?componentId=titlesAndSubtotals entityCode | null
+data?componentId=titlesAndSubtotals executionTimeMs | number
+data?componentId=titlesAndSubtotals last_page | number
+data?componentId=titlesAndSubtotals renderedHtml | null
+data?componentId=titlesAndSubtotals reportColumnNames | array
+data?componentId=titlesAndSubtotals totalRows | number
+data?componentId=titlesAndSubtotals truncated | boolean
