@@ -84,7 +84,7 @@ function FilterSettings({ entry, params, schema, dialect, tablesInUse, today, dr
   ]);
 
   return (
-    <div className="space-y-1.5 px-2.5 pb-2.5">
+    <div id={`filterSettings-${id}`} className="space-y-1.5 px-2.5 pb-2.5">
       <TextSetting id={`inputParamLabel-${id}`} label="Label" value={param.label ?? ""} placeholder={id} onChange={onLabel} />
       <ListSetting id={`selectParamKind-${id}`} label="Asks for" value={kind} options={FILTER_KINDS} onChange={(k) => onKind(k as FilterKind)} />
       {param.control === "dateRange" && !to && (

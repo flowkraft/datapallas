@@ -3,9 +3,9 @@ import { useMemo, useSyncExternalStore } from "react";
 import { WIDGET_STATES, type WidgetState } from "@/lib/explore-data/widget-contracts";
 import type { WidgetType } from "@/lib/stores/canvas-store";
 
-/** The part of the page a state stands in: its widget, or "any" for what is the same for every widget. */
-export type Part = WidgetType | "any";
-export const partOf = (state: WidgetState): Part => (state.isShared ? "any" : state.widget);
+/** The part of the page a state stands in: the filters of the dashboard, its widget, or "any" for what is the same for every widget. */
+export type Part = WidgetType | "any" | "filter";
+export const partOf = (state: WidgetState): Part => (state.filters ? "filter" : state.isShared ? "any" : state.widget);
 
 /** The parts in the order of the page, each with its states. */
 export const PARTS: [Part, WidgetState[]][] = Array.from(WIDGET_STATES.reduce(

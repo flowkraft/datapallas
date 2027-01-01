@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   controlDifferences, controlVerdicts, settingDifferences, wordDifferences, WIDGET_STATES, type ControlVerdict, type WidgetState,
 } from "@/lib/explore-data/widget-contracts";
+import { filterLines, type FilterLine } from "./filter-lines";
 import { onReport, type FrameReport } from "./frame-report";
 import { PARTS, showNamed, useShown } from "./shown-states";
 import { followsData } from "./state-now";
@@ -20,6 +21,7 @@ interface Judgement {
   tooMuch: string[];
   words: string[];
   settings: string[];
+  filters: FilterLine[];
   tooLong: number;
   messages: string[];
   wrong: number;
@@ -40,13 +42,15 @@ function judge(ofRow: WidgetState, report: FrameReport): Look {
   const verdicts = list ? controlVerdicts(list, seen) : [];
   const said = new Set(verdicts.map((v) => v.problem).filter(Boolean));
   const tooMuch = list ? controlDifferences(list, seen).filter((d) => !said.has(d)) : [];
-  // The words and the settings of a state are those of its own data.
-  const words = isChanged ? [] : wordDifferences(ofRow, report.words);
+  // The words and the settings of a state are those of its own data: what a widget says once a reader picked something is another thing.
+  const isPicked = JSON.stringify(report.filters?.sent) !== JSON.stringify(report.filters?.opened);
+  const words = isChanged ? [] : wordDifferences(isPicked ? { ...ofRow, widgetSays: undefined } : ofRow, report.words);
   const settings = isChanged ? [] : settingDifferences(ofRow, report.widget);
-  const tooLong = Math.max(0, report.panel.needed - report.panel.shown);
+  const filters = filterLines(ofRow, report, isChanged);
+  const tooLong = Math.max(0, Math.round(report.panel.needed - report.panel.shown));
   const missing = verdicts.filter((v) => v.problem && v.control.missingToday).length;
-  const wrong = said.size - missing + tooMuch.length + words.length + (tooLong ? 1 : 0) + (report.messages.length ? 1 : 0);
-  return { state, isChanged, verdicts, tooMuch, words, settings, tooLong, messages: report.messages, wrong, missing };
+  const wrong = said.size - missing + tooMuch.length + words.length + filters.filter((l) => l.problems?.length).length + (tooLong ? 1 : 0) + (report.messages.length ? 1 : 0);
+  return { state, isChanged, verdicts, tooMuch, words, settings, filters, tooLong, messages: report.messages, wrong, missing };
 }
 
 export function StatesPage() {
@@ -130,10 +134,10 @@ function StateRow({ state, look, onJudged }: { state: WidgetState; look?: Look; 
         )}
       </p>
       <div className="flex flex-col gap-6 lg:flex-row">
-        <div className="h-[740px] w-full max-w-[900px] shrink-0 overflow-hidden rounded-lg border border-base-300 bg-base-200/40 lg:w-[62%]">
+        <div className={`h-[740px] w-full shrink-0 overflow-hidden rounded-lg border border-base-300 bg-base-200/40 ${state.filters ? "max-w-[1040px] lg:w-[70%]" : "max-w-[900px] lg:w-[62%]"}`}>
           {near && <iframe key={round} src={`/explore-data/feels-just-right/${state.id}`} title={state.name} className="h-full w-full" />}
         </div>
-        <Contract state={judgement ? judgement.state : state} judgement={judgement} />
+        <Contract ofRow={state} state={judgement ? judgement.state : state} judgement={judgement} />
       </div>
     </article>
   );
@@ -172,7 +176,7 @@ function Line({ mark, title, children }: { mark: keyof typeof MARKS; title?: str
   );
 }
 
-function Contract({ state, judgement }: { state: WidgetState | null; judgement?: Judgement }) {
+function Contract({ ofRow, state, judgement }: { ofRow: WidgetState; state: WidgetState | null; judgement?: Judgement }) {
   const [open, setOpen] = useState(false);
   const controls = (list: WidgetState["visible"]) => list.map((control) => {
     const verdict = judgement?.verdicts.find((v) => v.control.id === control.id);
@@ -185,6 +189,7 @@ function Contract({ state, judgement }: { state: WidgetState | null; judgement?:
     );
   });
   const heading = "mb-1 mt-4 text-xs font-medium text-base-content/60 first:mt-0";
+  const filters = judgement?.filters ?? filterLines(ofRow, undefined, false);
   return (
     <div className="min-w-0 flex-1 text-sm leading-snug">
       {state && (
@@ -235,6 +240,18 @@ function Contract({ state, judgement }: { state: WidgetState | null; judgement?:
               <ul>{[...judgement.tooMuch, ...judgement.words].map((d) => <Line key={d} mark="wrong">{d}</Line>)}</ul>
             </>
           )}
+        </>
+      )}
+      {filters.length > 0 && (
+        <>
+          <h4 className={heading}>The same filter in its other forms</h4>
+          <ul>
+            {filters.map(({ title, says, problems }) => (
+              <Line key={title + says} mark={!problems ? "waiting" : problems.length > 0 ? "wrong" : "right"} title={title}>
+                {problems?.length ? <span className="text-error">{problems.join("; ")}. </span> : null}{says}
+              </Line>
+            ))}
+          </ul>
         </>
       )}
       <h4 className={heading}>Besides</h4>

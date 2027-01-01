@@ -8,7 +8,7 @@
 // could not be caught being wrong. Two things read them, and both get everything from this folder:
 //  - the page that shows every state (`/explore-data/feels-just-right`, development only), to look at and to try;
 //  - `canvas-human-interactions-feel-just-right-nomore-noless.spec.ts`, which goes to each state by clicks.
-import type { DashboardSettings, DataSource, TimeBucket, VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
+import type { DashboardSettings, DataSource, ParametersConfig, ParamMeta, TimeBucket, VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
 import type { LinkedColumn } from "@/lib/explore-data/linked-columns";
 
 /** The data of a state, asked the way a person asks for it: a table and what is done with it, or SQL. */
@@ -21,6 +21,8 @@ export type Question =
       groupByBuckets?: Record<string, TimeBucket>;
       /** Of the columns above, those of tables this one is linked with. */
       linked?: LinkedColumn[];
+      /** Its conditions: what a filter of the dashboard narrows. */
+      filters?: VisualQuery["filters"];
     }
   | { sql: string }
   | { cube: string; dimensions: string[]; measures: string[]; granularities?: Record<string, TimeBucket> };
@@ -64,6 +66,32 @@ export interface PanelContract {
   traps: Trap[];
 }
 
+/** What the bar draws a filter as. */
+export type FilterControl = "select" | "multiselect" | "radio" | "date" | "dateRange" | "datetime" | "number" | "text" | "checkbox";
+
+/** The filters of a dashboard in their other forms: what the contract of the dialog cannot say. A value is the text a query is sent; a day is
+ *  written as a formula, for the sample data moves on with the days. */
+export interface FilterCase {
+  parameters: ParamMeta[];
+  /** The column each one filters by. */
+  columns?: ParametersConfig["columns"];
+  /** The one whose settings the contract is about. None: the dialog as it opens. */
+  open?: string;
+  /** Words that are in the dialog. */
+  dialogSays?: string[];
+  /** Each filter the bar has, and as what. */
+  draws: Record<string, FilterControl>;
+  /** What is sent as the dashboard opens; one that is not named is sent as nothing. */
+  opensWith?: Record<string, string>;
+  /** What a reader picks, the value of each filter they touch. */
+  picks: Record<string, string>;
+  /** The words of a pick, where the reader sees others than the value. */
+  picksSay?: Record<string, string>;
+  /** Words that are on the widget then, and words that are gone. */
+  thenSays?: string[];
+  thenNeverSays?: string[];
+}
+
 export interface WidgetState extends PanelContract {
   /** Stable, for an address: `bar-one-category-one-number`. */
   id: string;
@@ -89,6 +117,8 @@ export interface WidgetState extends PanelContract {
   answer?: "slow" | "failed" | "empty";
   /** Nothing comes from outside: a map has no streets. Made up too. */
   noInternet?: true;
+  /** A state of the Dashboard Filter: the widget only shows what it does, and the contract is about the filter's settings. */
+  filters?: FilterCase;
   leftOut: LeftOut[];
 }
 
@@ -112,7 +142,7 @@ export function dataSourceOf(question: Question | undefined): DataSource | null 
   }
   const [schema, table] = question.table.split(".");
   const visualQuery: VisualQuery = {
-    kind: "table", table, tableSchema: schema, filters: [],
+    kind: "table", table, tableSchema: schema, filters: question.filters ?? [],
     summarize: question.summarize ?? [], groupBy: question.groupBy ?? [], sort: [],
     ...(question.groupByBuckets ? { groupByBuckets: question.groupByBuckets } : {}),
     ...(question.linked ? { linked: question.linked } : {}),

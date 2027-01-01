@@ -1,5 +1,37 @@
 // What a state's frame tells the page around it: what is really on its screen, for the shared checks to judge.
+import type { ParamMeta } from "@/lib/stores/canvas-store";
 import type { SeenControl, WidgetSettings } from "@/lib/explore-data/widget-contracts";
+
+/** The rows of a widget, now and when the dashboard opened. */
+export interface WidgetRows {
+  title: string;
+  before?: number;
+  now?: number;
+  error?: string;
+  /** The very same ones. */
+  isSame: boolean;
+}
+
+/** The filters of a dashboard as the frame has them: as the bar draws them, as they are sent, and as the code says them. */
+export interface FilterReport {
+  /** The filters now, after what a person changed. */
+  parameters: ParamMeta[];
+  /** What the bar draws each one as. */
+  drawn: Record<string, string>;
+  /** What the bar says is picked. */
+  picked: Record<string, string>;
+  /** What the widgets were asked with, as the dashboard opened and last. Null: not asked yet. */
+  opened: Record<string, string> | null;
+  sent: Record<string, string> | null;
+  isCodeOpen: boolean;
+  /** The code as it is read; null when it is wrong. */
+  code: ParamMeta[] | null;
+  /** The words in the dialog. */
+  dialog: string;
+  rows: WidgetRows[];
+  /** The day relative dates count from. */
+  today?: string;
+}
 
 export interface FrameReport {
   stateId: string;
@@ -15,6 +47,7 @@ export interface FrameReport {
   panel: { shown: number; needed: number };
   /** Warnings and errors the browser had. */
   messages: string[];
+  filters?: FilterReport;
 }
 
 const KEY = "feelsJustRight";

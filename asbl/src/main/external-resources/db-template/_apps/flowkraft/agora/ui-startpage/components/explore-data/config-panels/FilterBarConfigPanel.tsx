@@ -44,6 +44,8 @@ export type Drawn = Record<string, { choices: ParamChoice[]; problem?: string }>
 
 interface FilterBarConfigPanelProps {
   open: boolean;
+  /** It stands beside the filters and stays open. Else it is a dialog over the page. */
+  isBeside?: boolean;
   onClose: () => void;
   drawn: Drawn;
   /** The day relative dates count from. */
@@ -53,7 +55,7 @@ interface FilterBarConfigPanelProps {
 const namesOf = ({ param, to }: FilterEntry): string[] => [param.id, ...(to ? [to.id] : [])];
 
 /** The filters of the dashboard: a list of them, one open at a time, and the same as code. */
-export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarConfigPanelProps) {
+export function FilterBarConfigPanel({ open, isBeside = false, onClose, drawn, today }: FilterBarConfigPanelProps) {
   const parametersConfig    = useCanvasStore((s) => s.parametersConfig);
   const setParametersConfig = useCanvasStore((s) => s.setParametersConfig);
   const updateWidgetDataSource = useCanvasStore((s) => s.updateWidgetDataSource);
@@ -99,16 +101,16 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
   /** Whoever goes away has what they typed read, and the questions let go of the filters their code has no more: not before, for a line that
    *  is moved is gone for a moment. */
   const goneByCode = useRef(new Set<string>());
-  const close = () => {
+  const settle = () => {
     void readDsl().then(() => {
       const has = new Set(useCanvasStore.getState().parametersConfig?.parameters.map((p) => p.id));
       const gone = [...goneByCode.current].filter((name) => !has.has(name));
       goneByCode.current.clear();
       if (gone.length > 0) forget(gone);
     });
-    onClose();
   };
-  useEscape(open, close);
+  const close = () => { settle(); onClose(); };
+  useEscape(open && !isBeside, close);
 
   // The text is written from the parameters when it is opened, and again when they are changed in the form above.
   const paramsJson = JSON.stringify(params);
@@ -271,17 +273,17 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
   return (
     <>
       {/* Backdrop */}
-      <div id="overlayFilterBarConfig" className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px]" onClick={close} />
+      {!isBeside && <div id="overlayFilterBarConfig" className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[1px]" onClick={close} />}
 
       {/* Modal */}
       {/* The wrapper lets clicks through to the backdrop; only the dialog itself takes them. */}
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+      <div className={isBeside ? "h-full" : "fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none"}>
         <div
           id="dlgFilterBarConfig"
-          role="dialog"
-          aria-modal="true"
+          role={isBeside ? "region" : "dialog"}
+          aria-modal={isBeside ? undefined : true}
           aria-label="Dashboard filters"
-          className="pointer-events-auto bg-base-100 border border-base-300 ring-1 ring-border/60 rounded-xl shadow-2xl w-full max-w-xl max-h-[85vh] flex flex-col"
+          className={isBeside ? "flex h-full flex-col" : "pointer-events-auto bg-base-100 border border-base-300 ring-1 ring-border/60 rounded-xl shadow-2xl w-full max-w-xl max-h-[85vh] flex flex-col"}
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
@@ -289,13 +291,15 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold text-base-content">Dashboard filters</span>
             </div>
-            <button id="btnCloseFilterConfig" onClick={close} className="p-1 rounded-md text-base-content/60 hover:bg-base-200 transition-colors">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
-            </button>
+            {!isBeside && (
+              <button id="btnCloseFilterConfig" onClick={close} className="p-1 rounded-md text-base-content/60 hover:bg-base-200 transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+              </button>
+            )}
           </div>
 
           {/* Body — scrollable */}
-          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+          <div id="filterSettings" className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
 
             <div className="space-y-1.5">
               <SortableList id="filterList" items={entries.map((entry) => entry.param.id)} onMove={reorder}>
@@ -337,7 +341,7 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
               {dslOpen && (
                 <>
                   <div id="filterDslEditorContainer" className="space-y-2">
-                    <CodeEditor id="filterDslEditorInput" problemsId="filterDslProblems" label="Parameters DSL" text={dslText} onChange={handleDslChange}
+                    <CodeEditor id="filterDslEditorInput" problemsId="filterDslProblems" label="Parameters DSL" text={dslText} onChange={handleDslChange} onLeave={isBeside ? settle : undefined}
                       problems={dslProblems} meanwhile="Until this is right, the filters stay as they were." />
                   </div>
 
@@ -348,15 +352,17 @@ export function FilterBarConfigPanel({ open, onClose, drawn, today }: FilterBarC
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-end px-5 py-3 border-t border-base-300 shrink-0">
-            <button
-              id="btnDoneFilters"
-              onClick={done}
-              className="px-4 py-1.5 rounded-md text-sm font-medium bg-primary text-primary-content hover:bg-primary/90 transition-colors"
-            >
-              Done
-            </button>
-          </div>
+          {!isBeside && (
+            <div className="flex items-center justify-end px-5 py-3 border-t border-base-300 shrink-0">
+              <button
+                id="btnDoneFilters"
+                onClick={done}
+                className="px-4 py-1.5 rounded-md text-sm font-medium bg-primary text-primary-content hover:bg-primary/90 transition-colors"
+              >
+                Done
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

@@ -6,7 +6,7 @@ import { WIDGET_NAMES } from "@/components/explore-data/widget-names";
 import { WIDGET_STATES, type WidgetState } from "@/lib/explore-data/widget-contracts";
 import { PARTS, show, showNamed, type Part } from "./shown-states";
 
-export const partName = (part: Part) => (part === "any" ? "Every widget" : WIDGET_NAMES[part]);
+export const partName = (part: Part) => (part === "any" ? "Every widget" : part === "filter" ? "Dashboard Filter" : WIDGET_NAMES[part]);
 
 const idsOf = (states: WidgetState[]) => states.map((s) => s.id);
 

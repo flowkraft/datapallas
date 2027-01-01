@@ -7,11 +7,12 @@
 import * as fs from "fs";
 import * as path from "path";
 
+import { entriesOf, kindOfFilter, FILTER_KINDS } from "@/lib/explore-data/filter-kinds";
 import { DATA_TYPES } from "@/lib/explore-data/smart-defaults";
 import { pageExtensionsOf } from "@/lib/page-extensions";
 import {
-  DATA_TABS, WIDGET_STATES, SETTINGS_CHAIN, stateById, controlDifferences, dataSourceOf, sameControl, settingDifferences, wordDifferences,
-  type ContractControl, type PanelContract, type SeenControl, type WidgetSettings, type WidgetState,
+  DATA_TABS, WIDGET_STATES, SETTINGS_CHAIN, stateById, barDifferences, codeDifferences, controlDifferences, dataSourceOf, pickDifferences, sameControl,
+  settingDifferences, valueDifferences, wordDifferences, type ContractControl, type FilterCase, type PanelContract, type SeenControl, type WidgetSettings, type WidgetState,
 } from "@/lib/explore-data/widget-contracts";
 
 const UI = path.resolve(
@@ -31,6 +32,8 @@ function idsInTheSources(): string[] {
         const found: string[] = src.match(/\b(?:id|[a-z]+Id)=(?:"[^"]+"|\{`[^`]+`\}|\{"[^"]+"\})/g) ?? [];
         // One of two ids, by what the thing is: `id={isUsed ? `btnRemove-${f}` : `btnAdd-${f}`}`.
         for (const [, a, b] of Array.from(src.matchAll(/\bid=\{\w+ \? `([^`]+)` : `([^`]+)`\}/g))) found.push(`id={\`${a}\`}`, `id={\`${b}\`}`);
+        // Made before it is used: const id = `inputParamDefault-${param.id}`.
+        for (const [, id] of Array.from(src.matchAll(/\bid = `([^`]+)`/g))) found.push(`id={\`${id}\`}`);
         for (const f of found) out.add(f.replace(/^\w+=\{?["`]/, "").replace(/["`]\}?$/, "").replace(/\$\{[^}]*\}/g, "*"));
         // These controls are several buttons, and `id` is how the id of each one starts (`config-panels/parts.tsx`).
         for (const m of Array.from(src.matchAll(/<(?:ButtonsSetting(?:<\w+>)?|SwatchesSetting|ChoiceGrid)\s+id=(?:"([^"]+)"|\{`([^`]+)`\})/g))) {
@@ -195,6 +198,66 @@ describe("WORDS — the check reads what the widget says", () => {
     expect(wordDifferences(state, "Total revenue 12 vs November")).toEqual([]);
     expect(wordDifferences(state, "12 vs November")).toEqual(['the widget does not say "Total revenue"']);
     expect(wordDifferences(state, "total revenue 12 vs prior")).toEqual(['the trap "Prior what?": the widget says "vs prior"']);
+  });
+});
+
+describe("FILTERS — the states show every kind, and the checks go red for each way a filter can differ in its other forms", () => {
+  const STATES = WIDGET_STATES.filter((s) => s.filters);
+  const params = STATES.flatMap((s) => s.filters!.parameters);
+
+  it("every kind, every type and every control is there", () => {
+    const kinds = STATES.flatMap((s) => entriesOf(s.filters!.parameters).map(kindOfFilter));
+    expect(FILTER_KINDS.map((k) => k.value).filter((k) => !kinds.includes(k))).toEqual([]);
+    expect(["string", "integer", "decimal", "boolean", "date", "datetime"].filter((t) => !params.some((p) => p.type === t))).toEqual([]);
+    expect(["text", "date", "datetime", "select", "multiselect", "radio", "checkbox", "dateRange"].filter((c) => !params.some((p) => p.control === c))).toEqual([]);
+  });
+  for (const { name, question, filters } of STATES) {
+    it(`${name}: what it says is about its own filters, and the widget asks with each of them`, () => {
+      const { parameters, columns = {}, open, draws, opensWith = {}, picks, picksSay = {} } = filters!;
+      const ids = parameters.map((p) => p.id);
+      expect([open ?? [], ...[columns, opensWith, picks, picksSay].map((said) => Object.keys(said))].flat().filter((id) => !ids.includes(id))).toEqual([]);
+      expect(Object.keys(draws)).toEqual(entriesOf(parameters).map((e) => e.param.id));
+      const asked = JSON.stringify(question);
+      expect(ids.filter((id) => !asked.includes(`\${${id}}`))).toEqual([]);
+    });
+  }
+
+  const filters: FilterCase = {
+    parameters: [
+      { id: "channel", label: "Channel", type: "string", control: "multiselect", choices: "SELECT a\n  FROM b", defaultValue: [] },
+      { id: "since", label: "Since", type: "date", required: true, defaultValue: "{dataToday}" },
+    ],
+    draws: { channel: "multiselect", since: "date" }, opensWith: { since: "{dataToday}" }, picks: { channel: "web,app", since: "{dataToday:minus 1 day}" },
+    thenSays: ["Web"], thenNeverSays: ["Shop"],
+  };
+  it("the bar: another control, or none", () => {
+    expect(barDifferences(filters, { channel: "multiselect", since: "date" })).toEqual([]);
+    expect(barDifferences(filters, { channel: "select" })).toEqual([
+      'the bar should have a list to tick in for "Channel", it has a list', 'the bar should have a day for "Since", it has nothing',
+    ]);
+  });
+  it("the values: another one, one too much, and one that is not sent", () => {
+    const sent = (values: Record<string, string>) => valueDifferences(filters.parameters, filters.opensWith!, values);
+    expect(sent({ channel: "", since: "{dataToday}" })).toEqual([]);
+    expect(sent({ channel: "web", since: "2026-01-02" })).toEqual(['channel should be sent as "", it is "web"', 'since should be sent as "{dataToday}", it is "2026-01-02"']);
+    expect(sent({})).toEqual(['since should be sent as "{dataToday}", it is ""']);
+  });
+  it("a pick: nothing is said before it is made, whatever the order of the ticks", () => {
+    const after = (values: Record<string, string>, words = "web app", isSame = false) => pickDifferences(filters, values, words, isSame, "2026-01-02");
+    expect(after({ channel: "app", since: "2026-01-01" })).toBeNull();
+    expect(after({ channel: "app,web", since: "2026-01-01" })).toEqual([]);
+    expect(after({ channel: "web,app", since: "2026-01-01" }, "shop", true)).toEqual([
+      "the widget has the same rows as before", 'the widget does not say "Web"', 'the widget still says "Shop"',
+    ]);
+    expect(pickDifferences({ ...filters, picks: {} }, {}, "", false, undefined)).toBeNull();
+  });
+  it("the code: each word that says something else, and a filter that is not there", () => {
+    const [channel, since] = filters.parameters;
+    const code = (...is: typeof filters.parameters) => codeDifferences(filters.parameters, is);
+    // Spaces, what is nothing, and what only the bar needs say nothing.
+    expect(code({ ...channel, choices: "SELECT a FROM b", defaultValue: undefined, choicesDependOn: ["since"] }, since)).toEqual([]);
+    expect(code(channel, { ...since, required: undefined, label: "From" })).toEqual(["since, label: Since expected, the code says From", "since, required: true expected, the code says nothing"]);
+    expect(code(channel)).toEqual(["the code has the filters channel, and not channel, since"]);
   });
 });
 

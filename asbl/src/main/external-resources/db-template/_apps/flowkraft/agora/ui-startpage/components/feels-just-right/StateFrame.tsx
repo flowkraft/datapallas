@@ -11,14 +11,17 @@ import { useCanvasShortcuts } from "@/lib/stores/use-canvas-shortcuts";
 import {
   controlsOnScreen, dataSourceOf, settingDifferences, stateById, wordsOf, MORE_OPTIONS, SAMPLE_CONNECTION, SETTINGS_AREA, type WidgetState,
 } from "@/lib/explore-data/widget-contracts";
+import { listenToTheQuestions, LiveFilter, type Asked } from "./FilterFrame";
 import { tellThePage } from "./frame-report";
 import { stateNow } from "./state-now";
+import { opened, useLook } from "./use-look";
 
 /** The state as the only widget of a canvas nobody saves, wide enough to read, selected. Stops when somebody looks at another by then. */
 async function putOnCanvas(state: WidgetState, isGone: () => boolean) {
   const s = useCanvasStore.getState();
   const canvas = {
-    id: "", name: state.name, description: "", connectionId: SAMPLE_CONNECTION, widgets: [], parametersConfig: { parameters: [] },
+    id: "", name: state.name, description: "", connectionId: SAMPLE_CONNECTION, widgets: [],
+    parametersConfig: { parameters: state.filters?.parameters ?? [], columns: state.filters?.columns },
     dashboardSettings: state.dashboard ?? {}, exportedReportCode: null,
   };
   s.loadCanvas(canvas);
@@ -36,7 +39,7 @@ async function putOnCanvas(state: WidgetState, isGone: () => boolean) {
     s.updateWidgetDataSource(id, { ...question, generatedSql });
   }
   // As it is opened the next day: a slicer has the values picked that it starts with.
-  s.loadCanvas({ ...canvas, widgets: useCanvasStore.getState().widgets, selectedWidgetId: id });
+  s.loadCanvas({ ...canvas, widgets: useCanvasStore.getState().widgets, selectedWidgetId: state.filters ? null : id });
 }
 
 /** The answers the sample data cannot give. Only the widget's own question is answered here, everything else goes to the server. */
@@ -80,16 +83,18 @@ function listenToTheBrowser(into: string[]) {
 export function StateFrame({ stateId }: { stateId: string }) {
   const [ready, setReady] = useState(false);
   const [messages] = useState<string[]>([]);
+  const [asked] = useState<Asked>({ opened: null, last: null });
 
   useEffect(() => {
     const state = stateById(stateId);
     const stopListening = listenToTheBrowser(messages);
     const stopFaking = state.answer ? fakeAnswer(state.answer) : undefined;
+    const stopReading = state.filters ? listenToTheQuestions(asked) : undefined;
     if (state.noInternet) cutTheInternet();
     let isGone = false;
     putOnCanvas(state, () => isGone).catch((e) => messages.push(String(e))).finally(() => { if (!isGone) setReady(true); });
-    return () => { isGone = true; stopFaking?.(); stopListening(); setReady(false); };
-  }, [stateId, messages]);
+    return () => { isGone = true; stopFaking?.(); stopReading?.(); stopListening(); setReady(false); };
+  }, [stateId, messages, asked]);
 
   // The theme picked on the page around it.
   useEffect(() => {
@@ -102,15 +107,9 @@ export function StateFrame({ stateId }: { stateId: string }) {
 
   return (
     <div className="fixed inset-0 z-40 flex bg-base-100">
-      {ready && <LiveState stateId={stateId} messages={messages} />}
+      {ready && (stateById(stateId).filters ? <LiveFilter stateId={stateId} messages={messages} asked={asked} /> : <LiveState stateId={stateId} messages={messages} />)}
     </div>
   );
-}
-
-/** How much higher "More options" makes the panel while it is open. */
-function opened(panel: Element): number {
-  const more = panel.querySelector<HTMLDetailsElement>(`#${MORE_OPTIONS}[open]`);
-  return more ? more.offsetHeight - (more.querySelector<HTMLElement>("summary")?.offsetHeight ?? 0) : 0;
 }
 
 function LiveState({ stateId, messages }: { stateId: string; messages: string[] }) {
@@ -125,50 +124,30 @@ function LiveState({ stateId, messages }: { stateId: string; messages: string[] 
     if (column && widgets[0]) openColumnSettings(widgets[0].id, column);
   }, [stateId]);
 
-  // Tells the page what is on the screen, once it has stood still for a moment.
-  useEffect(() => {
+  useLook((isTouched) => {
     const state = stateById(stateId);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let isTouched = false; // by a person: what the Canvas does by itself brings a widget to no other state
-    const touch = (e: Event) => { isTouched ||= e.isTrusted; };
-    const look = () => {
-      const { widgets, queryResults, openColumn, selectedWidgetId, isPanelOpen } = useCanvasStore.getState();
-      const widget = widgets[0];
-      const says = { type: widget?.type ?? "", dataSource: widget?.dataSource ?? null, displayConfig: widget?.displayConfig ?? {} };
-      const answer = widget && queryResults[widget.id];
-      const column = openColumn?.field ?? null;
-      const isAnother = isTouched && (settingDifferences(state, says).length > 0 || column !== (state.column ?? null));
-      const area = document.getElementById(SETTINGS_AREA);
-      const panel = (area ?? document.getElementById("btnPickTableOrCube"))?.closest(".overflow-y-auto");
-      tellThePage({
-        stateId,
-        // A slicer has no Display tab to open: what it shows is all there is.
-        seen: isPanelOpen && widget?.id === selectedWidgetId && (area || !document.getElementById("btnDisplayTab"))
-          ? controlsOnScreen([SETTINGS_AREA, MORE_OPTIONS]) : null,
-        widget: says,
-        now: !isAnother ? undefined : !widget ? null : answer?.loading ? "waiting" : stateNow(widget, answer, column),
-        words: widget ? wordsOf(`widgetDragHandle-${widget.id}`) : "",
-        // Without the empty room at its end, which is there to scroll into, and without the closed part a person opened.
-        panel: { shown: panel?.clientHeight ?? 0, needed: panel ? panel.scrollHeight - parseFloat(getComputedStyle(panel).paddingBottom) - opened(panel) : 0 },
-        messages: [...messages],
-      });
-      if (answer?.loading) later();
-    };
-    const later = () => { clearTimeout(timer); timer = setTimeout(look, 600); };
-    const watch = new MutationObserver(later);
-    watch.observe(document.getElementById("canvasWorkArea")!, { subtree: true, childList: true, attributes: true, characterData: true });
-    const stop = useCanvasStore.subscribe(later);
-    window.addEventListener("pointerdown", touch, true);
-    window.addEventListener("keydown", touch, true);
-    later();
-    return () => {
-      clearTimeout(timer);
-      watch.disconnect();
-      stop();
-      window.removeEventListener("pointerdown", touch, true);
-      window.removeEventListener("keydown", touch, true);
-    };
-  }, [stateId, messages]);
+    const { widgets, queryResults, openColumn, selectedWidgetId, isPanelOpen } = useCanvasStore.getState();
+    const widget = widgets[0];
+    const says = { type: widget?.type ?? "", dataSource: widget?.dataSource ?? null, displayConfig: widget?.displayConfig ?? {} };
+    const answer = widget && queryResults[widget.id];
+    const column = openColumn?.field ?? null;
+    const isAnother = isTouched && (settingDifferences(state, says).length > 0 || column !== (state.column ?? null));
+    const area = document.getElementById(SETTINGS_AREA);
+    const panel = (area ?? document.getElementById("btnPickTableOrCube"))?.closest(".overflow-y-auto");
+    tellThePage({
+      stateId,
+      // A slicer has no Display tab to open: what it shows is all there is.
+      seen: isPanelOpen && widget?.id === selectedWidgetId && (area || !document.getElementById("btnDisplayTab"))
+        ? controlsOnScreen([SETTINGS_AREA, MORE_OPTIONS]) : null,
+      widget: says,
+      now: !isAnother ? undefined : !widget ? null : answer?.loading ? "waiting" : stateNow(widget, answer, column),
+      words: widget ? wordsOf(`widgetDragHandle-${widget.id}`) : "",
+      // Without the empty room at its end, which is there to scroll into, and without the closed part a person opened.
+      panel: { shown: panel?.clientHeight ?? 0, needed: panel ? panel.scrollHeight - parseFloat(getComputedStyle(panel).paddingBottom) - opened(panel, MORE_OPTIONS) : 0 },
+      messages: [...messages],
+    });
+    return Boolean(answer?.loading);
+  });
 
   return (
     <div id="canvasWorkArea" className="flex flex-1 overflow-hidden">

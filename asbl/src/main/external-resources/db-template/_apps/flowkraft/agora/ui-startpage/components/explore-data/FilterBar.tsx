@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useCanvasStore, type ParamChoice, type ParamMeta } from "@/lib/stores/canvas-store";
 import { useRbElementReady } from "@/components/explore-data/widgets/useRbElementReady";
 import { executeQuery } from "@/lib/rb-api";
@@ -74,7 +75,8 @@ function valueText(value: unknown): string {
   return value == null ? "" : String(value);
 }
 
-export function FilterBar() {
+/** `settingsIn`: where the settings of the filters stand, always open, instead of in a dialog over the page. */
+export function FilterBar({ settingsIn }: { settingsIn?: HTMLElement }) {
   const parametersConfig = useCanvasStore((s) => s.parametersConfig);
   const editMode         = useCanvasStore((s) => s.editMode);
   const connectionId     = useCanvasStore((s) => s.connectionId);
@@ -213,7 +215,7 @@ export function FilterBar() {
             </div>
           )}
 
-          {editMode && (
+          {editMode && !settingsIn && (
             <button
               id="btnConfigureFilters"
               onClick={() => setConfigOpen(true)}
@@ -227,7 +229,9 @@ export function FilterBar() {
         </div>
       </div>
 
-      {editMode && <FilterBarConfigPanel open={configOpen} onClose={() => setConfigOpen(false)} drawn={drawn} today={dataToday} />}
+      {editMode && (settingsIn
+        ? createPortal(<FilterBarConfigPanel open isBeside onClose={() => undefined} drawn={drawn} today={dataToday} />, settingsIn)
+        : <FilterBarConfigPanel open={configOpen} onClose={() => setConfigOpen(false)} drawn={drawn} today={dataToday} />)}
     </>
   );
 }
