@@ -92,12 +92,18 @@ def token = ctx.token
 // making it obvious the address is fabricated: nothing is ever sent to
 // @northwind.example. In your own version, select your real email column here
 // and delete the derivation.
-def employeeRow = sql.firstRow(
-        'SELECT "EmployeeID" AS employee_id, ' +
-        'lower("FirstName" || \'.\' || "LastName") || \'@northwind.example\' AS email_address, ' +
-        '"FirstName" AS first_name, "LastName" AS last_name ' +
-        'FROM "Employees" WHERE CAST("EmployeeID" AS VARCHAR) = ?',
-        [token])
+def employeeRow
+try {
+    employeeRow = sql.firstRow(
+            'SELECT "EmployeeID" AS employee_id, ' +
+            'lower("FirstName" || \'.\' || "LastName") || \'@northwind.example\' AS email_address, ' +
+            '"FirstName" AS first_name, "LastName" AS last_name ' +
+            'FROM "Employees" WHERE CAST("EmployeeID" AS VARCHAR) = ?',
+            [token])
+} finally {
+    // This script runs once for every document: each run closes the connection it opened.
+    sql.close()
+}
 
 if (employeeRow == null)
     throw new IllegalStateException("No employee found for burst token '${token}'. " +

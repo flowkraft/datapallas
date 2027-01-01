@@ -15,7 +15,8 @@ Learn Python course uses both:
 **DuckDB — no server, reads files directly.**
 
 ```python
-%pip install duckdb
+# the version DataPallas uses, so a file written here opens there too, and the other way round
+%pip install duckdb==2.0.1
 import duckdb
 # read_only=True: datasets/ is mounted read-only
 con = duckdb.connect("datasets/northwind-co/northwind_co.duckdb", read_only=True)

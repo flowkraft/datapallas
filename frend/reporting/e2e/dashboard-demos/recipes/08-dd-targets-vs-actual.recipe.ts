@@ -15,7 +15,7 @@ export const recipe: Recipe = {
           values: 'date',
           required: true,
           startsWith: '{dataToday:startOf year}',
-          choices: `SELECT DISTINCT CAST(date_trunc('year', month) AS VARCHAR) AS value, CAST(year(month) AS VARCHAR) AS label
+          choices: `SELECT DISTINCT CAST(CAST(date_trunc('year', month) AS DATE) AS VARCHAR) AS value, CAST(year(month) AS VARCHAR) AS label
 FROM dash_demo.sales_targets
 ORDER BY value DESC`,
         },

@@ -194,21 +194,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # DuckDB CLI, pinned to the same version as the duckdb_jdbc driver DataPallas uses (duckdb.version in the
 # root pom.xml), so a .duckdb file written by one opens in the other. Change both together, with the
 # checksums from https://github.com/duckdb/duckdb/releases/tag/v<version>.
-ARG DUCKDB_VERSION=1.4.4
-ARG DUCKDB_SHA256_AMD64=58882f65fcde335484857d595a6e7c1836eb2b125f78652fcfc813ad74ee348d
-ARG DUCKDB_SHA256_ARM64=1c381a63d29aebb689ff7d261021a7ff690716316ec8e4f05a8f94edc3d04aba
+ARG DUCKDB_VERSION=2.0.1
+ARG DUCKDB_SHA256_AMD64=b676268be4d39e4e41a904442c9796c9914e645cc085c7505f048f2c992b5eca
+ARG DUCKDB_SHA256_ARM64=84e37891fcc45c887e30220f51a4914995cd8174139e87f8efd311ac83c956a7
 RUN arch="$(dpkg --print-architecture)" \
     && case "$arch" in \
          amd64) sha="$DUCKDB_SHA256_AMD64" ;; \
          arm64) sha="$DUCKDB_SHA256_ARM64" ;; \
          *) echo "No DuckDB CLI pinned for $arch" >&2; exit 1 ;; \
        esac \
-    && curl -fsSL -o /tmp/duckdb.gz \
-         "https://github.com/duckdb/duckdb/releases/download/v${DUCKDB_VERSION}/duckdb_cli-linux-${arch}.gz" \
-    && echo "${sha}  /tmp/duckdb.gz" | sha256sum -c - \
-    && gunzip -c /tmp/duckdb.gz > /usr/local/bin/duckdb \
-    && chmod +x /usr/local/bin/duckdb \
-    && rm /tmp/duckdb.gz \
+    && curl -fsSL -o /tmp/duckdb.tar.gz \
+         "https://github.com/duckdb/duckdb/releases/download/v${DUCKDB_VERSION}/duckdb-cli-linux-${arch}.tar.gz" \
+    && echo "${sha}  /tmp/duckdb.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/duckdb.tar.gz -C /usr/local/bin --no-same-owner duckdb \
+    && rm /tmp/duckdb.tar.gz \
     && duckdb --version | grep -q "^v${DUCKDB_VERSION} "
 
 # Set working directory
