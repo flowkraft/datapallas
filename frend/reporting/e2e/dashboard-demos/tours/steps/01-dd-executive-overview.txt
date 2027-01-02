@@ -10,7 +10,7 @@
   says All amounts are in euros: say it once
 ## Filters for the readers
 - **Configure dashboard filters** (top right) → **Add a filter** → **List of choices** → Label: `Year` → Choices from: **SQL** → SQL: paste this → **More options** → The values are: **Days** → **One has to be picked (no “All”)** on → Starts with: **First day of this year**
-  paste a0abb9c9a887
+  paste 8c6f0818224b
   says Let your readers choose what they see
 - **Done**
   says There they are, above your dashboard

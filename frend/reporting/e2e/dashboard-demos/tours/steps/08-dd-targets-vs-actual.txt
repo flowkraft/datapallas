@@ -7,7 +7,7 @@
   says Give your dashboard a name
 ## Filters for the readers
 - **Configure dashboard filters** (top right) → **Add a filter** → **List of choices** → Label: `Year` → Choices from: **SQL** → SQL: paste this → **More options** → The values are: **Days** → **One has to be picked (no “All”)** on → Starts with: **First day of this year**
-  paste 6fe751f4e266
+  paste affeb363999c
   says Let your readers choose what they see
 - **Add a filter** → search `sales_targets region` → **region** (under *dash_demo.sales_targets*) → Readers pick: **One, as buttons**
 - **Done**
