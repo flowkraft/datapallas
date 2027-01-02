@@ -21,6 +21,11 @@ New TODOs go at the end, only when they are needed.
 On 2026-12-05 the module moved from `bkend/api-contracts` to `argus/api-contracts`, a Maven project of its own,
 outside the product's build. The owner's quoted words and the ticked TODOs keep the path they had then.
 
+On 2027-01-01, on the owner's order, what is no contract left the contracts: a contract is what a caller can count on,
+not the answers of today's samples. `rest/answers/` (a file per sample, with its columns' and widgets' names) became
+`rest/answers.txt`, one line per field of an answer, so an example added to the gallery changes no contract. The ticked
+TODOs keep the files and the counts they had then.
+
 ## AI AGENTS NEVER CHANGE THE CONTRACTS ON THEIR OWN (the owner, 2026-12-04; binding)
 
 The owner's words, 2026-12-04 21:28Z: "I believe I need a rule like AI Agents to never be allowed to modify
@@ -1543,7 +1548,7 @@ argus/api-contracts/
     common/          glossary.json  areas.txt  known-departures.json
     security/        sign-in.txt  callers.txt   (TODO 35: how each kind of caller signs in on each surface;
                                                  every machine caller, its credential and its roles)
-    rest/            endpoints.txt  roles.txt  answers/*.json   (sample /config and /data answers)
+    rest/            endpoints.txt  roles.txt  answers.txt   (every field of an answer, with its type)
     cli/             commands.txt
     web-components/  custom-elements.json
     dsl/             keywords.txt  cube-sql.txt
@@ -1595,7 +1600,7 @@ argus/api-contracts/
 
 | API | What its tests check | Language |
 |---|---|---|
-| `rest` | every endpoint the started server registered; who may call it; every caller's URL exists (Angular, the Agora, the portal samples, the web components' client); the started server's `/config` and `/data` answers have the shapes of `answers/` | Groovy (Spock) |
+| `rest` | every endpoint the started server registered; who may call it; every caller's URL exists (Angular, the Agora, the portal samples, the web components' client); the started server's `/config` and `/data` answers, asked for every sample, have the fields `answers.txt` writes, with their types | Groovy (Spock) |
 | `cli` | the command tree; the arguments the server builds parse with the real picocli tree | Groovy (Spock) |
 | `dsl` | every DSL's keywords; every shipped DSL file parses with no unknown key; each sample cube's SQL | Groovy (Spock) |
 | `scripts` | every `ctx.<name>` in the shipped scripts and the prompt examples exists; every shipped script compiles | Groovy (Spock) |
@@ -1641,16 +1646,16 @@ shape (the names are illustrative):
 ```groovy
 class ReportDataSpec extends StartedServerSpec {
 
-    def "a report's data answers with the keys rest/answers/data.json shows"() {
+    def "a report's data answers with the fields rest/answers.txt writes"() {
         given: "a shipped sample report on the Northwind data"
         def report = aShippedSampleReport()
 
         when: "a signed-in person asks for its data"
         def answer = server.get("/api/reports/$report/data")
 
-        then: "the answer has exactly the contract's keys"
+        then: "the answer has exactly the contract's fields"
         answer.status == 200
-        answer.json.keySet() == contract.answer("data").keySet()
+        answer.json.keySet() == contract.fieldsOf("data")
     }
 
     def "#method #path exists as rest/endpoints.txt writes it"() {
@@ -1668,7 +1673,7 @@ class ReportDataSpec extends StartedServerSpec {
 **What makes a pass true** (the owner, 16:25). A test executes the real code of the API it checks, never a copy or a
 mock of it: a test that mocks the API it checks proves nothing and is not written. It mocks only what sits behind that
 API and outside DataPallas: language models, Letta, outside web services, mail and SMS gateways. Every stand-in that
-remains (a sample answer in `rest/answers/`, a stream sample in `chat2db/samples/`) is itself checked against its real
+remains (a stream sample in `chat2db/samples/`) is itself checked against its real
 provider by another test of the module, so no sample drifts from what the real code sends. Each contract's test names
 how it checks, strongest first: `started-server` (requests to the started DataPallas server), `executed` (the real
 code run in the test's own process: the FastAPI app, a Next route handler, the web component bundle, picocli, a DSL

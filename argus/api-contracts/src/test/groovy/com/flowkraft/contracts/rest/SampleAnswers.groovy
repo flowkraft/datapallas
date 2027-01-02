@@ -12,13 +12,9 @@ import com.flowkraft.security.ApiKeyManager
 import groovy.json.JsonSlurper
 
 /**
- * The started server's answers to {@code /config} and {@code /data} for the shipped frend-only samples, and their
- * shapes: the lines of {@code rest/answers/<sample>.txt}.
- *
- * <p>A shape line is {@code <request> <key> | <type>}: every key of the answer, and the keys one level in (an object's
- * keys, or the keys of an array's objects as {@code key[].inner}), each with the JSON type of its values ({@code string},
- * {@code number}, {@code boolean}, {@code object}, {@code array}, {@code null}; several joined by {@code " or "}).
- * Deeper levels are the DSLs' options and the rows' values, which other contracts check.
+ * The started server's answers to {@code /config} and {@code /data} for every shipped frend-only sample that runs on
+ * the sample SQLite database: many real reports, asked the way a host page asks. The samples are the gallery's, so
+ * what is theirs (a column's name, a widget's id) is in no contract ({@link AnswerFields}).
  */
 final class SampleAnswers {
 
@@ -42,23 +38,29 @@ final class SampleAnswers {
 		}
 	}
 
-	/**
-	 * The requests a host page sends for a sample: its config, then its data per component its config names (the way
-	 * its widgets ask), or once for the whole report when it names none.
-	 */
-	static List<String> requestsOf(String sample) {
-		Map config = (Map) answer("/api/reports/$sample/config")
-		List<String> components = config.findAll { key, value -> key.toString().startsWith('named') && value instanceof Map }
-				.collectMany { key, Map value -> value.keySet().toList() }
-				.collect { it.toString() }
-				.unique()
-				.sort()
-		['config'] + (components ? components.collect { String id -> "data?componentId=$id".toString() } : ['data'])
+	/** Every sample's config, by the request that got it. */
+	static Map<String, Object> configs() {
+		samples().collectEntries { String sample -> asked("/api/reports/$sample/config") }
 	}
 
-	/** The shape lines of every answer a host page gets for a sample. */
-	static List<String> shapeOf(String sample) {
-		requestsOf(sample).collectMany { String request -> linesOf(request, answer("/api/reports/$sample/$request")) }
+	/**
+	 * Every sample's data, by the request that got it: per component its config names (the way its widgets ask), or
+	 * once for the whole report when it names none.
+	 */
+	static Map<String, Object> datas(Map<String, Object> configs) {
+		configs.collectEntries { String request, Object config ->
+			String data = request.replaceFirst('/config$', '/data')
+			List<String> components = ((Map) config)
+					.findAll { key, value -> key.toString().startsWith('named') && value instanceof Map }
+					.collectMany { key, Map value -> value.keySet().toList() }
+					.unique()
+			(components ? components.collect { String id -> "$data?componentId=$id".toString() } : [data])
+					.collectEntries { String path -> asked(path) }
+		}
+	}
+
+	private static Map<String, Object> asked(String path) {
+		[(path): answer(path)]
 	}
 
 	/** The server's answer to a GET, asked with the installation's key as a host application asks, parsed. */
@@ -72,45 +74,6 @@ final class SampleAnswers {
 			throw new IllegalStateException("GET $path answered ${response.statusCode()}: ${response.body()}")
 		}
 		new JsonSlurper().parseText(response.body())
-	}
-
-	static List<String> linesOf(String request, Object answer) {
-		if (!(answer instanceof Map)) {
-			return ["$request (the answer) | ${typeOf([answer])}".toString()]
-		}
-		((Map) answer).collectMany { key, value ->
-			["$request $key | ${typeOf([value])}".toString()] + innerLines("$request $key", value)
-		}.sort()
-	}
-
-	private static List<String> innerLines(String prefix, Object value) {
-		if (value instanceof Map) {
-			return ((Map) value).collect { key, inner -> "$prefix.$key | ${typeOf([inner])}".toString() }
-		}
-		if (value instanceof List) {
-			List<Map> objects = ((List) value).findAll { it instanceof Map }
-			Set<String> keys = objects.collectMany { Map it -> it.keySet()*.toString() } as Set
-			return keys.collect { String key ->
-				List<Map> having = objects.findAll { Map it -> it.containsKey(key) }
-				String some = having.size() < objects.size() ? ' (in some)' : ''
-				"$prefix[].$key | ${typeOf(having.collect { Map it -> it[key] })}$some".toString()
-			}
-		}
-		[]
-	}
-
-	private static String typeOf(List values) {
-		values.collect { Object value ->
-			switch (value) {
-				case null: return 'null'
-				case String: return 'string'
-				case Number: return 'number'
-				case Boolean: return 'boolean'
-				case Map: return 'object'
-				case List: return 'array'
-				default: return value.getClass().simpleName
-			}
-		}.unique().sort().join(' or ')
 	}
 
 	private static boolean isForOtherEngine(Path folder) {

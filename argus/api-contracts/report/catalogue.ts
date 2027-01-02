@@ -70,12 +70,12 @@ export const APIS: Api[] = [
     contracts: [
       { what: 'rest/endpoints.txt', test: 'rest/EndpointsSpec', level: 'started-server' },
       { what: 'rest/roles.txt', test: 'rest/RolesSpec', level: 'metadata' },
-      { what: 'rest/answers/', test: 'rest/AnswersSpec', level: 'started-server' },
+      { what: 'rest/answers.txt', test: 'rest/AnswersSpec', level: 'started-server' },
       { what: "the callers' URLs", test: 'rest/CallerUrlsSpec', level: 'text' },
       { what: 'the glossary names', test: 'rest/GlossaryNamesSpec', level: 'text' },
       { what: 'common/areas.txt', test: 'common/areas.test.ts', level: 'text' },
     ],
-    examples: ['argus/api-contracts/contracts/rest/answers/rep-employee-payslip.txt'],
+    examples: ['argus/api-contracts/contracts/rest/answers.txt'],
   },
   {
     id: 'cli',

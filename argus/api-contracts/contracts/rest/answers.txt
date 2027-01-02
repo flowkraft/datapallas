@@ -1,0 +1,96 @@
+# AI agents never change this file on their own (the owner, 2026-12-04). When a check fails: if the change was not
+# meant, undo it; if it was, stop and show the owner the failing lines, and once the owner says OK, update this file.
+#
+# What a caller can count on in the answers of the started server: every field, with its type.
+#
+# One line each: METHOD path field | type. The type is string, number, boolean, object, array, or anything (the
+# report's author decides). "or null": an answer may have it null. ", may be left out": an answer may come without it.
+# user.email is a field inside an object, parameters[].id one inside each object of an array.
+#
+# What a report, a cube or the caller names is its content and not here: the columns of the rows, the options of a
+# widget, the locked values. So a sample added to the gallery changes nothing in this file.
+#
+# AnswersSpec checks both ways, each field once. If it fails and the change was meant, update this file in the same
+# commit: host pages, portals and the web components read these fields. If it was not meant, undo the change.
+
+GET /api/reports/{reportId}/config chartDsl | string or null
+GET /api/reports/{reportId}/config chartOptions | object or null
+GET /api/reports/{reportId}/config configurationFilePath | string
+GET /api/reports/{reportId}/config dashboardTemplate | string or null
+GET /api/reports/{reportId}/config dataToday | string, may be left out
+GET /api/reports/{reportId}/config detailConfigJson | string or null
+GET /api/reports/{reportId}/config detailOptions | object or null
+GET /api/reports/{reportId}/config dsInputType | string
+GET /api/reports/{reportId}/config gaugeConfigJson | string or null
+GET /api/reports/{reportId}/config gaugeOptions | object or null
+GET /api/reports/{reportId}/config hasChart | boolean
+GET /api/reports/{reportId}/config hasDetail | boolean
+GET /api/reports/{reportId}/config hasGauge | boolean
+GET /api/reports/{reportId}/config hasMap | boolean
+GET /api/reports/{reportId}/config hasParameters | boolean
+GET /api/reports/{reportId}/config hasPivotTable | boolean
+GET /api/reports/{reportId}/config hasProgress | boolean
+GET /api/reports/{reportId}/config hasSankey | boolean
+GET /api/reports/{reportId}/config hasSlicer | boolean
+GET /api/reports/{reportId}/config hasTabulator | boolean
+GET /api/reports/{reportId}/config hasTrend | boolean
+GET /api/reports/{reportId}/config hasValue | boolean
+GET /api/reports/{reportId}/config lockedParams | object or null
+GET /api/reports/{reportId}/config mapConfigJson | string or null
+GET /api/reports/{reportId}/config mapOptions | object or null
+GET /api/reports/{reportId}/config namedChartOptions | object or null
+GET /api/reports/{reportId}/config namedDetailOptions | object or null
+GET /api/reports/{reportId}/config namedGaugeOptions | object or null
+GET /api/reports/{reportId}/config namedMapOptions | object or null
+GET /api/reports/{reportId}/config namedPivotTableOptions | object or null
+GET /api/reports/{reportId}/config namedProgressOptions | object or null
+GET /api/reports/{reportId}/config namedSankeyOptions | object or null
+GET /api/reports/{reportId}/config namedSlicerOptions | object or null
+GET /api/reports/{reportId}/config namedTabulatorOptions | object or null
+GET /api/reports/{reportId}/config namedTrendOptions | object or null
+GET /api/reports/{reportId}/config namedValueOptions | object or null
+GET /api/reports/{reportId}/config outputType | string
+GET /api/reports/{reportId}/config parameters | array or null
+GET /api/reports/{reportId}/config parametersDsl | string or null
+GET /api/reports/{reportId}/config parameters[].choices | anything, may be left out
+GET /api/reports/{reportId}/config parameters[].choicesDependOn | array, may be left out
+GET /api/reports/{reportId}/config parameters[].control | string, may be left out
+GET /api/reports/{reportId}/config parameters[].defaultValue | string, may be left out
+GET /api/reports/{reportId}/config parameters[].description | string, may be left out
+GET /api/reports/{reportId}/config parameters[].format | string, may be left out
+GET /api/reports/{reportId}/config parameters[].id | string, may be left out
+GET /api/reports/{reportId}/config parameters[].label | string, may be left out
+GET /api/reports/{reportId}/config parameters[].max | anything, may be left out
+GET /api/reports/{reportId}/config parameters[].maxLength | number, may be left out
+GET /api/reports/{reportId}/config parameters[].min | anything, may be left out
+GET /api/reports/{reportId}/config parameters[].pattern | string, may be left out
+GET /api/reports/{reportId}/config parameters[].required | boolean, may be left out
+GET /api/reports/{reportId}/config parameters[].searchable | boolean, may be left out
+GET /api/reports/{reportId}/config parameters[].type | string, may be left out
+GET /api/reports/{reportId}/config pivotEngineMode | string
+GET /api/reports/{reportId}/config pivotTableDsl | string or null
+GET /api/reports/{reportId}/config pivotTableOptions | object or null
+GET /api/reports/{reportId}/config progressConfigJson | string or null
+GET /api/reports/{reportId}/config progressOptions | object or null
+GET /api/reports/{reportId}/config reportId | string
+GET /api/reports/{reportId}/config reportName | string
+GET /api/reports/{reportId}/config sankeyConfigJson | string or null
+GET /api/reports/{reportId}/config sankeyOptions | object or null
+GET /api/reports/{reportId}/config slicerDsl | string or null
+GET /api/reports/{reportId}/config slicerOptions | object or null
+GET /api/reports/{reportId}/config stories | anything, may be left out
+GET /api/reports/{reportId}/config tabulatorDsl | string or null
+GET /api/reports/{reportId}/config tabulatorOptions | object or null
+GET /api/reports/{reportId}/config trendConfigJson | string or null
+GET /api/reports/{reportId}/config trendOptions | object or null
+GET /api/reports/{reportId}/config valueConfigJson | string or null
+GET /api/reports/{reportId}/config valueOptions | object or null
+GET /api/reports/{reportId}/data data | array
+GET /api/reports/{reportId}/data entityCode | string or null
+GET /api/reports/{reportId}/data executionTimeMs | number
+GET /api/reports/{reportId}/data last_page | number
+GET /api/reports/{reportId}/data params | object, may be left out
+GET /api/reports/{reportId}/data renderedHtml | string or null
+GET /api/reports/{reportId}/data reportColumnNames | array
+GET /api/reports/{reportId}/data totalRows | number
+GET /api/reports/{reportId}/data truncated | boolean

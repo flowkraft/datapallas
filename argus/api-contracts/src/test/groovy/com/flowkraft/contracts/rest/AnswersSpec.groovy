@@ -1,58 +1,59 @@
 package com.flowkraft.contracts.rest
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.flowkraft.contracts.common.ContractFile
 import com.flowkraft.contracts.common.StartedServerSpec
 
 import spock.lang.Shared
 
 /**
- * The started server's answers to {@code /config} and {@code /data} for the shipped frend-only samples that run on the
- * sample SQLite database, nothing stubbed, against the reviewed shapes in {@code rest/answers/<sample>.txt}
- * ({@link SampleAnswers}), both ways.
+ * What a caller can count on in the started server's answers, nothing stubbed, against {@code rest/answers.txt}, one
+ * line per field ({@link AnswerFields}): {@code /config} and {@code /data} are asked for every shipped frend-only
+ * sample ({@link SampleAnswers}).
+ *
+ * <p>A field that goes, comes or changes its type is one red check, however many samples have it; a sample added to
+ * the gallery is none.
  */
 class AnswersSpec extends StartedServerSpec {
 
 	@Shared
-	Map<String, List<String>> shapes = SampleAnswers.samples().collectEntries { String sample ->
-		[(sample): SampleAnswers.shapeOf(sample)]
-	}
+	ContractFile contract = ContractFile.of('rest/answers.txt')
 
-	def "the samples #sample answers for have their reviewed shapes in rest/answers"() {
-		when: "the shapes are looked for"
-		boolean reviewed = new File(ContractFile.CONTRACTS.toFile(), "rest/answers/${sample}.txt").isFile()
+	@Shared
+	List<AnswerFields> endpoints = askedEndpoints()
 
-		then: "each sample has its file"
-		assert reviewed, "contracts/rest/answers/${sample}.txt is missing: write the shape SampleAnswers gives for it " +
-				'and review it in the same commit. AI agents: stop here and show the owner this message; ' +
-				'change the contract or its test only once the owner says OK (the owner, 2026-12-04).'
+	@Shared
+	List<String> answered = endpoints*.lines().flatten()
 
-		where:
-		sample << shapes.keySet()
-	}
+	def "#field is in the server's answers as rest/answers.txt writes it"() {
+		when: "its line is read from the file, and from the server's answers"
+		String written = contract.lines().find { String line -> ContractFile.keyOf(line) == field }
+		String given = answered.find { String line -> ContractFile.keyOf(line) == field }
 
-	def "the server answers #sample with #line, and rest/answers/#sample's file writes it so"() {
-		when: "the file is searched for the line the answer gives"
-		ContractFile contract = ContractFile.of("rest/answers/${sample}.txt")
-
-		then: "it is there, exactly"
-		assert contract.has(line), contract.differs(line, false, shapes[sample]) +
-				'\nThe answers are what host pages and the web components read: a key dropped or renamed breaks them.'
+		then: "they are the same: host pages, portals and the web components read this field"
+		assert given == written, contract.differs(given ?: written, given == null, answered) + nullHint(given)
 
 		where:
-		[sample, line] << shapes.collectMany { String sample, List<String> lines -> lines.collect { [sample, it] } }
+		field << (contract.lines() + answered).collect { String line -> ContractFile.keyOf(line) }.unique()
 	}
 
-	def "#line, as rest/answers/#sample's file writes it, is in the server's answer"() {
-		when: "the answer's lines are searched for it"
-		boolean answered = shapes[sample].contains(line)
+	private List<AnswerFields> askedEndpoints() {
+		Map<String, Object> configs = SampleAnswers.configs()
+		['GET /api/reports/{reportId}/config': configs,
+		 'GET /api/reports/{reportId}/data'  : SampleAnswers.datas(configs)]
+				.collect { String endpoint, Map<String, Object> answers -> fieldsOf(endpoint, answers) }
+	}
 
-		then: "the server answers exactly that"
-		assert answered, ContractFile.of("rest/answers/${sample}.txt").differs(line, true, shapes[sample]) +
-				'\nThe answers are what host pages and the web components read: a key dropped or renamed breaks them.'
+	private AnswerFields fieldsOf(String endpoint, Map<String, Object> answers) {
+		RegisteredEndpoint registered = RegisteredEndpoint.ofDataPallas(server)
+				.find { RegisteredEndpoint it -> it.key() == endpoint }
+		assert registered != null, "$endpoint is not registered: rest/EndpointsSpec says more"
+		new AnswerFields(registered, answers, server.getBean(ObjectMapper))
+	}
 
-		where:
-		[sample, line] << shapes.keySet().findAll { String sample ->
-			new File(ContractFile.CONTRACTS.toFile(), "rest/answers/${sample}.txt").isFile()
-		}.collectMany { String sample -> ContractFile.of("rest/answers/${sample}.txt").lines().collect { [sample, it] } }
+	/** Where a null came from, for the field that is red because of one. */
+	private String nullHint(String line) {
+		String request = line ? endpoints.findResult { AnswerFields fields -> fields.nullIn(line) } : null
+		request ? "\nAn answer that has it null: $request" : ''
 	}
 }
