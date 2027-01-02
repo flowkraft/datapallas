@@ -108,7 +108,6 @@ export const APIS: Api[] = [
     contracts: [
       { what: 'dsl/keywords.txt', test: 'dsl/KeywordsSpec', level: 'metadata' },
       { what: 'the shipped DSL files', test: 'dsl/ShippedDslFilesSpec', level: 'executed' },
-      { what: 'dsl/cube-sql.txt', test: 'dsl/CubeSqlSpec', level: 'executed' },
       { what: 'the keyword rules (glossary)', test: 'dsl/KeywordRulesSpec', level: 'text' },
     ],
     examples: [`${SAMPLES}/samples-cubes/crm-sales/sales-pipeline-cube-config.groovy`],

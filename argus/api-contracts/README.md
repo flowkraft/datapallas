@@ -23,8 +23,9 @@ outside the product's build. The owner's quoted words and the ticked TODOs keep 
 
 On 2027-01-01, on the owner's order, what is no contract left the contracts: a contract is what a caller can count on,
 not the answers of today's samples. `rest/answers/` (a file per sample, with its columns' and widgets' names) became
-`rest/answers.txt`, one line per field of an answer, so an example added to the gallery changes no contract. The ticked
-TODOs keep the files and the counts they had then.
+`rest/answers.txt`, one line per field of an answer, so an example added to the gallery changes no contract. The SQL
+of the sample cubes (`dsl/cube-sql.txt`, `CubeSqlSpec`) is a regression test of the product now: `CubeSampleSqlTest` in
+`bkend/server`. The ticked TODOs keep the files and the counts they had then.
 
 ## AI AGENTS NEVER CHANGE THE CONTRACTS ON THEIR OWN (the owner, 2026-12-04; binding)
 
@@ -904,7 +905,7 @@ CLI and REST:
   `known-departures.json`)~~ (fixed, TODO 27: the singular, and the unread block gone); no settings loader sets a JAXB event handler, so an element the code no longer reads is
   skipped silently in customers' files; the `olap-data-warehouse-analytics` skill shows a one-argument
   `ctx.reportData(rows)`, which `BurstingContext` does not have (it takes the id and the rows); three running-total
-  measures (`RevenueRunning`, `RevenueYTD`, `InvoicedYTD`) generate SQL only with a date (`dsl/cube-sql.txt`).
+  measures (`RevenueRunning`, `RevenueYTD`, `InvoicedYTD`) generate SQL only with a date (`cube-sample-sql.txt`).
 - Seen by TODO 8 (2026-12-03): ~~`FsService.inspect` (Angular) asks `GET /api/system/fs/inspect/{path}`, while the
   server answers `GET /api/system/fs/inspect?path=` (no caller of `inspect` was found, so it looks dead).~~ (fixed,
   TODO 27: it asks `?path=`)
@@ -1551,7 +1552,7 @@ argus/api-contracts/
     rest/            endpoints.txt  roles.txt  answers.txt   (every field of an answer, with its type)
     cli/             commands.txt
     web-components/  custom-elements.json
-    dsl/             keywords.txt  cube-sql.txt
+    dsl/             keywords.txt
     config/          json-only-options.txt
     agora/           routes.txt
     agents/          routes.txt
@@ -1566,7 +1567,7 @@ argus/api-contracts/
     security/        SignInSpec
     rest/            EndpointsSpec  RolesSpec  CallerUrlsSpec  AnswersSpec
     cli/             CommandsSpec  ServerArgumentsSpec
-    dsl/             KeywordsSpec  ShippedDslFilesSpec  CubeSqlSpec
+    dsl/             KeywordsSpec  ShippedDslFilesSpec
     scripts/         ShippedScriptsSpec
     config/          ShippedConfigSpec
     variables/       VariablesSpec  DocumentMarkersSpec
@@ -1602,7 +1603,7 @@ argus/api-contracts/
 |---|---|---|
 | `rest` | every endpoint the started server registered; who may call it; every caller's URL exists (Angular, the Agora, the portal samples, the web components' client); the started server's `/config` and `/data` answers, asked for every sample, have the fields `answers.txt` writes, with their types | Groovy (Spock) |
 | `cli` | the command tree; the arguments the server builds parse with the real picocli tree | Groovy (Spock) |
-| `dsl` | every DSL's keywords; every shipped DSL file parses with no unknown key; each sample cube's SQL | Groovy (Spock) |
+| `dsl` | every DSL's keywords; every shipped DSL file parses with no unknown key | Groovy (Spock) |
 | `scripts` | every `ctx.<name>` in the shipped scripts and the prompt examples exists; every shipped script compiles | Groovy (Spock) |
 | `config` | every shipped XML and `*-config.json` loads with its real loader, no unknown key | Groovy (Spock) |
 | `variables` | every `${...}` name in the shipped settings, scripts, templates and samples exists; real sample documents burst with the tokens, user variables and skip markers `markers.txt` names | Groovy (Spock) |

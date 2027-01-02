@@ -1,16 +1,11 @@
-# AI agents never change this file on their own (the owner, 2026-12-04). When a check fails: if the change was not
-# meant, undo it; if it was, stop and show the owner the failing lines, and once the owner says OK, update this file.
-#
-# The SQL the shipped sample cubes generate: every dimension, measure and segment of every cube, with the real DSL
-# parser and SQL generator, for the engine the cube's metadata names (no database is asked).
+# The SQL the shipped sample cubes generate, recorded for CubeSampleSqlTest: a regression test of the product, no
+# contract. When a change of the generator or of a sample cube is meant, this file is updated in the same commit,
+# and the commit's message says why.
 #
 # One line each: cube / kind member | engine | SQL on one line. A dimension is asked alone, a measure alone, a
-# segment with the cube's first measure. A cube's parameters stay unbound (${name}). A named cube no metadata
-# describes is file#name. "fails: ..." is the generator's own answer to that request (a running total asked
-# without a date, for example).
-#
-# CubeSqlSpec generates the same lines and checks both ways. If it fails and the change was meant, update this file
-# in the same commit; if it was not, undo the change.
+# segment with the cube's first measure, for the engine the cube's metadata names. A cube's parameters stay unbound
+# (${name}). A named cube no metadata describes is file#name. "fails: ..." is the generator's own answer to that
+# request (a running total asked without a date, for example).
 
 sales-pipeline / dimension DealId | duckdb | SELECT cube_demo.crm_deals.deal_id AS "DealId" FROM cube_demo.crm_deals GROUP BY cube_demo.crm_deals.deal_id ORDER BY "DealId" ASC
 sales-pipeline / dimension DealName | duckdb | SELECT cube_demo.crm_deals.deal_name AS "DealName" FROM cube_demo.crm_deals GROUP BY cube_demo.crm_deals.deal_name ORDER BY "DealName" ASC
