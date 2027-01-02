@@ -8,8 +8,9 @@ import spock.lang.Shared
 
 /**
  * What a caller can count on in the started server's answers, nothing stubbed, against {@code rest/answers.txt}, one
- * line per field ({@link AnswerFields}): {@code /config} and {@code /data} are asked for every shipped frend-only
- * sample ({@link SampleAnswers}).
+ * line per field ({@link AnswerFields}). Every endpoint people and systems outside DataPallas call is asked as they ask
+ * it ({@link OutsideCalls}), {@code /config} and {@code /data} also for every shipped frend-only sample
+ * ({@link SampleAnswers}).
  *
  * <p>A field that goes, comes or changes its type is one red check, however many samples have it; a sample added to
  * the gallery is none.
@@ -38,10 +39,11 @@ class AnswersSpec extends StartedServerSpec {
 	}
 
 	private List<AnswerFields> askedEndpoints() {
+		Map<String, Map<String, Object>> answers = OutsideCalls.answers()
 		Map<String, Object> configs = SampleAnswers.configs()
-		['GET /api/reports/{reportId}/config': configs,
-		 'GET /api/reports/{reportId}/data'  : SampleAnswers.datas(configs)]
-				.collect { String endpoint, Map<String, Object> answers -> fieldsOf(endpoint, answers) }
+		answers['GET /api/reports/{reportId}/config'].putAll(configs)
+		answers['GET /api/reports/{reportId}/data'].putAll(SampleAnswers.datas(configs))
+		answers.collect { String endpoint, Map<String, Object> given -> fieldsOf(endpoint, given) }
 	}
 
 	private AnswerFields fieldsOf(String endpoint, Map<String, Object> answers) {

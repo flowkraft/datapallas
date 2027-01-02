@@ -1,17 +1,134 @@
 # AI agents never change this file on their own (the owner, 2026-12-04). When a check fails: if the change was not
 # meant, undo it; if it was, stop and show the owner the failing lines, and once the owner says OK, update this file.
 #
-# What a caller can count on in the answers of the started server: every field, with its type.
+# What a caller can count on in the answers of the started server: every field, with its type. Here are the endpoints
+# that people and systems outside DataPallas call (OutsideCalls): host applications, portals, scripts and agents, and
+# the web components on a customer's page. Of the others, rest/endpoints.txt has the type of the answer.
 #
 # One line each: METHOD path field | type. The type is string, number, boolean, object, array, or anything (the
-# report's author decides). "or null": an answer may have it null. ", may be left out": an answer may come without it.
-# user.email is a field inside an object, parameters[].id one inside each object of an array.
+# report's author decides); "number or string" is either. "or null": an answer may have it null. ", may be left out": an
+# answer may come without it. user.email is a field inside an object, parameters[].id one inside each object of an
+# array.
 #
 # What a report, a cube or the caller names is its content and not here: the columns of the rows, the options of a
-# widget, the locked values. So a sample added to the gallery changes nothing in this file.
+# widget, the locked values. So a sample added to the gallery changes nothing in this file. The capabilities of
+# /api/auth/me are in RolesSpec, each with what it opens.
 #
 # AnswersSpec checks both ways, each field once. If it fails and the change was meant, update this file in the same
 # commit: host pages, portals and the web components read these fields. If it was not meant, undo the change.
+
+GET /api/system/info chocoVersion | string
+GET /api/system/info dockerVersion | string
+GET /api/system/info isChocoOk | boolean
+GET /api/system/info isDockerDaemonRunning | boolean
+GET /api/system/info isDockerInstalled | boolean
+GET /api/system/info osArch | string
+GET /api/system/info osName | string
+GET /api/system/info osVersion | string
+GET /api/system/info product | string
+GET /api/system/info userName | string
+
+POST /api/jobs jobId | string
+POST /api/jobs status | string
+
+GET /api/jobs/{jobId} completedAt | string, may be left out
+GET /api/jobs/{jobId} jobId | string
+GET /api/jobs/{jobId} resultMetadata | object, may be left out
+GET /api/jobs/{jobId} resultMetadata.error | string
+GET /api/jobs/{jobId} startedAt | string
+GET /api/jobs/{jobId} status | string
+GET /api/jobs/{jobId} type | string
+
+GET /api/jobs [].completedAt | string, may be left out
+GET /api/jobs [].jobId | string
+GET /api/jobs [].resultMetadata | object, may be left out
+GET /api/jobs [].resultMetadata.error | string
+GET /api/jobs [].startedAt | string
+GET /api/jobs [].status | string
+GET /api/jobs [].type | string
+
+GET /api/jobs/{jobId}/logs [].jobId | string
+GET /api/jobs/{jobId}/logs [].status | string
+
+PATCH /api/jobs/{jobId} completedAt | string, may be left out
+PATCH /api/jobs/{jobId} jobId | string
+PATCH /api/jobs/{jobId} resultMetadata | object, may be left out
+PATCH /api/jobs/{jobId} resultMetadata.error | string
+PATCH /api/jobs/{jobId} startedAt | string
+PATCH /api/jobs/{jobId} status | string
+PATCH /api/jobs/{jobId} type | string
+
+POST /api/jobs/input-files [].fileContent | string
+POST /api/jobs/input-files [].fileName | string
+POST /api/jobs/input-files [].filePath | string
+POST /api/jobs/input-files [].fileSize | number
+POST /api/jobs/input-files [].isDirectory | boolean
+POST /api/jobs/input-files [].lastModified | number
+
+GET /api/jobs/logs [].fileContent | string
+GET /api/jobs/logs [].fileName | string
+GET /api/jobs/logs [].filePath | string
+GET /api/jobs/logs [].fileSize | number
+GET /api/jobs/logs [].isDirectory | boolean
+GET /api/jobs/logs [].lastModified | number
+
+POST /api/iam/tokens createdAt | string
+POST /api/iam/tokens name | string
+POST /api/iam/tokens role | string
+POST /api/iam/tokens token | string
+
+GET /api/iam/tokens [].createdAt | string
+GET /api/iam/tokens [].lastUsedAt | string or null
+GET /api/iam/tokens [].name | string
+GET /api/iam/tokens [].role | string
+
+GET /api/auth/me authenticated | boolean
+GET /api/auth/me capabilities | object
+GET /api/auth/me machine | boolean
+GET /api/auth/me memberships | object
+GET /api/auth/me roles | array
+GET /api/auth/me tenant | object
+GET /api/auth/me tenant.code | string
+GET /api/auth/me tenant.displayName | string
+GET /api/auth/me user | object
+GET /api/auth/me user.email | string or null
+GET /api/auth/me user.platformAdmin | boolean
+GET /api/auth/me user.username | string
+
+POST /api/auth/login authenticated | boolean
+POST /api/auth/login capabilities | object
+POST /api/auth/login machine | boolean
+POST /api/auth/login memberships | object
+POST /api/auth/login roles | array
+POST /api/auth/login tenant | object
+POST /api/auth/login tenant.code | string
+POST /api/auth/login tenant.displayName | string
+POST /api/auth/login user | object
+POST /api/auth/login user.email | string or null
+POST /api/auth/login user.platformAdmin | boolean
+POST /api/auth/login user.username | string
+
+POST /api/embed/token attributes | object
+POST /api/embed/token embeddedReports | array
+POST /api/embed/token expiresInSeconds | number
+POST /api/embed/token lockedParams | object
+POST /api/embed/token omittedEmbeddedReports | array
+POST /api/embed/token token | string
+
+POST /api/embed/share-link attributes | object
+POST /api/embed/share-link embeddedReports | array
+POST /api/embed/share-link lockedParams | object
+POST /api/embed/share-link omittedEmbeddedReports | array
+POST /api/embed/share-link token | string
+POST /api/embed/share-link url | string
+
+GET /api/embed/share-link [].attributes | object
+GET /api/embed/share-link [].createdAt | string
+GET /api/embed/share-link [].embeddedReports | array
+GET /api/embed/share-link [].expiresAt | string or null
+GET /api/embed/share-link [].id | number
+GET /api/embed/share-link [].lockedParams | object
+GET /api/embed/share-link [].reportId | string
 
 GET /api/reports/{reportId}/config chartDsl | string or null
 GET /api/reports/{reportId}/config chartOptions | object or null
@@ -85,6 +202,7 @@ GET /api/reports/{reportId}/config trendConfigJson | string or null
 GET /api/reports/{reportId}/config trendOptions | object or null
 GET /api/reports/{reportId}/config valueConfigJson | string or null
 GET /api/reports/{reportId}/config valueOptions | object or null
+
 GET /api/reports/{reportId}/data data | array
 GET /api/reports/{reportId}/data entityCode | string or null
 GET /api/reports/{reportId}/data executionTimeMs | number
@@ -94,3 +212,200 @@ GET /api/reports/{reportId}/data renderedHtml | string or null
 GET /api/reports/{reportId}/data reportColumnNames | array
 GET /api/reports/{reportId}/data totalRows | number
 GET /api/reports/{reportId}/data truncated | boolean
+
+POST /api/reports/{reportId}/parameter-options options | array
+
+POST /api/reports/{reportId}/pivot aggregatedData | object, may be left out
+POST /api/reports/{reportId}/pivot data | array, may be left out
+POST /api/reports/{reportId}/pivot engine | string, may be left out
+POST /api/reports/{reportId}/pivot message | string, may be left out
+POST /api/reports/{reportId}/pivot metadata | object, may be left out
+POST /api/reports/{reportId}/pivot metadata.aggregatorUsed | string
+POST /api/reports/{reportId}/pivot metadata.availableColumns | array
+POST /api/reports/{reportId}/pivot metadata.cached | boolean
+POST /api/reports/{reportId}/pivot metadata.executionTimeMs | number
+POST /api/reports/{reportId}/pivot metadata.totalRows | number
+
+GET /api/reports/{reportId}/cube/{componentId}/meta code | string, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta componentId | string
+GET /api/reports/{reportId}/cube/{componentId}/meta cubeId | string
+GET /api/reports/{reportId}/cube/{componentId}/meta currency | string, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta dbVendor | string, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta description | string or null
+GET /api/reports/{reportId}/cube/{componentId}/meta dimensions | array
+GET /api/reports/{reportId}/cube/{componentId}/meta dimensions[].description | string or null
+GET /api/reports/{reportId}/cube/{componentId}/meta dimensions[].format | string or null
+GET /api/reports/{reportId}/cube/{componentId}/meta dimensions[].hasChoices | boolean
+GET /api/reports/{reportId}/cube/{componentId}/meta dimensions[].label | string or null
+GET /api/reports/{reportId}/cube/{componentId}/meta dimensions[].name | string
+GET /api/reports/{reportId}/cube/{componentId}/meta dimensions[].type | string
+GET /api/reports/{reportId}/cube/{componentId}/meta display | array
+GET /api/reports/{reportId}/cube/{componentId}/meta hierarchies | array
+GET /api/reports/{reportId}/cube/{componentId}/meta hierarchies[].label | string or null
+GET /api/reports/{reportId}/cube/{componentId}/meta hierarchies[].levels | array
+GET /api/reports/{reportId}/cube/{componentId}/meta hierarchies[].name | string
+GET /api/reports/{reportId}/cube/{componentId}/meta hints | array, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta hints[].check | string
+GET /api/reports/{reportId}/cube/{componentId}/meta hints[].id | string
+GET /api/reports/{reportId}/cube/{componentId}/meta hints[].query | object
+GET /api/reports/{reportId}/cube/{componentId}/meta hints[].query.dimensions | array, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta hints[].query.filters | array, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta hints[].query.filters[].member | string
+GET /api/reports/{reportId}/cube/{componentId}/meta hints[].query.filters[].operator | string
+GET /api/reports/{reportId}/cube/{componentId}/meta hints[].query.filters[].values | array
+GET /api/reports/{reportId}/cube/{componentId}/meta hints[].query.granularities | object, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta hints[].query.limit | number, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta hints[].query.measures | array, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta hints[].query.order | array, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta hints[].query.order[].dir | string
+GET /api/reports/{reportId}/cube/{componentId}/meta hints[].query.order[].member | string
+GET /api/reports/{reportId}/cube/{componentId}/meta hints[].query.segments | array, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta hints[].query.totals | boolean, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta hints[].question | string
+GET /api/reports/{reportId}/cube/{componentId}/meta hints[].text | string
+GET /api/reports/{reportId}/cube/{componentId}/meta initial | object
+GET /api/reports/{reportId}/cube/{componentId}/meta initial.dimensions | array, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta initial.filters | array, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta initial.filters[].member | string
+GET /api/reports/{reportId}/cube/{componentId}/meta initial.filters[].operator | string
+GET /api/reports/{reportId}/cube/{componentId}/meta initial.filters[].values | array
+GET /api/reports/{reportId}/cube/{componentId}/meta initial.granularities | object, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta initial.limit | number, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta initial.measures | array, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta initial.order | array, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta initial.order[].dir | string
+GET /api/reports/{reportId}/cube/{componentId}/meta initial.order[].member | string
+GET /api/reports/{reportId}/cube/{componentId}/meta initial.segments | array, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta initial.totals | boolean, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta label | string or null
+GET /api/reports/{reportId}/cube/{componentId}/meta measures | array
+GET /api/reports/{reportId}/cube/{componentId}/meta measures[].description | string or null
+GET /api/reports/{reportId}/cube/{componentId}/meta measures[].drillDown | array, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta measures[].error | boolean, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta measures[].format | string or null
+GET /api/reports/{reportId}/cube/{componentId}/meta measures[].label | string or null
+GET /api/reports/{reportId}/cube/{componentId}/meta measures[].name | string
+GET /api/reports/{reportId}/cube/{componentId}/meta measures[].type | string
+GET /api/reports/{reportId}/cube/{componentId}/meta myView | object or null
+GET /api/reports/{reportId}/cube/{componentId}/meta myView.collapsed | boolean
+GET /api/reports/{reportId}/cube/{componentId}/meta myView.selection | object
+GET /api/reports/{reportId}/cube/{componentId}/meta myView.selection.dimensions | array
+GET /api/reports/{reportId}/cube/{componentId}/meta myView.selection.filters | array
+GET /api/reports/{reportId}/cube/{componentId}/meta myView.selection.filters[].member | string
+GET /api/reports/{reportId}/cube/{componentId}/meta myView.selection.filters[].operator | string
+GET /api/reports/{reportId}/cube/{componentId}/meta myView.selection.filters[].values | array
+GET /api/reports/{reportId}/cube/{componentId}/meta myView.selection.granularities | object
+GET /api/reports/{reportId}/cube/{componentId}/meta myView.selection.limit | number, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta myView.selection.measures | array
+GET /api/reports/{reportId}/cube/{componentId}/meta myView.selection.order | array
+GET /api/reports/{reportId}/cube/{componentId}/meta myView.selection.order[].dir | string
+GET /api/reports/{reportId}/cube/{componentId}/meta myView.selection.order[].member | string
+GET /api/reports/{reportId}/cube/{componentId}/meta myView.selection.segments | array
+GET /api/reports/{reportId}/cube/{componentId}/meta myView.selection.totals | boolean, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta myView.v | number
+GET /api/reports/{reportId}/cube/{componentId}/meta myViewDropped | array
+GET /api/reports/{reportId}/cube/{componentId}/meta paramBindings | array, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta paramBindings[].member | string
+GET /api/reports/{reportId}/cube/{componentId}/meta paramBindings[].operator | string
+GET /api/reports/{reportId}/cube/{componentId}/meta paramBindings[].param | string
+GET /api/reports/{reportId}/cube/{componentId}/meta paramBindings[].paramTo | string, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters | array, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters[].choices | array, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters[].choicesDependOn | array, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters[].choices[].label | string
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters[].choices[].value | string
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters[].control | string, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters[].defaultValue | string, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters[].description | string, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters[].format | string, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters[].id | string
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters[].label | string, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters[].max | number, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters[].maxLength | number, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters[].min | number or object or string, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters[].min.name | string
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters[].pattern | string, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters[].required | boolean, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters[].searchable | boolean, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta parameters[].type | string
+GET /api/reports/{reportId}/cube/{componentId}/meta segments | array
+GET /api/reports/{reportId}/cube/{componentId}/meta segments[].description | string or null
+GET /api/reports/{reportId}/cube/{componentId}/meta segments[].label | string or null
+GET /api/reports/{reportId}/cube/{componentId}/meta segments[].name | string
+GET /api/reports/{reportId}/cube/{componentId}/meta sqlDialects | array, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta sqlDialects[].key | string
+GET /api/reports/{reportId}/cube/{componentId}/meta sqlDialects[].label | string
+GET /api/reports/{reportId}/cube/{componentId}/meta viewStorage | string
+GET /api/reports/{reportId}/cube/{componentId}/meta warnings | array, may be left out
+GET /api/reports/{reportId}/cube/{componentId}/meta warnings[].block | string
+GET /api/reports/{reportId}/cube/{componentId}/meta warnings[].cube | string
+GET /api/reports/{reportId}/cube/{componentId}/meta warnings[].key | string
+GET /api/reports/{reportId}/cube/{componentId}/meta warnings[].level | string
+GET /api/reports/{reportId}/cube/{componentId}/meta warnings[].member | string
+GET /api/reports/{reportId}/cube/{componentId}/meta warnings[].message | string
+
+POST /api/reports/{reportId}/cube/{componentId}/query data | array
+POST /api/reports/{reportId}/cube/{componentId}/query executionTimeMs | number
+POST /api/reports/{reportId}/cube/{componentId}/query totalRows | number
+POST /api/reports/{reportId}/cube/{componentId}/query totals | object, may be left out
+POST /api/reports/{reportId}/cube/{componentId}/query truncated | boolean
+
+POST /api/reports/{reportId}/cube/{componentId}/filter-options truncated | boolean
+POST /api/reports/{reportId}/cube/{componentId}/filter-options values | array
+
+POST /api/reports/{reportId}/cube/{componentId}/drill data | array
+POST /api/reports/{reportId}/cube/{componentId}/drill executionTimeMs | number
+POST /api/reports/{reportId}/cube/{componentId}/drill totalRows | number
+POST /api/reports/{reportId}/cube/{componentId}/drill truncated | boolean
+
+POST /api/reports/{reportId}/cube/{componentId}/sql dialect | string
+POST /api/reports/{reportId}/cube/{componentId}/sql exportSql | string
+POST /api/reports/{reportId}/cube/{componentId}/sql sql | string
+
+GET /api/cubes/{cubeId} connectionId | string
+GET /api/cubes/{cubeId} cubeName | string or null
+GET /api/cubes/{cubeId} description | string
+GET /api/cubes/{cubeId} dslCode | string
+GET /api/cubes/{cubeId} id | string
+GET /api/cubes/{cubeId} isSample | boolean
+GET /api/cubes/{cubeId} name | string
+
+POST /api/cubes/{cubeId}/query data | array
+POST /api/cubes/{cubeId}/query executionTimeMs | number
+POST /api/cubes/{cubeId}/query sql | string
+POST /api/cubes/{cubeId}/query totalRows | number
+POST /api/cubes/{cubeId}/query totals | object, may be left out
+POST /api/cubes/{cubeId}/query truncated | boolean
+
+POST /api/cubes/{cubeId}/filter-options truncated | boolean
+POST /api/cubes/{cubeId}/filter-options values | array
+
+POST /api/cubes/{cubeId}/drill data | array
+POST /api/cubes/{cubeId}/drill executionTimeMs | number
+POST /api/cubes/{cubeId}/drill totalRows | number
+POST /api/cubes/{cubeId}/drill truncated | boolean
+
+POST /api/cubes/sql dialect | string
+POST /api/cubes/sql params | object
+POST /api/cubes/sql sql | string
+
+POST /api/cubes/parse-dsl accessFilter | string or null
+POST /api/cubes/parse-dsl accessFilterCount | number
+POST /api/cubes/parse-dsl alias | string or null
+POST /api/cubes/parse-dsl basedOn | string or null
+POST /api/cubes/parse-dsl conditions | array
+POST /api/cubes/parse-dsl currency | string or null
+POST /api/cubes/parse-dsl description | string or null
+POST /api/cubes/parse-dsl dimensionTables | object
+POST /api/cubes/parse-dsl dimensions | array
+POST /api/cubes/parse-dsl hierarchies | array
+POST /api/cubes/parse-dsl joins | array
+POST /api/cubes/parse-dsl label | string or null
+POST /api/cubes/parse-dsl measures | array
+POST /api/cubes/parse-dsl meta | object
+POST /api/cubes/parse-dsl namedOptions | object
+POST /api/cubes/parse-dsl segments | array
+POST /api/cubes/parse-dsl sql | string or null
+POST /api/cubes/parse-dsl table | string
+POST /api/cubes/parse-dsl visible | boolean
+POST /api/cubes/parse-dsl warnings | array

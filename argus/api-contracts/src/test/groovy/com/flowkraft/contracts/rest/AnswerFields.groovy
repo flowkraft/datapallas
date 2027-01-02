@@ -20,6 +20,13 @@ import com.fasterxml.jackson.databind.ser.PropertyWriter
  */
 final class AnswerFields {
 
+	/**
+	 * Fields of an answer declared as a map that are not followed: a report, a cube or the caller names what is inside.
+	 * The capabilities are the product's own names, and {@code RolesSpec} writes down each of them.
+	 */
+	private static final List<String> CONTENT = ['data', 'totals', 'aggregatedData', 'params', 'lockedParams', 'attributes',
+			'memberships', 'granularities', 'capabilities']
+
 	private static final String ANYTHING = 'anything'
 
 	private final Map<String, Field> fields = new TreeMap<>()
@@ -155,7 +162,7 @@ final class AnswerFields {
 			if (!(ANYTHING in field.types)) {
 				field.types << typeOf(value)
 			}
-			if (!field.content) {
+			if (!field.content && !(key in CONTENT)) {
 				read(value, "$place$key${value instanceof List ? '[]' : ''}.", request)
 			}
 		}

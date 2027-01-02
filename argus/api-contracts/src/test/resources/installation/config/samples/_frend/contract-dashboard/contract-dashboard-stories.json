@@ -1,0 +1,8 @@
+[
+  {
+    "id": "germany",
+    "question": "What goes to Germany?",
+    "text": "Pick **Germany**.",
+    "params": { "country": "Germany" }
+  }
+]

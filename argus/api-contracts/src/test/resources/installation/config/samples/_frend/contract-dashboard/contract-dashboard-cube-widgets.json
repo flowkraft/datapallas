@@ -1,0 +1,30 @@
+{
+  "orders": {
+    "cubeId": "contract-orders",
+    "connectionId": "rbt-sample-northwind-sqlite-4f2",
+    "initial": {"dimensions": ["OrderDate", "City"], "measures": ["Freight"], "segments": ["shipped"], "granularities": {"OrderDate": "month"}, "filters": [{"member": "OrderId", "operator": "gt", "values": [0]}], "order": [{"member": "Freight", "dir": "desc"}], "limit": 100, "totals": true},
+    "display": ["table", "chart"],
+    "showSql": true,
+    "showCode": true,
+    "showHints": true,
+    "saveView": true,
+    "paramBindings": [
+      { "param": "country", "member": "Country", "operator": "equals" },
+      { "param": "city", "member": "City", "operator": "equals" },
+      { "param": "from", "paramTo": "to", "member": "OrderDate", "operator": "between" },
+      { "param": "size", "member": "City", "operator": "equals" },
+      { "param": "freight", "member": "OrderId", "operator": "equals" },
+      { "param": "code", "member": "City", "operator": "equals" },
+      { "param": "bare", "member": "City", "operator": "equals" }
+    ]
+  },
+  "bare": {
+    "cubeId": "contract-bare",
+    "connectionId": "rbt-sample-northwind-sqlite-4f2"
+  },
+  "bare-with-sql": {
+    "cubeId": "contract-bare",
+    "connectionId": "rbt-sample-northwind-sqlite-4f2",
+    "showSql": true
+  }
+}

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<cubes>
+    <cube>
+        <cubeName>contract-named</cubeName>
+        <name>Contract Named</name>
+        <connectionId>rbt-sample-northwind-sqlite-4f2</connectionId>
+    </cube>
+</cubes>

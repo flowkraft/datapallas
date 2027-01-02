@@ -24,7 +24,8 @@ import groovy.json.JsonOutput
  * bkend/server make theirs: the shipped settings, a writable copy of the Northwind sample data, the folders the
  * server writes to. It also has the shipped frend-only samples ({@code config/samples/_frend}), which the server
  * completes itself on first use and runs on the sample Northwind database, so the web components' tests ask it for
- * real reports. It listens on 127.0.0.1 and a free port. The specs reach it through {@link #context()}; the
+ * real reports, and the report and cubes of this module's own ({@code src/test/resources/installation}), made for the
+ * answers outside callers get. It listens on 127.0.0.1 and a free port. The specs reach it through {@link #context()}; the
  * TypeScript and Python tests read its address from target/contract-server.json, written once it answers, with the
  * temporary installation's own API key (gone with it), which they mint embed tokens with as a host application does.
  *
@@ -44,6 +45,7 @@ final class StartedServer {
 	private static final String SHIPPED_REPORTING_XML =
 			'asbl/src/main/external-resources/db-template/config/_defaults/reporting.xml'
 	private static final String SHIPPED_FREND_SAMPLES = 'asbl/src/main/external-resources/db-template/config/samples/_frend'
+	private static final String OWN_REPORT_AND_CUBES = 'argus/api-contracts/src/test/resources/installation'
 
 	private static ConfigurableApplicationContext context
 
@@ -108,6 +110,7 @@ final class StartedServer {
 		// where the server looks for the sample Northwind database the shipped samples name
 		NorthwindFixture.writableSqliteCopy(root.resolve('db/sample-northwind-sqlite/northwind.db'))
 		copyFolder(SHIPPED_FREND_SAMPLES, root.resolve('config/samples/_frend'))
+		copyFolder(OWN_REPORT_AND_CUBES, root)
 		root
 	}
 

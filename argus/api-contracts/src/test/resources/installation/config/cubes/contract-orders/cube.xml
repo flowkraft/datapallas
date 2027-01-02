@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<cube>
+    <name>Contract Orders</name>
+    <description>The cube the API contract tests ask, with everything a cube's answer can hold</description>
+    <connectionId>rbt-sample-northwind-sqlite-4f2</connectionId>
+</cube>

@@ -25,7 +25,9 @@ On 2027-01-01, on the owner's order, what is no contract left the contracts: a c
 not the answers of today's samples. `rest/answers/` (a file per sample, with its columns' and widgets' names) became
 `rest/answers.txt`, one line per field of an answer, so an example added to the gallery changes no contract. The SQL
 of the sample cubes (`dsl/cube-sql.txt`, `CubeSqlSpec`) is a regression test of the product now: `CubeSampleSqlTest` in
-`bkend/server`. The ticked TODOs keep the files and the counts they had then.
+`bkend/server`. And `rest/answers.txt` got what it lacked: the fields of every answer people and systems outside
+DataPallas read (`OutsideCalls`), where the controller only says "a map". The ticked TODOs keep the files and the
+counts they had then.
 
 ## AI AGENTS NEVER CHANGE THE CONTRACTS ON THEIR OWN (the owner, 2026-12-04; binding)
 
@@ -1572,6 +1574,9 @@ argus/api-contracts/
     config/          ShippedConfigSpec
     variables/       VariablesSpec  DocumentMarkersSpec
 
+  src/test/resources/installation/        a report and three cubes of the module's own, for the answers outside
+                                          callers get (OutsideCalls): with everything in it, and with only what is needed
+
   src/test/typescript/                    node --test (tsx), describe per use case: what runs in Node or the browser
     common/          contract-file.ts  source-text.ts  server.ts  naming.test.ts
     security/        sign-in.test.ts  callers.test.ts
@@ -1601,7 +1606,7 @@ argus/api-contracts/
 
 | API | What its tests check | Language |
 |---|---|---|
-| `rest` | every endpoint the started server registered; who may call it; every caller's URL exists (Angular, the Agora, the portal samples, the web components' client); the started server's `/config` and `/data` answers, asked for every sample, have the fields `answers.txt` writes, with their types | Groovy (Spock) |
+| `rest` | every endpoint the started server registered; who may call it; every caller's URL exists (Angular, the Agora, the portal samples, the web components' client); the started server's answers to every call from outside (jobs, input files, tokens, sign-in, embedding, a report's data and cubes) have the fields `answers.txt` writes, with their types; `/config` and `/data` are asked for every sample too | Groovy (Spock) |
 | `cli` | the command tree; the arguments the server builds parse with the real picocli tree | Groovy (Spock) |
 | `dsl` | every DSL's keywords; every shipped DSL file parses with no unknown key | Groovy (Spock) |
 | `scripts` | every `ctx.<name>` in the shipped scripts and the prompt examples exists; every shipped script compiles | Groovy (Spock) |

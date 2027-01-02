@@ -1,0 +1,20 @@
+[
+  {
+    "id": "freight-by-month",
+    "question": "What do we pay in freight, month by month and city by city?",
+    "text": "Tick **Freight**, **Ordered** by month and **City**.",
+    "query": {"dimensions": ["OrderDate", "City"], "measures": ["Freight"], "segments": ["shipped"], "granularities": {"OrderDate": "month"}, "filters": [{"member": "Freight", "operator": "gt", "values": [0]}], "order": [{"member": "Freight", "dir": "desc"}], "limit": 100, "totals": true}
+  },
+  {
+    "id": "all-freight",
+    "question": "What do we pay in freight?",
+    "text": "Tick **Freight**.",
+    "query": {"measures": ["Freight"]}
+  },
+  {
+    "id": "cities",
+    "question": "Where do we deliver?",
+    "text": "Tick **City**.",
+    "query": {"dimensions": ["City"]}
+  }
+]
